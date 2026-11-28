@@ -98,6 +98,15 @@ printf "  \033[0;32mEnter choice:\033[0m "
     handle_choice "$choice"
 }
 
+run_moonraker_option() {
+    sh "$SCRIPTS_DIR/moonraker.sh" "$1"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        printf 'Moonraker option stopped (exit %s). Review the message above before retrying.\n' "$status" >&2
+    fi
+    return "$status"
+}
+
 confirm_install() {
     echo ""
     printf "  This will install %s. Continue? [y/n]: " "$1"
@@ -106,7 +115,7 @@ confirm_install() {
 }
 handle_choice() {
     case "$1" in
-        1)  confirm_install "Moonraker Extensions" && sh "$SCRIPTS_DIR/moonraker.sh" install ;;
+        1)  run_moonraker_option install ;;
         2)  echo "Blocked: overlay-compatible Fluidd installer pending." ;;
         3)  confirm_install "Mainsail" && sh "$SCRIPTS_DIR/mainsail.sh" install ;;
         4) sh "$SCRIPTS_DIR/camera.sh" install ;;
@@ -166,7 +175,7 @@ remove_menu() {
     printf "  ${GREEN}Enter choice:${NC} "
     read choice
     case "$choice" in
-        1)  sh "$SCRIPTS_DIR/moonraker.sh" remove ;;
+        1)  run_moonraker_option remove ;;
         2)  sh "$SCRIPTS_DIR/fluidd.sh" remove ;;
         3)  sh "$SCRIPTS_DIR/mainsail.sh" remove ;;
         4) sh "$SCRIPTS_DIR/camera.sh" remove ;;

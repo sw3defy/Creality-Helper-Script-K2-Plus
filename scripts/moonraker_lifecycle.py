@@ -1,14 +1,15 @@
 """Shared lock, registry and interruption recovery for option 1."""
 import fcntl
-import json
+import os
+import stat
 from contextlib import contextmanager
 from pathlib import Path
 
-from moonraker_journal import digest, verify_backup
-from moonraker_ownership import load, register, retire_owned, unclassified_commits, verify_retirement
+from moonraker_journal import digest, read_json, valid_marker, verify_backup
+from moonraker_ownership import load, register, retire_owned, unclassified_commits, prepare_retirement
 from moonraker_recovery import recover_pending
 from moonraker_removal import restoration_plan
-from moonraker_transaction import atomic_replace
+from moonraker_transaction import atomic_replace, snapshot
 
 MARKER = b"moonraker_extensions"
 
@@ -16,7 +17,10 @@ MARKER = b"moonraker_extensions"
 @contextmanager
 def locked(root):
     root.mkdir(parents=True, exist_ok=True)
-    with (root / ".moonraker.lock").open("a") as lock:
+    fd = os.open(root / ".moonraker.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "rb+") as lock:
+        if not stat.S_ISREG(os.fstat(lock.fileno()).st_mode):
+            raise RuntimeError("Unexpected Moonraker lock file")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
@@ -27,12 +31,12 @@ def locked(root):
 def registry_bytes(path):
     if path.is_symlink():
         raise RuntimeError("Unexpected installed registry link")
-    return path.read_bytes() if path.exists() else b""
+    return snapshot(path)[0] if path.exists() else b""
 
 
 def set_installed(path, installed):
     exists = path.exists()
-    before = registry_bytes(path)
+    before, stamp = snapshot(path) if exists else (registry_bytes(path), None)
     lines = [line for line in before.splitlines(keepends=True) if line.rstrip(b"\r\n") != MARKER]
     if installed and len(lines) == len(before.splitlines()) - 1:
         return
@@ -42,7 +46,9 @@ def set_installed(path, installed):
     if before != after:
         if registry_bytes(path) != before:
             raise RuntimeError("Installed registry changed during the operation")
-        atomic_replace(path, after, create=not exists)
+        atomic_replace(path, after, create=not exists, expected=stamp)
+        if (MARKER in registry_bytes(path).splitlines()) != installed:
+            raise RuntimeError("Installed registry could not be verified")
 
 
 def ownership(root):
@@ -76,14 +82,16 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
     journal = outstanding.pop()
     intent_path = journal / "intent.json"
     state = journal / ("COMMITTED" if journal in committed else "PENDING")
-    if (journal.is_symlink() or state.is_symlink() or not state.is_file()
+    if (journal.is_symlink() or not valid_marker(state)
             or (journal / "ROLLED_BACK").exists() or intent_path.is_symlink() or not intent_path.is_file()):
         raise RuntimeError("Unrecognized Moonraker journal. Preserve the backups and request review.")
-    intent = json.loads(intent_path.read_text())
+    intent = read_json(intent_path)
+    if not isinstance(intent, dict):
+        raise RuntimeError("Invalid transaction intent")
     records = verify_backup(journal)
     names = {r["path"] for r in records}
     if (not names.issubset({str(path) for path in paths})
-            or intent.get("manifest") != digest((journal / "manifest.json").read_bytes())):
+            or intent.get("manifest") != digest(snapshot(journal / "manifest.json")[0])):
         raise RuntimeError("Journal paths or manifest changed")
     action = intent.get("action")
     baseline = intent.get("baseline")
@@ -105,7 +113,7 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
     guard()
     if journal in pending:
         recover_pending(journal, [Path(name) for name in names],
-                        lambda: recover_service(baseline, service))
+                        lambda: recover_service(baseline, service), records)
         print("Recovered an interrupted Moonraker operation. Original files and backups were preserved.")
     elif action == "install":
         restoration_plan(journal, paths)
@@ -118,7 +126,7 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
 
 def finish_removal(root, registry, paths, journal, baseline, verify, removal_guard):
     removal_guard()
-    verify_retirement(root, journal, paths)
     verify(baseline)
+    prepare_retirement(root, journal, paths)
     set_installed(registry, False)
     retire_owned(root, journal, paths)

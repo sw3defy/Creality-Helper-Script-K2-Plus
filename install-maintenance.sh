@@ -1,6 +1,23 @@
 #!/bin/sh
 # Install/update the maintenance helper only; never install add-ons.
 set -eu
+
+check_option1() (
+    cd "$1"
+    for path in helper.sh scripts/moonraker.sh scripts/system.sh; do
+        sh -n "$path"
+    done
+    cd scripts
+    python3 -I -B -c 'import sys; sys.path.insert(0, "."); import moonraker_install, moonraker_remove_entry'
+)
+
+if [ "${1-}" = "--check-option1" ]; then
+    [ "$#" -eq 2 ] || { echo "Usage: $0 --check-option1 TREE" >&2; exit 2; }
+    check_option1 "$2"
+    exit
+fi
+[ "$#" -eq 0 ] || { echo "Unknown installer argument" >&2; exit 2; }
+
 BASE=/mnt/UDISK
 DEST=$BASE/helper-script
 REF=maintenance/2026-11-safe-update-audit
@@ -14,10 +31,12 @@ BACKUP="$BASE/helper-script.backup.$(date +%Y%m%d-%H%M%S)"
 trap 'rm -rf "$WORK"' EXIT
 trap 'exit 1' HUP INT TERM
 git clone --depth 1 --single-branch --branch "$REF" "$URL" "$WORK/new"
-for f in helper.sh scripts/system.sh scripts/check_updates.sh scripts/moonraker_audit.sh; do
+for f in scripts/check_updates.sh scripts/moonraker_audit.sh; do
     [ -f "$WORK/new/$f" ] || exit 1
     sh -n "$WORK/new/$f"
 done
+# Validate the Option 1 module closure before overlaying any existing files.
+check_option1 "$WORK/new"
 # Preserve all existing local files, including installation records and local assets.
 # Overlay only files tracked in the new checkout; never copy its .git metadata.
 mkdir "$WORK/staged"

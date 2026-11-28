@@ -3,6 +3,8 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -283,7 +285,7 @@ class Lifecycle(unittest.TestCase):
     def test_user_modified_file(self):
         install.install()
         self.config.write_bytes(self.config.read_bytes() + b"# user change\n")
-        with self.assertRaisesRegex(RuntimeError, "Installed file changed"):
+        with self.assertRaisesRegex(RuntimeError, "File fingerprint changed"):
             removal.remove()
         self.assertTrue(self.installed())
         self.assertTrue(self.config.read_bytes().endswith(b"# user change\n"))
@@ -327,8 +329,8 @@ class Lifecycle(unittest.TestCase):
 
     def test_interrupted_partial_write_with_independent_edit(self):
         actual = activation.atomic_replace
-        def interrupt(path, data):
-            actual(path, data)
+        def interrupt(path, data, **kwargs):
+            actual(path, data, **kwargs)
             raise Interrupted()
         with patch.object(activation, "atomic_replace", side_effect=interrupt):
             with self.assertRaises(Interrupted):
@@ -338,6 +340,175 @@ class Lifecycle(unittest.TestCase):
             install.install()
         self.assertEqual(self.config.read_bytes(), b"independent edit")
         self.assertFalse(self.installed())
+
+    def test_plan_does_not_overwrite_edit_before_backup(self):
+        actual = install.activate
+        def edit_then_activate(*args):
+            self.config.write_bytes(self.original + b"# independent edit\n")
+            return actual(*args)
+        with patch.object(install, "activate", side_effect=edit_then_activate):
+            with self.assertRaisesRegex(RuntimeError, "Source changed after planning"):
+                install.install()
+        self.assertTrue(self.config.read_bytes().endswith(b"# independent edit\n"))
+        self.assertEqual(self.restarts, [])
+
+    def test_edit_between_file_replacements_is_preserved(self):
+        actual = activation.atomic_replace
+        def edit_other_file(path, data, **kwargs):
+            actual(path, data, **kwargs)
+            self.config.write_bytes(self.original + b"# independent edit\n")
+        with patch.object(activation, "atomic_replace", side_effect=edit_other_file):
+            with self.assertRaisesRegex(RuntimeError, "Independent modification"):
+                install.install()
+        self.assertTrue(self.config.read_bytes().endswith(b"# independent edit\n"))
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [])
+        self.assertEqual(len(list(self.root.glob("*/PENDING"))), 1)
+
+    def test_registry_edit_during_staging_is_preserved(self):
+        self.registry.write_bytes(b"fluidd\n")
+        def external_update(_fd):
+            self.registry.write_bytes(b"fluidd\nnew_component\n")
+        with patch("moonraker_transaction.os.fsync", side_effect=external_update):
+            with self.assertRaisesRegex(RuntimeError, "File changed before replacement"):
+                lifecycle.set_installed(self.registry, True)
+        self.assertEqual(self.registry.read_bytes(), b"fluidd\nnew_component\n")
+
+    def test_bad_retirement_link_leaves_registry(self):
+        install.install()
+        journal = load(self.root)[1]
+        with patch.object(removal, "finish_removal", side_effect=Interrupted()):
+            with self.assertRaises(Interrupted):
+                removal.remove()
+        (journal / "retirement.json").write_text("{}")
+        with self.assertRaisesRegex(RuntimeError, "Retirement link changed"):
+            removal.remove()
+        self.assertTrue(self.installed())
+
+    def test_duplicate_journal_intent_refused(self):
+        self.fail = [Interrupted()]
+        with self.assertRaises(Interrupted):
+            install.install()
+        intent = next(self.root.glob("*/intent.json"))
+        intent.write_text(intent.read_text().replace('{"action":', '{"action":"remove","action":', 1))
+        with self.assertRaisesRegex(RuntimeError, "Duplicate key"):
+            install.install()
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [True])
+
+    def test_incomplete_preparation_never_restarts_or_writes_live_files(self):
+        with patch("moonraker_journal.atomic_replace", side_effect=Interrupted()):
+            with self.assertRaises(Interrupted):
+                install.install()
+        self.originals()
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [])
+        incomplete = next(self.root.glob("moonraker-*"))
+        self.assertFalse((incomplete / "PENDING").exists())
+        install.install()
+        self.assertTrue(self.installed())
+        self.assertTrue((incomplete / "manifest.json").is_file())
+
+    def test_truncated_pending_marker_refused(self):
+        self.fail = [Interrupted()]
+        with self.assertRaises(Interrupted):
+            install.install()
+        marker = next(self.root.glob("*/PENDING"))
+        marker.write_bytes(b"")
+        with self.assertRaisesRegex(RuntimeError, "Unrecognized Moonraker journal"):
+            install.install()
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [True])
+
+    def test_changed_manifest_during_restart_stays_pending(self):
+        def tamper():
+            manifest = next(self.root.glob("*/manifest.json"))
+            records = json.loads(manifest.read_text())
+            records[0]["mode"] = 0o600
+            manifest.write_text(json.dumps(records))
+        self.verified.side_effect = tamper
+        with self.assertRaisesRegex(RuntimeError, "Manifest changed before rollback"):
+            install.install()
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [True])
+        self.assertEqual(len(list(self.root.glob("*/PENDING"))), 1)
+
+    def test_lock_symlink_rejected(self):
+        (self.root / ".moonraker.lock").symlink_to(self.protected)
+        with self.assertRaises(OSError):
+            install.install()
+        self.originals()
+
+    def test_malformed_backup_schema_in_retired_history_refused(self):
+        install.install()
+        journal = load(self.root)[1]
+        removal.remove()
+        from moonraker_journal import verify_backup
+        path = journal / "manifest.json"
+        records = json.loads(path.read_text())
+        records[0]["mode"] = True
+        path.write_text(json.dumps(records))
+        with self.assertRaisesRegex(RuntimeError, "Unexpected backup record"):
+            verify_backup(journal)
+        with self.assertRaisesRegex(RuntimeError, "Retired manifest changed"):
+            install.install()
+
+    def test_verify_adopted_only_preserves_state(self):
+        self.config.write_bytes(install.prepare_config(self.original))
+        self.module.write_bytes(b"corrected")
+        self.processing = True
+        install.install()
+        before = {path: (path.read_bytes(), path.stat().st_mtime_ns)
+                  for path in [self.config, self.module, self.registry, *self.root.iterdir()]}
+        install.verify_adopted()
+        self.assertEqual(before, {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in before})
+        self.assertEqual(self.restarts, [])
+        self.registry.write_bytes(b"")
+        with self.assertRaisesRegex(RuntimeError, "Expected exactly one"):
+            install.verify_adopted()
+        self.assertEqual(self.registry.read_bytes(), b"")
+
+
+class MenuEntrypoint(unittest.TestCase):
+    def test_installer_checks_module_closure_before_promotion(self):
+        source = Path(install.__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            (stage / "scripts").mkdir()
+            paths = [source / "helper.sh", source / "install-maintenance.sh", source / "scripts/system.sh",
+                     source / "scripts/moonraker.sh", *(source / "scripts").glob("moonraker_*.py")]
+            for path in paths:
+                (stage / path.relative_to(source)).write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+            command = ["sh", str(stage / "install-maintenance.sh"), "--check-option1", str(stage)]
+            subprocess.run(command, check=True, capture_output=True)
+            (stage / "scripts/moonraker_lifecycle.py").unlink()
+            failure = subprocess.run(command, text=True, capture_output=True)
+            self.assertNotEqual(failure.returncode, 0)
+            self.assertIn("moonraker_lifecycle", failure.stderr)
+
+    def test_cancel_and_failure_status(self):
+        shell = Path(install.__file__).with_name("moonraker.sh").read_bytes().replace(b"\r\n", b"\n")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entry = root / "moonraker.sh"
+            entry.write_bytes(shell)
+            python = root / "python3"
+            python.write_text('#!/bin/sh\nprintf "%s\\n" "$2"\nexit 17\n')
+            python.chmod(0o700)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+            for action, module in (("install", "moonraker_install.py"),
+                                   ("remove", "moonraker_remove_entry.py")):
+                with self.subTest(action=action):
+                    def run(answer):
+                        return subprocess.run(["sh", str(entry), action], input=answer,
+                                              env=env, text=True, capture_output=True)
+                    failure = run("y\n")
+                    self.assertEqual(failure.returncode, 17)
+                    self.assertIn(str(root / module), failure.stdout)
+                    self.assertEqual(run("").returncode, 2)
+                    cancelled = run("n\n")
+                    self.assertEqual(cancelled.returncode, 0)
+                    self.assertNotIn(module, cancelled.stdout)
 
 
 if __name__ == "__main__":

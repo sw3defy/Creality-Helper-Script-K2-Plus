@@ -1,36 +1,44 @@
 """Recover a pending transaction only when all files have known fingerprints."""
 import stat
 from pathlib import Path
-from moonraker_journal import verify_backup, digest, mark_rolled_back
-from moonraker_transaction import atomic_replace
+from moonraker_journal import verify_backup, digest, mark_rolled_back, check_file, valid_marker
+from moonraker_transaction import atomic_replace, snapshot
 
-def recover_pending(journal, allowed_paths, verify):
+def recover_pending(journal, allowed_paths, verify, expected=None):
     journal = Path(journal)
-    if not (journal / "PENDING").is_file() or (journal / "COMMITTED").exists():
+    if (not valid_marker(journal / "PENDING")
+            or any((journal / state).exists() or (journal / state).is_symlink()
+                   for state in ("COMMITTED", "ROLLED_BACK"))):
         raise RuntimeError("Not a pending transaction")
     records = verify_backup(journal)
+    if expected is not None and records != expected:
+        raise RuntimeError("Manifest changed before rollback. Preserve the journal for review.")
     allowed = {str(Path(p)) for p in allowed_paths}
     if len(records) != len(allowed) or {r["path"] for r in records} != allowed:
         raise RuntimeError("Unexpected recovery paths")
     for r in records:
         p = Path(r["path"])
-        s = p.lstat()
-        if not stat.S_ISREG(s.st_mode):
-            raise RuntimeError("Unexpected file type")
+        data, s = snapshot(p)
         if (stat.S_IMODE(s.st_mode), s.st_uid, s.st_gid) != (r["mode"], r["uid"], r["gid"]):
             raise RuntimeError("Unexpected file metadata")
-        if digest(p.read_bytes()) not in (r["original"], r["candidate"]):
+        if digest(data) not in (r["original"], r["candidate"]):
             raise RuntimeError("Independent modification: " + str(p))
     for r in reversed(records):
         p = Path(r["path"])
-        current = digest(p.read_bytes())
+        data, current_st = snapshot(p)
+        current = digest(data)
         if current == r["original"]:
             continue
         if current != r["candidate"]:
             raise RuntimeError("Concurrent modification")
-        atomic_replace(p, (journal / r["backup"]).read_bytes())
+        original, _ = snapshot(journal / r["backup"])
+        if digest(original) != r["original"]:
+            raise RuntimeError("Backup changed during recovery")
+        check_file(r, "candidate")
+        atomic_replace(p, original, expected=current_st)
     for r in records:
-        if digest(Path(r["path"]).read_bytes()) != r["original"]:
-            raise RuntimeError("Recovery fingerprint mismatch")
+        check_file(r, "original")
     verify()
+    for r in records:
+        check_file(r, "original")
     mark_rolled_back(journal)

@@ -2,8 +2,8 @@
 import json
 import stat
 from pathlib import Path
-from moonraker_journal import digest
-from moonraker_transaction import atomic_replace
+from moonraker_journal import digest, read_json, valid_marker
+from moonraker_transaction import atomic_replace, snapshot
 
 def register(root, journal=None, baseline=None):
     root = Path(root)
@@ -13,12 +13,13 @@ def register(root, journal=None, baseline=None):
     record = {"kind": "adopted"}
     if journal is not None:
         journal = Path(journal)
-        if journal.parent != root or not journal.name.startswith("moonraker-") or not (journal / "COMMITTED").is_file() or (journal / "PENDING").exists():
+        if (journal.parent != root or journal.is_symlink() or not journal.name.startswith("moonraker-")
+                or not valid_marker(journal / "COMMITTED") or (journal / "PENDING").exists()):
             raise RuntimeError("Invalid ownership journal")
         if type(baseline) is not bool:
             raise RuntimeError("Missing original processing state")
         record = {"kind": "owned", "journal": journal.name, "baseline": baseline,
-                  "manifest": digest((journal / "manifest.json").read_bytes())}
+                  "manifest": digest(snapshot(journal / "manifest.json")[0])}
     atomic_replace(target, json.dumps(record).encode(), create=True)
     return record
 
@@ -27,21 +28,21 @@ def load(root):
     path = root / "moonraker-ownership.json"
     if path.is_symlink():
         raise RuntimeError("Unexpected ownership link")
-    record = json.loads(path.read_text())
+    record = read_json(path)
     if record == {"kind": "adopted"}:
         return record, None
-    if (set(record) != {"kind", "journal", "baseline", "manifest"}
+    if (not isinstance(record, dict) or set(record) != {"kind", "journal", "baseline", "manifest"}
             or record.get("kind") != "owned" or type(record.get("baseline")) is not bool):
         raise RuntimeError("Invalid ownership record")
     name = record["journal"]
-    if Path(name).name != name or not name.startswith("moonraker-"):
+    if not isinstance(name, str) or Path(name).name != name or not name.startswith("moonraker-"):
         raise RuntimeError("Invalid journal name")
     journal = root / name
-    if (journal.is_symlink() or (journal / "COMMITTED").is_symlink()
-            or not (journal / "COMMITTED").is_file() or (journal / "PENDING").exists()
-            or (journal / "ROLLED_BACK").exists()):
+    if (journal.is_symlink() or not valid_marker(journal / "COMMITTED") or (journal / "PENDING").exists()
+            or (journal / "ROLLED_BACK").exists() or (journal / "RETIRED-ownership.json").exists()
+            or (journal / "RETIRED-ownership.json").is_symlink()):
         raise RuntimeError("Invalid journal state")
-    if digest((journal / "manifest.json").read_bytes()) != record["manifest"]:
+    if digest(snapshot(journal / "manifest.json")[0]) != record["manifest"]:
         raise RuntimeError("Ownership manifest changed")
     return record, journal
 
@@ -51,7 +52,7 @@ def verify_retirement(root, removal, allowed_paths):
     removal = Path(removal)
     if installation is None or removal.parent != Path(root) or removal == installation:
         raise RuntimeError("Invalid retirement transaction")
-    if not (removal / "COMMITTED").is_file() or (removal / "PENDING").exists():
+    if not valid_marker(removal / "COMMITTED") or (removal / "PENDING").exists():
         raise RuntimeError("Removal not committed")
     installed = verify_backup(installation)
     restored = verify_backup(removal)
@@ -67,24 +68,28 @@ def verify_retirement(root, removal, allowed_paths):
             raise RuntimeError("Original file not restored")
     return installation
 
+def prepare_retirement(root, removal, allowed_paths):
+    installation = verify_retirement(root, removal, allowed_paths)
+    target = installation / "RETIRED-ownership.json"
+    if target.exists() or target.is_symlink():
+        raise RuntimeError("Retirement archive already exists")
+    link = installation / "retirement.json"
+    expected = {"removal": Path(removal).name, "manifest": digest(snapshot(Path(removal) / "manifest.json")[0])}
+    if link.exists() or link.is_symlink():
+        if read_json(link) != expected:
+            raise RuntimeError("Retirement link changed")
+    else:
+        atomic_replace(link, json.dumps(expected).encode(), create=True)
+    return target
+
 def retire_owned(root, removal, allowed_paths):
     """Caller must hold the shared Moonraker lock."""
     import os
     from moonraker_transaction import sync_directory
     root = Path(root)
-    installation = verify_retirement(root, removal, allowed_paths)
-    target = installation / "RETIRED-ownership.json"
-    if target.exists():
-        raise RuntimeError("Retirement archive already exists")
-    link = installation / "retirement.json"
-    expected = {"removal": Path(removal).name, "manifest": digest((Path(removal) / "manifest.json").read_bytes())}
-    if link.exists():
-        if link.is_symlink() or json.loads(link.read_text()) != expected:
-            raise RuntimeError("Retirement link changed")
-    else:
-        atomic_replace(link, json.dumps(expected).encode(), create=True)
+    target = prepare_retirement(root, removal, allowed_paths)
     os.replace(str(root / "moonraker-ownership.json"), str(target))
-    sync_directory(installation)
+    sync_directory(target.parent)
     sync_directory(root)
     return target
 
@@ -99,20 +104,22 @@ def unclassified_commits(root, allowed_paths):
             continue
         if archive.is_symlink() or (installation / "retirement.json").is_symlink():
             raise RuntimeError("Unexpected retirement link")
-        record = json.loads(archive.read_text())
-        link = json.loads((installation / "retirement.json").read_text())
+        record = read_json(archive)
+        link = read_json(installation / "retirement.json")
+        if not isinstance(record, dict) or not isinstance(link, dict) or set(link) != {"removal", "manifest"}:
+            raise RuntimeError("Invalid retirement metadata")
         name = link["removal"]
         if Path(name).name != name or not name.startswith("moonraker-"):
             raise RuntimeError("Invalid retirement link")
         removal = root / name
         if removal == installation or removal not in committed or installation in classified or removal in classified:
             raise RuntimeError("Invalid retirement pair")
-        if any(p.is_symlink() or (p / "COMMITTED").is_symlink() or (p / "PENDING").exists()
+        if any(p.is_symlink() or not valid_marker(p / "COMMITTED") or (p / "PENDING").exists()
                or (p / "ROLLED_BACK").exists() for p in (installation, removal)):
             raise RuntimeError("Invalid retired journal state")
         if record["kind"] != "owned" or record["journal"] != installation.name or type(record["baseline"]) is not bool:
             raise RuntimeError("Invalid retired ownership")
-        if record["manifest"] != digest((installation / "manifest.json").read_bytes()) or link["manifest"] != digest((removal / "manifest.json").read_bytes()):
+        if record["manifest"] != digest(snapshot(installation / "manifest.json")[0]) or link["manifest"] != digest(snapshot(removal / "manifest.json")[0]):
             raise RuntimeError("Retired manifest changed")
         a, b = verify_backup(installation), verify_backup(removal)
         def mapping(records, reverse=False):

@@ -7,7 +7,8 @@ from moonraker_service_guard import guard, api, firmware_guard
 from moonraker_service_recovery import recover_service
 from moonraker_service_guard import SERVICE
 from moonraker_activation import activate
-from moonraker_ownership import register
+from moonraker_transaction import snapshot, file_stamp
+from moonraker_ownership import register, unclassified_commits
 from moonraker_removal import restoration_plan, dependency_guard
 from moonraker_lifecycle import (
     MARKER, intent_for, locked, ownership, recover_interruption, registry_bytes, set_installed,
@@ -22,8 +23,10 @@ def preflight():
     guard()
     if api("/server/info")["warnings"]:
         raise RuntimeError("Moonraker warnings; resolve before installation")
-    changes = [(MODULE, prepare_module(MODULE.read_bytes())),
-               (CONFIG, prepare_config(CONFIG.read_bytes()))]
+    changes = []
+    for path, prepare in ((MODULE, prepare_module), (CONFIG, prepare_config)):
+        data, st = snapshot(path)
+        changes.append((path, data, prepare(data), st))
     required = {"EXCLUDE_OBJECT_DEFINE", "EXCLUDE_OBJECT_START", "EXCLUDE_OBJECT_END"}
     if not required.issubset(api("/printer/gcode/help")):
         raise RuntimeError("Klipper object commands missing")
@@ -64,15 +67,32 @@ def functional_verify():
 def verify_install(expected):
     verify_processing(expected)
     if expected:
-        if any(path.read_bytes() != candidate for path, candidate in preflight()):
+        current = preflight()
+        if any(original != candidate for _, original, candidate, _ in current):
             raise RuntimeError("Moonraker candidate fingerprint mismatch")
         functional_verify()
+        if any(file_stamp(st) != file_stamp(snapshot(path)[1]) for path, _, _, st in current):
+            raise RuntimeError("Moonraker files changed during verification")
+
+
+def verify_adopted():
+    firmware_guard()
+    if ownership(ROOT)[0] != {"kind": "adopted"}:
+        raise RuntimeError("Expected existing adopted ownership")
+    if any(ROOT.glob("moonraker-*/PENDING")) or unclassified_commits(ROOT, [CONFIG, MODULE]):
+        raise RuntimeError("Outstanding Moonraker journal. Request review.")
+    if registry_bytes(REGISTRY).splitlines().count(MARKER) != 1:
+        raise RuntimeError("Expected exactly one installed Moonraker marker")
+    verify_install(True)
+    print("PASS: Adopted Moonraker Extensions verified without a restart or persistent state changes.")
 
 def verify_install_intent(journal, records):
     prepare = {str(CONFIG): prepare_config, str(MODULE): prepare_module}
     from moonraker_journal import digest
     for record in records:
-        original = (journal / record["backup"]).read_bytes()
+        original, _ = snapshot(journal / record["backup"])
+        if digest(original) != record["original"]:
+            raise RuntimeError("Interrupted installation backup changed")
         if digest(prepare[record["path"]](original)) != record["candidate"]:
             raise RuntimeError("Interrupted installation does not match the supported correction")
 
@@ -91,7 +111,7 @@ def install():
             raise RuntimeError("Installed marker has no matching ownership record. Request review.")
         if journal is not None:
             restoration_plan(journal, paths)
-        corrected = all(path.read_bytes() == candidate for path, candidate in changes)
+        corrected = all(original == candidate for _, original, candidate, _ in changes)
         if corrected:
             verify_install(True)
             if record is None:
@@ -104,17 +124,24 @@ def install():
         if record is not None:
             raise RuntimeError("Registered installation changed. Preserve the files and request review.")
         baseline = api("/server/config")["config"]["file_manager"]["enable_object_processing"]
-        journal = activate(ROOT, changes, guard,
+        journal = activate(ROOT, [(path, candidate) for path, _, candidate, _ in changes], guard,
                            lambda: recover_service(True, service),
                            lambda: verify_install(True),
                            lambda: recover_service(baseline, service),
-                           intent_for("install", baseline, service))
+                           intent_for("install", baseline, service),
+                           {path: st for path, _, _, st in changes})
         register(ROOT, journal, baseline)
         set_installed(REGISTRY, True)
         print("PASS: Activation committed:", journal)
 
 if __name__ == "__main__":
+    import sys
     try:
-        install()
+        if sys.argv[1:] == ["--verify-adopted"]:
+            verify_adopted()
+        elif not sys.argv[1:]:
+            install()
+        else:
+            raise SystemExit("Usage: moonraker_install.py [--verify-adopted]")
     except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         raise SystemExit("Moonraker installation stopped: " + str(error))
