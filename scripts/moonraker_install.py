@@ -11,7 +11,7 @@ from moonraker_transaction import snapshot, file_stamp, sync_directory
 from moonraker_ownership import register, unclassified_commits
 from moonraker_removal import restoration_plan, dependency_guard
 from moonraker_lifecycle import (
-    MARKER, intent_for, locked, ownership, recover_interruption, registry_bytes, set_installed,
+    MARKER, intent_for, locked, ownership, recover_interruption, registry_bytes, set_installed, storage_preflight,
 )
 
 CONFIG = Path("/usr/share/moonraker/moonraker.conf")
@@ -77,6 +77,7 @@ def verify_install(expected):
 
 def verify_adopted():
     firmware_guard()
+    storage_preflight(ROOT, REGISTRY)
     if ownership(ROOT)[0] != {"kind": "adopted"}:
         raise RuntimeError("Expected existing adopted ownership")
     if any(ROOT.glob("moonraker-*/PENDING")) or unclassified_commits(ROOT, [CONFIG, MODULE]):
@@ -99,6 +100,7 @@ def verify_install_intent(journal, records):
 
 def install():
     firmware_guard()
+    storage_preflight(ROOT, REGISTRY, create=True)
     with locked(ROOT):
         service = SERVICE.read_bytes()
         paths = [CONFIG, MODULE]

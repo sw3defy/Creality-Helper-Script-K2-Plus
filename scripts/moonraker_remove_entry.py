@@ -6,7 +6,7 @@ from moonraker_service_recovery import recover_service
 from moonraker_removal import dependency_guard, restore_owned
 from moonraker_lifecycle import (
     MARKER, finish_removal, intent_for, locked, ownership, recover_interruption,
-    registry_bytes, set_installed,
+    registry_bytes, set_installed, storage_preflight,
 )
 
 def preflight():
@@ -16,6 +16,7 @@ def preflight():
 
 def remove():
     firmware_guard()
+    storage_preflight(ROOT, REGISTRY, create=True)
     with locked(ROOT):
         service = SERVICE.read_bytes()
         paths = [CONFIG, MODULE]

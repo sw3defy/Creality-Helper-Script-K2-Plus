@@ -5,10 +5,12 @@ import io
 import json
 import os
 import subprocess
+import stat
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -23,6 +25,61 @@ from moonraker_service_guard import firmware_guard
 
 class Interrupted(BaseException):
     pass
+
+
+class StoragePreflight(unittest.TestCase):
+    def setUp(self):
+        self.mount = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.backups = self.mount / "helper-backups"
+        self.registry = self.mount / "helper-script/.installed"
+        self.registry.parent.mkdir()
+        st_dev = self.mount.stat().st_dev
+        self.device = SimpleNamespace(st_mode=stat.S_IFBLK, st_rdev=st_dev)
+        numbers = f"{os.major(st_dev)}:{os.minor(st_dev)}"
+        self.mountinfo = f"1 0 {numbers} / {self.mount} rw - ext4 /dev/fixture rw\n"
+        original_stat = Path.stat
+        def device_stat(path, *args, **kwargs):
+            return self.device if str(path) == "/dev/by-name/UDISK" else original_stat(path, *args, **kwargs)
+        self.enterContext(patch.object(Path, "stat", device_stat))
+        self.enterContext(patch.object(Path, "read_text", lambda *_: self.mountinfo))
+        self.stats = SimpleNamespace(f_flag=0, f_bavail=1024, f_frsize=4096)
+        self.enterContext(patch.object(lifecycle.os, "statvfs", lambda _: self.stats))
+
+    def test_rejects_missing_readonly_duplicate_and_wrong_device(self):
+        original = self.mountinfo
+        for entry in ("", original.replace("ext4", "tmpfs"), original + original,
+                      original.replace(" rw", " ro"),
+                      original + f"2 1 0:1 / {self.registry.parent} rw - ext4 /dev/other rw\n"):
+            self.mountinfo = entry
+            with self.assertRaises(RuntimeError):
+                lifecycle.storage_preflight(self.backups, self.registry, create=True)
+            self.assertFalse(self.backups.exists())
+        self.mountinfo = original
+        self.device.st_rdev = os.makedev(255, 255)
+        with self.assertRaisesRegex(RuntimeError, "device does not match"):
+            lifecycle.storage_preflight(self.backups, self.registry, create=True)
+        self.assertFalse(self.backups.exists())
+
+    def test_storage_capacity_and_durable_creation(self):
+        self.stats.f_bavail = 0
+        with self.assertRaisesRegex(RuntimeError, "available"):
+            lifecycle.storage_preflight(self.backups, self.registry, create=True)
+        self.assertFalse(self.backups.exists())
+        self.stats.f_bavail = 1024
+        with patch.object(lifecycle, "sync_directory") as sync:
+            lifecycle.storage_preflight(self.backups, self.registry, create=True)
+            sync.assert_called_once_with(self.mount)
+            sync.reset_mock()
+            lifecycle.storage_preflight(self.backups, self.registry)
+            sync.assert_not_called()
+        self.assertEqual(self.backups.stat().st_mode & 0o777, 0o700)
+
+    def test_rejects_symlink_before_creating_backup_root(self):
+        self.registry.parent.rmdir()
+        self.registry.parent.symlink_to(self.mount)
+        with self.assertRaisesRegex(RuntimeError, "symbolic link"):
+            lifecycle.storage_preflight(self.backups, self.registry, create=True)
+        self.assertFalse(self.backups.exists())
 
 
 class Lifecycle(unittest.TestCase):
@@ -62,6 +119,7 @@ class Lifecycle(unittest.TestCase):
                 module, ROOT=self.root, REGISTRY=self.registry, CONFIG=self.config,
                 MODULE=self.module, SERVICE=self.service, api=self.api, guard=lambda: None,
                 firmware_guard=lambda: None, recover_service=self.restart,
+                storage_preflight=lambda *args, **kwargs: None,
             ))
         stack.enter_context(patch.object(install, "prepare_module",
                                          lambda data: {b"original": b"corrected", b"corrected": b"corrected"}[data]))
@@ -493,13 +551,17 @@ class Lifecycle(unittest.TestCase):
 class MenuEntrypoint(unittest.TestCase):
     def test_installer_checks_module_closure_before_promotion(self):
         source = Path(install.__file__).resolve().parents[1]
+        plan = (source / "docs/moonraker-option-1-final-safety-review.md").read_text(encoding="utf-8")
+        allowlist = plan.split("```text\n", 1)[1].split("```", 1)[0].split()
         with tempfile.TemporaryDirectory() as directory:
             stage = Path(directory)
             (stage / "scripts").mkdir()
-            paths = [source / "helper.sh", source / "install-maintenance.sh", source / "scripts/system.sh",
-                     source / "scripts/moonraker.sh", *(source / "scripts").glob("moonraker_*.py")]
-            for path in paths:
-                (stage / path.relative_to(source)).write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+            for name in [*allowlist, "scripts/system.sh", "install-maintenance.sh"]:
+                path = Path(name)
+                self.assertFalse(path.is_absolute())
+                self.assertNotIn("..", path.parts)
+                self.assertNotEqual(path, Path("scripts/camera.sh"))
+                (stage / path).write_bytes((source / path).read_bytes().replace(b"\r\n", b"\n"))
             command = ["sh", str(stage / "install-maintenance.sh"), "--check-option1", str(stage)]
             subprocess.run(command, check=True, capture_output=True)
             (stage / "scripts/moonraker_lifecycle.py").unlink()

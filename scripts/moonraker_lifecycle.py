@@ -14,9 +14,60 @@ from moonraker_transaction import atomic_replace, snapshot, sync_directory
 MARKER = b"moonraker_extensions"
 
 
+def mounted_udisk(mount, managed, mountinfo):
+    mounts = []
+    for line in mountinfo.splitlines():
+        left, sep, right = line.partition(" - ")
+        fields = left.split()
+        if not sep or len(fields) < 6 or len(right.split()) < 3:
+            raise RuntimeError("Cannot interpret mount table")
+        point = Path(fields[4])
+        if point == mount:
+            mounts.append((fields, right.split()))
+        elif any(point == path or path in point.parents for path in managed):
+            raise RuntimeError("Nested mount under Moonraker managed storage")
+    if len(mounts) != 1:
+        raise RuntimeError("UDISK mount missing or ambiguous")
+    fields, filesystem = mounts[0]
+    if (fields[3] != "/" or filesystem[0] != "ext4"
+            or any("rw" not in options.split(",") for options in (fields[5], filesystem[2]))):
+        raise RuntimeError("UDISK is not the expected writable ext4 filesystem")
+    return fields[2]
+
+
+def storage_preflight(root, registry, create=False):
+    mount = root.parent
+    managed = (root, registry.parent)
+    if (registry.parent.parent != mount or mount.resolve() != mount
+            or any(path.resolve() != path for path in managed)):
+        raise RuntimeError("Unexpected UDISK storage path or symbolic link")
+    mounted_device = mounted_udisk(mount, managed, Path("/proc/self/mountinfo").read_text())
+    device = Path("/dev/by-name/UDISK").stat()
+    mount_stat = mount.stat()
+    if not stat.S_ISBLK(device.st_mode) or any(
+            mounted_device != f"{os.major(dev)}:{os.minor(dev)}" for dev in (device.st_rdev, mount_stat.st_dev)):
+        raise RuntimeError("UDISK device does not match the mounted filesystem")
+    fs = os.statvfs(mount)
+    if fs.f_flag & os.ST_RDONLY or fs.f_bavail * fs.f_frsize < 1024 * 1024:
+        raise RuntimeError("UDISK is read-only or has less than 1 MiB available")
+    def check_directory(path):
+        st = path.lstat()
+        if (not stat.S_ISDIR(st.st_mode) or st.st_dev != mount_stat.st_dev
+                or st.st_uid != os.geteuid() or st.st_mode & 0o022):
+            raise RuntimeError("Unexpected Moonraker storage directory: " + str(path))
+    check_directory(registry.parent)
+    if create:
+        try:
+            root.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+    check_directory(root)
+    if create:
+        sync_directory(mount)
+
+
 @contextmanager
 def locked(root):
-    root.mkdir(parents=True, exist_ok=True)
     fd = os.open(root / ".moonraker.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "rb+") as lock:
         if not stat.S_ISREG(os.fstat(lock.fileno()).st_mode):
