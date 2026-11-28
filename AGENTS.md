@@ -1,0 +1,24 @@
+# K2 Plus Helper Script — agent instructions
+
+## Authority and workflow
+The owner approves hardware-risk operations and releases. ChatGPT conversation is the technical review channel; local coding agent executes work and reports evidence. Do not assume the chat can see local terminal output. Work on maintenance/2026-11-safe-update-audit only; never merge, publish, force push or change main without explicit approval. Inspect current source and prior audit docs before changes. Work autonomously on isolated tests and source changes; stop for actual hardware-risk approvals. Consolidate regression tests into repeatable scripts, not individual manual commands. Report commits, test counts, failures, limitations and exact live changes. Never claim unexecuted tests passed.
+
+## Printer safety — mandatory
+- No factory reset, hard reset, firmware flashing, bootloader changes, partition edits, direct overlay upper/lower manipulation or stock firmware replacement.
+- Preserve Creality stock services, CFS, macros, configs and screen functionality. Only narrowly scoped, reviewed overlay changes with verified backups are allowed. Never globally rename stock macros.
+- Existing camera fix is protected: preserve exact injected blocks, go2rtc config, camera services and nginx routing. Do not redesign or replace it.
+- Local LAN SSH only; never expose printer SSH publicly or commit credentials. Verify target identity before commands. No unrestricted unattended root mutation.
+- Read-only diagnostics first. Before any live mutation, require owner approval for exact scope, confirm idle printer, empty queue, safe temperatures where relevant, healthy Klipper/Moonraker, available space and verified rollback. Require separate approval for reboot, service interruption or physical motion/heating/extrusion. Never bypass safeguards.
+- Backups must survive reboot, preserve permissions/ownership, include hashes and recovery instructions. Fail closed on unknown firmware, changed files, pending journals or ambiguous ownership. Never silently delete backups.
+- Preserve canonical Moonraker startup /etc/init.d/moonraker and /etc/rc.d/S56moonraker. Keep native Moonraker Update Manager disabled; it can update core components. Safe Update Manager is separate, allowlisted, option 29.
+- HelixScreen installation requires explicit advance notice and mandatory reboot after installation; startup may take longer. No forced hard reset.
+- Fan sliders must use stock macros. Do not assume Timelapse caused nozzle clogging; evidence is inconclusive.
+
+## Feature order
+Finish each feature before advancing: 1 Moonraker Extensions, 2 Fluidd, 3 Mainsail, 4 Camera Support, 5 Fans Control Macros, 6 Useful Macros, 7 Save Z-Offset, 8 M600, 9 KAMP, 10 Improved Shapers, 11 Moonraker Timelapse, 12 HelixScreen, 13 Entware, 14 OctoEverywhere, 15 Mobileraker, 16 Git Backup. Tools and removal follow. Respect dependency checks and blocked features. Beginner-proof prompts and actual success verification. Update wiki after validation, not before.
+
+## Current handoff — 2026-11-28
+PR #7, maintenance branch. Option 1 only. K2-MR-068: 21/23 passed, failures 16 reinstall after removal and 21 production owned removal integration. Test 20 only verified safe refusal after committed interruption; automatic recovery not implemented. Latest commits 2ed796ccf133d6281df9dbce174814f2ada01449 and 69e51853c02db682f9d3a625640c4e5be79905ca implement historical retirement classification; untested. Complete owned removal integration, registry/ownership consistency and interruption handling, then run consolidated regression locally with mocked service callbacks and disposable fixtures. Include tampered archives, unknown journals, lock contention, failed restarts and repeated lifecycle. Do not rely on source-string checks as integration tests.
+Live printer has adopted ownership, existing KAMP and Timelapse markers, active Timelapse component; do not remove live Moonraker or dependencies just to test. Original backups exist under /mnt/UDISK/helper-backups. Existing config and preprocessor corrections work; stock config effective object processing was False, corrected True; legacy object commands corrected to EXCLUDE_OBJECT_DEFINE/START/END. Live metadata smoke passed. Protected fingerprints on printer /tmp/K2-MR-062.sha256, 056, 045, 040 (may disappear after reboot; preserve baseline before reboot). Live fresh activation and reboot persistence not verified. Do not claim physical CFS or printing validation from simulations.
+Read docs/moonraker-live-findings-2026-11-24.md, docs/maintenance-menu-order.md, docs/installer-usability-requirements.md and relevant audit docs. Fluidd overlay rename EXDEV remains blocked; Mainsail v2.19.0 live update passed but do not advance yet.
+For any manual PuTTY block use unique sequential test ID, START/END banners and exit status. Next ID K2-MR-069. Prefer agent-run tests and compact consolidated evidence.
