@@ -1,11 +1,21 @@
 # Creality K2 Plus - Helper Script
 
-## WORK IN PROGRESS — 24 November 2026
+## ACTIVE DEVELOPMENT — 28 November 2026
 
-Public installation is temporarily suspended. Legacy installers have been withdrawn from main; existing printers are unchanged. We are rebuilding and hardware-testing in dependency order, starting with Moonraker Extensions & Update Manager (option 1). Goals: automatic prerequisite and health checks, beginner-friendly guidance, verified installation/update/repair, backups and rollback, and preservation of Creality stock firmware, CFS and camera functionality.
+**The project is actively maintained. Public installation remains temporarily suspended** while we rebuild and validate the Helper Script in dependency order. Existing installations are not automatically modified.
 
-The revised development menu has opened successfully on a real K2 Plus. Fluidd/Mainsail safeguards passed offline tests but require hardware validation. Moonraker migration and other blocked installers remain unresolved. Three Benchy failures with nozzle clogs are under investigation; Timelapse causation is unconfirmed. Follow [development PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7). Our target is to complete fixes and hardware validation by Sunday, 29 November 2026 (end of this week). This is a development goal, not a guaranteed release date; public installation will resume only after acceptance checks pass.
+### Latest development progress
 
+- Moonraker Extensions (option 1): the latest development report records 38/38 isolated lifecycle tests and all four Docker regression suites passing. Independent technical review and final hardware acceptance remain pending.
+- Mainsail v2.19.0: live update and camera functionality verified on the development K2 Plus.
+- Fluidd: an overlay filesystem installation issue has been identified; a safe update strategy is still under development.
+- The existing camera fix, stock firmware, CFS, touchscreen and stock macros remain protected requirements.
+- Timelapse and nozzle-clogging reports remain under investigation; causation is not established.
+- Native Moonraker Update Manager remains disabled; the separate Safe Update Manager is not yet available.
+
+Development continues with verified backups, rollback, compatibility checks and beginner-friendly installation guidance. Isolated test results do not establish compatibility with every firmware version or physical printing and CFS behavior.
+
+Follow [development PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7) and the [project Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/) for progress. The previous 29 November target is not a confirmed release date. Public installation will resume only after acceptance checks pass.
 
 A menu-driven helper script for the **Creality K2 Plus** and **K2 Plus Combo (with CFS)**.
 
