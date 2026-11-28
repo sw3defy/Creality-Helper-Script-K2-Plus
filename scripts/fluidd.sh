@@ -1,11 +1,13 @@
 #!/bin/sh
-# fluidd.sh - Install, repair, or remove Fluidd for K2 Plus
-#
-# The K2 Plus ships with Fluidd pre-installed at /usr/share/fluidd served on port 4408.
-# This script can:
-#   install  - download and install the latest Fluidd (replaces stock or broken install)
-#   remove   - remove Fluidd static files (nginx block stays, port 4408 will 404)
-#   restore  - restore the nginx config to serve Fluidd on port 4408
+# The stock Fluidd installation is available for read-only status checks.
+case "${1-}" in
+    install|remove|restore)
+        printf '%s\n' 'Fluidd option 2 is blocked pending verified overlay promotion and rollback.' >&2
+        exit 1
+        ;;
+    status) ;;
+    *) printf 'Usage: %s [install|remove|restore|status]\n' "$0" >&2; exit 2 ;;
+esac
 
 SCRIPT_DIR=/mnt/UDISK/helper-script
 . "$SCRIPT_DIR/scripts/system.sh"

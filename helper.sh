@@ -116,7 +116,7 @@ confirm_install() {
 handle_choice() {
     case "$1" in
         1)  run_moonraker_option install ;;
-        2)  echo "Blocked: overlay-compatible Fluidd installer pending." ;;
+        2)  sh "$SCRIPTS_DIR/fluidd.sh" install ;;
         3)  confirm_install "Mainsail" && sh "$SCRIPTS_DIR/mainsail.sh" install ;;
         4) sh "$SCRIPTS_DIR/camera.sh" install ;;
         5)  confirm_install "Fans Control Macros" && sh "$SCRIPTS_DIR/fans.sh" install ;;

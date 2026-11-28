@@ -193,8 +193,10 @@ def verify_http(name, target):
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in PROJECTS:
         raise SystemExit("Usage: web_ui_release.py fluidd|mainsail")
-    require_idle()
     name = sys.argv[1]
+    if name == "fluidd":
+        raise RuntimeError("Fluidd option 2 is blocked pending verified overlay promotion and rollback")
+    require_idle()
     repo, asset_name = PROJECTS[name]
     target = Path("/usr/share") / name
     if (Path("/rom/usr/share") / name).exists():

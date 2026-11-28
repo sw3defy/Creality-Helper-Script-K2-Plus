@@ -1,13 +1,16 @@
 """Disposable EXDEV and file-level publication fixture. No mounts or printer paths."""
 import errno
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from moonraker_transaction import atomic_replace, snapshot, sync_directory
+import web_ui_release
 
 
 class FluiddFilesystemFixture(unittest.TestCase):
@@ -74,6 +77,32 @@ class FluiddFilesystemFixture(unittest.TestCase):
         sync_directory(self.served)
         self.assertFalse(self.new_asset.exists())
         self.assertEqual(self.index.read_bytes(), self.old_index)
+
+    def test_fluidd_entrypoints_refuse_before_storage_service_or_network(self):
+        script = Path(web_ui_release.__file__).with_name("fluidd.sh")
+        for rom_present in (False, True):
+            with self.subTest(rom_present=rom_present):
+                rom = self.base / "rom/usr/share/fluidd"
+                if rom_present:
+                    rom.mkdir(parents=True)
+                shell = self.base / "fluidd.sh"
+                shell.write_bytes(script.read_bytes().replace(b"\r\n", b"\n")
+                                  .replace(b"/mnt/UDISK/helper-script", os.fsencode(self.base))
+                                  .replace(b"/rom/usr/share/fluidd", os.fsencode(rom)))
+                source = self.base / "scripts"
+                source.mkdir(exist_ok=True)
+                (source / "system.sh").write_text("echo unexpected-system-access >&2; exit 92\n")
+                for action in ("install", "remove", "restore"):
+                    result = subprocess.run(["sh", str(shell), action], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("Fluidd option 2 is blocked", result.stderr)
+                    self.assertNotIn("unexpected-system-access", result.stderr)
+                with patch.object(sys, "argv", ["web_ui_release.py", "fluidd"]), \
+                     patch.object(web_ui_release, "require_idle", side_effect=AssertionError("service access")), \
+                     patch.object(web_ui_release, "Path", side_effect=AssertionError("storage access")), \
+                     patch.object(web_ui_release, "get_json", side_effect=AssertionError("network access")):
+                    with self.assertRaisesRegex(RuntimeError, "Fluidd option 2 is blocked"):
+                        web_ui_release.main()
 
 
 if __name__ == "__main__":
