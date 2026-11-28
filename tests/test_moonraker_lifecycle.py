@@ -219,6 +219,39 @@ class Lifecycle(unittest.TestCase):
         self.assertFalse(self.installed())
         self.assertEqual(self.restarts, [True, False, True, False])
 
+    def test_unhealthy_pending_install_is_classified_without_writes_or_restart(self):
+        self.fail = [Interrupted()]
+        with self.assertRaises(Interrupted):
+            install.install()
+        existing = {path: path.read_bytes() for path in (self.config, self.module)}
+        with patch.object(install, "guard", side_effect=OSError("API unavailable")):
+            with self.assertRaisesRegex(RuntimeError, r"verified offline rollback inputs \(2/2"):
+                install.install()
+            self.config.write_bytes(b"independent edit")
+            with self.assertRaisesRegex(RuntimeError, "manual review: Independent modification"):
+                install.install()
+        self.assertEqual(self.config.read_bytes(), b"independent edit")
+        self.assertEqual(self.module.read_bytes(), existing[self.module])
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [True])
+        self.assertEqual(len(list(self.root.glob("*/PENDING"))), 1)
+
+    def test_unhealthy_pending_removal_does_not_bypass_dependency_guard(self):
+        install.install()
+        self.fail = [Interrupted()]
+        with self.assertRaises(Interrupted):
+            removal.remove()
+        existing = {p: p.read_bytes() for p in (self.config, self.module, self.registry)}
+        with patch.object(removal, "guard", side_effect=OSError("API unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "Pending remove has verified offline rollback inputs"):
+                removal.remove()
+        self.assertEqual(existing, {p: p.read_bytes() for p in existing})
+        self.components.append("timelapse")
+        with self.assertRaisesRegex(RuntimeError, "Remove active Moonraker Timelapse"):
+            removal.remove()
+        self.assertEqual(existing, {p: p.read_bytes() for p in existing})
+        self.assertEqual(self.restarts, [True, False])
+
     def test_commit_before_registration(self):
         with patch.object(install, "register", side_effect=Interrupted()):
             with self.assertRaises(Interrupted):

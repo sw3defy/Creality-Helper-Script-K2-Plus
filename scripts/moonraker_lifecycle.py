@@ -7,7 +7,7 @@ from pathlib import Path
 
 from moonraker_journal import digest, read_json, valid_marker, verify_backup
 from moonraker_ownership import load, register, retire_owned, unclassified_commits, prepare_retirement
-from moonraker_recovery import recover_pending
+from moonraker_recovery import inspect_pending, recover_pending
 from moonraker_removal import restoration_plan
 from moonraker_transaction import atomic_replace, snapshot, sync_directory
 
@@ -147,6 +147,7 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
     if (not names.issubset({str(path) for path in paths})
             or intent.get("manifest") != digest(snapshot(journal / "manifest.json")[0])):
         raise RuntimeError("Journal paths or manifest changed")
+    recovery_paths = [Path(name) for name in names]
     action = intent.get("action")
     baseline = intent.get("baseline")
     if action == "install" and record is None:
@@ -158,15 +159,29 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
         expected = intent_for("remove", True, service, installation)
         if record_mapping(records) != record_mapping(verify_backup(installation), inverse=True):
             raise RuntimeError("Interrupted removal does not reverse the owned installation")
-        removal_guard()
     else:
         raise RuntimeError("Unexpected transaction ownership. Manual review is required.")
     expected["manifest"] = intent["manifest"]
     if intent != expected:
         raise RuntimeError("Unexpected operation or startup service fingerprint")
-    guard()
+    try:
+        guard()
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+        if journal not in pending:
+            raise RuntimeError("Cannot finalize committed Moonraker state until health and idle checks pass") from error
+        try:
+            _, changed = inspect_pending(journal, recovery_paths, records)
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as invalid:
+            raise RuntimeError("Pending transaction needs manual review: " + str(invalid)) from invalid
+        raise RuntimeError(
+            f"Pending {action} has verified offline rollback inputs ({changed}/{len(records)} candidate files). "
+            "Live recovery remains blocked until health and idle checks pass. "
+            "Preserve the journal and request review if the service cannot recover."
+        ) from error
+    if action == "remove":
+        removal_guard()
     if journal in pending:
-        recover_pending(journal, [Path(name) for name in names],
+        recover_pending(journal, recovery_paths,
                         lambda: recover_service(baseline, service), records)
         print("Recovered an interrupted Moonraker operation. Original files and backups were preserved.")
         return

@@ -4,7 +4,8 @@ from pathlib import Path
 from moonraker_journal import verify_backup, digest, mark_rolled_back, check_file, valid_marker
 from moonraker_transaction import atomic_replace, snapshot
 
-def recover_pending(journal, allowed_paths, verify, expected=None):
+def inspect_pending(journal, allowed_paths, expected=None):
+    """Validate rollback inputs and classify current files without changing them."""
     journal = Path(journal)
     if (not valid_marker(journal / "PENDING")
             or any((journal / state).exists() or (journal / state).is_symlink()
@@ -16,13 +17,22 @@ def recover_pending(journal, allowed_paths, verify, expected=None):
     allowed = {str(Path(p)) for p in allowed_paths}
     if len(records) != len(allowed) or {r["path"] for r in records} != allowed:
         raise RuntimeError("Unexpected recovery paths")
+    candidate_count = 0
     for r in records:
         p = Path(r["path"])
         data, s = snapshot(p)
         if (stat.S_IMODE(s.st_mode), s.st_uid, s.st_gid) != (r["mode"], r["uid"], r["gid"]):
             raise RuntimeError("Unexpected file metadata")
-        if digest(data) not in (r["original"], r["candidate"]):
+        actual = digest(data)
+        if actual not in (r["original"], r["candidate"]):
             raise RuntimeError("Independent modification: " + str(p))
+        candidate_count += actual == r["candidate"]
+    return records, candidate_count
+
+
+def recover_pending(journal, allowed_paths, verify, expected=None):
+    journal = Path(journal)
+    records, _ = inspect_pending(journal, allowed_paths, expected)
     for r in reversed(records):
         p = Path(r["path"])
         data, current_st = snapshot(p)
