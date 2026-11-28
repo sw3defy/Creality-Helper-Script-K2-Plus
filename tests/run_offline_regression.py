@@ -1,4 +1,6 @@
 """Run the fixed regression set in the isolated Docker command documented in docs."""
+import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +15,36 @@ SUITES = (
     "test_web_ui_camera.py",
     "test_fluidd_overlay_fixture.py",
 )
+
+
+def checkout_head():
+    git = SOURCE / ".git"
+    try:
+        head = (git / "HEAD").read_text(encoding="ascii").strip()
+        if head.startswith("ref: "):
+            ref = head[5:]
+            if not ref.startswith("refs/heads/") or ".." in Path(ref).parts:
+                return "unavailable"
+            loose = git / ref
+            if loose.is_file():
+                head = loose.read_text(encoding="ascii").strip()
+            else:
+                head = next((line.split()[0] for line in (git / "packed-refs").read_text(encoding="ascii").splitlines()
+                             if line.endswith(" " + ref)), "")
+        return head if re.fullmatch(r"[0-9a-f]{40,64}", head) else "unavailable"
+    except (OSError, UnicodeError):
+        return "unavailable"
+
+
+def report_inputs(stage):
+    manifest = []
+    for path in sorted(stage.rglob("*")):
+        if path.is_file():
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest.append(f"{digest}  {path.relative_to(stage).as_posix()}\n")
+    print(f"Checkout HEAD: {checkout_head()}", flush=True)
+    print(f"Normalized suite inputs: {len(manifest)} files, manifest SHA-256 "
+          + hashlib.sha256("".join(manifest).encode()).hexdigest(), flush=True)
 
 
 def main():
@@ -30,13 +62,21 @@ def main():
         # Windows Git checkouts may use CRLF. Normalize only the disposable copy.
         for path in [*stage.glob("*.sh"), *(stage / "scripts").glob("*.sh")]:
             path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+        report_inputs(stage)
         checks = [("installer shell syntax", ["sh", "-n", "install-maintenance.sh"])]
         checks.extend((name, [sys.executable, "-B", "tests/" + name]) for name in SUITES)
         failed = []
         for name, command in checks:
-            status = subprocess.run(command, cwd=stage).returncode
-            print(f"{name}: exit={status}", flush=True)
-            if status:
+            result = subprocess.run(command, cwd=stage, capture_output=True, text=True, errors="replace")
+            print(result.stdout, end="", flush=True)
+            print(result.stderr, end="", file=sys.stderr, flush=True)
+            summary = next((line for line in reversed(result.stderr.splitlines())
+                            if line.startswith(("OK", "FAILED"))), "")
+            skipped = re.search(r"\bskipped=(\d+)", summary)
+            expected = re.search(r"\bexpected failures=(\d+)", summary)
+            print(f"{name}: exit={result.returncode} skipped={skipped[1] if skipped else 0} "
+                  f"expected_failures={expected[1] if expected else 0}", flush=True)
+            if result.returncode:
                 failed.append(name)
         if failed:
             print("Failed checks: " + ", ".join(failed), file=sys.stderr)

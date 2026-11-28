@@ -1,0 +1,13 @@
+# PR 7 supervisor implementation queue
+
+This report covers supervisor comment `7247359815`. All five changes were developed on `maintenance/2026-11-safe-update-audit` and tested in disposable Docker fixtures. There was no printer access.
+
+| Queue item | Commit and verification |
+| --- | --- |
+| 1. Fluidd refusal | `a980068807bf2e15b5c1415d3634490361779155`. The menu and shell mutation routes refuse before loading system helpers. The Python route refuses before idle, storage or network checks. The fixture exercises both ROM-present and ROM-absent cases. A misplaced fixture assertion failed on the first run and was corrected. Final run passed 39 lifecycle and 5 Fluidd cases. |
+| 2. UDISK preflight | `e40420694891276cc0bcf827a604202f748baae9`. Requires a unique writable ext4 mount matched to the UDISK block device, checks available space and managed directories, then durably creates the backup root before lock access. Tested missing, wrong, read-only, duplicate and nested mounts, inadequate space and symlink paths. Final run passed 42 lifecycle and 5 Fluidd cases. |
+| 3. Unhealthy pending transaction | `b07d0996ee4ba31fb58fc9b6db852fe2298205ec`. Pending file states and backups can be classified for offline review. The physical recovery path still requires healthy, idle services and removal dependency checks. Final run passed 44 lifecycle and 5 Fluidd cases. |
+| 4. Retirement and rollback durability | `6743449c384f1840a8b31207c1e7ede662e33e2f`. History validation precedes durability repair. Destination directories sync before the root. Rollback independently attempts each managed parent sync even when one fails and retains the pending marker on failure. Final run passed 47 lifecycle and 5 Fluidd cases. |
+| 5. Regression provenance and camera preservation | The commit containing this report adds input manifest hashes and explicit skip counts to the fixed runner, includes Fluidd fixtures in CI, and verifies exact preserved camera bytes. CRLF is preserved and non-UTF-8 indexes are refused before modifying the candidate. The camera installer, camera services, nginx routing and stock files are outside this change. The final suite counts are reported on PR 7 with the tested commit and normalized input manifest hash. |
+
+The earlier morning report records historical expected failures and staging status at that time. Its two camera byte-preservation gaps are covered by passing tests in item 5. The reviewed deployment plan remains pinned to its original proposal pending independent technical acceptance. No hardware compatibility, power-loss behavior, stock CFS operation or real overlay copy-up is established by these fixtures. Fluidd Option 2 remains blocked.

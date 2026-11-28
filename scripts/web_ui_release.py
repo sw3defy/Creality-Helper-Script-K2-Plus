@@ -35,12 +35,18 @@ def get_json(url):
 CAMERA_FUNCTIONS = ("enableCamera", "enableMainsailCams")
 CAMERA_BLOCK = re.compile(r"<script\b[^>]*>[\s\S]*?</script\s*>", re.I)
 
+def read_ui_index(path):
+    try:
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise RuntimeError("Cannot preserve exact camera bytes in a non-UTF-8 UI index") from error
+
 def extract_camera_scripts(index_path):
     if index_path.is_symlink():
         raise RuntimeError("Refusing symlinked web UI index")
     if not index_path.is_file():
         return []
-    content = index_path.read_text(encoding="utf-8", errors="replace")
+    content = read_ui_index(index_path)
     scripts = []
     for block in CAMERA_BLOCK.findall(content):
         if any(re.search(r"\bfunction\s+" + name + r"\s*\(", block)
@@ -85,7 +91,7 @@ def preserve_camera_scripts(source_index, staged_index):
         return False
     if staged_index.is_symlink() or not staged_index.is_file():
         raise RuntimeError("Missing or symlinked staged UI index")
-    content = staged_index.read_text(encoding="utf-8")
+    content = read_ui_index(staged_index)
     if any(re.search(r"\bfunction\s+" + name + r"\s*\(", content)
            for name in CAMERA_FUNCTIONS):
         raise RuntimeError("Staged UI already has camera customization; manual review required")
@@ -93,7 +99,7 @@ def preserve_camera_scripts(source_index, staged_index):
         raise RuntimeError("Staged UI has no unique closing body tag")
     content = re.sub(r"</body>", lambda match: "\n".join(scripts) + "\n" + match.group(),
                      content, count=1, flags=re.I)
-    staged_index.write_text(content, encoding="utf-8")
+    staged_index.write_bytes(content.encode("utf-8"))
     return True
 
 def validate_release_archive(archive):
@@ -207,7 +213,7 @@ def main():
     # Copy the exact existing script into the validated staging directory
     # before swapping the web UI. Unknown injections fail closed.
     camera_index = target / "index.html"
-    extract_camera_scripts(camera_index)
+    camera_blocks = extract_camera_scripts(camera_index)
     release = get_json("https://api.github.com/repos/{}/releases/latest".format(repo))
     assets = [a for a in release.get("assets", []) if a.get("name") == asset_name]
     if len(assets) != 1:
@@ -269,10 +275,12 @@ def main():
         promotion = Path(tempfile.mkdtemp(prefix="." + name + "-promote-", dir="/usr/share"))
         local_stage = promotion / "files"
         shutil.copytree(stage, local_stage)
-        if extract_camera_scripts(local_stage / "index.html") != extract_camera_scripts(camera_index):
+        if extract_camera_scripts(local_stage / "index.html") != camera_blocks:
             raise RuntimeError("Camera preservation verification failed")
         require_idle()
         verify_http(name, target)
+        if extract_camera_scripts(camera_index) != camera_blocks:
+            raise RuntimeError("Active camera injection changed during staging")
         swapped = promote_staged_ui(local_stage, target, backup)
         try:
             verify_http(name, target)

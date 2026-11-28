@@ -2,6 +2,7 @@
 """Offline tests: preserve original camera JS when replacing web UI assets."""
 import importlib.util
 import tempfile
+import unittest
 import zipfile
 from pathlib import Path
 
@@ -142,3 +143,76 @@ with tempfile.TemporaryDirectory() as directory:
     assert not backup.exists(), "Original must be restored to active directory"
 
 print("PASS: offline camera JS preserved exactly; original UI unchanged")
+
+
+class CameraBytePreservation(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        root = Path(self.directory.name)
+        self.original = root / "active-index.html"
+        self.staged = root / "staged-index.html"
+        self.staged_html = b"<HTML><BODY>candidate</BODY></HTML>"
+        self.staged.write_bytes(self.staged_html)
+
+    def preserve(self, block):
+        served = b"<html><body>active" + block + b"</body></html>"
+        self.original.write_bytes(served)
+        self.assertTrue(module.preserve_camera_scripts(self.original, self.staged))
+        self.assertEqual(self.original.read_bytes(), served)
+        return self.staged.read_bytes()
+
+    def test_multiline_utf8_blocks_survive_byte_for_byte(self):
+        for name in ("enableCamera", "enableMainsailCams"):
+            with self.subTest(name=name):
+                self.staged.write_bytes(self.staged_html)
+                block = ('<SCRIPT type="text/javascript">\n'
+                         f'  function {name} () {{ return "Kamera Å"; }}  \n'
+                         '</SCRIPT>').encode("utf-8")
+                self.assertEqual(self.preserve(block),
+                                 b"<HTML><BODY>candidate" + block + b"\n</BODY></HTML>")
+
+    def test_contiguous_legacy_block_survives_byte_for_byte(self):
+        block = (b'<iframe id="go2rtc_keepalive"></iframe><script>\n'
+                 b'var cameraReady; function enableCamera() {}\n'
+                 b'function checkAndReload() {fetch("/go2rtc/api/streams");}\n</script>')
+        self.assertEqual(self.preserve(block),
+                         b"<HTML><BODY>candidate" + block + b"\n</BODY></HTML>")
+
+    def test_ambiguous_legacy_block_leaves_both_indexes_unchanged(self):
+        served = (b'<iframe id="go2rtc_keepalive"></iframe>\n<script>\n'
+                  b'var cameraReady; function enableCamera() {}\n'
+                  b'function checkAndReload() {fetch("/go2rtc/api/streams");}\n</script>')
+        self.original.write_bytes(served)
+        with self.assertRaisesRegex(RuntimeError, "not contiguous"):
+            module.preserve_camera_scripts(self.original, self.staged)
+        self.assertEqual(self.original.read_bytes(), served)
+        self.assertEqual(self.staged.read_bytes(), self.staged_html)
+
+    def test_crlf_camera_block_survives_byte_for_byte(self):
+        block = b"<script>\r\nfunction enableCamera() {}\r\n</script>"
+        self.staged.write_bytes(b"<HTML>\r\n<BODY>candidate</BODY></HTML>")
+        self.assertEqual(self.preserve(block),
+                         b"<HTML>\r\n<BODY>candidate" + block + b"\n</BODY></HTML>")
+
+    def test_invalid_utf8_camera_block_is_refused(self):
+        served = b"<script>function enableCamera() { /* \xff */ }</script>"
+        self.original.write_bytes(served)
+        with self.assertRaises((RuntimeError, UnicodeError)):
+            module.preserve_camera_scripts(self.original, self.staged)
+        self.assertEqual(self.original.read_bytes(), served)
+        self.assertEqual(self.staged.read_bytes(), self.staged_html)
+
+    def test_invalid_utf8_candidate_leaves_source_and_candidate_unchanged(self):
+        served = b"<script>function enableCamera() {}</script>"
+        staged = b"<body>\xff</body>"
+        self.original.write_bytes(served)
+        self.staged.write_bytes(staged)
+        with self.assertRaisesRegex(RuntimeError, "non-UTF-8"):
+            module.preserve_camera_scripts(self.original, self.staged)
+        self.assertEqual(self.original.read_bytes(), served)
+        self.assertEqual(self.staged.read_bytes(), staged)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
