@@ -513,12 +513,11 @@ class MenuEntrypoint(unittest.TestCase):
             root = Path(directory)
             entry = root / "moonraker.sh"
             entry.write_bytes(shell)
-            python = root / "python3"
-            python.write_text('#!/bin/sh\nprintf "%s\\n" "$2"\nexit 17\n')
-            python.chmod(0o700)
+            (root / "python3").symlink_to(sys.executable)
             env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
             for action, module in (("install", "moonraker_install.py"),
                                    ("remove", "moonraker_remove_entry.py")):
+                (root / module).write_text("import sys\nprint(__file__)\nsys.exit(17)\n")
                 with self.subTest(action=action):
                     def run(answer):
                         return subprocess.run(["sh", str(entry), action], input=answer,
