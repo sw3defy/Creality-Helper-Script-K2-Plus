@@ -1,11 +1,20 @@
 """Read-only live Moonraker service guard."""
 import json
+import subprocess
 import urllib.request
 from pathlib import Path
 
 BASE = "http://127.0.0.1:7125"
 CONFIG = "/usr/share/moonraker/moonraker.conf"
 SERVICE = Path("/etc/init.d/moonraker")
+
+def firmware_guard():
+    values = [
+        subprocess.check_output(["sh", "/etc/ota_bin/" + script], text=True, timeout=10).strip()
+        for script in ("get_ota_board_name.sh", "get_ota_current_version.sh")
+    ]
+    if values != ["CR0CN240110C10", "1.1.5.5"]:
+        raise RuntimeError("This printer board or firmware version has not been validated for option 1.")
 
 def api(path):
     with urllib.request.urlopen(BASE + path, timeout=10) as r:

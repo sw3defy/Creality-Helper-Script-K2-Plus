@@ -32,14 +32,22 @@ def restoration_plan(journal, allowed_paths):
         raise RuntimeError("Empty ownership journal")
     return changes
 
-def restore_owned(root, journal, allowed_paths, preflight, restart, verify, recover):
+def restore_owned(root, journal, allowed_paths, preflight, restart, verify, recover, intent=None):
     from moonraker_activation import activate
     changes = restoration_plan(journal, allowed_paths)
     def check():
         preflight()
         if restoration_plan(journal, allowed_paths) != changes:
             raise RuntimeError("Restoration plan changed")
-    return activate(root, changes, check, restart, verify, recover)
+    return activate(root, changes, check, restart, verify, recover, intent)
+
+def dependency_guard(registry, api):
+    from moonraker_lifecycle import registry_bytes
+    installed = registry_bytes(registry).splitlines()
+    for dependency, label in ((b"kamp", "KAMP"), (b"moonraker_timelapse", "Moonraker Timelapse")):
+        if dependency in installed:
+            raise RuntimeError("Remove " + label + " first")
+    active_dependency_guard(api)
 
 def removal_preflight(root, registry, allowed_paths):
     from moonraker_ownership import load

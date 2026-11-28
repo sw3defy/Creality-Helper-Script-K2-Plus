@@ -1,7 +1,9 @@
 """Explicit ownership records; never infer ownership from old backups."""
 import json
+import stat
 from pathlib import Path
-from moonraker_journal import durable_write, digest
+from moonraker_journal import digest
+from moonraker_transaction import atomic_replace
 
 def register(root, journal=None, baseline=None):
     root = Path(root)
@@ -17,21 +19,27 @@ def register(root, journal=None, baseline=None):
             raise RuntimeError("Missing original processing state")
         record = {"kind": "owned", "journal": journal.name, "baseline": baseline,
                   "manifest": digest((journal / "manifest.json").read_bytes())}
-    durable_write(target, json.dumps(record).encode())
+    atomic_replace(target, json.dumps(record).encode(), create=True)
     return record
 
 def load(root):
     root = Path(root)
-    record = json.loads((root / "moonraker-ownership.json").read_text())
+    path = root / "moonraker-ownership.json"
+    if path.is_symlink():
+        raise RuntimeError("Unexpected ownership link")
+    record = json.loads(path.read_text())
     if record == {"kind": "adopted"}:
         return record, None
-    if record.get("kind") != "owned" or type(record.get("baseline")) is not bool:
+    if (set(record) != {"kind", "journal", "baseline", "manifest"}
+            or record.get("kind") != "owned" or type(record.get("baseline")) is not bool):
         raise RuntimeError("Invalid ownership record")
     name = record["journal"]
     if Path(name).name != name or not name.startswith("moonraker-"):
         raise RuntimeError("Invalid journal name")
     journal = root / name
-    if not (journal / "COMMITTED").is_file() or (journal / "PENDING").exists():
+    if (journal.is_symlink() or (journal / "COMMITTED").is_symlink()
+            or not (journal / "COMMITTED").is_file() or (journal / "PENDING").exists()
+            or (journal / "ROLLED_BACK").exists()):
         raise RuntimeError("Invalid journal state")
     if digest((journal / "manifest.json").read_bytes()) != record["manifest"]:
         raise RuntimeError("Ownership manifest changed")
@@ -47,12 +55,15 @@ def verify_retirement(root, removal, allowed_paths):
         raise RuntimeError("Removal not committed")
     installed = verify_backup(installation)
     restored = verify_backup(removal)
-    expected = {r["path"]: (r["candidate"], r["original"]) for r in installed}
-    actual = {r["path"]: (r["original"], r["candidate"]) for r in restored}
+    expected = {r["path"]: (r["candidate"], r["original"], r["mode"], r["uid"], r["gid"]) for r in installed}
+    actual = {r["path"]: (r["original"], r["candidate"], r["mode"], r["uid"], r["gid"]) for r in restored}
     if expected != actual or not set(expected).issubset({str(p) for p in allowed_paths}):
         raise RuntimeError("Removal journal does not reverse installation")
-    for name, (_, original) in expected.items():
-        if digest(Path(name).read_bytes()) != original:
+    for name, (_, original, mode, uid, gid) in expected.items():
+        path = Path(name)
+        st = path.lstat()
+        if (not stat.S_ISREG(st.st_mode) or (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid) != (mode, uid, gid)
+                or digest(path.read_bytes()) != original):
             raise RuntimeError("Original file not restored")
     return installation
 
@@ -65,7 +76,13 @@ def retire_owned(root, removal, allowed_paths):
     target = installation / "RETIRED-ownership.json"
     if target.exists():
         raise RuntimeError("Retirement archive already exists")
-    durable_write(installation / "retirement.json", json.dumps({"removal": Path(removal).name, "manifest": digest((Path(removal) / "manifest.json").read_bytes())}).encode())
+    link = installation / "retirement.json"
+    expected = {"removal": Path(removal).name, "manifest": digest((Path(removal) / "manifest.json").read_bytes())}
+    if link.exists():
+        if link.is_symlink() or json.loads(link.read_text()) != expected:
+            raise RuntimeError("Retirement link changed")
+    else:
+        atomic_replace(link, json.dumps(expected).encode(), create=True)
     os.replace(str(root / "moonraker-ownership.json"), str(target))
     sync_directory(installation)
     sync_directory(root)
@@ -80,6 +97,8 @@ def unclassified_commits(root, allowed_paths):
         archive = installation / "RETIRED-ownership.json"
         if not archive.is_file():
             continue
+        if archive.is_symlink() or (installation / "retirement.json").is_symlink():
+            raise RuntimeError("Unexpected retirement link")
         record = json.loads(archive.read_text())
         link = json.loads((installation / "retirement.json").read_text())
         name = link["removal"]
@@ -88,7 +107,8 @@ def unclassified_commits(root, allowed_paths):
         removal = root / name
         if removal == installation or removal not in committed or installation in classified or removal in classified:
             raise RuntimeError("Invalid retirement pair")
-        if any(p.is_symlink() or (p / "PENDING").exists() for p in (installation, removal)):
+        if any(p.is_symlink() or (p / "COMMITTED").is_symlink() or (p / "PENDING").exists()
+               or (p / "ROLLED_BACK").exists() for p in (installation, removal)):
             raise RuntimeError("Invalid retired journal state")
         if record["kind"] != "owned" or record["journal"] != installation.name or type(record["baseline"]) is not bool:
             raise RuntimeError("Invalid retired ownership")
@@ -101,7 +121,8 @@ def unclassified_commits(root, allowed_paths):
                 name = r["path"]
                 if name in result or name not in {str(p) for p in allowed_paths} or r["backup"] != str(i)+".original":
                     raise RuntimeError("Invalid retired record")
-                result[name] = (r["candidate"], r["original"]) if reverse else (r["original"], r["candidate"])
+                pair = (r["candidate"], r["original"]) if reverse else (r["original"], r["candidate"])
+                result[name] = (*pair, r["mode"], r["uid"], r["gid"])
             return result
         if not a or mapping(a) != mapping(b, True):
             raise RuntimeError("Retirement pair mismatch")

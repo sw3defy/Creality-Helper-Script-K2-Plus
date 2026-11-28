@@ -23,7 +23,6 @@ if '27) sh "$SCRIPTS_DIR/moonraker_audit.sh"' not in helper:
     failures.append("Read-only Moonraker audit not available from menu")
 
 guards = {
-    "moonraker.sh": ["install_moonraker_extensions", "remove_moonraker_extensions"],
     "kamp.sh": ["install_kamp", "remove_kamp"],
     "timelapse.sh": ["install_timelapse", "remove_timelapse"],
     "m600.sh": ["install_m600", "remove_m600"],
@@ -54,7 +53,7 @@ for marker in ("BACKUP.match(name)", "Active Klipper include graph", "COLLISION:
         failures.append("Firmware Inspector missing static safety feature: " + marker)
 if "recommended first" in helper or "needed by START_PRINT" in helper:
     failures.append("Menu still recommends blocked installation paths")
-for label in ("Moonraker Extensions & Update Manager", "Fans Control Macros", "Useful Macros"):
+for label in ("Moonraker Extensions", "Fans Control Macros", "Useful Macros"):
     if label not in helper:
         failures.append("Menu missing feature label: " + label)
 p = subprocess.run([sys.executable, "-m", "py_compile", str(root / "scripts" / "firmware_inspector.py")], capture_output=True, text=True)
@@ -74,8 +73,6 @@ moonraker_installer = (root / "scripts" / "moonraker.sh").read_text()
 for forbidden in ("patch_moonraker_startup", "unpatch_moonraker_startup", "restart_moonraker", "sed -i", "mv \"$MOONRAKER_CONF\"", "add_moonraker_section"):
     if forbidden in moonraker_installer:
         failures.append("Moonraker installer still contains legacy mutation: " + forbidden)
-if "return 1" not in moonraker_installer:
-    failures.append("Moonraker installer must fail closed")
 
 system_source = (root / "scripts" / "system.sh").read_text()
 restart_body = system_source.split("restart_moonraker() {", 1)[1].split("\n}\n", 1)[0]
@@ -100,9 +97,9 @@ for required in ("go2rtc", "camera_watchdog.py", "nginx_go2rtc.py",
         failures.append("Existing camera installation missing: " + required)
 if re.search(r"install_camera\(\) \{\s*log_error", camera_source):
     failures.append("Working camera installer was unexpectedly blocked")
-if '11) sh "$SCRIPTS_DIR/camera.sh" install' not in helper:
+if '4) sh "$SCRIPTS_DIR/camera.sh" install' not in helper:
     failures.append("Camera install menu route missing")
-if '11) sh "$SCRIPTS_DIR/camera.sh" remove' not in helper:
+if '4) sh "$SCRIPTS_DIR/camera.sh" remove' not in helper:
     failures.append("Camera removal menu route missing")
 if "Camera Support for Fluidd and Mainsail [BLOCKED]" in helper:
     failures.append("Working camera feature incorrectly labeled blocked")
@@ -123,17 +120,10 @@ else:
         if marker not in recovery_text:
             failures.append("Moonraker recovery documentation missing: " + marker)
 
-for name in ("moonraker.sh", "system.sh"):
-    source = (root / "scripts" / name).read_text()
-    if name == "moonraker.sh":
-        for marker in ("No service scripts", "return 1"):
-            if marker not in source:
-                failures.append("Moonraker installer lacks startup protection: " + marker)
-    else:
-        for function_name in ("patch_moonraker_startup", "unpatch_moonraker_startup"):
-            match = re.search(r"(?ms)^" + function_name + r"\(\) \{(.*?)^\}", source)
-            if not match or "return 1" not in match.group(1):
-                failures.append("Unsafe Moonraker startup helper not blocked: " + function_name)
+for function_name in ("patch_moonraker_startup", "unpatch_moonraker_startup"):
+    match = re.search(r"(?ms)^" + function_name + r"\(\) \{(.*?)^\}", system_source)
+    if not match or "return 1" not in match.group(1):
+        failures.append("Unsafe Moonraker startup helper not blocked: " + function_name)
 
 moonraker_audit = (root / "scripts" / "moonraker_audit.sh").read_text()
 for marker in ('readlink "$RC"', 'ps | grep', 'ubus call service list', 'canonical Moonraker startup symlink'):

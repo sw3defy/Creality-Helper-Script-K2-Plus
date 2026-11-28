@@ -4,20 +4,24 @@ import stat
 import tempfile
 from pathlib import Path
 
-def atomic_replace(path, data):
+def atomic_replace(path, data, create=False):
     path = Path(path)
-    st = path.lstat()
-    if not stat.S_ISREG(st.st_mode):
+    st = None if create else path.lstat()
+    if st is not None and not stat.S_ISREG(st.st_mode):
         raise RuntimeError("Expected regular file: " + str(path))
     fd, name = tempfile.mkstemp(prefix=".helper-", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-            os.fchown(f.fileno(), st.st_uid, st.st_gid)
-            os.fchmod(f.fileno(), stat.S_IMODE(st.st_mode))
+            if st is not None:
+                os.fchown(f.fileno(), st.st_uid, st.st_gid)
+                os.fchmod(f.fileno(), stat.S_IMODE(st.st_mode))
             f.flush()
             os.fsync(f.fileno())
-        os.replace(name, path)
+        if create:
+            os.link(name, path)
+        else:
+            os.replace(name, path)
         sync_directory(path.parent)
     finally:
         if os.path.exists(name):

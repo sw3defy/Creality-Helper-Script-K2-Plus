@@ -3,18 +3,25 @@ from pathlib import Path
 import pathlib
 import subprocess
 from moonraker_candidates import prepare_config, prepare_module
-from moonraker_service_guard import guard, api
+from moonraker_service_guard import guard, api, firmware_guard
+from moonraker_service_recovery import recover_service
+from moonraker_service_guard import SERVICE
+from moonraker_activation import activate
+from moonraker_ownership import register
+from moonraker_removal import restoration_plan, dependency_guard
+from moonraker_lifecycle import (
+    MARKER, intent_for, locked, ownership, recover_interruption, registry_bytes, set_installed,
+)
 
 CONFIG = Path("/usr/share/moonraker/moonraker.conf")
 MODULE = Path("/usr/share/moonraker-env/lib/python3.9/site-packages/preprocess_cancellation.py")
 ROOT = Path("/mnt/UDISK/helper-backups")
+REGISTRY = Path("/mnt/UDISK/helper-script/.installed")
 
 def preflight():
     guard()
     if api("/server/info")["warnings"]:
         raise RuntimeError("Moonraker warnings; resolve before installation")
-    if list(ROOT.glob("moonraker-*/PENDING")):
-        raise RuntimeError("Pending recovery journal; resolve before installation")
     changes = [(MODULE, prepare_module(MODULE.read_bytes())),
                (CONFIG, prepare_config(CONFIG.read_bytes()))]
     required = {"EXCLUDE_OBJECT_DEFINE", "EXCLUDE_OBJECT_START", "EXCLUDE_OBJECT_END"}
@@ -22,15 +29,12 @@ def preflight():
         raise RuntimeError("Klipper object commands missing")
     return changes
 
-def adoption_test():
-    changes = preflight()
-    if any(p.read_bytes() != data for p, data in changes):
-        raise RuntimeError("Fresh activation not yet enabled")
-    if api("/server/config")["config"]["file_manager"]["enable_object_processing"] is not True:
-        raise RuntimeError("Effective object processing disabled")
-    print("PASS: Existing correction verified")
-    print("PASS: No pending recovery journals")
-    print("PASS: No file replacement or restart required")
+def verify_processing(expected):
+    guard()
+    if api("/server/info")["warnings"]:
+        raise RuntimeError("Moonraker reports warnings")
+    if api("/server/config")["config"]["file_manager"]["enable_object_processing"] is not expected:
+        raise RuntimeError("Effective object processing differs from the expected state")
 
 
 
@@ -57,57 +61,60 @@ def functional_verify():
         require(required.issubset(commands) and not commands.intersection({"DEFINE_OBJECT","START_CURRENT_OBJECT","END_CURRENT_OBJECT"}),"Functional metadata processing")
     
 
+def verify_install(expected):
+    verify_processing(expected)
+    if expected:
+        if any(path.read_bytes() != candidate for path, candidate in preflight()):
+            raise RuntimeError("Moonraker candidate fingerprint mismatch")
+        functional_verify()
+
+def verify_install_intent(journal, records):
+    prepare = {str(CONFIG): prepare_config, str(MODULE): prepare_module}
+    from moonraker_journal import digest
+    for record in records:
+        original = (journal / record["backup"]).read_bytes()
+        if digest(prepare[record["path"]](original)) != record["candidate"]:
+            raise RuntimeError("Interrupted installation does not match the supported correction")
+
+
 def install():
-    import fcntl
-    from moonraker_ownership import register, load, unclassified_commits
-    from moonraker_removal import restoration_plan
-    from moonraker_activation import activate
-    from moonraker_service_recovery import recover_service
-    from moonraker_service_guard import SERVICE
-    ROOT.mkdir(parents=True, exist_ok=True)
-    with (ROOT / ".moonraker.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    firmware_guard()
+    with locked(ROOT):
+        service = SERVICE.read_bytes()
+        paths = [CONFIG, MODULE]
+        recover_interruption(ROOT, REGISTRY, paths, service, guard,
+                             lambda: dependency_guard(REGISTRY, api),
+                             verify_install, verify_processing, recover_service, verify_install_intent)
         changes = preflight()
-        ownership = ROOT / "moonraker-ownership.json"
-        unknown = unclassified_commits(ROOT, [CONFIG, MODULE])
-        if ownership.exists():
-            record, owned_journal = load(ROOT)
-            if unknown != ({owned_journal} if owned_journal is not None else set()):
-                raise RuntimeError("Unclassified committed journal; manual review required")
-            if owned_journal is not None:
-                restoration_plan(owned_journal, [CONFIG, MODULE])
-            if any(p.read_bytes() != data for p, data in changes):
-                raise RuntimeError("Registered installation changed; manual review required")
-        elif unknown:
-            raise RuntimeError("Unclassified committed journal; manual review required")
-        if all(p.read_bytes() == data for p, data in changes):
-            adoption_test()
-            functional_verify()
-            if not ownership.exists():
-                register(ROOT)
-            kind = load(ROOT)[0]["kind"]
-            print("PASS: Persistent ownership:", kind)
-            if kind == "adopted":
+        record, journal = ownership(ROOT)
+        if record is None and MARKER in registry_bytes(REGISTRY).splitlines():
+            raise RuntimeError("Installed marker has no matching ownership record. Request review.")
+        if journal is not None:
+            restoration_plan(journal, paths)
+        corrected = all(path.read_bytes() == candidate for path, candidate in changes)
+        if corrected:
+            verify_install(True)
+            if record is None:
+                record = register(ROOT)
+            set_installed(REGISTRY, True)
+            print("PASS: Persistent ownership:", record["kind"])
+            if record["kind"] == "adopted":
                 print("Existing corrections remain user-owned; removal must not revert them")
             return
+        if record is not None:
+            raise RuntimeError("Registered installation changed. Preserve the files and request review.")
         baseline = api("/server/config")["config"]["file_manager"]["enable_object_processing"]
-        service = SERVICE.read_bytes()
-        def verify():
-            guard()
-            if api("/server/info")["warnings"]:
-                raise RuntimeError("Moonraker warnings")
-            if api("/server/config")["config"]["file_manager"]["enable_object_processing"] is not True:
-                raise RuntimeError("Object processing disabled")
-            for path, candidate in changes:
-                if path.read_bytes() != candidate:
-                    raise RuntimeError("Candidate mismatch")
-            functional_verify()
         journal = activate(ROOT, changes, guard,
                            lambda: recover_service(True, service),
-                           verify,
-                           lambda: recover_service(baseline, service))
+                           lambda: verify_install(True),
+                           lambda: recover_service(baseline, service),
+                           intent_for("install", baseline, service))
         register(ROOT, journal, baseline)
+        set_installed(REGISTRY, True)
         print("PASS: Activation committed:", journal)
 
 if __name__ == "__main__":
-    install()
+    try:
+        install()
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        raise SystemExit("Moonraker installation stopped: " + str(error))

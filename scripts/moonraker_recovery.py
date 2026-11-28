@@ -1,9 +1,8 @@
 """Recover a pending transaction only when all files have known fingerprints."""
-import os
 import stat
 from pathlib import Path
-from moonraker_journal import verify_backup, digest
-from moonraker_transaction import atomic_replace, sync_directory
+from moonraker_journal import verify_backup, digest, mark_rolled_back
+from moonraker_transaction import atomic_replace
 
 def recover_pending(journal, allowed_paths, verify):
     journal = Path(journal)
@@ -34,5 +33,4 @@ def recover_pending(journal, allowed_paths, verify):
         if digest(Path(r["path"]).read_bytes()) != r["original"]:
             raise RuntimeError("Recovery fingerprint mismatch")
     verify()
-    os.replace(str(journal / "PENDING"), str(journal / "ROLLED_BACK"))
-    sync_directory(journal)
+    mark_rolled_back(journal)
