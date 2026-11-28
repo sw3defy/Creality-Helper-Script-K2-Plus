@@ -65,7 +65,45 @@ def retire_owned(root, removal, allowed_paths):
     target = installation / "RETIRED-ownership.json"
     if target.exists():
         raise RuntimeError("Retirement archive already exists")
+    durable_write(installation / "retirement.json", json.dumps({"removal": Path(removal).name, "manifest": digest((Path(removal) / "manifest.json").read_bytes())}).encode())
     os.replace(str(root / "moonraker-ownership.json"), str(target))
     sync_directory(installation)
     sync_directory(root)
     return target
+
+def unclassified_commits(root, allowed_paths):
+    from moonraker_journal import verify_backup
+    root = Path(root)
+    committed = {p.parent for p in root.glob("moonraker-*/COMMITTED")}
+    classified = set()
+    for installation in sorted(committed):
+        archive = installation / "RETIRED-ownership.json"
+        if not archive.is_file():
+            continue
+        record = json.loads(archive.read_text())
+        link = json.loads((installation / "retirement.json").read_text())
+        name = link["removal"]
+        if Path(name).name != name or not name.startswith("moonraker-"):
+            raise RuntimeError("Invalid retirement link")
+        removal = root / name
+        if removal == installation or removal not in committed or installation in classified or removal in classified:
+            raise RuntimeError("Invalid retirement pair")
+        if any(p.is_symlink() or (p / "PENDING").exists() for p in (installation, removal)):
+            raise RuntimeError("Invalid retired journal state")
+        if record["kind"] != "owned" or record["journal"] != installation.name or type(record["baseline"]) is not bool:
+            raise RuntimeError("Invalid retired ownership")
+        if record["manifest"] != digest((installation / "manifest.json").read_bytes()) or link["manifest"] != digest((removal / "manifest.json").read_bytes()):
+            raise RuntimeError("Retired manifest changed")
+        a, b = verify_backup(installation), verify_backup(removal)
+        def mapping(records, reverse=False):
+            result = {}
+            for i, r in enumerate(records):
+                name = r["path"]
+                if name in result or name not in {str(p) for p in allowed_paths} or r["backup"] != str(i)+".original":
+                    raise RuntimeError("Invalid retired record")
+                result[name] = (r["candidate"], r["original"]) if reverse else (r["original"], r["candidate"])
+            return result
+        if not a or mapping(a) != mapping(b, True):
+            raise RuntimeError("Retirement pair mismatch")
+        classified.update((installation, removal))
+    return committed - classified
