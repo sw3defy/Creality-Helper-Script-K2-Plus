@@ -3,7 +3,7 @@ import json
 import stat
 from pathlib import Path
 from moonraker_journal import digest, read_json, valid_marker
-from moonraker_transaction import atomic_replace, snapshot
+from moonraker_transaction import atomic_replace, snapshot, sync_directory
 
 def register(root, journal=None, baseline=None):
     root = Path(root)
@@ -78,6 +78,7 @@ def prepare_retirement(root, removal, allowed_paths):
     if link.exists() or link.is_symlink():
         if read_json(link) != expected:
             raise RuntimeError("Retirement link changed")
+        sync_directory(installation)
     else:
         atomic_replace(link, json.dumps(expected).encode(), create=True)
     return target
@@ -85,7 +86,6 @@ def prepare_retirement(root, removal, allowed_paths):
 def retire_owned(root, removal, allowed_paths):
     """Caller must hold the shared Moonraker lock."""
     import os
-    from moonraker_transaction import sync_directory
     root = Path(root)
     target = prepare_retirement(root, removal, allowed_paths)
     os.replace(str(root / "moonraker-ownership.json"), str(target))

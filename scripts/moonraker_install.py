@@ -7,7 +7,7 @@ from moonraker_service_guard import guard, api, firmware_guard
 from moonraker_service_recovery import recover_service
 from moonraker_service_guard import SERVICE
 from moonraker_activation import activate
-from moonraker_transaction import snapshot, file_stamp
+from moonraker_transaction import snapshot, file_stamp, sync_directory
 from moonraker_ownership import register, unclassified_commits
 from moonraker_removal import restoration_plan, dependency_guard
 from moonraker_lifecycle import (
@@ -116,6 +116,8 @@ def install():
             verify_install(True)
             if record is None:
                 record = register(ROOT)
+            # An interrupted prior registration can be visible before fsync.
+            sync_directory(ROOT)
             set_installed(REGISTRY, True)
             print("PASS: Persistent ownership:", record["kind"])
             if record["kind"] == "adopted":

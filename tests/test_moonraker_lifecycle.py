@@ -170,6 +170,27 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.installed())
         self.assertEqual(self.restarts, [True])
 
+    def test_commit_fsync_failure_requires_retry_before_registration(self):
+        from moonraker_journal import sync_directory
+
+        def fail_after_commit(path):
+            if (path / "COMMITTED").exists():
+                raise OSError("journal sync failed")
+            sync_directory(path)
+
+        with patch("moonraker_journal.sync_directory", side_effect=fail_after_commit):
+            with self.assertRaisesRegex(OSError, "journal sync failed"):
+                install.install()
+        self.assertFalse(self.installed())
+        self.assertFalse((self.root / "moonraker-ownership.json").exists())
+        with patch.object(lifecycle, "sync_directory", side_effect=OSError("still cannot sync")):
+            with self.assertRaisesRegex(OSError, "still cannot sync"):
+                install.install()
+        self.assertFalse(self.installed())
+        install.install()
+        self.assertTrue(self.installed())
+        self.assertEqual(self.restarts, [True])
+
     def test_registration_before_marker(self):
         with patch.object(install, "set_installed", side_effect=Interrupted()):
             with self.assertRaises(Interrupted):

@@ -9,7 +9,7 @@ from moonraker_journal import digest, read_json, valid_marker, verify_backup
 from moonraker_ownership import load, register, retire_owned, unclassified_commits, prepare_retirement
 from moonraker_recovery import recover_pending
 from moonraker_removal import restoration_plan
-from moonraker_transaction import atomic_replace, snapshot
+from moonraker_transaction import atomic_replace, snapshot, sync_directory
 
 MARKER = b"moonraker_extensions"
 
@@ -39,6 +39,7 @@ def set_installed(path, installed):
     before, stamp = snapshot(path) if exists else (registry_bytes(path), None)
     lines = [line for line in before.splitlines(keepends=True) if line.rstrip(b"\r\n") != MARKER]
     if installed and len(lines) == len(before.splitlines()) - 1:
+        sync_directory(path.parent)
         return
     after = b"".join(lines)
     if installed:
@@ -49,6 +50,8 @@ def set_installed(path, installed):
         atomic_replace(path, after, create=not exists, expected=stamp)
         if (MARKER in registry_bytes(path).splitlines()) != installed:
             raise RuntimeError("Installed registry could not be verified")
+    elif exists:
+        sync_directory(path.parent)
 
 
 def ownership(root):
@@ -115,7 +118,11 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
         recover_pending(journal, [Path(name) for name in names],
                         lambda: recover_service(baseline, service), records)
         print("Recovered an interrupted Moonraker operation. Original files and backups were preserved.")
-    elif action == "install":
+        return
+    # A previous rename may be visible even if its directory fsync failed.
+    # Establish durability before publishing ownership or registry changes.
+    sync_directory(journal)
+    if action == "install":
         restoration_plan(journal, paths)
         verify_install(True)
         register(root, journal, baseline)
