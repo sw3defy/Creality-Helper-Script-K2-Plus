@@ -5,8 +5,8 @@ import stat
 from contextlib import contextmanager
 from pathlib import Path
 
-from moonraker_journal import digest, read_json, valid_marker, verify_backup
-from moonraker_ownership import load, register, retire_owned, unclassified_commits, prepare_retirement
+from moonraker_journal import digest, present, read_json, valid_marker, verify_backup
+from moonraker_ownership import load, register, retire_owned, classify_history, prepare_retirement, verify_retirement
 from moonraker_recovery import inspect_pending, recover_pending
 from moonraker_removal import restoration_plan
 from moonraker_transaction import atomic_replace, snapshot, sync_directory
@@ -126,10 +126,16 @@ def record_mapping(records, inverse=False):
 def recover_interruption(root, registry, paths, service, guard, removal_guard, verify_install,
                          verify_processing, recover_service, verify_install_intent):
     record, installation = ownership(root)
-    committed = unclassified_commits(root, paths) - ({installation} if installation else set())
-    pending = {p.parent for p in root.glob("moonraker-*/PENDING")}
+    committed, pending, retired = classify_history(root, paths, installation)
+    if installation:
+        committed.remove(installation)
+        if any(r["path"] not in {str(path) for path in paths} for r in verify_backup(installation)):
+            raise RuntimeError("Unexpected active ownership journal path")
     outstanding = committed | pending
     if not outstanding:
+        if installation and present(installation / "retirement.json"):
+            raise RuntimeError("Retirement link has no outstanding removal journal")
+        sync_retired_history(root, retired)
         return
     if len(outstanding) != 1 or committed & pending:
         raise RuntimeError("Multiple or conflicting Moonraker journals. Manual review is required.")
@@ -159,6 +165,8 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
         expected = intent_for("remove", True, service, installation)
         if record_mapping(records) != record_mapping(verify_backup(installation), inverse=True):
             raise RuntimeError("Interrupted removal does not reverse the owned installation")
+        if journal in pending and present(installation / "retirement.json"):
+            raise RuntimeError("Pending removal conflicts with retirement link")
     else:
         raise RuntimeError("Unexpected transaction ownership. Manual review is required.")
     expected["manifest"] = intent["manifest"]
@@ -181,19 +189,25 @@ def recover_interruption(root, registry, paths, service, guard, removal_guard, v
     if action == "remove":
         removal_guard()
     if journal in pending:
+        inspect_pending(journal, recovery_paths, records)
+        sync_retired_history(root, retired)
         recover_pending(journal, recovery_paths,
                         lambda: recover_service(baseline, service), records)
         print("Recovered an interrupted Moonraker operation. Original files and backups were preserved.")
         return
     # A previous rename may be visible even if its directory fsync failed.
     # Establish durability before publishing ownership or registry changes.
-    sync_directory(journal)
     if action == "install":
         restoration_plan(journal, paths)
         verify_install(True)
+        sync_retired_history(root, retired)
+        sync_directory(journal)
         register(root, journal, baseline)
         set_installed(registry, True)
     else:
+        verify_retirement(root, journal, paths)
+        sync_retired_history(root, retired)
+        sync_directory(journal)
         finish_removal(root, registry, paths, journal, record["baseline"], verify_processing, removal_guard)
 
 
@@ -203,3 +217,10 @@ def finish_removal(root, registry, paths, journal, baseline, verify, removal_gua
     prepare_retirement(root, journal, paths)
     set_installed(registry, False)
     retire_owned(root, journal, paths)
+
+
+def sync_retired_history(root, retired):
+    for journal in sorted(retired):
+        sync_directory(journal)
+    if retired:
+        sync_directory(root)

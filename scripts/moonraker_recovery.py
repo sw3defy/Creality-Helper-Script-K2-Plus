@@ -2,7 +2,7 @@
 import stat
 from pathlib import Path
 from moonraker_journal import verify_backup, digest, mark_rolled_back, check_file, valid_marker
-from moonraker_transaction import atomic_replace, snapshot
+from moonraker_transaction import atomic_replace, snapshot, sync_directory
 
 def inspect_pending(journal, allowed_paths, expected=None):
     """Validate rollback inputs and classify current files without changing them."""
@@ -48,6 +48,14 @@ def recover_pending(journal, allowed_paths, verify, expected=None):
         atomic_replace(p, original, expected=current_st)
     for r in records:
         check_file(r, "original")
+    failures = []
+    for parent in sorted({Path(r["path"]).parent for r in records}):
+        try:
+            sync_directory(parent)
+        except OSError as error:
+            failures.append(f"{parent}: {error}")
+    if failures:
+        raise RuntimeError("Could not sync restored file directories: " + ", ".join(failures))
     verify()
     for r in records:
         check_file(r, "original")

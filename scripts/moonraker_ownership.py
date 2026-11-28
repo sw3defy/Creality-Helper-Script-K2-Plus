@@ -2,7 +2,7 @@
 import json
 import stat
 from pathlib import Path
-from moonraker_journal import digest, read_json, valid_marker
+from moonraker_journal import digest, present, read_json, valid_marker, verify_backup
 from moonraker_transaction import atomic_replace, snapshot, sync_directory
 
 def register(root, journal=None, baseline=None):
@@ -38,16 +38,14 @@ def load(root):
     if not isinstance(name, str) or Path(name).name != name or not name.startswith("moonraker-"):
         raise RuntimeError("Invalid journal name")
     journal = root / name
-    if (journal.is_symlink() or not valid_marker(journal / "COMMITTED") or (journal / "PENDING").exists()
-            or (journal / "ROLLED_BACK").exists() or (journal / "RETIRED-ownership.json").exists()
-            or (journal / "RETIRED-ownership.json").is_symlink()):
+    if (journal.is_symlink() or not valid_marker(journal / "COMMITTED")
+            or any(present(journal / name) for name in ("PENDING", "ROLLED_BACK", "RETIRED-ownership.json"))):
         raise RuntimeError("Invalid journal state")
     if digest(snapshot(journal / "manifest.json")[0]) != record["manifest"]:
         raise RuntimeError("Ownership manifest changed")
     return record, journal
 
 def verify_retirement(root, removal, allowed_paths):
-    from moonraker_journal import verify_backup
     record, installation = load(root)
     removal = Path(removal)
     if installation is None or removal.parent != Path(root) or removal == installation:
@@ -62,10 +60,14 @@ def verify_retirement(root, removal, allowed_paths):
         raise RuntimeError("Removal journal does not reverse installation")
     for name, (_, original, mode, uid, gid) in expected.items():
         path = Path(name)
-        st = path.lstat()
+        data, st = snapshot(path)
         if (not stat.S_ISREG(st.st_mode) or (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid) != (mode, uid, gid)
-                or digest(path.read_bytes()) != original):
+                or digest(data) != original):
             raise RuntimeError("Original file not restored")
+    link = installation / "retirement.json"
+    expected_link = {"removal": removal.name, "manifest": digest(snapshot(removal / "manifest.json")[0])}
+    if present(link) and read_json(link) != expected_link:
+        raise RuntimeError("Retirement link changed")
     return installation
 
 def prepare_retirement(root, removal, allowed_paths):
@@ -93,14 +95,39 @@ def retire_owned(root, removal, allowed_paths):
     sync_directory(root)
     return target
 
-def unclassified_commits(root, allowed_paths):
-    from moonraker_journal import verify_backup
+def classify_history(root, allowed_paths, active=None):
     root = Path(root)
-    committed = {p.parent for p in root.glob("moonraker-*/COMMITTED")}
+    committed, pending, rolled_back = set(), set(), set()
+    allowed = {str(path) for path in allowed_paths}
+    for journal in root.glob("moonraker-*"):
+        if journal.is_symlink():
+            raise RuntimeError("Unexpected journal link")
+        if not journal.is_dir():
+            continue
+        states = [name for name in ("COMMITTED", "PENDING", "ROLLED_BACK") if present(journal / name)]
+        archive, link = (journal / name for name in ("RETIRED-ownership.json", "retirement.json"))
+        if any(p.is_symlink() for p in (archive, link)):
+            raise RuntimeError("Unexpected retirement link")
+        if len(states) > 1:
+            raise RuntimeError("Conflicting journal markers")
+        if any(present(p) for p in (archive, link)) and states != ["COMMITTED"]:
+            raise RuntimeError("Retirement metadata has no committed journal")
+        if states == ["COMMITTED"]:
+            committed.add(journal)
+        elif states == ["PENDING"]:
+            pending.add(journal)
+        elif states == ["ROLLED_BACK"]:
+            if not valid_marker(journal / "ROLLED_BACK"):
+                raise RuntimeError("Invalid rolled-back journal marker")
+            if any(record["path"] not in allowed for record in verify_backup(journal)):
+                raise RuntimeError("Unexpected rolled-back journal path")
+            rolled_back.add(journal)
     classified = set()
     for installation in sorted(committed):
         archive = installation / "RETIRED-ownership.json"
-        if not archive.is_file():
+        if not present(archive):
+            if present(installation / "retirement.json") and installation != active:
+                raise RuntimeError("Retirement link has no ownership archive")
             continue
         if archive.is_symlink() or (installation / "retirement.json").is_symlink():
             raise RuntimeError("Unexpected retirement link")
@@ -109,7 +136,7 @@ def unclassified_commits(root, allowed_paths):
         if not isinstance(record, dict) or not isinstance(link, dict) or set(link) != {"removal", "manifest"}:
             raise RuntimeError("Invalid retirement metadata")
         name = link["removal"]
-        if Path(name).name != name or not name.startswith("moonraker-"):
+        if not isinstance(name, str) or Path(name).name != name or not name.startswith("moonraker-"):
             raise RuntimeError("Invalid retirement link")
         removal = root / name
         if removal == installation or removal not in committed or installation in classified or removal in classified:
@@ -117,7 +144,8 @@ def unclassified_commits(root, allowed_paths):
         if any(p.is_symlink() or not valid_marker(p / "COMMITTED") or (p / "PENDING").exists()
                or (p / "ROLLED_BACK").exists() for p in (installation, removal)):
             raise RuntimeError("Invalid retired journal state")
-        if record["kind"] != "owned" or record["journal"] != installation.name or type(record["baseline"]) is not bool:
+        if (set(record) != {"kind", "journal", "baseline", "manifest"} or record["kind"] != "owned"
+                or record["journal"] != installation.name or type(record["baseline"]) is not bool):
             raise RuntimeError("Invalid retired ownership")
         if record["manifest"] != digest(snapshot(installation / "manifest.json")[0]) or link["manifest"] != digest(snapshot(removal / "manifest.json")[0]):
             raise RuntimeError("Retired manifest changed")
@@ -126,7 +154,7 @@ def unclassified_commits(root, allowed_paths):
             result = {}
             for i, r in enumerate(records):
                 name = r["path"]
-                if name in result or name not in {str(p) for p in allowed_paths} or r["backup"] != str(i)+".original":
+                if name in result or name not in allowed or r["backup"] != str(i)+".original":
                     raise RuntimeError("Invalid retired record")
                 pair = (r["candidate"], r["original"]) if reverse else (r["original"], r["candidate"])
                 result[name] = (*pair, r["mode"], r["uid"], r["gid"])
@@ -134,4 +162,4 @@ def unclassified_commits(root, allowed_paths):
         if not a or mapping(a) != mapping(b, True):
             raise RuntimeError("Retirement pair mismatch")
         classified.update((installation, removal))
-    return committed - classified
+    return committed - classified, pending, classified | rolled_back

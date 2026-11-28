@@ -8,7 +8,7 @@ from moonraker_service_recovery import recover_service
 from moonraker_service_guard import SERVICE
 from moonraker_activation import activate
 from moonraker_transaction import snapshot, file_stamp, sync_directory
-from moonraker_ownership import register, unclassified_commits
+from moonraker_ownership import register, classify_history
 from moonraker_removal import restoration_plan, dependency_guard
 from moonraker_lifecycle import (
     MARKER, intent_for, locked, ownership, recover_interruption, registry_bytes, set_installed, storage_preflight,
@@ -80,7 +80,8 @@ def verify_adopted():
     storage_preflight(ROOT, REGISTRY)
     if ownership(ROOT)[0] != {"kind": "adopted"}:
         raise RuntimeError("Expected existing adopted ownership")
-    if any(ROOT.glob("moonraker-*/PENDING")) or unclassified_commits(ROOT, [CONFIG, MODULE]):
+    committed, pending, _ = classify_history(ROOT, [CONFIG, MODULE])
+    if committed or pending:
         raise RuntimeError("Outstanding Moonraker journal. Request review.")
     if registry_bytes(REGISTRY).splitlines().count(MARKER) != 1:
         raise RuntimeError("Expected exactly one installed Moonraker marker")

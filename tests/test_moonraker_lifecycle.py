@@ -373,6 +373,71 @@ class Lifecycle(unittest.TestCase):
             install.install()
         self.originals()
 
+    def test_retirement_retry_syncs_destination_before_root(self):
+        import moonraker_ownership
+        install.install()
+        journal = load(self.root)[1]
+        real_sync = moonraker_ownership.sync_directory
+
+        def fail_after_archive(path):
+            if (journal / "RETIRED-ownership.json").exists():
+                raise OSError("retirement directory sync failed")
+            real_sync(path)
+
+        with patch.object(moonraker_ownership, "sync_directory", side_effect=fail_after_archive):
+            with self.assertRaisesRegex(OSError, "retirement directory sync failed"):
+                removal.remove()
+        self.originals()
+        with patch.object(lifecycle, "sync_directory", wraps=real_sync) as sync:
+            removal.remove()
+        order = [entry.args[0] for entry in sync.call_args_list]
+        self.assertLess(order.index(journal), order.index(self.root))
+        self.assertEqual(self.restarts, [True, False])
+
+    def test_conflicting_history_is_refused_before_any_history_sync(self):
+        install.install()
+        journal = load(self.root)[1]
+        removal.remove()
+        conflict = self.root / "moonraker-bad"
+        conflict.mkdir()
+        (conflict / "COMMITTED").touch()
+        for name in ("ROLLED_BACK", "RETIRED-ownership.json"):
+            with self.subTest(name=name):
+                link = conflict / name
+                link.symlink_to(conflict / "absent")
+                with patch.object(lifecycle, "sync_directory") as sync:
+                    with self.assertRaisesRegex(RuntimeError, "Conflicting journal|Unexpected retirement link"):
+                        install.install()
+                    sync.assert_not_called()
+                link.unlink()
+        self.assertTrue((journal / "RETIRED-ownership.json").exists())
+        self.assertFalse(self.installed())
+
+    def test_pending_rollback_syncs_all_parents_even_when_one_fails(self):
+        import moonraker_recovery
+        other = self.base / "another"
+        other.mkdir()
+        file = other / "config"
+        file.write_bytes(b"previous")
+        journal = prepare_backup(self.root, [(self.config, b"candidate"), (file, b"new")])
+        self.config.write_bytes(b"candidate")
+        file.write_bytes(b"new")
+        visited = []
+
+        def sync(path):
+            visited.append(path)
+            if path == self.base:
+                raise OSError("injected failure")
+
+        with patch.object(moonraker_recovery, "sync_directory", side_effect=sync):
+            with self.assertRaisesRegex(RuntimeError, "Could not sync restored file directories"):
+                moonraker_recovery.recover_pending(journal, [self.config, file], self.verified)
+        self.assertEqual(set(visited), {self.base, other})
+        self.verified.assert_not_called()
+        self.assertTrue((journal / "PENDING").is_file())
+        self.assertEqual(file.read_bytes(), b"previous")
+        self.assertEqual(self.config.read_bytes(), self.original)
+
     def test_unknown_pending_and_committed(self):
         for state in ("PENDING", "COMMITTED"):
             with self.subTest(state=state):

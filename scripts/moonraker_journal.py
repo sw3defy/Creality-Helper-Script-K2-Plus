@@ -112,3 +112,7 @@ def check_file(record, expected):
 
 def valid_marker(path):
     return path.is_file() and not path.is_symlink() and snapshot(path)[0] == MARKER_BYTES
+
+
+def present(path):
+    return path.exists() or path.is_symlink()
