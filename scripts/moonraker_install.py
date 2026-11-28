@@ -59,7 +59,7 @@ def functional_verify():
 
 def install():
     import fcntl
-    from moonraker_ownership import register, load
+    from moonraker_ownership import register, load, unclassified_commits
     from moonraker_removal import restoration_plan
     from moonraker_activation import activate
     from moonraker_service_recovery import recover_service
@@ -69,13 +69,16 @@ def install():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         changes = preflight()
         ownership = ROOT / "moonraker-ownership.json"
+        unknown = unclassified_commits(ROOT, [CONFIG, MODULE])
         if ownership.exists():
             record, owned_journal = load(ROOT)
+            if unknown != ({owned_journal} if owned_journal is not None else set()):
+                raise RuntimeError("Unclassified committed journal; manual review required")
             if owned_journal is not None:
                 restoration_plan(owned_journal, [CONFIG, MODULE])
             if any(p.read_bytes() != data for p, data in changes):
                 raise RuntimeError("Registered installation changed; manual review required")
-        elif list(ROOT.glob("moonraker-*/COMMITTED")):
+        elif unknown:
             raise RuntimeError("Unclassified committed journal; manual review required")
         if all(p.read_bytes() == data for p, data in changes):
             adoption_test()
