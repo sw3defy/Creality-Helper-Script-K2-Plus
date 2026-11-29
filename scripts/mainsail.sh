@@ -173,7 +173,10 @@ install_mainsail() {
     log_warn "This update replaces web assets only; nginx and camera configs are protected."
     log_warn "Review Fluidd/Mainsail compatibility with your installed Moonraker first."
     if python3 "$SCRIPT_DIR/scripts/web_ui_release.py" "mainsail"; then
-        mark_installed "mainsail"
+        if ! mark_installed "mainsail" || ! is_installed "mainsail"; then
+            log_error "Web assets verified, but the installed registry could not be updated. Review before retrying."
+            return 1
+        fi
         log_success "Web assets updated. No service restart performed."
     else
         log_error "Update cancelled or failed; installed state not changed."

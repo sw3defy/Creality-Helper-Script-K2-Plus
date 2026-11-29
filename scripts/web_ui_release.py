@@ -6,6 +6,7 @@ The caller must explicitly confirm the selected release. This script only
 changes /usr/share/{fluidd,mainsail}; no service restarts are performed.
 """
 import json
+import hashlib
 import re
 import os
 from pathlib import Path
@@ -20,8 +21,10 @@ PROJECTS = {
     "fluidd": ("fluidd-core/fluidd", "fluidd.zip"),
     "mainsail": ("mainsail-crew/mainsail", "mainsail.zip"),
 }
-MAX_ZIP = 80 * 1024 * 1024
 MAX_UNPACKED = 200 * 1024 * 1024
+MAINSAIL_VERSION = "v2.19.0"
+MAINSAIL_SHA256 = "c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a"
+MAINSAIL_ZIP_SIZE = 3137812
 
 def get_json(url):
     request = urllib.request.Request(url, headers={
@@ -117,8 +120,8 @@ def validate_release_archive(archive):
             path = Path(raw)
             mode = member.external_attr >> 16
             kind = stat.S_IFMT(mode)
-            parts = path.parts
-            if (not raw or "\x00" in raw or "\\" in raw or
+            parts = raw.removesuffix("/").split("/")
+            if (not raw or raw != member.orig_filename or "\x00" in raw or "\\" in raw or ":" in raw or
                 path.is_absolute() or ".." in parts or
                 any(part in ("", ".") for part in parts) or
                 stat.S_ISLNK(mode) or
@@ -175,6 +178,15 @@ def promote_staged_ui(stage, target, backup):
     return swapped
 
 
+def verify_archive_digest(archive, expected):
+    digest = hashlib.sha256()
+    with archive.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected:
+        raise RuntimeError("Release archive does not match its pinned SHA-256")
+
+
 def require_idle():
     base = "http://127.0.0.1:7125"
     info = get_json(base + "/server/info")["result"]
@@ -213,21 +225,11 @@ def main():
     # Copy the exact existing script into the validated staging directory
     # before swapping the web UI. Unknown injections fail closed.
     camera_index = target / "index.html"
+    if not camera_index.is_file():
+        raise RuntimeError("Mainsail updates require an existing installation and verified route")
     camera_blocks = extract_camera_scripts(camera_index)
-    release = get_json("https://api.github.com/repos/{}/releases/latest".format(repo))
-    assets = [a for a in release.get("assets", []) if a.get("name") == asset_name]
-    if len(assets) != 1:
-        raise RuntimeError("Official release archive not found; no changes made")
-    asset = assets[0]
-    if asset.get("size", 0) > MAX_ZIP:
-        raise RuntimeError("Release archive exceeds size limit")
-    url = asset["browser_download_url"]
-    if not url.startswith("https://github.com/{}/releases/download/".format(repo)):
-        raise RuntimeError("Unexpected release download host/path")
-    version = release.get("tag_name", "unknown")
-    approved = {"fluidd": "v1.38.1", "mainsail": "v2.19.0"}
-    if version != approved[name]:
-        raise RuntimeError("Release not approved for live compatibility testing")
+    version = MAINSAIL_VERSION
+    url = "https://github.com/{}/releases/download/{}/{}".format(repo, version, asset_name)
     print("Selected official {} release: {}".format(name, version))
     print("Target: {}".format(target))
     if input("Type INSTALL to stage and replace this web UI only: ").strip() != "INSTALL":
@@ -237,6 +239,8 @@ def main():
     # Download to UDISK; only the final promotion tree needs the target filesystem.
     if not os.path.ismount("/mnt/UDISK"):
         raise RuntimeError("UDISK is not mounted; refusing to stage on system storage")
+    if shutil.disk_usage("/mnt/UDISK").free < MAINSAIL_ZIP_SIZE + 1024 * 1024:
+        raise RuntimeError("Insufficient UDISK space for the pinned archive")
     work = Path(tempfile.mkdtemp(prefix="helper-ui-" + name + "-", dir="/mnt/UDISK"))
     promotion = None
     backup = target.with_name(target.name + ".previous-helper")
@@ -251,15 +255,18 @@ def main():
                 if not block:
                     break
                 total += len(block)
-                if total > MAX_ZIP:
+                if total > MAINSAIL_ZIP_SIZE:
                     raise RuntimeError("Archive exceeded size limit")
                 out.write(block)
+        verify_archive_digest(archive, MAINSAIL_SHA256)
         stage = work / "files"
         stage.mkdir()
         members = validate_release_archive(archive)
         expanded = sum(m.file_size for m in members)
         if shutil.disk_usage("/usr/share").free < expanded + 32 * 1024 * 1024:
             raise RuntimeError("Insufficient overlay space for safe promotion")
+        if shutil.disk_usage(work).free < expanded + 1024 * 1024:
+            raise RuntimeError("Insufficient UDISK space for archive extraction")
         with zipfile.ZipFile(str(archive)) as z:
             z.extractall(str(stage))
         if not (stage / "index.html").is_file():

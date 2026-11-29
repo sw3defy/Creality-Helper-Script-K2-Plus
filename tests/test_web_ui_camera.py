@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline tests: preserve original camera JS when replacing web UI assets."""
 import importlib.util
+import hashlib
+import stat
 import tempfile
 import unittest
 import zipfile
@@ -103,6 +105,24 @@ with tempfile.TemporaryDirectory() as directory:
     check_zip([("index.html", "ok"), ("assets", "file"), ("assets/app.js", "nested")], True)
     check_zip([("index.html/", "not a file")], True)
     check_zip([("index.html", "ok"), ("assets\\\\escape.js", "bad")], True)
+    check_zip([("index.html", "ok"), ("assets//ambiguous.js", "bad")], True)
+    check_zip([("index.html", "ok"), ("assets/./ambiguous.js", "bad")], True)
+    check_zip([("index.html", "ok"), ("C:/absolute.js", "bad")], True)
+    link = zipfile.ZipInfo("assets/symlink")
+    link.create_system = 3
+    link.external_attr = (stat.S_IFLNK | 0o777) << 16
+    check_zip([("index.html", "ok"), (link, "../outside")], True)
+
+    check_zip([("index.html", "ok")])
+    approved = hashlib.sha256(archive.read_bytes()).hexdigest()
+    module.verify_archive_digest(archive, approved)
+    archive.write_bytes(archive.read_bytes() + b"modified")
+    try:
+        module.verify_archive_digest(archive, approved)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("Tampered pinned archive must be refused")
 
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
