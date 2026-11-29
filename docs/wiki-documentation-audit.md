@@ -32,7 +32,7 @@ The candidate reference covers options 0–29 and removal numbering, blocked and
 | Browser coverage | All 50 staged pages rendered in headless Edge at 1440×900 and 390×844. All 100 navigation checks returned HTTP 200 with a page heading and no measured document-width overflow. |
 | Pages local references | 3,721 rendered internal link and resource references checked. No broken files or HTML fragments after fixes. |
 | Wiki import references | 152 Wiki-relative Markdown page references resolved over 50 pages and navigation. Hosted GitHub Wiki rendering remains unverified. |
-| Public external links | 60 of 63 unique HTTP destinations returned 200. GitHub signup and two existing Ko-fi destinations returned 403 to the automated client. They were retained as unverified. Two former Creality 404s were replaced with reachable official URLs. |
+| Public external links | At the latest staging commit, 59 of 62 unique HTTP destinations returned 200. GitHub signup and two existing Ko-fi destinations returned 403 to the automated client. They were retained as unverified. Two former Creality 404s were replaced with reachable official URLs. |
 | Published Pages | All 49 existing published routes returned 200. The stage fixes stale content in those pages. Public output remains on the existing deployment. |
 | Native GitHub Wiki | GitHub reports the repository Wiki feature enabled. The Wiki URL redirects to the repository home and its separate Wiki Git endpoint returned repository not found. There was no accessible live page tree to audit, amend or render. The import is staged for a later Wiki initialization or access grant. |
 
