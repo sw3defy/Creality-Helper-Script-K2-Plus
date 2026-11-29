@@ -34,6 +34,14 @@ installed version does not mean the feature is missing.
 For safe upgrade requirements, see the
 [Wiki update audit](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/helper-script/safe-update-audit/).
 
+### Offline archive reproducibility
+
+The historical Option 1 shell check failed because Windows archive conversion
+introduced CRLF line endings into four shell files. The original Git blobs for
+all four files had LF line endings. For reproducible offline validation, record
+the archive SHA-256 and test the exact archive bytes. A check on an LF-normalized
+copy validates only that copy. See the [offline archive evidence](docs/option1-offline-archive-candidate.md).
+
 ## Features
 
 | Option | Feature |
