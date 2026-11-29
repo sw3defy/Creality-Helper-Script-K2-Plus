@@ -3,6 +3,8 @@
 import importlib.util
 import hashlib
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -213,6 +215,17 @@ class CameraBytePreservation(unittest.TestCase):
         self.staged = root / "staged-index.html"
         self.staged_html = b"<HTML><BODY>candidate</BODY></HTML>"
         self.staged.write_bytes(self.staged_html)
+
+    def test_active_mainsail_python_route_refuses_without_io(self):
+        with patch.object(sys, "argv", [str(script), "mainsail"]), \
+             patch.object(module, "Path", side_effect=AssertionError("resolved UI path")), \
+             patch("urllib.request.urlopen", side_effect=AssertionError("attempted network")):
+            with self.assertRaisesRegex(RuntimeError, "Mainsail option 3 is blocked"):
+                module.main()
+        result = subprocess.run([sys.executable, "-B", str(script), "mainsail"],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Mainsail option 3 is blocked", result.stderr)
 
     def preserve(self, block):
         served = b"<html><body>active" + block + b"</body></html>"

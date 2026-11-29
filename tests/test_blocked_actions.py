@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 FEATURES = (
-    ("mainsail", ("remove",)),
+    ("mainsail", ("install", "update", "repair", "remove", "restore")),
     ("camera", ("remove",)),
     ("backup", ("backup", "restore")),
     *((name, ("install", "remove")) for name in (
@@ -28,6 +28,8 @@ class BlockedActions(unittest.TestCase):
             (root / "printer_data/config/printer.cfg").touch()
             system = root / "helper-script/scripts/system.sh"
             system.write_text("id() { echo 0; }; clear() { :; };\n")
+            (system.parent / "mainsail.sh").write_bytes(
+                (SCRIPTS / "mainsail.sh").read_bytes().replace(b"\r\n", b"\n"))
             menu = root / "helper.sh"
             original = (SCRIPTS.parent / "helper.sh").read_bytes().replace(b"\r\n", b"\n")
             menu.write_bytes(original.replace(b"/mnt/UDISK", os.fsencode(root)))
@@ -41,6 +43,10 @@ class BlockedActions(unittest.TestCase):
                         self.assertIn(expected, result.stderr)
                         self.assertIn("Safe Update Manager is not yet available", result.stderr)
                         self.assertEqual(result.stderr.count("Action stopped (exit 1)"), 2)
+            result = subprocess.run(["/bin/sh", str(menu)], input="3\n\n17\n3\n\n0\n0\n",
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stderr.count("Mainsail option 3 is blocked"), 2)
 
     def test_production_python_parses_with_target_language_version(self):
         for path in SCRIPTS.glob("*.py"):

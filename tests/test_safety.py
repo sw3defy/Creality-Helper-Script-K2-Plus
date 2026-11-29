@@ -42,7 +42,7 @@ for name, functions in guards.items():
         if not re.search(pattern, source):
             failures.append("{}: missing fail-closed guard for {}".format(name, function))
 
-for name in ("fluidd.sh", "mainsail.sh"):
+for name in ("fluidd.sh",):
     source = (root / "scripts" / name).read_text()
     if "scripts/web_ui_release.py" not in source:
         failures.append(name + ": missing staged web UI updater")

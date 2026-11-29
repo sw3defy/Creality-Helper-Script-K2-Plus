@@ -50,7 +50,7 @@ main_menu() {
     echo ""
     echo -e "  ${CYAN}--- Step 2: Web interfaces & camera ---${NC}"
     echo -e "    ${YELLOW}2)${NC} ${GREEN}Fluidd (install/update/repair — port 4408)${NC} [BLOCKED: overlay installer]"
-    echo -e "    ${YELLOW}3)${NC} ${GREEN}Update existing Mainsail (port 4409)${NC}"
+    echo -e "    ${YELLOW}3)${NC} ${GREEN}Mainsail (port 4409) [BLOCKED: rollback review]${NC}"
     echo -e "    ${YELLOW}4)${NC} ${GREEN}Camera Support for Fluidd and Mainsail${NC}"
     echo ""
     echo -e "  ${CYAN}--- Step 3: Print macros ---${NC}"

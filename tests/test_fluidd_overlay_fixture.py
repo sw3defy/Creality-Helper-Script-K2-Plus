@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
@@ -99,9 +100,8 @@ class FluiddFilesystemFixture(unittest.TestCase):
                     self.assertIn("Fluidd option 2 is blocked", result.stderr)
                     self.assertNotIn("unexpected-system-access", result.stderr)
                 with patch.object(sys, "argv", ["web_ui_release.py", "fluidd"]), \
-                     patch.object(web_ui_release, "require_idle", side_effect=AssertionError("service access")), \
                      patch.object(web_ui_release, "Path", side_effect=AssertionError("storage access")), \
-                     patch.object(web_ui_release, "get_json", side_effect=AssertionError("network access")):
+                     patch.object(urllib.request, "urlopen", side_effect=AssertionError("network access")):
                     with self.assertRaisesRegex(RuntimeError, "Fluidd option 2 is blocked"):
                         web_ui_release.main()
 

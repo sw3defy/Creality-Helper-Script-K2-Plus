@@ -1,37 +1,18 @@
-#!/usr/bin/env python3
-"""Safely stage a web UI release without touching nginx, Moonraker or cameras.
+"""Offline web UI archive and camera-preservation helpers.
 
-Usage: python3 scripts/web_ui_release.py fluidd|mainsail
-The caller must explicitly confirm the selected release. This script only
-changes /usr/share/{fluidd,mainsail}; no service restarts are performed.
+Both UI mutation entrypoints refuse. Existing dashboards remain available.
 """
-import json
 import hashlib
 import re
-import os
 from pathlib import Path
-import shutil
 import stat
 import sys
-import tempfile
-import urllib.request
 import zipfile
 
-PROJECTS = {
-    "fluidd": ("fluidd-core/fluidd", "fluidd.zip"),
-    "mainsail": ("mainsail-crew/mainsail", "mainsail.zip"),
-}
 MAX_UNPACKED = 200 * 1024 * 1024
 MAINSAIL_VERSION = "v2.19.0"
 MAINSAIL_SHA256 = "c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a"
 MAINSAIL_ZIP_SIZE = 3137812
-
-def get_json(url):
-    request = urllib.request.Request(url, headers={
-        "User-Agent": "K2Plus-Helper-Release-Installer",
-        "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        return json.load(response)
 
 # Camera customizations are maintained by the existing camera installer.
 # Preserve its exact script, not a guessed replacement. Reject ambiguous cases.
@@ -193,127 +174,16 @@ def verify_archive_digest(archive, expected):
         raise RuntimeError("Release archive does not match its pinned SHA-256")
 
 
-def require_idle():
-    base = "http://127.0.0.1:7125"
-    info = get_json(base + "/server/info")["result"]
-    if not info["klippy_connected"] or info["klippy_state"] != "ready" or info["failed_components"] or "update_manager" in info["components"]:
-        raise RuntimeError("Printer health or core update protection check failed")
-    state = get_json(base + "/printer/objects/query?print_stats")["result"]["status"]["print_stats"]["state"]
-    queue = get_json(base + "/server/job_queue/status")["result"]
-    if state not in ("standby", "complete", "cancelled") or queue["queued_jobs"]:
-        raise RuntimeError("Printer must be idle with an empty queue")
-
-def verify_http(name, target):
-    require_idle()
-    port = {"fluidd": 4408, "mainsail": 4409}[name]
-    base = "http://127.0.0.1:{}".format(port)
-    with urllib.request.urlopen(base + "/", timeout=15) as response:
-        if response.read() != (target / "index.html").read_bytes():
-            raise RuntimeError("Served index does not match installed index")
-    with urllib.request.urlopen(base + "/go2rtc/api/frame.jpeg?src=k2plus", timeout=20) as response:
-        if response.read(2) != b"\xff\xd8":
-            raise RuntimeError("Camera snapshot is not JPEG")
-
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in PROJECTS:
+    if len(sys.argv) != 2 or sys.argv[1] not in ("fluidd", "mainsail"):
         raise SystemExit("Usage: web_ui_release.py fluidd|mainsail")
-    name = sys.argv[1]
-    if name == "fluidd":
+    if sys.argv[1] == "fluidd":
         raise RuntimeError("Fluidd option 2 is blocked pending verified overlay promotion and rollback")
-    require_idle()
-    repo, asset_name = PROJECTS[name]
-    target = Path("/usr/share") / name
-    if (Path("/rom/usr/share") / name).exists():
-        raise RuntimeError("Firmware-backed UI requires overlay-aware installer; no changes made")
-    if target.is_symlink():
-        raise RuntimeError("Refusing symlinked target")
-    # Inspect the existing camera injection without changing live files.
-    # Copy the exact existing script into the validated staging directory
-    # before swapping the web UI. Unknown injections fail closed.
-    camera_index = target / "index.html"
-    if not camera_index.is_file():
-        raise RuntimeError("Mainsail updates require an existing installation and verified route")
-    camera_blocks = extract_camera_scripts(camera_index)
-    version = MAINSAIL_VERSION
-    url = "https://github.com/{}/releases/download/{}/{}".format(repo, version, asset_name)
-    print("Selected official {} release: {}".format(name, version))
-    print("Target: {}".format(target))
-    if input("Type INSTALL to stage and replace this web UI only: ").strip() != "INSTALL":
-        print("Cancelled; no changes made")
-        raise SystemExit(2)
+    raise RuntimeError("Mainsail option 3 is blocked pending verified health-check rollback")
 
-    # Download to UDISK; only the final promotion tree needs the target filesystem.
-    if not os.path.ismount("/mnt/UDISK"):
-        raise RuntimeError("UDISK is not mounted; refusing to stage on system storage")
-    if shutil.disk_usage("/mnt/UDISK").free < MAINSAIL_ZIP_SIZE + 1024 * 1024:
-        raise RuntimeError("Insufficient UDISK space for the pinned archive")
-    work = Path(tempfile.mkdtemp(prefix="helper-ui-" + name + "-", dir="/mnt/UDISK"))
-    promotion = None
-    backup = target.with_name(target.name + ".previous-helper")
-    swapped = False
-    try:
-        archive = work / "release.zip"
-        request = urllib.request.Request(url, headers={"User-Agent": "K2Plus-Helper-Release-Installer"})
-        with urllib.request.urlopen(request, timeout=40) as response, archive.open("wb") as out:
-            total = 0
-            while True:
-                block = response.read(1024 * 1024)
-                if not block:
-                    break
-                total += len(block)
-                if total > MAINSAIL_ZIP_SIZE:
-                    raise RuntimeError("Archive exceeded size limit")
-                out.write(block)
-        verify_archive_digest(archive, MAINSAIL_SHA256)
-        stage = work / "files"
-        stage.mkdir()
-        members = validate_release_archive(archive)
-        expanded = sum(m.file_size for m in members)
-        if shutil.disk_usage("/usr/share").free < expanded + 32 * 1024 * 1024:
-            raise RuntimeError("Insufficient overlay space for safe promotion")
-        if shutil.disk_usage(work).free < expanded + 1024 * 1024:
-            raise RuntimeError("Insufficient UDISK space for archive extraction")
-        with zipfile.ZipFile(str(archive)) as z:
-            z.extractall(str(stage))
-        if not (stage / "index.html").is_file():
-            raise RuntimeError("Release missing index.html; original installation untouched")
-        preserved_camera = preserve_camera_scripts(camera_index, stage / "index.html")
-        if preserved_camera:
-            print("Preserved existing camera UI script in staged {} release".format(name))
-        if backup.exists() or backup.is_symlink():
-            raise RuntimeError("Previous rollback backup exists: " + str(backup))
-        # Write metadata in the staging tree, before any live directory swap.
-        # A failure here must leave the existing UI and camera untouched.
-        (stage / ".helper-release-version").write_text(version + "\n")
-        promotion = Path(tempfile.mkdtemp(prefix="." + name + "-promote-", dir="/usr/share"))
-        local_stage = promotion / "files"
-        shutil.copytree(stage, local_stage)
-        if extract_camera_scripts(local_stage / "index.html") != camera_blocks:
-            raise RuntimeError("Camera preservation verification failed")
-        require_idle()
-        verify_http(name, target)
-        if extract_camera_scripts(camera_index) != camera_blocks:
-            raise RuntimeError("Active camera injection changed during staging")
-        swapped = promote_staged_ui(local_stage, target, backup)
-        try:
-            verify_http(name, target)
-        except Exception:
-            if swapped:
-                target.rename(local_stage)
-                backup.rename(target)
-                verify_http(name, target)
-                print("Original UI restored after failed health check")
-            raise
-        print("Installed {} {}. Rollback directory: {}".format(name, version, backup if swapped else "none"))
-        print("No nginx, Moonraker, Klipper or camera services were restarted.")
-    finally:
-        if promotion is not None:
-            shutil.rmtree(str(promotion), ignore_errors=True)
-        shutil.rmtree(str(work), ignore_errors=True)
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception as exc:
-        sys.stderr.write("ERROR: {}\n".format(exc))
-        sys.exit(1)
+    except RuntimeError as error:
+        raise SystemExit(str(error))
