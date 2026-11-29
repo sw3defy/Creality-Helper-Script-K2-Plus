@@ -28,6 +28,49 @@ class Interrupted(BaseException):
     pass
 
 
+class ServiceGuard(unittest.TestCase):
+    def test_canonical_procd_native_updater_and_queue_guards(self):
+        import moonraker_service_guard as guards
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        service = root / "moonraker"
+        service.touch()
+        link = root / "S56moonraker"
+        link.symlink_to(service)
+        process = root / "123"
+        process.mkdir()
+        cmdline = process / "cmdline"
+        cmdline.write_bytes(b"python\0/usr/share/moonraker/moonraker.py\0-c\0"
+                            + guards.CONFIG.encode() + b"\0")
+        components = []
+        queue = []
+        responses = {
+            "/server/info": {"klippy_connected": True, "klippy_state": "ready",
+                             "warnings": [], "failed_components": [], "components": components},
+            "/printer/objects/query?print_stats": {"status": {"print_stats": {"state": "standby"}}},
+            "/server/job_queue/status": {"queued_jobs": queue},
+        }
+        self.enterContext(patch.multiple(guards, SERVICE=service, STARTUP_LINK=link,
+                                         PROC=root, api=responses.__getitem__))
+        procd = self.enterContext(patch.object(guards.subprocess, "check_output"))
+        procd.return_value = b'{"moonraker":{"instances":{"instance1":{"running":true,"pid":123}}}}'
+        self.assertEqual(guards.guard(), "123")
+        components.append("update_manager")
+        with self.assertRaisesRegex(RuntimeError, "core protection"):
+            guards.guard()
+        components.clear()
+        queue.append("pending")
+        with self.assertRaisesRegex(RuntimeError, "empty queue"):
+            guards.guard()
+        queue.clear()
+        procd.return_value = procd.return_value.replace(b"123", b"999")
+        with self.assertRaisesRegex(RuntimeError, "procd instance"):
+            guards.guard()
+        cmdline.write_bytes(b"python\0/usr/share/moonraker/moonraker.py\0-c")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected active configuration"):
+            guards.guard()
+
+
 class StoragePreflight(unittest.TestCase):
     def setUp(self):
         self.mount = Path(self.enterContext(tempfile.TemporaryDirectory()))

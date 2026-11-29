@@ -5,7 +5,7 @@ Baseline `2d05838a51204d14f17324d1e59569ae3dd2a79d`. All five fixed Docker suite
 | Area | Evidence and current gate | Remaining dependency and next action |
 | --- | --- | --- |
 | Bootstrap | The old moving-branch whole-tree overlay is refused. Staged Option 1 validation remains available. | Complete a reviewed pinned allowlist deployment plan. Whole-tree mixed-version replacement and uninstall remain blocked. |
-| 1 Moonraker | Offline lifecycle and interruption coverage. Adopted hardware baseline from earlier work. | Independently review the current service and command gates. Hardware acceptance, real power-loss tests and deployment approval remain outstanding. |
+| 1 Moonraker | Offline lifecycle, interruption and canonical procd start checks. Real guard fixture verifies refusal of a loaded native updater, non-procd process, malformed config invocation and queued work. | Hardware acceptance, real power-loss tests and deployment approval remain outstanding. |
 | 2 Fluidd | All mutation entrypoints blocked, with real cross-device rename refusal in Docker. | Explore an isolated overlay prototype, including recovery and stock file fingerprints. |
 | 3 Mainsail | Prior hardware work exercised one existing installation update. The staged UI and camera suites run offline. | Audit archive boundaries, promotion and rollback. Fresh install, broader compatibility and removal require separate evidence. |
 | 4 Camera Support | Existing integration and routing protected. Exact updater transplant covered offline. | Keep the production integration unchanged. Verify later frontend compatibility on approved hardware. |
