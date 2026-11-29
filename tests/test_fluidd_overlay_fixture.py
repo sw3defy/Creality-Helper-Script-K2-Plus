@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from moonraker_transaction import atomic_replace, snapshot, sync_directory
 import web_ui_release
+from fluidd_publication_prototype import Publication
 
 
 class FluiddFilesystemFixture(unittest.TestCase):
@@ -103,6 +104,43 @@ class FluiddFilesystemFixture(unittest.TestCase):
                      patch.object(web_ui_release, "get_json", side_effect=AssertionError("network access")):
                     with self.assertRaisesRegex(RuntimeError, "Fluidd option 2 is blocked"):
                         web_ui_release.main()
+
+    def test_restartable_prototype_after_interruption_and_publication(self):
+        def session():
+            return Publication(self.served, self.base / "journal", self.new_asset.name,
+                               b"new asset", self.new_index)
+        transaction = session()
+        stamp = transaction.prepare()
+        def stop():
+            raise InterruptedError("before index")
+        with self.assertRaises(InterruptedError):
+            transaction.publish(stamp, stop)
+        session().rollback()
+        self.assertEqual(self.index.read_bytes(), self.old_index)
+        self.assertEqual(self.new_asset.stat().st_mode & 0o777, 0o644)
+        # Use the same prepared state to simulate the publisher completing the
+        # already validated index swap, then reconstruct recovery from disk.
+        atomic_replace(self.index, self.new_index, expected=stamp)
+        session().rollback()
+        self.assertEqual(self.index.read_bytes(), self.old_index)
+        self.assertEqual(self.new_asset.read_bytes(), b"new asset")
+
+    def test_prototype_refuses_tampered_history_and_independent_edits(self):
+        transaction = Publication(self.served, self.base / "journal", self.new_asset.name,
+                                  b"new asset", self.new_index)
+        transaction.publish(transaction.prepare())
+        self.index.write_bytes(b"independent index")
+        with self.assertRaisesRegex(RuntimeError, "Independent index edit"):
+            transaction.rollback()
+        self.assertEqual(self.index.read_bytes(), b"independent index")
+        self.index.write_bytes(self.new_index)
+        transaction.backup.write_bytes(b"tampered")
+        with self.assertRaisesRegex(RuntimeError, "backup fingerprint mismatch"):
+            transaction.rollback()
+        self.assertEqual(self.index.read_bytes(), self.new_index)
+
+    def test_same_mount_lower_backed_directory_rename(self):
+        self.skipTest("fixed container cannot create a disposable kernel overlay mount")
 
 
 if __name__ == "__main__":
