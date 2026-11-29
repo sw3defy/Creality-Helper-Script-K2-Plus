@@ -5,9 +5,9 @@ Independent acceptance remains withheld. A refusal test verifies that a blocked 
 | Area | Evidence and current gate | Remaining dependency and next action |
 | --- | --- | --- |
 | Bootstrap | The old moving-branch whole-tree overlay is refused. Staged Option 1 validation remains available. | Complete a reviewed pinned allowlist deployment plan. Whole-tree mixed-version replacement and uninstall remain blocked. |
-| 1 Moonraker | Implemented lifecycle exercised offline, including interruption and canonical procd checks. The exact old pin failed shell validation due to CRLF. A disposable LF-normalized copy passed import closure and the missing-module negative check. | Review an exact packaging byte manifest and independently approve it before any physical validation. Original pin unchanged. |
+| 1 Moonraker | Implemented lifecycle exercised offline, including interruption and canonical procd checks. The exact new proposed archive passed Linux shell and import checks without normalization. The old generated archive failed due to CRLF. | Independently review the [new archive proposal](option1-offline-archive-candidate.md) and narrow deployment scope. Original deployment pin unchanged. |
 | 2 Fluidd | All mutations blocked. Disposable Linux fixtures cover real cross-device refusal and a test-only index-last prototype, retained old assets, readable mode, interrupted publication and hash-checked rollback. | Same-mount lower-backed kernel overlay fixture unavailable under fixed isolation. Production recovery and hardware remain blocked. |
-| 3 Mainsail | All mutations refuse before I/O. Offline archive, exact camera byte and limited promotion helpers remain tested. An existing dashboard and read-only status remain available. | Post-publication health-check rollback, ownership, no-clobber and power-loss recovery require a new reviewed design before enabling a route. |
+| 3 Mainsail | All mutations refuse before I/O. A test-only Linux transaction passes HTTP-failure rollback, ownership, no-clobber, recovery and evidence-retention cases. Existing dashboards and read-only status remain available. | Review integration, filesystem support, interprocess quiescence, actual HTTP health checks, power-loss behavior and unresolved journal handling before enabling a route. |
 | 4 Camera Support | Existing integration and routing protected. Exact updater transplant covered offline. | Keep the production integration unchanged. Verify later frontend compatibility on approved hardware. |
 | 5 Fans | Direct install/removal refuse. | Map sliders onto verified stock macros. Test wrong pins, CFS fan behavior and migration ownership. |
 | 6 Useful Macros | Direct install/removal refuse. | Check full stock/user include graph and preserve macro namespace. |
@@ -26,6 +26,10 @@ Independent acceptance remains withheld. A refusal test verifies that a blocked 
 | 29 Safe Update Manager | Menu remains disabled. Offline prototype accepts only a pinned fixture add-on, refuses core and pending journals, and rolls back after verification failure. | Production allowlist and exact ownership, service and recovery semantics require review. Native updater remains disabled. |
 
 The current scope uses disposable fixtures only. No printer access or release approval is implied.
+
+### Lifecycle completion criteria for refusal-only features
+
+An installer or remover is implemented when it has a usable route, identifies installed and user-owned state independently from flags, validates exact prerequisites and supported firmware, preserves unrelated stock paths, journals changes and verified backups, and has passed success, repeat, interrupted and rollback cases. Domain-specific blockers in the table still apply. Refusal fixtures demonstrate containment. Prototype fixtures establish particular mechanisms in a disposable filesystem. A production rollout also requires independent review, exact-payload and environmental validation, and applicable hardware approval.
 
 ### Cross-feature fixture coverage
 

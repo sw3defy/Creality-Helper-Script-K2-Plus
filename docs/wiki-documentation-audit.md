@@ -4,8 +4,8 @@ The source audit compared the maintenance candidate `db6d6b84a9982c5da4a4e89dade
 
 ## Staged deliverables
 
-- [Pages source and complete change list](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/compare/main...documentation/maintenance-wiki-audit), latest commit `d96e8498de5870c5cdf156cca129f937496910a9`. The staging branch falls outside the main-only Pages deployment workflow.
-- [Native GitHub Wiki import](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/tree/d96e8498de5870c5cdf156cca129f937496910a9/wiki-import), all 50 pages plus sidebar, generated from that same Pages tree. The shared maintenance reference matches byte for byte across the helper repository, the Pages file and the Wiki export. SHA-256 `81ed3e6fbbb9614f6e439cba2ffae934ecbca581e719c7eac56e24606028e568`.
+- [Pages source and complete change list](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/compare/main...documentation/maintenance-wiki-audit), latest commit `a859d51245367a936a0a12a8503cf65cb058d5e9`. The staging branch falls outside the main-only Pages deployment workflow.
+- [Native GitHub Wiki import](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/tree/a859d51245367a936a0a12a8503cf65cb058d5e9/wiki-import), all 50 pages plus sidebar, generated from that same Pages tree. The shared maintenance reference matches byte for byte across the helper repository, the Pages file and the Wiki export. SHA-256 `249ced2f7b839be72371b761b37ed5daea59917f073673a15daacf49519eb767`.
 - Helper repository changes on the maintenance branch cover `README.md`, `CHANGELOG.md`, `docs/wiki-maintenance-reference.md`, `docs/export-pages-wiki.mjs` and this audit report. The existing deployment proposal and pin are unchanged.
 
 ## Page review
@@ -40,4 +40,4 @@ Platform URLs: [GitHub Wiki](https://github.com/sw3defy/Creality-Helper-Script-K
 
 Publication remains gated. No platform production branch was modified, no Wiki content was published, and no printer was accessed. Fluidd Option 2, Safe Update Manager Option 29, hardware-gated features and the deployment pin retain their existing status.
 
-Independent review withheld candidate acceptance over a Mainsail rollback failure path. The synchronized draft now records the fail-closed Mainsail routes and the exact old-pin CRLF packaging blocker. [Technical review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7#issuecomment-7249190236)
+Independent review withheld candidate acceptance over a Mainsail rollback failure path. The synchronized draft records the fail-closed routes, test-only transaction and exact-byte results for the newly proposed offline archive. The deployment pin remains unchanged. [Technical review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7#issuecomment-7249190236)

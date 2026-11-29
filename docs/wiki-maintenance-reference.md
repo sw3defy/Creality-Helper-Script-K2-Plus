@@ -2,7 +2,7 @@
 
 **Unreleased maintenance candidate**
 
-Code reference: [`4aea305`](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/tree/4aea3059411ccca910a6c2b650edfa7bd18ac322). Public installation remains suspended. Older installations can differ in both menu numbering and file contents. This page describes the candidate for review and does not authorize installation.
+Code reference: [`8d3d3df`](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/tree/8d3d3df31ecdef92466aa79e26acf9215d19a1a8). Public installation remains suspended. Older installations can differ in both menu numbering and file contents. This page describes the candidate for review and does not authorize installation.
 
 ## Menu reference
 
@@ -35,7 +35,7 @@ Code reference: [`4aea305`](https://github.com/sw3defy/Creality-Helper-Script-K2
 
 ## Installation, updates and backups
 
-The normal Helper Script path is `/mnt/UDISK/helper-script` and its launcher is `helper.sh`. The candidate's whole-tree bootstrap refuses to install. For offline review of a trusted staged tree, use `sh install-maintenance.sh --check-option1 TREE` from the candidate source. This checks shell syntax and the Option 1 Python import closure. The original deployment pin is retained, but its exact archived shell bytes failed Linux validation because of CRLF. A physical deployment requires an independently reviewed payload with a passing exact-byte validation and explicit owner approval.
+The normal Helper Script path is `/mnt/UDISK/helper-script` and its launcher is `helper.sh`. The candidate's whole-tree bootstrap refuses to install. For offline review of a trusted staged tree, use `sh install-maintenance.sh --check-option1 TREE` from the candidate source. This checks shell syntax and the Option 1 Python import closure. The earlier Windows archive at the unchanged deployment pin failed Linux validation because of CRLF conversion. The newer proposed archive has explicit LF attributes and passed those checks without rewriting. It remains an offline candidate. A physical deployment requires independent review and explicit owner approval.
 
 Option 1 is gated to board `CR0CN240110C10` and firmware `1.1.5.5` in the candidate. It requires writable, correctly mounted ext4 UDISK, sufficient space, canonical procd Moonraker startup, ready Klipper, and an idle printer with an empty queue. The stock entrypoint is `/etc/init.d/moonraker` with `/etc/rc.d/S56moonraker` pointing to it. Keep native Update Manager disabled. Adopted corrections remain user-owned. Owned removal preserves original and inverse backups and refuses when KAMP or Timelapse is registered or active.
 
@@ -43,7 +43,7 @@ Moonraker transaction backups and journals are under `/mnt/UDISK/helper-backups`
 
 The previous Mainsail update path used the official `v2.19.0` release archive with SHA-256 `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`. Archive and exact camera-byte fixtures remain available offline. Retain any original directory at `/usr/share/mainsail.previous-helper` for reviewed recovery. Fluidd's ROM-backed overlay directory can refuse directory rename with EXDEV. The disposable test prototype has no menu route. The controlled prior Mainsail observation applies only to the tested environment.
 
-Independent review withheld acceptance of the candidate. In particular, the Mainsail rollback after a failed post-publication health check needs additional safeguards against independent edits and failed restoration. Preserve the active directory and any retained backup if this occurs. [Technical review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7#issuecomment-7249190236)
+Independent review withheld acceptance of the candidate. A new test-only Mainsail transaction covers post-publication HTTP failure, interference, interrupted restore and evidence retention in disposable Linux directories. The production path still refuses and needs independent integration and filesystem validation. Preserve the active directory and any retained backup after an earlier failed update. [Technical review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7#issuecomment-7249190236)
 
 ## Troubleshooting and compatibility
 
@@ -51,4 +51,4 @@ Independent review withheld acceptance of the candidate. In particular, the Main
 - **Missing object processing:** Review Option 27 and effective Moonraker settings. Keep the canonical startup and avoid adding recursive includes. Inspect whether the expected `EXCLUDE_OBJECT_DEFINE`, `EXCLUDE_OBJECT_START` and `EXCLUDE_OBJECT_END` commands are registered.
 - **Camera issues:** Verify the existing route and stream separately from the web UI. Preserve the injected blocks, nginx configuration, go2rtc configuration and watchdog. Web UI byte preservation does not prove the browser's private frontend APIs remain compatible.
 - **Legacy installations:** Keep the stock CFS cutter calibration, stock macros, fan commands, screen and boot services. An unknown marker or a file difference is a review issue. Avoid automatic stock macro renaming, bulk restoration, firmware changes, factory resets and hard resets.
-- **Offline evidence:** At the code reference above, seven Docker suites passed with one explicit same-mount overlay skip. The fixtures do not establish physical printing, CFS, camera delivery on other firmware, reboot persistence or all power-loss scenarios. See the [validation matrix](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/db6d6b84a9982c5da4a4e89dadeb34e683087827/docs/master-validation-matrix.md) and [hardware validation and rollback review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/db6d6b84a9982c5da4a4e89dadeb34e683087827/docs/master-release-readiness-review.md).
+- **Offline evidence:** The fixed Docker runner includes eight suites and an explicit same-mount overlay skip where the restricted environment refuses the probe. The fixtures do not establish physical printing, CFS, camera delivery on other firmware, reboot persistence or all power-loss scenarios. See the [validation matrix](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/maintenance/2026-11-safe-update-audit/docs/master-validation-matrix.md) and [hardware validation and rollback review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/maintenance/2026-11-safe-update-audit/docs/master-release-readiness-review.md).
