@@ -58,6 +58,8 @@ For safe upgrade requirements, see the
 
 See the [validation matrix](docs/master-validation-matrix.md) for offline evidence
 and hardware prerequisites.
+The [maintenance reference](docs/wiki-maintenance-reference.md) covers every
+menu action, troubleshooting, dependencies, and the release gate.
 
 ## Requirements
 

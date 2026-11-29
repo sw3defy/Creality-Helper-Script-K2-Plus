@@ -1,5 +1,20 @@
 # Changelog
 
+## Maintenance candidate — unreleased
+
+- Public installation remains suspended and the moving-branch whole-tree
+  bootstrap refuses to install. Validation of a trusted staged tree remains available.
+- Option 1 uses ownership-aware journals, verified backups, canonical procd
+  checks and guarded recovery. Native Moonraker Update Manager stays disabled.
+- Fluidd mutation paths are blocked. Existing Mainsail updates use the pinned
+  v2.19.0 archive and retain the original directory for reviewed rollback.
+  Camera injection and routing remain protected.
+- Options 18–22 and 29 refuse unsafe or unfinished actions. Options 26–28 are
+  read-only; the firmware inspector writes to the terminal.
+- The [maintenance reference](docs/wiki-maintenance-reference.md) documents
+  the candidate's menu and prerequisites. The entries below describe earlier
+  development and legacy behavior.
+
 ## [Unreleased] - 2026-06-17
 
 ### Fixed
