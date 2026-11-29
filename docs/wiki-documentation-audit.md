@@ -4,8 +4,8 @@ The source audit compared the maintenance candidate `db6d6b84a9982c5da4a4e89dade
 
 ## Staged deliverables
 
-- [Pages source and complete change list](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/compare/main...documentation/maintenance-wiki-audit), commit `3838746273cb4d4f3832bad69a1b96d38da92477`. The staging branch falls outside the main-only Pages deployment workflow.
-- [Native GitHub Wiki import](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/tree/3838746273cb4d4f3832bad69a1b96d38da92477/wiki-import), all 50 pages plus sidebar, generated from that same Pages tree. The shared maintenance reference matches byte for byte across the helper repository, the Pages file and the Wiki export. SHA-256 `7dfb013458ca7b98e6ef742be1fa7c979de70242072fa36679c4d44820847b32`.
+- [Pages source and complete change list](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/compare/main...documentation/maintenance-wiki-audit), commits `3838746273cb4d4f3832bad69a1b96d38da92477` and `8db5b57b911cf70abc9f1453718b01ff048cf249`. The staging branch falls outside the main-only Pages deployment workflow.
+- [Native GitHub Wiki import](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/tree/8db5b57b911cf70abc9f1453718b01ff048cf249/wiki-import), all 50 pages plus sidebar, generated from that same Pages tree. The shared maintenance reference matches byte for byte across the helper repository, the Pages file and the Wiki export. SHA-256 `6fe105c1b8f9b63910485b5cfc13b5926c25f0a2097e72bfe27956b5c362976f`.
 - Helper repository changes on the maintenance branch cover `README.md`, `CHANGELOG.md`, `docs/wiki-maintenance-reference.md`, `docs/export-pages-wiki.mjs` and this audit report. The existing deployment proposal and pin are unchanged.
 
 ## Page review
@@ -39,3 +39,5 @@ The candidate reference covers options 0–29 and removal numbering, blocked and
 Platform URLs: [GitHub Wiki](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/wiki) and [GitHub Pages](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/).
 
 Publication remains gated. No platform production branch was modified, no Wiki content was published, and no printer was accessed. Fluidd Option 2, Safe Update Manager Option 29, hardware-gated features and the deployment pin retain their existing status.
+
+Independent review withheld candidate acceptance over a Mainsail rollback failure path. The shared reference records that gate. [Technical review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7#issuecomment-7249190236)

@@ -43,6 +43,8 @@ Moonraker transaction backups and journals are under `/mnt/UDISK/helper-backups`
 
 The Mainsail updater uses the official `v2.19.0` release archive with SHA-256 `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`. It stages files, preserves recognized camera blocks byte for byte, checks the served page and camera endpoint, and retains the original directory at `/usr/share/mainsail.previous-helper` on success. An existing backup, ambiguous camera block, invalid UTF-8, tagged archive mismatch or failed service preflight blocks the update. Fluidd's ROM-backed overlay directory can refuse directory rename with EXDEV. The disposable test prototype has no menu route. The controlled prior Mainsail observation applies only to the tested environment.
 
+Independent review withheld acceptance of the candidate. In particular, the Mainsail rollback after a failed post-publication health check needs additional safeguards against independent edits and failed restoration. Preserve the active directory and any retained backup if this occurs. [Technical review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7#issuecomment-7249190236)
+
 ## Troubleshooting and compatibility
 
 - **Unknown firmware or storage:** Preserve the current installation. Do not substitute a similar K2 model, bypass the firmware gate or stage backups on the system partition.
