@@ -248,6 +248,29 @@ class Lifecycle(unittest.TestCase):
         removal.remove()
         self.assertEqual(self.registry.read_bytes(), b"fluidd\r\n")
 
+    def test_mixed_installation_requires_dependency_order_and_preserves_other_features(self):
+        stable = b"mainsail\r\ncamera_support\r\nlocal_component\r\n"
+        self.registry.write_bytes(stable + b"kamp\nmoonraker_timelapse\n")
+        install.install()
+        install.install()
+        self.assertEqual(self.restarts, [True])
+        with self.assertRaisesRegex(RuntimeError, "Remove KAMP"):
+            removal.remove()
+        self.registry.write_bytes(stable + b"moonraker_timelapse\nmoonraker_extensions\n")
+        with self.assertRaisesRegex(RuntimeError, "Remove Moonraker Timelapse"):
+            removal.remove()
+        # Simulate completed dependency removal and keep the runtime guard
+        # independent of the stale registry state.
+        self.registry.write_bytes(stable + b"moonraker_extensions\n")
+        self.components.append("timelapse")
+        with self.assertRaisesRegex(RuntimeError, "active Moonraker Timelapse"):
+            removal.remove()
+        self.components.clear()
+        removal.remove()
+        self.assertEqual(self.registry.read_bytes(), stable)
+        self.originals()
+        self.assertEqual(self.restarts, [True, False])
+
     def test_owned_removal_repeated_and_reinstall(self):
         for _ in range(2):
             install.install()

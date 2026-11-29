@@ -27,6 +27,10 @@ Baseline `2d05838a51204d14f17324d1e59569ae3dd2a79d`. All five fixed Docker suite
 
 The current scope uses disposable fixtures only. No printer access or release approval is implied.
 
+### Cross-feature fixture coverage
+
+The mixed-installation scenario keeps Mainsail, Camera Support and a local registry record byte-for-byte while blocking Moonraker removal for KAMP and Timelapse in sequence. It also refuses removal when active Timelapse remains after the marker is gone. Disposable stock, camera and startup files are compared by the lifecycle harness. Removing dependencies in that scenario is simulated, since their production lifecycle actions remain blocked. Shell syntax and production Python 3.9 grammar are checked. The fixed runtime is Python 3.12, so firmware-specific imports and runtime behavior under the printer's Python remain unverified.
+
 ### Timelapse controlled comparison draft
 
 An earlier print incident does not establish that Timelapse caused a clog. In a separately approved hardware phase, compare repeated, paired prints from the same G-code and material at controlled environmental and thermal settings. Keep camera streaming, CFS state, slicer settings and firmware fixed. Toggle only the reviewed Timelapse capture behavior between arms. Log park/restore events, extrusion interruptions and first observed under-extrusion or jam symptoms. Stop on abnormal motion, extruder behavior, thermal deviation or CFS fault. Review the G-code and macro event timelines before attributing any difference.

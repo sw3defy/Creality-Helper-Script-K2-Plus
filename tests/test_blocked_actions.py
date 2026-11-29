@@ -1,4 +1,5 @@
 """Behavioral refusal tests for feature entrypoints with disposable helpers."""
+import ast
 import os
 import subprocess
 import tempfile
@@ -18,6 +19,11 @@ FEATURES = (
 
 
 class BlockedActions(unittest.TestCase):
+    def test_production_python_parses_with_target_language_version(self):
+        for path in SCRIPTS.glob("*.py"):
+            with self.subTest(script=path.name):
+                ast.parse(path.read_bytes(), filename=str(path), feature_version=(3, 9))
+
     def test_direct_service_controls_refuse(self):
         for name in ("klipper", "moonraker", "nginx", "camera"):
             result = subprocess.run(["/bin/sh", str(SCRIPTS / "system.sh"), "restart_" + name],
