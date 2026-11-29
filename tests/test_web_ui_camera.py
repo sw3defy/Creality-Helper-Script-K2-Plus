@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 script = Path(__file__).resolve().parents[1] / "scripts" / "web_ui_release.py"
 spec = importlib.util.spec_from_file_location("web_ui_release", script)
@@ -161,6 +162,44 @@ with tempfile.TemporaryDirectory() as directory:
         raise AssertionError("Missing stage must fail")
     assert (target / "index.html").read_text() == "working camera"
     assert not backup.exists(), "Original must be restored to active directory"
+
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    target, stage, backup = (root / name for name in ("active", "staged", "previous"))
+    target.mkdir()
+    stage.mkdir()
+    (target / "index.html").write_text("original camera")
+    (stage / "index.html").write_text("candidate camera")
+    rename = Path.rename
+    def failed_publish(source, destination):
+        if source == stage:
+            raise OSError("injected publication failure")
+        return rename(source, destination)
+    with patch.object(Path, "rename", failed_publish):
+        try:
+            module.promote_staged_ui(stage, target, backup)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("Injected publication failure must propagate")
+    assert (target / "index.html").read_text() == "original camera"
+    assert not backup.exists()
+
+    def interrupted_publish(source, destination):
+        if source == stage:
+            target.mkdir()
+            raise OSError("injected publication failure")
+        return rename(source, destination)
+    with patch.object(Path, "rename", interrupted_publish):
+        try:
+            module.promote_staged_ui(stage, target, backup)
+        except RuntimeError as error:
+            assert "Unexpected UI appeared" in str(error)
+        else:
+            raise AssertionError("Concurrent target creation must block automatic rollback")
+    assert target.is_dir() and not list(target.iterdir())
+    assert (backup / "index.html").read_text() == "original camera"
+    assert (stage / "index.html").read_text() == "candidate camera"
 
 print("PASS: offline camera JS preserved exactly; original UI unchanged")
 

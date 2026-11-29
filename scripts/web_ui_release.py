@@ -158,6 +158,10 @@ def promote_staged_ui(stage, target, backup):
         raise RuntimeError("Previous rollback backup exists: " + str(backup))
     if target.is_symlink() or stage.is_symlink():
         raise RuntimeError("Refusing symlinked UI directory")
+    if not stage.is_dir():
+        raise FileNotFoundError("Staged UI directory is missing")
+    if target.exists() and not target.is_dir():
+        raise RuntimeError("Unexpected active UI path type")
     swapped = False
     if target.exists():
         target.rename(backup)
@@ -167,6 +171,8 @@ def promote_staged_ui(stage, target, backup):
     except Exception as install_error:
         if swapped:
             try:
+                if target.exists() or target.is_symlink():
+                    raise RuntimeError("Unexpected UI appeared at the target; preserve it for review")
                 backup.rename(target)
             except Exception as rollback_error:
                 raise RuntimeError(
