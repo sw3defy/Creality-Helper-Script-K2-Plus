@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Option 1 integration tests on disposable Linux files with mocked services."""
 import contextlib
+import errno
 import io
 import json
 import os
@@ -160,6 +161,26 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.installed())
         self.assertEqual(load(self.root)[0]["kind"], "owned")
         self.assertEqual(before, [(p.stat().st_mode, p.stat().st_uid, p.stat().st_gid) for p in (self.config, self.module)])
+
+    def test_backup_enospc_refuses_before_publication(self):
+        with patch("moonraker_journal.durable_write", side_effect=OSError(errno.ENOSPC, "disk full")):
+            with self.assertRaises(OSError) as failure:
+                install.install()
+        self.assertEqual(failure.exception.errno, errno.ENOSPC)
+        self.originals()
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [])
+        self.assertFalse(list(self.root.glob("*/PENDING")))
+
+    def test_replace_failure_does_not_restart_before_service_action(self):
+        with patch.object(activation, "atomic_replace", side_effect=OSError(errno.EXDEV, "rename refused")):
+            with self.assertRaises(OSError) as failure:
+                install.install()
+        self.assertEqual(failure.exception.errno, errno.EXDEV)
+        self.originals()
+        self.assertFalse(self.installed())
+        self.assertEqual(self.restarts, [])
+        self.assertEqual(len(list(self.root.glob("*/ROLLED_BACK"))), 1)
 
     def test_adopt_and_remove(self):
         self.config.write_bytes(install.prepare_config(self.original))
@@ -647,6 +668,13 @@ class Lifecycle(unittest.TestCase):
 
 
 class MenuEntrypoint(unittest.TestCase):
+    def test_whole_tree_bootstrap_refuses_before_external_commands(self):
+        source = Path(install.__file__).resolve().parents[1] / "install-maintenance.sh"
+        result = subprocess.run(["sh", str(source)], env={"PATH": "/nonexistent"},
+                                executable="/bin/sh", text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Whole-tree maintenance installation is blocked", result.stderr)
+
     def test_installer_checks_module_closure_before_promotion(self):
         source = Path(install.__file__).resolve().parents[1]
         plan = (source / "docs/moonraker-option-1-final-safety-review.md").read_text(encoding="utf-8")

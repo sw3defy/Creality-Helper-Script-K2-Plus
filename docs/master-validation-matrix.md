@@ -1,0 +1,15 @@
+# Maintenance master validation matrix
+
+Baseline `2d05838a51204d14f17324d1e59569ae3dd2a79d`. All five fixed Docker suites passed, with 47 lifecycle, six extended camera and five Fluidd cases, zero skips and zero expected failures. Normalized input manifest SHA-256 `e8057417ab14113b7a0a358871f95904d177bd946a91ce1914c04aeb9503d30d`.
+
+| Area | Evidence and current gate | Remaining dependency and next action |
+| --- | --- | --- |
+| Bootstrap | The old moving-branch whole-tree overlay is refused. Staged Option 1 validation remains available. | Complete a reviewed pinned allowlist deployment plan. Whole-tree mixed-version replacement and uninstall remain blocked. |
+| 1 Moonraker | Offline lifecycle and interruption coverage. Adopted hardware baseline from earlier work. | Independently review the current service and command gates. Hardware acceptance, real power-loss tests and deployment approval remain outstanding. |
+| 2 Fluidd | All mutation entrypoints blocked, with real cross-device rename refusal in Docker. | Explore an isolated overlay prototype, including recovery and stock file fingerprints. |
+| 3 Mainsail | Prior hardware work exercised one existing installation update. The staged UI and camera suites run offline. | Audit archive boundaries, promotion and rollback. Fresh install, broader compatibility and removal require separate evidence. |
+| 4 Camera Support | Existing integration and routing protected. Exact updater transplant covered offline. | Keep the production integration unchanged. Verify later frontend compatibility on approved hardware. |
+| 5–16 | See the [offline menu dependency audit](overnight-menu-dependency-audit.md) for individual gates and dependencies. | Review each entrypoint in menu order. Leave unvalidated mutations blocked. |
+| Tools and Option 29 | Current tool gates need independent review. Native updater remains disabled in Option 1. | Verify tool refusal and design the separate updater against disposable inputs. |
+
+The current scope uses disposable fixtures only. No printer access or release approval is implied.

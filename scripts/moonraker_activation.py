@@ -16,6 +16,7 @@ def activate(root, changes, preflight, restart, verify, restore_service, intent=
     journal = prepare_backup(root, changes, intent, {p: st for p, (_, st) in snapshots.items()})
     records = verify_backup(journal)
     attempted = False
+    restart_attempted = False
     try:
         preflight()
         if [(r["path"], r["candidate"]) for r in records] != [(str(p), digest(data)) for p, data in changes]:
@@ -28,6 +29,7 @@ def activate(root, changes, preflight, restart, verify, restore_service, intent=
             atomic_replace(path, candidate, expected=current)
         for record in records:
             check_file(record, "candidate")
+        restart_attempted = True
         restart()
         verify()
         for record in records:
@@ -35,7 +37,8 @@ def activate(root, changes, preflight, restart, verify, restore_service, intent=
         finish_backup(journal, records)
     except Exception:
         if (journal / "PENDING").exists() and attempted:
-            recover_pending(journal, [p for p, _ in changes], restore_service, records)
+            recover_pending(journal, [p for p, _ in changes],
+                            restore_service if restart_attempted else preflight, records)
         elif (journal / "PENDING").exists():
             mark_rolled_back(journal)
         raise
