@@ -1,6 +1,7 @@
 """Disposable EXDEV and file-level publication fixture. No mounts or printer paths."""
 import errno
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -140,7 +141,44 @@ class FluiddFilesystemFixture(unittest.TestCase):
         self.assertEqual(self.index.read_bytes(), self.new_index)
 
     def test_same_mount_lower_backed_directory_rename(self):
-        self.skipTest("fixed container cannot create a disposable kernel overlay mount")
+        unshare = shutil.which("unshare")
+        mount = shutil.which("mount")
+        if not unshare or not mount:
+            self.skipTest("fixed image lacks unshare or mount")
+        lower, upper, work, merged = (self.base / name for name in ("lower", "upper", "work", "merged"))
+        for path in (lower, upper, work, merged):
+            path.mkdir()
+        stock = lower / "fluidd-assets"
+        stock.mkdir()
+        (stock / "index.html").write_bytes(self.old_index)
+        probe = """
+import errno
+import os
+import sys
+from pathlib import Path
+merged = Path(sys.argv[1])
+source = merged / "fluidd-assets"
+assert source.stat().st_dev == merged.stat().st_dev
+try:
+    source.rename(merged / "renamed-assets")
+except OSError as error:
+    assert error.errno == errno.EXDEV, error
+else:
+    raise AssertionError("Expected EXDEV from a lower-backed directory")
+assert (source / "index.html").is_file()
+"""
+        result = subprocess.run(
+            [unshare, "--user", "--map-root-user", "--mount", "--propagation", "private",
+             "sh", "-c",
+             '\"$1\" -t overlay overlay -o \"$2\" \"$3\" || exit 77; exec \"$4\" -c \"$5\" \"$3\"',
+             "overlay-probe", mount, f"lowerdir={lower},upperdir={upper},workdir={work},redirect_dir=off",
+             str(merged), sys.executable, probe],
+            text=True, capture_output=True, timeout=15,
+        )
+        if result.returncode == 77 or result.stderr.startswith("unshare:"):
+            self.skipTest("unprivileged overlay unavailable: " + result.stderr.strip())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((stock / "index.html").read_bytes(), self.old_index)
 
 
 if __name__ == "__main__":

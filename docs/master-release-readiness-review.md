@@ -1,5 +1,7 @@
 # Maintenance candidate independent review
 
+Subsequent independent review withheld acceptance. Option 3 now refuses every mutation. The [corrective review report](corrective-offline-validation.md) records the rollback decision and original pin closure findings. Treat the phase results below as historical development evidence.
+
 The offline development queue covered all nine phases. Release readiness remains blocked on independent acceptance of deployment scope and the required physical validation. No printer was accessed and no release was published.
 
 ## Review evidence

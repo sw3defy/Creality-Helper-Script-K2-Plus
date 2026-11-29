@@ -1,13 +1,13 @@
 # Maintenance master validation matrix
 
-Baseline `2d05838a51204d14f17324d1e59569ae3dd2a79d`. All five fixed Docker suites passed, with 47 lifecycle, six extended camera and five Fluidd cases, zero skips and zero expected failures. Normalized input manifest SHA-256 `e8057417ab14113b7a0a358871f95904d177bd946a91ce1914c04aeb9503d30d`.
+Independent acceptance remains withheld. A refusal test verifies that a blocked action leaves its fixtures intact. It provides no evidence for an implemented installer, updater or remover. See the [corrective review report](corrective-offline-validation.md) for provenance and pin audit results.
 
 | Area | Evidence and current gate | Remaining dependency and next action |
 | --- | --- | --- |
 | Bootstrap | The old moving-branch whole-tree overlay is refused. Staged Option 1 validation remains available. | Complete a reviewed pinned allowlist deployment plan. Whole-tree mixed-version replacement and uninstall remain blocked. |
-| 1 Moonraker | Offline lifecycle, interruption and canonical procd start checks. Real guard fixture verifies refusal of a loaded native updater, non-procd process, malformed config invocation and queued work. | Hardware acceptance, real power-loss tests and deployment approval remain outstanding. |
+| 1 Moonraker | Implemented lifecycle exercised offline, including interruption and canonical procd checks. The exact old pin failed shell validation due to CRLF. A disposable LF-normalized copy passed import closure and the missing-module negative check. | Review an exact packaging byte manifest and independently approve it before any physical validation. Original pin unchanged. |
 | 2 Fluidd | All mutations blocked. Disposable Linux fixtures cover real cross-device refusal and a test-only index-last prototype, retained old assets, readable mode, interrupted publication and hash-checked rollback. | Same-mount lower-backed kernel overlay fixture unavailable under fixed isolation. Production recovery and hardware remain blocked. |
-| 3 Mainsail | Existing-install update only. Pinned official v2.19.0 archive digest, capacity gates and canonical ZIP path validation. Disposable archive, preservation, promotion and rollback checks. | Fresh install, broader cache compatibility, power-loss recovery and removal remain unverified or blocked. |
+| 3 Mainsail | All mutations refuse before I/O. Offline archive, exact camera byte and limited promotion helpers remain tested. An existing dashboard and read-only status remain available. | Post-publication health-check rollback, ownership, no-clobber and power-loss recovery require a new reviewed design before enabling a route. |
 | 4 Camera Support | Existing integration and routing protected. Exact updater transplant covered offline. | Keep the production integration unchanged. Verify later frontend compatibility on approved hardware. |
 | 5 Fans | Direct install/removal refuse. | Map sliders onto verified stock macros. Test wrong pins, CFS fan behavior and migration ownership. |
 | 6 Useful Macros | Direct install/removal refuse. | Check full stock/user include graph and preserve macro namespace. |

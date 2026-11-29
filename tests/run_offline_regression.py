@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 SOURCE = Path("/repo")
+NORMALIZED_TEXT = {".sh", ".py", ".md", ".mjs"}
 SUITES = (
     "test_moonraker_lifecycle.py",
     "test_moonraker_migration.py",
@@ -61,9 +62,10 @@ def main():
             shutil.copytree(SOURCE / name, stage / name)
         for name in ("helper.sh", "install-maintenance.sh"):
             shutil.copyfile(SOURCE / name, stage / name)
-        # Windows Git checkouts may use CRLF. Normalize only the disposable copy.
-        for path in [*stage.glob("*.sh"), *(stage / "scripts").glob("*.sh")]:
-            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+        # Use the same text bytes on Windows and Linux. Never rewrite the checkout.
+        for path in stage.rglob("*"):
+            if path.is_file() and path.suffix in NORMALIZED_TEXT:
+                path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
         report_inputs(stage)
         checks = [("installer shell syntax", ["sh", "-n", "install-maintenance.sh"])]
         checks.extend((name, [sys.executable, "-B", "tests/" + name]) for name in SUITES)

@@ -40,7 +40,7 @@ For safe upgrade requirements, see the
 |--------|---------|
 | 1 | Moonraker Extensions, maintenance verification |
 | 2 | Fluidd, blocked pending overlay validation |
-| 3 | Update existing Mainsail, port 4409 |
+| 3 | Mainsail, port 4409. Changes blocked pending rollback review. |
 | 4 | Existing camera integration for Fluidd and Mainsail |
 | 5 | Fans Control Macros, blocked |
 | 6 | Useful Macros, blocked pending stock/CFS compatibility |

@@ -6,9 +6,9 @@
   bootstrap refuses to install. Validation of a trusted staged tree remains available.
 - Option 1 uses ownership-aware journals, verified backups, canonical procd
   checks and guarded recovery. Native Moonraker Update Manager stays disabled.
-- Fluidd mutation paths are blocked. Existing Mainsail updates use the pinned
-  v2.19.0 archive and retain the original directory for reviewed rollback.
-  Camera injection and routing remain protected.
+- Fluidd and Mainsail mutation paths are blocked. Mainsail health-check
+  rollback needs further validation before updates can resume. Existing
+  dashboards, camera injection and routing remain protected.
 - Options 18–22 and 29 refuse unsafe or unfinished actions. Options 26–28 are
   read-only; the firmware inspector writes to the terminal.
 - The [maintenance reference](docs/wiki-maintenance-reference.md) documents

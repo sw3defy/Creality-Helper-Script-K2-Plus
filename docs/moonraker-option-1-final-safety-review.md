@@ -2,6 +2,8 @@
 
 Assignment 003 reviewed the code following `61ba25f1d5b8747503a2689d51ea32808bf4d117`. The pinned implementation for the proposed deployment is `14f17ef1d10986a0eff828577826e396cdf56993` on `maintenance/2026-11-safe-update-audit`. This plan requires independent review and separate owner approval before execution.
 
+The later [pin closure audit](corrective-offline-validation.md) found that the exact archived shell files contain CRLF and fail Linux shell validation as-is. Treat this pin as historical evidence. A future reviewed payload must have a verified byte manifest and a passing exact-payload test. The pin itself remains unchanged.
+
 ## Findings and fixes
 
 | Boundary | Verified behavior |
