@@ -1,2 +1,3 @@
-# Preserve Linux shell bytes in Windows checkouts and deployment archives.
+# Preserve Linux executable source bytes across Windows checkouts and archives.
 *.sh text eol=lf
+*.py text eol=lf
