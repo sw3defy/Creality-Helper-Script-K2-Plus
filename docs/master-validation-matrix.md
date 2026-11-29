@@ -9,7 +9,22 @@ Baseline `2d05838a51204d14f17324d1e59569ae3dd2a79d`. All five fixed Docker suite
 | 2 Fluidd | All mutations blocked. Disposable Linux fixtures cover real cross-device refusal and a test-only index-last prototype, retained old assets, readable mode, interrupted publication and hash-checked rollback. | Same-mount lower-backed kernel overlay fixture unavailable under fixed isolation. Production recovery and hardware remain blocked. |
 | 3 Mainsail | Existing-install update only. Pinned official v2.19.0 archive digest, capacity gates and canonical ZIP path validation. Disposable archive, preservation, promotion and rollback checks. | Fresh install, broader cache compatibility, power-loss recovery and removal remain unverified or blocked. |
 | 4 Camera Support | Existing integration and routing protected. Exact updater transplant covered offline. | Keep the production integration unchanged. Verify later frontend compatibility on approved hardware. |
-| 5–16 | See the [offline menu dependency audit](overnight-menu-dependency-audit.md) for individual gates and dependencies. | Review each entrypoint in menu order. Leave unvalidated mutations blocked. |
+| 5 Fans | Direct install/removal refuse. | Map sliders onto verified stock macros. Test wrong pins, CFS fan behavior and migration ownership. |
+| 6 Useful Macros | Direct install/removal refuse. | Check full stock/user include graph and preserve macro namespace. |
+| 7 Save Z-Offset | Direct install/removal refuse. | Check stock probe and persistence behavior before an approved calibration test. |
+| 8 M600 | Direct install/removal refuse. | Verify stock PAUSE/RESUME and CFS interaction on firmware fixtures before hardware. |
+| 9 KAMP | Direct install/removal refuse. | Require effective Moonraker and registered EXCLUDE_OBJECT commands, plus no adaptive macro ownership conflict. |
+| 10 Improved Shapers | Direct install/removal refuse. | Verify stock command names, accelerometer capability and rollback. |
+| 11 Timelapse | Direct install/removal refuse. Legacy path would add component/macros and restart services. | Verify ownership, park/restore motion, camera and CFS before any approved controlled comparison. |
+| 12 HelixScreen | Direct install/removal refuse. Fixture checks mandatory reboot and longer first startup notice. | Verify stock touchscreen recovery and request separate reboot approval in hardware phase. |
+| 13 Entware | Install/remove refuse, with shared `/opt` called out. | Verify trusted bootstrap and per-package ownership. |
+| 14 OctoEverywhere | Unavailable routes return failure without registry access. | Design external service authentication and cleanup with fake endpoints. |
+| 15 Mobileraker | Unavailable routes return failure without registry access. | Verify authenticated local Moonraker prerequisites and credential storage with fixtures. |
+| 16 Git Backup | Unavailable routes return failure without registry access. | Define explicit path exclusions for credentials and private configs, then test against a disposable repository. |
 | Tools and Option 29 | Current tool gates need independent review. Native updater remains disabled in Option 1. | Verify tool refusal and design the separate updater against disposable inputs. |
 
 The current scope uses disposable fixtures only. No printer access or release approval is implied.
+
+### Timelapse controlled comparison draft
+
+An earlier print incident does not establish that Timelapse caused a clog. In a separately approved hardware phase, compare repeated, paired prints from the same G-code and material at controlled environmental and thermal settings. Keep camera streaming, CFS state, slicer settings and firmware fixed. Toggle only the reviewed Timelapse capture behavior between arms. Log park/restore events, extrusion interruptions and first observed under-extrusion or jam symptoms. Stop on abnormal motion, extruder behavior, thermal deviation or CFS fault. Review the G-code and macro event timelines before attributing any difference.

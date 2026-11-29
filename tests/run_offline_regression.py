@@ -14,6 +14,7 @@ SUITES = (
     "test_safety.py",
     "test_web_ui_camera.py",
     "test_fluidd_overlay_fixture.py",
+    "test_blocked_actions.py",
 )
 
 

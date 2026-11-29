@@ -132,29 +132,9 @@ ln -sf /opt/libexec/sftp-server /usr/libexec/sftp-server 2>/dev/null')
 }
 
 remove_entware() {
-    if ! is_installed "entware"; then
-        log_info "Entware is not installed."
-        return 0
-    fi
-        echo ""
-    echo -e "${YELLOW}WARNING: This will remove Entware and all installed packages.${NC}"
-    printf "Are you sure? [y/n]: "
-    read confirm
-    [ "$confirm" != "y" ] && [ "$confirm" != "Y" ] && { log_info "Cancelled."; return 0; }
-
-    # /opt is shared with HelixScreen and other software.
-    # Removing it would destroy unrelated applications.
     log_error "Automatic Entware removal disabled: /opt is shared with HelixScreen."
     log_warn "Use a reviewed per-package uninstall and preserve /opt/helixscreen."
     return 1
-
-    python3 -c "
-content = open('/etc/rc.local').read()
-content = content.replace('# Entware\n[ -f /opt/etc/init.d/rc.unslung ] && /opt/etc/init.d/rc.unslung start\nexport PATH=/opt/bin:/opt/sbin:\$PATH\n', '')
-open('/etc/rc.local', 'w').write(content)
-"
-    mark_removed "entware"
-    log_success "Entware removed."
 }
 
 case "$1" in

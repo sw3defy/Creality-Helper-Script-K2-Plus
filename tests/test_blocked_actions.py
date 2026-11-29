@@ -1,0 +1,52 @@
+"""Behavioral refusal tests for feature entrypoints with disposable helpers."""
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+FEATURES = (
+    ("camera", ("remove",)),
+    *((name, ("install", "remove")) for name in (
+        "fans", "useful_macros", "z_offset", "m600", "kamp", "shapers",
+        "timelapse", "helixscreen", "entware", "octoeverywhere", "mobileraker", "git_backup",
+    )),
+)
+
+
+class BlockedActions(unittest.TestCase):
+    def test_feature_entrypoints_refuse_without_registry_mutation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            scripts = base / "scripts"
+            scripts.mkdir()
+            registry = base / ".installed"
+            (scripts / "system.sh").write_text(
+                "log_error() { printf '%s\n' \"$1\" >&2; }\n"
+                "log_warn() { printf '%s\n' \"$1\" >&2; }\n"
+                "log_info() { printf '%s\n' \"$1\"; }\n"
+                "is_installed() { echo unexpected-registry-read >&2; exit 92; }\n"
+                "mark_installed() { echo unexpected-registry-write >&2; exit 93; }\n"
+                "mark_removed() { mark_installed; }\n"
+            )
+            for name, actions in FEATURES:
+                fixture = scripts / (name + ".sh")
+                data = (SCRIPTS / fixture.name).read_bytes().replace(b"\r\n", b"\n")
+                fixture.write_bytes(data.replace(b"/mnt/UDISK/helper-script", os.fsencode(base)))
+                for action in actions:
+                    with self.subTest(feature=name, action=action):
+                        registry.write_bytes(b"old-component\n")
+                        result = subprocess.run(["/bin/sh", str(fixture), action], text=True,
+                                                env={"PATH": "/nonexistent"}, capture_output=True, input="y\n")
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        self.assertNotIn("unexpected-registry", result.stderr)
+                        self.assertEqual(registry.read_bytes(), b"old-component\n")
+                        if name == "helixscreen" and action == "install":
+                            self.assertIn("mandatory reboot", result.stderr)
+                            self.assertIn("First boot may take longer", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
