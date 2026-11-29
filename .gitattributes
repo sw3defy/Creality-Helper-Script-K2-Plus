@@ -1,0 +1,2 @@
+# Preserve Linux shell bytes in Windows checkouts and deployment archives.
+*.sh text eol=lf
