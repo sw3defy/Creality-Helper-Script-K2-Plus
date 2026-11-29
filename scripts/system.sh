@@ -454,11 +454,11 @@ $include_line
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 case "$1" in
-    restart_klipper)   restart_klipper ;;
-    restart_moonraker) restart_moonraker ;;
+    restart_klipper|restart_moonraker|restart_nginx|restart_camera)
+        log_error "Manual service restart is blocked pending a verified, separately approved recovery procedure."
+        exit 1
+        ;;
     diagnose_moonraker_startup) diagnose_moonraker_startup ;;
-    restart_nginx)     restart_nginx ;;
-    restart_camera)    restart_camera ;;
     show_installed)    show_installed ;;
     patch_stock_configs) patch_stock_configs ;;
     install_rc_local_patch) install_rc_local_patch ;;

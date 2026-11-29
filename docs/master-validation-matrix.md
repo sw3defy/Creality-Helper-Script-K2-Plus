@@ -21,7 +21,9 @@ Baseline `2d05838a51204d14f17324d1e59569ae3dd2a79d`. All five fixed Docker suite
 | 14 OctoEverywhere | Unavailable routes return failure without registry access. | Design external service authentication and cleanup with fake endpoints. |
 | 15 Mobileraker | Unavailable routes return failure without registry access. | Verify authenticated local Moonraker prerequisites and credential storage with fixtures. |
 | 16 Git Backup | Unavailable routes return failure without registry access. | Define explicit path exclusions for credentials and private configs, then test against a disposable repository. |
-| Tools and Option 29 | Current tool gates need independent review. Native updater remains disabled in Option 1. | Verify tool refusal and design the separate updater against disposable inputs. |
+| 18–22 backup/restore and service tools | Config backup, restore and standalone restart routes refuse. The old backup path deleted retained backups and lacked durable verification. | Design an archival workflow with explicit ownership, durable integrity and recovery. Service work needs separate approval. |
+| 23–28 inspection tools | Log and registry views are informational. The update checker compares upstream metadata without mutation. The firmware inspector emits a read-only inventory. | Verify unavailable tool and output error handling in the menu fixtures. Keep secrets and private logs out of reports. |
+| 29 Safe Update Manager | Menu remains disabled. Offline prototype accepts only a pinned fixture add-on, refuses core and pending journals, and rolls back after verification failure. | Production allowlist and exact ownership, service and recovery semantics require review. Native updater remains disabled. |
 
 The current scope uses disposable fixtures only. No printer access or release approval is implied.
 

@@ -9,6 +9,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 FEATURES = (
     ("camera", ("remove",)),
+    ("backup", ("backup", "restore")),
     *((name, ("install", "remove")) for name in (
         "fans", "useful_macros", "z_offset", "m600", "kamp", "shapers",
         "timelapse", "helixscreen", "entware", "octoeverywhere", "mobileraker", "git_backup",
@@ -17,6 +18,13 @@ FEATURES = (
 
 
 class BlockedActions(unittest.TestCase):
+    def test_direct_service_controls_refuse(self):
+        for name in ("klipper", "moonraker", "nginx", "camera"):
+            result = subprocess.run(["/bin/sh", str(SCRIPTS / "system.sh"), "restart_" + name],
+                                    env={"PATH": "/nonexistent"}, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Manual service restart is blocked", result.stdout)
+
     def test_feature_entrypoints_refuse_without_registry_mutation(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)

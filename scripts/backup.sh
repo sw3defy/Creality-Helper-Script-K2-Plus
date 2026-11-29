@@ -6,32 +6,8 @@ SCRIPT_DIR=/mnt/UDISK/helper-script
 BACKUP_DIR=/mnt/UDISK/helper-script/backups
 
 backup_config() {
-    printf "Backup Klipper configuration? [y/n]: "
-    read confirm
-    [ "$confirm" != "y" ] && [ "$confirm" != "Y" ] && { log_info "Cancelled."; return 0; }
-    echo ""
-    log_info "Backing up Klipper configuration..."
-    mkdir -p "$BACKUP_DIR"
-
-    TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-    BACKUP_FILE="$BACKUP_DIR/klipper_config_${TIMESTAMP}.tar.gz"
-
-    tar -czf "$BACKUP_FILE" -C /mnt/UDISK/printer_data config/
-
-    if [ $? -eq 0 ]; then
-        echo ""
-        log_success "Backup saved to: $BACKUP_FILE"
-        SIZE=$(du -sh "$BACKUP_FILE" | cut -f1)
-        log_info "Backup size: $SIZE"
-        echo ""
-
-        # Keep only last 5 backups
-        ls -t "$BACKUP_DIR"/*.tar.gz 2>/dev/null | tail -n +6 | xargs rm -f 2>/dev/null
-        log_info "Keeping last 5 backups. Older backups removed."
-    else
-        log_error "Backup failed."
-    fi
-    echo ""
+    log_error "Config backup is blocked pending verified archives and durable, non-destructive retention."
+    return 1
 }
 
 restore_config() {

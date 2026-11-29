@@ -23,5 +23,7 @@ jobs:
         run: python3 tests/test_fluidd_overlay_fixture.py
       - name: Blocked feature entrypoints
         run: python3 tests/test_blocked_actions.py
+      - name: Offline Safe Update Manager prototype
+        run: python3 tests/test_safe_update_prototype.py
       - name: Python syntax
         run: python3 -m py_compile scripts/web_ui_release.py scripts/moonraker_migration_plan.py tests/test_safety.py tests/test_moonraker_migration.py tests/test_web_ui_camera.py
