@@ -10,10 +10,10 @@ Forked and adapted from the excellent [Guilouz Creality Helper Script](https://g
 
 ## Installation and safe updates
 
-**K2 Plus / K2 Plus Combo only.** Back up the active printer configuration
-and existing Helper Script before installing or updating. The Helper Script
-has startup patch paths that may change active Klipper/Moonraker configuration;
-review them before launching `helper.sh`.
+**Maintenance branch draft for K2 Plus and K2 Plus Combo.** Back up the active
+printer configuration and existing Helper Script before any approved deployment.
+Whole-tree installation is blocked. Option 1 verification and its deployment
+procedure still require independent review and owner approval.
 
 **Existing installations:** Do not copy the complete GitHub archive over
 `/mnt/UDISK/helper-script`. That can overwrite local camera fixes and other
@@ -38,22 +38,26 @@ For safe upgrade requirements, see the
 
 | Option | Feature |
 |--------|---------|
-| 1 | Moonraker Extensions & Update Manager |
-| 2 | Fans Control Macros |
-| 3 | Useful Macros (review CFS compatibility before installation) |
-| 4 | Save Z-Offset Macros |
-| 5 | M600 Filament Change Support |
-| 6 | KAMP (Klipper Adaptive Meshing & Purging) |
-| 7 | Improved Shapers Calibrations |
-| 8 | Fluidd (install/update/repair - port 4408) |
-| 9 | Mainsail (install/update/repair - port 4409) |
-| 10 | Moonraker Timelapse |
-| 11 | Camera Support for Fluidd and Mainsail (WebRTC via go2rtc) |
-| 12 | HelixScreen (modern touchscreen UI) |
-| 13 | OctoEverywhere |
-| 14 | Mobileraker Companion |
-| 15 | Entware Package Manager |
-| 16 | Git Backup |
+| 1 | Moonraker Extensions, maintenance verification |
+| 2 | Fluidd, blocked pending overlay validation |
+| 3 | Update existing Mainsail, port 4409 |
+| 4 | Existing camera integration for Fluidd and Mainsail |
+| 5 | Fans Control Macros, blocked |
+| 6 | Useful Macros, blocked pending stock/CFS compatibility |
+| 7 | Save Z-Offset Macros, blocked |
+| 8 | M600 Filament Change Support, blocked |
+| 9 | KAMP, blocked |
+| 10 | Improved Shapers Calibrations, blocked |
+| 11 | Moonraker Timelapse, blocked |
+| 12 | HelixScreen, blocked. A future approved installation requires a reboot, and first startup may take longer. |
+| 13 | Entware Package Manager, blocked |
+| 14 | OctoEverywhere, unavailable |
+| 15 | Mobileraker Companion, unavailable |
+| 16 | Git Backup, unavailable |
+| 29 | Separate Safe Update Manager, blocked |
+
+See the [validation matrix](docs/master-validation-matrix.md) for offline evidence
+and hardware prerequisites.
 
 ## Requirements
 

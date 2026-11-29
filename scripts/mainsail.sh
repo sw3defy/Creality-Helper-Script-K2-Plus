@@ -179,7 +179,8 @@ install_mainsail() {
         fi
         log_success "Web assets updated. No service restart performed."
     else
-        log_error "Update cancelled or failed; installed state not changed."
+        [ "$?" -eq 2 ] && return 0
+        log_error "Update failed. Installed state was not changed."
         return 1
     fi
     return 0
@@ -251,28 +252,8 @@ PYEOF
 # ── Remove ────────────────────────────────────────────────────────────────────
 
 remove_mainsail() {
-    if ! is_installed "mainsail"; then
-        log_info "Mainsail is not installed."
-        return 0
-    fi
-        echo ""
-    echo -e "${YELLOW}WARNING: This removes Mainsail static files and the port 4409 nginx block.${NC}"
-    echo "Fluidd on port 4408 is not affected."
-    echo ""
-    printf "Are you sure? [y/n]: "
-    read confirm
-    if [ "$confirm" != "y" ] && [ "$confirm" != "Y" ]; then
-        log_info "Cancelled."
-        return 0
-    fi
-
     log_error "Automatic removal disabled until a rollback-safe path is implemented."
     return 1
-    mark_removed "mainsail"
-    echo ""
-    log_success "Mainsail removed."
-    log_info "Fluidd on port 4408 is unaffected."
-    echo ""
 }
 
 # ── Entry point ───────────────────────────────────────────────────────────────

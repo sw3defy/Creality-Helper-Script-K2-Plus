@@ -50,7 +50,7 @@ main_menu() {
     echo ""
     echo -e "  ${CYAN}--- Step 2: Web interfaces & camera ---${NC}"
     echo -e "    ${YELLOW}2)${NC} ${GREEN}Fluidd (install/update/repair — port 4408)${NC} [BLOCKED: overlay installer]"
-    echo -e "    ${YELLOW}3)${NC} ${GREEN}Mainsail (install/update/repair — port 4409)${NC}"
+    echo -e "    ${YELLOW}3)${NC} ${GREEN}Update existing Mainsail (port 4409)${NC}"
     echo -e "    ${YELLOW}4)${NC} ${GREEN}Camera Support for Fluidd and Mainsail${NC}"
     echo ""
     echo -e "  ${CYAN}--- Step 3: Print macros ---${NC}"
@@ -69,21 +69,21 @@ main_menu() {
     echo ""
     echo -e "  ${CYAN}--- Step 6: Packages & integrations ---${NC}"
     echo -e "   ${YELLOW}13)${NC} ${GREEN}Entware Package Manager [BLOCKED]${NC}"
-    echo -e "   ${YELLOW}14)${NC} ${GREEN}OctoEverywhere${NC}"
-    echo -e "   ${YELLOW}15)${NC} ${GREEN}Mobileraker Companion${NC}"
-    echo -e "   ${YELLOW}16)${NC} ${GREEN}Git Backup${NC}"
+    echo -e "   ${YELLOW}14)${NC} ${GREEN}OctoEverywhere [UNAVAILABLE]${NC}"
+    echo -e "   ${YELLOW}15)${NC} ${GREEN}Mobileraker Companion [UNAVAILABLE]${NC}"
+    echo -e "   ${YELLOW}16)${NC} ${GREEN}Git Backup [UNAVAILABLE]${NC}"
     echo ""
     echo -e "  ${WHITE}[Remove] Menu${NC}"
     echo -e "   ${YELLOW}17)${NC} ${GREEN}Remove a feature${NC}"
     echo ""
     echo -e "  ${WHITE}[Backup & Restore] Menu${NC}"
-    echo -e "   ${YELLOW}18)${NC} ${GREEN}Backup Klipper configuration${NC}"
+    echo -e "   ${YELLOW}18)${NC} ${GREEN}Backup Klipper configuration [BLOCKED]${NC}"
     echo -e "   ${YELLOW}19)${NC} ${GREEN}Restore Klipper configuration [BLOCKED]${NC}"
     echo ""
     echo -e "  ${WHITE}[Tools] Menu${NC}"
-    echo -e "   ${YELLOW}20)${NC} ${GREEN}Restart Klipper${NC}"
+    echo -e "   ${YELLOW}20)${NC} ${GREEN}Restart Klipper [BLOCKED]${NC}"
     echo -e "   ${YELLOW}21)${NC} ${GREEN}Restart Moonraker [BLOCKED]${NC}"
-    echo -e "   ${YELLOW}22)${NC} ${GREEN}Restart Nginx${NC}"
+    echo -e "   ${YELLOW}22)${NC} ${GREEN}Restart Nginx [BLOCKED]${NC}"
     echo -e "   ${YELLOW}23)${NC} ${GREEN}View Klipper log${NC}"
     echo -e "   ${YELLOW}24)${NC} ${GREEN}View Moonraker log${NC}"
     echo -e "   ${YELLOW}25)${NC} ${GREEN}Show installed features${NC}" 
@@ -94,66 +94,65 @@ main_menu() {
     echo -e "    ${YELLOW}0)${NC} ${RED}Exit${NC}"
     echo ""
 printf "  \033[0;32mEnter choice:\033[0m "
-    read choice
+    read -r choice || exit 0
     handle_choice "$choice"
 }
 
-run_moonraker_option() {
-    sh "$SCRIPTS_DIR/moonraker.sh" "$1"
-    status=$?
-    if [ "$status" -ne 0 ]; then
-        printf 'Moonraker option stopped (exit %s). Review the message above before retrying.\n' "$status" >&2
+report_action_status() {
+    if [ "$1" -ne 0 ]; then
+        printf 'Action stopped (exit %s). Review the message above before retrying.\n' "$1" >&2
     fi
-    return "$status"
 }
 
-confirm_install() {
-    echo ""
-    printf "  This will install %s. Continue? [y/n]: " "$1"
-    read confirm
-    [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]
+show_recent_log() {
+    if [ ! -f "$1" ] || [ ! -r "$1" ]; then
+        printf '%s\n' "Log unavailable: $1" >&2
+        return 1
+    fi
+    tail -n 50 "$1"
 }
 handle_choice() {
     case "$1" in
-        1)  run_moonraker_option install ;;
+        1)  sh "$SCRIPTS_DIR/moonraker.sh" install ;;
         2)  sh "$SCRIPTS_DIR/fluidd.sh" install ;;
-        3)  confirm_install "Mainsail" && sh "$SCRIPTS_DIR/mainsail.sh" install ;;
+        3)  sh "$SCRIPTS_DIR/mainsail.sh" install ;;
         4) sh "$SCRIPTS_DIR/camera.sh" install ;;
-        5)  confirm_install "Fans Control Macros" && sh "$SCRIPTS_DIR/fans.sh" install ;;
-        6)  confirm_install "Useful Macros" && sh "$SCRIPTS_DIR/useful_macros.sh" install ;;
-        7)  confirm_install "Save Z-Offset Macros" && sh "$SCRIPTS_DIR/z_offset.sh" install ;;
-        8)  confirm_install "M600 Support" && sh "$SCRIPTS_DIR/m600.sh" install ;;
-        9)  confirm_install "KAMP" && sh "$SCRIPTS_DIR/kamp.sh" install ;;
-        10)  confirm_install "Improved Shapers Calibrations" && sh "$SCRIPTS_DIR/shapers.sh" install ;;
-        11) confirm_install "Moonraker Timelapse" && sh "$SCRIPTS_DIR/timelapse.sh" install ;;
+        5)  sh "$SCRIPTS_DIR/fans.sh" install ;;
+        6)  sh "$SCRIPTS_DIR/useful_macros.sh" install ;;
+        7)  sh "$SCRIPTS_DIR/z_offset.sh" install ;;
+        8)  sh "$SCRIPTS_DIR/m600.sh" install ;;
+        9)  sh "$SCRIPTS_DIR/kamp.sh" install ;;
+        10) sh "$SCRIPTS_DIR/shapers.sh" install ;;
+        11) sh "$SCRIPTS_DIR/timelapse.sh" install ;;
         12) sh "$SCRIPTS_DIR/helixscreen.sh" install ;;
         13) sh "$SCRIPTS_DIR/entware.sh" install ;;
         14) sh "$SCRIPTS_DIR/octoeverywhere.sh" install ;;
         15) sh "$SCRIPTS_DIR/mobileraker.sh" install ;;
         16) sh "$SCRIPTS_DIR/git_backup.sh" install ;;
-        17) remove_menu; main_menu; return ;;
+        17) remove_menu; return ;;
         18) sh "$SCRIPTS_DIR/backup.sh" backup ;;
         19) sh "$SCRIPTS_DIR/backup.sh" restore ;;
         20) sh "$SCRIPTS_DIR/system.sh" restart_klipper ;;
         21) sh "$SCRIPTS_DIR/system.sh" restart_moonraker ;;
         22) sh "$SCRIPTS_DIR/system.sh" restart_nginx ;;
-        23) tail -50 "$LOGS_DIR/klippy.log" | less ;;
-        24) tail -50 "$LOGS_DIR/moonraker.log" | less ;;
+        23) show_recent_log "$LOGS_DIR/klippy.log" ;;
+        24) show_recent_log "$LOGS_DIR/moonraker.log" ;;
         25) sh "$SCRIPTS_DIR/system.sh" show_installed ;;
         26) sh "$SCRIPTS_DIR/check_updates.sh" ;;
         27) sh "$SCRIPTS_DIR/moonraker_audit.sh" ;;
-        28) python3 "$SCRIPTS_DIR/firmware_inspector.py" > /tmp/k2-inspection.txt && { echo "Report saved: /tmp/k2-inspection.txt"; echo "Review for sensitive information before sharing."; } ;;
-        29) echo "Safe Update Manager is not yet available." ;;
+        28) python3 "$SCRIPTS_DIR/firmware_inspector.py" ;;
+        29) echo "Safe Update Manager is not yet available." >&2; false ;;
         0)  echo ""; echo "Goodbye!"; echo ""; exit 0 ;;
         *)  echo -e "${RED}Invalid choice.${NC}"; sleep 1 ;;
     esac
+    report_action_status "$?"
     echo ""
     printf "Press Enter to return to main menu..."
-    read dummy
-    main_menu
+    read -r dummy || exit 0
 }
 
 remove_menu() {
+    while :; do
     print_header
     echo -e "  ${WHITE}[Remove] Menu${NC}"
     echo ""
@@ -173,9 +172,9 @@ remove_menu() {
     echo -e "    ${YELLOW}0)${NC} ${RED}Back to main menu${NC}"
     echo ""
     printf "  ${GREEN}Enter choice:${NC} "
-    read choice
+    read -r choice || exit 0
     case "$choice" in
-        1)  run_moonraker_option remove ;;
+        1)  sh "$SCRIPTS_DIR/moonraker.sh" remove ;;
         2)  sh "$SCRIPTS_DIR/fluidd.sh" remove ;;
         3)  sh "$SCRIPTS_DIR/mainsail.sh" remove ;;
         4) sh "$SCRIPTS_DIR/camera.sh" remove ;;
@@ -189,12 +188,13 @@ remove_menu() {
         12) sh "$SCRIPTS_DIR/helixscreen.sh" remove ;;
         13) sh "$SCRIPTS_DIR/entware.sh" remove ;;
         0)  return ;;
-        *)  echo -e "${RED}Invalid choice.${NC}"; sleep 1; remove_menu; return ;;
+        *)  echo -e "${RED}Invalid choice.${NC}"; false ;;
     esac
+    report_action_status "$?"
     echo ""
     printf "Press Enter to return to Remove menu..."
-    read dummy
-    remove_menu
+    read -r dummy || exit 0
+    done
 }
 
 
@@ -202,4 +202,6 @@ remove_menu() {
 check_root
 check_printer
 # Automatic stock and boot configuration modifications are intentionally disabled.
-main_menu
+while :; do
+    main_menu
+done

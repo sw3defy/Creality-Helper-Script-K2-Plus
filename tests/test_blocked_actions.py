@@ -9,6 +9,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 FEATURES = (
+    ("mainsail", ("remove",)),
     ("camera", ("remove",)),
     ("backup", ("backup", "restore")),
     *((name, ("install", "remove")) for name in (
@@ -19,6 +20,28 @@ FEATURES = (
 
 
 class BlockedActions(unittest.TestCase):
+    def test_menu_reports_failures_and_exits_on_eof(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "helper-script/scripts").mkdir(parents=True)
+            (root / "printer_data/config").mkdir(parents=True)
+            (root / "printer_data/config/printer.cfg").touch()
+            system = root / "helper-script/scripts/system.sh"
+            system.write_text("id() { echo 0; }; clear() { :; };\n")
+            menu = root / "helper.sh"
+            original = (SCRIPTS.parent / "helper.sh").read_bytes().replace(b"\r\n", b"\n")
+            menu.write_bytes(original.replace(b"/mnt/UDISK", os.fsencode(root)))
+            for choices, expected in (("", ""),
+                                      ("17\n0\n23\n\n29\n", "Log unavailable:")):
+                with self.subTest(choices=choices):
+                    result = subprocess.run(["/bin/sh", str(menu)], input=choices,
+                                            capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode, 0)
+                    if expected:
+                        self.assertIn(expected, result.stderr)
+                        self.assertIn("Safe Update Manager is not yet available", result.stderr)
+                        self.assertEqual(result.stderr.count("Action stopped (exit 1)"), 2)
+
     def test_production_python_parses_with_target_language_version(self):
         for path in SCRIPTS.glob("*.py"):
             with self.subTest(script=path.name):
