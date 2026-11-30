@@ -35,11 +35,15 @@ class Fixture:
                 path.mkdir(parents=True, exist_ok=True)
                 (path / "stock-file").write_text("stock firmware\n")
         for name, value in (("openwrt_release", "release"),
-                            ("openwrt_version", "version"),
-                            ("os-release", "os")):
+                            ("openwrt_version", "version")):
             p = self.root / "rom/etc" / name
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(value)
+        os_release = self.root / "rom/usr/lib/os-release"
+        os_release.parent.mkdir(parents=True, exist_ok=True)
+        os_release.write_text("os")
+        (self.root / "rom/etc/os-release").symlink_to(
+            "../usr/lib/os-release")
         self.template = "TEMPLATE_A"
         template = self.root / "rom/usr/share/klipper/config" / self.template
         template.mkdir(parents=True)
@@ -105,6 +109,78 @@ class StockBaselineTests(unittest.TestCase):
         self.assertIn(sb.CONFIG_ROOT, inventory)
         self.assertEqual(approvals["calibration_fields"]["input_shaper"],
                          sorted(sb.CALIBRATION["input_shaper"]))
+
+    def test_native_os_release_symlink_is_accepted_and_hashed_by_content(self):
+        link = self.fx.root / "rom/etc/os-release"
+        destination = self.fx.root / "rom/usr/lib/os-release"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.readlink(link), "../usr/lib/os-release")
+        baseline, _, _ = self.candidate()
+        self.assertEqual(
+            baseline["identity"]["build_files"]["/rom/etc/os-release"],
+            hashlib.sha256(destination.read_bytes()).hexdigest(),
+        )
+
+    def test_existing_regular_os_release_schema3_shape_remains_compatible(self):
+        link = self.fx.root / "rom/etc/os-release"
+        link.unlink()
+        link.write_text("legacy regular identity file")
+        baseline, _, _ = self.candidate()
+        self.assertIn("/rom/etc/os-release", baseline["identity"]["build_files"])
+
+    def test_os_release_unexpected_target_and_broken_destination_fail(self):
+        link = self.fx.root / "rom/etc/os-release"
+        destination = self.fx.root / "rom/usr/lib/os-release"
+        link.unlink()
+        link.symlink_to("../../etc/passwd")
+        with self.assertRaisesRegex(RuntimeError, "Unsupported firmware identity symlink target"):
+            sb.identity_snapshot(str(self.fx.root))
+        link.unlink()
+        link.symlink_to("../usr/lib/os-release")
+        content = destination.read_bytes()
+        destination.unlink()
+        with self.assertRaisesRegex(RuntimeError, "Invalid firmware identity symlink destination"):
+            sb.identity_snapshot(str(self.fx.root))
+        destination.write_bytes(content)
+
+    def test_os_release_destination_cannot_escape_rom_or_use_symlinked_components(self):
+        rom_usr = self.fx.root / "rom/usr"
+        saved_usr = self.fx.root / "rom/usr-saved"
+        outside = self.fx.root / "outside-usr"
+        rom_usr.rename(saved_usr)
+        (outside / "lib").mkdir(parents=True)
+        (outside / "lib/os-release").write_text("outside")
+        rom_usr.symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(RuntimeError, "Invalid firmware identity destination"):
+            sb.identity_snapshot(str(self.fx.root))
+
+        rom_usr.unlink()
+        saved_usr.rename(rom_usr)
+        lib = rom_usr / "lib"
+        saved_lib = rom_usr / "lib-saved"
+        lib.rename(saved_lib)
+        lib.symlink_to(saved_lib, target_is_directory=True)
+        with self.assertRaisesRegex(RuntimeError, "Invalid firmware identity destination"):
+            sb.identity_snapshot(str(self.fx.root))
+
+    def test_identity_validation_distinguishes_missing_files_and_insecure_parents(self):
+        release = self.fx.root / "rom/etc/openwrt_release"
+        content = release.read_bytes()
+        release.unlink()
+        with self.assertRaisesRegex(RuntimeError, "Missing firmware identity file"):
+            sb.identity_snapshot(str(self.fx.root))
+        release.write_bytes(content)
+
+        lib = self.fx.root / "rom/usr/lib"
+        os.chmod(lib, 0o777)
+        with self.assertRaisesRegex(RuntimeError, "Invalid firmware identity destination directory"):
+            sb.identity_snapshot(str(self.fx.root))
+
+    def test_identity_generation_requires_readonly_rom_evidence(self):
+        marker = self.fx.root / "rom/.stock-first-test-readonly"
+        marker.unlink()
+        with self.assertRaisesRegex(RuntimeError, "read-only marker missing"):
+            sb.identity_snapshot(str(self.fx.root))
 
     def test_unmodified_stock_configuration(self):
         (self.fx.config / "printer.cfg").write_text(self.fx.stock_printer)
@@ -558,6 +634,8 @@ class StockBaselineTests(unittest.TestCase):
                 member = getattr(os.path, name)
                 if name == "lexists":
                     return lambda path: member(mapped(path))
+                if name == "realpath":
+                    return lambda path: member(mapped(path))
                 return member
         class OSProxy:
             path = PathProxy()
@@ -577,6 +655,14 @@ class StockBaselineTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     return sb.checker.main()
             self.assertEqual(run_checker(), 0)
+            rom_os_release = self.fx.root / "rom/etc/os-release"
+            rom_os_release.unlink()
+            rom_os_release.symlink_to("../../outside-os-release")
+            with self.assertRaisesRegex(RuntimeError, "Unsupported firmware identity symlink target"):
+                run_checker()
+            rom_os_release.unlink()
+            rom_os_release.symlink_to("../usr/lib/os-release")
+
             published = self.fx.root / "checker-validated-publication"
             sb.atomic_publish(
                 str(published), baseline, inventory, {},

@@ -1,10 +1,14 @@
 import importlib.util
+import io
 import json
 import os
 import pathlib
 import subprocess
+import tarfile
 import re
+import shutil
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -66,6 +70,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
             def __getattr__(self, name):
                 member = getattr(os.path, name)
                 if name == "lexists":
+                    return lambda path: member(mapped(path))
+                if name == "realpath":
                     return lambda path: member(mapped(path))
                 return member
 
@@ -293,6 +299,59 @@ class StockFirstBootstrapTests(unittest.TestCase):
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     check=False, text=True)
             self.assertEqual(syntax.returncode, 0, syntax.stderr)
+
+    def test_git_archive_or_staged_blobs_enforce_lf_and_shell_syntax(self):
+        repository = str(TESTS.parent)
+        git = shutil.which("git")
+        if git is None:
+            paths = [
+                "development-install.sh", "helper.sh",
+                "scripts/integrity/stock-baseline.py",
+                "scripts/integrity/stock-integrity-check.py",
+                "scripts/stock-first-bootstrap.py", "scripts/stock-first-menu.sh",
+                "scripts/stock-first-start.sh", "tests/test_stock_baseline.py",
+                "tests/test_stock_first_bootstrap.py",
+            ]
+            blobs = {path: (pathlib.Path(repository) / path).read_bytes()
+                     for path in paths}
+        else:
+            tracked = subprocess.run(
+                [git, "ls-files", "-z", "--", "*.sh", "*.py"],
+                cwd=repository, stdout=subprocess.PIPE, check=True,
+            ).stdout.decode().split("\0")
+            paths = [path for path in tracked if path]
+            status = subprocess.run(
+                [git, "status", "--porcelain", "--untracked-files=no"],
+                cwd=repository, stdout=subprocess.PIPE, check=True,
+            ).stdout
+            if not status:
+                archive = subprocess.run(
+                    [git, "archive", "--format=tar", "HEAD"], cwd=repository,
+                    stdout=subprocess.PIPE, check=True,
+                ).stdout
+                with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
+                    blobs = {path: tar.extractfile(path).read() for path in paths}
+            else:
+                blobs = {
+                    path: subprocess.run(
+                        [git, "show", ":" + path], cwd=repository,
+                        stdout=subprocess.PIPE, check=True,
+                    ).stdout
+                    for path in paths
+                }
+        for path, data in blobs.items():
+            self.assertNotIn(b"\r\n", data, path)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for path in paths:
+                if not path.endswith(".sh"):
+                    continue
+                shell_path = pathlib.Path(temp_dir) / pathlib.Path(path).name
+                shell_path.write_bytes(blobs[path])
+                syntax = subprocess.run(
+                    ["sh", "-n", str(shell_path)], stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, check=False, text=True,
+                )
+                self.assertEqual(syntax.returncode, 0, path + ": " + syntax.stderr)
 
 
 if __name__ == "__main__":

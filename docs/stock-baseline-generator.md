@@ -19,6 +19,11 @@ device-specific configuration and must remain private.
    direct, root-owned backups named exactly `printer-YYYYMMDD_HHMMSS.cfg`;
    nested files, directories, symlinks, and arbitrary printer-prefixed files
    are rejected.
+   Firmware identity files are read only from the read-only ROM. The native
+   `/rom/etc/os-release` form is accepted only as the relative symlink
+   `../usr/lib/os-release`, resolving to a regular file beneath ROM through
+   root-owned, non-writable parent directories. Legacy regular-file
+   `os-release` references remain compatible; other symlinks are rejected.
 2. Review `candidate.json` and the complete contents of every inventoried
    native printer backup. Every backup's exact content hash requires separate
    explicit approval; a timestamp is only a filename constraint. Calibration

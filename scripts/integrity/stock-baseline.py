@@ -272,13 +272,9 @@ def config_snapshot(system_root):
 
 
 def identity_snapshot(system_root):
-    files = {}
-    for path in ("/rom/etc/openwrt_release", "/rom/etc/openwrt_version",
-                 "/rom/etc/os-release"):
-        real = mapped(system_root, path)
-        if not os.path.isfile(real) or os.path.islink(real):
-            raise RuntimeError("Firmware identity file is missing")
-        files[path] = checker.digest(real)
+    rom = mapped(system_root, "/rom")
+    rom_is_readonly(system_root)
+    files = checker.validate_identity_files(rom)
     return {
         "architecture": os.uname().machine,
         "build_files": files,

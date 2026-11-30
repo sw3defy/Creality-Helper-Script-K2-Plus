@@ -31,6 +31,12 @@ CONFIG_NAMES = (
 
 NATIVE_CONFIG = "/usr/share/moonraker/moonraker.conf"
 NATIVE_BACKUP = "/usr/share/moonraker/.moonraker.conf.bkp"
+IDENTITY_FILES = (
+    "/etc/openwrt_release",
+    "/etc/openwrt_version",
+    "/etc/os-release",
+)
+OS_RELEASE_TARGET = "../usr/lib/os-release"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 def load_json_unique(path):
@@ -105,6 +111,72 @@ def digest(path):
             h.update(chunk)
 
     return h.hexdigest()
+
+def _secure_rom_directory(rom_root, relative):
+    path = rom_root
+    components = [part for part in relative.split(os.sep) if part]
+    for component in components:
+        path = os.path.join(path, component)
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError as error:
+            raise RuntimeError("Invalid firmware identity destination directory: " + path) from error
+        if stat.S_ISLNK(info.st_mode):
+            raise RuntimeError("Invalid firmware identity destination: symlinked directory " + path)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or
+                info.st_gid != 0 or stat.S_IMODE(info.st_mode) & 0o022):
+            raise RuntimeError("Invalid firmware identity destination directory: " + path)
+    return path
+
+def validate_identity_files(rom_root="/rom"):
+    """Validate the known ROM identity files and return their content hashes."""
+    try:
+        root_info = os.lstat(rom_root)
+    except FileNotFoundError as error:
+        raise RuntimeError("Missing read-only ROM root") from error
+    if (stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode) or
+            root_info.st_uid != 0 or root_info.st_gid != 0 or
+            stat.S_IMODE(root_info.st_mode) & 0o022):
+        raise RuntimeError("Invalid firmware identity ROM root")
+
+    _secure_rom_directory(rom_root, "etc")
+    result = {}
+    for logical in IDENTITY_FILES:
+        path = os.path.join(rom_root, logical.lstrip("/"))
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError as error:
+            raise RuntimeError("Missing firmware identity file: " + logical) from error
+        if logical == "/etc/os-release" and stat.S_ISLNK(info.st_mode):
+            target = os.readlink(path)
+            if target != OS_RELEASE_TARGET:
+                raise RuntimeError("Unsupported firmware identity symlink target: " + logical)
+            usr_lib = _secure_rom_directory(
+                rom_root, os.path.join("usr", "lib"))
+            resolved = os.path.realpath(path)
+            real_root = os.path.realpath(rom_root)
+            expected = os.path.join(real_root, "usr", "lib", "os-release")
+            try:
+                inside_rom = os.path.commonpath((real_root, resolved)) == real_root
+            except ValueError:
+                inside_rom = False
+            if not inside_rom or resolved != os.path.realpath(expected):
+                raise RuntimeError("Invalid firmware identity symlink destination: " + logical)
+            destination = os.path.join(usr_lib, "os-release")
+            try:
+                destination_info = os.lstat(destination)
+            except FileNotFoundError as error:
+                raise RuntimeError("Invalid firmware identity symlink destination: missing " + destination) from error
+            if stat.S_ISLNK(destination_info.st_mode) or not stat.S_ISREG(destination_info.st_mode):
+                raise RuntimeError("Invalid firmware identity symlink destination: not a regular file " + destination)
+            result["/rom" + logical] = digest(destination)
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            raise RuntimeError("Unsupported firmware identity symlink: " + logical)
+        if not stat.S_ISREG(info.st_mode):
+            raise RuntimeError("Invalid firmware identity file destination: " + logical)
+        result["/rom" + logical] = digest(path)
+    return result
 
 def check_parents(path):
     parent = os.path.dirname(path)
@@ -293,9 +365,12 @@ def main():
     if identity["kernel"] != os.uname().release:
         raise RuntimeError("Kernel changed")
 
+    actual_build_files = validate_identity_files("/rom")
+    if set(identity["build_files"]) != set(actual_build_files):
+        raise RuntimeError("Invalid firmware identity file set")
     for path, checksum in identity["build_files"].items():
-        if digest(path) != checksum:
-            raise RuntimeError("Firmware build changed")
+        if actual_build_files[path] != checksum:
+            raise RuntimeError("Firmware build changed: " + path)
 
     identity_bytes = json.dumps(
         identity,
