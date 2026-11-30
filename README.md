@@ -1,14 +1,15 @@
 # Creality K2 Plus - Helper Script
 
-## ACTIVE DEVELOPMENT — 28 November 2026
+## ACTIVE DEVELOPMENT — 30 November 2026
 
 **The project is actively maintained. Public installation remains temporarily suspended** while we rebuild and validate the Helper Script in dependency order. Existing installations are not automatically modified.
 
 ### Latest development progress
 
-- Moonraker Extensions (option 1): the latest development report records 38/38 isolated lifecycle tests and all four Docker regression suites passing. Independent technical review and final hardware acceptance remain pending.
-- Mainsail v2.19.0: live update and camera functionality verified on the development K2 Plus.
-- Fluidd: an overlay filesystem installation issue has been identified; a safe update strategy is still under development.
+- Moonraker Extensions (option 1): existing installation verified on the physical K2 Plus, including object and metadata processing. Fresh installation and removal remain unverified.
+- Fluidd (option 2): v1.38.1 live installation and repair passed using persistent UDISK storage, atomic update transactions, verified rollback data and preserved original firmware-backed assets. Browser acceptance passed. First-time migration interruption recovery and automated stock restoration remain release blockers.
+- Live camera playback confirmed in both Fluidd and Mainsail. Reboot persistence and automatic recovery remain unverified.
+- Physical validation: 2 of 29 menu options completed within the tested scope. Next: option 3 Mainsail. [Hardware-tested source snapshot](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/2f04320590aab62d4311a11d468bff71c7df720d) is available for development review, not public installation.
 - The existing camera fix, stock firmware, CFS, touchscreen and stock macros remain protected requirements.
 - Timelapse and nozzle-clogging reports remain under investigation; causation is not established.
 - Native Moonraker Update Manager remains disabled; the separate Safe Update Manager is not yet available.
@@ -29,7 +30,7 @@ Forked and adapted from the excellent [Guilouz Creality Helper Script](https://g
 
 **Installation temporarily suspended.** The legacy Helper Script has been withdrawn while stock firmware and CFS compatibility are reviewed. Do not download or run older installers. Existing installations are not automatically modified. Development testing is tracked in [PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7).
 
-## Features under review (not currently available for public installation)
+## Features under review (legacy menu numbering; not currently available for public installation)
 
 | Option | Feature |
 |--------|---------|
