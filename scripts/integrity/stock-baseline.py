@@ -6,10 +6,12 @@ It is read-only until final publication. No printer files are changed.
 """
 
 import argparse
+import contextlib
 import ctypes
 import datetime
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -524,7 +526,29 @@ def approval_metadata(baseline, inventory, system_root):
     }
 
 
-def atomic_publish(output_dir, baseline, inventory, approvals, before_publish=None):
+def validate_staged_bundle(directory):
+    """Run the committed V3.1 checker against staged reference files."""
+    names = (
+        "stock-baseline-v3.json",
+        "stock-config-inventory-v3.json",
+    )
+    paths = [os.path.join(directory, name) for name in names]
+    argv = ["stock-integrity-check.py"]
+    for path in paths:
+        argv.extend((path, path + ".sha256"))
+    old_argv = sys.argv
+    try:
+        sys.argv = argv
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = checker.main()
+    finally:
+        sys.argv = old_argv
+    if result != 0:
+        raise RuntimeError("Staged baseline failed V3.1 integrity validation")
+
+
+def atomic_publish(output_dir, baseline, inventory, approvals,
+                   before_publish=None, validate_bundle=None):
     require_root()
     output_dir, parent = publication_parent(output_dir)
     stage = tempfile.mkdtemp(prefix=".stock-baseline-", dir=parent)
@@ -549,6 +573,8 @@ def atomic_publish(output_dir, baseline, inventory, approvals, before_publish=No
             os.fsync(stage_fd)
         finally:
             os.close(stage_fd)
+        if validate_bundle is not None:
+            validate_bundle(stage)
         if before_publish is not None:
             before_publish()
         _rename_noreplace(stage, output_dir)
@@ -646,7 +672,8 @@ def cmd_finalize(args):
             raise RuntimeError("Live state changed immediately before publication")
 
     atomic_publish(args.output, baseline, inventory, recomputed,
-                   before_publish=revalidate_live_state)
+                   before_publish=revalidate_live_state,
+                   validate_bundle=validate_staged_bundle)
     print("Approved schema-3 baseline published.")
 
 

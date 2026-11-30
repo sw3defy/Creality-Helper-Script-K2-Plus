@@ -300,7 +300,8 @@ class StockBaselineTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             sb.cmd_finalize(args)
         args.approve_backups = approvals["backup_hashes_digest"]
-        sb.cmd_finalize(args)
+        with mock.patch.object(sb, "validate_staged_bundle"):
+            sb.cmd_finalize(args)
 
     def test_explicit_approval_and_revalidation_flow(self):
         baseline, inventory, approvals = self.candidate()
@@ -315,12 +316,14 @@ class StockBaselineTests(unittest.TestCase):
             "approve_backups": approvals["backup_hashes_digest"],
             "system_root": str(self.fx.root),
         })()
-        sb.cmd_finalize(args)
+        with mock.patch.object(sb, "validate_staged_bundle"):
+            sb.cmd_finalize(args)
         self.assertTrue((output / "stock-baseline-v3.json").is_file())
         args.output = str(self.fx.root / "changed-output")
         (self.fx.config / "box.cfg").write_text("changed after approval")
-        with self.assertRaises(RuntimeError):
-            sb.cmd_finalize(args)
+        with mock.patch.object(sb, "validate_staged_bundle"):
+            with self.assertRaises(RuntimeError):
+                sb.cmd_finalize(args)
 
     def test_live_change_after_staging_blocks_atomic_publication(self):
         baseline, inventory, approvals = self.candidate()
@@ -341,8 +344,9 @@ class StockBaselineTests(unittest.TestCase):
             if str(path).endswith("stock-config-inventory-v3.json.sha256"):
                 (self.fx.config / "box.cfg").write_text("changed during finalization")
         with mock.patch.object(sb, "_write_secure_file", side_effect=mutate_after_staging):
-            with self.assertRaises(RuntimeError):
-                sb.cmd_finalize(args)
+            with mock.patch.object(sb, "validate_staged_bundle"):
+                with self.assertRaises(RuntimeError):
+                    sb.cmd_finalize(args)
         self.assertFalse(output.exists())
         self.assertFalse(list(self.fx.root.glob(".stock-baseline-*")))
 
@@ -573,6 +577,84 @@ class StockBaselineTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     return sb.checker.main()
             self.assertEqual(run_checker(), 0)
+            published = self.fx.root / "checker-validated-publication"
+            sb.atomic_publish(
+                str(published), baseline, inventory, {},
+                validate_bundle=sb.validate_staged_bundle,
+            )
+            self.assertTrue((published / "stock-baseline-v3.json").is_file())
+
+            # Duplicate object keys and malformed metadata must fail before
+            # the checker trusts any part of the serialized reference.
+            baseline_path, baseline_sum = paths["baseline.json"]
+            baseline_data = pathlib.Path(baseline_path).read_bytes()
+            pathlib.Path(baseline_path).write_bytes(
+                baseline_data.rstrip()[:-1] + b', "schema": 3}\n'
+            )
+            pathlib.Path(baseline_sum).write_text(
+                hashlib.sha256(pathlib.Path(baseline_path).read_bytes()).hexdigest() + "\n"
+            )
+            with self.assertRaisesRegex(RuntimeError, "Duplicate JSON key"):
+                run_checker()
+            pathlib.Path(baseline_path).write_bytes(baseline_data)
+            pathlib.Path(baseline_sum).write_text(
+                hashlib.sha256(baseline_data).hexdigest() + "\n"
+            )
+
+            malformed = json.loads(baseline_data)
+            firmware_path = next(iter(malformed["firmware"]))
+            malformed["firmware"][firmware_path]["mode"] = "0644"
+            malformed_data = json.dumps(malformed, sort_keys=True).encode() + b"\n"
+            pathlib.Path(baseline_path).write_bytes(malformed_data)
+            pathlib.Path(baseline_sum).write_text(
+                hashlib.sha256(malformed_data).hexdigest() + "\n"
+            )
+            with self.assertRaisesRegex(RuntimeError, "Malformed reference metadata"):
+                run_checker()
+            pathlib.Path(baseline_path).write_bytes(baseline_data)
+            pathlib.Path(baseline_sum).write_text(
+                hashlib.sha256(baseline_data).hexdigest() + "\n"
+            )
+
+            inventory_path, inventory_sum = paths["inventory.json"]
+            inventory_data = pathlib.Path(inventory_path).read_bytes()
+            pathlib.Path(inventory_path).write_bytes(
+                inventory_data.rstrip()[:-1] + b', "' + sb.CONFIG_ROOT.encode() + b'": {}}\n'
+            )
+            pathlib.Path(inventory_sum).write_text(
+                hashlib.sha256(pathlib.Path(inventory_path).read_bytes()).hexdigest() + "\n"
+            )
+            with self.assertRaisesRegex(RuntimeError, "Duplicate JSON key"):
+                run_checker()
+            pathlib.Path(inventory_path).write_bytes(inventory_data)
+            pathlib.Path(inventory_sum).write_text(
+                hashlib.sha256(inventory_data).hexdigest() + "\n"
+            )
+
+            malformed_inventory = json.loads(inventory_data)
+            malformed_inventory[sb.CONFIG_ROOT]["uid"] = True
+            bad_inventory_data = json.dumps(
+                malformed_inventory, sort_keys=True
+            ).encode() + b"\n"
+            pathlib.Path(inventory_path).write_bytes(bad_inventory_data)
+            pathlib.Path(inventory_sum).write_text(
+                hashlib.sha256(bad_inventory_data).hexdigest() + "\n"
+            )
+            with self.assertRaisesRegex(RuntimeError, "Malformed reference metadata"):
+                run_checker()
+            pathlib.Path(inventory_path).write_bytes(inventory_data)
+            pathlib.Path(inventory_sum).write_text(
+                hashlib.sha256(inventory_data).hexdigest() + "\n"
+            )
+
+            with mock.patch.object(sb, "validate_staged_bundle",
+                                   side_effect=RuntimeError("checker rejected bundle")):
+                rejected = self.fx.root / "checker-rejection-publication"
+                with self.assertRaisesRegex(RuntimeError, "checker rejected"):
+                    sb.atomic_publish(str(rejected), baseline, inventory, {},
+                                      validate_bundle=sb.validate_staged_bundle)
+                self.assertFalse(rejected.exists())
+                self.assertFalse(list(self.fx.root.glob(".stock-baseline-*")))
             (self.fx.config / "new.cfg").write_text("unexpected executable config")
             self.assertEqual(run_checker(), 2)
             (self.fx.config / "new.cfg").unlink()

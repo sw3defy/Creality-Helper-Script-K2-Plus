@@ -6,6 +6,7 @@ import stat
 import json
 import hashlib
 import configparser
+import re
 from collections import Counter
 
 ROOTS = (
@@ -30,6 +31,71 @@ CONFIG_NAMES = (
 
 NATIVE_CONFIG = "/usr/share/moonraker/moonraker.conf"
 NATIVE_BACKUP = "/usr/share/moonraker/.moonraker.conf.bkp"
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+def load_json_unique(path):
+    def pairs(items):
+        value = {}
+        for key, item in items:
+            if key in value:
+                raise RuntimeError("Duplicate JSON key")
+            value[key] = item
+        return value
+
+    with open(path, encoding="utf-8") as f:
+        return json.load(f, object_pairs_hook=pairs)
+
+def validate_entry(entry):
+    if not isinstance(entry, dict):
+        raise RuntimeError("Malformed reference metadata")
+    kind = entry.get("type")
+    fields = {
+        "file": {"type", "mode", "uid", "gid", "sha256"},
+        "directory": {"type", "mode", "uid", "gid"},
+        "symlink": {"type", "mode", "uid", "gid", "target"},
+    }
+    if kind not in fields or set(entry) != fields[kind]:
+        raise RuntimeError("Malformed reference metadata")
+    if (type(entry["mode"]) is not int or entry["mode"] < 0 or
+            entry["mode"] > 0o7777 or type(entry["uid"]) is not int or
+            entry["uid"] < 0 or type(entry["gid"]) is not int or
+            entry["gid"] < 0):
+        raise RuntimeError("Malformed reference metadata")
+    if kind == "file" and (not isinstance(entry["sha256"], str) or
+                            not SHA256_RE.fullmatch(entry["sha256"])):
+        raise RuntimeError("Malformed reference metadata")
+    if kind == "symlink" and not isinstance(entry["target"], str):
+        raise RuntimeError("Malformed reference metadata")
+
+def validate_reference_metadata(baseline):
+    if (not isinstance(baseline, dict) or
+            set(baseline) != {"schema", "created_utc", "firmware",
+                              "configuration", "identity", "build_fingerprint"}):
+        raise RuntimeError("Malformed baseline metadata")
+    if (type(baseline["schema"]) is not int or baseline["schema"] != 3 or
+            not isinstance(baseline["created_utc"], str) or
+            not SHA256_RE.fullmatch(str(baseline["build_fingerprint"]))):
+        raise RuntimeError("Malformed baseline metadata")
+    for label in ("firmware", "configuration"):
+        entries = baseline[label]
+        if not isinstance(entries, dict):
+            raise RuntimeError("Malformed baseline metadata")
+        for path, entry in entries.items():
+            if not isinstance(path, str) or not path.startswith("/"):
+                raise RuntimeError("Malformed reference path")
+            validate_entry(entry)
+    identity = baseline["identity"]
+    if (not isinstance(identity, dict) or
+            set(identity) != {"architecture", "kernel", "build_files", "rom_template"} or
+            not isinstance(identity["architecture"], str) or
+            not isinstance(identity["kernel"], str) or
+            not isinstance(identity["rom_template"], str) or
+            not isinstance(identity["build_files"], dict)):
+        raise RuntimeError("Malformed baseline identity")
+    for path, checksum in identity["build_files"].items():
+        if (not isinstance(path, str) or not path.startswith("/") or
+                not isinstance(checksum, str) or not SHA256_RE.fullmatch(checksum)):
+            raise RuntimeError("Malformed baseline identity")
 
 def digest(path):
     h = hashlib.sha256()
@@ -148,10 +214,12 @@ def valid_native_backup(path, firmware):
 def secure_reference(path):
     entry = metadata(path)
 
-    if entry["type"] != "file":
+    info = os.lstat(path)
+    if entry["type"] != "file" or info.st_nlink != 1:
         raise RuntimeError("Invalid reference file")
 
-    if entry["uid"] != 0 or entry["mode"] & 0o022:
+    if (entry["uid"] != 0 or entry["gid"] != 0 or
+            entry["mode"] & 0o022):
         raise RuntimeError("Insecure reference permissions")
 
 def compare(expected, actual, scope, issues, counts):
@@ -206,8 +274,8 @@ def main():
     if digest(baseline_path) != expected_hash:
         raise RuntimeError("Baseline checksum mismatch")
 
-    with open(baseline_path, encoding="utf-8") as f:
-        baseline = json.load(f)
+    baseline = load_json_unique(baseline_path)
+    validate_reference_metadata(baseline)
 
     if baseline.get("schema") != 3:
         raise RuntimeError("Unsupported baseline schema")
@@ -342,22 +410,20 @@ def main():
     if digest(inventory_path) != inventory_hash:
         raise RuntimeError("Inventory checksum mismatch")
 
-    with open(inventory_path, encoding="utf-8") as f:
-        expected_inventory = json.load(f)
+    expected_inventory = load_json_unique(inventory_path)
+    if not isinstance(expected_inventory, dict):
+        raise RuntimeError("Malformed configuration inventory")
 
-    if expected_inventory.get(CONFIG_ROOT, {}).get(
-        "type"
-    ) != "directory":
-        raise RuntimeError("Invalid configuration root")
-
-    for path in expected_inventory:
-        if os.path.normpath(path) != path:
+    # Validate the complete inventory once. The later set comparison retains
+    # V3.1's explicit detection of entries added since reference creation.
+    if expected_inventory.get(CONFIG_ROOT, {}).get("type") != "directory":
+        raise RuntimeError("Invalid configuration inventory root")
+    for path, entry in expected_inventory.items():
+        if (not isinstance(path, str) or os.path.normpath(path) != path or
+                (path != CONFIG_ROOT and
+                 not path.startswith(CONFIG_ROOT + os.sep))):
             raise RuntimeError("Invalid inventory path")
-
-        if os.path.commonpath(
-            [CONFIG_ROOT, path]
-        ) != CONFIG_ROOT:
-            raise RuntimeError("Inventory outside scope")
+        validate_entry(entry)
 
     for path, entry in configs.items():
         if expected_inventory.get(path) != entry:
@@ -366,15 +432,6 @@ def main():
             )
 
     # The inventory is the complete configuration-directory reference.
-    if expected_inventory.get(CONFIG_ROOT, {}).get("type") != "directory":
-        raise RuntimeError("Invalid configuration inventory root")
-    for path, entry in expected_inventory.items():
-        if (os.path.normpath(path) != path or
-                (path != CONFIG_ROOT and
-                 not path.startswith(CONFIG_ROOT + os.sep))):
-            raise RuntimeError("Invalid inventory path")
-        if entry.get("type") not in ("file", "directory", "symlink"):
-            raise RuntimeError("Invalid inventory entry")
     if not set(configs).issubset(expected_inventory):
         raise RuntimeError("Configuration references missing from inventory")
 
