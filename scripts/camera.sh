@@ -183,7 +183,7 @@ print('Camera added to Moonraker')
     python3 -c "
 import re, socket
 import subprocess; ip = subprocess.check_output(['ip', 'route', 'get', '1']).decode().split('src')[1].strip().split()[0]
-content = open('/usr/share/fluidd/index.html').read()
+content = open('/mnt/UDISK/fluidd/index.html').read()
 content = re.sub(r'<iframe[^>]*go2rtc_keepalive[^>]*>.*?</iframe>', '', content)
 content = re.sub(r'<script>\nvar cameraReady.*?</script>', '', content, flags=re.DOTALL)
 script = '''<script>
@@ -200,7 +200,7 @@ function enableCamera() {
 setTimeout(enableCamera, 2000);
 </script>'''
 content = content.replace('</body>', script + '</body>')
-open('/usr/share/fluidd/index.html', 'w').write(content)
+open('/mnt/UDISK/fluidd/index.html', 'w').write(content)
 print('Fluidd index.html updated')
 "
 
@@ -301,10 +301,10 @@ for name in ['K2 Camera', 'K2 Camera Mainsail']:
     # Restore Fluidd index.html
     python3 -c "
 import re
-content = open('/usr/share/fluidd/index.html').read()
+content = open('/mnt/UDISK/fluidd/index.html').read()
 content = re.sub(r'<iframe[^>]*go2rtc_keepalive[^>]*></iframe>', '', content)
 content = re.sub(r'<script>\nvar cameraReady.*?</script>', '', content, flags=re.DOTALL)
-open('/usr/share/fluidd/index.html', 'w').write(content)
+open('/mnt/UDISK/fluidd/index.html', 'w').write(content)
 print('Fluidd index.html restored')
 "
 
