@@ -1,4 +1,7 @@
 import importlib.util
+import contextlib
+import hashlib
+import io
 import json
 import os
 import pathlib
@@ -7,6 +10,7 @@ import subprocess
 import sys
 import shutil
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -291,6 +295,67 @@ class StockBaselineTests(unittest.TestCase):
             issues.append(("ADDED", "CONFIG_INVENTORY", path))
         self.assertIn(("MISSING", "CONFIG_INVENTORY", removed), issues)
         self.assertIn(("ADDED", "CONFIG_INVENTORY", added), issues)
+
+        # Exercise the committed V3.1 checker against generated references by
+        # translating its fixed printer paths into this isolated fixture.
+        ref_dir = self.fx.root / "v31-reference"
+        ref_dir.mkdir()
+        documents = {
+            "baseline.json": baseline,
+            "inventory.json": inventory,
+        }
+        paths = {}
+        for name, value in documents.items():
+            path = ref_dir / name
+            data = json.dumps(value, sort_keys=True, indent=2).encode() + b"\n"
+            path.write_bytes(data)
+            checksum = pathlib.Path(str(path) + ".sha256")
+            checksum.write_text(hashlib.sha256(data).hexdigest() + "\n")
+            paths[name] = (str(path), str(checksum))
+
+        original_os = sb.checker.os
+        original_metadata = sb.checker.metadata
+        original_digest = sb.checker.digest
+        original_argv = sys.argv
+        def mapped(path):
+            if path == "/rom" or path.startswith("/rom/"):
+                return str(self.fx.root / path.lstrip("/"))
+            if path == sb.CONFIG_ROOT or path.startswith(sb.CONFIG_ROOT + "/"):
+                return str(self.fx.root / path.lstrip("/"))
+            if any(path == root or path.startswith(root + "/") for root in sb.ROOTS):
+                return str(self.fx.root / path.lstrip("/"))
+            return path
+        class PathProxy:
+            def __getattr__(self, name):
+                member = getattr(os.path, name)
+                if name == "lexists":
+                    return lambda path: member(mapped(path))
+                return member
+        class OSProxy:
+            path = PathProxy()
+            def __getattr__(self, name):
+                member = getattr(os, name)
+                if name == "statvfs":
+                    return lambda path: types.SimpleNamespace(f_flag=os.ST_RDONLY)
+                if name in ("lstat", "listdir", "readlink"):
+                    return lambda path, *a, **kw: member(mapped(path), *a, **kw)
+                return member
+        try:
+            sb.checker.os = OSProxy()
+            sb.checker.metadata = lambda path: original_metadata(mapped(path))
+            sb.checker.digest = lambda path: original_digest(mapped(path))
+            sys.argv = ["checker", *paths["baseline.json"], *paths["inventory.json"]]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sb.checker.main(), 0)
+            (self.fx.config / "new.cfg").write_text("unexpected executable config")
+            sys.argv = ["checker", *paths["baseline.json"], *paths["inventory.json"]]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sb.checker.main(), 2)
+        finally:
+            sb.checker.os = original_os
+            sb.checker.metadata = original_metadata
+            sb.checker.digest = original_digest
+            sys.argv = original_argv
         with self.assertRaises(RuntimeError):
             sb.rom_is_readonly(str(self.fx.root) + "-missing")
         result = subprocess.run([
