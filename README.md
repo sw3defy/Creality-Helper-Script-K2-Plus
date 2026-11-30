@@ -2,21 +2,29 @@
 
 ## ACTIVE DEVELOPMENT — 30 November 2026
 
-**The project is actively maintained. Public installation remains temporarily suspended** while we rebuild and validate the Helper Script in dependency order. Existing installations are not automatically modified.
+**Public installation and updates remain suspended.** PR #7 is superseded by our new Stock First architecture and will not be merged as the active solution. Existing installations are not automatically modified.
 
-### Latest development progress
+### Stock First — new development architecture
 
-- Moonraker Extensions (option 1): existing installation verified on the physical K2 Plus, including object and metadata processing. Fresh installation and removal remain unverified.
-- Fluidd (option 2): v1.38.1 live installation and repair passed using persistent UDISK storage, atomic update transactions, verified rollback data and preserved original firmware-backed assets. Browser acceptance passed. First-time migration interruption recovery and automated stock restoration remain release blockers.
-- Live camera playback confirmed in both Fluidd and Mainsail. Reboot persistence and automatic recovery remain unverified.
-- Physical validation: 2 of 29 menu options completed within the tested scope. Next: option 3 Mainsail. [Hardware-tested source snapshot](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/2f04320590aab62d4311a11d468bff71c7df720d) is available for development review, not public installation.
-- The existing camera fix, stock firmware, CFS, touchscreen and stock macros remain protected requirements.
-- Timelapse and nozzle-clogging reports remain under investigation; causation is not established.
-- Native Moonraker Update Manager remains disabled; the separate Safe Update Manager is not yet available.
+- Preserve original Creality firmware, scripts, movement macros, CFS, motor protection, calibration and native Creality Print connectivity.
+- Prefer stock macros and native APIs; keep add-ons independent wherever possible.
+- Install a mandatory Stock Integrity Checker before optional features. Verify integrity before and after installation, update and removal.
+- Block modifications on unexplained differences. Never automatically overwrite or restore stock files.
+- Validate options 1–29 individually in numerical order.
 
-Development continues with verified backups, rollback, compatibility checks and beginner-friendly installation guidance. Isolated test results do not establish compatibility with every firmware version or physical printing and CFS behavior.
+### Verified milestones
 
-Follow [development PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7) and the [project Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/) for progress. The previous 29 November target is not a confirmed release date. Public installation will resume only after acceptance checks pass.
+- Official firmware 1.1.8.0 installed after factory reset. Native self-checks and cutter calibration completed; homing, XYZ movement and Creality Print connectivity passed.
+- Four verified stock backup archives and a reference library of 113 files plus checksum manifest.
+- V3.1 integrity checker verified 860 unique protected entries with zero unexplained differences. V2 and V3 passed 32 combined isolated regression tests.
+- 94 original macros, 73 potential macro dependency links, 206 literal native command names and 156 macro-to-native-command links catalogued. Static analysis does not prove runtime availability.
+- Earlier Moonraker, Fluidd, Mainsail and camera work will be reused where compatible; earlier hardware results are historical, not acceptance of the new architecture.
+
+### Next steps
+
+Complete generic baseline generation, controlled calibration approval, explicit add-on registration and mandatory bootstrap guards. Then validate Option 1 (Moonraker Extensions), followed by options 2–29. Separate post-reset CFS switching and completed print results are not yet recorded. Other firmware versions and printer variants remain unvalidated.
+
+No replacement installer or release date is confirmed. Follow the [Web Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/) for current progress. [PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7) is historical evidence only.
 
 A menu-driven helper script for the **Creality K2 Plus** and **K2 Plus Combo (with CFS)**.
 
@@ -28,7 +36,7 @@ Forked and adapted from the excellent [Guilouz Creality Helper Script](https://g
 
 ## Installation
 
-**Installation temporarily suspended.** The legacy Helper Script has been withdrawn while stock firmware and CFS compatibility are reviewed. Do not download or run older installers. Existing installations are not automatically modified. Development testing is tracked in [PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7).
+**Installation temporarily suspended.** The legacy Helper Script has been withdrawn while stock firmware and CFS compatibility are reviewed. Do not download or run older installers. Existing installations are not automatically modified. Current development status is tracked in the [Web Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/).
 
 ## Features under review (legacy menu numbering; not currently available for public installation)
 
