@@ -1,11 +1,11 @@
 import importlib.util
 import contextlib
+import concurrent.futures
 import hashlib
 import io
 import json
 import os
 import pathlib
-import builtins
 import subprocess
 import sys
 import shutil
@@ -73,7 +73,11 @@ class Fixture:
             "#shaper_type_x = mzv\n#shaper_freq_x = 40\n"
             "#shaper_type_y = mzv\n#shaper_freq_y = 40\n\n"
             "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-            "#*# [auto_addr]\n#*# mb_addr_table_uniids = redacted\n"
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+            "#*#\n"
+            "#*# [auto_addr]\n#*# mb_addr_table_uniids =\n"
+            "#*# \tTEST,ITEM, DATA\n#*# \tMORE\n#*# \tFIELDS\n"
+            "#*# \tONLY\n#*#\n"
             "#*# [input_shaper]\n#*# shaper_type_x = mzv\n"
             "#*# shaper_freq_x = 40\n#*# shaper_type_y = mzv\n"
             "#*# shaper_freq_y = 40\n#*# [box]\n#*# cut_pos_x = 10\n" + extras
@@ -153,13 +157,37 @@ class StockBaselineTests(unittest.TestCase):
 
     def test_unexpected_files_and_symlinks_are_inventoried(self):
         (self.fx.config / "extra.bin").write_text("extra")
-        _, inv, _ = self.candidate()
-        self.assertIn(sb.CONFIG_ROOT + "/extra.bin", inv)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
         (self.fx.config / "extra.bin").unlink()
+        nested = self.fx.config / "nested"
+        nested.mkdir()
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+        nested.rmdir()
+        (self.fx.config / "printer-old.cfg").write_text("untrusted")
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+        (self.fx.config / "printer-old.cfg").unlink()
+        (self.fx.config / "printer-20261340_999999.cfg").write_text("invalid timestamp")
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+        (self.fx.config / "printer-20261340_999999.cfg").unlink()
         try:
-            (self.fx.config / "link.cfg").symlink_to("printer.cfg")
+            (self.fx.config / "link.bin").symlink_to("printer.cfg")
         except OSError:
             self.skipTest("symlinks unavailable")
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+    def test_protected_configuration_requires_secure_regular_files(self):
+        path = self.fx.config / "box.cfg"
+        os.chmod(path, 0o666)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+        os.chmod(path, 0o644)
+        path.unlink()
+        path.symlink_to("gcode_macro.cfg")
         with self.assertRaises(RuntimeError):
             self.candidate()
 
@@ -167,6 +195,23 @@ class StockBaselineTests(unittest.TestCase):
         for changed in ("[include other.cfg]\n", "max_velocity: 301\n"):
             (self.fx.config / "printer.cfg").write_text(self.fx.active_printer().replace(
                 "[printer]\nmax_velocity: 300\n", "[printer]\nmax_velocity: 300\n" + changed))
+            with self.assertRaises(RuntimeError):
+                self.candidate()
+
+    def test_input_shaper_change_is_section_scoped_and_value_exact(self):
+        cases = (
+            self.fx.active_printer().replace(
+                "#shaper_type_x = mzv", "#shaper_type_x = custom"),
+            self.fx.active_printer().replace(
+                "[input_shaper]", "[input_shaper]\n[input_shaper]", 1),
+            self.fx.active_printer().replace(
+                "[printer]\nmax_velocity: 300\n",
+                "[printer]\n\nmax_velocity: 300\n", 1),
+            self.fx.active_printer().replace(
+                "#shaper_freq_y = 40", "#shaper_freq_y = 40  "),
+        )
+        for content in cases:
+            (self.fx.config / "printer.cfg").write_text(content)
             with self.assertRaises(RuntimeError):
                 self.candidate()
 
@@ -179,23 +224,78 @@ class StockBaselineTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.candidate()
 
+    def test_exact_save_config_marker_and_post_marker_fail_closed(self):
+        content = self.fx.active_printer().replace(
+            "[printer]\n", "# this mentions SAVE_CONFIG but is not the native marker\n[printer]\n", 1)
+        (self.fx.config / "printer.cfg").write_text(content)
+        main, fields = sb.split_config(self.fx.config / "printer.cfg")
+        self.assertIn("# this mentions SAVE_CONFIG but is not the native marker", main)
+        self.assertIn("auto_addr", fields)
+
+        duplicate = self.fx.active_printer() + "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+        (self.fx.config / "printer.cfg").write_text(duplicate)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+        executable = self.fx.active_printer() + "[printer]\nmax_velocity: 999\n"
+        (self.fx.config / "printer.cfg").write_text(executable)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+        malformed = self.fx.active_printer().replace(
+            "#*# [box]", "#*# [box\n", 1)
+        (self.fx.config / "printer.cfg").write_text(malformed)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+        missing_notice = self.fx.active_printer().replace(
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n", "", 1)
+        (self.fx.config / "printer.cfg").write_text(missing_notice)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+        duplicate_notice = self.fx.active_printer().replace(
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n",
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n", 1)
+        (self.fx.config / "printer.cfg").write_text(duplicate_notice)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+        bad_continuation = self.fx.active_printer().replace(
+            "#*# \tTEST", "#*#    TEST", 1)
+        (self.fx.config / "printer.cfg").write_text(bad_continuation)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
+        bad_continuation = self.fx.active_printer().replace(
+            "#*# \tTEST", "#*# \tTEST!", 1)
+        (self.fx.config / "printer.cfg").write_text(bad_continuation)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
     def test_native_backups_are_explicitly_approval_bound(self):
-        (self.fx.config / "printer-20261130.cfg").write_text("unreviewed contents")
+        (self.fx.config / "printer-20261130_184201.cfg").write_text("unreviewed contents")
         _, _, approvals = self.candidate()
         self.assertEqual(approvals["backup_count"], 1)
         self.assertEqual(len(approvals["backup_hashes_digest"]), 64)
 
     def test_native_backup_requires_its_own_digest_approval(self):
-        (self.fx.config / "printer-20261130.cfg").write_text("review these bytes")
+        (self.fx.config / "printer-20261130_184201.cfg").write_text("review these bytes")
         baseline, inventory, approvals = self.candidate()
         candidate_dir = self.fx.root / "candidate-with-backup"
         sb.write_candidate(str(candidate_dir), baseline, inventory, approvals)
+        sb.validate_candidate_directory(str(candidate_dir))
+        self.assertEqual(os.stat(candidate_dir).st_mode & 0o777, 0o700)
+        self.assertTrue(all(os.stat(candidate_dir / name).st_mode & 0o777 == 0o600
+                            for name in os.listdir(candidate_dir)))
         args = type("Args", (), {
             "candidate": str(candidate_dir), "output": str(self.fx.root / "no-backup-approval"),
             "approve_candidate": approvals["candidate_digest"],
             "approve_identity": approvals["firmware_identity_digest"],
             "approve_configs": approvals["configuration_hashes_digest"],
-            "approve_backups": "", "system_root": str(self.fx.root),
+            "approve_backups": "",
+            "system_root": str(self.fx.root),
         })()
         with self.assertRaises(RuntimeError):
             sb.cmd_finalize(args)
@@ -212,7 +312,8 @@ class StockBaselineTests(unittest.TestCase):
             "approve_candidate": approvals["candidate_digest"],
             "approve_identity": approvals["firmware_identity_digest"],
             "approve_configs": approvals["configuration_hashes_digest"],
-            "approve_backups": "", "system_root": str(self.fx.root),
+            "approve_backups": approvals["backup_hashes_digest"],
+            "system_root": str(self.fx.root),
         })()
         sb.cmd_finalize(args)
         self.assertTrue((output / "stock-baseline-v3.json").is_file())
@@ -220,6 +321,30 @@ class StockBaselineTests(unittest.TestCase):
         (self.fx.config / "box.cfg").write_text("changed after approval")
         with self.assertRaises(RuntimeError):
             sb.cmd_finalize(args)
+
+    def test_live_change_after_staging_blocks_atomic_publication(self):
+        baseline, inventory, approvals = self.candidate()
+        candidate_dir = self.fx.root / "candidate-before-race"
+        sb.write_candidate(str(candidate_dir), baseline, inventory, approvals)
+        output = self.fx.root / "race-output"
+        args = type("Args", (), {
+            "candidate": str(candidate_dir), "output": str(output),
+            "approve_candidate": approvals["candidate_digest"],
+            "approve_identity": approvals["firmware_identity_digest"],
+            "approve_configs": approvals["configuration_hashes_digest"],
+            "approve_backups": approvals["backup_hashes_digest"],
+            "system_root": str(self.fx.root),
+        })()
+        write_file = sb._write_secure_file
+        def mutate_after_staging(path, data):
+            write_file(path, data)
+            if str(path).endswith("stock-config-inventory-v3.json.sha256"):
+                (self.fx.config / "box.cfg").write_text("changed during finalization")
+        with mock.patch.object(sb, "_write_secure_file", side_effect=mutate_after_staging):
+            with self.assertRaises(RuntimeError):
+                sb.cmd_finalize(args)
+        self.assertFalse(output.exists())
+        self.assertFalse(list(self.fx.root.glob(".stock-baseline-*")))
 
     def test_native_moonraker_backup_validation(self):
         cfg = self.fx.root / "moonraker.conf"
@@ -248,29 +373,128 @@ class StockBaselineTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             sb.candidate(str(self.fx.root))
 
+    def test_editable_approval_metadata_is_never_authoritative(self):
+        (self.fx.config / "printer-20261130_184201.cfg").write_text("private backup")
+        baseline, inventory, approvals = self.candidate()
+        directory = self.fx.root / "approval-tamper"
+        sb.write_candidate(str(directory), baseline, inventory, approvals)
+        args = type("Args", (), {
+            "candidate": str(directory), "output": str(self.fx.root / "tamper-out"),
+            "approve_candidate": approvals["candidate_digest"],
+            "approve_identity": approvals["firmware_identity_digest"],
+            "approve_configs": approvals["configuration_hashes_digest"],
+            "approve_backups": approvals["backup_hashes_digest"],
+            "system_root": str(self.fx.root),
+        })()
+        metadata_path = directory / "approval-digests.json"
+        original = json.loads(metadata_path.read_text())
+        for key, bad in (("backup_count", 0),
+                         ("firmware_identity_digest", "0" * 64),
+                         ("calibration_fields", {}),
+                         ("backup_hashes_digest", "f" * 64)):
+            changed = dict(original)
+            changed[key] = bad
+            metadata_path.write_text(json.dumps(changed, sort_keys=True))
+            os.chmod(metadata_path, 0o600)
+            with self.assertRaises(RuntimeError):
+                sb.cmd_finalize(args)
+        metadata_path.write_text(json.dumps(original, sort_keys=True))
+        os.chmod(metadata_path, 0o600)
+        args.approve_identity = "0" * 64
+        with self.assertRaises(RuntimeError):
+            sb.cmd_finalize(args)
+
+    def test_candidate_content_tampering_is_rejected(self):
+        baseline, inventory, approvals = self.candidate()
+        directory = self.fx.root / "candidate-content-tamper"
+        sb.write_candidate(str(directory), baseline, inventory, approvals)
+        args = type("Args", (), {
+            "candidate": str(directory), "output": str(self.fx.root / "tamper-content-out"),
+            "approve_candidate": approvals["candidate_digest"],
+            "approve_identity": approvals["firmware_identity_digest"],
+            "approve_configs": approvals["configuration_hashes_digest"],
+            "approve_backups": approvals["backup_hashes_digest"],
+            "system_root": str(self.fx.root),
+        })()
+        candidate_path = directory / "candidate.json"
+        changed = json.loads(candidate_path.read_text())
+        changed["identity"]["kernel"] = "tampered"
+        candidate_path.write_text(json.dumps(changed, sort_keys=True))
+        os.chmod(candidate_path, 0o600)
+        with self.assertRaises(RuntimeError):
+            sb.cmd_finalize(args)
+
     def test_atomic_publication_and_overwrite_prevention(self):
         baseline, inventory, approvals = self.candidate()
         out = self.fx.root / "published"
-        sb.atomic_publish(str(out), baseline, inventory, approvals, None)
+        sb.atomic_publish(str(out), baseline, inventory, approvals)
         self.assertTrue((out / "stock-baseline-v3.json.sha256").is_file())
         for name in ("stock-baseline-v3.json", "stock-baseline-v3.json.sha256",
                      "stock-config-inventory-v3.json",
                      "stock-config-inventory-v3.json.sha256"):
             sb.checker.secure_reference(str(out / name))
+            self.assertEqual(os.stat(out / name).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(out).st_mode & 0o777, 0o700)
+        before = (out / "stock-baseline-v3.json").read_bytes()
         with self.assertRaises(RuntimeError):
-            sb.atomic_publish(str(out), baseline, inventory, approvals, None)
+            sb.atomic_publish(str(out), baseline, inventory, approvals)
+        self.assertEqual((out / "stock-baseline-v3.json").read_bytes(), before)
+        alias = self.fx.root / "approved-link"
+        alias.symlink_to(out, target_is_directory=True)
+        with self.assertRaises(RuntimeError):
+            sb.atomic_publish(str(alias), baseline, inventory, approvals)
+        empty = self.fx.root / "existing-empty-reference"
+        empty.mkdir()
+        with self.assertRaises(RuntimeError):
+            sb.atomic_publish(str(empty), baseline, inventory, approvals)
+        self.assertEqual(list(empty.iterdir()), [])
+
+    def test_insecure_reference_parent_is_rejected(self):
+        baseline, inventory, approvals = self.candidate()
+        parent = self.fx.root / "insecure-parent"
+        parent.mkdir()
+        os.chmod(parent, 0o777)
+        with self.assertRaises(RuntimeError):
+            sb.atomic_publish(str(parent / "reference"), baseline, inventory, approvals)
+
+        real_parent = self.fx.root / "secure-parent"
+        real_parent.mkdir()
+        link_parent = self.fx.root / "parent-link"
+        link_parent.symlink_to(real_parent, target_is_directory=True)
+        with self.assertRaises(RuntimeError):
+            sb.atomic_publish(str(link_parent / "reference"), baseline, inventory, approvals)
+
+    def test_concurrent_publication_cannot_replace_existing_reference(self):
+        baseline, inventory, approvals = self.candidate()
+        out = self.fx.root / "concurrent-approved"
+        def publish():
+            try:
+                sb.atomic_publish(str(out), baseline, inventory, approvals)
+                return "published"
+            except (OSError, RuntimeError):
+                return "rejected"
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: publish(), range(2)))
+        self.assertEqual(results.count("published"), 1)
+        self.assertEqual(results.count("rejected"), 1)
+        self.assertTrue((out / "stock-baseline-v3.json").is_file())
 
     def test_interrupted_publication_leaves_no_partial_destination(self):
         baseline, inventory, approvals = self.candidate()
         out = self.fx.root / "interrupted"
-        real_open = builtins.open
-        def fail_inventory(path, *args, **kwargs):
-            if str(path).endswith("stock-config-inventory-v3.json"):
-                raise OSError("synthetic interrupted write")
-            return real_open(path, *args, **kwargs)
-        with mock.patch("builtins.open", side_effect=fail_inventory):
+        with mock.patch.object(sb, "_rename_noreplace",
+                               side_effect=OSError("synthetic interrupted publication")):
             with self.assertRaises(OSError):
-                sb.atomic_publish(str(out), baseline, inventory, approvals, None)
+                sb.atomic_publish(str(out), baseline, inventory, approvals)
+        self.assertFalse(out.exists())
+        self.assertFalse(list(self.fx.root.glob(".stock-baseline-*")))
+
+    def test_publication_fails_closed_without_linux_noreplace_support(self):
+        baseline, inventory, approvals = self.candidate()
+        out = self.fx.root / "unsupported-publication"
+        with mock.patch.object(sb.sys, "platform", "win32"):
+            with self.assertRaises(RuntimeError):
+                sb.atomic_publish(str(out), baseline, inventory, approvals)
         self.assertFalse(out.exists())
         self.assertFalse(list(self.fx.root.glob(".stock-baseline-*")))
 
@@ -344,13 +568,29 @@ class StockBaselineTests(unittest.TestCase):
             sb.checker.os = OSProxy()
             sb.checker.metadata = lambda path: original_metadata(mapped(path))
             sb.checker.digest = lambda path: original_digest(mapped(path))
-            sys.argv = ["checker", *paths["baseline.json"], *paths["inventory.json"]]
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(sb.checker.main(), 0)
+            def run_checker():
+                sys.argv = ["checker", *paths["baseline.json"], *paths["inventory.json"]]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    return sb.checker.main()
+            self.assertEqual(run_checker(), 0)
             (self.fx.config / "new.cfg").write_text("unexpected executable config")
-            sys.argv = ["checker", *paths["baseline.json"], *paths["inventory.json"]]
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(sb.checker.main(), 2)
+            self.assertEqual(run_checker(), 2)
+            (self.fx.config / "new.cfg").unlink()
+            (self.fx.config / "new-dir").mkdir()
+            self.assertEqual(run_checker(), 2)
+            (self.fx.config / "new-dir").rmdir()
+            link = self.fx.config / "new-link"
+            link.symlink_to("printer.cfg")
+            self.assertEqual(run_checker(), 2)
+            link.unlink()
+            box = self.fx.config / "box.cfg"
+            original_box = box.read_bytes()
+            box.write_text("modified protected config")
+            self.assertEqual(run_checker(), 2)
+            box.write_bytes(original_box)
+            box.unlink()
+            self.assertEqual(run_checker(), 2)
+            box.write_bytes(original_box)
         finally:
             sb.checker.os = original_os
             sb.checker.metadata = original_metadata
