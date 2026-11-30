@@ -1,0 +1,180 @@
+import importlib.util
+import io
+import os
+import pathlib
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).parent.parent
+SPEC = importlib.util.spec_from_file_location(
+    "stock_first_ui", ROOT / "scripts/stock-first-ui.py")
+ui_module = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ui_module)
+
+
+class TTY(io.StringIO):
+    def isatty(self):
+        return True
+
+
+class ASCIITTY(TTY):
+    encoding = "ascii"
+
+
+class StockFirstUITests(unittest.TestCase):
+    def make_ui(self, answers=(), color=None, width=80):
+        output = TTY()
+        input_stream = TTY("\n".join(answers) + ("\n" if answers else ""))
+        return ui_module.TerminalUI(output, input_stream, color=color,
+                                    width=width), output
+
+    def test_yes_variants_and_whitespace(self):
+        for answer in ("y", "yes", "Y", "YES", "YeS", "  yes  "):
+            ui, output = self.make_ui((answer,))
+            self.assertTrue(ui.confirm("This will perform a test."), answer)
+            self.assertIn("Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+
+    def test_no_variants_and_empty_default(self):
+        for answer in ("n", "no", "N", "NO", "nO", "", "  "):
+            ui, _ = self.make_ui((answer,))
+            self.assertFalse(ui.confirm("This will perform a test."), answer)
+
+    def test_invalid_then_yes_or_no_reprompts(self):
+        for final, expected in (("yes", True), ("no", False)):
+            ui, output = self.make_ui(("perhaps", final))
+            self.assertEqual(ui.confirm("This will perform a test."), expected)
+            self.assertIn("Please answer yes (y) or no (n).", output.getvalue())
+
+    def test_eof_and_ctrl_c_cancel(self):
+        ui, output = self.make_ui(())
+        self.assertFalse(ui.confirm("This will perform a test."))
+        self.assertIn("Operation cancelled", output.getvalue())
+        ui, _ = self.make_ui(())
+        ui.input_fn = lambda: (_ for _ in ()).throw(KeyboardInterrupt())
+        self.assertFalse(ui.confirm("This will perform a test."))
+
+    def test_exact_required_initial_feature_and_dependency_prompts(self):
+        ui, output = self.make_ui(("y", "y", "y"), color=False)
+        ui.confirm("This will install the Creality K2 Plus Helper Script.")
+        ui.confirm("This will install Fluidd.")
+        ui.confirm("This requires Entware to be installed.",
+                   "Do you want to install Entware first: yes (y) / no (n)?")
+        text = output.getvalue()
+        self.assertIn("This will install the Creality K2 Plus Helper Script.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", text)
+        self.assertIn("This will install Fluidd.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", text)
+        self.assertIn("This requires Entware to be installed.\n"
+                      "Do you want to install Entware first: yes (y) / no (n)?", text)
+        self.assertNotIn("APPROVE", text)
+
+    def test_color_plain_fallback_no_color_term_dumb_and_redirected(self):
+        ui, output = self.make_ui(("0",), color=True)
+        ui.status("OK", "verified")
+        self.assertIn(ui_module.GREEN, output.getvalue())
+        for variable, value in (("NO_COLOR", "1"), ("TERM", "dumb")):
+            with mock.patch.dict(os.environ, {variable: value}, clear=False):
+                ui, output = self.make_ui(("0",))
+                ui.status("FAIL", "failed")
+                self.assertNotIn("\033[", output.getvalue())
+        ui = ui_module.TerminalUI(io.StringIO(), io.StringIO(), color=True)
+        self.assertFalse(ui.color)
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            ui, output = self.make_ui(("0",), color=True)
+            ui.status("OK", "plain")
+            self.assertNotIn("\033[", output.getvalue())
+
+    def test_menu_groups_numbering_status_and_leading_zero(self):
+        ui, output = self.make_ui(("02",))
+        choice = ui.menu({"version": "test", "model": "UNKNOWN",
+                          "firmware": "UNKNOWN", "architecture": "UNKNOWN",
+                          "ip": "UNKNOWN", "state": "UNKNOWN",
+                          "stock_integrity": "UNKNOWN"})
+        self.assertEqual(choice, 2)
+        text = output.getvalue()
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 30)))
+        for title in ("01 / WEB INTERFACES & CONNECTIVITY",
+                      "02 / PRINTING & CALIBRATION",
+                      "03 / APPLICATIONS & INTEGRATIONS",
+                      "04 / SYSTEM MAINTENANCE",
+                      "05 / DIAGNOSTICS & UPDATES"):
+            self.assertIn(title, text)
+        self.assertIn("02) Fluidd", text)
+        self.assertIn("[LOCKED]", text)
+        self.assertIn(" 0) Exit", text)
+
+    def test_narrow_terminal_and_invalid_selection(self):
+        ui, output = self.make_ui(("99", "000"), width=28)
+        self.assertEqual(ui.menu({"version": "test", "model": "UNKNOWN",
+                                  "firmware": "UNKNOWN", "architecture": "UNKNOWN",
+                                  "ip": "UNKNOWN", "state": "UNKNOWN",
+                                  "stock_integrity": "UNKNOWN"}), 0)
+        self.assertIn("Choose a listed option", output.getvalue())
+        self.assertLessEqual(ui.width, 28)
+
+    def test_ascii_terminal_uses_safe_framing(self):
+        output = ASCIITTY()
+        ui = ui_module.TerminalUI(output, TTY(""), color=False, width=40)
+        ui.divider()
+        self.assertFalse(ui.unicode)
+        self.assertTrue(set(output.getvalue().strip()) <= {"-", "\n"})
+
+    def test_header_uses_unknown_when_unverified_and_does_not_claim_hardcoded_device(self):
+        ui, output = self.make_ui()
+        ui.header({"version": "0.2", "model": "UNKNOWN", "firmware": "UNKNOWN",
+                   "architecture": "UNKNOWN", "ip": "UNKNOWN", "state": "UNKNOWN",
+                   "stock_integrity": "UNKNOWN"})
+        text = output.getvalue()
+        self.assertIn("Sw3Defy", text)
+        self.assertIn("STOCK FIRST EDITION", text)
+        self.assertIn("Stock integrity: UNKNOWN", text)
+        self.assertNotIn("192.168.", text)
+        self.assertNotIn("READY", text)
+
+    def test_terminal_renderer_contains_no_hardcoded_printer_ip(self):
+        for path in (ROOT / "scripts/stock-first-bootstrap.py",
+                     ROOT / "scripts/stock-first-menu.py",
+                     ROOT / "scripts/stock-first-ui.py"):
+            source = path.read_text()
+            for private_prefix in ("192.168.", "10.0.", "172.16.", "127.0.0.1"):
+                self.assertNotIn(private_prefix, source)
+
+    def test_error_color_is_reset(self):
+        ui, output = self.make_ui()
+        ui.error("failed")
+        ui.line("normal")
+        text = output.getvalue()
+        self.assertIn(ui_module.RESET, text)
+        self.assertTrue(text.endswith("normal\n"))
+
+    def test_progress_output_and_private_diagnostic_redaction_and_bounds(self):
+        ui, output = self.make_ui()
+        ui.progress("Checking required dependencies...")
+        self.assertIn("[ INFO ] Checking required dependencies...", output.getvalue())
+        with tempfile.TemporaryDirectory() as temp_dir:
+            logger = ui_module.DiagnosticLogger(temp_dir, max_bytes=120, backups=1)
+            logger.record("fixture", {"ip": "192.0.2.44", "serial": "private-id",
+                                       "candidate_digest": "c" * 64})
+            logger.record("fixture2", {"message": "bounded" * 50})
+            logger.close()
+            log_path = pathlib.Path(temp_dir) / "diagnostics/operations.log"
+            text = "\n".join(path.read_text() for path in log_path.parent.iterdir())
+            self.assertNotIn("192.0.2.44", text)
+            self.assertNotIn("private-id", text)
+            self.assertEqual(log_path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(log_path.parent.stat().st_mode & 0o777, 0o700)
+
+    def test_insecure_existing_diagnostic_log_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            log_dir = pathlib.Path(temp_dir) / "diagnostics"
+            log_dir.mkdir(mode=0o700)
+            log_path = log_dir / "operations.log"
+            log_path.write_text("existing\n")
+            log_path.chmod(0o644)
+            with self.assertRaisesRegex(RuntimeError, "permissions are unsafe"):
+                ui_module.DiagnosticLogger(temp_dir)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,6 @@
 # Creality K2 Plus - Helper Script
 
-## ACTIVE DEVELOPMENT — 30 November 2026
+## ACTIVE DEVELOPMENT — 1 December 2026
 
 **Public installation and updates remain suspended.** PR #7 is superseded by our new Stock First architecture and will not be merged as the active solution. Existing installations are not automatically modified.
 
@@ -17,12 +17,13 @@
 - Official firmware 1.1.8.0 installed after factory reset. Native self-checks and cutter calibration completed; homing, XYZ movement and Creality Print connectivity passed.
 - Four verified stock backup archives and a reference library of 113 files plus checksum manifest.
 - V3.1 integrity checker verified 860 unique protected entries with zero unexplained differences. V2 and V3 passed 32 combined isolated regression tests.
+- The Stock First baseline generator, checker, bootstrap, ownership registry, and persistent startup have previously passed physical verification on the installed 1.1.8.0 K2 Plus. The current terminal UI and core-update changes are offline development only and have not been physically validated.
 - 94 original macros, 73 potential macro dependency links, 206 literal native command names and 156 macro-to-native-command links catalogued. Static analysis does not prove runtime availability.
 - Earlier Moonraker, Fluidd, Mainsail and camera work will be reused where compatible; earlier hardware results are historical, not acceptance of the new architecture.
 
 ### Next steps
 
-Complete generic baseline generation, controlled calibration approval, explicit add-on registration and mandatory bootstrap guards. Then validate Option 1 (Moonraker Extensions), followed by options 2–29. Separate post-reset CFS switching and completed print results are not yet recorded. Other firmware versions and printer variants remain unvalidated.
+Next, review the simplified development installation and terminal UI changes, then perform a separately approved controlled physical validation of startup, read-only menu navigation, update acceptance, rollback, and stock integrity. All optional menu features remain locked. Do not use the withdrawn public installer. Other firmware versions and printer variants remain unvalidated.
 
 No replacement installer or release date is confirmed. Follow the [Web Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/) for current progress. [PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7) is historical evidence only.
 

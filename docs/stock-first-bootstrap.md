@@ -1,54 +1,94 @@
-# Stock First development bootstrap
+# Stock First development installation and terminal UI
 
-The public `helper.sh` remains a withdrawal stub. Physical development testing
-uses the separate repository entry point `development-install.sh`. It requires
-root and targets `/mnt/UDISK/stock-first-helper`; it does not install services,
-edit Creality files, or change configuration outside that directory.
-After the first install, the persistent entry point is
-`/mnt/UDISK/stock-first-helper/bin/stock-first-start.sh`; it repeats registry
-and integrity validation before opening the menu.
+## Installer state
 
-## First installation
+The public `helper.sh` remains a withdrawal stub. Controlled development testing
+uses `development-install.sh`, which stages files under
+`/mnt/UDISK/stock-first-helper`. No Creality file or service is changed. All
+optional mutating menu entries remain locked pending separate validation.
 
-The bootstrap copies the checker, baseline generator, menu and bootstrap into a
-private staging directory on UDISK. It identifies firmware and creates a
-mode-0700 candidate directory with mode-0600 files. The console review shows
-only firmware identity summary, file counts, calibration field names and
-approval digests. Candidate and any native backup contents must be reviewed
-locally at the printed private path; the bootstrap does not print file contents
-or hardware-address values. Approval requires the exact candidate, identity,
-configuration and backup digests. The generated reference bundle must pass the
-V3.1 checker and fresh state comparison before the complete installation tree
-is published atomically without replacing an existing destination.
+On a first installation, the bootstrap checks supported model, firmware,
+architecture, operating state, free storage, read-only ROM identity, protected
+firmware, configuration layout, calibration structure, and native backup
+inventory. It creates a private candidate, validates it against the V3.1 checker,
+shows a concise local review with no hashes or hardware-address values, then asks:
 
-## Later startup and registry
+```text
+This will install the Creality K2 Plus Helper Script.
+Do you want to proceed: yes (y) / no (n)?
+```
 
-Subsequent runs validate the approved ownership registry, verify each exact
-owned file path, hash, owner and permission mode, then run one V3.1 integrity
-check against the existing approved baseline. The baseline is not regenerated
-or overwritten. Registry updates require an exact canonical registry digest,
-validate every entry against the live file independently, and replace the
-registry atomically. Registry paths are relative, normalized paths inside the
-dedicated install tree; files outside that tree cannot be registered.
+Only `y` or `yes` approves. `n`, `no`, empty input, EOF, Ctrl+C, and invalid input
+never continue. Invalid responses explain the accepted choices and repeat the
+question. The candidate, firmware identity, configuration, calibration fields,
+and native backup digests are computed internally and revalidated immediately
+before publication. The schema-3 reference is published without replacing an
+existing destination.
 
-The initial `stock-first-core` registry entry covers the bootstrap, menu,
-checker, generator, private candidate records and approved reference files.
-Only files are entries because their ownership hashes identify exact contents;
-all application directories are separately enforced as root-owned mode 0700.
+Subsequent startup verifies the ownership registry and runs the stock checker
+before opening the menu. It reuses the already-approved baseline; it does not
+regenerate it. Normal startup uses concise `[ OK ]` messages. Detailed checker
+results and transaction metadata are stored under
+`/mnt/UDISK/stock-first-helper-diagnostics/diagnostics/operations.log`, with
+root-only permissions and bounded rotation.
 
-All numbered mutating features remain disabled. The menu preserves legacy
-options 1–29 and exposes read-only log, registry, configuration-audit and
-firmware-summary diagnostics only. Common pre-operation and post-operation
-integrity guards are implemented for future validated mutations. A guard
-failure blocks the operation and never attempts stock restoration.
+## Core update
 
-## Validation and platform limits
+For a controlled development update, run `development-install.sh --update`.
+The command verifies the installed registry and stock checker, compatibility,
+storage, and the incoming source package before asking:
 
-Synthetic fixture tests cover first installation, approved-baseline reuse,
-failed approval, checker rejection, registry tampering and authorization,
-path escapes, interrupted installation and registry transactions, integrity
-guard failures, and menu/public-installer boundaries. The full offline suite
-includes the previous baseline regression tests. No physical-printer test has
-been performed. Publication depends on Linux `renameat2(RENAME_NOREPLACE)`;
-bootstrap fails closed if the target platform lacks it. Execution time is
-reported separately for bootstrap and the integrity checker.
+```text
+This will update the Creality K2 Plus Helper Script.
+Your existing approved stock reference will be preserved.
+Do you want to proceed: yes (y) / no (n)?
+```
+
+The incoming core and registry are staged together. The approved baseline,
+inventory, checksums, and candidate records are copied byte-for-byte and compared
+before an atomic Linux directory exchange. The new ownership registry and stock
+checker run before and after publication. The old installation remains at the
+transaction path until the new installation passes verification. A failed
+post-check attempts an atomic exchange back and verifies the previous installation.
+Update publication fails closed unless Linux `renameat2(RENAME_EXCHANGE)` is
+available. Interrupted transaction artifacts are preserved for review rather
+than deleted automatically.
+
+The source package digest binds the consent to the exact local source files, but
+the development package is not signed by a release authority. This local registry
+and hashes detect accidental changes; a malicious root user can change both the
+program and its registry.
+
+## Shared terminal UI
+
+`scripts/stock-first-ui.py` centralizes the Sw3Defy control-panel design, prompt,
+status, progress, and terminal detection. It uses ANSI colors only for interactive
+terminals, respects `NO_COLOR` and `TERM=dumb`, and disables colors for redirected
+output. ASCII dividers work in BusyBox, PuTTY, Windows OpenSSH, and legacy terminal
+encodings. The menu groups the preserved options into five sections and keeps
+unvalidated modifying actions locked. Read-only logs, installed-core reporting,
+and firmware summary are available only after startup integrity checks.
+
+`scripts/stock-first-dependencies.py` is a reusable testable manager for future
+synthetic feature handlers. It resolves required dependencies in declaration
+order, detects cycles and version or compatibility failures, leaves optional
+dependencies alone, reuses healthy installed dependencies, and asks explicit
+consent before dependency installation, reversible repair, or update. No actual
+unvalidated feature handler is registered or enabled.
+
+Future feature code must use the shared confirmation, dependency, progress,
+integrity guard, transaction, ownership, and diagnostic mechanisms. If a feature
+needs a protected Creality-file change, development stops at the documented
+blocker until the owner separately approves a reviewed design.
+
+## Next physical validation steps
+
+No physical validation was performed for this revision. Before controlled testing,
+the project owner should approve a maintenance window, confirm the printer is idle,
+check a fresh offline copy of the approved baseline and private configuration
+backup, then run only the development entry point. Validate Yes and No flows,
+startup checker output, read-only menu navigation, update acceptance and rollback
+using a recoverable UDISK copy. Confirm stock integrity and native CFS, movement,
+homing, calibration, fan selection, motor protection, camera operation, and
+Creality Print connectivity remain intact. Do not enable optional features during
+this core/UI validation.

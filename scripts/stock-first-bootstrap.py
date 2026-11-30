@@ -2,20 +2,31 @@
 """Private Stock First bootstrap and exact-path add-on ownership registry."""
 
 import argparse
+import contextlib
+import ctypes
+import fcntl
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
 import shutil
+import socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
+
+sys.dont_write_bytecode = True
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.1.0-dev"
+APP_VERSION = "0.2.0-dev"
+CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
 CANDIDATE_DIR = "review-candidate"
@@ -23,6 +34,9 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
     "scripts/stock-first-menu.sh": "bin/stock-first-menu.sh",
     "scripts/stock-first-start.sh": "bin/stock-first-start.sh",
+    "scripts/stock-first-menu.py": "scripts/stock-first-menu.py",
+    "scripts/stock-first-ui.py": "scripts/stock-first-ui.py",
+    "scripts/stock-first-dependencies.py": "scripts/stock-first-dependencies.py",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
 }
@@ -47,6 +61,11 @@ def sha256_file(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def read_bytes(path):
+    with open(path, "rb") as stream:
+        return stream.read()
 
 
 def load_json_unique(path):
@@ -127,6 +146,9 @@ def validate_registry_data(registry, app_root):
                 feature["transaction_state"] != "committed" or
                 not isinstance(feature["owned_paths"], list)):
             raise RuntimeError("Ownership registry feature is invalid")
+        if (feature_id == "stock-first-core" and
+                not CORE_VERSION_RE.fullmatch(feature["version"])):
+            raise RuntimeError("Ownership registry core version is invalid")
         if not feature["owned_paths"]:
             raise RuntimeError("Ownership registry feature has no owned paths")
         for item in feature["owned_paths"]:
@@ -206,6 +228,183 @@ def _import_baseline(app_root):
     return module
 
 
+def _import_module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_ui(source_root):
+    return _import_module(os.path.join(source_root, "scripts", "stock-first-ui.py"),
+                          "stock_first_ui")
+
+
+def _diagnostic_root(udisk_root):
+    path = os.path.join(udisk_root, "stock-first-helper-diagnostics")
+    if not os.path.exists(path):
+        os.mkdir(path, 0o700)
+        os.chown(path, 0, 0)
+        os.chmod(path, 0o700)
+    secure_directory(path, exact_mode=0o700)
+    return path
+
+
+@contextlib.contextmanager
+def operation_lock(udisk_root):
+    path = os.path.join(udisk_root, ".stock-first-helper.lock")
+    flags = os.O_RDWR | os.O_CREAT
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o600):
+            raise RuntimeError("The Helper Script operation lock is unsafe.")
+        os.fchown(fd, 0, 0)
+        os.fchmod(fd, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("Another Helper Script operation is already running.") from error
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        os.close(fd)
+
+
+def detect_printer_model():
+    for path in ("/proc/device-tree/model",
+                 "/sys/firmware/devicetree/base/model",
+                 "/tmp/sysinfo/model"):
+        try:
+            with open(path, "rb") as stream:
+                value = stream.read(256).replace(b"\x00", b"").decode(
+                    "utf-8", "replace").strip()
+            if value:
+                return value
+        except OSError:
+            continue
+    return "UNKNOWN"
+
+
+def detect_firmware_version():
+    try:
+        with open("/rom/etc/openwrt_version", encoding="utf-8") as stream:
+            value = stream.read(128).strip()
+    except OSError:
+        return "UNKNOWN"
+    match = re.search(r"(?<![0-9])([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)(?![0-9])", value)
+    return match.group(1) if match else "UNKNOWN"
+
+
+def detect_printer_state(timeout=2.0):
+    request = urllib.request.Request(
+        "http://localhost:7125/printer/objects/query?print_stats=state",
+        headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read(65536).decode("utf-8"))
+        state = payload["result"]["status"]["print_stats"]["state"]
+        if isinstance(state, str) and re.fullmatch(r"[A-Za-z _-]{1,32}", state):
+            return state.upper().replace(" ", "_")
+    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+        pass
+    return "UNKNOWN"
+
+
+def detect_ip_address():
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        for _index, name in socket.if_nameindex():
+            if name == "lo":
+                continue
+            request = struct.pack("256s", name.encode("ascii")[:15])
+            response = fcntl.ioctl(probe.fileno(), 0x8915, request)
+            address = socket.inet_ntoa(response[20:24])
+            if address and not address.startswith("127."):
+                return address
+    except (AttributeError, OSError, UnicodeError, struct.error):
+        return "UNKNOWN"
+    finally:
+        probe.close()
+    return "UNKNOWN"
+
+
+def display_information(stock_integrity="UNKNOWN"):
+    return {
+        "version": APP_VERSION,
+        "model": detect_printer_model(),
+        "firmware": detect_firmware_version(),
+        "architecture": os.uname().machine if hasattr(os, "uname") else "UNKNOWN",
+        "ip": detect_ip_address(),
+        "state": detect_printer_state(),
+        "stock_integrity": stock_integrity,
+    }
+
+
+def automatic_preflight(udisk_root, source_root):
+    model = detect_printer_model()
+    firmware = detect_firmware_version()
+    architecture = os.uname().machine
+    state = detect_printer_state()
+    if model == "UNKNOWN" or "k2 plus" not in model.casefold():
+        raise RuntimeError("The printer model could not be verified as a Creality K2 Plus.")
+    if firmware != "1.1.8.0" or architecture != "armv7l":
+        raise RuntimeError("This printer firmware and architecture have not been validated for installation.")
+    if state not in ("STANDBY", "IDLE", "COMPLETE", "CANCELLED"):
+        raise RuntimeError("The printer operating state could not be verified as safe.")
+    package_size = 0
+    for root, dirs, files in os.walk(source_root):
+        dirs[:] = [name for name in dirs if name != ".git"]
+        for name in files:
+            try:
+                package_size += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                continue
+    free = shutil.disk_usage(udisk_root).free
+    required = package_size * 3 + 16 * 1024 * 1024
+    if free < required:
+        raise RuntimeError("There is not enough free UDISK storage to install safely.")
+    return {"model": model, "firmware": firmware,
+            "architecture": architecture, "state": state,
+            "free_bytes": free}
+
+
+def validate_install_layout(app_root, registry):
+    owned = set()
+    for feature in registry["features"].values():
+        owned.update(item["path"] for item in feature["owned_paths"])
+    expected = owned | {REGISTRY_NAME}
+    actual = set()
+    expected_dirs = {"bin", "scripts", "scripts/integrity", "references",
+                     APPROVED_DIR, CANDIDATE_DIR}
+    actual_dirs = set()
+    for root, dirs, files in os.walk(app_root, followlinks=False):
+        for name in list(dirs):
+            path = os.path.join(root, name)
+            if os.path.islink(path):
+                raise RuntimeError("Unknown symbolic link in Helper Script installation.")
+            actual_dirs.add(os.path.relpath(path, app_root).replace(os.sep, "/"))
+        for name in files:
+            path = os.path.join(root, name)
+            relative = os.path.relpath(path, app_root).replace(os.sep, "/")
+            actual.add(relative)
+    if actual != expected:
+        raise RuntimeError("Helper Script installation contains missing or unowned files.")
+    if actual_dirs != expected_dirs:
+        raise RuntimeError("Helper Script installation contains missing or unowned directories.")
+    for relative in ("", "bin", "scripts", "scripts/integrity",
+                     "references", APPROVED_DIR, CANDIDATE_DIR):
+        path = os.path.join(app_root, relative)
+        secure_directory(path, exact_mode=0o700)
+
+
 def _copy_components(source_root, stage):
     for source_rel, target_rel in SOURCE_COMPONENTS.items():
         source = os.path.join(source_root, *source_rel.split("/"))
@@ -220,33 +419,245 @@ def _copy_components(source_root, stage):
         os.chmod(os.path.join(stage, *relative.split("/")), 0o700)
 
 
-def _review_text(baseline, inventory, approvals, candidate_path):
+def _copy_reference_state(install, stage):
+    for relative in (APPROVED_DIR, CANDIDATE_DIR):
+        source_dir = os.path.join(install, *relative.split("/"))
+        target_dir = os.path.join(stage, *relative.split("/"))
+        os.makedirs(target_dir, mode=0o700, exist_ok=True)
+        os.chown(target_dir, 0, 0)
+        os.chmod(target_dir, 0o700)
+        names = REFERENCE_FILES if relative == APPROVED_DIR else CANDIDATE_FILES
+        for name in names:
+            source = os.path.join(source_dir, name)
+            info = os.lstat(source)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0:
+                raise RuntimeError("Existing approved reference state is not secure.")
+            target = os.path.join(target_dir, name)
+            shutil.copyfile(source, target, follow_symlinks=False)
+            os.chown(target, 0, 0)
+            os.chmod(target, 0o600)
+            if sha256_file(source) != sha256_file(target):
+                raise RuntimeError("Approved references changed while staging update.")
+
+
+def _rename_exchange(left, right):
+    """Atomically exchange two same-filesystem directories or fail closed."""
+    if not sys.platform.startswith("linux"):
+        raise RuntimeError("Safe atomic update is unavailable on this platform.")
+    libc = ctypes.CDLL(None, use_errno=True)
+    function = getattr(libc, "renameat2", None)
+    if function is None:
+        raise RuntimeError("Linux renameat2 is unavailable; update was not published.")
+    function.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+                         ctypes.c_char_p, ctypes.c_uint]
+    function.restype = ctypes.c_int
+    result = function(-100, os.fsencode(left), -100, os.fsencode(right), 2)
+    if result != 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+
+def _verify_install_tree(path, checker=None):
+    secure_directory(path, exact_mode=0o700)
+    registry = validate_registry(os.path.join(path, REGISTRY_NAME), path)
+    validate_install_layout(path, registry)
+    result = checker(path) if checker else run_checker(path, print_output=False)
+    return result == 0
+
+
+def _recover_interrupted_updates(udisk_root, install, checker=None):
+    backups = sorted(path for path in _glob_update_stages(udisk_root)
+                     if os.path.isdir(path) and not os.path.islink(path))
+    if not backups:
+        return
+    current_valid = _tree_valid_safely(install, checker)
+    valid_backups = [path for path in backups if _tree_valid_safely(path, checker)]
+    if not current_valid:
+        if len(valid_backups) != 1:
+            raise RuntimeError("Interrupted update recovery is ambiguous; manual attention is required.")
+        _rename_exchange(install, valid_backups[0])
+        if not _verify_install_tree(install, checker):
+            raise RuntimeError("Previous installation recovery could not be verified.")
+    # Keep transaction artifacts. An unvalidated directory may be unrelated or
+    # user-created; cleanup must not destroy it automatically.
+
+
+def _tree_valid_safely(path, checker=None):
+    try:
+        return (os.path.isdir(path) and not os.path.islink(path) and
+                _verify_install_tree(path, checker))
+    except Exception:
+        return False
+
+
+def _glob_update_stages(udisk_root):
+    prefix = ".stock-first-update-"
+    return [os.path.join(udisk_root, name) for name in os.listdir(udisk_root)
+            if name.startswith(prefix)]
+
+
+def update_installation(source_root, udisk_root, install, system_root, ui,
+                        logger=None, confirmation=None, staged_checker=None,
+                        preflight=None, preverified=False):
+    """Stage and exchange the core while preserving reference bytes exactly."""
+    _recover_interrupted_updates(udisk_root, install, staged_checker)
+    if not preverified and not _verify_install_tree(install):
+        raise RuntimeError("The existing Helper Script failed pre-update verification.")
+    preflight_result = (preflight or automatic_preflight)(udisk_root, source_root)
+    ui.progress("Verifying the incoming Helper Script package...")
+    package_before = _source_package_digest(source_root)
+    _verify_source_syntax(source_root)
+    if logger:
+        logger.record("update_preflight_passed", {
+            "compatibility": preflight_result,
+            "package_digest": package_before,
+            "transaction_state": "validated-before-consent",
+        })
+    before_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
+                   for relative in [os.path.join(APPROVED_DIR, name) for name in REFERENCE_FILES]
+                   + [os.path.join(CANDIDATE_DIR, name) for name in CANDIDATE_FILES]}
+    previous_registry_digest = sha256_file(os.path.join(install, REGISTRY_NAME))
+    if not (confirmation() if confirmation else ui.confirm(
+            "This will update the Creality K2 Plus Helper Script.\n"
+            "Your existing approved stock reference will be preserved.")):
+        ui.final_result("Operation cancelled", "The current installation remains unchanged.")
+        if logger:
+            logger.record("update_cancelled", {"transaction_state": "not-started"})
+        return install
+
+    stage = tempfile.mkdtemp(prefix=".stock-first-update-", dir=udisk_root)
+    exchanged = False
+    publication_started = False
+    try:
+        os.chown(stage, 0, 0)
+        os.chmod(stage, 0o700)
+        ui.progress("Staging the Helper Script update...")
+        _copy_components(source_root, stage)
+        for relative in ("references",):
+            directory = os.path.join(stage, relative)
+            os.makedirs(directory, mode=0o700, exist_ok=True)
+            os.chown(directory, 0, 0)
+            os.chmod(directory, 0o700)
+        _copy_reference_state(install, stage)
+        if _source_package_digest(source_root) != package_before:
+            raise RuntimeError("Incoming update package changed while staging.")
+        for relative, expected in before_refs.items():
+            target = os.path.join(stage, *relative.split("/"))
+            if read_bytes(target) != expected:
+                raise RuntimeError("Approved baseline or inventory changed during update staging.")
+        registry = _registry_for_core(stage)
+        registry_path = os.path.join(stage, REGISTRY_NAME)
+        write_exclusive(registry_path, json.dumps(
+            registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
+        if not _verify_install_tree(stage, staged_checker):
+            raise RuntimeError("The staged update failed ownership or stock integrity verification.")
+        if logger:
+            logger.record("update_staged", {"version": APP_VERSION,
+                                            "baseline_preserved": True,
+                                            "package_digest": package_before,
+                                            "transaction_state": "staged"})
+        ui.progress("Publishing the verified update atomically...")
+        if logger:
+            logger.record("update_publication_started", {
+                "package_digest": package_before,
+                "transaction_state": "publishing",
+            })
+        publication_started = True
+        _rename_exchange(install, stage)
+        exchanged = True
+        if _source_package_digest(source_root) != package_before:
+            raise RuntimeError("Incoming update package changed before publication.")
+        if not _verify_install_tree(install, staged_checker):
+            raise RuntimeError("The updated installation failed post-publication verification.")
+        after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
+                      for relative in before_refs}
+        if after_refs != before_refs:
+            raise RuntimeError("Approved baseline or inventory changed during update.")
+        shutil.rmtree(stage)
+        ui.final_result("Update successful", "The approved stock reference was preserved.",
+                        success=True)
+        if logger:
+            logger.record("update_succeeded", {"version": APP_VERSION,
+                                                "baseline_preserved": True})
+        return install
+    except BaseException as error:
+        recovery_ok = False
+        if publication_started and not exchanged:
+            try:
+                current_registry = os.path.join(install, REGISTRY_NAME)
+                exchanged = (os.path.isfile(current_registry) and
+                             sha256_file(current_registry) != previous_registry_digest)
+            except Exception:
+                exchanged = False
+        if exchanged:
+            try:
+                _rename_exchange(install, stage)
+                recovery_ok = _verify_install_tree(install, staged_checker)
+            except Exception as recovery_error:
+                if logger:
+                    logger.record("update_recovery_failed", {"error": repr(recovery_error)})
+        else:
+            recovery_ok = _tree_valid_safely(install, staged_checker)
+        if recovery_ok and os.path.lexists(stage):
+            shutil.rmtree(stage)
+        elif not exchanged and os.path.lexists(stage):
+            shutil.rmtree(stage, ignore_errors=True)
+        if logger:
+            logger.record("update_failed", {"error": repr(error),
+                                             "recovery_verified": recovery_ok})
+        ui.final_result("Update failed", "Previous installation recovery was {}.".format(
+            "verified" if recovery_ok else "not verified; attention is required."))
+        raise
+
+
+def _source_package_digest(source_root):
+    records = []
+    for source_rel in sorted(SOURCE_COMPONENTS):
+        path = os.path.join(source_root, *source_rel.split("/"))
+        info = os.lstat(path)
+        if not stat.S_ISREG(info.st_mode):
+            raise RuntimeError("Incoming update contains a missing or non-regular component.")
+        records.append((source_rel, sha256_file(path)))
+    return hashlib.sha256(canonical(records)).hexdigest()
+
+
+def _verify_source_syntax(source_root):
+    for source_rel in SOURCE_COMPONENTS:
+        path = os.path.join(source_root, *source_rel.split("/"))
+        with open(path, "rb") as stream:
+            source = stream.read()
+        if source_rel.endswith(".py"):
+            compile(source, source_rel, "exec")
+        elif source_rel.endswith(".sh"):
+            result = subprocess.run(["/bin/sh", "-n", path],
+                                    stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, check=False)
+            if result.returncode:
+                raise RuntimeError("Incoming shell component failed syntax validation.")
+
+
+def _review_text(baseline, inventory, approvals, candidate_path, preflight=None):
     identity = baseline["identity"]
     config_root = os.path.dirname(next(iter(baseline["configuration"])))
     backup_paths = sorted(set(inventory) - set(baseline["configuration"]) -
                           {config_root})
     return "\n".join((
         "Private Stock First baseline review",
+        "Printer model: " + str((preflight or {}).get("model", "UNKNOWN")),
+        "Firmware version: " + str((preflight or {}).get("firmware", "UNKNOWN")),
+        "Printer state: " + str((preflight or {}).get("state", "UNKNOWN")),
         "Firmware architecture: " + identity["architecture"],
         "Firmware kernel: " + identity["kernel"],
         "ROM template: " + identity["rom_template"],
         "Protected configuration files: " + str(len(baseline["configuration"])),
         "Native printer backups requiring review: " + str(approvals["backup_count"]),
         "Calibration field names: " + json.dumps(approvals["calibration_fields"], sort_keys=True),
-        "Review candidate locally: " + os.path.join(candidate_path, "candidate.json"),
-        "Review inventoried backup contents locally before approving:",
-        *(backup_paths or ["  none"]),
-        "Candidate digest: " + approvals["candidate_digest"],
-        "Identity digest: " + approvals["firmware_identity_digest"],
-        "Configuration digest: " + approvals["configuration_hashes_digest"],
-        "Backup digest: " + approvals["backup_hashes_digest"],
-        "Enter exactly: APPROVE <candidate> <identity> <configuration> <backups>",
+        "Native configuration backups found: " + str(len(backup_paths)),
+        *("  " + os.path.basename(path) for path in backup_paths),
+        "Backups are inventoried only; installation does not load or restore them.",
+        "The exact candidate and all protected configuration hashes will be",
+        "validated automatically. Private identifiers and digests are not shown.",
     ))
-
-
-def _approval_line(approvals):
-    return "APPROVE {candidate_digest} {firmware_identity_digest} " \
-        "{configuration_hashes_digest} {backup_hashes_digest}".format(**approvals)
 
 
 def _check_fresh_state(generator, baseline, inventory, approvals, system_root):
@@ -258,34 +669,102 @@ def _check_fresh_state(generator, baseline, inventory, approvals, system_root):
         raise RuntimeError("Live state changed after baseline approval")
 
 
-def bootstrap(source_root, udisk_root, approval_provider=None, system_root="/",
-              staged_checker=None, startup_checker=None):
-    """Install once; subsequent calls verify the registry and baseline only."""
+def _check_candidate_files(generator, candidate_path, baseline, inventory,
+                           approvals, system_root):
+    generator.validate_candidate_directory(candidate_path)
+    disk_baseline = generator.safe_load(os.path.join(candidate_path, "candidate.json"))
+    disk_inventory = generator.safe_load(os.path.join(candidate_path, "inventory.json"))
+    disk_metadata = generator.safe_load(os.path.join(candidate_path,
+                                                     "approval-digests.json"))
+    try:
+        recomputed = generator.approval_metadata(disk_baseline, disk_inventory, system_root)
+    except BaseException as error:
+        raise RuntimeError("The private baseline candidate changed after confirmation.") from error
+    if (disk_baseline != baseline or disk_inventory != inventory or
+            disk_metadata != approvals or recomputed != approvals):
+        raise RuntimeError("The private baseline candidate changed after confirmation.")
+
+
+def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
+              staged_checker=None, startup_checker=None, preflight=None,
+              ui=None, update=False, update_confirmation=None,
+              post_install_checker=None):
+    """Install once; subsequent calls verify the registry and baseline only.
+
+    consent_provider is a boolean-only test seam. No digest/token interface is
+    available to users.
+    """
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         raise RuntimeError("Stock First bootstrap must run as root")
     source_root = os.path.abspath(source_root)
     udisk_root = os.path.abspath(udisk_root)
     reject_symlink_components(udisk_root)
     secure_directory(udisk_root)
+    ui = ui or _load_ui(source_root).TerminalUI()
+    logger = _load_ui(source_root).DiagnosticLogger(_diagnostic_root(udisk_root))
+    try:
+        with operation_lock(udisk_root):
+            return _bootstrap_locked(source_root, udisk_root, consent_provider,
+                                     system_root, staged_checker, startup_checker,
+                                     preflight, ui, logger, update,
+                                     update_confirmation, post_install_checker)
+    finally:
+        logger.close()
+
+
+def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
+                      staged_checker, startup_checker, preflight, ui, logger,
+                      update, update_confirmation, post_install_checker):
     install = os.path.join(udisk_root, APP_NAME)
     started = time.perf_counter()
+    ui.line("Starting Creality K2 Plus Helper Script...", "\033[96m")
     if os.path.lexists(install):
+        _recover_interrupted_updates(udisk_root, install)
         secure_directory(install, exact_mode=0o700)
-        validate_registry(os.path.join(install, REGISTRY_NAME), install)
+        registry = validate_registry(os.path.join(install, REGISTRY_NAME), install)
+        validate_install_layout(install, registry)
         checker_started = time.perf_counter()
+        ui.progress("Verifying original Creality firmware and configuration...")
         if startup_checker is None:
-            checker_result = run_checker(install, print_output=True)
+            checker_result = run_checker(install, print_output=False, logger=logger)
         else:
             checker_result = startup_checker(install)
         checker_elapsed = time.perf_counter() - checker_started
         elapsed = time.perf_counter() - started
-        print("Bootstrap: {:.3f}s; integrity check: {:.3f}s".format(
-            elapsed, checker_elapsed))
         if checker_result != 0:
+            if logger:
+                logger.record("startup_integrity_failed", {"returncode": checker_result})
             raise RuntimeError("Integrity guard failed; no feature operations are allowed")
+        ui.status("OK", "Stock firmware verified.")
+        ui.status("OK", "Configuration verified.")
+        ui.status("OK", "Helper Script integrity verified.")
+        if logger:
+            logger.record("detected_environment", display_information())
+            logger.record("startup_verified", {"elapsed_seconds": elapsed,
+                                                "integrity_seconds": checker_elapsed})
+        if update:
+            return update_installation(source_root, udisk_root, install, system_root,
+                                       ui, logger, update_confirmation,
+                                       staged_checker=staged_checker,
+                                       preflight=preflight, preverified=True)
         return install
 
+    if update:
+        raise RuntimeError("There is no existing Helper Script installation to update.")
+
+    ui.progress("Checking printer compatibility and available storage...")
+    try:
+        preflight_result = (preflight or automatic_preflight)(udisk_root, source_root)
+        if logger:
+            logger.record("preflight_passed", preflight_result)
+    except Exception as error:
+        if logger:
+            logger.record("preflight_failed", {"error": repr(error)})
+        ui.error("Printer compatibility or storage could not be verified.")
+        raise
+    ui.status("OK", "Printer compatibility and storage verified.")
     stage = tempfile.mkdtemp(prefix=".stock-first-install-", dir=udisk_root)
+    published = False
     try:
         os.chown(stage, 0, 0)
         os.chmod(stage, 0o700)
@@ -300,14 +779,32 @@ def bootstrap(source_root, udisk_root, approval_provider=None, system_root="/",
         baseline, inventory, approvals = generator.candidate(system_root)
         candidate_path = os.path.join(stage, CANDIDATE_DIR)
         generator.write_candidate(candidate_path, baseline, inventory, approvals)
-        review = _review_text(baseline, inventory, approvals, candidate_path)
-        print(review)
-        supplied = (approval_provider(review) if approval_provider is not None
-                    else input("Approval: "))
-        if supplied != _approval_line(approvals):
-            raise RuntimeError("Baseline approval did not match the reviewed digests")
+        review = _review_text(baseline, inventory, approvals, candidate_path,
+                              preflight_result)
+        ui.progress("Validating the private stock reference candidate...")
+        ui.line(review)
+        ui.status("INFO", "Protected firmware entries: {}.".format(
+            len(baseline.get("firmware", {}))))
+        if logger:
+            logger.record("candidate_prepared", {
+                "candidate_digest": approvals["candidate_digest"],
+                "firmware_identity_digest": approvals["firmware_identity_digest"],
+                "configuration_hashes_digest": approvals["configuration_hashes_digest"],
+                "backup_hashes_digest": approvals["backup_hashes_digest"],
+                "backup_count": approvals["backup_count"],
+                "review": review,
+            })
+
+        approved = (consent_provider(review) if consent_provider is not None else
+                    ui.confirm("This will install the Creality K2 Plus Helper Script."))
+        if not approved:
+            ui.final_result("Operation cancelled", "No baseline or Helper Script was published.")
+            shutil.rmtree(stage)
+            return None
 
         def revalidate():
+            _check_candidate_files(generator, candidate_path, baseline,
+                                   inventory, approvals, system_root)
             _check_fresh_state(generator, baseline, inventory, approvals, system_root)
 
         reference_path = os.path.join(stage, *APPROVED_DIR.split("/"))
@@ -321,11 +818,13 @@ def bootstrap(source_root, udisk_root, approval_provider=None, system_root="/",
             finally:
                 checker_elapsed.append(time.perf_counter() - check_started)
 
-        generator.atomic_publish(
-            reference_path, baseline, inventory, approvals,
-            before_publish=revalidate,
-            validate_bundle=timed_checker,
-        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            generator.atomic_publish(
+                reference_path, baseline, inventory, approvals,
+                before_publish=revalidate,
+                validate_bundle=timed_checker,
+            )
+        ui.status("OK", "Stock reference candidate validated and published in staging.")
 
         registry = _registry_for_core(stage)
         validate_registry_data(registry, stage)
@@ -336,24 +835,44 @@ def bootstrap(source_root, udisk_root, approval_provider=None, system_root="/",
         validate_registry(registry_path, stage)
 
         generator._rename_noreplace(stage, install)
+        published = True
         secure_directory(install, exact_mode=0o700)
         validate_registry(os.path.join(install, REGISTRY_NAME), install)
+        post_check = post_install_checker or (lambda path: run_checker(path, print_output=False))
+        if post_check(install) != 0:
+            raise RuntimeError("The completed installation failed stock integrity verification.")
         parent_fd = os.open(udisk_root, os.O_RDONLY)
         try:
             os.fsync(parent_fd)
         finally:
             os.close(parent_fd)
         elapsed = time.perf_counter() - started
-        print("Bootstrap: {:.3f}s; staged integrity check: {:.3f}s".format(
+        ui.status("OK", "Ownership registry verified.")
+        ui.status("OK", "Installation verified.")
+        ui.line("Bootstrap time: {:.2f}s; integrity validation: {:.2f}s".format(
             elapsed, sum(checker_elapsed)))
+        if logger:
+            logger.record("installation_succeeded", {
+                "elapsed_seconds": elapsed,
+                "staged_integrity_seconds": sum(checker_elapsed),
+                "candidate_digest": approvals["candidate_digest"],
+            })
         return install
-    except Exception:
+    except Exception as error:
+        if logger:
+            logger.record("installation_failed", {"error": repr(error)})
         if os.path.lexists(stage):
             shutil.rmtree(stage, ignore_errors=True)
+        if published and os.path.lexists(install):
+            try:
+                validate_registry(os.path.join(install, REGISTRY_NAME), install)
+                shutil.rmtree(install)
+            except Exception:
+                pass
         raise
 
 
-def run_checker(app_root, print_output=True):
+def run_checker(app_root, print_output=True, logger=None):
     checker = os.path.join(app_root, "scripts", "integrity",
                            "stock-integrity-check.py")
     reference = os.path.join(app_root, *APPROVED_DIR.split("/"))
@@ -366,6 +885,12 @@ def run_checker(app_root, print_output=True):
                             stdout=None if print_output else subprocess.PIPE,
                             stderr=None if print_output else subprocess.PIPE,
                             text=True)
+    if logger and not print_output:
+        logger.record("integrity_check", {
+            "returncode": result.returncode,
+            "stdout": (result.stdout or "")[-12000:],
+            "stderr": (result.stderr or "")[-12000:],
+        })
     return result.returncode
 
 
@@ -411,7 +936,7 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
-    except Exception:
+    except BaseException:
         if os.path.exists(temporary):
             os.unlink(temporary)
         raise
@@ -425,17 +950,35 @@ def main(argv=None):
     parser.add_argument("--udisk-root", default="/mnt/UDISK")
     parser.add_argument("--menu", action="store_true",
                         help="open the separate development diagnostic menu")
+    parser.add_argument("--update", action="store_true",
+                        help="safely update an existing development installation")
     args = parser.parse_args(argv)
-    install = bootstrap(args.source_root, args.udisk_root)
+    install = bootstrap(args.source_root, args.udisk_root, update=args.update)
+    if install is None:
+        return 0
     if args.menu:
-        menu = os.path.join(install, "bin", "stock-first-menu.sh")
-        return subprocess.call(["/bin/sh", menu])
+        menu_path = os.path.join(install, "scripts", "stock-first-menu.py")
+        if os.path.isfile(menu_path):
+            menu_module = _import_module(menu_path, "stock_first_menu")
+            return menu_module.run(install, already_verified=True)
+        # A recovered pre-UI installation retains its original read-only menu.
+        legacy_menu = os.path.join(install, "bin", "stock-first-menu.sh")
+        return subprocess.call(["/bin/sh", legacy_menu])
     return 0
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except KeyboardInterrupt:
+        print("Operation cancelled. The Helper Script stopped safely.", file=sys.stderr)
+        print("Check the private Stock First diagnostic log before retrying.",
+              file=sys.stderr)
+        sys.exit(130)
     except Exception as error:
-        print("Stock First bootstrap blocked:", error, file=sys.stderr)
+        print("The Helper Script operation could not be completed.", file=sys.stderr)
+        print(str(error), file=sys.stderr)
+        print("No stock files are automatically restored. Technical details are in "
+              "/mnt/UDISK/stock-first-helper-diagnostics/diagnostics/operations.log.",
+              file=sys.stderr)
         sys.exit(1)

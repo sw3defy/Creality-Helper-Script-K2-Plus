@@ -5,7 +5,6 @@ import os
 import pathlib
 import subprocess
 import tarfile
-import re
 import shutil
 import sys
 import tempfile
@@ -35,18 +34,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     @staticmethod
     def approve(review):
-        digests = re.findall(r"(?:Candidate|Identity|Configuration|Backup) digest: ([0-9a-f]{64})", review)
-        if len(digests) != 4:
-            raise AssertionError("Expected four exact approval digests")
-        return "APPROVE " + " ".join(digests)
+        if "Private identifiers and digests are not shown." not in review:
+            raise AssertionError("Expected a concise private candidate summary")
+        return True
 
     def install_first(self, staged_checker=None):
         with test_stock_baseline.contextlib.redirect_stdout(
                 test_stock_baseline.io.StringIO()):
             return bootstrap.bootstrap(
-                str(TESTS.parent), str(self.udisk), approval_provider=self.approve,
+                str(TESTS.parent), str(self.udisk), consent_provider=self.approve,
                 system_root=str(self.fx.root),
+                preflight=lambda *_args: {"fixture": True},
                 staged_checker=staged_checker or (lambda _stage: 0),
+                post_install_checker=lambda _path: 0,
             )
 
     def run_real_staged_checker(self, stage):
@@ -131,20 +131,288 @@ class StockFirstBootstrapTests(unittest.TestCase):
                           bootstrap.REFERENCE_FILES[0]).read_bytes(), baseline)
 
     def test_failed_approval_leaves_no_install_or_candidate(self):
-        with self.assertRaisesRegex(RuntimeError, "approval did not match"):
-            bootstrap.bootstrap(
-                str(TESTS.parent), str(self.udisk), approval_provider=lambda _review: "no",
-                system_root=str(self.fx.root), staged_checker=lambda _stage: 0,
+        result = bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), consent_provider=lambda _review: False,
+                system_root=str(self.fx.root), preflight=lambda *_args: None,
+                staged_checker=lambda _stage: 0,
             )
+        self.assertIsNone(result)
         self.assertFalse(self.install.exists())
         self.assertFalse(list(self.udisk.glob(".stock-first-install-*")))
+
+    def test_interactive_initial_install_uses_single_yes_no_prompt_and_cancel_is_clean(self):
+        ui_module = bootstrap._load_ui(str(TESTS.parent))
+        output = io.StringIO()
+        ui = ui_module.TerminalUI(output, io.StringIO("no\n"))
+        result = bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            preflight=lambda *_args: None, staged_checker=lambda _stage: 0,
+            ui=ui,
+        )
+        self.assertIsNone(result)
+        self.assertIn("This will install the Creality K2 Plus Helper Script.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+        self.assertNotIn("APPROVE", output.getvalue())
+        self.assertFalse(self.install.exists())
+
+    def test_interactive_yes_installs_without_hash_or_token_entry(self):
+        ui_module = bootstrap._load_ui(str(TESTS.parent))
+        output = io.StringIO()
+        ui = ui_module.TerminalUI(output, io.StringIO("YeS\n"))
+        result = bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            preflight=lambda *_args: {"model": "Fixture K2 Plus", "firmware": "test",
+                                      "state": "IDLE"},
+            staged_checker=lambda _path: 0, post_install_checker=lambda _path: 0,
+            ui=ui,
+        )
+        self.assertEqual(result, str(self.install))
+        text = output.getvalue()
+        self.assertIn("This will install the Creality K2 Plus Helper Script.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", text)
+        self.assertNotIn("sha256", text.casefold())
+        self.assertNotIn("APPROVE", text)
+        self.assertNotIn("TEST,ITEM, DATA", text)
+
+    def test_candidate_tampering_after_yes_is_rejected(self):
+        def consent(review):
+            candidates = list(self.udisk.glob(".stock-first-install-*/review-candidate/candidate.json"))
+            self.assertEqual(len(candidates), 1)
+            data = candidates[0].read_text()
+            candidates[0].write_text(data.replace('"schema": 3', '"schema": 2', 1))
+            return True
+
+        with self.assertRaisesRegex(RuntimeError, "candidate changed"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), consent_provider=consent,
+                system_root=str(self.fx.root), preflight=lambda *_args: None,
+                staged_checker=lambda _path: 0,
+            )
+        self.assertFalse(self.install.exists())
+
+    def test_live_configuration_change_after_yes_is_rejected(self):
+        def consent(_review):
+            path = self.fx.config / "printer.cfg"
+            path.write_text(path.read_text() + "\n# changed after consent\n")
+            return True
+
+        with self.assertRaisesRegex(RuntimeError, "candidate changed|Live state changed"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), consent_provider=consent,
+                system_root=str(self.fx.root), preflight=lambda *_args: None,
+                staged_checker=lambda _path: 0,
+            )
+        self.assertFalse(self.install.exists())
+
+    def test_update_rejects_invalid_incoming_python_before_publication(self):
+        self.install_first()
+        registry_before = (self.install / bootstrap.REGISTRY_NAME).read_bytes()
+        incoming = self.fx.root / "incoming-package"
+        for source_rel in bootstrap.SOURCE_COMPONENTS:
+            source = TESTS.parent / pathlib.Path(source_rel)
+            target = incoming / pathlib.Path(source_rel)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        target = incoming / "scripts/stock-first-ui.py"
+        target.write_text(target.read_text() + "\ndef invalid(:\n")
+        with self.assertRaises(SyntaxError):
+            bootstrap.bootstrap(
+                str(incoming), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual((self.install / bootstrap.REGISTRY_NAME).read_bytes(), registry_before)
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_existing_integrity_or_registry_failure_blocks_update_before_consent(self):
+        self.install_first()
+        called = []
+        with self.assertRaisesRegex(RuntimeError, "Integrity guard failed"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 2, update=True,
+                update_confirmation=lambda: called.append(True) or True,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual(called, [])
+        registry = self.install / bootstrap.REGISTRY_NAME
+        data = registry.read_text().replace('"version": "0.2.0-dev"',
+                                             '"version": "tampered"', 1)
+        registry.write_text(data)
+        with self.assertRaisesRegex(RuntimeError, "core version is invalid"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: called.append(True) or True,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual(called, [])
+
+    def test_update_staging_and_registry_failures_preserve_old_install(self):
+        self.install_first()
+        registry_before = (self.install / bootstrap.REGISTRY_NAME).read_bytes()
+        with mock.patch.object(bootstrap, "_copy_components",
+                               side_effect=OSError("staging failure")):
+            with self.assertRaisesRegex(OSError, "staging failure"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True,
+                    update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                    preflight=lambda *_args: None,
+                )
+        self.assertEqual((self.install / bootstrap.REGISTRY_NAME).read_bytes(), registry_before)
+        with mock.patch.object(bootstrap, "_registry_for_core",
+                               side_effect=RuntimeError("registry staging failure")):
+            with self.assertRaisesRegex(RuntimeError, "registry staging failure"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True,
+                    update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                    preflight=lambda *_args: None,
+                )
+        self.assertEqual((self.install / bootstrap.REGISTRY_NAME).read_bytes(), registry_before)
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_update_preserves_baseline_and_inventory_and_repeated_update(self):
+        self.install_first()
+        protected = [os.path.join(bootstrap.APPROVED_DIR, name)
+                     for name in bootstrap.REFERENCE_FILES]
+        protected += [os.path.join(bootstrap.CANDIDATE_DIR, name)
+                      for name in bootstrap.CANDIDATE_FILES]
+        before = {name: (self.install / name).read_bytes() for name in protected}
+        for _ in range(2):
+            result = bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True,
+                staged_checker=lambda _path: 0,
+                preflight=lambda *_args: None,
+            )
+            self.assertEqual(result, str(self.install))
+            self.assertEqual({name: (self.install / name).read_bytes()
+                              for name in protected}, before)
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_declined_update_does_not_change_installation(self):
+        self.install_first()
+        before = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                  for path in self.install.rglob("*") if path.is_file()}
+        bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            startup_checker=lambda _path: 0, update=True,
+            update_confirmation=lambda: False,
+            staged_checker=lambda _path: 0,
+            preflight=lambda *_args: None,
+        )
+        after = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                 for path in self.install.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
+
+    def test_update_publication_failure_preserves_old_install_and_stock_fixture(self):
+        self.install_first()
+        registry_before = (self.install / bootstrap.REGISTRY_NAME).read_bytes()
+        baseline_before = {name: (self.install / name).read_bytes()
+                           for name in [os.path.join(bootstrap.APPROVED_DIR, item)
+                                        for item in bootstrap.REFERENCE_FILES]}
+        protected = [self.fx.root / "rom", self.fx.config]
+        protected += [self.fx.root / root.lstrip("/")
+                      for root in test_stock_baseline.sb.ROOTS]
+        fixture_before = {str(path.relative_to(self.fx.root)): path.read_bytes()
+                          for root in protected for path in root.rglob("*") if path.is_file()}
+        with mock.patch.object(bootstrap, "_rename_exchange",
+                               side_effect=OSError("synthetic publication failure")):
+            with self.assertRaisesRegex(OSError, "publication failure"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True,
+                    update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                    preflight=lambda *_args: None,
+                )
+        self.assertEqual((self.install / bootstrap.REGISTRY_NAME).read_bytes(), registry_before)
+        self.assertEqual({name: (self.install / name).read_bytes()
+                          for name in baseline_before}, baseline_before)
+        fixture_after = {str(path.relative_to(self.fx.root)): path.read_bytes()
+                         for root in protected for path in root.rglob("*") if path.is_file()}
+        self.assertEqual(fixture_before, fixture_after)
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_update_postcheck_failure_rolls_back_verified_previous_install(self):
+        self.install_first()
+        old_menu_hash = bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh"))
+        checks = []
+
+        def checker(_path):
+            checks.append(1)
+            return 2 if len(checks) == 2 else 0
+
+        with self.assertRaisesRegex(RuntimeError, "post-publication verification"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True, staged_checker=checker,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual(bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh")),
+                         old_menu_hash)
+        self.assertEqual(len(checks), 3)
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_failed_rollback_is_reported_without_claiming_recovery(self):
+        self.install_first()
+        original_exchange = bootstrap._rename_exchange
+        exchange_count = []
+
+        def fail_rollback(left, right):
+            exchange_count.append(1)
+            if len(exchange_count) == 1:
+                return original_exchange(left, right)
+            raise OSError("synthetic rollback exchange failure")
+
+        checker_calls = []
+
+        def checker(_path):
+            checker_calls.append(1)
+            return 2 if len(checker_calls) == 2 else 0
+
+        ui_module = bootstrap._load_ui(str(TESTS.parent))
+        output = io.StringIO()
+        ui = ui_module.TerminalUI(output, io.StringIO())
+        with mock.patch.object(bootstrap, "_rename_exchange", side_effect=fail_rollback):
+            with self.assertRaisesRegex(RuntimeError, "post-publication verification"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True,
+                    update_confirmation=lambda: True, staged_checker=checker,
+                    preflight=lambda *_args: None, ui=ui,
+                )
+        self.assertIn("not verified; attention is required", output.getvalue())
+        self.assertTrue(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_interrupted_update_recovers_previous_install_and_preserves_artifact(self):
+        self.install_first()
+        old_menu_hash = bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh"))
+        interrupted = self.udisk / ".stock-first-update-interrupted"
+        shutil.copytree(self.install, interrupted, symlinks=True)
+        (self.install / "bin/stock-first-menu.sh").write_text("tampered\n")
+        bootstrap._recover_interrupted_updates(str(self.udisk), str(self.install),
+                                               checker=lambda _path: 0)
+        self.assertEqual(bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh")),
+                         old_menu_hash)
+        self.assertTrue(interrupted.exists())
+
+    def test_operation_lock_rejects_concurrent_finalization(self):
+        with bootstrap.operation_lock(str(self.udisk)):
+            with self.assertRaisesRegex(RuntimeError, "already running"):
+                with bootstrap.operation_lock(str(self.udisk)):
+                    pass
 
     def test_symlinked_udisks_destination_is_rejected(self):
         link = self.fx.root / "udisk-link"
         link.symlink_to(self.udisk, target_is_directory=True)
         with self.assertRaisesRegex(RuntimeError, "Symlinked UDISK path"):
             bootstrap.bootstrap(
-                str(TESTS.parent), str(link), approval_provider=lambda _review: "",
+                str(TESTS.parent), str(link), consent_provider=lambda _review: False,
                 system_root=str(self.fx.root), staged_checker=lambda _stage: 0,
             )
 
@@ -154,14 +422,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
         reviews = []
         with test_stock_baseline.contextlib.redirect_stdout(
                 test_stock_baseline.io.StringIO()):
-            with self.assertRaises(RuntimeError):
-                bootstrap.bootstrap(
+            result = bootstrap.bootstrap(
                     str(TESTS.parent), str(self.udisk),
-                    approval_provider=lambda review: reviews.append(review) or "reject",
+                    consent_provider=lambda review: reviews.append(review) or False,
+                    preflight=lambda *_args: None,
                     system_root=str(self.fx.root), staged_checker=lambda _stage: 0,
+                    post_install_checker=lambda _path: 0,
                 )
-        self.assertIn("review-candidate", reviews[0])
-        self.assertIn("printer-20261130_123456.cfg", reviews[0])
+        self.assertIsNone(result)
         self.assertNotIn("PRIVATE-CALIBRATION-CONTENT", reviews[0])
 
     def test_staged_integrity_failure_blocks_first_install(self):
@@ -287,8 +555,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def test_development_menu_preserves_legacy_labels_and_public_stub(self):
         menu = (TESTS.parent / "scripts/stock-first-menu.sh").read_text()
-        for number in range(1, 30):
-            self.assertIn(str(number) + ")", menu)
+        ui_module = bootstrap._load_ui(str(TESTS.parent))
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 30)))
+        self.assertIn("stock-first-menu.py", menu)
         public = (TESTS.parent / "helper.sh").read_text()
         self.assertIn("Installation is temporarily suspended", public)
         self.assertTrue((TESTS.parent / "development-install.sh").is_file())
@@ -308,9 +577,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 "development-install.sh", "helper.sh",
                 "scripts/integrity/stock-baseline.py",
                 "scripts/integrity/stock-integrity-check.py",
-                "scripts/stock-first-bootstrap.py", "scripts/stock-first-menu.sh",
-                "scripts/stock-first-start.sh", "tests/test_stock_baseline.py",
+                "scripts/stock-first-bootstrap.py",
+                "scripts/stock-first-dependencies.py",
+                "scripts/stock-first-menu.py", "scripts/stock-first-menu.sh",
+                "scripts/stock-first-start.sh", "scripts/stock-first-ui.py",
+                "tests/test_stock_baseline.py",
                 "tests/test_stock_first_bootstrap.py",
+                "tests/test_stock_first_dependencies.py",
+                "tests/test_stock_first_ui.py",
             ]
             blobs = {path: (pathlib.Path(repository) / path).read_bytes()
                      for path in paths}
