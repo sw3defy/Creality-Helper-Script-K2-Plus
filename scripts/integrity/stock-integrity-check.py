@@ -365,6 +365,19 @@ def main():
                 "Inventory conflicts with protected config"
             )
 
+    # The inventory is the complete configuration-directory reference.
+    if expected_inventory.get(CONFIG_ROOT, {}).get("type") != "directory":
+        raise RuntimeError("Invalid configuration inventory root")
+    for path, entry in expected_inventory.items():
+        if (os.path.normpath(path) != path or
+                (path != CONFIG_ROOT and
+                 not path.startswith(CONFIG_ROOT + os.sep))):
+            raise RuntimeError("Invalid inventory path")
+        if entry.get("type") not in ("file", "directory", "symlink"):
+            raise RuntimeError("Invalid inventory entry")
+    if not set(configs).issubset(expected_inventory):
+        raise RuntimeError("Configuration references missing from inventory")
+
     actual_inventory = {}
     collect(CONFIG_ROOT, actual_inventory)
 
