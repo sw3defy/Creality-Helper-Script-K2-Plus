@@ -52,6 +52,28 @@ source review and offline evidence. It does not authorize printer access.
   machine/update/config-write/database mutation proxies to make UI pages look
   available.
 
+## Pinned Moonraker candidate findings
+
+- The pinned upstream v0.11.0 tag declares Python `>=3.10`, while the
+  recorded native Moonraker environment is Python 3.9.25. An isolated uv
+  compatibility dry-run confirms Python 3.9.25 is rejected. This is a source
+  metadata finding, not target-device execution evidence.
+- Upstream v0.11.0 `KlippyAPI.start_print` defaults `wait_klippy_started` to
+  false. The native implementation waits for Klippy readiness before sending
+  `SDCARD_PRINT_FILE`. The offline candidate patch restores a true default while
+  retaining explicit false for internal lifecycle callers; two synthetic tests
+  verify the call order and opt-out. This does not establish native integration
+  or target acceptance.
+- Moonraker v0.11.0 uses SQLite schema 2; the compared native/v0.8 database is
+  LMDB schema 1. Candidate state must be independent; native database reuse or
+  migration is prohibited.
+- Upstream v0.11.0 registers host reboot, shutdown, service-mutation, and
+  sudo-password endpoints even when its machine provider is `none`; its base
+  reboot/shutdown implementation invokes host commands. The offline candidate
+  patch gates those registrations and remote methods behind a default-false
+  option. The candidate profile also disables writes to its config root. Static
+  AST/profile tests verify these settings; no Moonraker server was started.
+
 ## Offline project findings
 
 - The current Stock First bootstrap already contains tested read-only firmware

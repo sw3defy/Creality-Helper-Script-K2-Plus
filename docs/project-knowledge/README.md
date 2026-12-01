@@ -14,6 +14,7 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [Architecture decisions](architecture-decisions.md) | Accepted design boundaries and their evidence |
 | [Known failures](known-failures.md) | Defects, incidents, superseded failures, recovery outcomes and cautions |
 | [Unresolved questions](unresolved-questions.md) | Gaps requiring evidence, design, or separate controlled acceptance |
+| [Moonraker candidate](../moonraker-candidate.md) | Pinned upstream candidate, compatibility register, operations, tests, and blockers |
 | [This index](README.md) | Scope and evidence-handling rules |
 
 ## Evidence classes

@@ -1,0 +1,85 @@
+From: Sw3Defy Stock First project
+Subject: [PATCH 2/2] Gate host-changing machine controls by default
+
+Keep reboot, shutdown, host service mutation, sudo-password setup and their
+remote methods absent unless an explicit candidate-only option enables them.
+The offline candidate profile leaves this option false/unset.
+
+--- a/moonraker/components/machine.py
++++ b/moonraker/components/machine.py
+@@ -124,29 +124,39 @@
+         self.validator = InstallValidator(config)
+         self.sudo_requests: List[Tuple[SudoCallback, str]] = []
+
+-        self.server.register_endpoint(
+-            "/machine/reboot", RequestType.POST, self._handle_machine_request
+-        )
+-        self.server.register_endpoint(
+-            "/machine/shutdown", RequestType.POST, self._handle_machine_request
+-        )
+-        self.server.register_endpoint(
+-            "/machine/services/restart", RequestType.POST, self._handle_service_request
+-        )
+-        self.server.register_endpoint(
+-            "/machine/services/stop", RequestType.POST, self._handle_service_request
+-        )
+-        self.server.register_endpoint(
+-            "/machine/services/start", RequestType.POST, self._handle_service_request
+-        )
++        # Stock First keeps host-changing controls unavailable by default.
++        if config.getboolean("enable_unsafe_controls", False):
++            self.server.register_endpoint(
++                "/machine/reboot", RequestType.POST, self._handle_machine_request
++            )
++            self.server.register_endpoint(
++                "/machine/shutdown", RequestType.POST, self._handle_machine_request
++            )
++            self.server.register_endpoint(
++                "/machine/services/restart",
++                RequestType.POST,
++                self._handle_service_request,
++            )
++            self.server.register_endpoint(
++                "/machine/services/stop",
++                RequestType.POST,
++                self._handle_service_request,
++            )
++            self.server.register_endpoint(
++                "/machine/services/start",
++                RequestType.POST,
++                self._handle_service_request,
++            )
++            self.server.register_endpoint(
++                "/machine/sudo/password",
++                RequestType.POST,
++                self._set_sudo_password,
++            )
+         self.server.register_endpoint(
+             "/machine/system_info", RequestType.GET, self._handle_sysinfo_request
+         )
+         self.server.register_endpoint(
+             "/machine/sudo/info", RequestType.GET, self._handle_sudo_info
+-        )
+-        self.server.register_endpoint(
+-            "/machine/sudo/password", RequestType.POST, self._set_sudo_password
+         )
+         self.server.register_endpoint(
+             "/machine/peripherals/serial", RequestType.GET, self._handle_serial_request
+@@ -164,11 +174,12 @@
+         self.server.register_notification("machine:service_state_changed")
+         self.server.register_notification("machine:sudo_alert")
+
+-        # Register remote methods
+-        self.server.register_remote_method(
+-            "shutdown_machine", self.sys_provider.shutdown)
+-        self.server.register_remote_method(
+-            "reboot_machine", self.sys_provider.reboot)
++        # Host-changing remote methods are disabled unless separately enabled.
++        if config.getboolean("enable_unsafe_controls", False):
++            self.server.register_remote_method(
++                "shutdown_machine", self.sys_provider.shutdown)
++            self.server.register_remote_method(
++                "reboot_machine", self.sys_provider.reboot)
+
+         # IP network shell commands
+         shell_cmd: SCMDComp = self.server.load_component(

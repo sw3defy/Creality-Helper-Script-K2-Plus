@@ -1,0 +1,19 @@
+From: Sw3Defy Stock First project
+Subject: [PATCH 1/2] Restore native Klippy readiness gate for print start
+
+Native Creality Moonraker waits for Klippy readiness before sending
+SDCARD_PRINT_FILE. Upstream v0.11.0 makes this optional and defaults it off.
+Keep the explicit opt-out for internal callers, while preserving the native
+default for ordinary print-start callers.
+
+--- a/moonraker/components/klippy_apis.py
++++ b/moonraker/components/klippy_apis.py
+@@ -127,7 +127,7 @@
+     async def start_print(
+         self,
+         filename: str,
+-        wait_klippy_started: bool = False,
++        wait_klippy_started: bool = True,
+         user: Optional[UserInfo] = None
+     ) -> str:
+         # WARNING: Do not call this method from within the following

@@ -28,6 +28,12 @@ test register is updated.
 - Does ARMv7 emulation remain operational after Docker Desktop restart in the
   current environment? Prior failures reported exec-format errors; no successful
   current execution is established by this cleanup pass.
+- Can a supported Python 3.9-compatible upstream base or carefully maintained
+  backport be produced without losing v0.11 security and API correctness? The
+  selected v0.11.0 source explicitly requires Python 3.10 or later.
+- What exact official Fluidd and Mainsail production builds and API paths should
+  be used for a synthetic end-to-end candidate harness? The existing source
+  inventory is not a full-build runtime result.
 
 ## Evidence gaps
 
