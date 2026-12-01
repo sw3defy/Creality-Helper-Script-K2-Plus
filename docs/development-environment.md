@@ -1,6 +1,6 @@
 # Development environment verification
 
-- **Assignment:** DEV-ENV-02 and DEV-ENV-03
+- **Assignments:** DEV-ENV-02, DEV-ENV-03B and TEST 01.01C
 - **Updated:** 2026-12-01
 **Scope:** Offline development tooling and source-level Moonraker compatibility analysis. No printer connection or physical validation was performed.
 
@@ -9,7 +9,7 @@
 - **PASS:** ARMv7 Docker execution before and after a second Docker Desktop restart, cross-compiled ARMv7 executable execution, firmware-version regression, Python 3.15.2 and 3.9.25 complete regression suites, and BusyBox behavior checks.
 - **PASS WITH WARNING:** ShellCheck reported only the intentional SC1007 `CDPATH=` idiom described below; equivalent behavior was verified.
 - **FAIL:** None in the completed DEV-ENV-03B checks.
-- **BLOCKED:** Direct review of MR55.08D.4/.5 is blocked because the records were unavailable in the repository, connected Drive, and exact public searches.
+- **LIMITATION:** The supervisor supplied MR55.08D.4/.5 findings after the earlier review. They are incorporated as historical evidence in the Moonraker comparison; the original test artifacts were not independently reproduced.
 
 ## Environment status
 
@@ -36,7 +36,7 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
 - Windows Python 3.15.2 compiled the project scripts and tests. Ubuntu Python 3.15.2 and 3.9.25 also compiled them successfully.
 - The targeted test `test_native_firmware_version_rejects_bad_or_ambiguous_environment_output` was run first. After the correction below, it passed; then the complete synthetic unittest suite passed **168/168 tests** on both Python 3.15.2 and 3.9.25 from a Linux-local clone with root-owned fixtures.
 - The original failure was an implementation defect, not an obsolete expectation. `ad6afd348cfde93d1d1443fbb68454e0d3fcdecd` introduced the test case `version=1.2.3.4-pending` as invalid, but its broad version regex accepted arbitrary `-` and `+` suffixes. A shared version validator now rejects `pending` qualifier tokens for both `fw_printenv version` and JSON `sys_version`; valid primary values still display when the firmware is untested or `sys_version` disagrees. The existing native-versus-secondary conflict test passes. The original expected `UNKNOWN` assertion was retained, and one test was added to verify that secondary `sys_version` also rejects a pending label.
-- The permanent requirements in [AGENTS.md](../AGENTS.md) and the existing [Stock First firmware detection decisions](stock-first-bootstrap.md) identify `fw_printenv version` as the authoritative primary source, `sys_version` as its secondary cross-check, and prohibit treating a pending OTA target as installed. The referenced MR55.08D.4 and MR55.08D.5 records were not present in the repository, returned by accessible Drive searches, or found in exact public searches, so their specific contents could not be independently reviewed.
+- The permanent requirements in [AGENTS.md](../AGENTS.md) and the existing [Stock First firmware detection decisions](stock-first-bootstrap.md) identify `fw_printenv version` as the authoritative primary source, `sys_version` as its secondary cross-check, and prohibit treating a pending OTA target as installed. The supervisor subsequently supplied MR55.08D.4/.5 summaries confirming native `box` exposure and independent firmware/CFS classification. Those summaries are recorded as supervisor-supplied historical findings in the [Moonraker comparison](moonraker-comparison.md); the original records were not independently reproduced.
 - BusyBox `ash -n` accepted all five shell entry points checked: `development-install.sh`, `helper.sh`, `scripts/stock-first-start.sh`, `scripts/stock-first-menu.sh`, and `scripts/diagnostics/native-firmware-version.sh`.
 - GCC built and ran a small native C program through CMake and Ninja. ShellCheck found one SC1007 warning in `development-install.sh` for `CDPATH= cd`. This is an intentional portable idiom: the empty assignment prevents `CDPATH` search/output from changing the script-directory `cd`. BusyBox `ash` confirmed equivalent behavior for `CDPATH=` and `CDPATH=""`; no shell behavior was changed. The five shell files produced no other ShellCheck findings when SC1007 was excluded. jq and ripgrep synthetic/read-only smoke checks passed.
 - ARM cross-compilation succeeded in an ephemeral amd64 Debian container using `gcc-arm-linux-gnueabihf`. The result was a 32-bit ARM EABI5 hard-float ELF executable.
@@ -64,14 +64,16 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
 ## Remaining limitations
 
 - ARMv7 emulation and cross-compiled executable checks are verified across two Docker Desktop restarts. These desktop results do not establish printer compatibility, target-device performance, native print quality, or physical safety. Cross-compilation and emulated execution are separate checks.
-- The specific MR55.08D.4/.5 source records remain unavailable for direct review.
-- **TEST 01.01B offline analysis:** The checked-in bootstrap implementation issues only a read-only `GET /printer/objects/query?box` request and reduces the response to a privacy-filtered status summary. The existing source comparison finds no Creality-specific CFS component in Moonraker; the `box` state and CFS macros belong to native Klipper/configuration, while Moonraker forwards generic printer-object queries. This matches the [official Moonraker printer API description](https://moonraker.readthedocs.io/en/latest/external_api/printer/), which says these requests are registered by Klipper and passed through Moonraker. Keep native Moonraker and all native service/configuration paths intact; any later UI integration should begin as an independent read-only adapter, with write controls locked. The source review does not prove complete Fluidd/Mainsail compatibility or validate behavior on the printer.
-- **Physical acceptance remains unverified:** No printer was contacted. The required CFS power-on initialization, slot-presence detection, spool recognition, touchscreen information, filament operations, motor protection/safety, communication after a full power cycle, and absence of side effects were not tested. TEST 01.01B is complete as an offline compatibility analysis only; these runtime acceptance checks require a separate authorized physical validation assignment.
+- The original MR55.08D.4/.5 records remain unavailable for direct audit; their supervisor-supplied summary is captured in the Moonraker comparison.
+- **TEST 01.01C source analysis:** The owner rejected TEST 01.01B as complete. This follow-up compares native Moonraker and current official Fluidd/Mainsail source, documents runtime-sensitive source differences, maps frontend APIs, and evaluates architectures in [the Moonraker comparison](moonraker-comparison.md) and [the semantic symbol review](moonraker-v080-symbol-delta.md). It recommends adapted frontends with narrow, independently owned extensions while preserving one native Moonraker process. This is not implementation or physical acceptance.
+- **Physical acceptance remains unverified:** No printer was contacted. The required CFS power-on initialization, slot-presence detection, spool recognition, touchscreen information, filament operations, motor protection/safety, communication after a full power cycle, and side-effect checks were not repeated. Historical pass results are labeled as supervisor-supplied or locally recorded in the comparison report.
 
 ## Modified files
 
 - `scripts/stock-first-bootstrap.py` — added pending-qualifier rejection to shared firmware-version validation.
 - `tests/test_stock_first_bootstrap.py` — added a secondary-source pending-label regression test; retained the existing primary-source expectation.
-- `docs/development-environment.md` — recorded final DEV-ENV-03 findings and remaining limitations.
+- `docs/development-environment.md` — records DEV-ENV-03B, TEST 01.01C scope, provenance and remaining limitations.
+- `docs/moonraker-comparison.md` — records source-level runtime differences, historical result provenance, frontend API matrix and architecture assessment.
+- `docs/moonraker-v080-symbol-delta.md` — adds the Python AST semantic review and behavioral findings.
 
-No Moonraker comparison document, stock Creality file, private firmware backup, public installer, or live Wiki was modified.
+No stock Creality file, private firmware backup, public installer, or live Wiki was modified.
