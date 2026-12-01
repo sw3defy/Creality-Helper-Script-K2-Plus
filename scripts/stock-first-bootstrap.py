@@ -44,6 +44,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-dependencies.py": "scripts/stock-first-dependencies.py",
     "scripts/stock-first-recovery.py": "scripts/stock-first-recovery.py",
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
+    "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
 }
@@ -627,6 +628,63 @@ def _live_firmware_identity(source_root, system_root):
     identity["rom_template"] = generator.template_matches(system_root, protected)
     return {"identity": identity,
             "build_fingerprint": generator.digest_object(identity)}
+
+
+def _ensure_device_reference(source_root, udisk_root, system_root, preflight_result,
+                             reference_confirmation, ui):
+    """Require a verified ROM/work snapshot before first Helper Script install."""
+    module = _import_module(os.path.join(source_root, "scripts",
+                                         "stock-first-reference.py"),
+                            "stock_first_reference")
+    detected = _live_firmware_identity(source_root, system_root)
+    facts = preflight_result if isinstance(preflight_result, dict) else {}
+    identity = {
+        "build_fingerprint": detected["build_fingerprint"],
+        "firmware": facts.get("firmware", "UNKNOWN"),
+        "model": facts.get("model", "UNKNOWN"),
+        "platform": facts.get("platform", "UNKNOWN"),
+        "rom_identity": detected["identity"],
+    }
+    key = module.identity_key(identity)
+    library = os.path.join(udisk_root, module.LIBRARY_NAME)
+    target = os.path.join(library, key)
+    if os.path.lexists(target):
+        module.validate_reference(target)
+        return {"created": False, "firmware_identity_sha256": key}
+
+    description = (
+        "This will create a private device-specific Stock Reference Library entry.\n"
+        "It records the read-only original ROM tree and a scoped active native snapshot.\n"
+        "The reference is kept outside the Helper Script installation and is never overwritten."
+    )
+    approved = (reference_confirmation(description)
+                if reference_confirmation is not None else ui.confirm(description))
+    if not approved:
+        raise RuntimeError("The required Stock Reference Library capture was declined.")
+
+    rom_root = os.path.join(system_root, "rom")
+    if os.path.islink(rom_root) or not os.path.isdir(rom_root):
+        raise RuntimeError("A verified read-only ROM tree is required for the Stock Reference Library.")
+    if (os.path.abspath(system_root) == os.path.abspath(os.sep) and
+            not os.statvfs(rom_root).f_flag & getattr(os, "ST_RDONLY", 1)):
+        raise RuntimeError("The native ROM mount is not verified read-only; reference capture is blocked.")
+    rom_paths = sorted(name for name in os.listdir(rom_root)
+                       if name not in ("dev", "proc", "sys", "run", "tmp"))
+    working_paths = [
+        "bin", "sbin", "lib", "usr/bin", "usr/sbin", "usr/lib", "opt",
+        "usr/local/bin", "usr/local/lib", "etc", "usr/share",
+        "etc/init.d", "etc/rc.d", "etc/rc.local",
+        "mnt/UDISK/printer_data/config",
+        "mnt/UDISK/printer_data/database",
+    ]
+    working_paths = tuple(sorted(set(working_paths)))
+    database_root = os.path.join(system_root, "mnt", "UDISK", "printer_data", "database")
+    if os.path.abspath(system_root) == os.path.abspath(os.sep) and not os.path.isdir(database_root):
+        raise RuntimeError("The native Moonraker database is unavailable; a complete working reference cannot be captured.")
+    result = module.capture_reference(
+        library, rom_root, system_root, rom_paths, working_paths, identity,
+        database_paths=("mnt/UDISK/printer_data/database",))
+    return {"created": result["created"], "firmware_identity_sha256": key}
 
 
 def load_approved_identity(app_root):
@@ -1416,7 +1474,8 @@ def _check_candidate_files(generator, candidate_path, baseline, inventory,
 def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
               staged_checker=None, startup_checker=None, preflight=None,
               ui=None, update=False, update_confirmation=None,
-              post_install_checker=None, incoming_checker=None):
+              post_install_checker=None, incoming_checker=None,
+              reference_confirmation=None):
     """Install once; subsequent calls verify the registry and baseline only.
 
     consent_provider is a boolean-only test seam. No digest/token interface is
@@ -1436,7 +1495,7 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
                                      system_root, staged_checker, startup_checker,
                                      preflight, ui, logger, update,
                                      update_confirmation, post_install_checker,
-                                     incoming_checker)
+                                     incoming_checker, reference_confirmation)
     finally:
         logger.close()
 
@@ -1444,7 +1503,7 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
 def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                       staged_checker, startup_checker, preflight, ui, logger,
                       update, update_confirmation, post_install_checker,
-                      incoming_checker):
+                      incoming_checker, reference_confirmation):
     install = os.path.join(udisk_root, APP_NAME)
     started = time.perf_counter()
     ui.line("Starting Creality K2 Plus Helper Script...", "\033[96m")
@@ -1522,6 +1581,12 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         ui.error(str(error))
         raise
     ui.status("OK", "Printer compatibility and storage verified.")
+    reference_result = _ensure_device_reference(
+        source_root, udisk_root, system_root, preflight_result,
+        reference_confirmation, ui)
+    if logger:
+        logger.record("device_reference_ready", reference_result)
+    ui.status("OK", "Device-specific ROM and scoped active snapshot reference verified.")
     firmware_warning = (preflight_result.get("firmware_warning")
                         if isinstance(preflight_result, dict) else None)
     if firmware_warning:

@@ -46,20 +46,27 @@ def run(app_root, already_verified=False):
         "VERIFIED" if startup_error is None else "UNKNOWN", verified_identity)
     statuses = ui_module.safe_status_from_registry(registry)
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
-    statuses[30] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
+    statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
+    statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     if startup_error is not None:
         statuses = {number: "LOCKED" for number in ui_module.FEATURES}
-        statuses[30] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
+        statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
+        statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     logs = "/mnt/UDISK/printer_data/logs"
     while True:
         choice = ui.menu(info, statuses)
         if choice == 0:
             ui.line("Goodbye.", ui_module.CYAN)
             return 0
-        if choice == 30:
+        if choice in (31, 32):
             try:
                 recovery = load(recovery_path, "stock_first_recovery")
-                recovery.run(app_root, ui, bootstrap_module=bootstrap)
+                manager = recovery.RecoveryManager(
+                    app_root, ui, bootstrap_module=bootstrap)
+                if choice == 31:
+                    manager.revert_to_stock()
+                else:
+                    manager.complete_uninstall()
                 if not os.path.isdir(app_root):
                     return 0
                 continue
@@ -70,17 +77,19 @@ def run(app_root, already_verified=False):
         if startup_error is not None:
             ui.status("FAIL", "Verify stock integrity before using other menu actions.")
             continue
-        if choice == 23:
-            _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
+        if choice == 1:
+            _reference_library(ui, app_root)
         elif choice == 24:
-            _tail(ui, os.path.join(logs, "moonraker.log"), "Moonraker log")
+            _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 25:
-            _show_features(ui, registry)
+            _tail(ui, os.path.join(logs, "moonraker.log"), "Moonraker log")
         elif choice == 26:
-            ui.status("INFO", "Update information is unavailable; no network check was made.")
+            _show_features(ui, registry)
         elif choice == 27:
-            ui.status("INFO", "Moonraker configuration audit is not yet validated.")
+            ui.status("INFO", "Update information is unavailable; no network check was made.")
         elif choice == 28:
+            ui.status("INFO", "Moonraker configuration audit is not yet validated.")
+        elif choice == 29:
             _firmware_summary(ui, app_root)
         else:
             name = ui_module.FEATURES[choice]
@@ -118,6 +127,29 @@ def _firmware_summary(ui, app_root):
         ui.line("ROM template: {}".format(identity.get("rom_template", "UNKNOWN")))
     except (OSError, ValueError, KeyError, TypeError):
         ui.status("FAIL", "The approved firmware summary could not be read.")
+
+
+def _reference_library(ui, app_root):
+    """Show references without exposing device identities or private manifests."""
+    library = os.path.join(os.path.dirname(app_root), "stock-reference")
+    if not os.path.isdir(library) or os.path.islink(library):
+        ui.status("WARN", "No external Stock Reference Library is available.")
+        return
+    module_path = os.path.join(app_root, "scripts", "stock-first-reference.py")
+    try:
+        module = load(module_path, "stock_first_reference")
+        history = module.validate_history(library)
+        references = [name for name in os.listdir(library)
+                      if len(name) == 64 and all(ch in "0123456789abcdef" for ch in name)]
+        if not references:
+            ui.status("WARN", "No device-specific reference is recorded.")
+            return
+        for name in sorted(references):
+            module.validate_reference(os.path.join(library, name))
+        ui.status("OK", "{} device-specific reference(s) and {} history event(s) passed integrity verification.".format(
+            len(references), len(history)))
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("FAIL", "A reference failed verification: {}".format(error))
 
 
 if __name__ == "__main__":

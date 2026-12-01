@@ -14,6 +14,7 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [Architecture decisions](architecture-decisions.md) | Accepted design boundaries and their evidence |
 | [Known failures](known-failures.md) | Defects, incidents, superseded failures, recovery outcomes and cautions |
 | [Unresolved questions](unresolved-questions.md) | Gaps requiring evidence, design, or separate controlled acceptance |
+| [Stock Reference & Recovery Library](../stock-reference-library.md) | Device-specific reference layout, operation manifest, and offline verification boundaries |
 | [Moonraker candidate](../moonraker-candidate.md) | Pinned upstream candidate, compatibility register, operations, tests, and blockers |
 | [This index](README.md) | Scope and evidence-handling rules |
 
@@ -48,3 +49,9 @@ commit reviewed are recorded in the corresponding report where available.
 Details remain in their original records; these six documents consolidate
 decisions and evidence rather than replacing original logs or claiming that
 unavailable raw logs were recovered.
+
+TEST SR.01 adds an offline device-specific Stock Reference Library design and
+regression evidence. Current 191/191 Python 3.14.4 results, source grammar
+checks, the failed ARMv7 container attempt, and remaining target-runtime and
+physical-capture limits are in the test register. No printer snapshot or
+database copy has been taken.

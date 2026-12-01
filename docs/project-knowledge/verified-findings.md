@@ -1,6 +1,6 @@
 # Verified findings
 
-Updated 2026-12-01. This document distinguishes historical physical reports,
+Updated 2026-12-02. This document distinguishes historical physical reports,
 source review, offline evidence, and direct read-only inspection. Printer access
 remains limited to the project owner's current explicit assignment.
 
@@ -224,15 +224,37 @@ remains limited to the project owner's current explicit assignment.
   its schema-1 registry and uses transaction staging, integrity preflight and
   post-publication verification. Optional features remain locked pending
   individual validation.
-- The development UI includes option 30, **Revert to Stock Creality**, routes
-  to a standalone recovery module, and accepts numbers 0–30. The module checks
+- The development UI now reserves option 01 for the external Stock Reference
+  Library, shifts historical options 01–29 to 02–30, and routes options 31/32
+  to Revert/Complete Uninstall. The module checks
   native status through Klipper's local read-only socket and has exact-owned-path
   journaled removal logic. It is an offline implementation only. Live TEST 01.03
   and compiled-wrapper review did not establish CFS mechanical idle, so the
   fail-closed gate blocks recovery on the inspected printer. Current synthetic
-  coverage is 8/8 and the full suite is 176/176 on Python 3.15.2 and 3.9.25.
-  These results do not prove physical recovery, target Python compatibility, or
-  power-loss durability.
+  historical recovery-focused coverage was 8/8 and the full suite was 176/176
+  on Python 3.15.2 and 3.9.25 at that earlier commit. These results do not
+  prove physical recovery, target Python compatibility, or power-loss durability.
+- The Stock Reference Library code stores ROM and active files separately under
+  an identity-keyed external root, records metadata/hashes, refuses reference
+  overwrite, uses a journaled stage and records chained history. It preserves
+  exact owned-path uninstall scope. This is source/offline evidence, not proof
+  that any printer reference has been captured.
+- A direct read-only follow-up on 2026-12-02 found native `box.py` only imports
+  the compiled wrapper. The `device_manager` procd service starts the binary;
+  `refresh_device_status` depends on that service and refreshes unrelated device
+  status. Neither service script exposes a CFS busy/idle interlock. Klipper's
+  `box` state still lacks a verified mechanical-operation state; recovery stays
+  blocked while CFS activity is UNKNOWN.
+- A read-only native Python check reported py-lmdb 0.97 with
+  `Environment.copy()` available. Official py-lmdb documentation describes the
+  method as a consistent environment copy. This supports the implemented
+  offline capture method; no target database copy was run.
+- The existing private macro inventory has 94 definitions, five with leading
+  underscores. Fluidd's official macro documentation says underscore-prefixed
+  macros are hidden automatically; 94 minus five equals the historical 89
+  uncategorized native Fluidd macros. This explains the prior count without
+  indicating missing macros. The exact upstream Fluidd asset comparison is
+  already accepted and was not repeated.
 - Historical option-1 lifecycle code in the original Helper Script development
   branch has substantial offline transaction/recovery coverage. It does not
   become Stock First-compatible automatically: earlier behavior modified
@@ -241,6 +263,18 @@ remains limited to the project owner's current explicit assignment.
 - The current compatibility recommendation is to preserve one native
   Moonraker, adapt Fluidd/Mainsail separately, and expose narrowly scoped
   optional read-only data only where a supported interface exists.
+- TEST SR.01's offline implementation now captures original ROM and selected
+  active runtime trees separately, verifies stored file bytes, path inventory
+  and permission modes, and records scoped ROM/active differences without
+  assigning their cause. Production bootstrap requires the target LMDB path;
+  its snapshot uses the existing py-lmdb `Environment.copy()` API. No device
+  reference or database snapshot has been produced.
+- The library's history currently records capture, detected ROM/active
+  differences, reuse and interrupted-capture recovery. The event API includes
+  other lifecycle names, but firmware-change, routine-integrity, feature and
+  recovery call sites remain unwired. Python 3.14.4 full-suite results and
+  Python 3.9 grammar parsing are recorded in the test register; neither proves
+  execution on the native Python 3.9 runtime.
 
 ## Evidence references
 

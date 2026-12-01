@@ -1,6 +1,6 @@
 # Known failures and recovery findings
 
-Updated 2026-12-01. “Known” includes resolved historical defects so they are not
+Updated 2026-12-02. “Known” includes resolved historical defects so they are not
 reintroduced. A resolved defect is not evidence that the broader feature is
 accepted.
 
@@ -21,5 +21,6 @@ accepted.
 | TEST 01.03 initial root SSH key authentication failed when only `/root/.ssh/authorized_keys` was populated. | Resolved during the authorized setup: this Creality Dropbear build reads `/etc/dropbear/authorized_keys`. The dedicated Ed25519 public key was enrolled there and key-only root SSH succeeded. | Keep the private key local. The existing host-key pin was not verified out of band. Do not edit the printer's SSH configuration or key files outside a separately authorized credential operation. |
 | Stock First recovery cannot prove CFS mechanical idle on the inspected printer. | Live read-only `box` state exposes connectivity and slot metadata; static review of the compiled CFS wrapper did not identify a verified busy/idle field. Offline recovery tests correctly block when CFS activity is UNKNOWN. | Never treat connected, standby, or print-idle status as proof that CFS motors are idle. Both recovery levels remain blocked on hardware until a safe native idle source or interlock is verified. |
 | Recovery crash simulation does not establish real target power-loss recovery. | The Linux ext4 synthetic test injects an exception after an owned-file removal and verifies journal cursor resumption. It does not cut power or test the target overlay/UDISK filesystem. | Preserve as an explicit limitation; separately test install/update failure and the final cleanup boundary before physical deployment. |
+| Current Docker session cannot execute the cached ARMv7 Python image. | During TEST SR.01, `docker run --rm --platform linux/arm/v7 python:3.9.25-alpine3.22 python --version` returned `exec /usr/local/bin/python: exec format error`, despite historical DEV-ENV-03B reports of successful ARM execution. | Treat current ARM execution as unverified/blocked. Do not infer the specific emulator cause or change Docker configuration without a separately authorized environment task. |
 
 No failure in this table is being re-run as part of knowledge consolidation.

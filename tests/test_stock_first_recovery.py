@@ -38,7 +38,7 @@ class FakeUI:
 class MenuUI(FakeUI):
     def __init__(self):
         super().__init__()
-        self.choices = iter((30, 0))
+        self.choices = iter((31, 0))
 
     def progress(self, _message):
         return None
@@ -87,7 +87,7 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
-    def test_menu_option_30_invokes_standalone_recovery_and_returns_to_menu(self):
+    def test_menu_option_31_invokes_revert_and_returns_to_menu(self):
         with tempfile.TemporaryDirectory() as directory:
             app_root = pathlib.Path(directory) / recovery.APP_NAME
             recovery_path = app_root / "scripts" / "stock-first-recovery.py"
@@ -133,11 +133,20 @@ class StockFirstRecoveryTests(unittest.TestCase):
 
             recovery_calls = []
 
-            class RecoveryExport:
-                @staticmethod
-                def run(root, received_ui, **kwargs):
+            class RecoveryManagerExport:
+                def __init__(self, root, received_ui, **kwargs):
                     recovery_calls.append((root, received_ui, kwargs))
+
+                @staticmethod
+                def revert_to_stock():
                     return True
+
+                @staticmethod
+                def complete_uninstall():
+                    return True
+
+            class RecoveryExport:
+                RecoveryManager = RecoveryManagerExport
 
             def fake_load(path, _name):
                 if path.endswith("stock-first-ui.py"):
@@ -276,6 +285,9 @@ class StockFirstRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             udisk = pathlib.Path(directory)
             app_root = udisk / recovery.APP_NAME
+            reference = udisk / "stock-reference" / ("a" * 64)
+            reference.mkdir(parents=True, mode=0o700)
+            (reference / "manifest.json").write_text("immutable device reference")
             for relative in ("bin", "scripts/integrity", "references/approved-v3",
                              "review-candidate"):
                 (app_root / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -329,6 +341,8 @@ class StockFirstRecoveryTests(unittest.TestCase):
 
             self.assertTrue(manager._resume_uninstall(journal))
             self.assertFalse(app_root.exists())
+            self.assertEqual("immutable device reference",
+                             (reference / "manifest.json").read_text())
             self.assertFalse(journal_path.exists())
             self.assertFalse(bundle.exists())
             self.assertTrue(manager.ui.results[-1][1]["success"])

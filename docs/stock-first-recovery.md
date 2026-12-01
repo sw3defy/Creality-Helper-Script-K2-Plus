@@ -1,11 +1,13 @@
 # Stock First recovery design and offline verification
 
-Updated 2026-12-01. This document describes the independently owned recovery
+Updated 2026-12-02. This document describes the independently owned recovery
 code and its limits. It does not authorize or record a printer-side mutation.
 
 ## Required behavior
 
-Menu option 30 is **Revert to Stock Creality**. The first confirmation is:
+Menu option 31 is **Revert to Stock Creality**. Menu option 32 is **Complete
+Uninstall**, offered only after Stock recovery is verified. Menu option 01 opens
+the Stock Reference & Recovery Library. The Revert confirmation is:
 
 ```text
 This will revert your printer to Stock Creality operation.
@@ -13,7 +15,7 @@ Your printer settings, calibration and personal files will be preserved.
 Do you want to proceed: yes (y) / no (n)?
 ```
 
-The second, separate confirmation offers **Complete Uninstall**. Revert leaves
+Complete Uninstall requires its own separate confirmation. Revert leaves
 the core recovery path installed and requires every registered optional feature
 to have a verified disable handler. Complete Uninstall is permitted only after
 all optional features are disabled. The current registry supports only the core;
@@ -28,8 +30,9 @@ Development source components copied to the exact owned core paths:
 |---|---|---|
 | `scripts/stock-first-recovery.py` | `scripts/stock-first-recovery.py` | Standalone recovery engine; no Moonraker or frontend import. |
 | `scripts/stock-first-recovery.sh` | `bin/stock-first-recovery.sh` | Direct recovery launcher, separate from the development menu. |
-| `scripts/stock-first-menu.py` | `scripts/stock-first-menu.py` | Routes option 30 and blocks ordinary actions when startup integrity fails. |
-| `scripts/stock-first-ui.py` | `scripts/stock-first-ui.py` | Adds the recovery section and preserves options 0–29. |
+| `scripts/stock-first-menu.py` | `scripts/stock-first-menu.py` | Routes options 31/32 and blocks ordinary actions when startup integrity fails. |
+| `scripts/stock-first-ui.py` | `scripts/stock-first-ui.py` | Reserves option 01 for the library, shifts the historical options 01–29 to 02–30, and reserves 31/32 for recovery. Historical test IDs are unchanged. |
+| `scripts/stock-first-reference.py` | `scripts/stock-first-reference.py` | External library manifests, transactional capture, consistent LMDB snapshot, history, and export primitives. |
 | `scripts/stock-first-bootstrap.py` | `bin/stock-first-bootstrap.py` | Registers the two recovery components in the core ownership manifest. |
 
 The ownership registry and exact file hashes are created and checked by the
@@ -38,6 +41,44 @@ reference and registry; it does not restore stock, calibration, CFS, networking,
 print history, or G-code. Unknown files, symlinks, altered owned files, an
 unrecognized active feature, and tolerated but unowned legacy bytecode block
 Complete Uninstall. Only positively registered files can be removed.
+
+## Stock Reference & Recovery Library
+
+The external library lives at `/mnt/UDISK/stock-reference/`, outside the Helper
+Script installation, and survives Complete Uninstall. First bootstrap asks
+separate consent, verifies the mounted ROM tree and creates one immutable
+identity-keyed reference before publishing Helper Script files. It stores ROM
+and active snapshots separately, recording file metadata, symlink targets,
+SHA-256 hashes, scope paths and a private chained history. It checks free space,
+copies to a private staging tree, verifies source-to-copy content, journals
+the stage path, and publishes only after validation. A retry removes only an
+interrupted stage named in the validated capture journal. Existing references
+are verified and reused; they are never overwritten.
+
+The active snapshot covers `/etc`, executable/library trees, Klipper, Moonraker,
+Fluidd and nginx assets, native application assets under `/usr/share`, Python
+runtime paths, opkg package inventory under `/usr/lib`, printer configuration,
+and the LMDB database under `printer_data`. It excludes virtual and runtime
+trees, G-code and logs, and does not recurse through UDISK. The separate
+library document records the exact selected roots and coverage limits. Database
+copy uses the installed py-lmdb `Environment.copy()` method, which its official
+documentation describes as a consistent environment copy. The native printer
+reported py-lmdb 0.97 and an available `Environment.copy` method. No database
+copy was executed on the printer. The method opens a read-only LMDB handle; LMDB
+may write transient reader-lock metadata, so physical capture still requires a
+controlled acceptance run. External export copies to a private, identity-named
+directory and verifies before publication; removable-media export has not been
+tested.
+
+The private ROM macro inventory contains 94 definitions; five names begin with
+`_`. Official Fluidd documentation says underscore-prefixed macros are hidden
+automatically, leaving 89 visible macros. This accounts exactly for the
+historical native Fluidd report of 89 uncategorized macros, so the five-count
+difference is expected hidden internal macros, not missing native definitions.
+The exact native Fluidd assets were previously verified identical to the
+official v1.30.0 release; that comparison was not repeated here. Preserve native
+descriptions, groups, and parameters; add no generic macro conflicts. Mainsail
+macro organization still needs its own pinned-build source verification.
 
 The Complete Uninstall transaction stages a private copy of the stock checker
 and approved reference files, writes a root-owned journal with the registry
@@ -87,6 +128,15 @@ Results on a Linux ext4 working copy with root-owned fixtures:
 | Recovery-focused tests, Python 3.9.25 | PASS 8/8 | Same fixture scope. |
 | Complete unittest suite, Python 3.9.25 | PASS 176/176 | Offline synthetic project tests; not target runtime or physical acceptance. |
 | Printer recovery / physical idle gate | BLOCKED | No verified native CFS mechanical-idle source; no recovery action was run. |
+
+TEST SR.01 then added reference capture, integrity, difference detection,
+history, menu and uninstall-preservation cases. The full current suite passed
+191/191 under Ubuntu WSL Python 3.14.4 on Linux ext4. The new implementation
+sources parsed under Python 3.9 grammar and Python 3.15.2; the BusyBox recovery
+launcher passed `ash -n`. These results do not replace the earlier historical
+Python 3.9.25/3.15.2 run, establish this change's Python 3.9 runtime behavior,
+or establish target ARMv7 execution. The cached ARMv7 Python image currently
+fails with `exec format error` in Docker.
 
 These tests verify code paths and simulated interruption behavior only. They do
 not establish target-specific Dropbear/Python compatibility, power-loss

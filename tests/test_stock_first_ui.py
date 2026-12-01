@@ -90,25 +90,28 @@ class StockFirstUITests(unittest.TestCase):
         choice = ui.menu({"version": "test", "model": "UNKNOWN",
                           "firmware": "UNKNOWN", "architecture": "UNKNOWN",
                           "ip": "UNKNOWN", "state": "UNKNOWN",
-                          "stock_integrity": "UNKNOWN"})
+                          "stock_integrity": "UNKNOWN"},
+                         {31: "AVAILABLE", 32: "AVAILABLE"})
         self.assertEqual(choice, 2)
         text = output.getvalue()
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 31)))
-        for title in ("01 / WEB INTERFACES & CONNECTIVITY",
-                      "02 / PRINTING & CALIBRATION",
-                      "03 / APPLICATIONS & INTEGRATIONS",
-                      "04 / SYSTEM MAINTENANCE",
-                      "05 / DIAGNOSTICS & UPDATES",
-                      "06 / RECOVERY"):
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)))
+        for title in ("01 / STOCK REFERENCE & RECOVERY LIBRARY",
+                      "02 / WEB INTERFACES & CONNECTIVITY",
+                      "03 / PRINTING & CALIBRATION",
+                      "04 / APPLICATIONS & INTEGRATIONS",
+                      "05 / SYSTEM MAINTENANCE",
+                      "06 / DIAGNOSTICS & UPDATES",
+                      "07 / RECOVERY"):
             self.assertIn(title, text)
-        self.assertIn("02) Fluidd", text)
+        self.assertIn("03) Fluidd", text)
         self.assertIn("[LOCKED]", text)
-        self.assertIn("30) Revert to Stock Creality", text)
-        self.assertRegex(text, r"30\)\s+Revert to Stock Creality\s+\[LOCKED\]")
+        self.assertIn("31) Revert to Stock Creality", text)
+        self.assertRegex(text, r"31\)\s+Revert to Stock Creality\s+\[AVAILABLE\]")
+        self.assertIn("32) Complete Uninstall", text)
         self.assertIn(" 0) Exit", text)
 
     def test_narrow_terminal_and_invalid_selection(self):
-        ui, output = self.make_ui(("31", "000"), width=28)
+        ui, output = self.make_ui(("33", "000"), width=28)
         self.assertEqual(ui.menu({"version": "test", "model": "UNKNOWN",
                                   "firmware": "UNKNOWN", "architecture": "UNKNOWN",
                                   "ip": "UNKNOWN", "state": "UNKNOWN",

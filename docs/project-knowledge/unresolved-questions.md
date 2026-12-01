@@ -1,7 +1,34 @@
 # Unresolved questions
 
-Updated 2026-12-01. These items remain open unless evidence is linked and the
+Updated 2026-12-02. These items remain open unless evidence is linked and the
 test register is updated.
+
+## TEST SR.01 Stock Reference & Recovery Library
+
+- Can the complete project regression suite run on the currently supported
+  Linux Python 3.9.25 and Linux Python 3.15.2 environments? TEST SR.01 passed
+  191/191 on Ubuntu Python 3.14.4 and parsed new sources under Python 3.9
+  grammar; neither result establishes 3.9 runtime behavior.
+- Why does the current Docker engine return `exec format error` for its cached
+  `linux/arm/v7` Python image despite historical DEV-ENV-03B success? Do not
+  claim ARM execution until a current real container and executable run pass.
+- What are the measured target storage and service effects of capturing the
+  full ROM, selected active `/usr/share` and Python/application trees, and
+  consistent LMDB snapshot? No physical capture was performed.
+- Can LMDB `Environment.copy()` run on the live target database without
+  disrupting Moonraker or changing meaningful database state? The public
+  Python API is documented and target py-lmdb 0.97 is present, but no capture
+  was executed; only a controlled acceptance can resolve runtime behavior.
+- How should the private history receive firmware-change, routine integrity,
+  recovery and future feature lifecycle events at their production call sites?
+  Capture, detected-difference, reuse and interrupted-capture events are wired;
+  the remaining event API entries are not yet integrated.
+- What verified mechanism can export a library to external media and preserve
+  ownership and integrity through actual removal/reconnection? Only a synthetic
+  private-directory export was tested.
+- The file-operation manifest for this implementation was finalized after
+  code work began. Future assignments must create and review the exact manifest
+  before implementation changes start.
 
 ## Creality-compatible Moonraker candidate
 
@@ -53,7 +80,7 @@ test register is updated.
 - Which read-only native CFS field or interlock can reliably prove that every
   CFS motor operation is idle before recovery? The current gate correctly returns
   UNKNOWN and blocks recovery; connection and print state are insufficient.
-- Can the option-30 recovery module be exercised through the complete failed
+- Can the option-31 recovery module be exercised through the complete failed
   install/update and final-cleanup interruption windows on the target filesystem
   while preserving an independent recovery path, without touching native stock?
   Synthetic ext4 exception injection is partial evidence only.

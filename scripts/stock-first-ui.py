@@ -20,46 +20,35 @@ DIM = "\033[90m"
 RESET = "\033[0m"
 
 SECTIONS = (
-    ("01 / WEB INTERFACES & CONNECTIVITY", (1, 2, 3, 4)),
-    ("02 / PRINTING & CALIBRATION", (5, 6, 7, 8, 9, 10, 11)),
-    ("03 / APPLICATIONS & INTEGRATIONS", (12, 13, 14, 15, 16)),
-    ("04 / SYSTEM MAINTENANCE", (17, 18, 19, 20, 21, 22)),
-    ("05 / DIAGNOSTICS & UPDATES", (23, 24, 25, 26, 27, 28, 29)),
-    ("06 / RECOVERY", (30,)),
+    ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
+    ("02 / WEB INTERFACES & CONNECTIVITY", (2, 3, 4, 5)),
+    ("03 / PRINTING & CALIBRATION", (6, 7, 8, 9, 10, 11, 12)),
+    ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
+    ("05 / SYSTEM MAINTENANCE", (18, 19, 20, 21, 22, 23)),
+    ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29, 30)),
+    ("07 / RECOVERY", (31, 32)),
 )
 
-FEATURES = {
-    1: "Moonraker Extensions",
-    2: "Fluidd",
-    3: "Mainsail",
-    4: "Camera Support for Fluidd and Mainsail",
-    5: "Fans Control Macros",
-    6: "Useful Macros (START_PRINT / END_PRINT)",
-    7: "Save Z-Offset Macros",
-    8: "M600 Filament Change Support",
-    9: "Klipper Adaptive Meshing & Purging (KAMP)",
-    10: "Improved Shapers Calibrations",
-    11: "Moonraker Timelapse",
-    12: "HelixScreen",
-    13: "Entware Package Manager",
-    14: "OctoEverywhere",
-    15: "Mobileraker Companion",
-    16: "Git Backup",
-    17: "Remove a feature",
-    18: "Backup Klipper configuration",
-    19: "Restore Klipper configuration",
-    20: "Restart Klipper",
-    21: "Restart Moonraker",
-    22: "Restart Nginx",
-    23: "View Klipper log",
-    24: "View Moonraker log",
-    25: "Show installed features",
-    26: "Check add-on updates",
-    27: "Audit Moonraker configuration",
-    28: "K2 Plus Firmware Inspector",
-    29: "Safe Update Manager",
-    30: "Revert to Stock Creality",
+_LEGACY_FEATURES = {
+    1: "Moonraker Extensions", 2: "Fluidd", 3: "Mainsail",
+    4: "Camera Support for Fluidd and Mainsail", 5: "Fans Control Macros",
+    6: "Useful Macros (START_PRINT / END_PRINT)", 7: "Save Z-Offset Macros",
+    8: "M600 Filament Change Support", 9: "Klipper Adaptive Meshing & Purging (KAMP)",
+    10: "Improved Shapers Calibrations", 11: "Moonraker Timelapse",
+    12: "HelixScreen", 13: "Entware Package Manager", 14: "OctoEverywhere",
+    15: "Mobileraker Companion", 16: "Git Backup", 17: "Remove a feature",
+    18: "Backup Klipper configuration", 19: "Restore Klipper configuration",
+    20: "Restart Klipper", 21: "Restart Moonraker", 22: "Restart Nginx",
+    23: "View Klipper log", 24: "View Moonraker log",
+    25: "Show installed features", 26: "Check add-on updates",
+    27: "Audit Moonraker configuration", 28: "K2 Plus Firmware Inspector",
+    29: "Safe Update Manager", 30: "Revert to Stock Creality",
 }
+FEATURES = {1: "Stock Reference & Recovery Library"}
+FEATURES.update({number + 1: name for number, name in _LEGACY_FEATURES.items()
+                 if number < 30})
+FEATURES[31] = "Revert to Stock Creality"
+FEATURES[32] = "Complete Uninstall"
 
 
 def _is_tty(stream):
@@ -283,7 +272,7 @@ class TerminalUI:
             for number in numbers:
                 status = statuses.get(number)
                 if status is None:
-                    status = "READ ONLY" if number in (23, 24, 25, 26, 27, 28) else "LOCKED"
+                    status = "READ ONLY" if number in (1, 24, 25, 26, 27, 28, 29) else "LOCKED"
                 available = max(4, self.width - 18)
                 feature = FEATURES[number]
                 if len(feature) > available:
@@ -343,13 +332,14 @@ class TerminalUI:
                 number = int(answer, 10)
                 if number == 0 or number in FEATURES:
                     return number
-            self.status("WARN", "Choose a listed option from 0 to 30.")
+            self.status("WARN", "Choose a listed option from 0 to 32.")
             self._write(self._paint("Select an option: ", CYAN))
 
 
 def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
-    for number in (23, 24, 25, 26, 27, 28):
+    statuses[1] = "READ ONLY"
+    for number in (24, 25, 26, 27, 28, 29):
         statuses[number] = "READ ONLY"
     return statuses

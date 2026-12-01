@@ -27,7 +27,7 @@ These requirements apply to every agent and future assignment in this repository
 
 **STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has
 absolute priority. These requirements cannot be relaxed, bypassed, or temporarily
-suspended and apply to all 30 menu options, dependencies, and future updates.
+suspended and apply to all 32 menu options, dependencies, and future updates.
 
 - Preserve original Creality firmware, scripts, macros, configuration, calibration,
   startup scripts, service definitions, `rc.local`, movement, homing, CFS, fan
@@ -120,9 +120,22 @@ suspended and apply to all 30 menu options, dependencies, and future updates.
 
 ## Mandatory Revert to Stock Creality recovery
 
-- Menu option 30 is permanently reserved for **Revert to Stock Creality**. Every
-  current and future feature must have a documented and tested recovery procedure
-  that integrates with this central recovery design.
+- Menu option 01 is permanently reserved for **Stock Reference & Recovery
+  Library**. Every first bootstrap must create or verify the device-specific
+  reference before any feature installation. Store it separately at
+  `/mnt/UDISK/stock-reference/`, never overwrite an approved firmware identity,
+  and preserve the library through Complete Uninstall.
+- Menu option 31 is permanently reserved for **Revert to Stock Creality** and
+  option 32 for **Complete Uninstall**. Every current and future feature must
+  have a documented and tested recovery procedure integrated with this central
+  recovery design. Historical test IDs are not renumbered with menu options.
+- Keep the stock ROM snapshot distinct from the current active/persistent
+  snapshot. Record file type, source metadata, symlinks, and SHA-256 manifests;
+  exclude virtual/runtime paths and bulk user files. Use a documented consistent
+  database snapshot method or block capture when none is verified. Record each
+  capture, firmware change, integrity result, feature lifecycle event, detected
+  difference, and recovery in the private chained library history. Never publish
+  device IDs, credentials, or firmware contents into this repository.
 - Provide two distinct levels: **Revert to Stock** disables all Helper Script
   additions and returns operation to native Creality services; **Complete
   Uninstall** removes independently owned Helper Script components only after
@@ -238,6 +251,15 @@ suspended and apply to all 30 menu options, dependencies, and future updates.
   read-only ROM and native configuration. Preserve that printer's calibration
   and runtime data. Never adopt modified active files as original stock, and
   preserve its approved reference byte-for-byte through core updates.
+- The Stock Reference & Recovery Library at `/mnt/UDISK/stock-reference/` is
+  independently owned and must survive Complete Uninstall. First publication
+  of the Helper Script requires a verified ROM and separate active-state
+  reference. Record ROM/active differences without assigning their cause;
+  never restore either snapshot over live native files. Verify paths, content,
+  modes and identity before reuse or export. Wire firmware, integrity,
+  feature-lifecycle and recovery events to the private history when those
+  production paths are implemented. A future feature must not be offered until
+  its recovery and history behavior are documented and tested.
 - Keep physical verification, technical core compatibility, firmware test
   status, and each optional feature's compatibility separate. A feature must
   check its own model, architecture, firmware capabilities, native APIs,

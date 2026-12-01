@@ -59,6 +59,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             return bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), consent_provider=self.approve,
                 system_root=str(self.fx.root),
+                reference_confirmation=lambda _message: True,
                 preflight=lambda *_args: {"fixture": True},
                 staged_checker=staged_checker or (lambda _stage: 0),
                 post_install_checker=lambda _path: 0,
@@ -737,6 +738,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
                     consent_provider=lambda review: reviews.append(review) or False,
                     staged_checker=lambda _path: 0,
+                    reference_confirmation=lambda _message: True,
                 )
         self.assertIsNone(result)
         self.assertEqual(len(reviews), 1)
@@ -1060,16 +1062,17 @@ class StockFirstBootstrapTests(unittest.TestCase):
         result = bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), consent_provider=lambda _review: False,
                 system_root=str(self.fx.root), preflight=lambda *_args: None,
+                reference_confirmation=lambda _message: True,
                 staged_checker=lambda _stage: 0,
             )
         self.assertIsNone(result)
         self.assertFalse(self.install.exists())
         self.assertFalse(list(self.udisk.glob(".stock-first-install-*")))
 
-    def test_interactive_initial_install_uses_single_yes_no_prompt_and_cancel_is_clean(self):
+    def test_interactive_reference_and_install_require_separate_yes_no_prompts(self):
         ui_module = bootstrap._load_ui(str(TESTS.parent))
         output = io.StringIO()
-        ui = ui_module.TerminalUI(output, io.StringIO("no\n"))
+        ui = ui_module.TerminalUI(output, io.StringIO("yes\nno\n"))
         result = bootstrap.bootstrap(
             str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
             preflight=lambda *_args: None, staged_checker=lambda _stage: 0,
@@ -1078,13 +1081,15 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertIsNone(result)
         self.assertIn("This will install the Creality K2 Plus Helper Script.\n"
                       "Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+        self.assertIn("This will create a private device-specific Stock Reference Library entry.",
+                      output.getvalue())
         self.assertNotIn("APPROVE", output.getvalue())
         self.assertFalse(self.install.exists())
 
     def test_interactive_yes_installs_without_hash_or_token_entry(self):
         ui_module = bootstrap._load_ui(str(TESTS.parent))
         output = io.StringIO()
-        ui = ui_module.TerminalUI(output, io.StringIO("YeS\n"))
+        ui = ui_module.TerminalUI(output, io.StringIO("YeS\nYeS\n"))
         result = bootstrap.bootstrap(
             str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
             preflight=lambda *_args: {"model": "Fixture K2 Plus", "firmware": "test",
@@ -1095,6 +1100,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(result, str(self.install))
         text = output.getvalue()
         self.assertIn("This will install the Creality K2 Plus Helper Script.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", text)
+        self.assertIn("This will create a private device-specific Stock Reference Library entry.\n"
+                      "It records the read-only original ROM tree and a scoped active native snapshot.\n"
+                      "The reference is kept outside the Helper Script installation and is never overwritten.\n"
                       "Do you want to proceed: yes (y) / no (n)?", text)
         self.assertNotIn("sha256", text.casefold())
         self.assertNotIn("APPROVE", text)
@@ -1112,6 +1121,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), consent_provider=consent,
                 system_root=str(self.fx.root), preflight=lambda *_args: None,
+                reference_confirmation=lambda _message: True,
                 staged_checker=lambda _path: 0,
             )
         self.assertFalse(self.install.exists())
@@ -1126,6 +1136,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), consent_provider=consent,
                 system_root=str(self.fx.root), preflight=lambda *_args: None,
+                reference_confirmation=lambda _message: True,
                 staged_checker=lambda _path: 0,
             )
         self.assertFalse(self.install.exists())
@@ -1655,6 +1666,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     consent_provider=lambda review: reviews.append(review) or False,
                     preflight=lambda *_args: None,
                     system_root=str(self.fx.root), staged_checker=lambda _stage: 0,
+                    reference_confirmation=lambda _message: True,
                     post_install_checker=lambda _path: 0,
                 )
         self.assertIsNone(result)
@@ -1784,7 +1796,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_development_menu_preserves_legacy_labels_and_public_stub(self):
         menu = (TESTS.parent / "scripts/stock-first-menu.sh").read_text()
         ui_module = bootstrap._load_ui(str(TESTS.parent))
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 31)))
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)))
         self.assertIn("stock-first-menu.py", menu)
         public = (TESTS.parent / "helper.sh").read_text()
         self.assertIn("Installation is temporarily suspended", public)
