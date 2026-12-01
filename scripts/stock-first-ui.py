@@ -236,6 +236,9 @@ class TerminalUI:
             architecture=information.get("architecture", "UNKNOWN")))
         self.line("Firmware build validation: " + information.get(
             "firmware_validation", "UNKNOWN"))
+        firmware_warning = information.get("firmware_warning")
+        if firmware_warning:
+            self.line("WARNING: " + firmware_warning, YELLOW)
         self.line("OS: {os} {os_version}  |  Hardware platform: {platform}".format(
             os=information.get("os", "UNKNOWN"),
             os_version=information.get("openwrt_version", "UNKNOWN"),
@@ -244,10 +247,17 @@ class TerminalUI:
             ip=information.get("ip", "UNKNOWN"),
             state=information.get("state", "UNKNOWN")))
         cfs = information.get("cfs", {})
-        self.line("CFS units: {units}  |  Filament slots: {slots}  |  CFS status: {status}".format(
-            units=cfs.get("units", "UNKNOWN"),
-            slots=cfs.get("filament_slots", "UNKNOWN"),
-            status=cfs.get("status", "UNKNOWN")))
+        cfs_status = cfs.get("status", "UNKNOWN")
+        if not isinstance(cfs_status, str):
+            cfs_status = "UNKNOWN"
+        if cfs_status.startswith("CONNECTED"):
+            cfs_display = "{0} {1}".format(cfs.get("units", "UNKNOWN"),
+                                            cfs_status.replace("_", " "))
+        else:
+            cfs_display = cfs_status.replace("_", " ")
+        self.line("CFS: {status}  |  CFS slots (capacity): {slots}".format(
+            status=cfs_display, slots=cfs.get("filament_slots", "UNKNOWN")),
+            GREEN if cfs_status == "CONNECTED" else YELLOW)
         stock = information.get("stock_integrity", "UNKNOWN")
         self.line("Stock integrity: " + stock,
                   GREEN if stock == "VERIFIED" else YELLOW)

@@ -7,6 +7,7 @@ import py_compile
 import subprocess
 import tarfile
 import shutil
+import stat
 import sys
 import tempfile
 import unittest
@@ -275,12 +276,180 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(result["core_compatibility"], "TECHNICALLY COMPATIBLE")
         self.assertEqual(result["cfs"]["status"], "UNKNOWN")
 
-    def test_unverified_firmware_source_is_unknown_and_does_not_change_os_detection(self):
+    def test_native_current_firmware_version_is_read_without_shell_or_network(self):
+        tool = self.fx.root / "usr/sbin/fw_printenv"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("native fixture")
+        os.chmod(tool, 0o755)
+        completed = test_stock_baseline.types.SimpleNamespace(
+            returncode=0, stdout="version=1.2.3.4\n", stderr="")
+        original_stat = os.stat
+
+        def root_owned_tool(path, *args, **kwargs):
+            if str(path) == str(tool):
+                return test_stock_baseline.types.SimpleNamespace(
+                    st_mode=stat.S_IFREG | 0o755, st_uid=0)
+            return original_stat(path, *args, **kwargs)
+
+        with mock.patch.object(bootstrap.os, "stat", side_effect=root_owned_tool), \
+                mock.patch.object(bootstrap.os, "access", return_value=True), \
+                mock.patch.object(bootstrap.subprocess, "run",
+                                  return_value=completed) as run:
+            self.assertEqual(bootstrap._read_native_firmware_version(str(self.fx.root)),
+                             "1.2.3.4")
+        self.assertEqual(run.call_args.args[0], [str(tool), "version"])
+        self.assertEqual(run.call_args.kwargs["timeout"], 2)
+
+    def test_native_firmware_query_rejects_unsafe_tool_permissions(self):
+        tool = self.fx.root / "usr/sbin/fw_printenv"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("native fixture")
+        os.chmod(tool, 0o777)
+        original_stat = os.stat
+
+        def root_owned_tool(path, *args, **kwargs):
+            if str(path) == str(tool):
+                return test_stock_baseline.types.SimpleNamespace(
+                    st_mode=stat.S_IFREG | 0o777, st_uid=0)
+            return original_stat(path, *args, **kwargs)
+
+        with mock.patch.object(bootstrap.os, "stat", side_effect=root_owned_tool), \
+                mock.patch.object(bootstrap.subprocess, "run") as run:
+            self.assertEqual(bootstrap._read_native_firmware_version(str(self.fx.root)),
+                             "UNKNOWN")
+        run.assert_not_called()
+
+    def test_native_firmware_version_rejects_bad_or_ambiguous_environment_output(self):
+        tool = self.fx.root / "usr/sbin/fw_printenv"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("native fixture")
+        os.chmod(tool, 0o755)
+        cases = ((1, "version=1.2.3.4\n"),
+                 (0, "version=1.2.3.4\nversion=1.2.3.5\n"),
+                 (0, "version=1.2.3.4-pending\n"))
+        for returncode, output in cases:
+            completed = test_stock_baseline.types.SimpleNamespace(
+                returncode=returncode, stdout=output, stderr="")
+            with mock.patch.object(bootstrap.subprocess, "run", return_value=completed):
+                self.assertEqual(bootstrap._read_native_firmware_version(
+                    str(self.fx.root)), "UNKNOWN")
+
+    def test_system_version_json_reads_verified_installed_firmware_field(self):
+        path = self.fx.root / bootstrap.SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "sys_version": "1.1.8.0", "fw_version": "",
+            "app_version": 1, "hw_version": "board-family",
+            "hw1_version": "", "st_version": "0",
+            "website": "www.creality.com"}))
+        self.assertEqual(bootstrap._read_system_firmware_version(str(self.fx.root)),
+                         ("1.1.8.0", "AVAILABLE"))
+
+    def test_system_version_json_accepts_future_installed_firmware_versions(self):
+        path = self.fx.root / bootstrap.SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"sys_version":"1.8.12.3"}')
+        self.assertEqual(bootstrap._read_system_firmware_version(str(self.fx.root)),
+                         ("1.8.12.3", "AVAILABLE"))
+
+    def test_system_version_json_missing_malformed_duplicate_and_wrong_field_are_safe(self):
+        self.assertEqual(bootstrap._read_system_firmware_version(str(self.fx.root)),
+                         ("UNKNOWN", "UNAVAILABLE"))
+        path = self.fx.root / bootstrap.SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for content in ("not json", '{"sys_version":1.1}',
+                        '{"sys_version":"bad"}',
+                        '{"sys_version":"1.1.8.0","sys_version":"1.1.8.1"}',
+                        '{"firmware_version":"1.1.8.0"}'):
+            path.write_text(content)
+            self.assertEqual(bootstrap._read_system_firmware_version(
+                str(self.fx.root)), ("UNKNOWN", "MALFORMED"))
+
+    def test_firmware_sources_cross_check_and_native_value_wins_with_warning(self):
         self.prepare_recorded_physical_environment()
-        self.assertEqual(bootstrap._read_native_firmware_version(str(self.fx.root)),
-                         "UNKNOWN")
+        path = self.fx.root / bootstrap.SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"sys_version":"1.1.8.0"}')
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        with self.native_firmware_version("1.1.8.0"):
+            observed = bootstrap.detect_device_identity(
+                verified, str(self.fx.root), self.recorded_uname())
+        self.assertEqual(observed["firmware"], "1.1.8.0")
+        self.assertEqual(observed["firmware_detection_status"], "CROSS_CHECKED")
+        path.write_text('{"sys_version":"1.2.0.0"}')
+        with self.native_firmware_version("1.1.8.0"):
+            conflict = bootstrap.detect_device_identity(
+                verified, str(self.fx.root), self.recorded_uname())
+        self.assertEqual(conflict["firmware"], "1.1.8.0")
+        self.assertEqual(conflict["firmware_detection_status"], "SECONDARY_CONFLICT")
+        self.assertIn("system_version.json reports 1.2.0.0",
+                      conflict["firmware_warning"])
+        self.assertIn("Displaying the native version",
+                      conflict["firmware_warning"])
+
+    def test_system_version_secondary_source_works_when_native_query_unavailable(self):
+        self.prepare_recorded_physical_environment()
+        path = self.fx.root / bootstrap.SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"sys_version":"1.2.0.0"}')
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        verified["identity"]["build_files"]["/rom/etc/build"] = "f" * 64
+        verified["build_fingerprint"] = bootstrap.hashlib.sha256(
+            bootstrap.canonical(verified["identity"])).hexdigest()
+        with mock.patch.object(bootstrap, "_read_native_firmware_version",
+                               return_value="UNKNOWN"):
+            observed = bootstrap.detect_device_identity(
+                verified, str(self.fx.root), self.recorded_uname())
+        self.assertEqual(observed["firmware"], "1.2.0.0")
+        self.assertEqual(observed["firmware_detection_status"], "SECONDARY_ONLY")
+        self.assertIn("unavailable", observed["firmware_warning"])
+
+    def test_native_version_overrides_build_table_for_an_unregistered_firmware(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        verified["identity"]["build_files"]["/rom/etc/build"] = "e" * 64
+        verified["build_fingerprint"] = bootstrap.hashlib.sha256(
+            bootstrap.canonical(verified["identity"])).hexdigest()
+        with self.native_firmware_version("1.2.3.4"):
+            observed = bootstrap.detect_device_identity(
+                verified, str(self.fx.root), self.recorded_uname())
+        self.assertEqual(observed["firmware"], "1.2.3.4")
+        self.assertEqual(observed["firmware_source"],
+                         "Creality fw_printenv version")
+        self.assertEqual(observed["firmware_build_validation"], "UNTESTED")
+        self.assertTrue(observed["firmware_consistent"])
         self.assertEqual(bootstrap._read_openwrt_version(str(self.fx.root)),
                          "21.02-SNAPSHOT")
+
+    def test_native_version_difference_from_verified_build_is_displayed_and_untested(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        with self.native_firmware_version("1.1.9.0"):
+            with mock.patch.dict(bootstrap.VERIFIED_FIRMWARE_BUILDS,
+                                 {verified["build_fingerprint"]: {
+                                     "firmware": "1.1.8.0",
+                                     "validation": "PHYSICALLY VERIFIED"}}):
+                detected = bootstrap.detect_device_identity(
+                    verified, str(self.fx.root), self.recorded_uname())
+            self.assertEqual(detected["firmware"], "1.1.9.0")
+            self.assertFalse(detected["firmware_consistent"])
+            self.assertEqual(detected["firmware_build_validation"], "UNTESTED")
+            with mock.patch.object(bootstrap.os, "uname", self.recorded_uname), \
+                    mock.patch.dict(bootstrap.VERIFIED_FIRMWARE_BUILDS,
+                                 {verified["build_fingerprint"]: {
+                                     "firmware": "1.1.8.0",
+                                     "validation": "PHYSICALLY VERIFIED"}}):
+                result = bootstrap._resolve_supported_identity(verified, str(self.fx.root))
+            self.assertEqual(result["firmware"], "1.1.9.0")
+            self.assertEqual(result["firmware_validation"], "UNTESTED")
 
     def test_core_install_allows_untested_f008_build_and_alternate_cpu_architecture(self):
         self.prepare_recorded_physical_environment()
@@ -316,36 +485,108 @@ class StockFirstBootstrapTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "atomic directory publication"):
                 bootstrap._resolve_supported_identity(verified, str(self.fx.root))
 
-    def test_cfs_detection_is_read_only_and_never_guesses_from_object_presence(self):
-        responses = [io.BytesIO(b'{"result":{"objects":[]}}'),
-                     io.BytesIO(b'{"result":{"objects":["box"]}}'),
-                     io.BytesIO(b'{"result":{"status":{"box":{"state":"disconnected","units":0,"slots":[]}}}}'),
-                     io.BytesIO(b'{"result":{"objects":["box"]}}'),
-                     io.BytesIO(b'{"result":{"status":{"box":{"state":"connected","units":1,"slots":["T1A"]}}}}'),
-                     io.BytesIO(b'{"result":{"objects":["box"]}}'),
-                     io.BytesIO(b'{"result":{"status":{"box":{"state":"connected","units":4,"slots":["T1A","T4D"]}}}}')]
-        expected_urls = ["http://localhost:7125/printer/objects/list",
-                         "http://localhost:7125/printer/objects/list",
-                         "http://localhost:7125/printer/objects/query?box",
-                         "http://localhost:7125/printer/objects/list",
-                         "http://localhost:7125/printer/objects/query?box",
-                         "http://localhost:7125/printer/objects/list",
-                         "http://localhost:7125/printer/objects/query?box"]
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
-                               side_effect=responses) as urlopen:
-            no_object = bootstrap.detect_cfs_hardware()
-            disconnected_fixture = bootstrap.detect_cfs_hardware()
-            one_unit_fixture = bootstrap.detect_cfs_hardware()
-            multiple_units_fixture = bootstrap.detect_cfs_hardware()
-        for result in (no_object, disconnected_fixture, one_unit_fixture,
-                       multiple_units_fixture):
-            self.assertEqual(result["status"], "UNKNOWN")
-            self.assertEqual(result["units"], "UNKNOWN")
-            self.assertEqual(result["filament_slots"], "UNKNOWN")
-        self.assertEqual([call.args[0].full_url for call in urlopen.call_args_list],
-                         expected_urls)
+    @staticmethod
+    def cfs_unused_unit():
+        return {"state": "None", "filament": "None",
+                "filament_detected": "None", "version": "-1",
+                "type": "None", "mode": "-1", "temperature": "None",
+                "material_type": ["-1"] * 4, "color_value": ["-1"] * 4}
 
-    def test_cfs_api_failure_and_unavailable_object_report_unknown(self):
+    @staticmethod
+    def cfs_connected_unit():
+        return {"state": "connect", "filament": "None",
+                "filament_detected": "None", "version": "1.5.3",
+                "type": "CFS", "mode": "0", "temperature": "20",
+                "material_type": ["101001"] * 4,
+                "color_value": ["0FFFFFF", "0000000", "0C12E1F", "00A2989"]}
+
+    def cfs_response(self, box):
+        return io.BytesIO(json.dumps({"result": {"status": {"box": box}}}).encode())
+
+    def test_cfs_detection_matches_recorded_physical_box_response(self):
+        box = {"enable": 1, "state": "connect", "filament": 1,
+               "auto_refill": 1, "filament_useup": 1,
+               "T1": self.cfs_connected_unit(),
+               "T2": self.cfs_unused_unit(),
+               "T3": self.cfs_unused_unit(),
+               "T4": self.cfs_unused_unit(),
+               "dry_and_humidity": "private-value",
+               "measuring_wheel": "private-value", "vender": "private-value",
+               "remain_len": "private-value", "change_color_num": 2,
+               "same_material": 1, "map": "private-value",
+               "serial_number": "PRIVATE_SERIAL", "uuid": "PRIVATE_UUID",
+               "rfid": "PRIVATE_RFID"}
+        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                               return_value=self.cfs_response(box)) as urlopen:
+            result = bootstrap.detect_cfs_hardware()
+        self.assertEqual(urlopen.call_args.args[0].full_url,
+                         "http://127.0.0.1:7125/printer/objects/query?box")
+        self.assertEqual(result["status"], "CONNECTED")
+        self.assertEqual(result["units"], 1)
+        self.assertEqual(result["filament_slots"], 4)
+        self.assertEqual(result["unused_entries"], 3)
+        self.assertNotIn("loaded_filaments", result)
+        self.assertNotIn("PRIVATE_SERIAL", repr(result))
+        self.assertNotIn("PRIVATE_UUID", repr(result))
+        self.assertNotIn("PRIVATE_RFID", repr(result))
+
+    def test_cfs_detection_counts_multiple_nonsequential_units(self):
+        box = {"enable": 1, "state": "connect",
+               "T1": self.cfs_unused_unit(),
+               "T2": self.cfs_connected_unit(),
+               "T3": self.cfs_unused_unit(),
+               "T4": self.cfs_connected_unit()}
+        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                               return_value=self.cfs_response(box)):
+            result = bootstrap.detect_cfs_hardware()
+        self.assertEqual(result["status"], "CONNECTED")
+        self.assertEqual(result["units"], 2)
+        self.assertEqual(result["filament_slots"], 8)
+
+    def test_cfs_all_unused_entries_do_not_count_as_hardware(self):
+        box = {"enable": 1, "state": "disconnect"}
+        box.update({"T{0}".format(index): self.cfs_unused_unit()
+                    for index in range(1, 5)})
+        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                               return_value=self.cfs_response(box)):
+            result = bootstrap.detect_cfs_hardware()
+        self.assertEqual(result["status"], "NO_CFS_CONNECTED")
+        self.assertEqual(result["units"], 0)
+        self.assertEqual(result["filament_slots"], 0)
+
+    def test_cfs_disabled_disconnected_and_contradictory_states(self):
+        unused = {"enable": 0, "state": "disconnect",
+                  "T1": self.cfs_unused_unit()}
+        disconnected_unit = self.cfs_connected_unit()
+        disconnected_unit["state"] = "disconnect"
+        disconnected = {"enable": 1, "state": "disconnect",
+                        "T1": disconnected_unit}
+        contradictory = {"enable": 1, "state": "connect",
+                         "T1": self.cfs_unused_unit()}
+        results = []
+        for box in (unused, disconnected, contradictory):
+            with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                                   return_value=self.cfs_response(box)):
+                results.append(bootstrap.detect_cfs_hardware())
+        self.assertEqual([item["status"] for item in results],
+                         ["DISABLED", "DISCONNECTED", "CONTRADICTORY"])
+
+    def test_cfs_unknown_future_and_contradictory_unit_states_fail_closed(self):
+        future = self.cfs_connected_unit()
+        future["state"] = "initializing-v2"
+        invalid_connect = self.cfs_connected_unit()
+        invalid_connect["version"] = "-1"
+        results = []
+        for box in ({"enable": 1, "state": "connect", "T1": future},
+                    {"enable": 1, "state": "connect", "T1": invalid_connect}):
+            with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                                   return_value=self.cfs_response(box)):
+                results.append(bootstrap.detect_cfs_hardware())
+        self.assertEqual(results[0]["status"], "UNKNOWN")
+        self.assertEqual(results[0]["units"], "UNKNOWN")
+        self.assertEqual(results[1]["status"], "CONTRADICTORY")
+
+    def test_cfs_api_failure_and_missing_box_object_report_unknown(self):
         with mock.patch.object(bootstrap.urllib.request, "urlopen",
                                side_effect=OSError("Moonraker unavailable")):
             offline = bootstrap.detect_cfs_hardware()
@@ -354,18 +595,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(offline["api"], "UNAVAILABLE")
         with mock.patch.object(bootstrap.urllib.request, "urlopen",
                                return_value=io.BytesIO(
-                                   b'{"result":{"objects":["print_stats"]}}')):
+                                   b'{"result":{"status":{}}}')):
             absent = bootstrap.detect_cfs_hardware()
         self.assertEqual(absent["status"], "UNKNOWN")
         self.assertEqual(absent["api"], "AVAILABLE")
-        responses = [io.BytesIO(b'{"result":{"objects":["box"]}}'),
-                     OSError("box status query failed")]
+
+    def test_cfs_does_not_infer_loaded_filament_from_material_metadata(self):
+        box = {"enable": 1, "state": "connect", "filament": 1,
+               "T1": self.cfs_connected_unit()}
         with mock.patch.object(bootstrap.urllib.request, "urlopen",
-                               side_effect=responses):
-            no_response = bootstrap.detect_cfs_hardware()
-        self.assertEqual(no_response["status"], "UNKNOWN")
-        self.assertEqual(no_response["units"], "UNKNOWN")
-        self.assertEqual(no_response["api"], "UNAVAILABLE")
+                               return_value=self.cfs_response(box)):
+            result = bootstrap.detect_cfs_hardware()
+        self.assertEqual(result["filament_slots"], 4)
+        self.assertNotIn("loaded", " ".join(result.keys()).lower())
 
     def test_other_native_model_family_and_architecture_are_reported_truthfully(self):
         self.prepare_recorded_physical_environment()

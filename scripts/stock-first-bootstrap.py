@@ -85,6 +85,15 @@ DEVICE_TREE_MODEL_PATHS = (
     "/tmp/sysinfo/model",
 )
 NETWORK_TOOL_PATH = "/sbin:/usr/sbin:/bin:/usr/bin"
+FIRMWARE_ENV_TOOL_PATHS = (
+    "/usr/sbin/fw_printenv", "/sbin/fw_printenv",
+    "/usr/bin/fw_printenv", "/bin/fw_printenv",
+)
+SYSTEM_FIRMWARE_VERSION_PATH = (
+    "/mnt/UDISK/creality/userdata/config/system_version.json")
+FIRMWARE_VERSION_RE = re.compile(
+    r"^[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.-]+)?$")
+CFS_UNIT_KEY_RE = re.compile(r"^T[1-9][0-9]*$")
 LEGACY_BYTECODE_SOURCES = (
     "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py",
@@ -357,9 +366,87 @@ def _read_operating_system(system_root="/"):
     return "OpenWrt" if _read_openwrt_version(system_root) != "UNKNOWN" else "UNKNOWN"
 
 
-def _read_native_firmware_version(_system_root="/"):
-    """No authoritative machine-readable Creality version source is verified."""
-    return "UNKNOWN"
+def _read_native_firmware_version(system_root="/"):
+    """Read Creality's installed version variable without a shell or network.
+
+    The stock ``/etc/ota_bin/get_ota_current_version.sh`` calls
+    ``fw_printenv version``. OTA target metadata uses distinct ``swu_*``
+    variables, so this reads the current installed version rather than a
+    pending target. This read-only source has priority over the secondary
+    system_version.json cross-check.
+    """
+    executable = None
+    for relative in FIRMWARE_ENV_TOOL_PATHS:
+        candidate = os.path.join(system_root, relative.lstrip("/"))
+        try:
+            info = os.stat(candidate)
+            if (stat.S_ISREG(info.st_mode) and info.st_uid == 0 and
+                    not info.st_mode & 0o022 and os.access(candidate, os.X_OK)):
+                executable = candidate
+                break
+        except OSError:
+            continue
+    if executable is None and system_root == "/":
+        candidate = shutil.which("fw_printenv", path=NETWORK_TOOL_PATH)
+        if candidate:
+            try:
+                info = os.stat(candidate)
+                if (stat.S_ISREG(info.st_mode) and info.st_uid == 0 and
+                        not info.st_mode & 0o022 and os.access(candidate, os.X_OK)):
+                    executable = candidate
+            except OSError:
+                pass
+    if executable is None:
+        return "UNKNOWN"
+    try:
+        result = subprocess.run([executable, "version"], stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, check=False,
+                                universal_newlines=True, timeout=2)
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return "UNKNOWN"
+    if result.returncode != 0:
+        return "UNKNOWN"
+    versions = []
+    for line in result.stdout.splitlines():
+        match = re.fullmatch(r"\s*version=([^\s]+)\s*", line)
+        if match:
+            value = match.group(1)
+            if FIRMWARE_VERSION_RE.fullmatch(value):
+                versions.append(value)
+    return versions[0] if len(versions) == 1 else "UNKNOWN"
+
+
+def _read_system_firmware_version(system_root="/"):
+    """Read the documented top-level sys_version field from Creality JSON."""
+    path = os.path.join(system_root, SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/"))
+    try:
+        with open(path, "rb") as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            return "UNKNOWN", "MALFORMED"
+        payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except OSError:
+        return "UNKNOWN", "UNAVAILABLE"
+    except (UnicodeError, ValueError, TypeError):
+        return "UNKNOWN", "MALFORMED"
+    if not isinstance(payload, dict):
+        return "UNKNOWN", "MALFORMED"
+    value = payload.get("sys_version")
+    if not isinstance(value, str):
+        return "UNKNOWN", "MALFORMED"
+    value = value.strip()
+    if not FIRMWARE_VERSION_RE.fullmatch(value):
+        return "UNKNOWN", "MALFORMED"
+    return value, "AVAILABLE"
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
 
 
 def _validated_identity_bundle(verified_identity):
@@ -400,13 +487,60 @@ def detect_device_identity(verified_identity=None, system_root="/", runtime=None
     kernel = getattr(runtime, "release", "UNKNOWN") if runtime else "UNKNOWN"
     openwrt_version = _read_openwrt_version(system_root)
     operating_system = _read_operating_system(system_root)
-    firmware = _read_native_firmware_version(system_root)
-    firmware_source = "Creality native version source" if firmware != "UNKNOWN" else "UNKNOWN"
-    if verified_build:
+    native_firmware = _read_native_firmware_version(system_root)
+    system_firmware, system_firmware_state = _read_system_firmware_version(system_root)
+    firmware_warning = None
+    firmware_detection_status = "UNKNOWN"
+    firmware = "UNKNOWN"
+    firmware_source = "UNKNOWN"
+    if (native_firmware != "UNKNOWN" and system_firmware != "UNKNOWN" and
+            native_firmware != system_firmware):
+        firmware = native_firmware
+        firmware_detection_status = "SECONDARY_CONFLICT"
+        firmware_source = "Creality fw_printenv version"
+        firmware_warning = (
+            "system_version.json reports {0}; fw_printenv version reports {1}. "
+            "Displaying the native version.".format(system_firmware, native_firmware))
+    elif native_firmware != "UNKNOWN":
+        firmware = native_firmware
+        firmware_source = "Creality fw_printenv version"
+        firmware_detection_status = (
+            "CROSS_CHECKED" if system_firmware == native_firmware else "NATIVE_ONLY")
+        if system_firmware_state == "MALFORMED":
+            firmware_detection_status = "NATIVE_ONLY_SECONDARY_MALFORMED"
+            firmware_warning = (
+                "system_version.json is malformed; displaying the authoritative fw_printenv version.")
+    elif system_firmware != "UNKNOWN":
+        firmware = system_firmware
+        firmware_source = "Creality system_version.json sys_version"
+        firmware_detection_status = "SECONDARY_ONLY"
+        firmware_warning = (
+            "Native fw_printenv version is unavailable; using system_version.json.")
+    elif verified_build:
         firmware = verified_build["firmware"]
         firmware_source = "verified build identity"
-    firmware_consistent = not (firmware != "UNKNOWN" and verified_build and
-                               firmware != verified_build["firmware"])
+        firmware_detection_status = "VERIFIED_BUILD_FALLBACK"
+        firmware_warning = (
+            "Native firmware version sources are unavailable; using verified build identity.")
+    build_identity_conflict = bool(
+        firmware != "UNKNOWN" and verified_build and
+        firmware != verified_build["firmware"])
+    if build_identity_conflict and firmware_detection_status != "CONFLICT":
+        if firmware_detection_status != "SECONDARY_CONFLICT":
+            firmware_detection_status = "BUILD_IDENTITY_CONFLICT"
+        warning = ("Firmware {0} differs from the previously verified build {1}; "
+                   "this build is untested.".format(firmware,
+                                                    verified_build["firmware"]))
+        firmware_warning = (firmware_warning + " " + warning
+                            if firmware_warning else warning)
+    firmware_consistent = firmware_detection_status not in (
+        "SECONDARY_CONFLICT", "CONFLICT") and not (
+        firmware != "UNKNOWN" and verified_build and
+        firmware != verified_build["firmware"])
+    firmware_build_validation = (
+        verified_build["validation"] if verified_build else "UNTESTED")
+    if build_identity_conflict:
+        firmware_build_validation = "UNTESTED"
     return {
         "model": DEVICE_MODEL_CODES.get(model_code, "UNKNOWN"),
         "model_code": model_code,
@@ -414,8 +548,9 @@ def detect_device_identity(verified_identity=None, system_root="/", runtime=None
         "platform": platform,
         "firmware": firmware,
         "firmware_source": firmware_source,
-        "firmware_build_validation": (verified_build["validation"]
-                                       if verified_build else "UNTESTED"),
+        "firmware_detection_status": firmware_detection_status,
+        "firmware_warning": firmware_warning,
+        "firmware_build_validation": firmware_build_validation,
         "firmware_consistent": firmware_consistent,
         "os": operating_system,
         "openwrt_version": openwrt_version,
@@ -446,8 +581,6 @@ def _resolve_supported_identity(verified_identity, system_root="/"):
         raise RuntimeError("Runtime architecture contradicts the verified ROM identity.")
     if detected["device_tree_models"] and not detected["device_tree_consistent"]:
         raise RuntimeError("Device-tree platform sources are contradictory.")
-    if not detected["firmware_consistent"]:
-        raise RuntimeError("Native firmware version contradicts the verified build reference.")
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         raise RuntimeError("The core transaction requires the native root runtime.")
     if not hasattr(os, "statvfs") or not hasattr(fcntl, "flock"):
@@ -525,42 +658,165 @@ def detect_printer_state(timeout=2.0):
 
 
 def detect_cfs_hardware(timeout=2.0):
-    """Probe Creality's read-only Moonraker object interface conservatively.
+    """Read and summarize the native Creality ``box`` status without actions.
 
-    Creality publishes the native ``box`` object, but implements its status
-    wrapper as a compiled binary without a public field schema. Until that
-    schema is verified, object availability is reported separately from
-    connected hardware, unit count, and filament-slot count.
+    Only the verified connection/sentinel fields and per-unit slot-array
+    lengths are interpreted. The raw payload, including serial, UUID, and RFID
+    properties, is never returned, logged, or persisted.
     """
     unknown = {"status": "UNKNOWN", "units": "UNKNOWN",
-               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
+               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE",
+               "disconnected_units": 0, "unused_entries": 0,
+               "unknown_entries": 0, "contradictory_entries": 0}
     request = urllib.request.Request(
-        "http://localhost:7125/printer/objects/list",
+        "http://127.0.0.1:7125/printer/objects/query?box",
         headers={"Accept": "application/json"}, method="GET")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read(65536).decode("utf-8"))
-        objects = payload["result"]["objects"]
-        if not isinstance(objects, list) or not all(isinstance(item, str)
-                                                    for item in objects):
-            return unknown
+            raw = response.read(65537)
+        if len(raw) > 65536:
+            return dict(unknown, api="AVAILABLE", detail="native response too large")
+        payload = json.loads(raw.decode("utf-8"))
+        object_status = payload["result"]["status"]
+        if not isinstance(object_status, dict):
+            return dict(unknown, api="AVAILABLE", detail="invalid native status object")
+        status = object_status.get("box")
+        if not isinstance(status, dict):
+            return dict(unknown, api="AVAILABLE", detail="native box object unavailable")
     except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
         return unknown
-    if "box" not in objects:
-        return dict(unknown, api="AVAILABLE", detail="native box object not exposed")
-    query = urllib.request.Request(
-        "http://localhost:7125/printer/objects/query?box",
-        headers={"Accept": "application/json"}, method="GET")
-    try:
-        with urllib.request.urlopen(query, timeout=timeout) as response:
-            payload = json.loads(response.read(65536).decode("utf-8"))
-        status = payload["result"]["status"]["box"]
-        if not isinstance(status, dict):
-            return dict(unknown, api="AVAILABLE", detail="invalid native box response")
-    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
-        return dict(unknown, api="UNAVAILABLE", detail="native box status did not respond")
-    return dict(unknown, api="AVAILABLE",
-                detail="native box status returned; hardware fields are unverified")
+
+    unit_entries = [(key, value) for key, value in status.items()
+                    if CFS_UNIT_KEY_RE.fullmatch(key)]
+    if not unit_entries:
+        if _native_false(status.get("enable")):
+            return dict(unknown, status="DISABLED", api="AVAILABLE",
+                        detail="native CFS object disabled; no unit entries")
+        return dict(unknown, api="AVAILABLE", detail="native unit entries unavailable")
+
+    connected = 0
+    disconnected = 0
+    unused = 0
+    unknown_units = 0
+    contradictory = 0
+    connected_capacities = []
+    for _name, unit in unit_entries:
+        classification, capacity = _classify_cfs_unit(unit)
+        if classification == "CONNECTED":
+            connected += 1
+            connected_capacities.append(capacity)
+        elif classification == "DISCONNECTED":
+            disconnected += 1
+        elif classification == "UNUSED":
+            unused += 1
+        elif classification == "CONTRADICTORY":
+            contradictory += 1
+        else:
+            unknown_units += 1
+
+    global_state = _native_text(status.get("state"))
+    enabled = _native_true(status.get("enable"))
+    disabled = _native_false(status.get("enable"))
+    if contradictory or (connected and disabled) or (connected and global_state in
+                                                       ("disconnect", "disconnected")):
+        summary_status = "CONTRADICTORY"
+    elif connected:
+        summary_status = "CONNECTED"
+        if disconnected or unknown_units or enabled is None or global_state != "connect":
+            summary_status = "CONNECTED_WITH_UNKNOWN_STATE"
+    elif unknown_units:
+        summary_status = "UNKNOWN"
+    elif disabled:
+        summary_status = "DISABLED"
+    elif disconnected:
+        summary_status = "DISCONNECTED"
+    elif unused == len(unit_entries):
+        if global_state == "connect":
+            summary_status = "CONTRADICTORY"
+        else:
+            summary_status = "NO_CFS_CONNECTED"
+    else:
+        summary_status = "UNKNOWN"
+
+    if connected:
+        units = connected
+        if unknown_units or contradictory or any(capacity is None
+                                                  for capacity in connected_capacities):
+            capacity = "UNKNOWN"
+        else:
+            capacity = sum(connected_capacities)
+    elif summary_status in ("NO_CFS_CONNECTED", "DISABLED", "DISCONNECTED"):
+        units = 0
+        capacity = 0
+    else:
+        units = "UNKNOWN"
+        capacity = "UNKNOWN"
+    return {"status": summary_status, "units": units,
+            "filament_slots": capacity, "api": "AVAILABLE",
+            "disconnected_units": disconnected, "unused_entries": unused,
+            "unknown_entries": unknown_units,
+            "contradictory_entries": contradictory}
+
+
+def _native_text(value):
+    return value.strip().lower() if isinstance(value, str) else ""
+
+
+def _native_true(value):
+    return True if value is True or (type(value) is int and value == 1) or value == "1" else None
+
+
+def _native_false(value):
+    return True if value is False or (type(value) is int and value == 0) or value == "0" else None
+
+
+def _cfs_sentinel(value):
+    return value is None or value == "None"
+
+
+def _cfs_unused(unit):
+    if not isinstance(unit, dict):
+        return False
+    if not (_cfs_sentinel(unit.get("state")) and
+            _cfs_sentinel(unit.get("filament")) and
+            _cfs_sentinel(unit.get("filament_detected")) and
+            unit.get("version") == "-1" and _cfs_sentinel(unit.get("type")) and
+            unit.get("mode") == "-1" and
+            _cfs_sentinel(unit.get("temperature"))):
+        return False
+    for field in ("material_type", "color_value"):
+        values = unit.get(field)
+        if (not isinstance(values, list) or len(values) != 4 or
+                any(value != "-1" for value in values)):
+            return False
+    return True
+
+
+def _classify_cfs_unit(unit):
+    if not isinstance(unit, dict):
+        return "UNKNOWN", None
+    if _cfs_unused(unit):
+        return "UNUSED", 0
+    state = _native_text(unit.get("state"))
+    unit_type = _native_text(unit.get("type"))
+    version = unit.get("version")
+    valid_version = (isinstance(version, str) and
+                     FIRMWARE_VERSION_RE.fullmatch(version) is not None)
+    if state == "connect":
+        if unit_type != "cfs" or not valid_version:
+            return "CONTRADICTORY", None
+        material = unit.get("material_type")
+        colors = unit.get("color_value")
+        if (not isinstance(material, list) or not isinstance(colors, list) or
+                len(material) != len(colors) or not 1 <= len(material) <= 16 or
+                any(not isinstance(value, str) for value in material + colors)):
+            return "CONNECTED", None
+        return "CONNECTED", len(material)
+    if state in ("disconnect", "disconnected"):
+        if unit_type == "cfs" and valid_version:
+            return "DISCONNECTED", None
+        return "CONTRADICTORY", None
+    return "UNKNOWN", None
 
 
 def detect_ip_address():
@@ -672,6 +928,9 @@ def display_information(stock_integrity="UNKNOWN", verified_identity=None):
         "model_code": detected.get("model_code", "UNKNOWN"),
         "firmware": detected.get("firmware", "UNKNOWN"),
         "firmware_validation": detected.get("firmware_build_validation", "UNKNOWN"),
+        "firmware_detection_status": detected.get(
+            "firmware_detection_status", "UNKNOWN"),
+        "firmware_warning": detected.get("firmware_warning"),
         "architecture": detected.get("architecture", "UNKNOWN"),
         "platform": detected.get("platform", "UNKNOWN"),
         "os": detected.get("os", "UNKNOWN"),
@@ -723,6 +982,8 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
             "build_fingerprint": detected["build_fingerprint"],
             "ip": ip_address, "state": state, "cfs": cfs,
             "firmware_validation": resolved["firmware_validation"],
+            "firmware_detection_status": detected["firmware_detection_status"],
+            "firmware_warning": detected["firmware_warning"],
             "core_compatibility": resolved["core_compatibility"],
             "free_bytes": free}
 
@@ -891,6 +1152,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             "package_digest": package_before,
             "transaction_state": "validated-before-consent",
         })
+    firmware_warning = (preflight_result.get("firmware_warning")
+                        if isinstance(preflight_result, dict) else None)
+    if firmware_warning:
+        ui.status("WARN", firmware_warning)
     if (isinstance(preflight_result, dict) and
             preflight_result.get("firmware_validation") == "UNTESTED"):
         ui.status("WARN", "This firmware build has not been physically tested; core checks passed.")
@@ -1159,6 +1424,10 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         ui.error(str(error))
         raise
     ui.status("OK", "Printer compatibility and storage verified.")
+    firmware_warning = (preflight_result.get("firmware_warning")
+                        if isinstance(preflight_result, dict) else None)
+    if firmware_warning:
+        ui.status("WARN", firmware_warning)
     if (isinstance(preflight_result, dict) and
             preflight_result.get("firmware_validation") == "UNTESTED"):
         ui.status("WARN", "This firmware build has not been physically tested; core checks passed.")

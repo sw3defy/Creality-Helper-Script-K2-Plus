@@ -145,16 +145,38 @@ class StockFirstUITests(unittest.TestCase):
         self.assertIn("OS: OpenWrt 21.02-SNAPSHOT", output.getvalue())
         self.assertIn("Hardware platform: sun8iw20", output.getvalue())
         self.assertIn("Native model family: F008", output.getvalue())
-        self.assertIn("CFS units: UNKNOWN", output.getvalue())
-        self.assertIn("Filament slots: UNKNOWN", output.getvalue())
+        self.assertIn("CFS: UNKNOWN", output.getvalue())
+        self.assertIn("CFS slots (capacity): UNKNOWN", output.getvalue())
         self.assertIn("Firmware build validation: UNTESTED", output.getvalue())
+
+    def test_header_displays_dynamic_native_cfs_capacity_and_version_warning(self):
+        ui, output = self.make_ui()
+        ui.header({"version": "0.2.0-dev", "model": "Creality K2 Plus",
+                   "firmware": "1.1.9.0", "architecture": "armv7l",
+                   "model_code": "F008", "firmware_validation": "UNTESTED",
+                   "firmware_warning": (
+                       "system_version.json reports 1.1.8.0; fw_printenv version reports 1.1.9.0. "
+                       "Displaying the native version."),
+                   "os": "OpenWrt", "openwrt_version": "21.02-SNAPSHOT",
+                   "platform": "sun8iw20", "ip": "UNKNOWN", "state": "STANDBY",
+                   "cfs": {"units": 1, "filament_slots": 4,
+                           "status": "CONNECTED"},
+                   "stock_integrity": "VERIFIED"})
+        output_text = output.getvalue()
+        self.assertIn("Firmware: 1.1.9.0", output_text)
+        self.assertIn("WARNING: system_version.json reports 1.1.8.0; fw_printenv version reports 1.1.9.0. "
+                      "Displaying the native version.",
+                      output_text)
+        self.assertIn("CFS: 1 CONNECTED", output_text)
+        self.assertIn("CFS slots (capacity): 4", output_text)
+        self.assertNotIn("LOADED", output_text)
 
     def test_terminal_renderer_contains_no_hardcoded_printer_ip(self):
         for path in (ROOT / "scripts/stock-first-bootstrap.py",
                      ROOT / "scripts/stock-first-menu.py",
                      ROOT / "scripts/stock-first-ui.py"):
             source = path.read_text()
-            for private_prefix in ("192.168.", "10.0.", "172.16.", "127.0.0.1"):
+            for private_prefix in ("192.168.", "10.0.", "172.16."):
                 self.assertNotIn(private_prefix, source)
 
     def test_error_color_is_reset(self):

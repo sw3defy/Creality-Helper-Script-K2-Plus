@@ -123,6 +123,30 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   fingerprints. Require an explicit verified registry entry before adding a
   model. Keep firmware test history separate: an untested F008 build may install
   the core when actual technical and safety checks pass, with a clear warning.
+- Detect the installed Creality firmware version automatically from the native
+  current-version source, independent of compatibility checks. Do not make an
+  exact build fingerprint the primary version lookup, confuse OpenWrt/Klipper/
+  Moonraker/MCU/CFS versions with printer firmware, or report a pending OTA
+  target as installed. Do not require internet or user input. Show `UNKNOWN`
+  only when reliable native information and verified installed-image fallback
+  are both unavailable. If live native validation is required, provide one
+  consolidated read-only diagnostic script and do not request repeated tests.
+- On the verified K2 native interface, query `fw_printenv version` first and
+  cross-check the top-level string `sys_version` from
+  `/mnt/UDISK/creality/userdata/config/system_version.json`. If reliable native
+  sources disagree, always display the valid primary native version and show a
+  separate warning. Never replace a detected primary version with `UNKNOWN`
+  because it differs from a secondary source or prior build record. Use the
+  verified build record only after both native sources are unavailable. Firmware
+  version detection and compatibility validation are independent: compatibility
+  or integrity checks may block a mutation, but must not hide a detected version.
+- Detect CFS automatically from Moonraker's read-only `box` status object. Count
+  a unit only when its per-unit native state, type, and firmware version match a
+  verified connection pattern; recognize unused entries only by their verified
+  native sentinel pattern. Count slot capacity separately from filament
+  presence. Never infer loaded filament from material/color metadata, and never
+  display or log serial numbers, UUIDs, RFID identifiers, or raw box payloads.
+  A missing object or failed query means `UNKNOWN`, not “no CFS”.
 - This is a public project. Do not restrict core installation to the development
   printer's exact build fingerprint, serial, calibration, configuration hashes,
   network settings, or CFS setup. Require verified model identity and the core's
