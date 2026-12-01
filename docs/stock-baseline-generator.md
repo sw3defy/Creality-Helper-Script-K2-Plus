@@ -81,7 +81,8 @@ rules below is classified separately as a validated native calibration delta.
 Other differences remain integrity failures. No active file is restored or
 rewritten by this process.
 
-The bed mesh serializer was checked against Creality's published
+The bed mesh serializer was checked against the Creality Klipper code in the
+private ROM reference and Creality's published
 [F008 printer configuration](https://github.com/CrealityOfficial/K2_Series_Klipper/blob/main/config/F008/printer.cfg),
 the Klipper [profile serialization and load implementation](https://github.com/Klipper3d/klipper/blob/master/klippy/extras/bed_mesh.py),
 and the Klipper [configuration writer](https://github.com/Klipper3d/klipper/blob/master/klippy/configfile.py).
@@ -93,15 +94,44 @@ profile counts. Counts, interpolation points, algorithm, tension, and bounds
 are checked against the selected printer's own ROM `[bed_mesh]` settings; the
 checker does not assume a universal mesh size or use saved mesh measurements as
 allowlist values. The physical K2 Plus observation of a 9-by-9 profile is
-covered by a synthetic fixture with synthetic point values.
+covered by a synthetic fixture with synthetic point values. Klipper serializes
+each point row with six decimal places, comma-space separators, and a two-space
+continuation indent after the SAVE_CONFIG tab. The parser accepts that exact
+indent and the zero-space continuation form observed in the archived native
+tables; it rejects other indentation and numeric formatting. The private UDISK
+archive available for this review did not contain the later physical bed-mesh
+addition, so the exact indentation of those physical point rows was not
+independently inspected from that archive.
 
 Other saved calibration fields remain narrowly validated: input shaper types
 must be native supported types and frequencies finite and positive; `cut_pos_x`
-must be finite and within the ROM X-axis travel limits; the native address
-table must use its constrained multiline identifier format. Address values are
-never displayed or logged. SAVE_CONFIG does not authorize edits to macros,
-movement settings, motor safety, CFS settings, include directives, or other
-configuration.
+must be finite and within the ROM X-axis travel limits. The Creality
+`auto_addr_wrapper.py` in the private ROM reference defines a four-entry
+motorboard table, a maximum UNIID length of twelve bytes, and saves each entry
+as `0xNN` bytes separated by comma-space. Its default unused-entry sentinel is
+`0x00`. Klipper's saved-block reader removes the `#*# ` prefix; the actual
+archived active config and backups show one tab followed by either zero or two
+spaces before the first byte. The checker accepts only those two observed
+indentation forms, exactly four rows, one to twelve uppercase hexadecimal byte
+tokens per row, and the native comma-space delimiter. It does not flatten bytes
+into IDs or reject repeated byte values. Address values are never displayed or
+logged. The four archived rows use the native `0x00` sentinel for unused table
+entries; no empty row was present. Empty rows remain rejected because their
+semantics were not established by this source or archive.
+
+The private UDISK archive was read-only inspected by streaming only
+`printer.cfg` and its three timestamped backups. All four passed the corrected
+validator offline against the matching F008 ROM template. The files contained
+`auto_addr`, `input_shaper`, and `box` saved sections where present. One backup
+had the verified two-space address-row form and one terminal blank line in its
+main body; the checker accepts precisely one such terminal blank line. The
+other backups and active file exercised the zero-space form. Their values and
+device identifiers were not copied into tests or the repository. No archived
+file contained the later physical bed-mesh profile, which is covered by the
+source-matched synthetic fixture instead.
+
+SAVE_CONFIG does not authorize edits to macros, movement settings, motor
+safety, CFS settings, include directives, or other configuration.
 
 Klipper's timestamped `printer-YYYYMMDD_HHMMSS.cfg` backup is accepted only as a
 direct child regular file with a valid timestamp, root ownership, safe mode,
@@ -111,7 +141,9 @@ new qualifying native-format backups are reported separately. A structurally
 valid file is not cryptographic proof that Creality created it. This validation
 establishes that its contents match the narrow supported native format; it does
 not authenticate origin. Unrecognized or unexplained files and edits fail
-closed.
+closed. Integrity summaries count each distinct affected path once per issue
+kind, even when both the protected-config reference and complete inventory
+report the same file; the detail line combines those scopes.
 
 The native print baseline remains mandatory: MR.55.09A single-color printing
 passed 12/12 checks and MR.55.09B four-color CFS printing passed 13/13 checks.

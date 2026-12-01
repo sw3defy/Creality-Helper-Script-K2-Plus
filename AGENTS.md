@@ -174,6 +174,11 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   byte-level protection for all other stock and configuration content. Report
   validated calibration deltas separately from unauthorized differences, and
   do not claim structural validation proves Creality provenance.
+- Before changing a native-format validator, inspect the available private
+  stock/reference archives and the corresponding native Creality/Klipper
+  parser and serializer. Validate actual archived files offline when available;
+  use redacted, synthetic fixtures in the repository and never rely only on
+  synthetic approximations when real reference material is accessible.
 - Native print quality and reliability are mandatory acceptance requirements.
   If an add-on conflicts with native functionality or print quality, correct or
   abandon the add-on; never modify stock functionality to accommodate it.

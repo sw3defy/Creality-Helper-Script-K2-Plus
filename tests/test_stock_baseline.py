@@ -88,8 +88,9 @@ class Fixture:
             "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
             "#*#\n"
             "#*# [auto_addr]\n#*# mb_addr_table_uniids =\n"
-            "#*# \tTEST,ITEM, DATA\n#*# \tMORE\n#*# \tFIELDS\n"
-            "#*# \tONLY\n#*#\n"
+            "#*# \t0xA5, 0x00, 0xA5, 0x00, 0xA5, 0x00, "
+            "0xA5, 0x00, 0xA5, 0x00, 0xA5, 0x00\n"
+            "#*# \t0x00\n#*# \t0x00\n#*# \t0x00\n#*#\n"
             "#*# [input_shaper]\n#*# shaper_type_x = mzv\n"
             "#*# shaper_freq_x = 40\n#*# shaper_type_y = mzv\n"
             "#*# shaper_freq_y = 40\n#*# [box]\n#*# cut_pos_x = 10\n" + extras
@@ -100,7 +101,7 @@ class Fixture:
                          mesh_max=(345, 345), x_pps=2, y_pps=2,
                          algo="bicubic", tension="0.2", point="0.000000"):
         rows = "".join(
-            "#*# \t" + ", ".join([point] * x_count) + "\n"
+            "#*# \t  " + ", ".join([point] * x_count) + "\n"
             for _ in range(y_count))
         return (
             "#*# [bed_mesh default]\n#*# version = 1\n#*# points =\n" + rows +
@@ -337,6 +338,18 @@ class StockBaselineTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.candidate()
 
+    def test_native_config_backup_allows_only_one_extra_terminal_blank_line(self):
+        printer = self.fx.config / "printer.cfg"
+        printer.write_text(self.fx.stock_printer + "\n")
+        self.assertEqual(sb.checker.validate_printer_config(
+            str(printer), str(self.fx.root / "rom/usr/share/klipper/config" /
+                              self.fx.template / "printer.cfg")), {})
+        printer.write_text(self.fx.stock_printer + "\n\n")
+        with self.assertRaises(RuntimeError):
+            sb.checker.validate_printer_config(
+                str(printer), str(self.fx.root / "rom/usr/share/klipper/config" /
+                                  self.fx.template / "printer.cfg"))
+
     def test_native_bed_mesh_profile_addition_and_replacement_are_validated(self):
         printer = self.fx.config / "printer.cfg"
         printer.write_text(self.fx.active_printer(
@@ -351,6 +364,11 @@ class StockBaselineTests(unittest.TestCase):
         _baseline, _inventory, updated_approvals = self.candidate()
         self.assertIn("bed_mesh default",
                       updated_approvals["calibration_fields"])
+
+        unindented = self.fx.bed_mesh_profile().replace(
+            "#*# \t  ", "#*# \t")
+        printer.write_text(self.fx.active_printer(unindented))
+        self.candidate()
 
     def test_native_bed_mesh_dimensions_and_bounds_come_from_rom_template(self):
         stock = self.fx.root / "rom/usr/share/klipper/config" / self.fx.template / "printer.cfg"
@@ -382,6 +400,8 @@ class StockBaselineTests(unittest.TestCase):
             valid.replace("#*# y_count = 9", "#*# y_count = 8", 1),
             valid.replace("0.000000", "NaN", 1),
             valid.replace("#*# min_x = 5", "#*# min_x = 6", 1),
+            valid.replace("#*# \t  0.000000", "#*# \t 0.000000", 1),
+            valid.replace("#*# \t  0.000000", "#*# \t   0.000000", 1),
             valid.replace("#*# mesh_x_pps = 2", "#*# mesh_x_pps = -1", 1),
             valid.replace("#*# version = 1", "#*# version = 2", 1),
             valid.replace("#*# tension = 0.2", "#*# tension = 9.0", 1),
@@ -407,7 +427,9 @@ class StockBaselineTests(unittest.TestCase):
 
     def test_timestamped_native_printer_backups_require_valid_content_and_metadata(self):
         backup = self.fx.config / "printer-20261130_184201.cfg"
-        backup.write_text(self.fx.active_printer(self.fx.bed_mesh_profile()))
+        backup_text = self.fx.active_printer(self.fx.bed_mesh_profile())
+        backup_text = backup_text.replace("#*# \t0x", "#*# \t  0x")
+        backup.write_text(backup_text)
         _baseline, _inventory, approvals = self.candidate()
         self.assertEqual(approvals["backup_count"], 1)
 
@@ -425,6 +447,44 @@ class StockBaselineTests(unittest.TestCase):
                        "#*# [box]\n#*# cut_pos_x = 1\n#*# cut_pos_x = 2\n",
                        "#*# [box]\n#*# cut_pos_x\n"):
             (self.fx.config / "printer.cfg").write_text(self.fx.active_printer(suffix))
+            with self.assertRaises(RuntimeError):
+                self.candidate()
+
+    def test_native_auto_addr_serialization_uses_per_entry_hex_byte_rows(self):
+        printer = self.fx.config / "printer.cfg"
+        printer.write_text(self.fx.active_printer())
+        _main, fields = sb.split_config(str(printer))
+        rows = sb.checker.parse_saved_config(str(printer))[1]["auto_addr"][
+            "mb_addr_table_uniids"]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(len(rows[0].split(", ")), 12)
+        self.assertEqual(rows[1:], ["0x00", "0x00", "0x00"])
+        self.assertIn("auto_addr", fields)
+        # Repeated byte values are expected across separate UNIIDs and are not
+        # duplicate device identifiers.
+        _baseline, _inventory, _approvals = self.candidate()
+
+    def test_native_auto_addr_rejects_non_native_rows_and_wrong_table_shape(self):
+        valid = self.fx.active_printer()
+        native_first_row = (
+            "#*# \t0xA5, 0x00, 0xA5, 0x00, 0xA5, 0x00, "
+            "0xA5, 0x00, 0xA5, 0x00, 0xA5, 0x00")
+        cases = (
+            valid.replace("0xA5, 0x00", "0xG5, 0x00", 1),
+            valid.replace("#*# \t0xA5", "#*# \t 0xA5", 1),
+            valid.replace("0xA5, 0x00", "0xA5,0x00", 1),
+            valid.replace(native_first_row,
+                          "#*# \t" + ", ".join(["0xA5"] * 13), 1),
+            valid.replace("#*# \t0x00\n#*# \t0x00\n#*# \t0x00\n",
+                          "#*# \t0x00\n#*# \t0x00\n", 1),
+            valid.replace("#*# \t0x00\n", "#*# \t\n", 1),
+            valid.replace("#*# \t0x00\n#*# \t0x00\n#*# \t0x00\n",
+                          "#*# \t0x00\n#*# \t0x00\n#*# \t0x00\n"
+                          "#*# \t0x00\n", 1),
+        )
+        printer = self.fx.config / "printer.cfg"
+        for content in cases:
+            printer.write_text(content)
             with self.assertRaises(RuntimeError):
                 self.candidate()
 
@@ -467,13 +527,13 @@ class StockBaselineTests(unittest.TestCase):
             self.candidate()
 
         bad_continuation = self.fx.active_printer().replace(
-            "#*# \tTEST", "#*#    TEST", 1)
+            "#*# \t0xA5", "#*#    0xA5", 1)
         (self.fx.config / "printer.cfg").write_text(bad_continuation)
         with self.assertRaises(RuntimeError):
             self.candidate()
 
         bad_continuation = self.fx.active_printer().replace(
-            "#*# \tTEST", "#*# \tTEST!", 1)
+            "#*# \t0xA5", "#*# \t0xG5", 1)
         (self.fx.config / "printer.cfg").write_text(bad_continuation)
         with self.assertRaises(RuntimeError):
             self.candidate()
@@ -813,6 +873,14 @@ class StockBaselineTests(unittest.TestCase):
             self.assertEqual(run_checker(), 0)
             self.assertIn("Validated native SAVE_CONFIG backups: 1",
                           checker_outputs[-1])
+            modified_main = original_printer_bytes.replace(
+                b"max_velocity: 300", b"max_velocity: 301", 1)
+            (self.fx.config / "printer.cfg").write_bytes(modified_main)
+            self.assertEqual(run_checker(), 2)
+            self.assertIn("MODIFIED: 1", checker_outputs[-1])
+            self.assertIn("[MODIFIED] [CONFIG, CONFIG_INVENTORY]",
+                          checker_outputs[-1])
+            (self.fx.config / "printer.cfg").write_bytes(original_printer_bytes)
             backup.write_text("arbitrary printer configuration")
             self.assertEqual(run_checker(), 2)
             backup.unlink()

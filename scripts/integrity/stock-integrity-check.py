@@ -62,6 +62,12 @@ BACKUP_RE = re.compile(r"^printer-([0-9]{8})_([0-9]{6})\.cfg$")
 FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
 INTEGER_RE = re.compile(r"^[0-9]+$")
 SHAPER_TYPES = {"zv", "mzv", "zvd", "ei", "2hump_ei", "3hump_ei"}
+# Verified in this firmware's Creality auto_addr_wrapper.py: the active MB
+# table has four entries, and each UNIID is limited to twelve bytes.
+AUTO_ADDR_TABLE_SIZE = 4
+AUTO_ADDR_MAX_UNIID_BYTES = 12
+AUTO_ADDR_BYTE_ROW_RE = re.compile(
+    r"(?:  )?0x[0-9A-F]{2}(?:, 0x[0-9A-F]{2}){0,11}$")
 
 def load_json_unique(path):
     def pairs(items):
@@ -338,18 +344,22 @@ def parse_saved_config(path):
         if payload.startswith(" \t"):
             if pending is None:
                 raise RuntimeError("Unexpected SAVE_CONFIG continuation")
-            fragment = payload[2:].strip()
-            if not fragment:
-                raise RuntimeError("Malformed SAVE_CONFIG continuation")
+            fragment = payload[2:]
             if pending == "points":
+                if fragment.startswith("  "):
+                    fragment = fragment[2:]
+                elif fragment.startswith(" "):
+                    raise RuntimeError("Malformed native bed-mesh indentation")
+                if not fragment or fragment != fragment.strip():
+                    raise RuntimeError("Malformed native bed-mesh point row")
                 if not re.fullmatch(
                         r"-?[0-9]+\.[0-9]{6}"
-                        r"(?:\s*,\s*-?[0-9]+\.[0-9]{6})*",
+                        r"(?:, -?[0-9]+\.[0-9]{6})*",
                         fragment):
                     raise RuntimeError("Malformed native bed-mesh point row")
             elif pending == "mb_addr_table_uniids":
-                if not re.fullmatch(r"[A-Za-z0-9, .:_-]+", fragment):
-                    raise RuntimeError("Malformed native address-table continuation")
+                if not AUTO_ADDR_BYTE_ROW_RE.fullmatch(fragment):
+                    raise RuntimeError("Malformed native address-table byte row")
             else:
                 raise RuntimeError("Unexpected SAVE_CONFIG continuation")
             pending_rows.append(fragment)
@@ -524,13 +534,15 @@ def validate_saved_calibration(path, stock_path):
                 raise RuntimeError("Native input-shaper frequency is invalid")
     if "auto_addr" in sections:
         fragments = sections["auto_addr"].get("mb_addr_table_uniids")
-        if not isinstance(fragments, list):
+        if (not isinstance(fragments, list) or
+                len(fragments) != AUTO_ADDR_TABLE_SIZE):
             raise RuntimeError("Native address table is malformed")
-        identifiers = [value.strip() for value in ",".join(fragments).split(",")]
-        if (not identifiers or len(identifiers) > 256 or
-                any(not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", value)
-                    for value in identifiers) or len(set(identifiers)) != len(identifiers)):
-            raise RuntimeError("Native address table is malformed")
+        for row in fragments:
+            if not AUTO_ADDR_BYTE_ROW_RE.fullmatch(row):
+                raise RuntimeError("Native address table is malformed")
+            byte_count = row.strip().count(",") + 1
+            if not 1 <= byte_count <= AUTO_ADDR_MAX_UNIID_BYTES:
+                raise RuntimeError("Native address table row length is invalid")
     if "box" in sections:
         value = _number(sections["box"]["cut_pos_x"], "box cut_pos_x")
         if "position_min" not in stock_steps or "position_max" not in stock_steps:
@@ -588,7 +600,8 @@ def validate_printer_config(path, stock_path):
     validate_sections(stock_lines)
     validate_sections(active_lines)
     expected = transform_stock(stock_lines)
-    if active_lines not in (stock_lines, expected, expected + [""]):
+    if active_lines not in (stock_lines, stock_lines + [""],
+                            expected, expected + [""]):
         raise RuntimeError("Main printer.cfg differs from ROM template")
     validate_saved_calibration(path, stock_path)
     return sections
@@ -967,7 +980,10 @@ def main():
                 section, ", ".join(sorted(calibration_sections[section]))))
         print("Validated SAVE_CONFIG fields:", "; ".join(summaries) or "none")
 
-    kinds = Counter(kind for kind, scope, path in issues)
+    grouped_issues = {}
+    for kind, scope, path in issues:
+        grouped_issues.setdefault((kind, path), set()).add(scope)
+    kinds = Counter(kind for kind, _path in grouped_issues)
 
     for kind in (
         "MODIFIED",
@@ -985,13 +1001,13 @@ def main():
         print("")
         print("===== DIFFERENCES REQUIRING REVIEW =====")
 
-        for kind, scope, path in issues[:30]:
+        for (kind, path), scopes in list(grouped_issues.items())[:30]:
             print("[{}] [{}] {}".format(
-                kind, scope, path
+                kind, ", ".join(sorted(scopes)), path
             ))
 
-        if len(issues) > 30:
-            print("Additional differences:", len(issues) - 30)
+        if len(grouped_issues) > 30:
+            print("Additional differences:", len(grouped_issues) - 30)
 
         print("Stock integrity V3: REVIEW REQUIRED")
         return 2
