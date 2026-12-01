@@ -1,0 +1,720 @@
+#!/usr/bin/env python3
+"""Independent, fail-closed recovery entry point for the Stock First core.
+
+This program does not use Moonraker, Fluidd, Mainsail, or any optional feature
+to decide whether the printer is idle. It queries Klipper's local read-only
+Unix-socket API and refuses mutations when print, toolhead, or CFS activity
+cannot be positively classified.
+"""
+
+import sys
+
+sys.dont_write_bytecode = True
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import socket
+import stat
+import subprocess
+import tempfile
+
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
+APP_NAME = "stock-first-helper"
+JOURNAL_NAME = ".stock-first-recovery.json"
+VERIFY_PREFIX = ".stock-first-recovery-check-"
+KLIPPY_SOCKET = "/tmp/klippy_uds"
+MAX_RESPONSE_BYTES = 512 * 1024
+SAFE_PRINT_STATES = frozenset(("standby", "idle", "complete", "cancelled"))
+SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
+CORE_FEATURE = "stock-first-core"
+RECOVERY_HANDLERS = {}
+
+REVERT_CONFIRMATION = (
+    "This will revert your printer to Stock Creality operation.\n"
+    "Your printer settings, calibration and personal files will be preserved."
+)
+UNINSTALL_CONFIRMATION = (
+    "This will remove all registered Helper Script components after verified "
+    "Stock Creality recovery.\n"
+    "Your printer settings, calibration and personal files will be preserved."
+)
+
+
+class RecoveryError(RuntimeError):
+    pass
+
+
+def _load_bootstrap(app_root):
+    path = os.path.join(app_root, "bin", "stock-first-bootstrap.py")
+    spec = importlib.util.spec_from_file_location("stock_first_recovery_bootstrap", path)
+    if spec is None or spec.loader is None:
+        raise RecoveryError("The installed recovery support could not be loaded.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def query_klipper_status(socket_path=KLIPPY_SOCKET, timeout=2.0):
+    """Return only allowlisted status fields from Klipper's read-only API."""
+    request = {
+        "id": 74321,
+        "method": "objects/query",
+        "params": {"objects": {
+            "webhooks": ["state"],
+            "print_stats": ["state"],
+            "idle_timeout": ["state"],
+            "pause_resume": ["is_paused"],
+            "manual_probe": ["is_active"],
+            # Request only non-identifying connectivity flags. Unit metadata,
+            # serials, UUIDs, RFID, and filament data are not needed for a gate.
+            "box": ["state", "enable"],
+        }},
+    }
+    payload = (json.dumps(request, separators=(",", ":"), sort_keys=True)
+               .encode("utf-8") + b"\x03")
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    client.settimeout(timeout)
+    try:
+        client.connect(socket_path)
+        client.sendall(payload)
+        data = bytearray()
+        while len(data) <= MAX_RESPONSE_BYTES:
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            data.extend(chunk)
+            while b"\x03" in data:
+                frame, _, rest = data.partition(b"\x03")
+                data = bytearray(rest)
+                if not frame:
+                    continue
+                message = json.loads(frame.decode("utf-8"))
+                if message.get("id") != request["id"]:
+                    continue
+                if "error" in message or not isinstance(message.get("result"), dict):
+                    raise RecoveryError("Klipper did not return a valid read-only status response.")
+                status = message["result"].get("status")
+                if not isinstance(status, dict):
+                    raise RecoveryError("Klipper status is incomplete.")
+                return _sanitize_status(status)
+        raise RecoveryError("Klipper status response was incomplete or too large.")
+    except (OSError, ValueError, UnicodeError) as error:
+        raise RecoveryError("Native Klipper status is unavailable; recovery is blocked.") from error
+    finally:
+        client.close()
+
+
+def _sanitize_status(status):
+    def field(section, key):
+        value = status.get(section)
+        return value.get(key) if isinstance(value, dict) else None
+
+    box = status.get("box")
+    # Creality's current box object reports connectivity and slot metadata, but
+    # the inspected build exposes no verified busy/operation-idle field. Do not
+    # infer that a connected or standby CFS is mechanically idle.
+    cfs_activity = _verified_cfs_activity(box)
+    return {
+        "klipper_state": _state_text(field("webhooks", "state")),
+        "print_state": _state_text(field("print_stats", "state")),
+        "idle_timeout_state": _state_text(field("idle_timeout", "state")),
+        "is_paused": field("pause_resume", "is_paused"),
+        "manual_probe_active": field("manual_probe", "is_active"),
+        "cfs_activity": cfs_activity,
+    }
+
+
+def _state_text(value):
+    if isinstance(value, str) and 1 <= len(value) <= 32:
+        return value.casefold()
+    return "unknown"
+
+
+def _verified_cfs_activity(box):
+    """Fail closed until an approved native CFS busy-state pattern is recorded."""
+    if not isinstance(box, dict):
+        return "unknown"
+    # TEST 01.03 found only connectivity/slot state and metadata in the live
+    # object. None is a verified CFS operation-idle indicator.
+    return "unknown"
+
+
+def evaluate_idle_status(status):
+    """Return (safe, reason) without treating missing data as idle."""
+    if not isinstance(status, dict):
+        return False, "The printer operating state is unavailable."
+    if status.get("klipper_state") != "ready":
+        return False, "Native Klipper is not verified ready."
+    if status.get("print_state") not in SAFE_PRINT_STATES:
+        return False, "The print state is active or unknown."
+    if status.get("idle_timeout_state") not in SAFE_IDLE_TIMEOUT_STATES:
+        return False, "Klipper reports active or unknown hardware activity."
+    if status.get("is_paused") is not False:
+        return False, "The print pause state is active or unknown."
+    if status.get("manual_probe_active") is not False:
+        return False, "A probe or calibration operation may be active."
+    if status.get("cfs_activity") != "idle":
+        return False, "Native CFS operation state is unknown; recovery is blocked."
+    return True, "Native print and hardware state is idle."
+
+
+NATIVE_PROCESS_TOKENS = {
+    "Moonraker": b"moonraker.py",
+    "Klipper": b"klippy.py",
+    "Creality device manager": b"device_manager",
+    "Creality discovery": b"/usr/bin/mdns",
+    "Creality web server": b"web-server",
+    "Creality app server": b"app-server",
+    "Creality master server": b"master-server",
+    "Creality display server": b"display-server",
+}
+
+
+def native_process_status(proc_root="/proc"):
+    """Check required native processes without contacting any web frontend."""
+    found = set()
+    try:
+        names = os.listdir(proc_root)
+    except OSError:
+        return False, tuple(NATIVE_PROCESS_TOKENS)
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc_root, name, "cmdline"), "rb") as stream:
+                command = stream.read(65536).lower()
+        except OSError:
+            continue
+        for label, token in NATIVE_PROCESS_TOKENS.items():
+            if token.lower() in command:
+                found.add(label)
+    missing = tuple(label for label in NATIVE_PROCESS_TOKENS if label not in found)
+    return not missing, missing
+
+
+def _secure_dir(path, mode=None):
+    info = os.lstat(path)
+    actual_mode = stat.S_IMODE(info.st_mode)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            actual_mode & 0o022 or (mode is not None and actual_mode != mode)):
+        raise RecoveryError("Recovery directory permissions are unsafe.")
+
+
+def _secure_regular(path, expected=None):
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            info.st_nlink != 1):
+        raise RecoveryError("A recovery file is not a safe root-owned regular file.")
+    if expected is not None:
+        if (stat.S_IMODE(info.st_mode) != expected["mode"] or
+                info.st_uid != expected["uid"] or info.st_gid != expected["gid"] or
+                _sha256(path) != expected["sha256"]):
+            raise RecoveryError("A Helper Script file differs from its ownership record.")
+    return info
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _write_atomic(path, document):
+    parent = os.path.dirname(path)
+    _secure_dir(parent)
+    fd, temporary = tempfile.mkstemp(prefix=JOURNAL_NAME + ".new-", dir=parent)
+    published = False
+    try:
+        os.fchown(fd, 0, 0)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb", closefd=False) as stream:
+            stream.write(json.dumps(document, sort_keys=True, indent=2,
+                                    ensure_ascii=True).encode("utf-8") + b"\n")
+            stream.flush()
+            os.fsync(fd)
+        os.replace(temporary, path)
+        published = True
+        dir_fd = os.open(parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    finally:
+        os.close(fd)
+        if not published:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(temporary)
+
+
+def _write_owned_file(path, data, mode):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(path, flags, mode)
+    try:
+        os.fchown(fd, 0, 0)
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "wb", closefd=False) as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _validate_snapshot(entries, app_root):
+    seen = set()
+    root = os.path.abspath(app_root)
+    for item in entries:
+        if not isinstance(item, dict) or set(item) != {
+                "path", "sha256", "mode", "uid", "gid"}:
+            raise RecoveryError("Recovery journal ownership manifest is invalid.")
+        relative = item["path"]
+        if (not isinstance(relative, str) or not relative or os.path.isabs(relative) or
+                os.path.normpath(relative) != relative or relative in (".", "..") or
+                relative.startswith(".." + os.sep) or "\\" in relative):
+            raise RecoveryError("Recovery journal path is outside the Helper Script directory.")
+        absolute = os.path.abspath(os.path.join(root, relative))
+        if os.path.commonpath((root, absolute)) != root or relative in seen:
+            raise RecoveryError("Recovery journal contains an unsafe or duplicate path.")
+        seen.add(relative)
+        if (not isinstance(item["sha256"], str) or
+                not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) or
+                type(item["mode"]) is not int or item["mode"] & 0o022 or
+                type(item["uid"]) is not int or item["uid"] != 0 or
+                type(item["gid"]) is not int or item["gid"] != 0):
+            raise RecoveryError("Recovery journal file metadata is invalid.")
+    if "ownership-registry.json" not in seen or "scripts/stock-first-recovery.py" not in seen:
+        raise RecoveryError("Recovery journal is missing its recovery core manifest.")
+
+
+class RecoveryManager:
+    def __init__(self, app_root, ui, bootstrap_module=None, state_probe=None,
+                 cfs_activity_probe=None, stock_check=None, native_check=None,
+                 handlers=None, unlink=None):
+        self.app_root = os.path.abspath(app_root)
+        self.udisk_root = os.path.dirname(self.app_root)
+        self.ui = ui
+        self.bootstrap = bootstrap_module or _load_bootstrap(self.app_root)
+        self.state_probe = state_probe or query_klipper_status
+        self.cfs_activity_probe = cfs_activity_probe
+        self.stock_check = stock_check or self._stock_check
+        self.native_check = native_check or self._native_check
+        self.handlers = RECOVERY_HANDLERS if handlers is None else handlers
+        self.unlink = unlink or os.unlink
+        self.journal_path = os.path.join(self.udisk_root, JOURNAL_NAME)
+
+    def _stock_check(self, app_root):
+        return self.bootstrap.run_checker(app_root, print_output=False)
+
+    def _native_check(self):
+        try:
+            status = self.state_probe()
+        except Exception:
+            return False, "Native Klipper read-only status is unavailable."
+        if status.get("klipper_state") != "ready":
+            return False, "Native Klipper is not healthy."
+        healthy, missing = native_process_status()
+        if not healthy:
+            return False, "Native services are not all verified: " + ", ".join(missing)
+        return True, "Native Klipper and required Creality services are present."
+
+    def _activity_status(self):
+        try:
+            status = self.state_probe()
+        except Exception as error:
+            return False, str(error)
+        if self.cfs_activity_probe is not None:
+            try:
+                status["cfs_activity"] = self.cfs_activity_probe(status)
+            except Exception:
+                status["cfs_activity"] = "unknown"
+        return evaluate_idle_status(status)
+
+    def _validate_installation(self):
+        if os.path.basename(self.app_root) != APP_NAME:
+            raise RecoveryError("Recovery target is not the dedicated Helper Script installation.")
+        self.bootstrap.reject_symlink_components(self.udisk_root)
+        self.bootstrap.secure_directory(self.udisk_root)
+        self.bootstrap.secure_directory(self.app_root, exact_mode=0o700)
+        registry_path = os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)
+        registry = self.bootstrap.validate_registry(registry_path, self.app_root)
+        self.bootstrap.validate_install_layout(self.app_root, registry)
+        return registry
+
+    def _verify_preconditions(self):
+        idle, reason = self._activity_status()
+        if not idle:
+            raise RecoveryError(reason)
+        registry = self._validate_installation()
+        if self.stock_check(self.app_root) != 0:
+            raise RecoveryError("Stock integrity is not verified; recovery is blocked.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError(reason)
+        return registry
+
+    def _active_features(self, registry):
+        active = []
+        for feature_id, feature in registry["features"].items():
+            if feature_id == CORE_FEATURE or feature["transaction_state"] == "disabled":
+                continue
+            if feature_id not in self.handlers:
+                raise RecoveryError("No verified recovery handler exists for installed feature: " +
+                                    feature_id)
+            active.append((feature_id, feature))
+        return active
+
+    def revert_to_stock(self, confirm=None):
+        with self.bootstrap.operation_lock(self.udisk_root):
+            registry = self._verify_preconditions()
+            active = self._active_features(registry)
+            if not (confirm or self.ui.confirm)(REVERT_CONFIRMATION):
+                self.ui.final_result("Operation cancelled", "The Helper Script installation is unchanged.")
+                return False
+            for feature_id, feature in active:
+                handler = self.handlers[feature_id]
+                if handler(feature_id, feature, self.app_root) is not True:
+                    raise RecoveryError("Recovery handler did not verify feature disablement: " +
+                                        feature_id)
+            if active:
+                replacement = json.loads(json.dumps(registry))
+                for feature_id, _ in active:
+                    replacement["features"][feature_id]["transaction_state"] = "disabled"
+                registry_path = os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)
+                digest = self.bootstrap.registry_digest(replacement)
+                self.bootstrap.atomic_registry_update(registry_path, self.app_root,
+                                                      replacement, digest)
+            self._verify_postconditions()
+            self.ui.final_result(
+                "Stock recovery verified",
+                "All registered optional features are disabled; native Creality files and settings were preserved.",
+                success=True,
+            )
+            return True
+
+    def _verify_postconditions(self):
+        registry = self._validate_installation()
+        if self.stock_check(self.app_root) != 0:
+            raise RecoveryError("Stock integrity verification failed after recovery.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError("Native recovery could not be verified: " + reason)
+        idle, reason = self._activity_status()
+        if not idle:
+            raise RecoveryError("Printer state changed during recovery: " + reason)
+        return registry
+
+    def complete_uninstall(self, confirm=None, fault_hook=None):
+        with self.bootstrap.operation_lock(self.udisk_root):
+            registry = self._verify_preconditions()
+            if self._active_features(registry):
+                raise RecoveryError("Disable all registered add-ons before Complete Uninstall.")
+            self._reject_unowned_bytecode()
+            if not (confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
+                self.ui.final_result("Operation cancelled", "The verified Stock Creality recovery remains installed.")
+                return False
+            return self._begin_or_resume_uninstall(registry, fault_hook=fault_hook)
+
+    def _reject_unowned_bytecode(self):
+        """Avoid deleting the core before discovering tolerated legacy caches."""
+        found = []
+        for relative in self.bootstrap.LEGACY_BYTECODE_PATHS:
+            path = os.path.join(self.app_root, *relative.split("/"))
+            if os.path.lexists(path):
+                found.append(relative)
+        if found:
+            raise RecoveryError(
+                "Complete Uninstall is blocked by preserved legacy bytecode artifacts; "
+                "review them separately before removing the recovery core.")
+
+    def _begin_or_resume_uninstall(self, registry=None, fault_hook=None):
+        if os.path.lexists(self.journal_path):
+            journal = self._load_journal()
+        else:
+            registry = registry or self._validate_installation()
+            owned = [dict(item) for feature in registry["features"].values()
+                     for item in feature["owned_paths"]]
+            _validate_snapshot(owned, self.app_root)
+            checker = self._prepare_checker_bundle(owned)
+            journal = {
+                "schema": 1,
+                "operation": "complete-uninstall",
+                "phase": "removing",
+                "app_name": APP_NAME,
+                "registry_digest": self.bootstrap.registry_digest(registry),
+                "registry_snapshot": registry,
+                "entries": owned,
+                "cursor": 0,
+                "checker_bundle": os.path.basename(checker),
+                "checker_files": self._checker_bundle_hashes(checker),
+            }
+            self._write_journal(journal)
+        return self._resume_uninstall(journal, fault_hook=fault_hook)
+
+    def _prepare_checker_bundle(self, entries):
+        by_path = {item["path"]: item for item in entries}
+        checker_rel = "scripts/integrity/stock-integrity-check.py"
+        reference_rel = self.bootstrap.REFERENCE_FILES
+        source_paths = [checker_rel] + [
+            os.path.join(self.bootstrap.APPROVED_DIR, name) for name in reference_rel]
+        for relative in source_paths:
+            if relative not in by_path:
+                raise RecoveryError("Approved stock checker is not registered for recovery.")
+        bundle = tempfile.mkdtemp(prefix=VERIFY_PREFIX, dir=self.udisk_root)
+        os.chown(bundle, 0, 0)
+        os.chmod(bundle, 0o700)
+        script_dir = os.path.join(bundle, "scripts", "integrity")
+        refs_dir = os.path.join(bundle, *self.bootstrap.APPROVED_DIR.split("/"))
+        os.makedirs(script_dir, mode=0o700)
+        os.makedirs(refs_dir, mode=0o700)
+        for directory in (os.path.join(bundle, "scripts"), script_dir,
+                          os.path.join(bundle, "references"),
+                          os.path.dirname(refs_dir), refs_dir):
+            os.chown(directory, 0, 0)
+            os.chmod(directory, 0o700)
+        copies = [(checker_rel, os.path.join(script_dir, "stock-integrity-check.py"))]
+        for name in reference_rel:
+            relative = os.path.join(self.bootstrap.APPROVED_DIR, name)
+            copies.append((relative, os.path.join(refs_dir, name)))
+        try:
+            for relative, target in copies:
+                source = os.path.join(self.app_root, *relative.split("/"))
+                record = by_path[relative]
+                self.bootstrap.secure_file(source, record["mode"])
+                if _sha256(source) != record["sha256"]:
+                    raise RecoveryError("Approved stock checker/reference changed before staging.")
+                _write_owned_file(target, self.bootstrap.read_bytes(source), record["mode"])
+                _secure_regular(target, record)
+            return bundle
+        except BaseException:
+            shutil.rmtree(bundle)
+            raise
+
+    def _checker_bundle_hashes(self, bundle):
+        result = {}
+        for root, dirs, files in os.walk(bundle, followlinks=False):
+            for directory in dirs:
+                if os.path.islink(os.path.join(root, directory)):
+                    raise RecoveryError("Recovery checker bundle contains a symbolic link.")
+            for name in files:
+                path = os.path.join(root, name)
+                relative = os.path.relpath(path, bundle).replace(os.sep, "/")
+                info = _secure_regular(path)
+                result[relative] = {"sha256": _sha256(path),
+                                    "mode": stat.S_IMODE(info.st_mode)}
+        if len(result) != 5:
+            raise RecoveryError("Recovery checker bundle is incomplete.")
+        return result
+
+    def _write_journal(self, journal):
+        _write_atomic(self.journal_path, journal)
+
+    def _load_journal(self):
+        self.bootstrap.reject_symlink_components(self.journal_path)
+        self.bootstrap.secure_file(self.journal_path)
+        journal = self.bootstrap.load_json_unique(self.journal_path)
+        if (not isinstance(journal, dict) or set(journal) != {
+                "schema", "operation", "phase", "app_name", "registry_digest",
+                "registry_snapshot", "entries", "cursor", "checker_bundle",
+                "checker_files"} or
+                journal["schema"] != 1 or journal["operation"] != "complete-uninstall" or
+                journal["app_name"] != APP_NAME or
+                journal["phase"] not in ("removing", "verifying", "finalizing") or
+                not re.fullmatch(r"[0-9a-f]{64}", str(journal["registry_digest"])) or
+                type(journal["cursor"]) is not int or
+                not isinstance(journal["entries"], list) or
+                not isinstance(journal["checker_files"], dict)):
+            raise RecoveryError("Interrupted recovery journal is invalid; preserve it for review.")
+        _validate_snapshot(journal["entries"], self.app_root)
+        registry = journal["registry_snapshot"]
+        if (not isinstance(registry, dict) or
+                self.bootstrap.registry_digest(registry) != journal["registry_digest"] or
+                registry.get("schema") != 1 or
+                registry.get("transaction_state") != "committed" or
+                not isinstance(registry.get("features"), dict)):
+            raise RecoveryError("Interrupted recovery registry snapshot is invalid.")
+        try:
+            self.bootstrap.validate_registry_data(registry, self.app_root)
+        except Exception as error:
+            raise RecoveryError("Interrupted recovery registry snapshot is invalid.") from error
+        if any(feature_id != CORE_FEATURE and
+               feature.get("transaction_state") != "disabled"
+               for feature_id, feature in registry["features"].items()):
+            raise RecoveryError(
+                "Interrupted uninstall journal includes an add-on that was not disabled.")
+        snapshot_entries = [item for feature in registry["features"].values()
+                            for item in feature.get("owned_paths", [])]
+        if sorted(snapshot_entries, key=lambda item: item["path"]) != sorted(
+                journal["entries"], key=lambda item: item["path"]):
+            raise RecoveryError("Interrupted recovery manifest does not match the registry snapshot.")
+        if (not isinstance(journal["checker_bundle"], str) or
+                not journal["checker_bundle"].startswith(VERIFY_PREFIX) or
+                os.path.basename(journal["checker_bundle"]) != journal["checker_bundle"]):
+            raise RecoveryError("Interrupted recovery checker path is invalid.")
+        if journal["cursor"] > len(journal["entries"]):
+            raise RecoveryError("Interrupted recovery cursor is outside its manifest.")
+        return journal
+
+    def _verify_checker_bundle(self, journal):
+        bundle = os.path.join(self.udisk_root, journal["checker_bundle"])
+        self.bootstrap.reject_symlink_components(bundle)
+        _secure_dir(bundle, 0o700)
+        actual = self._checker_bundle_hashes(bundle)
+        if actual != journal["checker_files"]:
+            raise RecoveryError("Interrupted recovery checker/reference copy changed.")
+        return bundle
+
+    def _run_checker_bundle(self, bundle):
+        checker = os.path.join(bundle, "scripts", "integrity",
+                               "stock-integrity-check.py")
+        reference = os.path.join(bundle, *self.bootstrap.APPROVED_DIR.split("/"))
+        return self.bootstrap.run_checker_file(checker, reference,
+                                               print_output=False)
+
+    def _resume_uninstall(self, journal, fault_hook=None):
+        bundle = self._verify_checker_bundle(journal)
+        idle, reason = self._activity_status()
+        if not idle:
+            raise RecoveryError(reason)
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError(reason)
+        if self._run_checker_bundle(bundle) != 0:
+            raise RecoveryError("Stock integrity is not verified; removal is blocked.")
+        app_root = self.app_root
+        registry_path = os.path.join(app_root, self.bootstrap.REGISTRY_NAME)
+        recovery_rel = "scripts/stock-first-recovery.py"
+        registry_rel = self.bootstrap.REGISTRY_NAME
+        # Keep the recovery code and registry until every other registered file
+        # has been removed and the copied stock checker has passed post-checks.
+        ordered = [item for item in journal["entries"]
+                   if item["path"] not in (registry_rel, recovery_rel)]
+        ordered += [item for item in journal["entries"] if item["path"] == registry_rel]
+        ordered += [item for item in journal["entries"] if item["path"] == recovery_rel]
+        if len(ordered) != len(journal["entries"]):
+            raise RecoveryError("Recovery manifest ordering is invalid.")
+        cursor = min(journal["cursor"], len(ordered))
+        if journal["entries"] != ordered:
+            journal["entries"] = ordered
+            journal["cursor"] = cursor
+            self._write_journal(journal)
+        # A committed cursor is the only evidence that an earlier unlink was
+        # intentional. Missing future files or reappeared prior files fail shut.
+        for index, item in enumerate(ordered):
+            path = os.path.join(app_root, *item["path"].split("/"))
+            exists = os.path.lexists(path)
+            if index < cursor and exists:
+                raise RecoveryError("Interrupted recovery state differs from its journal.")
+            if index >= cursor and not exists:
+                raise RecoveryError("A registered Helper Script file disappeared during recovery.")
+            if exists:
+                self.bootstrap.reject_symlink_components(path)
+                _secure_regular(path, item)
+        for index in range(cursor, len(ordered)):
+            item = ordered[index]
+            path = os.path.join(app_root, *item["path"].split("/"))
+            if os.path.lexists(path):
+                self.bootstrap.reject_symlink_components(path)
+                _secure_regular(path, item)
+                self.unlink(path)
+            journal["cursor"] = index + 1
+            self._write_journal(journal)
+            if fault_hook is not None:
+                fault_hook(index, item)
+        journal["phase"] = "verifying"
+        self._write_journal(journal)
+        if self._run_checker_bundle(bundle) != 0:
+            raise RecoveryError("Post-recovery stock integrity verification failed.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError("Native Creality services could not be verified after recovery: " + reason)
+        idle, reason = self._activity_status()
+        if not idle:
+            raise RecoveryError("Printer state changed during recovery: " + reason)
+        # Only known installation directories are removed; unknown artifacts are
+        # never recursively deleted. The manifest validation required a closed
+        # layout before publication of this transaction.
+        known_dirs = ("bin", "scripts/integrity", "scripts", "references/approved-v3",
+                      "references", "review-candidate")
+        for relative in known_dirs:
+            path = os.path.join(app_root, *relative.split("/"))
+            if os.path.isdir(path) and not os.path.islink(path):
+                os.rmdir(path)
+        if os.path.isdir(app_root) and not os.path.islink(app_root):
+            os.rmdir(app_root)
+        journal["phase"] = "finalizing"
+        self._write_journal(journal)
+        if self._run_checker_bundle(bundle) != 0:
+            raise RecoveryError("Final stock integrity verification failed.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError("Final native service verification failed: " + reason)
+        # These exact transaction-owned paths are created by this invocation.
+        shutil.rmtree(bundle)
+        os.unlink(self.journal_path)
+        dir_fd = os.open(self.udisk_root, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+        self.ui.final_result(
+            "Complete Uninstall verified",
+            "Registered Helper Script files were removed; native services and stock integrity verified.",
+            success=True,
+        )
+        return True
+
+    def run(self, confirm=None, complete_confirm=None):
+        if os.path.lexists(self.journal_path):
+            with self.bootstrap.operation_lock(self.udisk_root):
+                journal = self._load_journal()
+                bundle = self._verify_checker_bundle(journal)
+                if self._run_checker_bundle(bundle) != 0:
+                    raise RecoveryError("Stock integrity is not verified; recovery is blocked.")
+                if not (complete_confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
+                    self.ui.final_result("Operation cancelled", "The recovery journal was preserved.")
+                    return False
+                return self._resume_uninstall(journal)
+        if not self.revert_to_stock(confirm=confirm):
+            return True
+        if not (complete_confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
+            self.ui.final_result("Stock recovery verified", "The Helper Script core remains available.",
+                                 success=True)
+            return True
+        return self.complete_uninstall(confirm=lambda _message: True)
+
+
+def run(app_root, ui=None, **kwargs):
+    if not hasattr(os, "geteuid") or os.geteuid() != 0:
+        raise RecoveryError("Stock First recovery must run as root.")
+    bootstrap = kwargs.pop("bootstrap_module", None) or _load_bootstrap(app_root)
+    ui = ui or bootstrap._load_ui(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))).TerminalUI()
+    return RecoveryManager(app_root, ui, bootstrap_module=bootstrap,
+                           **kwargs).run()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app-root", default="/mnt/UDISK/" + APP_NAME)
+    args = parser.parse_args(argv)
+    try:
+        return 0 if run(args.app_root) else 1
+    except (RecoveryError, OSError, ValueError) as error:
+        print("Recovery could not be verified; no stock files were changed.",
+              file=sys.stderr)
+        print(str(error), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

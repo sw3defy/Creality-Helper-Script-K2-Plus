@@ -241,9 +241,14 @@ change or physical validation is part of this bootstrap revision.
 status, progress, and terminal detection. It uses ANSI colors only for interactive
 terminals, respects `NO_COLOR` and `TERM=dumb`, and disables colors for redirected
 output. ASCII dividers work in BusyBox, PuTTY, Windows OpenSSH, and legacy terminal
-encodings. The menu groups the preserved options into five sections and keeps
-unvalidated modifying actions locked. Read-only logs, installed-core reporting,
-and firmware summary are available only after startup integrity checks.
+encodings. The menu groups the preserved options into six sections and retains
+options 0–29. Option 30 routes to the standalone Stock First recovery module.
+That module is available separately from the menu and does not call Moonraker or
+a frontend. Recovery currently fails closed on this target because a native CFS
+mechanical-idle signal has not been verified. See the [recovery design and
+offline evidence](stock-first-recovery.md). Read-only logs, installed-core
+reporting, and firmware summary are available only after startup integrity
+checks.
 
 `scripts/stock-first-dependencies.py` is a reusable testable manager for future
 synthetic feature handlers. It resolves required dependencies in declaration

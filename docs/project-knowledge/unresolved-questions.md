@@ -31,9 +31,32 @@ test register is updated.
 - Can a supported Python 3.9-compatible upstream base or carefully maintained
   backport be produced without losing v0.11 security and API correctness? The
   selected v0.11.0 source explicitly requires Python 3.10 or later.
-- What exact official Fluidd and Mainsail production builds and API paths should
-  be used for a synthetic end-to-end candidate harness? The existing source
-  inventory is not a full-build runtime result.
+- Which pinned Fluidd and Mainsail production builds and API paths should be
+  used for a synthetic end-to-end candidate harness? The native Fluidd bundle
+  is verified as upstream v1.30.0 at `f3e4ac3c5c795051af26c6d195b6fd768c1e8906`,
+  but it has not been run against the candidate and is not full-build runtime
+  acceptance. The exact candidate baseline remains to be selected.
+- Which exact DNS-SD records and request routes does Creality Print use? Native
+  mDNS process arguments and service startup are verified, but a multicast query
+  timed out and no current Creality Print session was correlated with observed
+  sockets. The native `app-server` MQTT connection is not attributed to
+  Creality Print.
+- What are the complete proprietary touchscreen, device-manager, app-server,
+  native web-server and Moonraker IPC/caller relationships? Their active
+  processes, startup order, selected dependencies, and some listeners are
+  verified; socket endpoints are partly mapped, but endpoint-level
+  request/response behavior and the touchscreen caller graph remain unknown.
+- What exact native Moonraker runtime version/commit is reported? The API
+  version is 1.0.5 and its version field returns `?`; the local source tree
+  matches the archived stock tree and is closest to upstream v0.8.0, but its
+  exact fork commit is unproven.
+- Which read-only native CFS field or interlock can reliably prove that every
+  CFS motor operation is idle before recovery? The current gate correctly returns
+  UNKNOWN and blocks recovery; connection and print state are insufficient.
+- Can the option-30 recovery module be exercised through the complete failed
+  install/update and final-cleanup interruption windows on the target filesystem
+  while preserving an independent recovery path, without touching native stock?
+  Synthetic ext4 exception injection is partial evidence only.
 
 ## Evidence gaps
 
@@ -42,7 +65,9 @@ test register is updated.
 - The complete raw MR01–MR43 packet and a Moonraker database migration
   acceptance result were not recovered in the inspected project knowledge.
 - The full proprietary touchscreen, Creality app-server, device-manager and
-  Creality Print caller graph was unavailable; no new network trace was taken.
+  Creality Print caller graph remains unavailable. Runtime service and socket
+  inspection improved the map, but no Creality Print session trace or successful
+  DNS-SD packet capture was obtained.
 - Some historical operator reports do not retain raw logs in this repository.
   Their summarized outcomes remain historical, not independently reproduced.
 - CFS initialization regression causation after a prior add-on install is

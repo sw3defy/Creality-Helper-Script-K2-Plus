@@ -27,7 +27,7 @@ These requirements apply to every agent and future assignment in this repository
 
 **STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has
 absolute priority. These requirements cannot be relaxed, bypassed, or temporarily
-suspended and apply to all 29 menu options, dependencies, and future updates.
+suspended and apply to all 30 menu options, dependencies, and future updates.
 
 - Preserve original Creality firmware, scripts, macros, configuration, calibration,
   startup scripts, service definitions, `rc.local`, movement, homing, CFS, fan
@@ -48,6 +48,13 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   that change. A normal Yes/No confirmation does not grant an exception.
 - Never access or deploy to a physical printer unless the project owner explicitly
   authorizes that separate validation assignment.
+- The project owner has authorized persistent root SSH access for direct
+  read-only investigation. Use the dedicated local SSH key and verify the host
+  key against the existing trusted pin. Never put passwords or private keys in
+  Codex chat, GitHub, source code, or public documentation. Root access does not
+  broaden the operation scope: installation, recovery, runtime switching,
+  service restart, and hardware actions still need authorization in the current
+  assignment.
 - Do not enable the public installer or enable features before their individual
   validation. Preserve menu numbering and validate features in numerical order.
 - Preserve the established camera functionality requirements for future feature
@@ -111,6 +118,48 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   against a malicious root user who can change both files and registry.
 - Keep the public installer disabled. Development entry points must remain separate.
 
+## Mandatory Revert to Stock Creality recovery
+
+- Menu option 30 is permanently reserved for **Revert to Stock Creality**. Every
+  current and future feature must have a documented and tested recovery procedure
+  that integrates with this central recovery design.
+- Provide two distinct levels: **Revert to Stock** disables all Helper Script
+  additions and returns operation to native Creality services; **Complete
+  Uninstall** removes independently owned Helper Script components only after
+  verified native recovery. Require separate confirmation for Complete Uninstall.
+- Preserve original Creality firmware, scripts, macros, configuration, services,
+  and current calibration, CFS/network settings, print history, and G-code files.
+  Never restore historical calibration/configuration merely to match old hashes.
+  Never perform a factory reset or firmware reinstallation.
+- Use only the verified ownership registry and approved stock reference. Disable
+  or remove only exact, positively identified Helper Script-owned paths. Preserve
+  unknown files and artifacts for review. Integrity verification must allow the
+  documented native calibration/runtime deltas and must never overwrite them.
+- Before recovery mutation, verify the printer is idle and that no print or
+  hardware operation is active using reliable native state. If state is unknown,
+  contradictory, or active, fail closed without changing files or services.
+- Serialize recovery with the secure transaction lock. Journal intent and each
+  publication/removal step durably; make recovery idempotent and interruption-safe.
+  Failed installs/updates, candidate startup failure, or interruption must leave
+  an independent recovery entry point available.
+- The recovery entry point must not depend on Moonraker, Fluidd, Mainsail, the
+  candidate runtime, or another optional add-on. Keep its verified core files and
+  dependencies outside add-on-owned mutable paths.
+- Verify protected stock integrity, exact owned-component state, native service
+  health, and native communication after recovery. Report success only when every
+  required verification passes; otherwise report recovery as unverified and retain
+  the journal and evidence for repair.
+- Use this exact Revert to Stock confirmation after describing the operation:
+
+  ```text
+  This will revert your printer to Stock Creality operation.
+  Your printer settings, calibration and personal files will be preserved.
+  Do you want to proceed: yes (y) / no (n)?
+  ```
+
+  Complete Uninstall must separately explain removal of owned Helper Script
+  components and request its own confirmation with the shared input rules.
+
 ## Terminal interface
 
 - Use the shared Sw3Defy terminal UI module: cyan/blue identity and prompts, green
@@ -119,7 +168,7 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
 - Respect `NO_COLOR`, `TERM=dumb`, redirected output, and terminals without color.
   Use ASCII framing when Unicode is unsupported, reset color after every message,
   handle narrow widths, and require no UI package beyond the native runtime.
-- Preserve menu option numbers 1-29 and option 0. Keep unvalidated mutations
+- Preserve menu option numbers 1-30 and option 0. Keep unvalidated mutations
   locked; read-only status must describe actual capabilities.
 
 ## Runtime and validation

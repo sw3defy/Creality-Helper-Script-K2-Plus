@@ -25,6 +25,7 @@ SECTIONS = (
     ("03 / APPLICATIONS & INTEGRATIONS", (12, 13, 14, 15, 16)),
     ("04 / SYSTEM MAINTENANCE", (17, 18, 19, 20, 21, 22)),
     ("05 / DIAGNOSTICS & UPDATES", (23, 24, 25, 26, 27, 28, 29)),
+    ("06 / RECOVERY", (30,)),
 )
 
 FEATURES = {
@@ -57,6 +58,7 @@ FEATURES = {
     27: "Audit Moonraker configuration",
     28: "K2 Plus Firmware Inspector",
     29: "Safe Update Manager",
+    30: "Revert to Stock Creality",
 }
 
 
@@ -85,7 +87,7 @@ def _redact(value, key=""):
     if isinstance(value, (list, tuple)):
         return [_redact(v, key) for v in value]
     if isinstance(value, str):
-        return value.replace("\r", " ").replace("\n", " ")[:1000]
+        return value.replace("\n", " ").replace("\n", " ")[:1000]
     if value is None or type(value) in (bool, int, float):
         return value
     return repr(value)[:1000]
@@ -304,7 +306,7 @@ class TerminalUI:
         line = self.input_stream.readline()
         if line == "":
             return None
-        return line.rstrip("\r\n")
+        return line.rstrip("\n")
 
     def confirm(self, explanation, question="Do you want to proceed: yes (y) / no (n)?"):
         """Return False for all cancellation and invalid termination paths."""
@@ -341,7 +343,7 @@ class TerminalUI:
                 number = int(answer, 10)
                 if number == 0 or number in FEATURES:
                     return number
-            self.status("WARN", "Choose a listed option from 0 to 29.")
+            self.status("WARN", "Choose a listed option from 0 to 30.")
             self._write(self._paint("Select an option: ", CYAN))
 
 

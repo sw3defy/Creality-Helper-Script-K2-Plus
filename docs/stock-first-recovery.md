@@ -1,0 +1,111 @@
+# Stock First recovery design and offline verification
+
+Updated 2026-12-01. This document describes the independently owned recovery
+code and its limits. It does not authorize or record a printer-side mutation.
+
+## Required behavior
+
+Menu option 30 is **Revert to Stock Creality**. The first confirmation is:
+
+```text
+This will revert your printer to Stock Creality operation.
+Your printer settings, calibration and personal files will be preserved.
+Do you want to proceed: yes (y) / no (n)?
+```
+
+The second, separate confirmation offers **Complete Uninstall**. Revert leaves
+the core recovery path installed and requires every registered optional feature
+to have a verified disable handler. Complete Uninstall is permitted only after
+all optional features are disabled. The current registry supports only the core;
+there are no production feature handlers. An active unrecognized feature fails
+closed.
+
+## Code and file-operation manifest
+
+Development source components copied to the exact owned core paths:
+
+| Source | Installed Helper Script path | Purpose |
+|---|---|---|
+| `scripts/stock-first-recovery.py` | `scripts/stock-first-recovery.py` | Standalone recovery engine; no Moonraker or frontend import. |
+| `scripts/stock-first-recovery.sh` | `bin/stock-first-recovery.sh` | Direct recovery launcher, separate from the development menu. |
+| `scripts/stock-first-menu.py` | `scripts/stock-first-menu.py` | Routes option 30 and blocks ordinary actions when startup integrity fails. |
+| `scripts/stock-first-ui.py` | `scripts/stock-first-ui.py` | Adds the recovery section and preserves options 0–29. |
+| `scripts/stock-first-bootstrap.py` | `bin/stock-first-bootstrap.py` | Registers the two recovery components in the core ownership manifest. |
+
+The ownership registry and exact file hashes are created and checked by the
+existing bootstrap. Runtime recovery reads the native approved schema-3 stock
+reference and registry; it does not restore stock, calibration, CFS, networking,
+print history, or G-code. Unknown files, symlinks, altered owned files, an
+unrecognized active feature, and tolerated but unowned legacy bytecode block
+Complete Uninstall. Only positively registered files can be removed.
+
+The Complete Uninstall transaction stages a private copy of the stock checker
+and approved reference files, writes a root-owned journal with the registry
+snapshot and exact file manifest, and removes registered files in a recorded
+order. It retains the registry and recovery module until other registered files
+are removed. It verifies stock integrity, native service presence, and idle
+state before reporting success. On a journaled interruption it validates the
+manifest and resumes from the committed cursor; missing future files or
+reappeared earlier files fail closed. No recursive deletion is used for the
+Helper Script tree; only known empty install directories and the exact
+transaction-owned verifier bundle are removed.
+
+## Independent idle and native checks
+
+The recovery module queries Klipper's local read-only Unix socket using only
+`objects/query`. It requests bounded print, pause, probe, Klipper, and CFS
+connectivity fields. The response is reduced in memory to allowlisted state
+values; raw CFS data and identifiers are not emitted. Recovery requires ready
+Klipper, an inactive print/pause/probe state, an idle timeout state, and a
+verified idle indication for every relevant hardware subsystem. It also checks
+the required native Creality service processes. Recovery does not call
+Moonraker, Fluidd, Mainsail, G-code, or a hardware command.
+
+The read-only TEST 01.03 inspection found that the native `box` status provides
+connectivity and slot metadata but no verified mechanical-busy/idle indicator.
+The reviewed compiled CFS wrapper contains operation methods, but no reliable
+idle field or state pattern was independently verified. Therefore the recovery
+gate classifies CFS activity as `UNKNOWN` and blocks both levels before consent
+or mutation on this K2 Plus. A connected/standby value is not proof that CFS
+motors are idle. This is a genuine physical-use blocker, not a passed recovery
+operation.
+
+## Offline test evidence
+
+The new synthetic test module covers framed read-only Klipper API transport,
+response sanitization, print/pause/probe/CFS fail-closed gates, refusal of an
+unhandled feature, rejection of unowned bytecode, refusal before consent when
+CFS is unknown, and a simulated interruption followed by journal-based
+completion using root-owned synthetic files.
+
+Results on a Linux ext4 working copy with root-owned fixtures:
+
+| Check | Result | Boundary |
+|---|---|---|
+| Recovery-focused tests, Python 3.15.2 | PASS 8/8 | Synthetic API/socket, menu routing, gate, ownership and injected interruption fixtures. |
+| Complete unittest suite, Python 3.15.2 | PASS 176/176 | Offline synthetic project tests; not target runtime or physical acceptance. |
+| Recovery-focused tests, Python 3.9.25 | PASS 8/8 | Same fixture scope. |
+| Complete unittest suite, Python 3.9.25 | PASS 176/176 | Offline synthetic project tests; not target runtime or physical acceptance. |
+| Printer recovery / physical idle gate | BLOCKED | No verified native CFS mechanical-idle source; no recovery action was run. |
+
+These tests verify code paths and simulated interruption behavior only. They do
+not establish target-specific Dropbear/Python compatibility, power-loss
+durability, recovery during a real update/candidate failure, native print
+quality, or physical recovery success.
+
+## Remaining work before physical recovery acceptance
+
+- Identify and independently verify a read-only native CFS operation-idle
+  indicator or safe native interlock that prevents recovery during all CFS
+  motor operations. Until then, both recovery levels must remain blocked.
+- Audit the complete target runtime dependencies and test the recovery launcher
+  on the printer's Python 3.9.12/BusyBox environment without mutation.
+- Exercise failed installation/update and interruption recovery from a copied
+  UDISK fixture, including the final cleanup boundary and preserved unknown
+  artifacts.
+- Obtain a separate physical acceptance assignment. Verify preservation of
+  live calibration, CFS/network settings, print history and G-code, and native
+  service/integrity results without factory reset or stock restoration.
+
+No native Creality files, services, Fluidd files, nginx configuration, or
+printer settings were changed for this implementation.

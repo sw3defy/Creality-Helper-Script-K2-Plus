@@ -22,26 +22,54 @@ def run(app_root, already_verified=False):
     bootstrap = load(os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
                      "stock_first_bootstrap")
     ui = ui_module.TerminalUI()
-    registry = bootstrap.validate_registry(
-        os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+    startup_error = None
+    registry = {}
     if not already_verified:
         ui.progress("Verifying original Creality firmware and configuration...")
-    if not already_verified and bootstrap.run_checker(app_root, print_output=False) != 0:
-        ui.status("FAIL", "Stock integrity verification failed; menu operations are blocked.")
-        return 1
+    try:
+        registry = bootstrap.validate_registry(
+            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        bootstrap.validate_install_layout(app_root, registry)
+        if (not already_verified and
+                bootstrap.run_checker(app_root, print_output=False) != 0):
+            raise RuntimeError("Stock integrity verification failed")
+    except Exception as error:
+        startup_error = str(error)
+        ui.status("FAIL", "Stock integrity could not be verified; ordinary menu actions are blocked.")
+        ui.status("WARN", "The independent recovery entry point remains available for diagnosis.")
     try:
         bootstrap.load_approved_identity(app_root)
         verified_identity = bootstrap._live_firmware_identity(app_root, "/")
     except (OSError, RuntimeError):
         verified_identity = None
-    info = bootstrap.display_information("VERIFIED", verified_identity)
+    info = bootstrap.display_information(
+        "VERIFIED" if startup_error is None else "UNKNOWN", verified_identity)
     statuses = ui_module.safe_status_from_registry(registry)
+    recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    statuses[30] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
+    if startup_error is not None:
+        statuses = {number: "LOCKED" for number in ui_module.FEATURES}
+        statuses[30] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     logs = "/mnt/UDISK/printer_data/logs"
     while True:
         choice = ui.menu(info, statuses)
         if choice == 0:
             ui.line("Goodbye.", ui_module.CYAN)
             return 0
+        if choice == 30:
+            try:
+                recovery = load(recovery_path, "stock_first_recovery")
+                recovery.run(app_root, ui, bootstrap_module=bootstrap)
+                if not os.path.isdir(app_root):
+                    return 0
+                continue
+            except Exception as error:
+                ui.status("FAIL", "Recovery could not be verified; no success was reported.")
+                ui.status("WARN", str(error))
+                continue
+        if startup_error is not None:
+            ui.status("FAIL", "Verify stock integrity before using other menu actions.")
+            continue
         if choice == 23:
             _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 24:
@@ -66,7 +94,7 @@ def _tail(ui, path, title):
         with open(path, "r", encoding="utf-8", errors="replace") as stream:
             lines = stream.readlines()[-50:]
         for line in lines:
-            ui.line(line.rstrip("\r\n"))
+            ui.line(line.rstrip("\n"))
     except OSError:
         ui.status("WARN", title + " is unavailable.")
     ui.divider()

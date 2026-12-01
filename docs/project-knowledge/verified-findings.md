@@ -1,7 +1,8 @@
 # Verified findings
 
 Updated 2026-12-01. This document distinguishes historical physical reports,
-source review and offline evidence. It does not authorize printer access.
+source review, offline evidence, and direct read-only inspection. Printer access
+remains limited to the project owner's current explicit assignment.
 
 ## Native Moonraker and Creality integration
 
@@ -74,6 +75,146 @@ source review and offline evidence. It does not authorize printer access.
   option. The candidate profile also disables writes to its config root. Static
   AST/profile tests verify these settings; no Moonraker server was started.
 
+## TEST 01.03 access and archive precheck
+
+- The private stock-reference library contains four local firmware filesystems
+  (ROM, active OS, writable overlay, and UDISK). Their SHA-256 values match their
+  adjacent private sidecars. This confirms those local archive bytes only; it is
+  not a current-printer comparison.
+- Direct read-only TEST 01.03 inspection confirms the target is ARMv7l/OpenWrt
+  with Python 3.9.12 and native Fluidd v1.30.0-f3e4ac3. The detailed runtime,
+  service, routing, and dependency findings below are live observations, with
+  the stated limits.
+- The authorized printer endpoint matched a pre-existing local ED25519
+  known-host pin. The dedicated local keypair matches. Key-only SSH initially
+  failed even though root's `/root/.ssh/authorized_keys` contained one
+  unrestricted Ed25519 line with root-only file/directory permissions. A
+  password-authenticated read-only diagnostic established root UID 0, home
+  `/root`, shell `/bin/ash`, and Dropbear v2020.81. The private ROM's Dropbear
+  binary contains `/etc/dropbear/authorized_keys`; OpenWrt v21.02 package source
+  lists this global file as a Dropbear conffile. After the same public key was
+  added to `/etc/dropbear/authorized_keys`, key-only SSH succeeded. This
+  confirms the Creality/OpenWrt service uses the global key path for this setup;
+  the initial per-user file alone was ineffective. The archived package's own
+  conffile inventory omits the global file, so the archived package metadata and
+  binary strings are not identical in implication; the live success is the
+  decisive evidence. Password remained in owner's terminal. Host pin was not
+  verified out of band.
+- Direct live inventory reports ARMv7l, OpenWrt 21.02-SNAPSHOT, kernel 5.4.61,
+  libc 2.29 (`libc-2.29.so`) and hard-float linker symlink
+  `/lib/ld-linux-armhf.so.3` to `/lib/ld-2.29.so`. System Python and both
+  Moonraker/Klipper venvs report CPython 3.9.12. `ldd`, `readelf`, and `opkg`
+  were unavailable/not useful on target. Static ELF32/EM_ARM parsing of selected private-ROM
+  binaries, each hash-confirmed against live active-OS, shows all use
+  `/lib/ld-linux-armhf.so.3`. `device_manager` needs `libubox`, `libubus`,
+  `libblobmsg_json`, `libjson-c`, `libCrLog`, pthread, rt and libc; the
+  Creality `web-server` additionally needs fmt/fmtlog, protobuf-c, hv,
+  inotifytools, OpenSSL, JPEG/PNG, C++ runtime, atomic and math libraries;
+  nginx needs ubus/ubox, json-c, PCRE, OpenSSL, zlib, crypt, dl, pthread, rt and
+  libc. The Python launcher dynamically links Python 3.9, crypt, dl, util, math,
+  zlib, pthread, rt and libc. Processes include native device manager, mDNS,
+  web-server, nginx, Moonraker and Klipper. These are direct DT_NEEDED
+  dependencies; full transitive resolution/runtime loader validation remains
+  incomplete. Device identifiers are excluded.
+- The owner physically verified the browser footer as
+  `© 2026 fluidd: v1.30.0-f3e4ac3`. Independent static inspection found the
+  same embedded build ID. Official upstream release comparison is complete:
+  all 153/153 files are identical, with no missing or extra files. This is a
+  completed source-comparison test; do not repeat it.
+- Native Fluidd lives in `/usr/share/fluidd`; `.version` and
+  `release_info.json` report the base version `v1.30.0`. The owner separately
+  reports physically observing the browser footer `© 2026 fluidd:
+  v1.30.0-f3e4ac3`. Read-only inspection of the deployed minified JavaScript
+  found `version/setVersion` = `1.30.0` and `version/setHash` = `f3e4ac3 `;
+  the footer template joins those values. The official Fluidd GitHub tag and
+  release identify `f3e4ac3` as the upstream 1.30.0 release commit, whose full
+  commit is `f3e4ac3c5c795051af26c6d195b6fd768c1e8906`.
+- The official `fluidd.zip` asset for v1.30.0 was downloaded from the upstream
+  release and SHA-256 hashed as
+  `fa73d59cab99b58185b6a0b8f173484928dacb7943018477979d24ab4dba1f74`.
+  Its 153 files were compared by SHA-256 with all 153 files under the live
+  `/usr/share/fluidd`: 153 identical, 0 different, 0 missing and 0 extra.
+  The live tree contains no symlinks.
+  Therefore no Creality-specific modification or feature-disable patch was
+  found inside the deployed Fluidd tree. This establishes bundle identity, not
+  runtime compatibility or provenance beyond the official artifact and the
+  measured file hashes.
+- Native integration is outside that UI bundle: read-only nginx inspection
+  showed port 4408 serving `/usr/share/fluidd`, WebSocket and API proxying to
+  native Moonraker at `127.0.0.1:7125`, and four `/webcam*` routes to local
+  MJPEG backends. Port 80/443 belong to a separate Creality `web-server`;
+  earlier port-80 404 checks did not reach Fluidd. Live HTTP reads returned
+  the UI and both version files (200), `/server/info` through the proxy (API
+  1.0.5, Klippy ready, zero failed components/warnings), and a WebSocket
+  upgrade returned 101. Port 80 belongs to the separate Creality `web-server`;
+  its 404 responses did not reach Fluidd. This routing/configuration is
+  native-owned and must be preserved.
+- The exact v1.30.0 upstream source at the commit above contains calls for
+  update-manager actions (`machine.update.*`), device power, peripheral
+  discovery, Timelapse, job queue, file metadata scan/zip, logs rollover,
+  sensors, webcams, Spoolman, connection identification, generic printer
+  objects, G-code, print lifecycle, file operations and database namespaces.
+  Source presence establishes client call sites only. No Creality-specific
+  UI guard list was found in the byte-identical bundle. Unsupported optional
+  providers may make some panels unavailable, but the live rendered state of
+  every panel was not inspected. A Stock First adapted UI must explicitly
+  suppress unsupported service/update/power/configuration controls and
+  individually review generic motion and G-code surfaces; do not infer that
+  the native installation already disables them.
+- A read-only remote SHA-256 inventory compared 1,244 live files across native
+  Moonraker, Klipper, Fluidd, selected native binaries and service/web configs
+  with private archives. All 1,244 matched the active-OS archive; 1,243 matched
+  ROM. The only ROM-absent file, `/usr/share/moonraker/.moonraker.conf.bkp`,
+  matched active-OS. All 153 live Fluidd files matched both ROM and active-OS.
+  This confirms byte identity with the local references for these selected
+  paths; it is not an independent proof of stock provenance.
+- Both native virtualenvs use CPython 3.9.12. Moonraker's environment metadata
+  lists Jinja2 3.1.2, Markdown 3.6, PyYAML 6.0.1, apprise 1.2.0, dbus-next
+  0.2.3, inotify-simple 1.3.5, ldap3 2.9.1, libnacl 1.7.2, requests 2.32.3,
+  zeroconf 0.37.0, and the recorded Python packaging/HTTP dependencies. Klipper's
+  separate environment lists aenum 3.1.0 and wrapt 1.12.1 plus its packaging
+  tools. This is an observed native inventory, not an upstream compatibility
+  certification.
+- Fresh read-only Moonraker HTTP and WebSocket requests from the workstation
+  succeeded. `/server/info` reported API version 1.0.5, Klippy `ready`, zero
+  failed components and zero warnings; Moonraker's version field was `?`.
+  Object listing included `box` and `filament_rack`; file roots and webcam
+  metadata endpoints also responded. A WebSocket subscription returned
+  sanitized `box` status with a connected top-level state and one connected
+  CFS-typed unit. Exact unit classification was not asserted because its
+  sentinel tuple was not checked against the approved classifier. The webcam
+  endpoint returned no configured Moonraker webcam metadata; this does not prove
+  camera absence. Fluidd routing is verified on port 4408 as described above.
+  No G-code, hardware, or mutation API was called.
+
+- Live init descriptors confirm `device_manager` starts at 15, Klipper MCU at
+  54, Klipper at 55, Moonraker at 56, and Creality `app`/mDNS services at 99.
+  The `app` service launches native `master-server`, `audio-server`,
+  `wifi-server`, `app-server`, `display-server`, `upgrade-server`,
+  `web-server`, and `Monitor` binaries. This establishes the native service
+  stack and order, not each proprietary IPC caller path. The mDNS init script
+  constructs a Creality service label from the native serial helper and
+  hostname and invokes `/usr/bin/mdns` on port 5353; the identifier is omitted.
+- Static inspection of active binaries (hash-matched to private ROM) shows
+  `app-server` depends on `libcrealitycloud.so`, OpenSSL, protobuf-C, JSON-C,
+  APR, and other native libraries; `master-server` and `display-server` also
+  depend on native media/UI libraries. `app-server` has an established outbound
+  TCP connection to port 1883 and contains MQTT-related status strings. This
+  does not establish that the connection is Creality Print traffic. A local
+  mDNS PTR query timed out, so no DNS-SD packet payload or client discovery
+  exchange was captured. No current Creality Print session was correlated with
+  observed connections; its exact request paths and caller expectations remain
+  unknown.
+- The active Moonraker config points at Klipper's `/tmp/klippy_uds`. A read-only
+  `/proc` socket snapshot shows a listening and connected Klipper UDS and
+  `master-server` holding connected `/tmp/klippy_client` plus `/tmp/sys_sock`
+  sockets. This establishes native Moonraker-to-Klipper and master-server
+  socket endpoints, but not the complete message semantics or touchscreen
+  request graph. Static `web-server` strings include a route-like
+  `/hitf/v2p/rest/invoke/receivePrintData`; it was not called because it may
+  receive print data, and no active route registration/client request was
+  verified.
+
 ## Offline project findings
 
 - The current Stock First bootstrap already contains tested read-only firmware
@@ -83,6 +224,15 @@ source review and offline evidence. It does not authorize printer access.
   its schema-1 registry and uses transaction staging, integrity preflight and
   post-publication verification. Optional features remain locked pending
   individual validation.
+- The development UI includes option 30, **Revert to Stock Creality**, routes
+  to a standalone recovery module, and accepts numbers 0–30. The module checks
+  native status through Klipper's local read-only socket and has exact-owned-path
+  journaled removal logic. It is an offline implementation only. Live TEST 01.03
+  and compiled-wrapper review did not establish CFS mechanical idle, so the
+  fail-closed gate blocks recovery on the inspected printer. Current synthetic
+  coverage is 8/8 and the full suite is 176/176 on Python 3.15.2 and 3.9.25.
+  These results do not prove physical recovery, target Python compatibility, or
+  power-loss durability.
 - Historical option-1 lifecycle code in the original Helper Script development
   branch has substantial offline transaction/recovery coverage. It does not
   become Stock First-compatible automatically: earlier behavior modified

@@ -1,0 +1,338 @@
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import socket
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+RECOVERY_PATH = ROOT / "scripts" / "stock-first-recovery.py"
+spec = importlib.util.spec_from_file_location("stock_first_recovery", RECOVERY_PATH)
+recovery = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(recovery)
+menu_spec = importlib.util.spec_from_file_location(
+    "stock_first_menu", ROOT / "scripts" / "stock-first-menu.py")
+menu_module = importlib.util.module_from_spec(menu_spec)
+menu_spec.loader.exec_module(menu_module)
+
+
+class FakeUI:
+    def __init__(self):
+        self.confirmations = []
+        self.results = []
+
+    def confirm(self, message):
+        self.confirmations.append(message)
+        return True
+
+    def final_result(self, *args, **kwargs):
+        self.results.append((args, kwargs))
+
+
+class MenuUI(FakeUI):
+    def __init__(self):
+        super().__init__()
+        self.choices = iter((30, 0))
+
+    def progress(self, _message):
+        return None
+
+    def status(self, *_args):
+        return None
+
+    def line(self, *_args):
+        return None
+
+    def menu(self, _info, _statuses):
+        return next(self.choices)
+
+
+class FakeBootstrap:
+    REGISTRY_NAME = "ownership-registry.json"
+    LEGACY_BYTECODE_PATHS = ("scripts/integrity/example.pyc",)
+
+    @contextlib.contextmanager
+    def operation_lock(self, _root):
+        yield
+
+    @staticmethod
+    def reject_symlink_components(_path):
+        return None
+
+    @staticmethod
+    def secure_directory(path, exact_mode=None):
+        if not os.path.isdir(path):
+            raise RuntimeError("not a directory")
+        if exact_mode is not None and os.stat(path).st_mode & 0o777 != exact_mode:
+            raise RuntimeError("bad directory mode")
+
+    @staticmethod
+    def validate_registry(_path, _root):
+        return {"features": {"stock-first-core": {
+            "transaction_state": "committed", "owned_paths": []}}}
+
+    @staticmethod
+    def validate_install_layout(_root, _registry):
+        return None
+
+    @staticmethod
+    def run_checker(_root, print_output=False):
+        return 0
+
+
+class StockFirstRecoveryTests(unittest.TestCase):
+    def test_menu_option_30_invokes_standalone_recovery_and_returns_to_menu(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_root = pathlib.Path(directory) / recovery.APP_NAME
+            recovery_path = app_root / "scripts" / "stock-first-recovery.py"
+            recovery_path.parent.mkdir(parents=True)
+            recovery_path.write_text("fixture")
+            ui = MenuUI()
+
+            class MenuBootstrap:
+                REGISTRY_NAME = "ownership-registry.json"
+
+                @staticmethod
+                def validate_registry(*_args):
+                    return {"features": {}}
+
+                @staticmethod
+                def validate_install_layout(*_args):
+                    return None
+
+                @staticmethod
+                def run_checker(*_args, **_kwargs):
+                    return 0
+
+                @staticmethod
+                def load_approved_identity(*_args):
+                    return None
+
+                @staticmethod
+                def _live_firmware_identity(*_args):
+                    return None
+
+                @staticmethod
+                def display_information(*_args):
+                    return {}
+
+            class MenuUIExports:
+                TerminalUI = staticmethod(lambda: ui)
+                FEATURES = {1: "Fluidd"}
+                CYAN = ""
+
+                @staticmethod
+                def safe_status_from_registry(_registry):
+                    return {}
+
+            recovery_calls = []
+
+            class RecoveryExport:
+                @staticmethod
+                def run(root, received_ui, **kwargs):
+                    recovery_calls.append((root, received_ui, kwargs))
+                    return True
+
+            def fake_load(path, _name):
+                if path.endswith("stock-first-ui.py"):
+                    return MenuUIExports
+                if path.endswith("stock-first-bootstrap.py"):
+                    return MenuBootstrap
+                if path.endswith("stock-first-recovery.py"):
+                    return RecoveryExport
+                raise AssertionError("Unexpected module path")
+
+            with mock.patch.object(menu_module, "load", side_effect=fake_load):
+                result = menu_module.run(str(app_root), already_verified=True)
+
+            self.assertEqual(result, 0)
+            self.assertEqual(len(recovery_calls), 1)
+            self.assertEqual(recovery_calls[0][0], str(app_root))
+            self.assertIs(recovery_calls[0][1], ui)
+
+    def test_idle_gate_fails_closed_for_unknown_cfs_activity(self):
+        status = {
+            "klipper_state": "ready", "print_state": "standby",
+            "idle_timeout_state": "ready", "is_paused": False,
+            "manual_probe_active": False, "cfs_activity": "unknown",
+        }
+        safe, reason = recovery.evaluate_idle_status(status)
+        self.assertFalse(safe)
+        self.assertIn("CFS", reason)
+
+    def test_idle_gate_rejects_print_pause_probe_and_missing_state(self):
+        base = {
+            "klipper_state": "ready", "print_state": "standby",
+            "idle_timeout_state": "ready", "is_paused": False,
+            "manual_probe_active": False, "cfs_activity": "idle",
+        }
+        self.assertTrue(recovery.evaluate_idle_status(base)[0])
+        for field, value in (("print_state", "printing"),
+                             ("is_paused", True),
+                             ("manual_probe_active", True),
+                             ("klipper_state", "unknown"),
+                             ("idle_timeout_state", "printing")):
+            changed = dict(base, **{field: value})
+            self.assertFalse(recovery.evaluate_idle_status(changed)[0], field)
+        self.assertFalse(recovery.evaluate_idle_status(None)[0])
+
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "Klipper API socket requires Unix")
+    def test_klipper_query_uses_read_only_method_and_returns_sanitized_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "klippy.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(1)
+            observed = {}
+
+            def serve():
+                client, _ = listener.accept()
+                with client:
+                    wire = bytearray()
+                    while b"\x03" not in wire:
+                        wire.extend(client.recv(4096))
+                    request = json.loads(bytes(wire).split(b"\x03", 1)[0])
+                    observed.update(request)
+                    response = {
+                        "id": request["id"],
+                        "result": {"status": {
+                            "webhooks": {"state": "ready"},
+                            "print_stats": {"state": "standby"},
+                            "idle_timeout": {"state": "Ready"},
+                            "pause_resume": {"is_paused": False},
+                            "manual_probe": {"is_active": False},
+                            "box": {"state": "connect", "enable": 1,
+                                    "sn": "must-not-escape", "uuid": "private"},
+                        }},
+                    }
+                    client.sendall(json.dumps(response).encode() + b"\x03")
+                listener.close()
+
+            worker = threading.Thread(target=serve)
+            worker.start()
+            result = recovery.query_klipper_status(path)
+            worker.join(timeout=3)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(observed["method"], "objects/query")
+            self.assertEqual(observed["params"]["objects"]["box"], ["state", "enable"])
+            self.assertEqual(result["klipper_state"], "ready")
+            self.assertEqual(result["cfs_activity"], "unknown")
+            self.assertNotIn("sn", json.dumps(result))
+            self.assertNotIn("uuid", json.dumps(result))
+
+    def test_active_unhandled_feature_blocks_before_confirmation(self):
+        manager = object.__new__(recovery.RecoveryManager)
+        manager.handlers = {}
+        registry = {"features": {
+            "stock-first-core": {"transaction_state": "committed"},
+            "unverified-addon": {"transaction_state": "committed"},
+        }}
+        with self.assertRaisesRegex(recovery.RecoveryError, "No verified recovery handler"):
+            manager._active_features(registry)
+
+    def test_revert_refuses_unknown_cfs_before_consent_or_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_root = os.path.join(directory, recovery.APP_NAME)
+            os.mkdir(app_root, 0o700)
+            ui = FakeUI()
+            status = {
+                "klipper_state": "ready", "print_state": "standby",
+                "idle_timeout_state": "ready", "is_paused": False,
+                "manual_probe_active": False, "cfs_activity": "unknown",
+            }
+            manager = recovery.RecoveryManager(
+                app_root, ui, bootstrap_module=FakeBootstrap(),
+                state_probe=lambda: dict(status),
+                stock_check=lambda _root: 0,
+                native_check=lambda: (True, "native services ready"),
+            )
+            with self.assertRaisesRegex(recovery.RecoveryError, "CFS operation state is unknown"):
+                manager.revert_to_stock()
+            self.assertEqual(ui.confirmations, [])
+            self.assertEqual(os.listdir(app_root), [])
+
+    def test_complete_uninstall_blocks_legacy_bytecode_before_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_root = os.path.join(directory, recovery.APP_NAME)
+            cache = os.path.join(app_root, "scripts", "integrity", "example.pyc")
+            os.makedirs(os.path.dirname(cache), mode=0o700)
+            pathlib.Path(cache).write_bytes(b"preserved legacy cache")
+            manager = object.__new__(recovery.RecoveryManager)
+            manager.bootstrap = FakeBootstrap()
+            manager.app_root = app_root
+            with self.assertRaisesRegex(recovery.RecoveryError, "legacy bytecode"):
+                manager._reject_unowned_bytecode()
+            self.assertTrue(os.path.isfile(cache))
+
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "ownership-checked uninstall fixture requires root")
+    def test_interrupted_uninstall_resumes_from_journal_and_removes_only_owned_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            udisk = pathlib.Path(directory)
+            app_root = udisk / recovery.APP_NAME
+            for relative in ("bin", "scripts/integrity", "references/approved-v3",
+                             "review-candidate"):
+                (app_root / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
+                os.chmod(app_root / relative, 0o700)
+            files = {
+                "bin/helper-entry.sh": b"owned launcher\n",
+                "ownership-registry.json": b"owned registry\n",
+                "scripts/stock-first-recovery.py": b"owned recovery entry\n",
+            }
+            entries = []
+            for relative, content in files.items():
+                target = app_root / relative
+                target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                target.write_bytes(content)
+                os.chmod(target, 0o600)
+                info = target.stat()
+                entries.append({
+                    "path": relative,
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                    "mode": 0o600, "uid": info.st_uid, "gid": info.st_gid,
+                })
+            bundle = pathlib.Path(tempfile.mkdtemp(
+                prefix=recovery.VERIFY_PREFIX, dir=udisk))
+            journal_path = udisk / recovery.JOURNAL_NAME
+            journal_path.write_text("transaction journal")
+            journal = {"entries": entries, "cursor": 0,
+                       "checker_bundle": bundle.name, "phase": "removing"}
+            manager = object.__new__(recovery.RecoveryManager)
+            manager.app_root = str(app_root)
+            manager.udisk_root = str(udisk)
+            manager.journal_path = str(journal_path)
+            manager.bootstrap = FakeBootstrap()
+            manager.ui = FakeUI()
+            manager.unlink = os.unlink
+            manager._verify_checker_bundle = lambda _journal: str(bundle)
+            manager._run_checker_bundle = lambda _bundle: 0
+            manager._activity_status = lambda: (True, "idle")
+            manager.native_check = lambda: (True, "native services ready")
+            manager._write_journal = lambda _journal: None
+
+            def interrupt(index, _item):
+                if index == 0:
+                    raise RuntimeError("simulated interruption")
+
+            with self.assertRaisesRegex(RuntimeError, "simulated interruption"):
+                manager._resume_uninstall(journal, fault_hook=interrupt)
+            self.assertEqual(journal["cursor"], 1)
+            self.assertFalse((app_root / "bin/helper-entry.sh").exists())
+            self.assertTrue((app_root / "ownership-registry.json").exists())
+            self.assertTrue((app_root / "scripts/stock-first-recovery.py").exists())
+
+            self.assertTrue(manager._resume_uninstall(journal))
+            self.assertFalse(app_root.exists())
+            self.assertFalse(journal_path.exists())
+            self.assertFalse(bundle.exists())
+            self.assertTrue(manager.ui.results[-1][1]["success"])
+
+
+if __name__ == "__main__":
+    unittest.main()

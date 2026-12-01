@@ -10,7 +10,10 @@
 - Prefer stock macros and native APIs; keep add-ons independent wherever possible.
 - Install a mandatory Stock Integrity Checker before optional features. Verify integrity before and after installation, update and removal.
 - Block modifications on unexplained differences. Never automatically overwrite or restore stock files.
-- Validate options 1–29 individually in numerical order.
+- Validate options 1-30 individually in numerical order. Option 30 is the
+  permanent **Revert to Stock Creality** recovery entry. Its offline engine is
+  implemented and tested, but the physical action remains fail-closed because
+  native CFS mechanical-idle status is not yet verified.
 
 ### Verified milestones
 

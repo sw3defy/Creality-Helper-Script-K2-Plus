@@ -93,19 +93,22 @@ class StockFirstUITests(unittest.TestCase):
                           "stock_integrity": "UNKNOWN"})
         self.assertEqual(choice, 2)
         text = output.getvalue()
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 30)))
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 31)))
         for title in ("01 / WEB INTERFACES & CONNECTIVITY",
                       "02 / PRINTING & CALIBRATION",
                       "03 / APPLICATIONS & INTEGRATIONS",
                       "04 / SYSTEM MAINTENANCE",
-                      "05 / DIAGNOSTICS & UPDATES"):
+                      "05 / DIAGNOSTICS & UPDATES",
+                      "06 / RECOVERY"):
             self.assertIn(title, text)
         self.assertIn("02) Fluidd", text)
         self.assertIn("[LOCKED]", text)
+        self.assertIn("30) Revert to Stock Creality", text)
+        self.assertRegex(text, r"30\)\s+Revert to Stock Creality\s+\[LOCKED\]")
         self.assertIn(" 0) Exit", text)
 
     def test_narrow_terminal_and_invalid_selection(self):
-        ui, output = self.make_ui(("99", "000"), width=28)
+        ui, output = self.make_ui(("31", "000"), width=28)
         self.assertEqual(ui.menu({"version": "test", "model": "UNKNOWN",
                                   "firmware": "UNKNOWN", "architecture": "UNKNOWN",
                                   "ip": "UNKNOWN", "state": "UNKNOWN",
@@ -134,7 +137,7 @@ class StockFirstUITests(unittest.TestCase):
 
     def test_header_displays_detected_os_and_hardware_platform(self):
         ui, output = self.make_ui()
-        ui.header({"version": "0.2.0-dev", "model": "Creality K2 Plus",
+        ui.header({"version": "0.3.0-dev", "model": "Creality K2 Plus",
                    "firmware": "1.1.8.0", "architecture": "armv7l",
                    "model_code": "F008", "firmware_validation": "UNTESTED",
                    "os": "OpenWrt", "openwrt_version": "21.02-SNAPSHOT",
@@ -151,7 +154,7 @@ class StockFirstUITests(unittest.TestCase):
 
     def test_header_displays_dynamic_native_cfs_capacity_and_version_warning(self):
         ui, output = self.make_ui()
-        ui.header({"version": "0.2.0-dev", "model": "Creality K2 Plus",
+        ui.header({"version": "0.3.0-dev", "model": "Creality K2 Plus",
                    "firmware": "1.1.9.0", "architecture": "armv7l",
                    "model_code": "F008", "firmware_validation": "UNTESTED",
                    "firmware_warning": (

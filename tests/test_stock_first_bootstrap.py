@@ -1396,7 +1396,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_tampered_registry_core_version_blocks_migration(self):
         self.install_first()
         registry = self.install / bootstrap.REGISTRY_NAME
-        data = registry.read_text().replace('"version": "0.2.0-dev"',
+        data = registry.read_text().replace('"version": "0.3.0-dev"',
                                              '"version": "tampered"', 1)
         registry.write_text(data)
         called = []
@@ -1784,7 +1784,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_development_menu_preserves_legacy_labels_and_public_stub(self):
         menu = (TESTS.parent / "scripts/stock-first-menu.sh").read_text()
         ui_module = bootstrap._load_ui(str(TESTS.parent))
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 30)))
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 31)))
         self.assertIn("stock-first-menu.py", menu)
         public = (TESTS.parent / "helper.sh").read_text()
         self.assertIn("Installation is temporarily suspended", public)

@@ -96,6 +96,22 @@ or package manager state. A separate service/user, listener and Klippy endpoint
 would require an explicitly reviewed physical switching plan. This assignment
 does not authorize it.
 
+### Mandatory central recovery gate
+
+Any future Moonraker candidate deployment must be covered by menu option 30,
+**Revert to Stock Creality**, and its independent recovery entry point before
+physical acceptance. Recovery must verify idle/native state, use the exact
+ownership registry and transaction journal, and disable only candidate-owned
+components before rechecking native services and stock integrity. It must preserve
+current calibration, CFS/network settings, print history and G-code files;
+historical hashes may not be used to overwrite legitimate native state. The
+recovery path cannot depend on Moonraker, Fluidd, Mainsail or candidate startup.
+Complete Uninstall is separate, separately confirmed, and only follows verified
+native recovery. An interruption must retain an independently invokable recovery
+path and journal. This is a mandatory design and offline test gate, not an
+implementation or authorization to switch runtimes. TEST 01.03 remains read-only;
+no recovery action has been performed.
+
 Runtime dependencies are the pinned dependencies in the included v0.11.0
 `pyproject.toml`/`uv.lock` (Tornado, pyserial, Pillow, streaming-form-data,
 distro, inotify-simple, libnacl, paho-mqtt, zeroconf, preprocess-cancellation,

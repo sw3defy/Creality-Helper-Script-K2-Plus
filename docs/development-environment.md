@@ -2,7 +2,7 @@
 
 - **Assignments:** DEV-ENV-02, DEV-ENV-03B and TEST 01.01C
 - **Updated:** 2026-12-01
-**Scope:** Offline development tooling and source-level Moonraker compatibility analysis. No printer connection or physical validation was performed.
+**Scope:** Offline development tooling, source-level Moonraker compatibility analysis, and read-only TEST 01.03 inspection. No printer files, services, firmware, Fluidd, nginx, configuration, or hardware were modified; no physical validation was performed.
 
 ## Final status
 
@@ -66,14 +66,23 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
 - ARMv7 emulation and cross-compiled executable checks are verified across two Docker Desktop restarts. These desktop results do not establish printer compatibility, target-device performance, native print quality, or physical safety. Cross-compilation and emulated execution are separate checks.
 - The original MR55.08D.4/.5 records remain unavailable for direct audit; their supervisor-supplied summary is captured in the Moonraker comparison.
 - **TEST 01.01C source analysis:** The owner rejected TEST 01.01B as complete. This follow-up compares native Moonraker and current official Fluidd/Mainsail source, documents runtime-sensitive source differences, maps frontend APIs, and evaluates architectures in [the Moonraker comparison](moonraker-comparison.md) and [the semantic symbol review](moonraker-v080-symbol-delta.md). It recommends adapted frontends with narrow, independently owned extensions while preserving one native Moonraker process. This is not implementation or physical acceptance.
-- **Physical acceptance remains unverified:** No printer was contacted. The required CFS power-on initialization, slot-presence detection, spool recognition, touchscreen information, filament operations, motor protection/safety, communication after a full power cycle, and side-effect checks were not repeated. Historical pass results are labeled as supervisor-supplied or locally recorded in the comparison report.
+- **Physical acceptance remains unverified:** The current assignment used read-only printer contact only. The required CFS power-on initialization, slot-presence detection, spool recognition, touchscreen information, filament operations, motor protection/safety, communication after a full power cycle, and side-effect checks were not repeated. Historical pass results are labeled as supervisor-supplied or locally recorded in the comparison report.
+
+## TEST 01.03 and Stock First recovery update
+
+- **PASS (read-only):** Dedicated key-only root SSH access is established using the authorized key enrollment. Runtime inspection confirmed the recorded ARMv7l/OpenWrt/Python 3.9.12 environment, native service/process inventory, Fluidd/nginx routing, and read-only Moonraker/Klipper status. Creality Print caller routes and portions of the touchscreen/device-manager IPC graph remain unresolved.
+- **PASS (completed source comparison):** The owner-reported native footer is `© 2026 fluidd: v1.30.0-f3e4ac3`. Its package matches the official upstream v1.30.0 release exactly: 153/153 files, with no missing or extra files. This completed comparison was not repeated for this update.
+- **PASS (offline recovery implementation):** A standalone recovery engine and launcher, option-30 routing, exact ownership checks, a journaled Complete Uninstall path, and fail-closed Klipper state checks were added. Recovery-focused synthetic tests passed 8/8 and the full suite passed 176/176 on Python 3.15.2 and 3.9.25 in a root-owned Linux ext4 working copy.
+- **BLOCKED (physical recovery):** Read-only status and compiled CFS source review exposed no verified CFS mechanical-idle signal. The recovery gate reports CFS activity `UNKNOWN` and refuses before consent or mutation. Do not equate Klipper standby or CFS connectivity with mechanical idle. Real target Python/BusyBox execution, complete install/update interruption windows, power-loss behavior and physical recovery remain unverified.
+- No recovery action, G-code, write API, service restart, or printer mutation was performed. No TEST 02 or Stock Reference & Recovery Library assignment was started.
 
 ## Modified files
 
-- `scripts/stock-first-bootstrap.py` — added pending-qualifier rejection to shared firmware-version validation.
-- `tests/test_stock_first_bootstrap.py` — added a secondary-source pending-label regression test; retained the existing primary-source expectation.
-- `docs/development-environment.md` — records DEV-ENV-03B, TEST 01.01C scope, provenance and remaining limitations.
-- `docs/moonraker-comparison.md` — records source-level runtime differences, historical result provenance, frontend API matrix and architecture assessment.
-- `docs/moonraker-v080-symbol-delta.md` — adds the Python AST semantic review and behavioral findings.
+- `AGENTS.md`, `README.md` — permanent recovery policy and current offline/physical status.
+- `docs/development-environment.md`, `docs/moonraker-candidate.md`, `docs/moonraker-comparison.md` — DEV-ENV/TEST findings, candidate strategy and prior source comparisons.
+- `docs/project-knowledge/architecture-decisions.md`, `known-failures.md`, `test-register.md`, `unresolved-questions.md`, `verified-findings.md` — recovery requirements, read-only TEST 01.03 evidence, exact Fluidd build comparison and test outcomes.
+- `docs/stock-first-bootstrap.md`, `docs/stock-first-recovery.md` — option-30 design, operation manifest, offline tests and current CFS-idle blocker.
+- `scripts/stock-first-bootstrap.py`, `stock-first-menu.py`, `stock-first-ui.py`, `stock-first-recovery.py`, `stock-first-recovery.sh` — register, display and invoke the independent recovery path.
+- `tests/test_stock_first_bootstrap.py`, `test_stock_first_ui.py`, `test_stock_first_recovery.py` — core-version fixture, menu, read-only state gate, ownership and interruption tests.
 
 No stock Creality file, private firmware backup, public installer, or live Wiki was modified.

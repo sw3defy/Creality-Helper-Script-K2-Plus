@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.2.0-dev"
+APP_VERSION = "0.3.0-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -42,6 +42,8 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-menu.py": "scripts/stock-first-menu.py",
     "scripts/stock-first-ui.py": "scripts/stock-first-ui.py",
     "scripts/stock-first-dependencies.py": "scripts/stock-first-dependencies.py",
+    "scripts/stock-first-recovery.py": "scripts/stock-first-recovery.py",
+    "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
 }
@@ -194,9 +196,12 @@ def validate_registry_data(registry, app_root):
                 not isinstance(feature, dict) or set(feature) != {
                     "version", "transaction_state", "owned_paths"} or
                 not isinstance(feature["version"], str) or
-                feature["transaction_state"] != "committed" or
+                feature["transaction_state"] not in ("committed", "disabled") or
                 not isinstance(feature["owned_paths"], list)):
             raise RuntimeError("Ownership registry feature is invalid")
+        if (feature_id == "stock-first-core" and
+                feature["transaction_state"] != "committed"):
+            raise RuntimeError("The Stock First core cannot be disabled")
         if (feature_id == "stock-first-core" and
                 not CORE_VERSION_RE.fullmatch(feature["version"])):
             raise RuntimeError("Ownership registry core version is invalid")
