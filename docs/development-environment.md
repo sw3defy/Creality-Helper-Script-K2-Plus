@@ -2,7 +2,7 @@
 
 - **Assignment:** DEV-ENV-02 and DEV-ENV-03
 - **Updated:** 2026-12-01
-**Scope:** Offline development tooling only. No printer connection or physical validation was performed, and TEST 01.01B was not started.
+**Scope:** Offline development tooling and source-level Moonraker compatibility analysis. No printer connection or physical validation was performed.
 
 ## Final status
 
@@ -65,7 +65,8 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
 
 - ARMv7 emulation and cross-compiled executable checks are verified across two Docker Desktop restarts. These desktop results do not establish printer compatibility, target-device performance, native print quality, or physical safety. Cross-compilation and emulated execution are separate checks.
 - The specific MR55.08D.4/.5 source records remain unavailable for direct review.
-- These offline checks do not establish printer compatibility or physical safety. No printer was contacted; the next assignment, TEST 01.01B, is an offline Moonraker compatibility analysis only.
+- **TEST 01.01B offline analysis:** The checked-in bootstrap implementation issues only a read-only `GET /printer/objects/query?box` request and reduces the response to a privacy-filtered status summary. The existing source comparison finds no Creality-specific CFS component in Moonraker; the `box` state and CFS macros belong to native Klipper/configuration, while Moonraker forwards generic printer-object queries. This matches the [official Moonraker printer API description](https://moonraker.readthedocs.io/en/latest/external_api/printer/), which says these requests are registered by Klipper and passed through Moonraker. Keep native Moonraker and all native service/configuration paths intact; any later UI integration should begin as an independent read-only adapter, with write controls locked. The source review does not prove complete Fluidd/Mainsail compatibility or validate behavior on the printer.
+- **Physical acceptance remains unverified:** No printer was contacted. The required CFS power-on initialization, slot-presence detection, spool recognition, touchscreen information, filament operations, motor protection/safety, communication after a full power cycle, and absence of side effects were not tested. TEST 01.01B is complete as an offline compatibility analysis only; these runtime acceptance checks require a separate authorized physical validation assignment.
 
 ## Modified files
 
