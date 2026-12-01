@@ -136,11 +136,18 @@ class StockFirstUITests(unittest.TestCase):
         ui, output = self.make_ui()
         ui.header({"version": "0.2.0-dev", "model": "Creality K2 Plus",
                    "firmware": "1.1.8.0", "architecture": "armv7l",
+                   "model_code": "F008", "firmware_validation": "UNTESTED",
                    "os": "OpenWrt", "openwrt_version": "21.02-SNAPSHOT",
                    "platform": "sun8iw20", "ip": "UNKNOWN", "state": "STANDBY",
+                   "cfs": {"units": "UNKNOWN", "filament_slots": "UNKNOWN",
+                           "status": "UNKNOWN"},
                    "stock_integrity": "VERIFIED"})
         self.assertIn("OS: OpenWrt 21.02-SNAPSHOT", output.getvalue())
         self.assertIn("Hardware platform: sun8iw20", output.getvalue())
+        self.assertIn("Native model family: F008", output.getvalue())
+        self.assertIn("CFS units: UNKNOWN", output.getvalue())
+        self.assertIn("Filament slots: UNKNOWN", output.getvalue())
+        self.assertIn("Firmware build validation: UNTESTED", output.getvalue())
 
     def test_terminal_renderer_contains_no_hardcoded_printer_ip(self):
         for path in (ROOT / "scripts/stock-first-bootstrap.py",

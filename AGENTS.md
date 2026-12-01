@@ -120,5 +120,28 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   for incompatible mutations while their observed facts remain truthfully
   reported.
 - Reuse authoritative native Creality identity sources and verified build
-  fingerprints. Add support for another model or firmware only through an
-  explicit verified registry entry; do not rewrite or bypass the detection layer.
+  fingerprints. Require an explicit verified registry entry before adding a
+  model. Keep firmware test history separate: an untested F008 build may install
+  the core when actual technical and safety checks pass, with a clear warning.
+- This is a public project. Do not restrict core installation to the development
+  printer's exact build fingerprint, serial, calibration, configuration hashes,
+  network settings, or CFS setup. Require verified model identity and the core's
+  actual technical and safety prerequisites. Mark an otherwise compatible but
+  untested firmware build as untested and warn; confirmation cannot bypass a
+  failed prerequisite.
+- Create a separate approved stock reference from each printer's own verified
+  read-only ROM and native configuration. Preserve that printer's calibration
+  and runtime data. Never adopt modified active files as original stock, and
+  preserve its approved reference byte-for-byte through core updates.
+- Keep physical verification, technical core compatibility, firmware test
+  status, and each optional feature's compatibility separate. A feature must
+  check its own model, architecture, firmware capabilities, native APIs,
+  hardware, dependencies, storage, integrity, runtime behavior, and safety.
+  An unavailable optional feature check must not block unrelated safe core work.
+- Detect optional hardware only through verified, read-only native interfaces.
+  Do not initialize, move, heat, cut, feed, or reconfigure hardware to detect it.
+  Unknown or unavailable status is not evidence that hardware is absent. Require
+  positively verified hardware and communication before any dependent feature.
+- Preserve documented native inventory and completed physical test results.
+  Do not repeat completed physical diagnostics without a specific technical
+  reason; use synthetic regression fixtures for routine changes.

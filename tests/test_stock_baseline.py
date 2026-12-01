@@ -110,6 +110,27 @@ class StockBaselineTests(unittest.TestCase):
         self.assertEqual(approvals["calibration_fields"]["input_shaper"],
                          sorted(sb.CALIBRATION["input_shaper"]))
 
+    def test_device_specific_references_preserve_distinct_build_and_calibration(self):
+        first, _inventory, first_approvals = self.candidate()
+        second_fixture = Fixture()
+        try:
+            second_config = second_fixture.config / "printer.cfg"
+            second_config.write_text(
+                second_config.read_text().replace(
+                    "#*# shaper_freq_x = 40", "#*# shaper_freq_x = 47").replace(
+                    "#*# shaper_freq_y = 40", "#*# shaper_freq_y = 43"))
+            alternate_runtime = types.SimpleNamespace(
+                machine="aarch64", release=os.uname().release)
+            with mock.patch.object(sb.os, "uname", return_value=alternate_runtime):
+                second, _second_inventory, second_approvals = sb.candidate(
+                    str(second_fixture.root))
+        finally:
+            second_fixture.close()
+        self.assertNotEqual(first["build_fingerprint"], second["build_fingerprint"])
+        self.assertNotEqual(first["configuration"], second["configuration"])
+        self.assertEqual(first_approvals["calibration_fields"],
+                         second_approvals["calibration_fields"])
+
     def test_native_os_release_symlink_is_accepted_and_hashed_by_content(self):
         link = self.fx.root / "rom/etc/os-release"
         destination = self.fx.root / "rom/usr/lib/os-release"

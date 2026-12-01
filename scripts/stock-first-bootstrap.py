@@ -62,16 +62,22 @@ DEVICE_MODEL_CODES = {
     "F012": "Creality K2 series (F012)",
     "F021": "Creality K2 series (F021)",
 }
-COMPATIBILITY_REGISTRY = {
+VERIFIED_FIRMWARE_BUILDS = {
     "394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407": {
-        "model": "Creality K2 Plus",
-        "model_code": "F008",
         "firmware": "1.1.8.0",
-        "platform": "sun8iw20",
-        "openwrt_version": "21.02-SNAPSHOT",
-        "architecture": "armv7l",
-        "rom_template": "F008_CR0CN240319C13",
+        "validation": "PHYSICALLY VERIFIED",
     },
+}
+COMPATIBILITY_REGISTRY = {
+    "core": {
+        "model_codes": frozenset(("F008",)),
+        "os_family": "OpenWrt",
+        "required_platform": "linux",
+        "required_capabilities": frozenset((
+            "read-only-rom", "root", "linux-flock", "linux-atomic-rename",
+            "native-stock-checker", "native-python-runtime")),
+    },
+    "features": {},
 }
 DEVICE_TREE_MODEL_PATHS = (
     "/proc/device-tree/model",
@@ -337,6 +343,25 @@ def _read_openwrt_version(system_root="/"):
         return "UNKNOWN"
 
 
+def _read_operating_system(system_root="/"):
+    release_path = os.path.join(system_root, "rom/etc/openwrt_release")
+    try:
+        with open(release_path, encoding="utf-8") as stream:
+            for line in stream:
+                match = re.fullmatch(
+                    r"\s*DISTRIB_ID=['\"]?([A-Za-z0-9._-]+)['\"]?\s*", line)
+                if match:
+                    return match.group(1)
+    except OSError:
+        pass
+    return "OpenWrt" if _read_openwrt_version(system_root) != "UNKNOWN" else "UNKNOWN"
+
+
+def _read_native_firmware_version(_system_root="/"):
+    """No authoritative machine-readable Creality version source is verified."""
+    return "UNKNOWN"
+
+
 def _validated_identity_bundle(verified_identity):
     if not isinstance(verified_identity, dict):
         return None
@@ -369,18 +394,30 @@ def detect_device_identity(verified_identity=None, system_root="/", runtime=None
     platform = models[0] if models and len(set(models)) == 1 else "UNKNOWN"
     template = identity.get("rom_template", "UNKNOWN")
     model_code = _template_model_code(template)
-    registry_entry = COMPATIBILITY_REGISTRY.get(fingerprint)
+    verified_build = VERIFIED_FIRMWARE_BUILDS.get(fingerprint)
     runtime = runtime or (os.uname() if hasattr(os, "uname") else None)
     architecture = getattr(runtime, "machine", "UNKNOWN") if runtime else "UNKNOWN"
     kernel = getattr(runtime, "release", "UNKNOWN") if runtime else "UNKNOWN"
     openwrt_version = _read_openwrt_version(system_root)
+    operating_system = _read_operating_system(system_root)
+    firmware = _read_native_firmware_version(system_root)
+    firmware_source = "Creality native version source" if firmware != "UNKNOWN" else "UNKNOWN"
+    if verified_build:
+        firmware = verified_build["firmware"]
+        firmware_source = "verified build identity"
+    firmware_consistent = not (firmware != "UNKNOWN" and verified_build and
+                               firmware != verified_build["firmware"])
     return {
         "model": DEVICE_MODEL_CODES.get(model_code, "UNKNOWN"),
         "model_code": model_code,
         "architecture": architecture,
         "platform": platform,
-        "firmware": registry_entry["firmware"] if registry_entry else "UNKNOWN",
-        "os": "OpenWrt" if openwrt_version != "UNKNOWN" else "UNKNOWN",
+        "firmware": firmware,
+        "firmware_source": firmware_source,
+        "firmware_build_validation": (verified_build["validation"]
+                                       if verified_build else "UNTESTED"),
+        "firmware_consistent": firmware_consistent,
+        "os": operating_system,
         "openwrt_version": openwrt_version,
         "kernel": kernel,
         "rom_template": template,
@@ -392,34 +429,48 @@ def detect_device_identity(verified_identity=None, system_root="/", runtime=None
 
 def _resolve_supported_identity(verified_identity, system_root="/"):
     detected = detect_device_identity(verified_identity, system_root)
-    mapped_identity = COMPATIBILITY_REGISTRY.get(detected["build_fingerprint"])
-    if mapped_identity is None:
-        raise RuntimeError("The detected Creality device or firmware build is unsupported.")
-    if not detected["device_tree_consistent"]:
-        raise RuntimeError("Device-tree model information is missing or contradictory.")
-    if detected["platform"] != mapped_identity["platform"]:
-        raise RuntimeError("Device-tree model does not match the verified Creality build.")
-    if detected["openwrt_version"] != mapped_identity["openwrt_version"]:
-        raise RuntimeError("OpenWrt version does not match the verified Creality build.")
     bundle = _validated_identity_bundle(verified_identity)
+    if bundle is None:
+        raise RuntimeError("The printer's native ROM identity could not be verified.")
     identity = bundle["identity"]
-    if (detected["model_code"] != mapped_identity["model_code"] or
-            detected["model"] != mapped_identity["model"] or
-            detected["architecture"] != mapped_identity["architecture"] or
-            detected["rom_template"] != mapped_identity["rom_template"]):
-        raise RuntimeError("Observed device identity contradicts the compatibility registry.")
-    return dict(mapped_identity, build_fingerprint=detected["build_fingerprint"],
-                kernel=identity["kernel"])
+    core_policy = COMPATIBILITY_REGISTRY["core"]
+    if detected["model_code"] not in core_policy["model_codes"]:
+        raise RuntimeError("unsupported model family; core installation supports the verified F008 K2 Plus family only.")
+    if detected["os"] != core_policy["os_family"]:
+        raise RuntimeError("The Creality OpenWrt operating system could not be verified.")
+    if not sys.platform.startswith(core_policy["required_platform"]):
+        raise RuntimeError("The core transaction requires the native Linux platform.")
+    if detected["architecture"] == "UNKNOWN" or not identity["architecture"]:
+        raise RuntimeError("The printer CPU architecture could not be verified.")
+    if detected["architecture"] != identity["architecture"]:
+        raise RuntimeError("Runtime architecture contradicts the verified ROM identity.")
+    if detected["device_tree_models"] and not detected["device_tree_consistent"]:
+        raise RuntimeError("Device-tree platform sources are contradictory.")
+    if not detected["firmware_consistent"]:
+        raise RuntimeError("Native firmware version contradicts the verified build reference.")
+    if not hasattr(os, "geteuid") or os.geteuid() != 0:
+        raise RuntimeError("The core transaction requires the native root runtime.")
+    if not hasattr(os, "statvfs") or not hasattr(fcntl, "flock"):
+        raise RuntimeError("Required native Linux storage or locking support is unavailable.")
+    try:
+        transaction_libc = ctypes.CDLL(None, use_errno=True)
+    except OSError as error:
+        raise RuntimeError("Native Linux transaction support could not be verified.") from error
+    if getattr(transaction_libc, "renameat2", None) is None:
+        raise RuntimeError("Native atomic directory publication is unavailable.")
+    return {
+        "model": detected["model"], "model_code": detected["model_code"],
+        "firmware": detected["firmware"], "architecture": detected["architecture"],
+        "platform": detected["platform"], "openwrt_version": detected["openwrt_version"],
+        "build_fingerprint": detected["build_fingerprint"],
+        "kernel": identity["kernel"],
+        "firmware_validation": detected["firmware_build_validation"],
+        "core_compatibility": "TECHNICALLY COMPATIBLE",
+    }
 
 
 def _verified_supported_environment(verified_identity, system_root="/"):
-    mapped_identity = _resolve_supported_identity(verified_identity, system_root)
-    running = os.uname()
-    if running.machine != mapped_identity["architecture"]:
-        raise RuntimeError("Runtime architecture contradicts the verified Creality build.")
-    if running.release != mapped_identity["kernel"]:
-        raise RuntimeError("Runtime kernel contradicts the verified Creality build.")
-    return mapped_identity
+    return _resolve_supported_identity(verified_identity, system_root)
 
 
 def _live_firmware_identity(source_root, system_root):
@@ -471,6 +522,45 @@ def detect_printer_state(timeout=2.0):
     except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
         pass
     return "UNKNOWN"
+
+
+def detect_cfs_hardware(timeout=2.0):
+    """Probe Creality's read-only Moonraker object interface conservatively.
+
+    Creality publishes the native ``box`` object, but implements its status
+    wrapper as a compiled binary without a public field schema. Until that
+    schema is verified, object availability is reported separately from
+    connected hardware, unit count, and filament-slot count.
+    """
+    unknown = {"status": "UNKNOWN", "units": "UNKNOWN",
+               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
+    request = urllib.request.Request(
+        "http://localhost:7125/printer/objects/list",
+        headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read(65536).decode("utf-8"))
+        objects = payload["result"]["objects"]
+        if not isinstance(objects, list) or not all(isinstance(item, str)
+                                                    for item in objects):
+            return unknown
+    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+        return unknown
+    if "box" not in objects:
+        return dict(unknown, api="AVAILABLE", detail="native box object not exposed")
+    query = urllib.request.Request(
+        "http://localhost:7125/printer/objects/query?box",
+        headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(query, timeout=timeout) as response:
+            payload = json.loads(response.read(65536).decode("utf-8"))
+        status = payload["result"]["status"]["box"]
+        if not isinstance(status, dict):
+            return dict(unknown, api="AVAILABLE", detail="invalid native box response")
+    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+        return dict(unknown, api="UNAVAILABLE", detail="native box status did not respond")
+    return dict(unknown, api="AVAILABLE",
+                detail="native box status returned; hardware fields are unverified")
 
 
 def detect_ip_address():
@@ -571,17 +661,24 @@ def display_information(stock_integrity="UNKNOWN", verified_identity=None):
         ip_address = detect_ip_address()
     except Exception:
         ip_address = "UNKNOWN"
+    try:
+        cfs = detect_cfs_hardware()
+    except Exception:
+        cfs = {"status": "UNKNOWN", "units": "UNKNOWN",
+               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
     return {
         "version": APP_VERSION,
         "model": detected.get("model", "UNKNOWN"),
         "model_code": detected.get("model_code", "UNKNOWN"),
         "firmware": detected.get("firmware", "UNKNOWN"),
+        "firmware_validation": detected.get("firmware_build_validation", "UNKNOWN"),
         "architecture": detected.get("architecture", "UNKNOWN"),
         "platform": detected.get("platform", "UNKNOWN"),
         "os": detected.get("os", "UNKNOWN"),
         "openwrt_version": detected.get("openwrt_version", "UNKNOWN"),
         "ip": ip_address,
         "state": detect_printer_state(),
+        "cfs": cfs,
         "stock_integrity": stock_integrity,
     }
 
@@ -602,6 +699,11 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
         ip_address = detect_ip_address()
     except Exception:
         ip_address = "UNKNOWN"
+    try:
+        cfs = detect_cfs_hardware()
+    except Exception:
+        cfs = {"status": "UNKNOWN", "units": "UNKNOWN",
+               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
     package_size = 0
     for root, dirs, files in os.walk(source_root):
         dirs[:] = [name for name in dirs if name != ".git"]
@@ -619,7 +721,9 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
             "platform": detected["platform"], "os": detected["os"],
             "openwrt_version": detected["openwrt_version"],
             "build_fingerprint": detected["build_fingerprint"],
-            "ip": ip_address, "state": state,
+            "ip": ip_address, "state": state, "cfs": cfs,
+            "firmware_validation": resolved["firmware_validation"],
+            "core_compatibility": resolved["core_compatibility"],
             "free_bytes": free}
 
 
@@ -787,6 +891,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             "package_digest": package_before,
             "transaction_state": "validated-before-consent",
         })
+    if (isinstance(preflight_result, dict) and
+            preflight_result.get("firmware_validation") == "UNTESTED"):
+        ui.status("WARN", "This firmware build has not been physically tested; core checks passed.")
     before_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                    for relative in [os.path.join(APPROVED_DIR, name) for name in REFERENCE_FILES]
                    + [os.path.join(CANDIDATE_DIR, name) for name in CANDIDATE_FILES]}
@@ -919,6 +1026,10 @@ def _review_text(baseline, inventory, approvals, candidate_path, preflight=None)
         "Private Stock First baseline review",
         "Printer model: " + str((preflight or {}).get("model", "UNKNOWN")),
         "Firmware version: " + str((preflight or {}).get("firmware", "UNKNOWN")),
+        "Firmware build validation: " + str((preflight or {}).get(
+            "firmware_validation", "UNKNOWN")),
+        "Core compatibility: " + str((preflight or {}).get(
+            "core_compatibility", "UNKNOWN")),
         "Printer state: " + str((preflight or {}).get("state", "UNKNOWN")),
         "Firmware architecture: " + identity["architecture"],
         "Firmware kernel: " + identity["kernel"],
@@ -1045,9 +1156,12 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     except Exception as error:
         if logger:
             logger.record("preflight_failed", {"error": repr(error)})
-        ui.error("Printer compatibility or storage could not be verified.")
+        ui.error(str(error))
         raise
     ui.status("OK", "Printer compatibility and storage verified.")
+    if (isinstance(preflight_result, dict) and
+            preflight_result.get("firmware_validation") == "UNTESTED"):
+        ui.status("WARN", "This firmware build has not been physically tested; core checks passed.")
     stage = tempfile.mkdtemp(prefix=".stock-first-install-", dir=udisk_root)
     published = False
     try:

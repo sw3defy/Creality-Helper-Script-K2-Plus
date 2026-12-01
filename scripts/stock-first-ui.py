@@ -230,9 +230,12 @@ class TerminalUI:
         self.line("Version: {version}  |  Printer: {model}".format(
             version=information.get("version", "UNKNOWN"),
             model=information.get("model", "UNKNOWN")))
+        self.line("Native model family: " + information.get("model_code", "UNKNOWN"))
         self.line("Firmware: {firmware}  |  Architecture: {architecture}".format(
             firmware=information.get("firmware", "UNKNOWN"),
             architecture=information.get("architecture", "UNKNOWN")))
+        self.line("Firmware build validation: " + information.get(
+            "firmware_validation", "UNKNOWN"))
         self.line("OS: {os} {os_version}  |  Hardware platform: {platform}".format(
             os=information.get("os", "UNKNOWN"),
             os_version=information.get("openwrt_version", "UNKNOWN"),
@@ -240,6 +243,11 @@ class TerminalUI:
         self.line("IP address: {ip}  |  Printer state: {state}".format(
             ip=information.get("ip", "UNKNOWN"),
             state=information.get("state", "UNKNOWN")))
+        cfs = information.get("cfs", {})
+        self.line("CFS units: {units}  |  Filament slots: {slots}  |  CFS status: {status}".format(
+            units=cfs.get("units", "UNKNOWN"),
+            slots=cfs.get("filament_slots", "UNKNOWN"),
+            status=cfs.get("status", "UNKNOWN")))
         stock = information.get("stock_integrity", "UNKNOWN")
         self.line("Stock integrity: " + stock,
                   GREEN if stock == "VERIFIED" else YELLOW)

@@ -59,23 +59,44 @@ codes are reported with their code and are not given an unverified commercial
 model name. The device-tree value `sun8iw20` and architecture `armv7l` are
 hardware facts, not unique model identifiers.
 
-Compatibility is checked separately against `COMPATIBILITY_REGISTRY`. It
-currently contains one verified model, firmware, and build record:
+The core compatibility policy is separate from build test history. Core install
+requires the verified F008/K2 Plus ROM configuration family, OpenWrt as the OS
+family, a consistent runtime architecture, a safe native operating state, the
+read-only ROM and native configuration checks, adequate storage, and Linux
+transaction primitives. It does not require the development printer's exact
+build fingerprint, OS release, calibration, serial number, network settings, or
+CFS setup. The per-printer schema-3 reference is generated from that printer's
+own ROM and configuration after validation and approval, then preserved
+byte-for-byte on core updates.
+
+`VERIFIED_FIRMWARE_BUILDS` records physical test history separately. It currently
+contains one verified model, firmware, and build record:
 
 | Verified build fingerprint | Model code | Device-tree platform | OpenWrt release | ROM template | Creality firmware |
 | --- | --- | --- | --- | --- | --- |
 | `394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407` | F008 | `sun8iw20` | `21.02-SNAPSHOT` | `F008_CR0CN240319C13` | K2 Plus `1.1.8.0` |
 
-That row is a verified compatibility entry, not a default detected identity.
-Creality firmware version is reported only when a verified build fingerprint
-matches a registered firmware record; an unregistered build reports `UNKNOWN`.
-The OpenWrt release is detected and checked as the operating-system value, never
-used as the Creality firmware version. Initial installation builds identity
-through existing read-only ROM and template checks. An update reuses the approved
-identity only after the installed stock checker passes. Unknown fingerprints,
-unsupported model families, missing or contradictory device-tree values, an
-unexpected OpenWrt release, or conflicting runtime architecture or kernel fail
-closed for installation and update.
+That row records prior physical verification; it is not an installation
+allowlist. Creality's [published K2/CFS firmware guide](https://www.creality.com/blog/k2-series-cfs-firmware-upgrade-guide)
+directs users to check the firmware version on the touchscreen but does not
+document a machine-readable version API. Therefore the bootstrap reports a
+version only for the exact previously verified build fingerprint; it shows
+`UNKNOWN` for other builds instead of interpreting an undocumented U-Boot
+variable. The OpenWrt release is detected separately and never used as the
+Creality firmware version. Another F008 firmware build can pass core technical
+checks; the installer warns that it has not been physically tested. Actual
+incompatibility, contradictory identity, unsafe operating state, or failed
+integrity/transaction checks still block before consent. Features keep
+independent compatibility decisions and remain locked until separately
+validated.
+
+Initial installation creates a device-specific reference from the current
+read-only ROM and native configuration. Updates load and preserve that approved
+reference only after the installed stock checker passes. Unknown model family,
+non-OpenWrt host, contradictory device-tree values, inconsistent runtime
+architecture, or unsupported core transaction primitives fail closed. An
+unavailable device-tree path, network address, or firmware-version source is
+shown as `UNKNOWN` when the remaining model and core prerequisites are verifiable.
 
 IP address display is informational. Detection first tries per-interface IPv4
 ioctl, then locally available `ip addr show`, `ifconfig -a`, or BusyBox applets.
@@ -83,7 +104,26 @@ It skips loopback, tolerates interfaces without IPv4, and returns `UNKNOWN` when
 offline or when no usable address is available. It makes no network request and
 never blocks a core installation or update. Detection and compatibility are run
 again on startup and update; the menu shows the observed OS and hardware platform
-alongside model, Creality firmware, architecture, address, and operating state.
+alongside model, native model family, Creality firmware, architecture, address,
+operating state, firmware test status, and CFS status.
+
+### CFS hardware detection
+
+The official [F008 stock configuration](https://raw.githubusercontent.com/CrealityOfficial/K2_Series_Klipper/main/config/F008_CR0CN240319C13/box.cfg)
+includes native `[box]`, `[filament_rack]`, and `[auto_addr]` sections, and its
+[`printer.cfg`](https://raw.githubusercontent.com/CrealityOfficial/K2_Series_Klipper/main/config/F008_CR0CN240319C13/printer.cfg)
+includes `box.cfg`. The bootstrap uses Moonraker's documented read-only
+[`printer.objects.list` and `printer.objects.query`](https://moonraker.readthedocs.io/en/latest/external_api/printer/)
+requests to check whether the native `box` status object is exposed and responds.
+It never calls a G-code macro or initializes the CFS. Creality's public K2 source
+contains a Python shim for `box` but its wrapper and status implementation are a
+compiled binary without a public field schema. The object response therefore
+does not establish physical connection, unit count, slot count, filament
+presence, or hardware errors. Those fields remain `UNKNOWN` even when the object
+responds; an unavailable object/API also remains `UNKNOWN`, never "no CFS".
+Future CFS-dependent operations must stay blocked until native status fields and
+their meanings are verified. No CFS detection failure blocks unrelated core
+installation or update.
 
 ## Core update
 
