@@ -9,6 +9,8 @@ import shutil
 import stat
 import sys
 
+sys.dont_write_bytecode = True
+
 CYAN = "\033[96m"
 BLUE = "\033[94m"
 GREEN = "\033[92m"

@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Private Stock First bootstrap and exact-path add-on ownership registry."""
 
+import sys
+
+# Set this before importing any non-built-in modules. The launchers also pass
+# -B and this environment variable so child Python processes inherit the rule.
+sys.dont_write_bytecode = True
 import argparse
 import contextlib
 import ctypes
@@ -16,13 +21,12 @@ import socket
 import stat
 import struct
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
 
-sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
 APP_VERSION = "0.2.0-dev"
@@ -48,6 +52,11 @@ REFERENCE_FILES = (
 CANDIDATE_FILES = ("candidate.json", "inventory.json", "approval-digests.json")
 FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+LEGACY_BYTECODE_SOURCES = (
+    "scripts/integrity/stock-baseline.py",
+    "scripts/integrity/stock-integrity-check.py",
+)
+LEGACY_BYTECODE_PATHS = frozenset(path + "c" for path in LEGACY_BYTECODE_SOURCES)
 
 
 def canonical(value):
@@ -384,6 +393,10 @@ def validate_install_layout(app_root, registry):
     actual = set()
     expected_dirs = {"bin", "scripts", "scripts/integrity", "references",
                      APPROVED_DIR, CANDIDATE_DIR}
+    registered_sources = {
+        item["path"] for feature in registry["features"].values()
+        for item in feature["owned_paths"]
+    }
     actual_dirs = set()
     for root, dirs, files in os.walk(app_root, followlinks=False):
         for name in list(dirs):
@@ -394,8 +407,15 @@ def validate_install_layout(app_root, registry):
         for name in files:
             path = os.path.join(root, name)
             relative = os.path.relpath(path, app_root).replace(os.sep, "/")
+            if relative in LEGACY_BYTECODE_PATHS:
+                source = relative[:-1]
+                if source not in registered_sources:
+                    raise RuntimeError("Legacy bytecode has no registered source file.")
+                _validate_legacy_bytecode(path)
+                actual.add(relative)
+                continue
             actual.add(relative)
-    if actual != expected:
+    if actual - LEGACY_BYTECODE_PATHS != expected:
         raise RuntimeError("Helper Script installation contains missing or unowned files.")
     if actual_dirs != expected_dirs:
         raise RuntimeError("Helper Script installation contains missing or unowned directories.")
@@ -403,6 +423,16 @@ def validate_install_layout(app_root, registry):
                      "references", APPROVED_DIR, CANDIDATE_DIR):
         path = os.path.join(app_root, relative)
         secure_directory(path, exact_mode=0o700)
+
+
+def _validate_legacy_bytecode(path):
+    reject_symlink_components(path)
+    info = os.lstat(path)
+    mode = stat.S_IMODE(info.st_mode)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or
+            info.st_gid != 0 or info.st_nlink != 1 or
+            mode not in (0o600, 0o644)):
+        raise RuntimeError("Legacy bytecode permissions, ownership, or link safety are invalid.")
 
 
 def _copy_components(source_root, stage):
@@ -881,10 +911,12 @@ def run_checker(app_root, print_output=True, logger=None):
             os.path.join(reference, REFERENCE_FILES[1]),
             os.path.join(reference, REFERENCE_FILES[2]),
             os.path.join(reference, REFERENCE_FILES[3])]
+    args.insert(1, "-B")
     result = subprocess.run(args, check=False,
                             stdout=None if print_output else subprocess.PIPE,
                             stderr=None if print_output else subprocess.PIPE,
-                            text=True)
+                            text=True,
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
     if logger and not print_output:
         logger.record("integrity_check", {
             "returncode": result.returncode,

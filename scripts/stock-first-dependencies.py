@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Reusable, consent-based dependency resolution for future feature handlers."""
 
+import sys
+
+sys.dont_write_bytecode = True
 import re
 
 

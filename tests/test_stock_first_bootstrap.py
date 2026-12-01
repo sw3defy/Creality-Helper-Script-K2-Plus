@@ -3,6 +3,7 @@ import io
 import json
 import os
 import pathlib
+import py_compile
 import subprocess
 import tarfile
 import shutil
@@ -48,6 +49,15 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 staged_checker=staged_checker or (lambda _stage: 0),
                 post_install_checker=lambda _path: 0,
             )
+
+    def add_legacy_bytecode(self):
+        caches = []
+        for relative in bootstrap.LEGACY_BYTECODE_PATHS:
+            path = self.install / relative
+            path.write_bytes(b"legacy native Python bytecode fixture")
+            os.chmod(path, 0o644)
+            caches.append(path)
+        return caches
 
     def run_real_staged_checker(self, stage):
         app_root = os.path.dirname(os.path.dirname(stage))
@@ -129,6 +139,154 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(calls, ["checker"])
         self.assertEqual((self.install / bootstrap.APPROVED_DIR /
                           bootstrap.REFERENCE_FILES[0]).read_bytes(), baseline)
+
+    def test_exact_legacy_layout_and_layout_without_bytecode_are_valid(self):
+        self.install_first()
+        registry = bootstrap.validate_registry(
+            str(self.install / bootstrap.REGISTRY_NAME), str(self.install))
+        bootstrap.validate_install_layout(str(self.install), registry)
+        self.add_legacy_bytecode()
+        bootstrap.validate_install_layout(str(self.install), registry)
+
+    def test_declined_legacy_update_preserves_every_file_byte_for_byte(self):
+        self.install_first()
+        self.add_legacy_bytecode()
+        before = {path.relative_to(self.install).as_posix():
+                  (path.read_bytes(), path.stat().st_mode & 0o777)
+                  for path in self.install.rglob("*") if path.is_file()}
+        bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            startup_checker=lambda _path: 0, update=True,
+            update_confirmation=lambda: False, staged_checker=lambda _path: 0,
+            preflight=lambda *_args: None,
+        )
+        after = {path.relative_to(self.install).as_posix():
+                 (path.read_bytes(), path.stat().st_mode & 0o777)
+                 for path in self.install.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
+
+    def test_approved_legacy_update_migrates_without_caches_and_preserves_references(self):
+        self.install_first()
+        caches = self.add_legacy_bytecode()
+        references = {relative: (self.install / relative).read_bytes()
+                      for relative in [os.path.join(bootstrap.APPROVED_DIR, name)
+                                       for name in bootstrap.REFERENCE_FILES]}
+        bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            startup_checker=lambda _path: 0, update=True,
+            update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+            preflight=lambda *_args: None,
+        )
+        self.assertTrue(all(not path.exists() for path in caches))
+        self.assertEqual({relative: (self.install / relative).read_bytes()
+                          for relative in references}, references)
+        self.assertEqual(list(self.udisk.glob(".stock-first-update-*")), [])
+
+    def test_failed_legacy_migration_restores_previous_install_with_caches(self):
+        self.install_first()
+        caches = self.add_legacy_bytecode()
+        before = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                  for path in self.install.rglob("*") if path.is_file()}
+        checks = []
+
+        def fail_updated_tree(_path):
+            checks.append(1)
+            return 2 if len(checks) == 2 else 0
+
+        with self.assertRaisesRegex(RuntimeError, "post-publication verification"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True, staged_checker=fail_updated_tree,
+                preflight=lambda *_args: None,
+            )
+        after = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                 for path in self.install.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
+        self.assertTrue(all(path.exists() for path in caches))
+        self.assertEqual(len(checks), 3)
+
+    def test_unknown_bytecode_and_cache_directory_are_rejected(self):
+        self.install_first()
+        unknown = self.install / "scripts/unknown.pyc"
+        unknown.write_bytes(b"unknown")
+        with self.assertRaisesRegex(RuntimeError, "unowned files"):
+            bootstrap.validate_install_layout(
+                str(self.install), bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install)))
+        unknown.unlink()
+        cache_dir = self.install / "scripts/__pycache__"
+        cache_dir.mkdir()
+        with self.assertRaisesRegex(RuntimeError, "unowned directories"):
+            bootstrap.validate_install_layout(
+                str(self.install), bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install)))
+
+    def test_legacy_bytecode_symlink_hardlink_and_unsafe_permissions_are_rejected(self):
+        self.install_first()
+        cache = self.install / sorted(bootstrap.LEGACY_BYTECODE_PATHS)[0]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.symlink_to(self.install / "bin/stock-first-bootstrap.py")
+        with self.assertRaises(RuntimeError):
+            bootstrap.validate_install_layout(
+                str(self.install), bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install)))
+        cache.unlink()
+        cache.write_bytes(b"legacy")
+        os.chmod(cache, 0o666)
+        with self.assertRaisesRegex(RuntimeError, "permissions"):
+            bootstrap.validate_install_layout(
+                str(self.install), bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install)))
+        os.chmod(cache, 0o600)
+        linked = cache.with_name("linked.pyc")
+        os.link(cache, linked)
+        with self.assertRaisesRegex(RuntimeError, "permissions"):
+            bootstrap.validate_install_layout(
+                str(self.install), bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install)))
+
+    def test_modified_registered_source_and_non_root_owned_cache_are_rejected(self):
+        self.install_first()
+        caches = self.add_legacy_bytecode()
+        source = self.install / bootstrap.LEGACY_BYTECODE_SOURCES[0]
+        source.write_bytes(source.read_bytes() + b"# modified\n")
+        with self.assertRaisesRegex(RuntimeError, "hash differs"):
+            bootstrap.validate_registry(str(self.install / bootstrap.REGISTRY_NAME),
+                                        str(self.install))
+        source.write_bytes((TESTS.parent / bootstrap.LEGACY_BYTECODE_SOURCES[0]).read_bytes())
+        os.chown(caches[0], 65534, 65534)
+        with self.assertRaisesRegex(RuntimeError, "permissions"):
+            bootstrap.validate_install_layout(
+                str(self.install), bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install)))
+
+    def test_python_helpers_and_child_checker_do_not_generate_bytecode(self):
+        self.install_first()
+        for _ in range(2):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0,
+            )
+            bootstrap.run_checker(str(self.install), print_output=False)
+        self.assertTrue(all("__pycache__" not in str(path)
+                            for path in self.install.rglob("*")))
+        self.assertTrue(all(path.suffix != ".pyc" for path in self.install.rglob("*")))
+        self.assertTrue(bootstrap.sys.dont_write_bytecode)
+
+    def test_native_python_ignores_legacy_adjacent_bytecode_when_loading_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = pathlib.Path(directory) / "legacy_probe.py"
+            source.write_text("value = 'verified source'\n")
+            marker = pathlib.Path(directory) / "must_not_exist"
+            malicious_source = pathlib.Path(directory) / "malicious.py"
+            malicious_source.write_text(
+                "open({!r}, 'w').write('executed')\n".format(str(marker)))
+            py_compile.compile(str(malicious_source),
+                               cfile=str(source) + "c", doraise=True)
+            module = bootstrap._import_module(str(source), "legacy_probe")
+            self.assertEqual(module.value, "verified source")
+            self.assertFalse(marker.exists())
 
     def test_failed_approval_leaves_no_install_or_candidate(self):
         result = bootstrap.bootstrap(
@@ -293,6 +451,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
             self.assertEqual({name: (self.install / name).read_bytes()
                               for name in protected}, before)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+        self.assertFalse(any(path.suffix == ".pyc" or path.name == "__pycache__"
+                             for path in self.install.rglob("*")))
 
     def test_declined_update_does_not_change_installation(self):
         self.install_first()

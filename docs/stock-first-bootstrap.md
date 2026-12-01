@@ -32,6 +32,19 @@ results and transaction metadata are stored under
 `/mnt/UDISK/stock-first-helper-diagnostics/diagnostics/operations.log`, with
 root-only permissions and bounded rotation.
 
+Python launchers use `-B`, set `PYTHONDONTWRITEBYTECODE=1`, and disable bytecode
+writing in Helper Script modules. Child integrity-check processes inherit the
+setting. This prevents new `.pyc` and `__pycache__` artifacts in the installation.
+For compatibility with an existing installation, layout verification accepts
+only root-owned, single-link regular files with safe permissions at the two exact
+adjacent legacy paths `scripts/integrity/stock-baseline.pyc` and
+`scripts/integrity/stock-integrity-check.pyc`, and only when their matching source
+files are present and verified by the ownership registry. No other `.pyc` file or
+`__pycache__` directory is allowed. A confirmed update stages a clean replacement;
+the caches remain in the recoverable previous tree through post-checks and are
+removed with that tree only after successful verification. Declining leaves every
+existing installation file unchanged.
+
 ## Core update
 
 For a controlled development update, run `development-install.sh --update`.
@@ -59,6 +72,27 @@ the development package is not signed by a release authority. This local registr
 and hashes detect accidental changes; a malicious root user can change both the
 program and its registry.
 
+## Native First acceptance
+
+**STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has
+absolute priority for all menu options, dependencies, and future updates. Analyze
+the complete change before installing a feature. Check stock integrity before and
+after every install, update, and removal, and validate native runtime behavior as
+well as file integrity. Prefer Creality macros, commands, and APIs. Do not replace
+working native behavior with generic alternatives, alter or restore stock files
+automatically, or accept an add-on that compromises native operation; redesign or
+abandon it.
+
+Future Moonraker changes require controlled acceptance of native CFS power-on
+initialization, automatic filament-presence detection across every slot, native
+spool recognition where supported, touchscreen filament information, filament
+loading, unloading, cutting, retraction, feeding, purging and switching, motor
+protection and safety behavior, and communication after a full power cycle. The
+printer owner observed CFS initialization and slot checks after restoring stock;
+the cause of their absence with a previous Helper Script Moonraker installation
+is unknown. Passing file-integrity checks alone is insufficient. No Moonraker
+change or physical validation is part of this bootstrap revision.
+
 ## Shared terminal UI
 
 `scripts/stock-first-ui.py` centralizes the Sw3Defy control-panel design, prompt,
@@ -83,12 +117,18 @@ blocker until the owner separately approves a reviewed design.
 
 ## Next physical validation steps
 
-No physical validation was performed for this revision. Before controlled testing,
+No physical validation was performed for this revision. The offline Python
+compatibility check used the available Linux CPython runtime, not the printer's
+Creality Python build; other firmware and architecture combinations remain
+unvalidated. Before controlled testing,
 the project owner should approve a maintenance window, confirm the printer is idle,
 check a fresh offline copy of the approved baseline and private configuration
 backup, then run only the development entry point. Validate Yes and No flows,
-startup checker output, read-only menu navigation, update acceptance and rollback
-using a recoverable UDISK copy. Confirm stock integrity and native CFS, movement,
-homing, calibration, fan selection, motor protection, camera operation, and
-Creality Print connectivity remain intact. Do not enable optional features during
-this core/UI validation.
+startup checker output, read-only menu navigation, update acceptance with both
+legacy caches present, byte-for-byte preservation after No, clean migration after
+Yes, and rollback using a recoverable UDISK copy. Confirm no `.pyc` or
+`__pycache__` artifacts are generated through repeated startup and update. Confirm
+stock integrity and native CFS initialization, slot presence detection, spool and
+touchscreen information, filament operations, movement, homing, calibration, fan
+selection, motor protection, camera operation, and Creality Print connectivity
+remain intact. Do not enable optional features during this core/UI validation.

@@ -4,9 +4,21 @@ These requirements apply to every agent and future assignment in this repository
 
 ## Stock First
 
+**STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has
+absolute priority. These requirements cannot be relaxed, bypassed, or temporarily
+suspended and apply to all 29 menu options, dependencies, and future updates.
+
 - Preserve original Creality firmware, scripts, macros, configuration, calibration,
   startup scripts, service definitions, `rc.local`, movement, homing, CFS, fan
   selection, motor protection, and Creality Print connectivity.
+- Prefer native macros, commands, and APIs. Never replace working native
+  functionality with generic alternatives or sacrifice it for third-party
+  compatibility.
+- Require a complete change analysis before feature installation. Verify stock
+  integrity before and after every installation, update, and removal. Verify native
+  runtime functionality as well as file integrity.
+- Never automatically modify or restore stock files. If an add-on compromises
+  native functionality, redesign or abandon the add-on.
 - Prefer original Creality macros and supported native interfaces. Use independent
   Helper Script-owned files. Never create hidden stock modifications, broad path
   exceptions, or automatic stock-file restoration.
@@ -19,6 +31,12 @@ These requirements apply to every agent and future assignment in this repository
   validation. Preserve menu numbering and validate features in numerical order.
 - Preserve the established camera functionality requirements for future feature
   work; do not claim camera support until separately validated.
+- Future Moonraker acceptance must verify native CFS power-on initialization,
+  automatic filament-presence detection across all slots, native spool recognition
+  where supported, correct touchscreen filament information, native filament
+  loading, unloading, cutting, retraction, feeding, purging, and switching, native
+  motor protection and safety behavior, and native communication after a full
+  power cycle. Integrity checks alone do not establish acceptance.
 
 ## User experience and confirmations
 

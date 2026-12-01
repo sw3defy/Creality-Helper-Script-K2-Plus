@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Read-only Stock First development menu."""
 
+import sys
+
+sys.dont_write_bytecode = True
 import importlib.util
 import json
 import os
-import sys
 
 
 def load(path, name):

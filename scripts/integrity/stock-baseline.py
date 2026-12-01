@@ -5,6 +5,9 @@ Run this on the target printer after reviewing the candidate and config files.
 It is read-only until final publication. No printer files are changed.
 """
 
+import sys
+
+sys.dont_write_bytecode = True
 import argparse
 import contextlib
 import ctypes
@@ -17,7 +20,6 @@ import os
 import re
 import shutil
 import stat
-import sys
 import tempfile
 from collections import Counter
 
