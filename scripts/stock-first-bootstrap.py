@@ -12,6 +12,7 @@ import ctypes
 import fcntl
 import hashlib
 import importlib.util
+import ipaddress
 import io
 import json
 import os
@@ -52,6 +53,22 @@ REFERENCE_FILES = (
 CANDIDATE_FILES = ("candidate.json", "inventory.json", "approval-digests.json")
 FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+SUPPORTED_BUILD_IDENTITIES = {
+    "394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407": {
+        "model": "Creality K2 Plus",
+        "firmware": "1.1.8.0",
+        "platform": "sun8iw20",
+        "openwrt_version": "21.02-SNAPSHOT",
+        "architecture": "armv7l",
+        "rom_template": "F008_CR0CN240319C13",
+    },
+}
+DEVICE_TREE_MODEL_PATHS = (
+    "/proc/device-tree/model",
+    "/sys/firmware/devicetree/base/model",
+    "/tmp/sysinfo/model",
+)
+NETWORK_TOOL_PATH = "/sbin:/usr/sbin:/bin:/usr/bin"
 LEGACY_BYTECODE_SOURCES = (
     "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py",
@@ -287,29 +304,107 @@ def operation_lock(udisk_root):
         os.close(fd)
 
 
-def detect_printer_model():
-    for path in ("/proc/device-tree/model",
-                 "/sys/firmware/devicetree/base/model",
-                 "/tmp/sysinfo/model"):
+def _read_device_tree_models(system_root="/"):
+    values = []
+    for path in DEVICE_TREE_MODEL_PATHS:
         try:
-            with open(path, "rb") as stream:
+            with open(os.path.join(system_root, path.lstrip("/")), "rb") as stream:
                 value = stream.read(256).replace(b"\x00", b"").decode(
                     "utf-8", "replace").strip()
             if value:
-                return value
+                values.append(value)
         except OSError:
             continue
-    return "UNKNOWN"
+    return values
 
 
-def detect_firmware_version():
+def _read_openwrt_version(system_root="/"):
     try:
-        with open("/rom/etc/openwrt_version", encoding="utf-8") as stream:
-            value = stream.read(128).strip()
+        with open(os.path.join(system_root, "rom/etc/openwrt_version"),
+                  encoding="utf-8") as stream:
+            return stream.read(128).strip()
     except OSError:
         return "UNKNOWN"
-    match = re.search(r"(?<![0-9])([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)(?![0-9])", value)
-    return match.group(1) if match else "UNKNOWN"
+
+
+def _validated_identity_mapping(verified_identity):
+    if not isinstance(verified_identity, dict):
+        return None
+    identity = verified_identity.get("identity")
+    fingerprint = verified_identity.get("build_fingerprint")
+    if not isinstance(fingerprint, str) or not SHA_RE.fullmatch(fingerprint):
+        return None
+    expected = SUPPORTED_BUILD_IDENTITIES.get(fingerprint)
+    if (expected is None or not isinstance(identity, dict) or
+            set(identity) != {"architecture", "kernel", "build_files", "rom_template"} or
+            not isinstance(identity.get("kernel"), str) or
+            not isinstance(identity.get("build_files"), dict) or
+            hashlib.sha256(canonical(identity)).hexdigest() != fingerprint or
+            identity.get("architecture") != expected["architecture"] or
+            identity.get("rom_template") != expected["rom_template"]):
+        return None
+    return dict(expected, build_fingerprint=fingerprint,
+                kernel=identity["kernel"])
+
+
+def _resolve_supported_identity(verified_identity, system_root="/"):
+    mapped_identity = _validated_identity_mapping(verified_identity)
+    if mapped_identity is None:
+        raise RuntimeError("The Creality firmware build identity is unknown or unsupported.")
+    models = _read_device_tree_models(system_root)
+    if not models or len(set(models)) != 1:
+        raise RuntimeError("Device-tree model information is missing or contradictory.")
+    if models[0] != mapped_identity["platform"]:
+        raise RuntimeError("Device-tree model does not match the verified Creality build.")
+    if _read_openwrt_version(system_root) != mapped_identity["openwrt_version"]:
+        raise RuntimeError("OpenWrt version does not match the verified Creality build.")
+    return mapped_identity
+
+
+def _verified_supported_environment(verified_identity, system_root="/"):
+    mapped_identity = _resolve_supported_identity(verified_identity, system_root)
+    running = os.uname()
+    if running.machine != mapped_identity["architecture"]:
+        raise RuntimeError("Runtime architecture contradicts the verified Creality build.")
+    if running.release != mapped_identity["kernel"]:
+        raise RuntimeError("Runtime kernel contradicts the verified Creality build.")
+    return mapped_identity
+
+
+def _live_firmware_identity(source_root, system_root):
+    generator = _import_baseline(source_root)
+    _inventory, protected = generator.config_snapshot(system_root)
+    identity = generator.identity_snapshot(system_root)
+    identity["rom_template"] = generator.template_matches(system_root, protected)
+    return {"identity": identity,
+            "build_fingerprint": generator.digest_object(identity)}
+
+
+def load_approved_identity(app_root):
+    path = os.path.join(app_root, APPROVED_DIR, REFERENCE_FILES[0])
+    baseline = load_json_unique(path)
+    if (not isinstance(baseline, dict) or baseline.get("schema") != 3 or
+            not isinstance(baseline.get("identity"), dict)):
+        raise RuntimeError("The approved firmware identity is malformed.")
+    verified = {"identity": baseline["identity"],
+                "build_fingerprint": baseline.get("build_fingerprint")}
+    if _validated_identity_mapping(verified) is None:
+        raise RuntimeError("The approved firmware build is unsupported.")
+    return verified
+
+
+def detect_printer_model(verified_identity=None, system_root="/"):
+    try:
+        return _verified_supported_environment(verified_identity, system_root)["model"]
+    except (OSError, RuntimeError):
+        return "UNKNOWN"
+
+
+def detect_firmware_version(verified_identity=None, system_root="/"):
+    try:
+        return _verified_supported_environment(verified_identity, system_root)["firmware"]
+    except (OSError, RuntimeError):
+        return "UNKNOWN"
 
 
 def detect_printer_state(timeout=2.0):
@@ -328,44 +423,124 @@ def detect_printer_state(timeout=2.0):
 
 
 def detect_ip_address():
-    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    probe = None
     try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         for _index, name in socket.if_nameindex():
             if name == "lo":
                 continue
-            request = struct.pack("256s", name.encode("ascii")[:15])
-            response = fcntl.ioctl(probe.fileno(), 0x8915, request)
-            address = socket.inet_ntoa(response[20:24])
-            if address and not address.startswith("127."):
-                return address
-    except (AttributeError, OSError, UnicodeError, struct.error):
-        return "UNKNOWN"
+            try:
+                request = struct.pack("256s", name.encode("ascii")[:15])
+                response = fcntl.ioctl(probe.fileno(), 0x8915, request)
+                address = _valid_ipv4(socket.inet_ntoa(response[20:24]))
+                if address:
+                    return address
+            except (OSError, UnicodeError, struct.error, ValueError):
+                continue
+    except (AttributeError, OSError):
+        pass
     finally:
-        probe.close()
+        if probe is not None:
+            try:
+                probe.close()
+            except OSError:
+                pass
+    for output, interface_aware in _network_tool_outputs():
+        address = _parse_network_tool_output(output, interface_aware)
+        if address:
+            return address
     return "UNKNOWN"
 
 
-def display_information(stock_integrity="UNKNOWN"):
+def _valid_ipv4(value):
+    try:
+        address = ipaddress.IPv4Address(value)
+    except (ipaddress.AddressValueError, ValueError):
+        return None
+    if address.is_loopback or address.is_unspecified or address.is_multicast:
+        return None
+    return str(address)
+
+
+def _network_tool_outputs():
+    commands = []
+    for name in ("ip", "ifconfig", "busybox"):
+        executable = shutil.which(name, path=NETWORK_TOOL_PATH)
+        if executable:
+            if name == "ip":
+                commands.append(([executable, "addr", "show"], True))
+            elif name == "ifconfig":
+                commands.append(([executable, "-a"], False))
+            else:
+                commands.extend((([executable, "ip", "addr", "show"], True),
+                                 ([executable, "ifconfig", "-a"], False)))
+    for args, interface_aware in commands:
+        try:
+            result = subprocess.run(args, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, check=False,
+                                    universal_newlines=True, timeout=2)
+        except (OSError, UnicodeError, subprocess.SubprocessError):
+            continue
+        if result.returncode == 0:
+            yield result.stdout, interface_aware
+
+
+def _parse_network_tool_output(output, interface_aware):
+    current_is_loopback = False
+    for line in output.splitlines():
+        if interface_aware:
+            match = re.match(r"^\s*\d+:\s*([^:@]+)(?:@[^:]+)?:", line)
+            if match:
+                current_is_loopback = match.group(1) == "lo"
+                continue
+            if current_is_loopback:
+                continue
+            match = re.search(r"\binet\s+([0-9.]+)(?:/[0-9]+)?\b", line)
+        else:
+            match = re.match(
+                r"^\s*([A-Za-z0-9_.-]+)(?::\s+flags=|\s+Link encap:)", line)
+            if match:
+                current_is_loopback = match.group(1) == "lo"
+            if current_is_loopback:
+                continue
+            match = re.search(r"\binet(?: addr:)?\s*([0-9.]+)\b", line)
+        if match:
+            address = _valid_ipv4(match.group(1))
+            if address:
+                return address
+    return None
+
+
+def display_information(stock_integrity="UNKNOWN", verified_identity=None):
+    resolved = None
+    try:
+        resolved = _verified_supported_environment(verified_identity)
+    except (OSError, RuntimeError):
+        pass
+    try:
+        ip_address = detect_ip_address()
+    except Exception:
+        ip_address = "UNKNOWN"
     return {
         "version": APP_VERSION,
-        "model": detect_printer_model(),
-        "firmware": detect_firmware_version(),
+        "model": resolved["model"] if resolved else "UNKNOWN",
+        "firmware": resolved["firmware"] if resolved else "UNKNOWN",
         "architecture": os.uname().machine if hasattr(os, "uname") else "UNKNOWN",
-        "ip": detect_ip_address(),
+        "ip": ip_address,
         "state": detect_printer_state(),
         "stock_integrity": stock_integrity,
     }
 
 
-def automatic_preflight(udisk_root, source_root):
-    model = detect_printer_model()
-    firmware = detect_firmware_version()
-    architecture = os.uname().machine
+def automatic_preflight(udisk_root, source_root, system_root="/",
+                        verified_identity=None):
+    verified_identity = verified_identity or _live_firmware_identity(
+        source_root, system_root)
+    resolved = _verified_supported_environment(verified_identity, system_root)
+    model = resolved["model"]
+    firmware = resolved["firmware"]
+    architecture = resolved["architecture"]
     state = detect_printer_state()
-    if model == "UNKNOWN" or "k2 plus" not in model.casefold():
-        raise RuntimeError("The printer model could not be verified as a Creality K2 Plus.")
-    if firmware != "1.1.8.0" or architecture != "armv7l":
-        raise RuntimeError("This printer firmware and architecture have not been validated for installation.")
     if state not in ("STANDBY", "IDLE", "COMPLETE", "CANCELLED"):
         raise RuntimeError("The printer operating state could not be verified as safe.")
     package_size = 0
@@ -381,7 +556,10 @@ def automatic_preflight(udisk_root, source_root):
     if free < required:
         raise RuntimeError("There is not enough free UDISK storage to install safely.")
     return {"model": model, "firmware": firmware,
-            "architecture": architecture, "state": state,
+            "architecture": architecture, "platform": resolved["platform"],
+            "openwrt_version": resolved["openwrt_version"],
+            "build_fingerprint": resolved["build_fingerprint"],
+            "state": state,
             "free_bytes": free}
 
 
@@ -528,12 +706,18 @@ def _glob_update_stages(udisk_root):
 
 def update_installation(source_root, udisk_root, install, system_root, ui,
                         logger=None, confirmation=None, staged_checker=None,
-                        preflight=None, preverified=False):
+                        preflight=None, preverified=False,
+                        verified_identity=None):
     """Stage and exchange the core while preserving reference bytes exactly."""
     _recover_interrupted_updates(udisk_root, install, staged_checker)
     if not preverified and not _verify_install_tree(install):
         raise RuntimeError("The existing Helper Script failed pre-update verification.")
-    preflight_result = (preflight or automatic_preflight)(udisk_root, source_root)
+    if preflight:
+        preflight_result = preflight(udisk_root, source_root)
+    else:
+        preflight_result = automatic_preflight(
+            udisk_root, source_root, system_root=system_root,
+            verified_identity=verified_identity)
     ui.progress("Verifying the incoming Helper Script package...")
     package_before = _source_package_digest(source_root)
     _verify_source_syntax(source_root)
@@ -768,15 +952,21 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         ui.status("OK", "Stock firmware verified.")
         ui.status("OK", "Configuration verified.")
         ui.status("OK", "Helper Script integrity verified.")
+        try:
+            verified_identity = load_approved_identity(install)
+        except RuntimeError:
+            verified_identity = None
         if logger:
-            logger.record("detected_environment", display_information())
+            logger.record("detected_environment", display_information(
+                verified_identity=verified_identity))
             logger.record("startup_verified", {"elapsed_seconds": elapsed,
                                                 "integrity_seconds": checker_elapsed})
         if update:
             return update_installation(source_root, udisk_root, install, system_root,
                                        ui, logger, update_confirmation,
                                        staged_checker=staged_checker,
-                                       preflight=preflight, preverified=True)
+                                       preflight=preflight, preverified=True,
+                                       verified_identity=verified_identity)
         return install
 
     if update:
@@ -784,7 +974,11 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
 
     ui.progress("Checking printer compatibility and available storage...")
     try:
-        preflight_result = (preflight or automatic_preflight)(udisk_root, source_root)
+        if preflight:
+            preflight_result = preflight(udisk_root, source_root)
+        else:
+            preflight_result = automatic_preflight(
+                udisk_root, source_root, system_root=system_root)
         if logger:
             logger.record("preflight_passed", preflight_result)
     except Exception as error:
@@ -807,6 +1001,10 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
 
         generator = _import_baseline(stage)
         baseline, inventory, approvals = generator.candidate(system_root)
+        expected_build = (preflight_result.get("build_fingerprint")
+                          if isinstance(preflight_result, dict) else None)
+        if expected_build and baseline.get("build_fingerprint") != expected_build:
+            raise RuntimeError("The firmware build changed after preflight.")
         candidate_path = os.path.join(stage, CANDIDATE_DIR)
         generator.write_candidate(candidate_path, baseline, inventory, approvals)
         review = _review_text(baseline, inventory, approvals, candidate_path,

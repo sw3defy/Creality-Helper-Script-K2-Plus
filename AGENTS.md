@@ -101,3 +101,11 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   tests. Review the complete diff, Git archive line endings, and archived shell
   syntax before committing.
 - Document platform limitations and the next required controlled physical checks.
+- Review existing verified hardware results before introducing detection methods or
+  requesting tests.
+- Reuse previously verified implementations and reference information.
+- Never repeat completed physical tests without a documented technical reason.
+- Combine related diagnostics and validation steps.
+- Test against actual recorded Creality environment values, not only idealized
+  synthetic Linux values.
+- Retest only affected functionality and relevant safety dependencies.

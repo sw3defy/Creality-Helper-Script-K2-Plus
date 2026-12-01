@@ -45,6 +45,30 @@ the caches remain in the recoverable previous tree through post-checks and are
 removed with that tree only after successful verification. Declining leaves every
 existing installation file unchanged.
 
+## Creality preflight identity and network information
+
+Preflight reuses the schema-3 identity model: the firmware build fingerprint
+covers the verified ROM build files, kernel, architecture, and matched ROM
+configuration template. The supported physical mapping is currently:
+
+| Verified build fingerprint | Device-tree platform | OpenWrt release | ROM template | Commercial model / Creality firmware |
+| --- | --- | --- | --- | --- |
+| `394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407` | `sun8iw20` | `21.02-SNAPSHOT` | `F008_CR0CN240319C13` | Creality K2 Plus / `1.1.8.0` |
+
+The OpenWrt release is checked as a separate consistency value; it is not treated
+as the Creality firmware version. A `sun8iw20` device-tree value or `armv7l`
+architecture alone never establishes the printer model. Initial installation
+builds the identity through the existing read-only ROM and template checks. An
+update uses the approved identity only after the installed stock checker passes.
+Unknown fingerprints, missing or contradictory device-tree values, an unexpected
+OpenWrt release, or conflicting runtime architecture or kernel fail closed.
+
+IP address display is informational. Detection first tries per-interface IPv4
+ioctl, then locally available `ip addr show`, `ifconfig -a`, or BusyBox applets.
+It skips loopback, tolerates interfaces without IPv4, and returns `UNKNOWN` when
+offline or when no usable address is available. It makes no network request and
+never blocks a core installation or update.
+
 ## Core update
 
 For a controlled development update, run `development-install.sh --update`.

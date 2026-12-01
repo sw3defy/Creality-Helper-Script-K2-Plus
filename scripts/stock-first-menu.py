@@ -29,7 +29,11 @@ def run(app_root, already_verified=False):
     if not already_verified and bootstrap.run_checker(app_root, print_output=False) != 0:
         ui.status("FAIL", "Stock integrity verification failed; menu operations are blocked.")
         return 1
-    info = bootstrap.display_information("VERIFIED")
+    try:
+        verified_identity = bootstrap.load_approved_identity(app_root)
+    except RuntimeError:
+        verified_identity = None
+    info = bootstrap.display_information("VERIFIED", verified_identity)
     statuses = ui_module.safe_status_from_registry(registry)
     logs = "/mnt/UDISK/printer_data/logs"
     while True:

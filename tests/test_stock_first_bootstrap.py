@@ -17,6 +17,18 @@ sys.path.insert(0, str(TESTS))
 import test_stock_baseline
 
 BOOTSTRAP_SCRIPT = TESTS.parent / "scripts/stock-first-bootstrap.py"
+RECORDED_PHYSICAL_K2_PLUS = {
+    "device_tree_models": ("sun8iw20", "sun8iw20", "sun8iw20"),
+    "openwrt_version": "21.02-SNAPSHOT",
+    "model": "Creality K2 Plus",
+    "firmware": "1.1.8.0",
+    "architecture": "armv7l",
+    "platform": "sun8iw20",
+    "rom_template": "F008_CR0CN240319C13",
+    "build_fingerprint": (
+        "394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407"),
+    "state": "STANDBY",
+}
 spec = importlib.util.spec_from_file_location("stock_first_bootstrap", BOOTSTRAP_SCRIPT)
 bootstrap = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bootstrap)
@@ -58,6 +70,45 @@ class StockFirstBootstrapTests(unittest.TestCase):
             os.chmod(path, 0o644)
             caches.append(path)
         return caches
+
+    def prepare_recorded_physical_environment(self):
+        template_root = self.fx.root / "rom/usr/share/klipper/config"
+        old_template = template_root / self.fx.template
+        new_template = template_root / RECORDED_PHYSICAL_K2_PLUS["rom_template"]
+        old_template.rename(new_template)
+        live_template = (self.fx.root / "usr/share/klipper/config" /
+                         self.fx.template)
+        live_template.rename(live_template.with_name(
+            RECORDED_PHYSICAL_K2_PLUS["rom_template"]))
+        self.fx.template = RECORDED_PHYSICAL_K2_PLUS["rom_template"]
+        for logical, value in zip(bootstrap.DEVICE_TREE_MODEL_PATHS,
+                                  RECORDED_PHYSICAL_K2_PLUS["device_tree_models"]):
+            path = self.fx.root / logical.lstrip("/")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(value.encode("ascii") + b"\x00")
+        openwrt = self.fx.root / "rom/etc/openwrt_version"
+        openwrt.write_text(RECORDED_PHYSICAL_K2_PLUS["openwrt_version"] + "\n")
+
+    @staticmethod
+    def recorded_uname():
+        return test_stock_baseline.types.SimpleNamespace(
+            machine=RECORDED_PHYSICAL_K2_PLUS["architecture"],
+            release="recorded-test-kernel")
+
+    def support_mapping_for_fixture(self, identity_bundle):
+        identity = identity_bundle["identity"]
+        return {identity_bundle["build_fingerprint"]: {
+            "model": RECORDED_PHYSICAL_K2_PLUS["model"],
+            "firmware": RECORDED_PHYSICAL_K2_PLUS["firmware"],
+            "platform": RECORDED_PHYSICAL_K2_PLUS["platform"],
+            "openwrt_version": RECORDED_PHYSICAL_K2_PLUS["openwrt_version"],
+            "architecture": RECORDED_PHYSICAL_K2_PLUS["architecture"],
+            "rom_template": identity["rom_template"],
+        }}
+
+    def install_under_recorded_runtime(self):
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            self.install_first()
 
     def run_real_staged_checker(self, stage):
         app_root = os.path.dirname(os.path.dirname(stage))
@@ -139,6 +190,220 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(calls, ["checker"])
         self.assertEqual((self.install / bootstrap.APPROVED_DIR /
                           bootstrap.REFERENCE_FILES[0]).read_bytes(), baseline)
+
+    def test_recorded_device_tree_and_openwrt_values_map_only_with_verified_build(self):
+        self.prepare_recorded_physical_environment()
+        self.assertEqual(bootstrap._read_device_tree_models(str(self.fx.root)),
+                         list(RECORDED_PHYSICAL_K2_PLUS["device_tree_models"]))
+        self.assertEqual(bootstrap._read_openwrt_version(str(self.fx.root)),
+                         RECORDED_PHYSICAL_K2_PLUS["openwrt_version"])
+        self.assertEqual(next(iter(bootstrap.SUPPORTED_BUILD_IDENTITIES)),
+                         RECORDED_PHYSICAL_K2_PLUS["build_fingerprint"])
+        recorded_mapping = bootstrap.SUPPORTED_BUILD_IDENTITIES[
+            RECORDED_PHYSICAL_K2_PLUS["build_fingerprint"]]
+        for field in ("model", "firmware", "platform", "openwrt_version",
+                      "architecture", "rom_template"):
+            self.assertEqual(recorded_mapping[field], RECORDED_PHYSICAL_K2_PLUS[field])
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        mapping = self.support_mapping_for_fixture(verified)
+        with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping):
+            resolved = bootstrap._resolve_supported_identity(verified, str(self.fx.root))
+        for field in ("model", "firmware", "architecture", "platform", "openwrt_version"):
+            self.assertEqual(resolved[field], RECORDED_PHYSICAL_K2_PLUS[field])
+        self.assertEqual(resolved["rom_template"],
+                         RECORDED_PHYSICAL_K2_PLUS["rom_template"])
+
+    def test_shared_sun8iw20_without_supported_build_and_contradictions_fail_closed(self):
+        self.prepare_recorded_physical_environment()
+        unknown = {"identity": {"architecture": "armv7l", "kernel": "unknown",
+                                "build_files": {}, "rom_template": "unknown"},
+                   "build_fingerprint": "0" * 64}
+        with self.assertRaisesRegex(RuntimeError, "unknown or unsupported"):
+            bootstrap._resolve_supported_identity(unknown, str(self.fx.root))
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        mapping = self.support_mapping_for_fixture(verified)
+        with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping):
+            wrong_version = self.fx.root / "rom/etc/openwrt_version"
+            wrong_version.write_text("22.03-SNAPSHOT\n")
+            with self.assertRaisesRegex(RuntimeError, "OpenWrt version"):
+                bootstrap._resolve_supported_identity(verified, str(self.fx.root))
+            wrong_version.write_text(RECORDED_PHYSICAL_K2_PLUS["openwrt_version"] + "\n")
+            contradictory = self.fx.root / "tmp/sysinfo/model"
+            contradictory.write_bytes(b"unsupported-board\x00")
+            with self.assertRaisesRegex(RuntimeError, "contradictory"):
+                bootstrap._resolve_supported_identity(verified, str(self.fx.root))
+        self.assertEqual(bootstrap.detect_printer_model(), "UNKNOWN")
+        self.assertEqual(bootstrap.detect_firmware_version(), "UNKNOWN")
+
+    def test_initial_install_uses_recorded_identity_and_reaches_consent(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+            mapping = self.support_mapping_for_fixture(verified)
+            reviews = []
+            with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping), \
+                    mock.patch.object(bootstrap, "detect_printer_state",
+                                      return_value=RECORDED_PHYSICAL_K2_PLUS["state"]):
+                result = bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    consent_provider=lambda review: reviews.append(review) or False,
+                    staged_checker=lambda _path: 0,
+                )
+        self.assertIsNone(result)
+        self.assertEqual(len(reviews), 1)
+        self.assertIn("Printer model: Creality K2 Plus", reviews[0])
+        self.assertIn("Firmware version: 1.1.8.0", reviews[0])
+
+    def test_recorded_identity_update_decline_preserves_legacy_installation(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            self.install_first()
+            baseline = json.loads((self.install / bootstrap.APPROVED_DIR /
+                                   bootstrap.REFERENCE_FILES[0]).read_text())
+            verified = {"identity": baseline["identity"],
+                        "build_fingerprint": baseline["build_fingerprint"]}
+            mapping = self.support_mapping_for_fixture(verified)
+            caches = self.add_legacy_bytecode()
+            references = [os.path.join(bootstrap.APPROVED_DIR, name)
+                          for name in bootstrap.REFERENCE_FILES]
+            before = {path.relative_to(self.install).as_posix():
+                      (path.read_bytes(), path.stat().st_mode & 0o777)
+                      for path in self.install.rglob("*") if path.is_file()}
+            ui_module = bootstrap._load_ui(str(TESTS.parent))
+            output = io.StringIO()
+            ui = ui_module.TerminalUI(output, io.StringIO("n\n"))
+            with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping), \
+                    mock.patch.object(bootstrap, "detect_printer_state",
+                                      return_value=RECORDED_PHYSICAL_K2_PLUS["state"]):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True, ui=ui,
+                    staged_checker=lambda _path: 0,
+                )
+        after = {path.relative_to(self.install).as_posix():
+                 (path.read_bytes(), path.stat().st_mode & 0o777)
+                 for path in self.install.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
+        self.assertTrue(all(path.exists() for path in caches))
+        self.assertTrue(all(relative in before for relative in references))
+        self.assertIn("This will update the Creality K2 Plus Helper Script.\n"
+                      "Your existing approved stock reference will be preserved.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+
+    def test_recorded_identity_yes_update_migrates_bytecode_and_preserves_approval(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            self.install_first()
+            baseline = json.loads((self.install / bootstrap.APPROVED_DIR /
+                                   bootstrap.REFERENCE_FILES[0]).read_text())
+            verified = {"identity": baseline["identity"],
+                        "build_fingerprint": baseline["build_fingerprint"]}
+            mapping = self.support_mapping_for_fixture(verified)
+            caches = self.add_legacy_bytecode()
+            reference_paths = [os.path.join(bootstrap.APPROVED_DIR, name)
+                              for name in bootstrap.REFERENCE_FILES]
+            reference_paths += [os.path.join(bootstrap.CANDIDATE_DIR, name)
+                                for name in bootstrap.CANDIDATE_FILES]
+            references = {path: (self.install / path).read_bytes()
+                          for path in reference_paths}
+            ui_module = bootstrap._load_ui(str(TESTS.parent))
+            output = io.StringIO()
+            ui = ui_module.TerminalUI(output, io.StringIO("yes\n"))
+            with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping), \
+                    mock.patch.object(bootstrap, "detect_printer_state",
+                                      return_value=RECORDED_PHYSICAL_K2_PLUS["state"]):
+                result = bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True, ui=ui,
+                    staged_checker=lambda _path: 0,
+                )
+        self.assertEqual(result, str(self.install))
+        self.assertTrue(all(not path.exists() for path in caches))
+        self.assertEqual({path: (self.install / path).read_bytes()
+                          for path in references}, references)
+        self.assertIn("UPDATE SUCCESSFUL", output.getvalue())
+
+    def test_native_network_detection_falls_back_to_busybox_ifconfig(self):
+        ip_output = ("1: lo: <LOOPBACK,UP> mtu 65536\n"
+                     "    inet 127.0.0.1/8 scope host lo\n"
+                     "2: eth0: <BROADCAST,UP> mtu 1500\n"
+                     "    inet6 fe80::1/64 scope link\n")
+        ifconfig_output = ("lo      Link encap:Local Loopback\n"
+                           "          inet addr:127.0.0.1 Mask:255.0.0.0\n"
+                           "eth0    Link encap:Ethernet HWaddr 00:00:00:00:00:01\n"
+                           "          inet addr:192.0.2.44 Bcast:192.0.2.255\n")
+        with mock.patch.object(bootstrap.socket, "socket", side_effect=OSError("no ioctl")), \
+                mock.patch.object(bootstrap, "_network_tool_outputs",
+                                  return_value=[(ip_output, True),
+                                                (ifconfig_output, False)]):
+            self.assertEqual(bootstrap.detect_ip_address(), "192.0.2.44")
+
+    def test_native_network_detection_tries_each_nonloopback_interface(self):
+        probe = test_stock_baseline.types.SimpleNamespace(fileno=lambda: 7, close=lambda: None)
+        response = b"\x00" * 20 + bootstrap.socket.inet_aton("198.51.100.8")
+
+        def ioctl(_fd, _operation, request):
+            interface = request[:16].split(b"\x00", 1)[0].decode("ascii")
+            if interface == "eth0":
+                raise OSError("interface has no IPv4")
+            return response
+
+        with mock.patch.object(bootstrap.socket, "socket", return_value=probe), \
+                mock.patch.object(bootstrap.socket, "if_nameindex",
+                                  return_value=[(1, "lo"), (2, "eth0"), (3, "wlan0")]), \
+                mock.patch.object(bootstrap.fcntl, "ioctl", side_effect=ioctl), \
+                mock.patch.object(bootstrap, "_network_tool_outputs", return_value=[]):
+            self.assertEqual(bootstrap.detect_ip_address(), "198.51.100.8")
+
+    def test_network_detection_handles_multiple_interfaces_and_skips_loopback(self):
+        output = ("1: lo: <LOOPBACK,UP> mtu 65536\n"
+                  "    inet 127.0.0.1/8 scope host lo\n"
+                  "2: eth0@if12: <BROADCAST,UP> mtu 1500\n"
+                  "    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0\n"
+                  "3: wlan0: <BROADCAST,UP> mtu 1500\n"
+                  "    inet 198.51.100.22/24 scope global wlan0\n")
+        self.assertEqual(bootstrap._parse_network_tool_output(output, True),
+                         "192.0.2.10")
+
+    def test_network_detection_returns_unknown_offline_or_without_nonloopback_ipv4(self):
+        output = ("1: lo: <LOOPBACK,UP> mtu 65536\n"
+                  "    inet 127.0.0.1/8 scope host lo\n"
+                  "2: wlan0: <BROADCAST,UP> mtu 1500\n"
+                  "    inet6 fe80::2/64 scope link\n")
+        self.assertIsNone(bootstrap._parse_network_tool_output(output, True))
+        with mock.patch.object(bootstrap.socket, "socket", side_effect=OSError("offline")), \
+                mock.patch.object(bootstrap, "_network_tool_outputs", return_value=[]):
+            self.assertEqual(bootstrap.detect_ip_address(), "UNKNOWN")
+
+    def test_ip_information_failure_does_not_block_status_display(self):
+        with mock.patch.object(bootstrap, "detect_ip_address",
+                               side_effect=OSError("network tools unavailable")), \
+                mock.patch.object(bootstrap, "detect_printer_state",
+                                  return_value="STANDBY"):
+            info = bootstrap.display_information()
+        self.assertEqual(info["ip"], "UNKNOWN")
+        self.assertEqual(info["state"], "STANDBY")
+
+    def test_busybox_tool_discovery_uses_read_only_local_commands(self):
+        completed = test_stock_baseline.types.SimpleNamespace(
+            returncode=0, stdout="eth0 Link encap:Ethernet\n inet addr:192.0.2.60\n",
+            stderr="")
+        which = lambda name, path=None: "/bin/busybox" if name == "busybox" else None
+        with mock.patch.object(bootstrap.shutil, "which", side_effect=which), \
+                mock.patch.object(bootstrap.subprocess, "run", return_value=completed) as run:
+            outputs = list(bootstrap._network_tool_outputs())
+        self.assertEqual(outputs[0][0], completed.stdout)
+        self.assertEqual(run.call_args_list[0].args[0],
+                         ["/bin/busybox", "ip", "addr", "show"])
+        self.assertEqual(run.call_args_list[1].args[0],
+                         ["/bin/busybox", "ifconfig", "-a"])
+        self.assertEqual(bootstrap._parse_network_tool_output(
+            completed.stdout, False), "192.0.2.60")
 
     def test_exact_legacy_layout_and_layout_without_bytecode_are_valid(self):
         self.install_first()
