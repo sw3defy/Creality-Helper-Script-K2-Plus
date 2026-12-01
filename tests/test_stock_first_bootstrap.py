@@ -405,6 +405,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(bootstrap._read_system_firmware_version(str(self.fx.root)),
                          ("1.8.12.3", "AVAILABLE"))
 
+    def test_system_version_json_rejects_pending_firmware_label(self):
+        path = self.fx.root / bootstrap.SYSTEM_FIRMWARE_VERSION_PATH.lstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"sys_version":"1.2.3.4-pending"}')
+        self.assertEqual(bootstrap._read_system_firmware_version(str(self.fx.root)),
+                         ("UNKNOWN", "MALFORMED"))
+
     def test_system_version_json_missing_malformed_duplicate_and_wrong_field_are_safe(self):
         self.assertEqual(bootstrap._read_system_firmware_version(str(self.fx.root)),
                          ("UNKNOWN", "UNAVAILABLE"))

@@ -1,0 +1,76 @@
+# Development environment verification
+
+- **Assignment:** DEV-ENV-02 and DEV-ENV-03
+- **Updated:** 2026-12-01
+**Scope:** Offline development tooling only. No printer connection or physical validation was performed, and TEST 01.01B was not started.
+
+## Final status
+
+- **PASS:** ARMv7 Docker execution before and after a second Docker Desktop restart, cross-compiled ARMv7 executable execution, firmware-version regression, Python 3.15.2 and 3.9.25 complete regression suites, and BusyBox behavior checks.
+- **PASS WITH WARNING:** ShellCheck reported only the intentional SC1007 `CDPATH=` idiom described below; equivalent behavior was verified.
+- **FAIL:** None in the completed DEV-ENV-03B checks.
+- **BLOCKED:** Direct review of MR55.08D.4/.5 is blocked because the records were unavailable in the repository, connected Drive, and exact public searches.
+
+## Environment status
+
+DEV-ENV-01 is recorded as **PASS (17/17 Windows checks)** and DEV-ENV-02A as **PASS (EXIT 0)** from the project owner's installation report. Ubuntu 26.04.1 LTS is installed under WSL 2. The installed Linux tool versions reported by the owner are x86_64, GCC 15.2.0, ShellCheck 0.11.0, BusyBox 1.37.0, CMake 4.2.3, Ninja 1.13.2, Git 2.53.0, jq 1.8.1, and ripgrep 15.1.0. This session confirmed the tool commands are reachable from Ubuntu; it did not repeat the completed package version audit.
+
+The session also accessed Windows Python 3.15.2, WSL's system Python 3.14.4, and the Windows Docker Desktop engine. The Ubuntu distro cannot invoke the Docker engine because Docker Desktop WSL integration is unavailable there; Docker checks used the Windows CLI.
+
+## Isolated Python environments
+
+`uv` 0.13.10 is installed per-user on Windows and Ubuntu. Isolated environments created for this project are:
+
+| Platform | Python | Environment |
+| --- | --- | --- |
+| Windows | 3.15.2 | `%USERPROFILE%\.venvs\k2plus-stock-first-py3.15.2` |
+| Ubuntu WSL 2 | 3.15.2 | `/home/jimmy/.venvs/k2plus-stock-first-py3.15.2` |
+| Ubuntu WSL 2 | 3.9.25 | `/home/jimmy/.venvs/k2plus-stock-first-py3.9.25-user` |
+
+Python 3.9.25 was provisioned because the recorded native Moonraker runtime is Python 3.9 ([Moonraker comparison](moonraker-comparison.md#service-management-and-startup)). It is a compatibility test environment only; nothing was installed on the printer.
+
+The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and its project and test imports use the Python standard library. `uv pip check` succeeded in the Python 3.15.2 Windows and Ubuntu environments and Python 3.9.25 Ubuntu environment; each reported zero installed packages to check. This confirms compatibility for the current dependency-free project environment, not compatibility of optional third-party Moonraker packages with Python 3.15.
+
+## Smoke and regression checks
+
+- Windows Python 3.15.2 compiled the project scripts and tests. Ubuntu Python 3.15.2 and 3.9.25 also compiled them successfully.
+- The targeted test `test_native_firmware_version_rejects_bad_or_ambiguous_environment_output` was run first. After the correction below, it passed; then the complete synthetic unittest suite passed **168/168 tests** on both Python 3.15.2 and 3.9.25 from a Linux-local clone with root-owned fixtures.
+- The original failure was an implementation defect, not an obsolete expectation. `ad6afd348cfde93d1d1443fbb68454e0d3fcdecd` introduced the test case `version=1.2.3.4-pending` as invalid, but its broad version regex accepted arbitrary `-` and `+` suffixes. A shared version validator now rejects `pending` qualifier tokens for both `fw_printenv version` and JSON `sys_version`; valid primary values still display when the firmware is untested or `sys_version` disagrees. The existing native-versus-secondary conflict test passes. The original expected `UNKNOWN` assertion was retained, and one test was added to verify that secondary `sys_version` also rejects a pending label.
+- The permanent requirements in [AGENTS.md](../AGENTS.md) and the existing [Stock First firmware detection decisions](stock-first-bootstrap.md) identify `fw_printenv version` as the authoritative primary source, `sys_version` as its secondary cross-check, and prohibit treating a pending OTA target as installed. The referenced MR55.08D.4 and MR55.08D.5 records were not present in the repository, returned by accessible Drive searches, or found in exact public searches, so their specific contents could not be independently reviewed.
+- BusyBox `ash -n` accepted all five shell entry points checked: `development-install.sh`, `helper.sh`, `scripts/stock-first-start.sh`, `scripts/stock-first-menu.sh`, and `scripts/diagnostics/native-firmware-version.sh`.
+- GCC built and ran a small native C program through CMake and Ninja. ShellCheck found one SC1007 warning in `development-install.sh` for `CDPATH= cd`. This is an intentional portable idiom: the empty assignment prevents `CDPATH` search/output from changing the script-directory `cd`. BusyBox `ash` confirmed equivalent behavior for `CDPATH=` and `CDPATH=""`; no shell behavior was changed. The five shell files produced no other ShellCheck findings when SC1007 was excluded. jq and ripgrep synthetic/read-only smoke checks passed.
+- ARM cross-compilation succeeded in an ephemeral amd64 Debian container using `gcc-arm-linux-gnueabihf`. The result was a 32-bit ARM EABI5 hard-float ELF executable.
+- **Root cause and resolution:** Before the first restart, Docker selected the correct `linux/arm/v7` image but lacked an effective ARM binfmt/QEMU handler, producing `exec format error`. Docker Engine is x86_64 and the containerd image store is enabled. Docker Desktop's built-in emulation is the supported path. A manual `tonistiigi/binfmt --install arm` registration enabled a one-time run but was not persistent, so it was not retained as the solution. Restarting Docker Desktop restored its native ARM emulation; the binfmt status then included ARMv7, and actual ARM runs succeeded. The same results passed after a second Docker Desktop restart. No Docker Desktop settings or internal WSL files were modified, and no extra emulator installation is required after restart.
+- **Reproducible ARM container check:** After `docker desktop restart`, wait for `docker info` to succeed, then run `docker run --rm --platform linux/arm/v7 alpine:3.22 /bin/busybox uname -m`. Expected output is `armv7l`. The check passed both after the first restart and after the second restart. Docker Desktop engine reported server 29.7.2, Docker Desktop, x86_64.
+- **Cross-compiled executable check:** A synthetic C program was statically cross-compiled as 32-bit ARM EABI5 hard-float with `arm-linux-gnueabihf-gcc -static -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard`. `file` and `readelf` confirmed its architecture. It printed `ARMv7 hard-float executable: PASS` from `debian:bookworm-slim` selected with `--platform linux/arm/v7`, both before and after the second Docker Desktop restart. To repeat with a host directory containing `armv7-smoke`, use `docker run --rm --platform linux/arm/v7 --mount type=bind,source=<host-test-directory>,target=/out,readonly debian:bookworm-slim /out/armv7-smoke`.
+
+  The synthetic source was:
+
+  ```c
+  #include <stdio.h>
+  int main(void) {
+  #if defined(__arm__) && defined(__ARM_ARCH_7A__)
+      puts("ARMv7 hard-float executable: PASS");
+      return 0;
+  #else
+      puts("wrong executable architecture");
+      return 2;
+  #endif
+  }
+  ```
+- The authorized Docker Desktop restarts interrupted the trading bot. Its container remains present as `tradingbot` with status `Exited (137)`; no container, image, volume, configuration, or data was deleted. The container was not restarted.
+- See [Docker's multi-platform guide](https://docs.docker.com/build/building/multi-platform/), which documents Docker Desktop's default QEMU emulation, and the [binfmt tool's install and verification instructions](https://github.com/tonistiigi/binfmt#installing-emulators), which were used for diagnosis only.
+
+## Remaining limitations
+
+- ARMv7 emulation and cross-compiled executable checks are verified across two Docker Desktop restarts. These desktop results do not establish printer compatibility, target-device performance, native print quality, or physical safety. Cross-compilation and emulated execution are separate checks.
+- The specific MR55.08D.4/.5 source records remain unavailable for direct review.
+- These offline checks do not establish printer compatibility or physical safety. No printer was contacted; the next assignment, TEST 01.01B, is an offline Moonraker compatibility analysis only.
+
+## Modified files
+
+- `scripts/stock-first-bootstrap.py` — added pending-qualifier rejection to shared firmware-version validation.
+- `tests/test_stock_first_bootstrap.py` — added a secondary-source pending-label regression test; retained the existing primary-source expectation.
+- `docs/development-environment.md` — recorded final DEV-ENV-03 findings and remaining limitations.
+
+No Moonraker comparison document, stock Creality file, private firmware backup, public installer, or live Wiki was modified.

@@ -411,9 +411,18 @@ def _read_native_firmware_version(system_root="/"):
         match = re.fullmatch(r"\s*version=([^\s]+)\s*", line)
         if match:
             value = match.group(1)
-            if FIRMWARE_VERSION_RE.fullmatch(value):
+            if _valid_firmware_version(value):
                 versions.append(value)
     return versions[0] if len(versions) == 1 else "UNKNOWN"
+
+
+def _valid_firmware_version(value):
+    """Reject pending OTA labels while preserving valid detected versions."""
+    if not isinstance(value, str) or not FIRMWARE_VERSION_RE.fullmatch(value):
+        return False
+    components = re.split(r"[-+]", value, maxsplit=1)
+    return not (len(components) == 2 and any(
+        part.casefold() == "pending" for part in re.split(r"[.-]", components[1])))
 
 
 def _read_system_firmware_version(system_root="/"):
@@ -435,7 +444,7 @@ def _read_system_firmware_version(system_root="/"):
     if not isinstance(value, str):
         return "UNKNOWN", "MALFORMED"
     value = value.strip()
-    if not FIRMWARE_VERSION_RE.fullmatch(value):
+    if not _valid_firmware_version(value):
         return "UNKNOWN", "MALFORMED"
     return value, "AVAILABLE"
 
