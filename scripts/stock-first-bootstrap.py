@@ -53,9 +53,19 @@ REFERENCE_FILES = (
 CANDIDATE_FILES = ("candidate.json", "inventory.json", "approval-digests.json")
 FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-SUPPORTED_BUILD_IDENTITIES = {
+DEVICE_MODEL_CODES = {
+    # These are the native configuration families in Creality's official
+    # K2_Series_Klipper/config tree. F008 is the verified K2 Plus mapping.
+    # Other family codes are reported as codes until their commercial names
+    # and Helper Script compatibility are independently verified.
+    "F008": "Creality K2 Plus",
+    "F012": "Creality K2 series (F012)",
+    "F021": "Creality K2 series (F021)",
+}
+COMPATIBILITY_REGISTRY = {
     "394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407": {
         "model": "Creality K2 Plus",
+        "model_code": "F008",
         "firmware": "1.1.8.0",
         "platform": "sun8iw20",
         "openwrt_version": "21.02-SNAPSHOT",
@@ -327,38 +337,79 @@ def _read_openwrt_version(system_root="/"):
         return "UNKNOWN"
 
 
-def _validated_identity_mapping(verified_identity):
+def _validated_identity_bundle(verified_identity):
     if not isinstance(verified_identity, dict):
         return None
     identity = verified_identity.get("identity")
     fingerprint = verified_identity.get("build_fingerprint")
     if not isinstance(fingerprint, str) or not SHA_RE.fullmatch(fingerprint):
         return None
-    expected = SUPPORTED_BUILD_IDENTITIES.get(fingerprint)
-    if (expected is None or not isinstance(identity, dict) or
+    if (not isinstance(identity, dict) or
             set(identity) != {"architecture", "kernel", "build_files", "rom_template"} or
             not isinstance(identity.get("kernel"), str) or
+            not isinstance(identity.get("architecture"), str) or
             not isinstance(identity.get("build_files"), dict) or
             hashlib.sha256(canonical(identity)).hexdigest() != fingerprint or
-            identity.get("architecture") != expected["architecture"] or
-            identity.get("rom_template") != expected["rom_template"]):
+            not isinstance(identity.get("rom_template"), str)):
         return None
-    return dict(expected, build_fingerprint=fingerprint,
-                kernel=identity["kernel"])
+    return {"identity": identity, "build_fingerprint": fingerprint}
+
+
+def _template_model_code(template):
+    match = re.match(r"^(F[0-9]{3})(?:_|$)", template or "")
+    return match.group(1) if match else "UNKNOWN"
+
+
+def detect_device_identity(verified_identity=None, system_root="/", runtime=None):
+    """Collect observed device facts without deciding compatibility."""
+    bundle = _validated_identity_bundle(verified_identity)
+    identity = bundle["identity"] if bundle else {}
+    fingerprint = bundle["build_fingerprint"] if bundle else "UNKNOWN"
+    models = _read_device_tree_models(system_root)
+    platform = models[0] if models and len(set(models)) == 1 else "UNKNOWN"
+    template = identity.get("rom_template", "UNKNOWN")
+    model_code = _template_model_code(template)
+    registry_entry = COMPATIBILITY_REGISTRY.get(fingerprint)
+    runtime = runtime or (os.uname() if hasattr(os, "uname") else None)
+    architecture = getattr(runtime, "machine", "UNKNOWN") if runtime else "UNKNOWN"
+    kernel = getattr(runtime, "release", "UNKNOWN") if runtime else "UNKNOWN"
+    openwrt_version = _read_openwrt_version(system_root)
+    return {
+        "model": DEVICE_MODEL_CODES.get(model_code, "UNKNOWN"),
+        "model_code": model_code,
+        "architecture": architecture,
+        "platform": platform,
+        "firmware": registry_entry["firmware"] if registry_entry else "UNKNOWN",
+        "os": "OpenWrt" if openwrt_version != "UNKNOWN" else "UNKNOWN",
+        "openwrt_version": openwrt_version,
+        "kernel": kernel,
+        "rom_template": template,
+        "build_fingerprint": fingerprint,
+        "device_tree_models": models,
+        "device_tree_consistent": bool(models) and len(set(models)) == 1,
+    }
 
 
 def _resolve_supported_identity(verified_identity, system_root="/"):
-    mapped_identity = _validated_identity_mapping(verified_identity)
+    detected = detect_device_identity(verified_identity, system_root)
+    mapped_identity = COMPATIBILITY_REGISTRY.get(detected["build_fingerprint"])
     if mapped_identity is None:
-        raise RuntimeError("The Creality firmware build identity is unknown or unsupported.")
-    models = _read_device_tree_models(system_root)
-    if not models or len(set(models)) != 1:
+        raise RuntimeError("The detected Creality device or firmware build is unsupported.")
+    if not detected["device_tree_consistent"]:
         raise RuntimeError("Device-tree model information is missing or contradictory.")
-    if models[0] != mapped_identity["platform"]:
+    if detected["platform"] != mapped_identity["platform"]:
         raise RuntimeError("Device-tree model does not match the verified Creality build.")
-    if _read_openwrt_version(system_root) != mapped_identity["openwrt_version"]:
+    if detected["openwrt_version"] != mapped_identity["openwrt_version"]:
         raise RuntimeError("OpenWrt version does not match the verified Creality build.")
-    return mapped_identity
+    bundle = _validated_identity_bundle(verified_identity)
+    identity = bundle["identity"]
+    if (detected["model_code"] != mapped_identity["model_code"] or
+            detected["model"] != mapped_identity["model"] or
+            detected["architecture"] != mapped_identity["architecture"] or
+            detected["rom_template"] != mapped_identity["rom_template"]):
+        raise RuntimeError("Observed device identity contradicts the compatibility registry.")
+    return dict(mapped_identity, build_fingerprint=detected["build_fingerprint"],
+                kernel=identity["kernel"])
 
 
 def _verified_supported_environment(verified_identity, system_root="/"):
@@ -388,21 +439,21 @@ def load_approved_identity(app_root):
         raise RuntimeError("The approved firmware identity is malformed.")
     verified = {"identity": baseline["identity"],
                 "build_fingerprint": baseline.get("build_fingerprint")}
-    if _validated_identity_mapping(verified) is None:
-        raise RuntimeError("The approved firmware build is unsupported.")
+    if _validated_identity_bundle(verified) is None:
+        raise RuntimeError("The approved firmware identity is invalid.")
     return verified
 
 
 def detect_printer_model(verified_identity=None, system_root="/"):
     try:
-        return _verified_supported_environment(verified_identity, system_root)["model"]
+        return detect_device_identity(verified_identity, system_root)["model"]
     except (OSError, RuntimeError):
         return "UNKNOWN"
 
 
 def detect_firmware_version(verified_identity=None, system_root="/"):
     try:
-        return _verified_supported_environment(verified_identity, system_root)["firmware"]
+        return detect_device_identity(verified_identity, system_root)["firmware"]
     except (OSError, RuntimeError):
         return "UNKNOWN"
 
@@ -512,20 +563,23 @@ def _parse_network_tool_output(output, interface_aware):
 
 
 def display_information(stock_integrity="UNKNOWN", verified_identity=None):
-    resolved = None
     try:
-        resolved = _verified_supported_environment(verified_identity)
+        detected = detect_device_identity(verified_identity)
     except (OSError, RuntimeError):
-        pass
+        detected = {}
     try:
         ip_address = detect_ip_address()
     except Exception:
         ip_address = "UNKNOWN"
     return {
         "version": APP_VERSION,
-        "model": resolved["model"] if resolved else "UNKNOWN",
-        "firmware": resolved["firmware"] if resolved else "UNKNOWN",
-        "architecture": os.uname().machine if hasattr(os, "uname") else "UNKNOWN",
+        "model": detected.get("model", "UNKNOWN"),
+        "model_code": detected.get("model_code", "UNKNOWN"),
+        "firmware": detected.get("firmware", "UNKNOWN"),
+        "architecture": detected.get("architecture", "UNKNOWN"),
+        "platform": detected.get("platform", "UNKNOWN"),
+        "os": detected.get("os", "UNKNOWN"),
+        "openwrt_version": detected.get("openwrt_version", "UNKNOWN"),
         "ip": ip_address,
         "state": detect_printer_state(),
         "stock_integrity": stock_integrity,
@@ -537,12 +591,17 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
     verified_identity = verified_identity or _live_firmware_identity(
         source_root, system_root)
     resolved = _verified_supported_environment(verified_identity, system_root)
-    model = resolved["model"]
-    firmware = resolved["firmware"]
-    architecture = resolved["architecture"]
+    detected = detect_device_identity(verified_identity, system_root)
+    model = detected["model"]
+    firmware = detected["firmware"]
+    architecture = detected["architecture"]
     state = detect_printer_state()
     if state not in ("STANDBY", "IDLE", "COMPLETE", "CANCELLED"):
         raise RuntimeError("The printer operating state could not be verified as safe.")
+    try:
+        ip_address = detect_ip_address()
+    except Exception:
+        ip_address = "UNKNOWN"
     package_size = 0
     for root, dirs, files in os.walk(source_root):
         dirs[:] = [name for name in dirs if name != ".git"]
@@ -555,11 +614,12 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
     required = package_size * 3 + 16 * 1024 * 1024
     if free < required:
         raise RuntimeError("There is not enough free UDISK storage to install safely.")
-    return {"model": model, "firmware": firmware,
-            "architecture": architecture, "platform": resolved["platform"],
-            "openwrt_version": resolved["openwrt_version"],
-            "build_fingerprint": resolved["build_fingerprint"],
-            "state": state,
+    return {"model": model, "model_code": detected["model_code"],
+            "firmware": firmware, "architecture": architecture,
+            "platform": detected["platform"], "os": detected["os"],
+            "openwrt_version": detected["openwrt_version"],
+            "build_fingerprint": detected["build_fingerprint"],
+            "ip": ip_address, "state": state,
             "free_bytes": free}
 
 
@@ -953,8 +1013,9 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         ui.status("OK", "Configuration verified.")
         ui.status("OK", "Helper Script integrity verified.")
         try:
-            verified_identity = load_approved_identity(install)
-        except RuntimeError:
+            load_approved_identity(install)
+            verified_identity = _live_firmware_identity(source_root, system_root)
+        except (OSError, RuntimeError):
             verified_identity = None
         if logger:
             logger.record("detected_environment", display_information(

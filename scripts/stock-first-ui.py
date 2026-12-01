@@ -225,7 +225,7 @@ class TerminalUI:
 
     def header(self, information):
         self.divider()
-        self.line("Sw3Defy  |  CREALITY K2 PLUS HELPER SCRIPT", CYAN)
+        self.line("Sw3Defy  |  CREALITY HELPER SCRIPT", CYAN)
         self.line("STOCK FIRST EDITION", BLUE)
         self.line("Version: {version}  |  Printer: {model}".format(
             version=information.get("version", "UNKNOWN"),
@@ -233,6 +233,10 @@ class TerminalUI:
         self.line("Firmware: {firmware}  |  Architecture: {architecture}".format(
             firmware=information.get("firmware", "UNKNOWN"),
             architecture=information.get("architecture", "UNKNOWN")))
+        self.line("OS: {os} {os_version}  |  Hardware platform: {platform}".format(
+            os=information.get("os", "UNKNOWN"),
+            os_version=information.get("openwrt_version", "UNKNOWN"),
+            platform=information.get("platform", "UNKNOWN")))
         self.line("IP address: {ip}  |  Printer state: {state}".format(
             ip=information.get("ip", "UNKNOWN"),
             state=information.get("state", "UNKNOWN")))

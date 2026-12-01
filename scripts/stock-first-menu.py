@@ -30,8 +30,9 @@ def run(app_root, already_verified=False):
         ui.status("FAIL", "Stock integrity verification failed; menu operations are blocked.")
         return 1
     try:
-        verified_identity = bootstrap.load_approved_identity(app_root)
-    except RuntimeError:
+        bootstrap.load_approved_identity(app_root)
+        verified_identity = bootstrap._live_firmware_identity(app_root, "/")
+    except (OSError, RuntimeError):
         verified_identity = None
     info = bootstrap.display_information("VERIFIED", verified_identity)
     statuses = ui_module.safe_status_from_registry(registry)

@@ -47,27 +47,43 @@ existing installation file unchanged.
 
 ## Creality preflight identity and network information
 
-Preflight reuses the schema-3 identity model: the firmware build fingerprint
-covers the verified ROM build files, kernel, architecture, and matched ROM
-configuration template. The supported physical mapping is currently:
+Device detection and compatibility validation are separate. The detector
+collects the schema-3 ROM build fingerprint, configuration template family,
+runtime architecture and kernel, device-tree hardware platform, OpenWrt release,
+network address, and native printer state. The official
+[Creality K2 Series Klipper configuration tree](https://github.com/CrealityOfficial/K2_Series_Klipper/tree/main/config)
+contains the F008, F012, and F021 native configuration families; the F008
+[configuration identifies itself as F008](https://raw.githubusercontent.com/CrealityOfficial/K2_Series_Klipper/main/config/F008_CR0CN240319C13/printer.cfg).
+The verified F008 template maps to Creality K2 Plus. Other recognized family
+codes are reported with their code and are not given an unverified commercial
+model name. The device-tree value `sun8iw20` and architecture `armv7l` are
+hardware facts, not unique model identifiers.
 
-| Verified build fingerprint | Device-tree platform | OpenWrt release | ROM template | Commercial model / Creality firmware |
-| --- | --- | --- | --- | --- |
-| `394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407` | `sun8iw20` | `21.02-SNAPSHOT` | `F008_CR0CN240319C13` | Creality K2 Plus / `1.1.8.0` |
+Compatibility is checked separately against `COMPATIBILITY_REGISTRY`. It
+currently contains one verified model, firmware, and build record:
 
-The OpenWrt release is checked as a separate consistency value; it is not treated
-as the Creality firmware version. A `sun8iw20` device-tree value or `armv7l`
-architecture alone never establishes the printer model. Initial installation
-builds the identity through the existing read-only ROM and template checks. An
-update uses the approved identity only after the installed stock checker passes.
-Unknown fingerprints, missing or contradictory device-tree values, an unexpected
-OpenWrt release, or conflicting runtime architecture or kernel fail closed.
+| Verified build fingerprint | Model code | Device-tree platform | OpenWrt release | ROM template | Creality firmware |
+| --- | --- | --- | --- | --- | --- |
+| `394cf7409cbacbd84c15bd148d28c4bcf4946c6f82551070637c659f539a6407` | F008 | `sun8iw20` | `21.02-SNAPSHOT` | `F008_CR0CN240319C13` | K2 Plus `1.1.8.0` |
+
+That row is a verified compatibility entry, not a default detected identity.
+Creality firmware version is reported only when a verified build fingerprint
+matches a registered firmware record; an unregistered build reports `UNKNOWN`.
+The OpenWrt release is detected and checked as the operating-system value, never
+used as the Creality firmware version. Initial installation builds identity
+through existing read-only ROM and template checks. An update reuses the approved
+identity only after the installed stock checker passes. Unknown fingerprints,
+unsupported model families, missing or contradictory device-tree values, an
+unexpected OpenWrt release, or conflicting runtime architecture or kernel fail
+closed for installation and update.
 
 IP address display is informational. Detection first tries per-interface IPv4
 ioctl, then locally available `ip addr show`, `ifconfig -a`, or BusyBox applets.
 It skips loopback, tolerates interfaces without IPv4, and returns `UNKNOWN` when
 offline or when no usable address is available. It makes no network request and
-never blocks a core installation or update.
+never blocks a core installation or update. Detection and compatibility are run
+again on startup and update; the menu shows the observed OS and hardware platform
+alongside model, Creality firmware, architecture, address, and operating state.
 
 ## Core update
 

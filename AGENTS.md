@@ -109,3 +109,16 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
 - Test against actual recorded Creality environment values, not only idealized
   synthetic Linux values.
 - Retest only affected functionality and relevant safety dependencies.
+- Separate automatic device fact detection from compatibility validation. Detect
+  the current model identifier, architecture, Creality firmware identity, OS,
+  network address, and operating state on installation and startup where
+  applicable; show `UNKNOWN` when a fact has no verified native source.
+- Keep compatibility decisions in a centralized, extensible registry of verified
+  model, firmware, and build identities. Never treat a shared SoC, architecture,
+  OS release, owner IP address, or test-printer configuration as a unique model
+  or universal detected value. Unknown or contradictory identities fail closed
+  for incompatible mutations while their observed facts remain truthfully
+  reported.
+- Reuse authoritative native Creality identity sources and verified build
+  fingerprints. Add support for another model or firmware only through an
+  explicit verified registry entry; do not rewrite or bypass the detection layer.

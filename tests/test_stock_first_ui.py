@@ -132,6 +132,16 @@ class StockFirstUITests(unittest.TestCase):
         self.assertNotIn("192.168.", text)
         self.assertNotIn("READY", text)
 
+    def test_header_displays_detected_os_and_hardware_platform(self):
+        ui, output = self.make_ui()
+        ui.header({"version": "0.2.0-dev", "model": "Creality K2 Plus",
+                   "firmware": "1.1.8.0", "architecture": "armv7l",
+                   "os": "OpenWrt", "openwrt_version": "21.02-SNAPSHOT",
+                   "platform": "sun8iw20", "ip": "UNKNOWN", "state": "STANDBY",
+                   "stock_integrity": "VERIFIED"})
+        self.assertIn("OS: OpenWrt 21.02-SNAPSHOT", output.getvalue())
+        self.assertIn("Hardware platform: sun8iw20", output.getvalue())
+
     def test_terminal_renderer_contains_no_hardcoded_printer_ip(self):
         for path in (ROOT / "scripts/stock-first-bootstrap.py",
                      ROOT / "scripts/stock-first-menu.py",

@@ -21,6 +21,7 @@ RECORDED_PHYSICAL_K2_PLUS = {
     "device_tree_models": ("sun8iw20", "sun8iw20", "sun8iw20"),
     "openwrt_version": "21.02-SNAPSHOT",
     "model": "Creality K2 Plus",
+    "model_code": "F008",
     "firmware": "1.1.8.0",
     "architecture": "armv7l",
     "platform": "sun8iw20",
@@ -99,6 +100,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         identity = identity_bundle["identity"]
         return {identity_bundle["build_fingerprint"]: {
             "model": RECORDED_PHYSICAL_K2_PLUS["model"],
+            "model_code": "F008",
             "firmware": RECORDED_PHYSICAL_K2_PLUS["firmware"],
             "platform": RECORDED_PHYSICAL_K2_PLUS["platform"],
             "openwrt_version": RECORDED_PHYSICAL_K2_PLUS["openwrt_version"],
@@ -197,9 +199,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
                          list(RECORDED_PHYSICAL_K2_PLUS["device_tree_models"]))
         self.assertEqual(bootstrap._read_openwrt_version(str(self.fx.root)),
                          RECORDED_PHYSICAL_K2_PLUS["openwrt_version"])
-        self.assertEqual(next(iter(bootstrap.SUPPORTED_BUILD_IDENTITIES)),
+        self.assertEqual(next(iter(bootstrap.COMPATIBILITY_REGISTRY)),
                          RECORDED_PHYSICAL_K2_PLUS["build_fingerprint"])
-        recorded_mapping = bootstrap.SUPPORTED_BUILD_IDENTITIES[
+        recorded_mapping = bootstrap.COMPATIBILITY_REGISTRY[
             RECORDED_PHYSICAL_K2_PLUS["build_fingerprint"]]
         for field in ("model", "firmware", "platform", "openwrt_version",
                       "architecture", "rom_template"):
@@ -208,7 +210,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
             verified = bootstrap._live_firmware_identity(
                 str(TESTS.parent), str(self.fx.root))
         mapping = self.support_mapping_for_fixture(verified)
-        with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping):
+        with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping), \
+                mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
             resolved = bootstrap._resolve_supported_identity(verified, str(self.fx.root))
         for field in ("model", "firmware", "architecture", "platform", "openwrt_version"):
             self.assertEqual(resolved[field], RECORDED_PHYSICAL_K2_PLUS[field])
@@ -220,13 +223,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
         unknown = {"identity": {"architecture": "armv7l", "kernel": "unknown",
                                 "build_files": {}, "rom_template": "unknown"},
                    "build_fingerprint": "0" * 64}
-        with self.assertRaisesRegex(RuntimeError, "unknown or unsupported"):
+        with self.assertRaisesRegex(RuntimeError, "unsupported"):
             bootstrap._resolve_supported_identity(unknown, str(self.fx.root))
         with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
             verified = bootstrap._live_firmware_identity(
                 str(TESTS.parent), str(self.fx.root))
         mapping = self.support_mapping_for_fixture(verified)
-        with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping):
+        with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping), \
+                mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
             wrong_version = self.fx.root / "rom/etc/openwrt_version"
             wrong_version.write_text("22.03-SNAPSHOT\n")
             with self.assertRaisesRegex(RuntimeError, "OpenWrt version"):
@@ -239,6 +243,91 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(bootstrap.detect_printer_model(), "UNKNOWN")
         self.assertEqual(bootstrap.detect_firmware_version(), "UNKNOWN")
 
+    def test_device_fact_detection_is_separate_from_compatibility_registry(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        mapping = self.support_mapping_for_fixture(verified)
+        with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping):
+            observed = bootstrap.detect_device_identity(verified, str(self.fx.root),
+                                                        self.recorded_uname())
+        self.assertEqual(observed["model"], "Creality K2 Plus")
+        self.assertEqual(observed["model_code"], "F008")
+        self.assertEqual(observed["architecture"], "armv7l")
+        self.assertEqual(observed["platform"], "sun8iw20")
+        self.assertEqual(observed["os"], "OpenWrt")
+        self.assertEqual(observed["openwrt_version"], "21.02-SNAPSHOT")
+        self.assertEqual(observed["firmware"], "1.1.8.0")
+
+    def test_preflight_detects_network_state_and_compatibility_independently(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        mapping = self.support_mapping_for_fixture(verified)
+        with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping), \
+                mock.patch.object(bootstrap.os, "uname", self.recorded_uname), \
+                mock.patch.object(bootstrap, "detect_printer_state",
+                                  return_value="STANDBY"), \
+                mock.patch.object(bootstrap, "detect_ip_address",
+                                  return_value="198.51.100.41"):
+            result = bootstrap.automatic_preflight(
+                str(self.udisk), str(TESTS.parent), str(self.fx.root), verified)
+        self.assertEqual(result["model"], "Creality K2 Plus")
+        self.assertEqual(result["firmware"], "1.1.8.0")
+        self.assertEqual(result["ip"], "198.51.100.41")
+        self.assertEqual(result["state"], "STANDBY")
+
+    def test_other_native_model_family_and_architecture_are_reported_truthfully(self):
+        self.prepare_recorded_physical_environment()
+        identity = {"architecture": "aarch64", "kernel": "test-kernel",
+                    "build_files": {"/rom/etc/build": "a" * 64},
+                    "rom_template": "F012_CR0CN200400C10"}
+        bundle = {"identity": identity,
+                  "build_fingerprint": bootstrap.hashlib.sha256(
+                      bootstrap.canonical(identity)).hexdigest()}
+        runtime = test_stock_baseline.types.SimpleNamespace(
+            machine="aarch64", release="test-kernel")
+        observed = bootstrap.detect_device_identity(bundle, str(self.fx.root), runtime)
+        self.assertEqual(observed["model_code"], "F012")
+        self.assertEqual(observed["model"], "Creality K2 series (F012)")
+        self.assertEqual(observed["architecture"], "aarch64")
+        self.assertEqual(observed["firmware"], "UNKNOWN")
+        with self.assertRaisesRegex(RuntimeError, "unsupported"):
+            bootstrap._resolve_supported_identity(bundle, str(self.fx.root))
+
+    def test_registry_can_resolve_an_independently_verified_firmware_version(self):
+        self.prepare_recorded_physical_environment()
+        with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
+            verified = bootstrap._live_firmware_identity(
+                str(TESTS.parent), str(self.fx.root))
+        mapping = self.support_mapping_for_fixture(verified)
+        entry = mapping[verified["build_fingerprint"]]
+        entry["firmware"] = "1.2.3.4"
+        with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping):
+            observed = bootstrap.detect_device_identity(
+                verified, str(self.fx.root), self.recorded_uname())
+        self.assertEqual(observed["firmware"], "1.2.3.4")
+        self.assertEqual(observed["os"], "OpenWrt")
+        self.assertEqual(observed["openwrt_version"], "21.02-SNAPSHOT")
+
+    def test_unknown_model_code_is_not_inferred_from_shared_platform(self):
+        self.prepare_recorded_physical_environment()
+        identity = {"architecture": "armv7l", "kernel": "test-kernel",
+                    "build_files": {"/rom/etc/build": "b" * 64},
+                    "rom_template": "F999_CUSTOM_BOARD"}
+        bundle = {"identity": identity,
+                  "build_fingerprint": bootstrap.hashlib.sha256(
+                      bootstrap.canonical(identity)).hexdigest()}
+        runtime = test_stock_baseline.types.SimpleNamespace(
+            machine="armv7l", release="test-kernel")
+        observed = bootstrap.detect_device_identity(bundle, str(self.fx.root), runtime)
+        self.assertEqual(observed["platform"], "sun8iw20")
+        self.assertEqual(observed["model"], "UNKNOWN")
+        self.assertEqual(observed["model_code"], "F999")
+        self.assertEqual(observed["firmware"], "UNKNOWN")
+
     def test_initial_install_uses_recorded_identity_and_reaches_consent(self):
         self.prepare_recorded_physical_environment()
         with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
@@ -246,7 +335,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 str(TESTS.parent), str(self.fx.root))
             mapping = self.support_mapping_for_fixture(verified)
             reviews = []
-            with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping), \
+            with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping), \
+                    mock.patch.object(bootstrap.os, "uname", self.recorded_uname), \
                     mock.patch.object(bootstrap, "detect_printer_state",
                                       return_value=RECORDED_PHYSICAL_K2_PLUS["state"]):
                 result = bootstrap.bootstrap(
@@ -277,7 +367,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
             ui_module = bootstrap._load_ui(str(TESTS.parent))
             output = io.StringIO()
             ui = ui_module.TerminalUI(output, io.StringIO("n\n"))
-            with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping), \
+            with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping), \
+                    mock.patch.object(bootstrap.os, "uname", self.recorded_uname), \
                     mock.patch.object(bootstrap, "detect_printer_state",
                                       return_value=RECORDED_PHYSICAL_K2_PLUS["state"]):
                 bootstrap.bootstrap(
@@ -314,7 +405,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
             ui_module = bootstrap._load_ui(str(TESTS.parent))
             output = io.StringIO()
             ui = ui_module.TerminalUI(output, io.StringIO("yes\n"))
-            with mock.patch.dict(bootstrap.SUPPORTED_BUILD_IDENTITIES, mapping), \
+            with mock.patch.dict(bootstrap.COMPATIBILITY_REGISTRY, mapping), \
+                    mock.patch.object(bootstrap.os, "uname", self.recorded_uname), \
                     mock.patch.object(bootstrap, "detect_printer_state",
                                       return_value=RECORDED_PHYSICAL_K2_PLUS["state"]):
                 result = bootstrap.bootstrap(
@@ -388,6 +480,16 @@ class StockFirstBootstrapTests(unittest.TestCase):
             info = bootstrap.display_information()
         self.assertEqual(info["ip"], "UNKNOWN")
         self.assertEqual(info["state"], "STANDBY")
+
+    def test_display_reports_observed_network_and_os_without_supported_build(self):
+        with mock.patch.object(bootstrap, "detect_ip_address",
+                               return_value="192.0.2.99"), \
+                mock.patch.object(bootstrap, "detect_printer_state",
+                                  return_value="STANDBY"):
+            info = bootstrap.display_information()
+        self.assertEqual(info["ip"], "192.0.2.99")
+        self.assertEqual(info["model"], "UNKNOWN")
+        self.assertEqual(info["firmware"], "UNKNOWN")
 
     def test_busybox_tool_discovery_uses_read_only_local_commands(self):
         completed = test_stock_baseline.types.SimpleNamespace(
