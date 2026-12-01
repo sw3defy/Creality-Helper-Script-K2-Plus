@@ -75,6 +75,17 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   unknown files and artifacts for review; do not silently delete them.
 - Preserve the existing approved baseline and inventory byte-for-byte during core
   updates. Never regenerate an already-approved baseline during update.
+- Normal startup and feature guards must use the verified installed integrity
+  checker. A core update that replaces a checker must first verify the existing
+  ownership registry, installed-file hashes, secure metadata, and approved
+  reference bundle, then validate live stock with the syntax-checked incoming
+  checker before confirmation. Do not require the obsolete installed checker to
+  accept the same stock state as a prerequisite for its replacement. Preserve
+  the approved reference byte-for-byte, and retain all stock, transaction,
+  feature, and post-publication checks. The local incoming-package digest detects
+  changes during the transaction; it is not a signature or proof of publisher
+  identity. Development packages must come from an owner-controlled source whose
+  expected commit or package digest was verified independently before transfer.
 - A local ownership registry helps detect accidental changes; it does not protect
   against a malicious root user who can change both files and registry.
 - Keep the public installer disabled. Development entry points must remain separate.

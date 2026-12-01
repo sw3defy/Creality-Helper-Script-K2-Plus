@@ -73,6 +73,36 @@ class StockFirstBootstrapTests(unittest.TestCase):
             caches.append(path)
         return caches
 
+    def install_rejecting_legacy_checker(self):
+        relative = "scripts/integrity/stock-integrity-check.py"
+        checker_path = self.install / relative
+        checker_path.write_text(
+            "import sys\n"
+            "print('legacy checker: calibration differs')\n"
+            "sys.exit(2)\n")
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_text())
+        for feature in registry["features"].values():
+            for entry in feature["owned_paths"]:
+                if entry["path"] == relative:
+                    entry["sha256"] = bootstrap.sha256_file(str(checker_path))
+        registry_path.write_text(json.dumps(registry, sort_keys=True, indent=2) + "\n")
+        return checker_path
+
+    def incoming_checker_callback(self, checker_path, reference):
+        return self.run_real_integrity_checker(checker_path, reference)
+
+    def make_source_copy(self, destination):
+        destination = pathlib.Path(destination)
+        destination.mkdir(mode=0o755)
+        for source_rel in bootstrap.SOURCE_COMPONENTS:
+            source = TESTS.parent / pathlib.Path(source_rel)
+            target = destination / pathlib.Path(source_rel)
+            target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            os.chmod(target, 0o755 if source_rel.endswith(".sh") else 0o644)
+        return destination
+
     def prepare_recorded_physical_environment(self):
         template_root = self.fx.root / "rom/usr/share/klipper/config"
         old_template = template_root / self.fx.template
@@ -110,12 +140,18 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def run_real_staged_checker(self, stage):
         app_root = os.path.dirname(os.path.dirname(stage))
-        generator = bootstrap._import_baseline(app_root)
-        checker = generator.checker
+        checker_path = os.path.join(app_root, "scripts", "integrity",
+                                    "stock-integrity-check.py")
+        return self.run_real_integrity_checker(checker_path, stage)
+
+    def run_real_integrity_checker(self, checker_path, reference):
+        checker = bootstrap._import_module(
+            checker_path, "test_integrity_checker_" + str(id(self)))
         original_os = checker.os
         original_metadata = checker.metadata
         original_digest = checker.digest
         original_open = getattr(checker, "open", None)
+        original_argv = sys.argv
 
         def mapped(path):
             if path == "/rom" or path.startswith("/rom/"):
@@ -154,11 +190,21 @@ class StockFirstBootstrapTests(unittest.TestCase):
             checker.digest = lambda path: original_digest(mapped(path))
             checker.open = lambda path, *args, **kwargs: open(
                 mapped(path), *args, **kwargs)
-            generator.validate_staged_bundle(stage)
+            sys.argv = ["checker"] + [
+                str(pathlib.Path(reference) / name)
+                for name in bootstrap.REFERENCE_FILES
+            ]
+            try:
+                with test_stock_baseline.contextlib.redirect_stdout(
+                        test_stock_baseline.io.StringIO()):
+                    return checker.main()
+            except Exception:
+                return 1
         finally:
             checker.os = original_os
             checker.metadata = original_metadata
             checker.digest = original_digest
+            sys.argv = original_argv
             if original_open is None:
                 del checker.open
             else:
@@ -919,7 +965,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                  for path in self.install.rglob("*") if path.is_file()}
         self.assertEqual(before, after)
         self.assertTrue(all(path.exists() for path in caches))
-        self.assertEqual(len(checks), 3)
+        self.assertEqual(len(checks), 2)
 
     def test_unknown_bytecode_and_cache_directory_are_rejected(self):
         self.install_first()
@@ -1101,7 +1147,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_existing_integrity_or_registry_failure_blocks_update_before_consent(self):
         self.install_first()
         called = []
-        with self.assertRaisesRegex(RuntimeError, "Integrity guard failed"):
+        with self.assertRaisesRegex(RuntimeError, "incoming integrity checker rejected"):
             bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
                 startup_checker=lambda _path: 2, update=True,
@@ -1109,10 +1155,244 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 preflight=lambda *_args: None,
             )
         self.assertEqual(called, [])
+
+    def test_tampered_ownership_registry_or_owned_file_blocks_update(self):
+        cases = (
+            ("registry", bootstrap.REGISTRY_NAME),
+            ("owned file", "scripts/stock-first-menu.py"),
+        )
+        for label, relative in cases:
+            with self.subTest(label=label):
+                if self.install.exists():
+                    shutil.rmtree(self.install)
+                self.install_first()
+                target = self.install / relative
+                if label == "registry":
+                    registry = json.loads(target.read_text())
+                    registry["version"] = "tampered"
+                    target.write_text(json.dumps(registry, sort_keys=True, indent=2) + "\n")
+                else:
+                    target.write_bytes(target.read_bytes() + b"tampered\n")
+                incoming_calls = []
+                confirmation = []
+
+                def incoming(*args):
+                    incoming_calls.append(args)
+                    return self.incoming_checker_callback(*args)
+
+                with self.assertRaises(RuntimeError):
+                    bootstrap.bootstrap(
+                        str(TESTS.parent), str(self.udisk),
+                        system_root=str(self.fx.root), update=True,
+                        incoming_checker=incoming,
+                        update_confirmation=lambda: confirmation.append(True) or True,
+                        preflight=lambda *_args: None,
+                    )
+                self.assertEqual(incoming_calls, [])
+                self.assertEqual(confirmation, [])
+
+    def test_update_migrates_checker_after_incoming_checker_accepts_native_calibration(self):
+        self.install_first()
+        legacy = self.install_rejecting_legacy_checker()
+        old = subprocess.run(
+            [sys.executable, "-B", str(legacy),
+             *[str(self.install / bootstrap.APPROVED_DIR / name)
+               for name in bootstrap.REFERENCE_FILES]],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        self.assertEqual(old.returncode, 2)
+
+        profile = test_stock_baseline.Fixture.bed_mesh_profile()
+        (self.fx.config / "printer.cfg").write_text(
+            self.fx.active_printer(profile))
+        reference_bundle = {
+            path.relative_to(self.install / "references").as_posix(): path.read_bytes()
+            for path in (self.install / "references").rglob("*") if path.is_file()
+        }
+        approved = {name: (self.install / bootstrap.APPROVED_DIR / name).read_bytes()
+                    for name in bootstrap.REFERENCE_FILES}
+        incoming_calls = []
+        installed_calls = []
+
+        def incoming(checker_path, reference):
+            incoming_calls.append((checker_path, reference))
+            return self.incoming_checker_callback(checker_path, reference)
+
+        def installed_checker(app_root, print_output=True, logger=None, event=None):
+            installed_calls.append(app_root)
+            checker_path = os.path.join(
+                app_root, "scripts", "integrity", "stock-integrity-check.py")
+            reference = os.path.join(app_root, bootstrap.APPROVED_DIR)
+            result = self.run_real_integrity_checker(checker_path, reference)
+            if logger:
+                logger.record(event or "installed_integrity_check",
+                              {"returncode": result})
+            return result
+
+        ui_module = bootstrap._load_ui(str(TESTS.parent))
+        output = io.StringIO()
+        ui = ui_module.TerminalUI(output, io.StringIO("yes\n"))
+        with mock.patch.object(bootstrap, "run_checker",
+                               side_effect=installed_checker):
+            result = bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                update=True, incoming_checker=incoming,
+                preflight=lambda *_args: None, ui=ui,
+            )
+        self.assertEqual(result, str(self.install))
+        self.assertEqual(len(incoming_calls), 1)
+        self.assertEqual(len(installed_calls), 2)
+        self.assertEqual((self.install / "scripts/integrity/stock-integrity-check.py").read_bytes(),
+                         (TESTS.parent / "scripts/integrity/stock-integrity-check.py").read_bytes())
+        self.assertEqual({name: (self.install / bootstrap.APPROVED_DIR / name).read_bytes()
+                          for name in bootstrap.REFERENCE_FILES}, approved)
+        self.assertEqual({
+            path.relative_to(self.install / "references").as_posix(): path.read_bytes()
+            for path in (self.install / "references").rglob("*") if path.is_file()
+        }, reference_bundle)
+        self.assertIn("This will update the Creality K2 Plus Helper Script.\n"
+                      "Your existing approved stock reference will be preserved.\n"
+                      "Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+        logs = "\n".join(path.read_text() for path in self.udisk.rglob("operations.log"))
+        self.assertIn("installed_integrity_check_skipped_for_migration", logs)
+        self.assertIn("incoming_integrity_check", logs)
+        self.assertIn("staged_incoming_integrity_check", logs)
+        self.assertIn("installed_post_update_integrity_check", logs)
+
+    def test_declined_migration_preserves_legacy_install_and_approved_reference(self):
+        self.install_first()
+        self.install_rejecting_legacy_checker()
+        (self.fx.config / "printer.cfg").write_text(
+            self.fx.active_printer(test_stock_baseline.Fixture.bed_mesh_profile()))
+        before = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                  for path in self.install.rglob("*") if path.is_file()}
+        references = {name: (self.install / bootstrap.APPROVED_DIR / name).read_bytes()
+                      for name in bootstrap.REFERENCE_FILES}
+        checker_calls = []
+
+        def incoming(checker_path, reference):
+            checker_calls.append(True)
+            return self.incoming_checker_callback(checker_path, reference)
+
+        output = io.StringIO()
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(
+            output, io.StringIO("no\n"))
+        result = bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            update=True, incoming_checker=incoming,
+            preflight=lambda *_args: None, ui=ui,
+        )
+        self.assertEqual(result, str(self.install))
+        self.assertEqual(checker_calls, [True])
+        self.assertEqual({path.relative_to(self.install).as_posix(): path.read_bytes()
+                          for path in self.install.rglob("*") if path.is_file()}, before)
+        self.assertEqual({name: (self.install / bootstrap.APPROVED_DIR / name).read_bytes()
+                          for name in bootstrap.REFERENCE_FILES}, references)
+        self.assertIn("Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_incoming_checker_rejects_unauthorized_stock_change_before_confirmation(self):
+        self.install_first()
+        (self.fx.config / "printer.cfg").write_text(
+            self.fx.active_printer().replace(
+                "max_velocity: 300", "max_velocity: 301", 1))
+        confirmation = []
+        with self.assertRaisesRegex(RuntimeError, "incoming integrity checker rejected"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                update=True,
+                incoming_checker=self.incoming_checker_callback,
+                update_confirmation=lambda: confirmation.append(True) or True,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual(confirmation, [])
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_invalid_approved_reference_bundle_blocks_update(self):
+        self.install_first()
+        relative = os.path.join(bootstrap.APPROVED_DIR,
+                                bootstrap.REFERENCE_FILES[1])
+        checksum = self.install / relative
+        checksum.write_text("0" * 64 + "\n")
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_text())
+        for feature in registry["features"].values():
+            for entry in feature["owned_paths"]:
+                if entry["path"] == relative:
+                    entry["sha256"] = bootstrap.sha256_file(str(checksum))
+        registry_path.write_text(json.dumps(registry, sort_keys=True, indent=2) + "\n")
+        confirmation = []
+        with self.assertRaisesRegex(RuntimeError, "incoming integrity checker rejected"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                update=True,
+                incoming_checker=self.incoming_checker_callback,
+                update_confirmation=lambda: confirmation.append(True) or True,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual(confirmation, [])
+
+    def test_changed_incoming_package_after_confirmation_is_rejected(self):
+        self.install_first()
+        incoming_root = self.make_source_copy(self.fx.root / "incoming-package")
+        before = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                  for path in self.install.rglob("*") if path.is_file()}
+
+        def approve_then_change():
+            target = incoming_root / "scripts/stock-first-menu.py"
+            target.write_bytes(target.read_bytes() + b"\n# changed after package verification\n")
+            return True
+
+        with self.assertRaisesRegex(RuntimeError, "package changed while staging"):
+            bootstrap.bootstrap(
+                str(incoming_root), str(self.udisk), system_root=str(self.fx.root),
+                update=True, incoming_checker=self.incoming_checker_callback,
+                update_confirmation=approve_then_change,
+                preflight=lambda *_args: None,
+            )
+        self.assertEqual({path.relative_to(self.install).as_posix(): path.read_bytes()
+                          for path in self.install.rglob("*") if path.is_file()}, before)
+
+    def test_normal_startup_still_runs_installed_checker(self):
+        self.install_first()
+        self.install_rejecting_legacy_checker()
+        with self.assertRaisesRegex(RuntimeError, "Integrity guard failed"):
+            bootstrap.bootstrap(str(TESTS.parent), str(self.udisk),
+                                system_root=str(self.fx.root))
+
+    def test_post_publication_failure_recovers_using_incoming_checker(self):
+        self.install_first()
+        self.install_rejecting_legacy_checker()
+        original = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                    for path in self.install.rglob("*") if path.is_file()}
+        (self.fx.config / "printer.cfg").write_text(
+            self.fx.active_printer(test_stock_baseline.Fixture.bed_mesh_profile()))
+        output = io.StringIO()
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(output, io.StringIO())
+        with mock.patch.object(bootstrap, "run_checker", side_effect=lambda app_root, **_kw:
+                               self.run_real_integrity_checker(
+                                   os.path.join(app_root, "scripts", "integrity",
+                                                "stock-integrity-check.py"),
+                                   os.path.join(app_root, bootstrap.APPROVED_DIR))):
+            with self.assertRaisesRegex(RuntimeError, "post-publication verification"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    update=True, incoming_checker=self.incoming_checker_callback,
+                    update_confirmation=lambda: True,
+                    post_install_checker=lambda _path: 2,
+                    preflight=lambda *_args: None, ui=ui,
+                )
+        self.assertEqual({path.relative_to(self.install).as_posix(): path.read_bytes()
+                          for path in self.install.rglob("*") if path.is_file()}, original)
+        self.assertIn("Previous installation recovery was verified", output.getvalue())
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_tampered_registry_core_version_blocks_migration(self):
+        self.install_first()
         registry = self.install / bootstrap.REGISTRY_NAME
         data = registry.read_text().replace('"version": "0.2.0-dev"',
                                              '"version": "tampered"', 1)
         registry.write_text(data)
+        called = []
         with self.assertRaisesRegex(RuntimeError, "core version is invalid"):
             bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
@@ -1296,7 +1576,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             )
         self.assertEqual(bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh")),
                          old_menu_hash)
-        self.assertEqual(len(checks), 3)
+        self.assertEqual(len(checks), 2)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
 
     def test_failed_rollback_is_reported_without_claiming_recovery(self):

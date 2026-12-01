@@ -114,8 +114,16 @@ before consent. Features keep independent compatibility decisions and remain
 locked until separately validated.
 
 Initial installation creates a device-specific reference from the current
-read-only ROM and native configuration. Updates load and preserve that approved
-reference only after the installed stock checker passes. Unknown model family,
+read-only ROM and native configuration. On normal startup, the verified installed
+checker validates stock before the menu opens. For a core update, the bootstrap
+first verifies the installed ownership registry, every registered file hash,
+secure metadata, and the approved reference bundle without running the old
+checker against live stock. It then verifies and syntax-checks the fixed incoming
+package components and uses the incoming checker to validate live stock against
+the existing approved reference. This lets a corrected checker replace an older
+checker that rejects a newly supported native calibration format, while stock
+integrity remains mandatory. A failed incoming check blocks before confirmation.
+Unknown model family,
 non-OpenWrt host, contradictory device-tree values, inconsistent runtime
 architecture, or unsupported core transaction primitives fail closed. An
 unavailable device-tree path, network address, or both the native firmware
@@ -170,8 +178,9 @@ does not block unrelated core installation or update.
 ## Core update
 
 For a controlled development update, run `development-install.sh --update`.
-The command verifies the installed registry and stock checker, compatibility,
-storage, and the incoming source package before asking:
+The command verifies installed ownership and secure metadata, package syntax and
+fixed-component integrity, compatibility and storage, then validates live stock
+with the incoming checker before asking:
 
 ```text
 This will update the Creality K2 Plus Helper Script.
@@ -179,20 +188,31 @@ Your existing approved stock reference will be preserved.
 Do you want to proceed: yes (y) / no (n)?
 ```
 
-The incoming core and registry are staged together. The approved baseline,
+Declining leaves every installed file and approved reference unchanged. After
+approval, the incoming core and registry are staged together. The approved baseline,
 inventory, checksums, and candidate records are copied byte-for-byte and compared
 before an atomic Linux directory exchange. The new ownership registry and stock
-checker run before and after publication. The old installation remains at the
-transaction path until the new installation passes verification. A failed
-post-check attempts an atomic exchange back and verifies the previous installation.
+checker run on the staged tree, and the installed checker is verified again after
+publication. The old installation remains at the transaction path until the new
+installation passes verification. A failed post-check attempts an atomic exchange
+back and verifies the previous installation with the same incoming stock rules.
 Update publication fails closed unless Linux `renameat2(RENAME_EXCHANGE)` is
 available. Interrupted transaction artifacts are preserved for review rather
 than deleted automatically.
 
-The source package digest binds the consent to the exact local source files, but
-the development package is not signed by a release authority. This local registry
-and hashes detect accidental changes; a malicious root user can change both the
-program and its registry.
+The incoming checker is executable code. It is considered eligible for this
+migration only after the bootstrap has verified the fixed component set, safe
+ownership, link counts and permissions, strict syntax, and unchanged package
+digest across preflight, confirmation and staging. The digest binds the transaction
+to the exact source files and detects races; it does not authenticate their author.
+The current development package has no signed release manifest and the bootstrap
+does not independently prove publisher identity. The operator must use an
+owner-controlled source tree and verify its expected commit or package digest
+through a trusted channel before transfer. Arbitrary code in an arbitrary source
+directory is not a trusted package. The local registry and hashes detect
+accidental changes; a malicious root user can change both program and registry.
+Normal startup and feature-specific integrity guards continue to use the installed
+checker; this migration path applies only to a core update.
 
 ## Native First acceptance
 

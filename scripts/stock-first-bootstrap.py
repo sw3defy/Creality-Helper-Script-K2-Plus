@@ -1091,11 +1091,16 @@ def _rename_exchange(left, right):
 
 
 def _verify_install_tree(path, checker=None):
+    _verify_install_ownership(path)
+    result = checker(path) if checker else run_checker(path, print_output=False)
+    return result == 0
+
+
+def _verify_install_ownership(path):
     secure_directory(path, exact_mode=0o700)
     registry = validate_registry(os.path.join(path, REGISTRY_NAME), path)
     validate_install_layout(path, registry)
-    result = checker(path) if checker else run_checker(path, print_output=False)
-    return result == 0
+    return registry
 
 
 def _recover_interrupted_updates(udisk_root, install, checker=None):
@@ -1131,21 +1136,52 @@ def _glob_update_stages(udisk_root):
 
 def update_installation(source_root, udisk_root, install, system_root, ui,
                         logger=None, confirmation=None, staged_checker=None,
-                        preflight=None, preverified=False,
-                        verified_identity=None):
+                        preflight=None, verified_identity=None,
+                        incoming_checker=None, post_install_checker=None):
     """Stage and exchange the core while preserving reference bytes exactly."""
-    _recover_interrupted_updates(udisk_root, install, staged_checker)
-    if not preverified and not _verify_install_tree(install):
-        raise RuntimeError("The existing Helper Script failed pre-update verification.")
+    ui.progress("Verifying the incoming Helper Script package...")
+    package_before = _source_package_digest(source_root)
+    _verify_source_syntax(source_root)
     if preflight:
         preflight_result = preflight(udisk_root, source_root)
     else:
         preflight_result = automatic_preflight(
             udisk_root, source_root, system_root=system_root,
             verified_identity=verified_identity)
-    ui.progress("Verifying the incoming Helper Script package...")
-    package_before = _source_package_digest(source_root)
-    _verify_source_syntax(source_root)
+    if _source_package_digest(source_root) != package_before:
+        raise RuntimeError("Incoming update package changed during preflight.")
+
+    def check_with_incoming(path, event="incoming_integrity_check"):
+        _verify_install_ownership(path)
+        reference = os.path.join(path, *APPROVED_DIR.split("/"))
+        checker_path = os.path.join(source_root, "scripts", "integrity",
+                                    "stock-integrity-check.py")
+        if incoming_checker is not None:
+            result = incoming_checker(checker_path, reference)
+        else:
+            result = run_checker_file(checker_path, reference,
+                                      print_output=False, logger=logger,
+                                      event=event)
+        if incoming_checker is not None and logger:
+            logger.record(event, {"returncode": result,
+                                  "checker_role": "incoming-package"})
+        return result
+
+    def recovery_checker(path):
+        try:
+            return check_with_incoming(path, "incoming_recovery_integrity_check")
+        except Exception:
+            return 2
+
+    # Recovery and live-stock validation use the incoming checker only after
+    # the fixed package component set has passed metadata and syntax checks.
+    _recover_interrupted_updates(udisk_root, install, recovery_checker)
+    if not _verify_install_ownership(install):
+        raise RuntimeError("The existing installation ownership could not be verified.")
+    ui.progress("Validating live stock with the incoming integrity checker...")
+    if check_with_incoming(install) != 0:
+        raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
+
     if logger:
         logger.record("update_preflight_passed", {
             "compatibility": preflight_result,
@@ -1195,7 +1231,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         registry_path = os.path.join(stage, REGISTRY_NAME)
         write_exclusive(registry_path, json.dumps(
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
-        if not _verify_install_tree(stage, staged_checker):
+        staged_check = staged_checker or (
+            lambda path: run_checker(path, print_output=False, logger=logger,
+                                     event="staged_incoming_integrity_check"))
+        if not _verify_install_tree(stage, staged_check):
             raise RuntimeError("The staged update failed ownership or stock integrity verification.")
         if logger:
             logger.record("update_staged", {"version": APP_VERSION,
@@ -1213,7 +1252,15 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         exchanged = True
         if _source_package_digest(source_root) != package_before:
             raise RuntimeError("Incoming update package changed before publication.")
-        if not _verify_install_tree(install, staged_checker):
+        if post_install_checker is not None:
+            installed_check = post_install_checker
+        elif staged_checker is not None:
+            installed_check = staged_checker
+        else:
+            installed_check = lambda path: run_checker(
+                path, print_output=False, logger=logger,
+                event="installed_post_update_integrity_check")
+        if not _verify_install_tree(install, installed_check):
             raise RuntimeError("The updated installation failed post-publication verification.")
         after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                       for relative in before_refs}
@@ -1238,12 +1285,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if exchanged:
             try:
                 _rename_exchange(install, stage)
-                recovery_ok = _verify_install_tree(install, staged_checker)
+                recovery_ok = _verify_install_tree(install, recovery_checker)
             except Exception as recovery_error:
                 if logger:
                     logger.record("update_recovery_failed", {"error": repr(recovery_error)})
         else:
-            recovery_ok = _tree_valid_safely(install, staged_checker)
+            recovery_ok = _tree_valid_safely(install, recovery_checker)
         if recovery_ok and os.path.lexists(stage):
             shutil.rmtree(stage)
         elif not exchanged and os.path.lexists(stage):
@@ -1257,12 +1304,29 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
 
 
 def _source_package_digest(source_root):
+    source_root = os.path.abspath(source_root)
+    reject_symlink_components(source_root)
+    root_info = os.lstat(source_root)
+    if (not stat.S_ISDIR(root_info.st_mode) or root_info.st_uid != 0 or
+            root_info.st_gid != 0 or stat.S_IMODE(root_info.st_mode) & 0o022):
+        raise RuntimeError("Incoming package directory ownership or permissions are unsafe.")
     records = []
     for source_rel in sorted(SOURCE_COMPONENTS):
         path = os.path.join(source_root, *source_rel.split("/"))
+        reject_symlink_components(path)
+        parent = os.path.dirname(path)
+        while parent != source_root:
+            parent_info = os.lstat(parent)
+            if (not stat.S_ISDIR(parent_info.st_mode) or
+                    parent_info.st_uid != 0 or parent_info.st_gid != 0 or
+                    stat.S_IMODE(parent_info.st_mode) & 0o022):
+                raise RuntimeError("Incoming package directory metadata is unsafe.")
+            parent = os.path.dirname(parent)
         info = os.lstat(path)
-        if not stat.S_ISREG(info.st_mode):
-            raise RuntimeError("Incoming update contains a missing or non-regular component.")
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) & 0o022):
+            raise RuntimeError("Incoming update component metadata is unsafe.")
         records.append((source_rel, sha256_file(path)))
     return hashlib.sha256(canonical(records)).hexdigest()
 
@@ -1338,7 +1402,7 @@ def _check_candidate_files(generator, candidate_path, baseline, inventory,
 def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
               staged_checker=None, startup_checker=None, preflight=None,
               ui=None, update=False, update_confirmation=None,
-              post_install_checker=None):
+              post_install_checker=None, incoming_checker=None):
     """Install once; subsequent calls verify the registry and baseline only.
 
     consent_provider is a boolean-only test seam. No digest/token interface is
@@ -1357,18 +1421,44 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
             return _bootstrap_locked(source_root, udisk_root, consent_provider,
                                      system_root, staged_checker, startup_checker,
                                      preflight, ui, logger, update,
-                                     update_confirmation, post_install_checker)
+                                     update_confirmation, post_install_checker,
+                                     incoming_checker)
     finally:
         logger.close()
 
 
 def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                       staged_checker, startup_checker, preflight, ui, logger,
-                      update, update_confirmation, post_install_checker):
+                      update, update_confirmation, post_install_checker,
+                      incoming_checker):
     install = os.path.join(udisk_root, APP_NAME)
     started = time.perf_counter()
     ui.line("Starting Creality K2 Plus Helper Script...", "\033[96m")
     if os.path.lexists(install):
+        if update:
+            ui.progress("Verifying existing installation ownership and references...")
+            _verify_install_ownership(install)
+            if logger:
+                logger.record("installed_integrity_check_skipped_for_migration", {
+                    "reason": "incoming checker will validate live stock",
+                })
+            try:
+                load_approved_identity(install)
+            except (OSError, RuntimeError):
+                raise RuntimeError("The existing approved firmware identity is invalid.")
+            verified_identity = None
+            # startup_checker is retained as a legacy injection seam for the
+            # regression suite. Production update entry points do not supply it.
+            checker_override = incoming_checker
+            if checker_override is None and startup_checker is not None:
+                checker_override = lambda _checker_path, _reference: startup_checker(install)
+            return update_installation(
+                source_root, udisk_root, install, system_root, ui, logger,
+                update_confirmation, staged_checker=staged_checker,
+                preflight=preflight, verified_identity=verified_identity,
+                incoming_checker=checker_override,
+                post_install_checker=post_install_checker)
+
         _recover_interrupted_updates(udisk_root, install)
         secure_directory(install, exact_mode=0o700)
         registry = validate_registry(os.path.join(install, REGISTRY_NAME), install)
@@ -1398,12 +1488,6 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                 verified_identity=verified_identity))
             logger.record("startup_verified", {"elapsed_seconds": elapsed,
                                                 "integrity_seconds": checker_elapsed})
-        if update:
-            return update_installation(source_root, udisk_root, install, system_root,
-                                       ui, logger, update_confirmation,
-                                       staged_checker=staged_checker,
-                                       preflight=preflight, preverified=True,
-                                       verified_identity=verified_identity)
         return install
 
     if update:
@@ -1544,10 +1628,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         raise
 
 
-def run_checker(app_root, print_output=True, logger=None):
-    checker = os.path.join(app_root, "scripts", "integrity",
-                           "stock-integrity-check.py")
-    reference = os.path.join(app_root, *APPROVED_DIR.split("/"))
+def run_checker_file(checker, reference, print_output=True, logger=None,
+                     event="integrity_check"):
     args = [sys.executable, checker,
             os.path.join(reference, REFERENCE_FILES[0]),
             os.path.join(reference, REFERENCE_FILES[1]),
@@ -1560,12 +1642,20 @@ def run_checker(app_root, print_output=True, logger=None):
                             text=True,
                             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
     if logger and not print_output:
-        logger.record("integrity_check", {
+        logger.record(event, {
             "returncode": result.returncode,
             "stdout": (result.stdout or "")[-12000:],
             "stderr": (result.stderr or "")[-12000:],
         })
     return result.returncode
+
+
+def run_checker(app_root, print_output=True, logger=None,
+                event="installed_integrity_check"):
+    checker = os.path.join(app_root, "scripts", "integrity",
+                           "stock-integrity-check.py")
+    reference = os.path.join(app_root, *APPROVED_DIR.split("/"))
+    return run_checker_file(checker, reference, print_output, logger, event)
 
 
 def guarded_operation(integrity_check, operation):
