@@ -1,5 +1,26 @@
 # Permanent development rules
 
+## Project knowledge record
+
+- Before starting a development assignment, read all six documents in
+  `docs/project-knowledge/`: `README.md`, `test-register.md`,
+  `verified-findings.md`, `architecture-decisions.md`, `known-failures.md`, and
+  `unresolved-questions.md`.
+- Update the relevant knowledge documents whenever an assignment adds evidence,
+  changes an architecture decision, fixes or discovers a failure, or leaves a
+  question unresolved. Record new tests and verified results in
+  `test-register.md` in the same change as their implementation.
+- Keep evidence provenance explicit: distinguish owner/supervisor-supplied
+  historical reports, independently reviewed historical artifacts, source
+  findings, offline test results, and physical results observed directly in the
+  current assignment. Never turn a historical report into a new verification
+  claim, infer missing logs, or repeat a completed test without a documented
+  technical reason.
+- Do not copy private firmware, printer configuration, credentials, identifiers,
+  or raw CFS payloads into these public knowledge documents. Summarize only the
+  minimum evidence needed and link to local/private references by descriptive
+  title without exposing private paths.
+
 These requirements apply to every agent and future assignment in this repository.
 
 ## Stock First

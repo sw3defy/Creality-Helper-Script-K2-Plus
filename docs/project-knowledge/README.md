@@ -1,0 +1,49 @@
+# Project knowledge
+
+This directory is the maintained, public-facing evidence index for the Stock
+First K2 Plus project. Read all six documents before starting a development
+assignment. Update the relevant records with each assignment; a test result is
+not complete until its provenance and outcome are in `test-register.md`.
+
+## Documents
+
+| Document | Purpose |
+|---|---|
+| [Test register](test-register.md) | Historical and current test evidence, separated by provenance and environment |
+| [Verified findings](verified-findings.md) | Stable native behavior and source findings that constrain design |
+| [Architecture decisions](architecture-decisions.md) | Accepted design boundaries and their evidence |
+| [Known failures](known-failures.md) | Defects, incidents, superseded failures, recovery outcomes and cautions |
+| [Unresolved questions](unresolved-questions.md) | Gaps requiring evidence, design, or separate controlled acceptance |
+| [This index](README.md) | Scope and evidence-handling rules |
+
+## Evidence classes
+
+- **Directly observed physical result:** the operator or current assignment
+  performed the named printer check and retained a report. A historical
+  operator report remains historical even when it records a physical result.
+- **Supervisor-supplied historical result:** a summary supplied by the project
+  supervisor; original logs were not independently audited unless stated.
+- **Independently reviewed historical artifact:** an existing report, commit,
+  archive or test artifact was inspected in this assignment, but the operation
+  was not re-run.
+- **Offline test result:** a named test ran against synthetic or disposable
+  fixtures. It does not establish printer behavior.
+- **Source finding:** a conclusion from source/configuration review, not runtime
+  verification.
+- **Unknown / not established:** evidence is unavailable, incomplete, or does
+  not support a conclusion. Absence of a record is not a failure or a pass.
+
+## Consolidation baseline
+
+Initial consolidation: 2026-12-01, based on the Stock First repository,
+historical `K2-Fluidd-Hardware-Validation` reports and Git history, the original
+Helper Script development branch and its history, the Moonraker source reference,
+the Moonraker comparison documents, the local private stock-reference library
+(read-only), and supervisor-supplied summaries. Private firmware files and
+printer identifiers are deliberately not reproduced here.
+
+Existing validation reports were reviewed, not repeated. The exact branch and
+commit reviewed are recorded in the corresponding report where available.
+Details remain in their original records; these six documents consolidate
+decisions and evidence rather than replacing original logs or claiming that
+unavailable raw logs were recovered.
