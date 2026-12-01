@@ -2,6 +2,8 @@
 
 import os
 import sys
+import datetime
+import math
 
 sys.dont_write_bytecode = True
 
@@ -41,6 +43,25 @@ IDENTITY_FILES = (
 )
 OS_RELEASE_TARGET = "../usr/lib/os-release"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+SAVE_CONFIG_MARKER = "#*# <---------------------- SAVE_CONFIG ---------------------->"
+SAVE_CONFIG_NOTICE = (
+    "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.")
+SAVE_CONFIG_FIELDS = {
+    "auto_addr": {"mb_addr_table_uniids"},
+    "input_shaper": {
+        "shaper_type_x", "shaper_freq_x", "shaper_type_y", "shaper_freq_y"
+    },
+    "box": {"cut_pos_x"},
+    "bed_mesh default": {
+        "version", "points", "x_count", "y_count", "mesh_x_pps",
+        "mesh_y_pps", "algo", "tension", "min_x", "max_x", "min_y",
+        "max_y",
+    },
+}
+BACKUP_RE = re.compile(r"^printer-([0-9]{8})_([0-9]{6})\.cfg$")
+FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
+INTEGER_RE = re.compile(r"^[0-9]+$")
+SHAPER_TYPES = {"zv", "mzv", "zvd", "ei", "2hump_ei", "3hump_ei"}
 
 def load_json_unique(path):
     def pairs(items):
@@ -252,6 +273,326 @@ def config_structure(path):
         }
     )
 
+def parse_saved_config(path):
+    """Parse Klipper's commented SAVE_CONFIG block without executing it."""
+    if os.stat(path).st_size > 2 * 1024 * 1024:
+        raise RuntimeError("Configuration file exceeds the validation limit")
+    main_lines = []
+    save_lines = []
+    found_marker = False
+    with open(path, encoding="utf-8", newline="") as stream:
+        for raw in stream:
+            if "\x00" in raw:
+                raise RuntimeError("NUL byte in native configuration")
+            line = raw.rstrip("\r\n")
+            if line == SAVE_CONFIG_MARKER:
+                if found_marker:
+                    raise RuntimeError("Duplicate SAVE_CONFIG marker")
+                found_marker = True
+                continue
+            (save_lines if found_marker else main_lines).append(line)
+    if not found_marker:
+        return main_lines, {}
+    if not save_lines or save_lines[0] != SAVE_CONFIG_NOTICE:
+        raise RuntimeError("Malformed native SAVE_CONFIG block")
+
+    sections = {}
+    current_section = None
+    pending = None
+    pending_rows = []
+    notice_count = 0
+
+    def finish_pending():
+        nonlocal pending, pending_rows
+        if pending is None:
+            return
+        if not pending_rows:
+            raise RuntimeError("Malformed multiline SAVE_CONFIG field")
+        sections[current_section][pending] = list(pending_rows)
+        pending = None
+        pending_rows = []
+
+    for line in save_lines:
+        if line == "":
+            finish_pending()
+            continue
+        if not line.startswith("#*#"):
+            raise RuntimeError("Executable content after SAVE_CONFIG marker")
+        if line == SAVE_CONFIG_NOTICE:
+            notice_count += 1
+            if notice_count > 1:
+                raise RuntimeError("Duplicate SAVE_CONFIG notice")
+            continue
+        payload = line[3:]
+        if payload == "":
+            continue
+        section_match = re.fullmatch(r" \[([A-Za-z_][A-Za-z0-9_ ]*)\]", payload)
+        if section_match:
+            finish_pending()
+            current_section = section_match.group(1)
+            if (current_section not in SAVE_CONFIG_FIELDS or
+                    current_section in sections):
+                raise RuntimeError("Malformed, duplicate, or unauthorized SAVE_CONFIG section")
+            sections[current_section] = {}
+            continue
+        if payload.startswith(" \t"):
+            if pending is None:
+                raise RuntimeError("Unexpected SAVE_CONFIG continuation")
+            fragment = payload[2:].strip()
+            if not fragment:
+                raise RuntimeError("Malformed SAVE_CONFIG continuation")
+            if pending == "points":
+                if not re.fullmatch(
+                        r"-?[0-9]+\.[0-9]{6}"
+                        r"(?:\s*,\s*-?[0-9]+\.[0-9]{6})*",
+                        fragment):
+                    raise RuntimeError("Malformed native bed-mesh point row")
+            elif pending == "mb_addr_table_uniids":
+                if not re.fullmatch(r"[A-Za-z0-9, .:_-]+", fragment):
+                    raise RuntimeError("Malformed native address-table continuation")
+            else:
+                raise RuntimeError("Unexpected SAVE_CONFIG continuation")
+            pending_rows.append(fragment)
+            continue
+        finish_pending()
+        match = re.fullmatch(r" ([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)", payload)
+        if not match or current_section is None:
+            raise RuntimeError("Malformed SAVE_CONFIG entry")
+        key, value = match.groups()
+        if key not in SAVE_CONFIG_FIELDS[current_section]:
+            raise RuntimeError("Unauthorized SAVE_CONFIG field")
+        if key in sections[current_section]:
+            raise RuntimeError("Duplicate SAVE_CONFIG field")
+        if key in ("points", "mb_addr_table_uniids"):
+            if value.strip():
+                raise RuntimeError("Malformed native multiline SAVE_CONFIG field")
+            pending = key
+            pending_rows = []
+        else:
+            if not value.strip():
+                raise RuntimeError("Empty SAVE_CONFIG field")
+            sections[current_section][key] = value.strip()
+    finish_pending()
+    if notice_count != 1:
+        raise RuntimeError("Malformed native SAVE_CONFIG block")
+    return main_lines, sections
+
+def split_config(path):
+    main_lines, sections = parse_saved_config(path)
+    return main_lines, {section: set(values) for section, values in sections.items()}
+
+def _config_section(lines, name):
+    section = None
+    values = {}
+    seen = set()
+    for line in lines:
+        stripped = line.strip()
+        section_match = re.fullmatch(r"\[([^\[\]]+)\]", stripped)
+        if stripped.startswith("["):
+            if not section_match:
+                raise RuntimeError("Malformed main configuration section")
+            section = section_match.group(1)
+            folded = section.casefold()
+            if folded in seen:
+                raise RuntimeError("Duplicate main configuration section")
+            seen.add(folded)
+            continue
+        if section != name:
+            continue
+        if not stripped or stripped.startswith(("#", ";")):
+            continue
+        match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*[:=]\s*(.*?)\s*", stripped)
+        if not match:
+            continue
+        key, value = match.groups()
+        value = re.split(r"\s+[;#]", value, maxsplit=1)[0].strip()
+        if key in values:
+            raise RuntimeError("Duplicate native configuration key")
+        values[key] = value
+    return values
+
+def _number(value, label):
+    if not isinstance(value, str) or not FLOAT_RE.fullmatch(value):
+        raise RuntimeError("Invalid native numeric field: " + label)
+    result = float(value)
+    if not math.isfinite(result):
+        raise RuntimeError("Non-finite native numeric field: " + label)
+    return result
+
+def _integer(value, label, minimum=0):
+    if not isinstance(value, str) or not INTEGER_RE.fullmatch(value):
+        raise RuntimeError("Invalid native integer field: " + label)
+    result = int(value)
+    if result < minimum:
+        raise RuntimeError("Out-of-range native integer field: " + label)
+    return result
+
+def _pair(value, label, parser):
+    values = [part.strip() for part in value.split(",")]
+    if len(values) == 1:
+        values *= 2
+    if len(values) != 2:
+        raise RuntimeError("Invalid native pair field: " + label)
+    return tuple(parser(part, label) for part in values)
+
+def _native_bed_mesh_settings(stock_lines):
+    options = _config_section(stock_lines, "bed_mesh")
+    required = ("mesh_min", "mesh_max", "probe_count")
+    if any(key not in options for key in required):
+        raise RuntimeError("ROM bed-mesh configuration is incomplete")
+    counts = _pair(options["probe_count"], "probe_count",
+                   lambda value, label: _integer(value, label, 3))
+    pps = _pair(options.get("mesh_pps", "2"), "mesh_pps", _integer)
+    mesh_min = _pair(options["mesh_min"], "mesh_min", _number)
+    mesh_max = _pair(options["mesh_max"], "mesh_max", _number)
+    if any(mesh_max[index] <= mesh_min[index] for index in (0, 1)):
+        raise RuntimeError("ROM bed-mesh measurement boundaries are invalid")
+    tension = _number(options.get("bicubic_tension", "0.2"), "bicubic_tension")
+    if not 0.0 <= tension <= 2.0:
+        raise RuntimeError("ROM bed-mesh tension is outside native limits")
+    algorithm = options.get("algorithm", "lagrange").lower()
+    if algorithm not in ("lagrange", "bicubic"):
+        raise RuntimeError("ROM bed-mesh algorithm is unsupported")
+    if max(pps) == 0:
+        algorithm = "direct"
+    elif algorithm == "bicubic" and min(counts) < 4:
+        raise RuntimeError("ROM bicubic mesh probe counts are invalid")
+    elif algorithm == "lagrange" and max(counts) > 6:
+        raise RuntimeError("ROM Lagrange mesh probe counts are invalid")
+    return {"counts": counts, "pps": pps, "mesh_min": mesh_min,
+            "mesh_max": mesh_max, "algorithm": algorithm,
+            "tension": tension}
+
+def _validate_bed_mesh_profile(profile, stock_lines):
+    expected_keys = SAVE_CONFIG_FIELDS["bed_mesh default"]
+    if set(profile) != expected_keys:
+        raise RuntimeError("Native bed-mesh profile fields are incomplete or unknown")
+    settings = _native_bed_mesh_settings(stock_lines)
+    if _integer(profile["version"], "bed_mesh version") != 1:
+        raise RuntimeError("Unsupported native bed-mesh profile version")
+    x_count = _integer(profile["x_count"], "bed_mesh x_count", 3)
+    y_count = _integer(profile["y_count"], "bed_mesh y_count", 3)
+    x_pps = _integer(profile["mesh_x_pps"], "bed_mesh mesh_x_pps")
+    y_pps = _integer(profile["mesh_y_pps"], "bed_mesh mesh_y_pps")
+    if (x_count, y_count) != settings["counts"]:
+        raise RuntimeError("Native bed-mesh dimensions differ from the ROM configuration")
+    if (x_pps, y_pps) != settings["pps"]:
+        raise RuntimeError("Native bed-mesh interpolation differs from the ROM configuration")
+    if profile["algo"].lower() != settings["algorithm"]:
+        raise RuntimeError("Native bed-mesh algorithm differs from the ROM configuration")
+    if not math.isclose(_number(profile["tension"], "bed_mesh tension"),
+                        settings["tension"], rel_tol=0.0, abs_tol=1e-9):
+        raise RuntimeError("Native bed-mesh tension differs from the ROM configuration")
+    for key, coord in (("min_x", 0), ("min_y", 1)):
+        if not math.isclose(_number(profile[key], "bed_mesh " + key),
+                            settings["mesh_min"][coord], rel_tol=0.0, abs_tol=1e-6):
+            raise RuntimeError("Native bed-mesh minimum differs from ROM boundaries")
+    for key, coord in (("max_x", 0), ("max_y", 1)):
+        if not math.isclose(_number(profile[key], "bed_mesh " + key),
+                            settings["mesh_max"][coord], rel_tol=0.0, abs_tol=1e-6):
+            raise RuntimeError("Native bed-mesh maximum differs from ROM boundaries")
+    points = profile["points"]
+    if len(points) != y_count:
+        raise RuntimeError("Native bed-mesh row count is invalid")
+    for row in points:
+        values = [part.strip() for part in row.split(",")]
+        if len(values) != x_count:
+            raise RuntimeError("Native bed-mesh column count is invalid")
+        for value in values:
+            point = _number(value, "bed_mesh point")
+            if not math.isfinite(point):
+                raise RuntimeError("Native bed-mesh point is not finite")
+
+def validate_saved_calibration(path, stock_path):
+    """Validate the known native SAVE_CONFIG serializations, not provenance."""
+    _active_main, sections = parse_saved_config(path)
+    stock_main, _stock_saved = parse_saved_config(stock_path)
+    stock_steps = _config_section(stock_main, "stepper_x")
+    if any(not values for values in sections.values()):
+        raise RuntimeError("Empty native SAVE_CONFIG section")
+    if ("auto_addr" in sections and
+            set(sections["auto_addr"]) != {"mb_addr_table_uniids"}):
+        raise RuntimeError("Native address table is incomplete")
+    if ("box" in sections and set(sections["box"]) != {"cut_pos_x"}):
+        raise RuntimeError("Native cut calibration is incomplete")
+    if "input_shaper" in sections:
+        for key, value in sections["input_shaper"].items():
+            if key.startswith("shaper_type_"):
+                if value.lower() not in SHAPER_TYPES:
+                    raise RuntimeError("Unsupported native input-shaper type")
+            elif _number(value, key) <= 0.0:
+                raise RuntimeError("Native input-shaper frequency is invalid")
+    if "auto_addr" in sections:
+        fragments = sections["auto_addr"].get("mb_addr_table_uniids")
+        if not isinstance(fragments, list):
+            raise RuntimeError("Native address table is malformed")
+        identifiers = [value.strip() for value in ",".join(fragments).split(",")]
+        if (not identifiers or len(identifiers) > 256 or
+                any(not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", value)
+                    for value in identifiers) or len(set(identifiers)) != len(identifiers)):
+            raise RuntimeError("Native address table is malformed")
+    if "box" in sections:
+        value = _number(sections["box"]["cut_pos_x"], "box cut_pos_x")
+        if "position_min" not in stock_steps or "position_max" not in stock_steps:
+            raise RuntimeError("ROM X-axis limits are unavailable for cut calibration")
+        lower = _number(stock_steps["position_min"], "stepper_x position_min")
+        upper = _number(stock_steps["position_max"], "stepper_x position_max")
+        if not lower <= value <= upper:
+            raise RuntimeError("Native cut calibration is outside ROM X-axis limits")
+    if "bed_mesh default" in sections:
+        _validate_bed_mesh_profile(sections["bed_mesh default"], stock_main)
+    return sections
+
+def validate_printer_config(path, stock_path):
+    for candidate in (path, stock_path):
+        info = os.lstat(candidate)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or
+                info.st_gid != 0 or info.st_nlink != 1 or
+                stat.S_IMODE(info.st_mode) & 0o022):
+            raise RuntimeError("Native printer configuration metadata is insecure")
+    stock_lines, _ = parse_saved_config(stock_path)
+    active_lines, sections = parse_saved_config(path)
+
+    def transform_stock(lines):
+        section = None
+        shapes = set()
+        output = []
+        key_re = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*[=:].*)$")
+        for line in lines:
+            section_match = re.fullmatch(r"\[([^\[\]]+)\]", line.strip())
+            if section_match:
+                section = section_match.group(1)
+            key_match = key_re.fullmatch(line)
+            if key_match and section == "input_shaper" and key_match.group(2) in (
+                    "shaper_type_x", "shaper_freq_x", "shaper_type_y", "shaper_freq_y"):
+                if key_match.group(2) in shapes:
+                    raise RuntimeError("Duplicate ROM input-shaper default")
+                shapes.add(key_match.group(2))
+                output.append("#" + line)
+            else:
+                output.append(line)
+        if shapes != {"shaper_type_x", "shaper_freq_x", "shaper_type_y", "shaper_freq_y"}:
+            raise RuntimeError("ROM template input-shaper defaults are incomplete")
+        return output
+
+    def validate_sections(lines):
+        seen = set()
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("["):
+                match = re.fullmatch(r"\[([^\[\]]+)\]", stripped)
+                if not match or match.group(1).casefold() in seen:
+                    raise RuntimeError("Malformed or duplicate main configuration section")
+                seen.add(match.group(1).casefold())
+
+    validate_sections(stock_lines)
+    validate_sections(active_lines)
+    expected = transform_stock(stock_lines)
+    if active_lines not in (stock_lines, expected, expected + [""]):
+        raise RuntimeError("Main printer.cfg differs from ROM template")
+    validate_saved_calibration(path, stock_path)
+    return sections
+
 def valid_native_backup(path, firmware):
     if path != NATIVE_BACKUP:
         return False
@@ -325,6 +666,29 @@ def compare(expected, actual, scope, issues, counts):
         for field, kind in fields:
             if before.get(field) != after.get(field):
                 issues.append((kind, scope, path))
+
+def valid_native_config_backup(path, template_printer):
+    if os.path.dirname(path) != CONFIG_ROOT:
+        return False
+    match = BACKUP_RE.fullmatch(os.path.basename(path))
+    if not match:
+        return False
+    try:
+        datetime.datetime.strptime(
+            match.group(1) + match.group(2), "%Y%m%d%H%M%S")
+        info = os.lstat(path)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or
+                info.st_gid != 0 or info.st_nlink != 1 or
+                stat.S_IMODE(info.st_mode) & 0o022):
+            return False
+        validate_printer_config(path, template_printer)
+        return True
+    except (OSError, RuntimeError, UnicodeError, ValueError):
+        return False
+
+def same_config_metadata_except_digest(reference, current):
+    return all(reference.get(key) == current.get(key)
+               for key in ("type", "mode", "uid", "gid"))
 
 def main():
     if len(sys.argv) != 5:
@@ -433,6 +797,19 @@ def main():
 
     print("[PASS] Stock configuration references")
 
+    printer_config_path = os.path.join(CONFIG_ROOT, "printer.cfg")
+    stock_printer_path = os.path.join(template_root, "printer.cfg")
+    calibration_valid = True
+    calibration_sections = {}
+    calibration_error = None
+    try:
+        calibration_sections = validate_printer_config(
+            printer_config_path, stock_printer_path)
+    except (OSError, RuntimeError, UnicodeError, ValueError) as error:
+        calibration_valid = False
+        calibration_error = str(error)
+        print("Native calibration validation failed:", calibration_error)
+
     active = {}
     issues = []
     counts = Counter()
@@ -463,13 +840,23 @@ def main():
         if os.path.lexists(path):
             active_configs[path] = metadata(path)
 
-    compare(
-        configs,
-        active_configs,
-        "CONFIG",
-        issues,
-        counts
-    )
+    calibration_difference = False
+    reference_printer = configs.get(printer_config_path)
+    current_printer = active_configs.get(printer_config_path)
+    if not calibration_valid:
+        issues.append(("MODIFIED", "CONFIG", printer_config_path))
+    elif (reference_printer is not None and current_printer is not None and
+          reference_printer.get("sha256") != current_printer.get("sha256") and
+          same_config_metadata_except_digest(reference_printer, current_printer)):
+        calibration_difference = True
+
+    config_expected = dict(configs)
+    config_actual = dict(active_configs)
+    if calibration_difference:
+        config_expected.pop(printer_config_path, None)
+        config_actual.pop(printer_config_path, None)
+        counts["VALIDATED_CALIBRATION"] += 1
+    compare(config_expected, config_actual, "CONFIG", issues, counts)
 
     inventory_path = os.path.abspath(sys.argv[3])
     inventory_checksum = os.path.abspath(sys.argv[4])
@@ -517,21 +904,40 @@ def main():
     collect(CONFIG_ROOT, actual_inventory)
 
     inventory_counts = Counter()
+    inventory_expected = dict(expected_inventory)
+    inventory_actual = dict(actual_inventory)
+    if calibration_difference:
+        expected_entry = inventory_expected.get(printer_config_path)
+        actual_entry = inventory_actual.get(printer_config_path)
+        if (expected_entry is not None and actual_entry is not None and
+                same_config_metadata_except_digest(expected_entry, actual_entry)):
+            inventory_expected.pop(printer_config_path, None)
+            inventory_actual.pop(printer_config_path, None)
+            inventory_counts["VALIDATED_CALIBRATION"] += 1
+        else:
+            calibration_difference = False
+            counts["VALIDATED_CALIBRATION"] = 0
 
-    compare(
-        expected_inventory,
-        actual_inventory,
-        "CONFIG_INVENTORY",
-        issues,
-        inventory_counts
-    )
+    validated_new_backups = set()
+    for path in sorted(actual_inventory):
+        if os.path.dirname(path) != CONFIG_ROOT or not BACKUP_RE.fullmatch(
+                os.path.basename(path)):
+            continue
+        if not valid_native_config_backup(path, stock_printer_path):
+            if path in expected_inventory:
+                issues.append(("MODIFIED", "CONFIG_BACKUP", path))
+            continue
+        if path not in expected_inventory:
+            validated_new_backups.add(path)
+            inventory_actual.pop(path, None)
+            inventory_counts["NATIVE_RUNTIME"] += 1
 
-    for path in sorted(
-        set(actual_inventory) - set(expected_inventory)
-    ):
-        issues.append(
-            ("ADDED", "CONFIG_INVENTORY", path)
-        )
+    compare(inventory_expected, inventory_actual,
+            "CONFIG_INVENTORY", issues, inventory_counts)
+
+    for path in sorted(set(actual_inventory) - set(expected_inventory) -
+                       validated_new_backups):
+        issues.append(("ADDED", "CONFIG_INVENTORY", path))
 
     print("")
     print("===== CONFIGURATION INVENTORY RESULTS =====")
@@ -539,6 +945,10 @@ def main():
     print("Actual entries:", len(actual_inventory))
     print("Identical entries:",
           inventory_counts["IDENTICAL"])
+    print("Validated native calibration differences:",
+          inventory_counts["VALIDATED_CALIBRATION"])
+    print("Validated native SAVE_CONFIG backups:",
+          inventory_counts["NATIVE_RUNTIME"])
 
     print("")
     print("===== V3.1 INTEGRITY RESULTS =====")
@@ -546,7 +956,16 @@ def main():
     print("Firmware references:", len(firmware))
     print("Configuration references:", len(configs))
     print("Identical protected entries:", counts["IDENTICAL"])
+    print("Validated native calibration differences:",
+          counts["VALIDATED_CALIBRATION"])
     print("Approved native runtime:", counts["NATIVE_RUNTIME"])
+
+    if calibration_difference:
+        summaries = []
+        for section in sorted(calibration_sections):
+            summaries.append("[{0}]: {1}".format(
+                section, ", ".join(sorted(calibration_sections[section]))))
+        print("Validated SAVE_CONFIG fields:", "; ".join(summaries) or "none")
 
     kinds = Counter(kind for kind, scope, path in issues)
 

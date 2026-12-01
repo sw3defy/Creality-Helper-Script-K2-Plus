@@ -51,6 +51,10 @@ class Fixture:
             "[printer]\nmax_velocity: 300\n\n[input_shaper]\n"
             "shaper_type_x = mzv\nshaper_freq_x = 40\n"
             "shaper_type_y = mzv\nshaper_freq_y = 40\n"
+            "\n[stepper_x]\nposition_min: -10\nposition_max: 359\n"
+            "\n[bed_mesh]\nmesh_min: 5,5\nmesh_max: 345,345\n"
+            "probe_count: 9,9\nmesh_pps: 2,2\n"
+            "bicubic_tension: 0.2\nalgorithm: bicubic\n"
         )
         for name in sb.SUPPORT_NAMES:
             (template / name).write_text("stock " + name + "\n")
@@ -76,6 +80,10 @@ class Fixture:
             "[printer]\nmax_velocity: 300\n\n[input_shaper]\n"
             "#shaper_type_x = mzv\n#shaper_freq_x = 40\n"
             "#shaper_type_y = mzv\n#shaper_freq_y = 40\n\n"
+            "[stepper_x]\nposition_min: -10\nposition_max: 359\n"
+            "\n[bed_mesh]\nmesh_min: 5,5\nmesh_max: 345,345\n"
+            "probe_count: 9,9\nmesh_pps: 2,2\n"
+            "bicubic_tension: 0.2\nalgorithm: bicubic\n\n"
             "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
             "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
             "#*#\n"
@@ -86,6 +94,23 @@ class Fixture:
             "#*# shaper_freq_x = 40\n#*# shaper_type_y = mzv\n"
             "#*# shaper_freq_y = 40\n#*# [box]\n#*# cut_pos_x = 10\n" + extras
         )
+
+    @staticmethod
+    def bed_mesh_profile(x_count=9, y_count=9, mesh_min=(5, 5),
+                         mesh_max=(345, 345), x_pps=2, y_pps=2,
+                         algo="bicubic", tension="0.2", point="0.000000"):
+        rows = "".join(
+            "#*# \t" + ", ".join([point] * x_count) + "\n"
+            for _ in range(y_count))
+        return (
+            "#*# [bed_mesh default]\n#*# version = 1\n#*# points =\n" + rows +
+            "#*# x_count = {0}\n#*# y_count = {1}\n"
+            "#*# mesh_x_pps = {2}\n#*# mesh_y_pps = {3}\n"
+            "#*# algo = {4}\n#*# tension = {5}\n"
+            "#*# min_x = {6}\n#*# max_x = {7}\n"
+            "#*# min_y = {8}\n#*# max_y = {9}\n".format(
+                x_count, y_count, x_pps, y_pps, algo, tension,
+                mesh_min[0], mesh_max[0], mesh_min[1], mesh_max[1]))
 
     def close(self):
         self.tmp.cleanup()
@@ -312,6 +337,88 @@ class StockBaselineTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.candidate()
 
+    def test_native_bed_mesh_profile_addition_and_replacement_are_validated(self):
+        printer = self.fx.config / "printer.cfg"
+        printer.write_text(self.fx.active_printer(
+            self.fx.bed_mesh_profile()))
+        baseline, _inventory, approvals = self.candidate()
+        self.assertEqual(baseline["schema"], 3)
+        self.assertEqual(approvals["calibration_fields"]["bed_mesh default"],
+                         sorted(sb.CALIBRATION["bed_mesh default"]))
+
+        printer.write_text(self.fx.active_printer(
+            self.fx.bed_mesh_profile(point="0.125000")))
+        _baseline, _inventory, updated_approvals = self.candidate()
+        self.assertIn("bed_mesh default",
+                      updated_approvals["calibration_fields"])
+
+    def test_native_bed_mesh_dimensions_and_bounds_come_from_rom_template(self):
+        stock = self.fx.root / "rom/usr/share/klipper/config" / self.fx.template / "printer.cfg"
+        stock_text = stock.read_text()
+        stock_text = (stock_text.replace("mesh_min: 5,5", "mesh_min: 10,12")
+                      .replace("mesh_max: 345,345", "mesh_max: 330,340")
+                      .replace("probe_count: 9,9", "probe_count: 5,4")
+                      .replace("mesh_pps: 2,2", "mesh_pps: 1,2"))
+        stock.write_text(stock_text)
+        shutil.copyfile(
+            stock, self.fx.root / "usr/share/klipper/config" /
+            self.fx.template / "printer.cfg")
+        active = self.fx.active_printer(
+            self.fx.bed_mesh_profile(x_count=5, y_count=4,
+                                     mesh_min=(10, 12), mesh_max=(330, 340),
+                                     x_pps=1, y_pps=2))
+        active = (active.replace("mesh_min: 5,5", "mesh_min: 10,12")
+                  .replace("mesh_max: 345,345", "mesh_max: 330,340")
+                  .replace("probe_count: 9,9", "probe_count: 5,4")
+                  .replace("mesh_pps: 2,2", "mesh_pps: 1,2"))
+        (self.fx.config / "printer.cfg").write_text(active)
+        _baseline, _inventory, approvals = self.candidate()
+        self.assertIn("bed_mesh default", approvals["calibration_fields"])
+
+    def test_malformed_native_bed_mesh_dimensions_points_and_parameters_fail(self):
+        valid = self.fx.bed_mesh_profile()
+        cases = (
+            valid.replace("#*# x_count = 9", "#*# x_count = 8", 1),
+            valid.replace("#*# y_count = 9", "#*# y_count = 8", 1),
+            valid.replace("0.000000", "NaN", 1),
+            valid.replace("#*# min_x = 5", "#*# min_x = 6", 1),
+            valid.replace("#*# mesh_x_pps = 2", "#*# mesh_x_pps = -1", 1),
+            valid.replace("#*# version = 1", "#*# version = 2", 1),
+            valid.replace("#*# tension = 0.2", "#*# tension = 9.0", 1),
+        )
+        printer = self.fx.config / "printer.cfg"
+        for profile in cases:
+            printer.write_text(self.fx.active_printer(profile))
+            with self.assertRaises(RuntimeError):
+                self.candidate()
+
+    def test_duplicate_unknown_and_protected_saved_sections_fail(self):
+        profiles = self.fx.bed_mesh_profile()
+        for suffix in (
+                profiles + profiles,
+                profiles + "#*# [bed_mesh default]\n#*# version = 1\n",
+                profiles + "#*# [printer]\n#*# max_velocity = 1\n",
+                profiles.replace("#*# algo = bicubic",
+                                 "#*# unexpected = enabled\n#*# algo = bicubic")):
+            (self.fx.config / "printer.cfg").write_text(
+                self.fx.active_printer(suffix))
+            with self.assertRaises(RuntimeError):
+                self.candidate()
+
+    def test_timestamped_native_printer_backups_require_valid_content_and_metadata(self):
+        backup = self.fx.config / "printer-20261130_184201.cfg"
+        backup.write_text(self.fx.active_printer(self.fx.bed_mesh_profile()))
+        _baseline, _inventory, approvals = self.candidate()
+        self.assertEqual(approvals["backup_count"], 1)
+
+        backup.write_text("[printer]\nmax_velocity: 999\n")
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+        backup.write_text(self.fx.active_printer(self.fx.bed_mesh_profile()))
+        os.chmod(backup, 0o666)
+        with self.assertRaises(RuntimeError):
+            self.candidate()
+
     def test_unexpected_save_config_sections_fields_malformed_duplicates_fail(self):
         for suffix in ("#*# [other]\n#*# x = y\n",
                        "#*# [box]\n#*# x = 1\n",
@@ -372,13 +479,15 @@ class StockBaselineTests(unittest.TestCase):
             self.candidate()
 
     def test_native_backups_are_explicitly_approval_bound(self):
-        (self.fx.config / "printer-20261130_184201.cfg").write_text("unreviewed contents")
+        (self.fx.config / "printer-20261130_184201.cfg").write_text(
+            self.fx.active_printer())
         _, _, approvals = self.candidate()
         self.assertEqual(approvals["backup_count"], 1)
         self.assertEqual(len(approvals["backup_hashes_digest"]), 64)
 
     def test_native_backup_requires_its_own_digest_approval(self):
-        (self.fx.config / "printer-20261130_184201.cfg").write_text("review these bytes")
+        (self.fx.config / "printer-20261130_184201.cfg").write_text(
+            self.fx.active_printer())
         baseline, inventory, approvals = self.candidate()
         candidate_dir = self.fx.root / "candidate-with-backup"
         sb.write_candidate(str(candidate_dir), baseline, inventory, approvals)
@@ -475,7 +584,8 @@ class StockBaselineTests(unittest.TestCase):
             sb.candidate(str(self.fx.root))
 
     def test_editable_approval_metadata_is_never_authoritative(self):
-        (self.fx.config / "printer-20261130_184201.cfg").write_text("private backup")
+        (self.fx.config / "printer-20261130_184201.cfg").write_text(
+            self.fx.active_printer())
         baseline, inventory, approvals = self.candidate()
         directory = self.fx.root / "approval-tamper"
         sb.write_candidate(str(directory), baseline, inventory, approvals)
@@ -641,7 +751,9 @@ class StockBaselineTests(unittest.TestCase):
         original_os = sb.checker.os
         original_metadata = sb.checker.metadata
         original_digest = sb.checker.digest
+        original_open = getattr(sb.checker, "open", None)
         original_argv = sys.argv
+        checker_outputs = []
         def mapped(path):
             if path == "/rom" or path.startswith("/rom/"):
                 return str(self.fx.root / path.lstrip("/"))
@@ -664,18 +776,48 @@ class StockBaselineTests(unittest.TestCase):
                 member = getattr(os, name)
                 if name == "statvfs":
                     return lambda path: types.SimpleNamespace(f_flag=os.ST_RDONLY)
-                if name in ("lstat", "listdir", "readlink"):
+                if name in ("lstat", "stat", "listdir", "readlink"):
                     return lambda path, *a, **kw: member(mapped(path), *a, **kw)
                 return member
         try:
             sb.checker.os = OSProxy()
             sb.checker.metadata = lambda path: original_metadata(mapped(path))
             sb.checker.digest = lambda path: original_digest(mapped(path))
+            sb.checker.open = lambda path, *args, **kwargs: open(
+                mapped(path), *args, **kwargs)
             def run_checker():
                 sys.argv = ["checker", *paths["baseline.json"], *paths["inventory.json"]]
-                with contextlib.redirect_stdout(io.StringIO()):
-                    return sb.checker.main()
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    result = sb.checker.main()
+                checker_outputs.append(output.getvalue())
+                return result
             self.assertEqual(run_checker(), 0)
+            approved_baseline_bytes = pathlib.Path(paths["baseline.json"][0]).read_bytes()
+            approved_inventory_bytes = pathlib.Path(paths["inventory.json"][0]).read_bytes()
+            original_printer_bytes = (self.fx.config / "printer.cfg").read_bytes()
+            (self.fx.config / "printer.cfg").write_text(
+                self.fx.active_printer(self.fx.bed_mesh_profile()))
+            self.assertEqual(run_checker(), 0)
+            self.assertIn("Validated native calibration differences: 1",
+                          checker_outputs[-1])
+            self.assertIn("[bed_mesh default]", checker_outputs[-1])
+            self.assertNotIn("0.000000", checker_outputs[-1])
+            self.assertEqual(pathlib.Path(paths["baseline.json"][0]).read_bytes(),
+                             approved_baseline_bytes)
+            self.assertEqual(pathlib.Path(paths["inventory.json"][0]).read_bytes(),
+                             approved_inventory_bytes)
+
+            backup = self.fx.config / "printer-20261130_184201.cfg"
+            backup.write_text(self.fx.active_printer(self.fx.bed_mesh_profile()))
+            self.assertEqual(run_checker(), 0)
+            self.assertIn("Validated native SAVE_CONFIG backups: 1",
+                          checker_outputs[-1])
+            backup.write_text("arbitrary printer configuration")
+            self.assertEqual(run_checker(), 2)
+            backup.unlink()
+            (self.fx.config / "printer.cfg").write_bytes(original_printer_bytes)
+
             rom_os_release = self.fx.root / "rom/etc/os-release"
             rom_os_release.unlink()
             rom_os_release.symlink_to("../../outside-os-release")
@@ -784,6 +926,10 @@ class StockBaselineTests(unittest.TestCase):
             sb.checker.os = original_os
             sb.checker.metadata = original_metadata
             sb.checker.digest = original_digest
+            if original_open is None:
+                del sb.checker.open
+            else:
+                sb.checker.open = original_open
             sys.argv = original_argv
         with self.assertRaises(RuntimeError):
             sb.rom_is_readonly(str(self.fx.root) + "-missing")

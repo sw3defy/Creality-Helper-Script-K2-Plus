@@ -35,16 +35,10 @@ ROOTS = checker.ROOTS
 CONFIG_ROOT = checker.CONFIG_ROOT
 CONFIG_NAMES = checker.CONFIG_NAMES
 SUPPORT_NAMES = tuple(n for n in CONFIG_NAMES if n != "printer.cfg")
-CALIBRATION = {
-    "auto_addr": {"mb_addr_table_uniids"},
-    "input_shaper": {
-        "shaper_type_x", "shaper_freq_x", "shaper_type_y", "shaper_freq_y"
-    },
-    "box": {"cut_pos_x"},
-}
-SAVE_CONFIG_MARKER = "#*# <---------------------- SAVE_CONFIG ---------------------->"
-SAVE_CONFIG_NOTICE = "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated."
-BACKUP_RE = re.compile(r"^printer-([0-9]{8})_([0-9]{6})\.cfg$")
+CALIBRATION = checker.SAVE_CONFIG_FIELDS
+SAVE_CONFIG_MARKER = checker.SAVE_CONFIG_MARKER
+SAVE_CONFIG_NOTICE = checker.SAVE_CONFIG_NOTICE
+BACKUP_RE = checker.BACKUP_RE
 PROTECTED_CONFIG_PATHS = {os.path.join(CONFIG_ROOT, name) for name in CONFIG_NAMES}
 
 
@@ -251,7 +245,9 @@ def config_snapshot(system_root):
     for name in CONFIG_NAMES:
         logical = os.path.join(CONFIG_ROOT, name)
         entry = entries.get(logical)
-        if not secure_entry(entry or {}, "file"):
+        real = mapped(system_root, logical)
+        if (not secure_entry(entry or {}, "file") or
+                os.lstat(real).st_nlink != 1):
             raise RuntimeError("Protected configuration must be a secure regular file")
         protected[logical] = entry
 
@@ -262,7 +258,9 @@ def config_snapshot(system_root):
             raise RuntimeError("Nested configuration additions are not supported")
         name = os.path.basename(logical)
         match = BACKUP_RE.fullmatch(name)
-        if not match or not secure_entry(entry, "file"):
+        real = mapped(system_root, logical)
+        if (not match or not secure_entry(entry, "file") or
+                os.lstat(real).st_nlink != 1):
             raise RuntimeError("Unknown configuration addition")
         try:
             datetime.datetime.strptime(
@@ -306,94 +304,7 @@ def template_matches(system_root, protected):
 
 
 def split_config(path):
-    """Split at the exact native marker; preserve all other source lines."""
-    main_lines = []
-    save_lines = []
-    found = False
-    marker_count = 0
-    with open(path, encoding="utf-8", newline="") as f:
-        for raw in f:
-            line = raw.rstrip("\r\n")
-            if line == SAVE_CONFIG_MARKER:
-                marker_count += 1
-                if marker_count > 1:
-                    raise RuntimeError("Duplicate SAVE_CONFIG marker")
-                found = True
-                continue
-            (save_lines if found else main_lines).append(line)
-    if marker_count == 0:
-        return main_lines, {}
-    if not save_lines or save_lines[0] != SAVE_CONFIG_NOTICE:
-        raise RuntimeError("Malformed native SAVE_CONFIG block")
-
-    section = None
-    found = {}
-    pending_multiline = None
-    continuation_count = 0
-    notice_count = 0
-
-    def finish_multiline():
-        nonlocal pending_multiline, continuation_count
-        if pending_multiline is not None and continuation_count == 0:
-            raise RuntimeError("Malformed multiline SAVE_CONFIG field")
-        pending_multiline = None
-        continuation_count = 0
-
-    for line in save_lines:
-        if line == "":
-            if pending_multiline is not None:
-                finish_multiline()
-            continue
-        if not line.startswith("#*#"):
-            raise RuntimeError("Executable content after SAVE_CONFIG marker")
-        if line == SAVE_CONFIG_NOTICE:
-            notice_count += 1
-            if notice_count > 1:
-                raise RuntimeError("Duplicate SAVE_CONFIG notice")
-            if pending_multiline is not None:
-                finish_multiline()
-            continue
-        payload = line[3:]
-        if payload.startswith(" [") and payload.endswith("]"):
-            finish_multiline()
-            section = payload[2:-1]
-            if (not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", section) or
-                    section not in CALIBRATION or section in found):
-                raise RuntimeError("Malformed, duplicate, or unauthorized SAVE_CONFIG section")
-            found[section] = set()
-            continue
-        if payload.startswith(" \t"):
-            if pending_multiline != ("auto_addr", "mb_addr_table_uniids"):
-                raise RuntimeError("Unexpected SAVE_CONFIG continuation")
-            fragment = payload[2:].strip()
-            if not fragment or not re.fullmatch(r"[A-Za-z0-9, ]+", fragment):
-                raise RuntimeError("Malformed SAVE_CONFIG continuation")
-            continuation_count += 1
-            continue
-        if payload.strip() == "":
-            if pending_multiline is not None:
-                finish_multiline()
-            continue
-        finish_multiline()
-        match = re.fullmatch(r" ([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)", payload)
-        if not match or section is None:
-            raise RuntimeError("Malformed SAVE_CONFIG entry")
-        key, value = match.groups()
-        if key not in CALIBRATION.get(section, set()):
-            raise RuntimeError("Unauthorized SAVE_CONFIG field")
-        if key in found[section]:
-            raise RuntimeError("Duplicate SAVE_CONFIG field")
-        found[section].add(key)
-        if (section, key) == ("auto_addr", "mb_addr_table_uniids"):
-            if value.strip():
-                raise RuntimeError("Malformed native multiline address field")
-            pending_multiline = (section, key)
-        elif not value.strip():
-            raise RuntimeError("Empty SAVE_CONFIG field")
-    finish_multiline()
-    if notice_count != 1:
-        raise RuntimeError("Malformed native SAVE_CONFIG block")
-    return main_lines, found
+    return checker.split_config(path)
 
 
 def validate_main_config(system_root, template, protected):
@@ -405,65 +316,7 @@ def validate_main_config(system_root, template, protected):
                          template, "printer.cfg")
     if not os.path.isfile(stock):
         raise RuntimeError("ROM template printer.cfg is missing")
-    stock_lines, _ = split_config(stock)
-    active_lines, found = split_config(active)
-    allowed = {"shaper_type_x", "shaper_freq_x", "shaper_type_y", "shaper_freq_y"}
-
-    def transform_stock(lines):
-        section = None
-        seen_sections = set()
-        shapes = set()
-        output = []
-        section_re = re.compile(r"^\[([^\[\]]+)\]$")
-        key_re = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*[=:].*)$")
-        for line in lines:
-            section_line = line.strip()
-            section_match = section_re.fullmatch(section_line)
-            if section_line.startswith("["):
-                if not section_match:
-                    raise RuntimeError("Malformed main configuration section")
-                section = section_match.group(1)
-                folded = section.casefold()
-                if folded in seen_sections:
-                    raise RuntimeError("Duplicate main configuration section")
-                seen_sections.add(folded)
-            key_match = key_re.fullmatch(line)
-            if key_match and section == "input_shaper" and key_match.group(2) in allowed:
-                key = key_match.group(2)
-                if key in shapes:
-                    raise RuntimeError("Duplicate ROM input-shaper default")
-                shapes.add(key)
-                output.append("#" + line)
-            else:
-                output.append(line)
-        if shapes != allowed:
-            raise RuntimeError("ROM template input-shaper defaults are incomplete")
-        return output
-
-    def validate_sections(lines):
-        section = None
-        seen = set()
-        for line in lines:
-            section_line = line.strip()
-            if section_line.startswith("["):
-                match = re.fullmatch(r"\[([^\[\]]+)\]", section_line)
-                if not match:
-                    raise RuntimeError("Malformed main configuration section")
-                section = match.group(1)
-                folded = section.casefold()
-                if folded in seen:
-                    raise RuntimeError("Duplicate main configuration section")
-                seen.add(folded)
-
-    validate_sections(stock_lines)
-    validate_sections(active_lines)
-    expected = transform_stock(stock_lines)
-    # Accept either unchanged clean stock or the observed four comments and
-    # one trailing blank line immediately before SAVE_CONFIG.
-    if active_lines != stock_lines and active_lines != expected and active_lines != expected + [""]:
-        raise RuntimeError("Main printer.cfg differs from ROM template")
-    return found
-
+    return checker.validate_printer_config(active, stock)
 
 def candidate(system_root):
     firmware = firmware_snapshot(system_root)
@@ -500,6 +353,9 @@ def approval_metadata(baseline, inventory, system_root):
         raise RuntimeError("Candidate configuration inventory differs from live state")
     template = identity.get("rom_template")
     calibration_fields = validate_main_config(system_root, template, configs)
+    stock_printer = os.path.join(
+        mapped(system_root, "/rom/usr/share/klipper/config"),
+        template, "printer.cfg")
     backup_hashes = {}
     for path, entry in sorted(inventory.items()):
         if path == CONFIG_ROOT or path in PROTECTED_CONFIG_PATHS:
@@ -509,6 +365,7 @@ def approval_metadata(baseline, inventory, system_root):
         if (os.path.dirname(path) != CONFIG_ROOT or not match or
                 not secure_entry(entry, "file")):
             raise RuntimeError("Candidate has an unsupported configuration addition")
+        checker.validate_printer_config(mapped(system_root, path), stock_printer)
         backup_hashes[path] = entry["sha256"]
     configuration_hashes = {
         path: entry["sha256"] for path, entry in sorted(configs.items())

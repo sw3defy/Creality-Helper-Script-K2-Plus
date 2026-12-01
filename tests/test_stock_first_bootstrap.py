@@ -115,6 +115,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         original_os = checker.os
         original_metadata = checker.metadata
         original_digest = checker.digest
+        original_open = getattr(checker, "open", None)
 
         def mapped(path):
             if path == "/rom" or path.startswith("/rom/"):
@@ -142,7 +143,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 if name == "statvfs":
                     return lambda _path: test_stock_baseline.types.SimpleNamespace(
                         f_flag=os.ST_RDONLY)
-                if name in ("lstat", "listdir", "readlink"):
+                if name in ("lstat", "stat", "listdir", "readlink"):
                     return lambda path, *args, **kwargs: member(
                         mapped(path), *args, **kwargs)
                 return member
@@ -151,11 +152,17 @@ class StockFirstBootstrapTests(unittest.TestCase):
             checker.os = OSProxy()
             checker.metadata = lambda path: original_metadata(mapped(path))
             checker.digest = lambda path: original_digest(mapped(path))
+            checker.open = lambda path, *args, **kwargs: open(
+                mapped(path), *args, **kwargs)
             generator.validate_staged_bundle(stage)
         finally:
             checker.os = original_os
             checker.metadata = original_metadata
             checker.digest = original_digest
+            if original_open is None:
+                del checker.open
+            else:
+                checker.open = original_open
 
     def test_initial_install_is_private_registered_and_atomic(self):
         checked = []
@@ -1177,6 +1184,72 @@ class StockFirstBootstrapTests(unittest.TestCase):
                  for path in self.install.rglob("*") if path.is_file()}
         self.assertEqual(before, after)
 
+    def test_declined_update_with_native_bed_mesh_preserves_installed_files(self):
+        self.install_first()
+        baseline_paths = [os.path.join(bootstrap.APPROVED_DIR, name)
+                          for name in bootstrap.REFERENCE_FILES]
+        approved_before = {name: (self.install / name).read_bytes()
+                           for name in baseline_paths}
+        installed_before = {path.relative_to(self.install).as_posix(): path.read_bytes()
+                            for path in self.install.rglob("*") if path.is_file()}
+        profile = test_stock_baseline.Fixture.bed_mesh_profile()
+        (self.fx.config / "printer.cfg").write_text(self.fx.active_printer(profile))
+        generator = test_stock_baseline.sb
+
+        def stock_check(_path):
+            try:
+                generator.checker.validate_printer_config(
+                    str(self.fx.config / "printer.cfg"),
+                    str(self.fx.root / "rom/usr/share/klipper/config" /
+                        self.fx.template / "printer.cfg"))
+            except RuntimeError:
+                return 2
+            return 0
+
+        result = bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            startup_checker=stock_check, update=True,
+            update_confirmation=lambda: False, staged_checker=lambda _path: 0,
+            preflight=lambda *_args: None,
+        )
+        self.assertEqual(result, str(self.install))
+        self.assertEqual({name: (self.install / name).read_bytes()
+                          for name in baseline_paths}, approved_before)
+        self.assertEqual({path.relative_to(self.install).as_posix(): path.read_bytes()
+                          for path in self.install.rglob("*") if path.is_file()},
+                         installed_before)
+
+    def test_approved_update_with_native_bed_mesh_preserves_schema3_reference(self):
+        self.install_first()
+        baseline_paths = [os.path.join(bootstrap.APPROVED_DIR, name)
+                          for name in bootstrap.REFERENCE_FILES]
+        approved_before = {name: (self.install / name).read_bytes()
+                           for name in baseline_paths}
+        (self.fx.config / "printer.cfg").write_text(
+            self.fx.active_printer(test_stock_baseline.Fixture.bed_mesh_profile()))
+        generator = test_stock_baseline.sb
+
+        def stock_check(_path):
+            try:
+                generator.checker.validate_printer_config(
+                    str(self.fx.config / "printer.cfg"),
+                    str(self.fx.root / "rom/usr/share/klipper/config" /
+                        self.fx.template / "printer.cfg"))
+            except RuntimeError:
+                return 2
+            return 0
+
+        result = bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            startup_checker=stock_check, update=True,
+            update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+            post_install_checker=lambda _path: 0,
+            preflight=lambda *_args: None,
+        )
+        self.assertEqual(result, str(self.install))
+        self.assertEqual({name: (self.install / name).read_bytes()
+                          for name in baseline_paths}, approved_before)
+
     def test_update_publication_failure_preserves_old_install_and_stock_fixture(self):
         self.install_first()
         registry_before = (self.install / bootstrap.REGISTRY_NAME).read_bytes()
@@ -1286,7 +1359,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def test_private_review_names_backups_without_printing_contents(self):
         backup = self.fx.config / "printer-20261130_123456.cfg"
-        backup.write_text("PRIVATE-CALIBRATION-CONTENT")
+        backup.write_text(self.fx.active_printer())
         reviews = []
         with test_stock_baseline.contextlib.redirect_stdout(
                 test_stock_baseline.io.StringIO()):
@@ -1298,7 +1371,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     post_install_checker=lambda _path: 0,
                 )
         self.assertIsNone(result)
-        self.assertNotIn("PRIVATE-CALIBRATION-CONTENT", reviews[0])
+        self.assertNotIn("shaper_freq_x = 40", reviews[0])
 
     def test_staged_integrity_failure_blocks_first_install(self):
         with self.assertRaisesRegex(RuntimeError, "checker rejected"):

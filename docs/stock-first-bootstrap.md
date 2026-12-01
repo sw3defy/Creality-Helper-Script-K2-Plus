@@ -32,6 +32,17 @@ results and transaction metadata are stored under
 `/mnt/UDISK/stock-first-helper-diagnostics/diagnostics/operations.log`, with
 root-only permissions and bounded rotation.
 
+Native `SAVE_CONFIG` calibration changes do not require baseline regeneration.
+The V3.1 checker keeps the approved schema-3 reference unchanged, validates the
+`printer.cfg` main body against that printer's ROM template, and accepts only
+the documented input-shaper, Creality address/cutter, and bed-mesh profile
+serialization. A valid calibration byte delta is reported separately from
+unexplained stock/configuration changes. Timestamped native printer backups
+must also pass strict structure, content, timestamp, ownership, permissions,
+and link checks. Structural validity does not authenticate Creality provenance.
+See [baseline validation](stock-baseline-generator.md#runtime-calibration-aware-integrity)
+for the exact accepted schema and limitations.
+
 Python launchers use `-B`, set `PYTHONDONTWRITEBYTECODE=1`, and disable bytecode
 writing in Helper Script modules. Child integrity-check processes inherit the
 setting. This prevents new `.pyc` and `__pycache__` artifacts in the installation.

@@ -167,5 +167,15 @@ suspended and apply to all 29 menu options, dependencies, and future updates.
   Unknown or unavailable status is not evidence that hardware is absent. Require
   positively verified hardware and communication before any dependent feature.
 - Preserve documented native inventory and completed physical test results.
+- Native calibration must keep working. Normal native printing, SAVE_CONFIG,
+  and timestamped Klipper configuration backups must not require users to
+  regenerate an approved integrity baseline. Validate only documented native
+  serialization against the printer's own verified ROM template; preserve
+  byte-level protection for all other stock and configuration content. Report
+  validated calibration deltas separately from unauthorized differences, and
+  do not claim structural validation proves Creality provenance.
+- Native print quality and reliability are mandatory acceptance requirements.
+  If an add-on conflicts with native functionality or print quality, correct or
+  abandon the add-on; never modify stock functionality to accommodate it.
   Do not repeat completed physical diagnostics without a specific technical
   reason; use synthetic regression fixtures for routine changes.
