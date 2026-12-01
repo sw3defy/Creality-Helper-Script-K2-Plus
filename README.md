@@ -1,6 +1,6 @@
 # Creality K2 Plus - Helper Script
 
-## ACTIVE DEVELOPMENT — 30 November 2026
+## ACTIVE DEVELOPMENT — 1 December 2026
 
 **Public installation and updates remain suspended.** PR #7 is superseded by our new Stock First architecture and will not be merged as the active solution. Existing installations are not automatically modified.
 
@@ -20,9 +20,11 @@
 - 94 original macros, 73 potential macro dependency links, 206 literal native command names and 156 macro-to-native-command links catalogued. Static analysis does not prove runtime availability.
 - Earlier Moonraker, Fluidd, Mainsail and camera work will be reused where compatible; earlier hardware results are historical, not acceptance of the new architecture.
 
-### Next steps
+### 1 December 2026 — Native hardware detection milestone
 
-Complete generic baseline generation, controlled calibration approval, explicit add-on registration and mandatory bootstrap guards. Then validate Option 1 (Moonraker Extensions), followed by options 2–29. Separate post-reset CFS switching and completed print results are not yet recorded. Other firmware versions and printer variants remain unvalidated.
+Development commit [`ad6afd3`](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/ad6afd348cfde93d1d1443fbb68454e0d3fcdecd) reports 148/148 passing offline regression tests. The core uses per-printer stock references, supports compatibility assessment independently of firmware version display, and provides a technical menu with simple Yes/No confirmations. Native firmware detection uses `fw_printenv version` with validated `sys_version` JSON as a secondary source. Native read-only Moonraker `box` status detects CFS units and slot capacity without inferring loaded filament. One connected CFS was observed on the test printer; multiple-unit and no-CFS regression cases are synthetic. No new core deployment or Moonraker changes have been performed. Public installation remains suspended.
+
+Next: complete native single- and multicolor baseline prints, assess OrcaSlicer native connectivity and CFS synchronization, then validate the controlled core update before Option 1. No public release date is confirmed. STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.
 
 No replacement installer or release date is confirmed. Follow the [Web Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/) for current progress. [PR #7](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/7) is historical evidence only.
 
