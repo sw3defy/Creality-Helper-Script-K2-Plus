@@ -314,6 +314,9 @@ procd-journal delay and the Revert-to-Stock handler's exact procd cleanup path.
 
 ## TEST 01.10 — Physical Fluidd acceptance preflight
 
+Use the [historical reconciliation and minimum acceptance scope](../test-0110-historical-reconciliation.md)
+before running further physical checks.
+
 - **PASS (direct target, read-only):** the installed core and ownership registry
   report 0.3.3-dev with no optional features. The installed core selects
   recovery v4 and retains v1 through v4. Independent v4 verification passed the
@@ -325,6 +328,14 @@ procd-journal delay and the Revert-to-Stock handler's exact procd cleanup path.
 - **PASS (offline):** the two new activation and process-identity fixtures
   passed. The focused service suite passed 19/19 on Python 3.9.25, and the
   complete suite passed 253/253 on Python 3.9.25 and 3.15.2.
-- **NOT RUN:** core update, Fluidd installation, browser and service workflow
-  tests, reboot, removal, and reinstall. The core update requires approval for
-  the exact package before transfer or installation.
+- **PASS (direct target):** following owner approval and target SHA-256
+  verification, the production bootstrap installed core 0.3.4-dev from
+  `558f254`. All 15 installed components matched the staged package, the four
+  approved baseline files and library manifest were byte-identical, and the
+  private history validated at 52 entries. Independent recovery v5 verified
+  stock integrity and v1–v4 remained present.
+- **PASS (direct target, read-only):** the Fluidd ZIP remained pinned and
+  private, required native processes and the idle gate passed, and the three
+  startup paths and port 8088 were available. No lifecycle journal was present.
+- **NOT RUN:** Fluidd installation, browser and service workflow tests, reboot,
+  removal, and reinstall. Fluidd installation requires separate owner approval.

@@ -601,3 +601,10 @@ verification passed stock integrity. The reference manifest's canonical digest
 matched the previously accepted digest and the current validated history chain.
 Private byte digests for the approved baseline files and the reference manifest
 were captured separately for post-update comparison.
+
+The approved 0.3.4-dev update from `558f254` passed on the target. All 15
+source components matched the verified package. The approved baseline files
+and library manifest matched their pre-update byte digests. The 52-entry
+history chain validated, independent recovery v5 verified stock integrity,
+and recovery v1–v4 remained present. The optional feature registry was empty
+after the update.
