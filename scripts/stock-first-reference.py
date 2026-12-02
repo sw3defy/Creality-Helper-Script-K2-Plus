@@ -9,6 +9,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -81,11 +82,43 @@ def _is_excluded(logical, excluded_paths):
                for path in excluded_paths)
 
 
+def _mount_table():
+    entries = []
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as stream:
+            for line in stream:
+                fields = line.split()
+                if len(fields) < 6 or not fields[4].startswith("/"):
+                    raise ReferenceError("The filesystem mount table is malformed.")
+                mountpoint = re.sub(
+                    r"\\([0-7]{3})",
+                    lambda match: chr(int(match.group(1), 8)), fields[4])
+                entries.append((os.path.normpath(mountpoint), fields[0]))
+    except (OSError, UnicodeError) as error:
+        raise ReferenceError("The filesystem mount table is unavailable.") from error
+    if not entries:
+        raise ReferenceError("The filesystem mount table is empty.")
+    return tuple(entries)
+
+
+def _mount_id(path, entries=None):
+    absolute = os.path.abspath(path)
+    entries = entries if entries is not None else _mount_table()
+    matches = [(len(mountpoint), mount_id) for mountpoint, mount_id in entries
+               if (absolute == mountpoint or
+                   absolute.startswith(mountpoint.rstrip(os.sep) + os.sep) or
+                   mountpoint == os.sep)]
+    if not matches:
+        raise ReferenceError("A source path is not covered by the filesystem mount table.")
+    return max(matches)[1]
+
+
 def _walk(source_root, selected_paths, excluded_paths=()):
     root = os.path.abspath(source_root)
     if os.path.islink(root) or not os.path.isdir(root):
         raise ReferenceError("Source root must be a real directory.")
     excluded_paths = _validated_rom_exclusions(excluded_paths)
+    mount_entries = _mount_table()
     found = {}
     for selected in selected_paths:
         if isinstance(selected, str) and _is_excluded(
@@ -112,7 +145,7 @@ def _walk(source_root, selected_paths, excluded_paths=()):
             continue
         if not os.path.isdir(source):
             raise ReferenceError("Unsupported source object: " + rel)
-        selected_device = os.stat(source, follow_symlinks=False).st_dev
+        selected_mount = _mount_id(source, mount_entries)
         found[rel] = source
         for current, dirs, files in os.walk(source, topdown=True, followlinks=False):
             dirs.sort()
@@ -124,7 +157,7 @@ def _walk(source_root, selected_paths, excluded_paths=()):
                     dirs.remove(name)
                     continue
                 _safe_relative(logical)
-                if os.lstat(path).st_dev != selected_device:
+                if _mount_id(path, mount_entries) != selected_mount:
                     raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
                 if os.path.islink(path):
                     found[logical] = path
@@ -137,7 +170,7 @@ def _walk(source_root, selected_paths, excluded_paths=()):
                 if _is_excluded(logical, excluded_paths):
                     continue
                 _safe_relative(logical)
-                if os.lstat(path).st_dev != selected_device:
+                if _mount_id(path, mount_entries) != selected_mount:
                     raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
                 found[logical] = path
     return root, found

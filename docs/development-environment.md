@@ -109,8 +109,12 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
 - The first authorized capture stopped before copying when the ROM walker
   reached the empty `/rom/mnt/UDISK` placeholder. A narrowly allowlisted
   exclusion now omits and records only `mnt/UDISK` from the ROM tree while
-  preserving other `/rom/mnt` content. Target retry, LMDB snapshot, complete
-  manifest and reference-reuse checks remain pending at this checkpoint.
+  preserving other `/rom/mnt` content. The first corrected retry then showed
+  that overlay lower-layer files can have a different `st_dev` from their
+  merged directory without being a mountpoint. Mount-boundary checks now use
+  the target's `/proc/self/mountinfo`; targeted tests passed 25/25 and full
+  suites passed 202/202 on Linux Python 3.9.25 and 3.15.2. A new target retry,
+  LMDB snapshot, complete manifest and reference-reuse checks remain pending.
 - Capture consent and physical-idle confirmation were supplied for this
   assignment. A separate update consent is required only after capture and
   reference verification pass. No native file, database, service, configuration

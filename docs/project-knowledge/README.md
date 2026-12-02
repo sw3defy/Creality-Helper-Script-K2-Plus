@@ -61,5 +61,8 @@ service readiness, storage, and the accepted package. Its first authorized
 capture stopped before data copy because the ROM walker reached the empty
 `/rom/mnt/UDISK` mountpoint. The narrow, manifest-recorded exclusion is now
 implemented and the offline suite passes 201/201 on both Linux Python 3.9.25
-and 3.15.2. A corrected-package target retry and complete manifest/database
-verification are still required; no physical reference has yet been committed.
+and 3.15.2. The first corrected-package retry passed the ROM exclusion but
+stopped before copy because overlay lower-layer files have a different `st_dev`
+from merged directories. Mount-ID boundary checking is now implemented and
+passes its offline regressions. A new target package retry is pending; no
+physical reference has yet been committed.

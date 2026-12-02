@@ -284,6 +284,12 @@ remains limited to the project owner's current explicit assignment.
   records it in the manifest; synthetic regression coverage verifies adjacent
   `/rom/mnt` content remains included. This is offline code evidence until the
   corrected target package completes capture and manifest verification.
+- The first corrected target retry verified that merged `/bin` has overlay
+  directory metadata while its lower-layer ROM files report the squashfs
+  `st_dev`; `/bin/adb_shell` also exists under `/rom/bin` and is not a mountpoint.
+  The reference walker now compares mount IDs from `/proc/self/mountinfo` so
+  genuine nested mounts still fail closed. Offline tests cover both conditions;
+  target capture has not yet passed.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature

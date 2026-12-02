@@ -188,6 +188,15 @@ class ReferenceLibraryTests(unittest.TestCase):
 
     def test_unexpected_nested_mount_boundary_fails_closed(self):
         nested_file = str(self.rom / "usr/share/klipper/native.py")
+        def fake_mount_id(path, _entries=None):
+            return "nested-mount" if os.fspath(path) == nested_file else "source-mount"
+
+        with mock.patch.object(reference, "_mount_id", side_effect=fake_mount_id):
+            with self.assertRaisesRegex(reference.ReferenceError, "mount boundary"):
+                reference._walk(str(self.rom), ("usr/share/klipper",))
+
+    def test_overlay_lower_file_device_difference_is_not_a_mount_boundary(self):
+        nested_file = str(self.rom / "usr/share/klipper/native.py")
         original_lstat = os.lstat
 
         def fake_lstat(path, *args, **kwargs):
@@ -198,9 +207,11 @@ class ReferenceLibraryTests(unittest.TestCase):
                 return os.stat_result(values)
             return info
 
-        with mock.patch.object(reference.os, "lstat", side_effect=fake_lstat):
-            with self.assertRaisesRegex(reference.ReferenceError, "mount boundary"):
-                reference._walk(str(self.rom), ("usr/share/klipper",))
+        with mock.patch.object(reference, "_mount_id", return_value="source-mount"):
+            with mock.patch.object(reference.os, "lstat", side_effect=fake_lstat):
+                _root, entries = reference._walk(
+                    str(self.rom), ("usr/share/klipper",))
+        self.assertIn("usr/share/klipper/native.py", entries)
 
     def test_unverified_database_copy_method_blocks_capture(self):
         (self.active / "etc/native.sqlite3").write_bytes(b"database")

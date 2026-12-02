@@ -45,6 +45,14 @@ The attempt stopped before staging any reference data and left only the library
 serialization lock. The corrected walker prunes only `mnt/UDISK`, preserves
 other `/rom/mnt` entries, and records the exclusion in the manifest.
 
+A second target retry showed that the active root uses an overlay filesystem:
+lower-layer regular files can report the squashfs `st_dev` while their merged
+parent directory reports the overlay device. This is not sufficient evidence
+of a nested mount. The walker now compares the nearest mount ID in
+`/proc/self/mountinfo` and still rejects a true nested mount. The target retry
+stopped before staging; this correction is offline-tested but not yet verified
+by a complete target capture.
+
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
 delay-image/video media, local G-code, generated thumbnail media, OTA archives,
