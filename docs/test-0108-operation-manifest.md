@@ -66,3 +66,14 @@ source path must be added here before it is modified.
 Any failed precondition stops the dependent sequence before mutation. The exact
 confirmation wording and reviewable package details are presented only after
 the corresponding offline preparation is complete.
+
+## Physical core update result
+
+The owner approved package commit `f1fb7d8b58229c6da75542488de03c1c8f7ed14b`.
+It updated the actual 0.3.1-dev installation to 0.3.2-dev and published
+recovery v2 while retaining v1. Post-checks validated 20 owned paths, the
+approved reference manifest and permanent history, byte-identical approved
+reference files in both bundles, independent recovery verification, stock
+integrity, Moonraker API 1.0.5, and Klippy readiness. No native service or
+optional feature was changed. Fluidd/Mainsail/camera still require separate
+implementation, validation and activation approval.

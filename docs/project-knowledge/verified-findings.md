@@ -427,13 +427,32 @@ reference. This does not qualify active feature lifecycle or target migration.
   feature-aware support under `approved-recovery-v2/<identity>/` while keeping
   every v1 file unchanged. Fixtures injected interruption before and after the
   v2 atomic publication and verified original schema-3 files and the committed
-  stock-reference manifest remained byte-identical. No printer bundle was
-  changed; target migration remains pending the separately approved core update.
+  stock-reference manifest remained byte-identical. The physical update and
+  post-update recovery verification are recorded below.
 - **Complete regression (offline):** 226/226 tests passed on Linux Python
   3.9.25 and 226/226 on Linux Python 3.15.2. Python source compilation and
   BusyBox shell parsing passed. The first run from the Windows-mounted checkout
   was invalid for tests that require root-owned package sources; final results
   come from the disposable root-owned ext4 copy.
+
+- **Physical core update (direct target):** after separate owner approval,
+  package commit `f1fb7d8b58229c6da75542488de03c1c8f7ed14b` installed core
+  `0.3.2-dev` over actual installed version `0.3.1-dev`. The update completed
+  transactionally and reported success. The registry verifies 20 owned paths;
+  permanent history validates at 25 chained records, ending in `core_update`.
+- The approved reference manifest validates at SHA-256
+  `5beae24bdb0352fb4a809ef76d30c4bed1c3aa1e4213ed8034f39b72f07e8e73`. The
+  retained v1 and v2 bundles each validate 12 files; every approved reference
+  file is byte-identical between versions. The independent v2 recovery
+  `--verify` completed successfully and reported approved stock integrity
+  verified. Moonraker API 1.0.5 and Klippy `ready` remained available with no
+  failed components. No native service restart or optional feature activation
+  occurred.
+- After publication, the installed read-only classifier was directly invoked
+  against the target. It returned `ORIGINAL STOCK AND VERIFIED`, software
+  version `UNKNOWN`, API 1.0.5, and one extra Moonraker backup path. That
+  additional path remained untouched. The interactive menu was not separately
+  exercised.
 
 ## Evidence references
 

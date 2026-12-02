@@ -21,33 +21,44 @@ running service.
 ## Versioned independent recovery support
 
 Before a feature can be activated, the device must have independently verified
-recovery support for the exact core and feature transaction behavior. TEST
-01.08 changes the next development package to publish feature-aware support at
-`stock-reference/approved-recovery-v2/<identity>/`. The current installed
-bundle remains at v1 until an approved core update. The update writes v2 as a
+recovery support for the exact core and feature transaction behavior. The
+0.3.2-dev package publishes feature-aware support at
+`stock-reference/approved-recovery-v2/<identity>/`. Its update writes v2 as a
 new atomic directory and preserves every v1 file, approved schema-3 baseline
-file, reference manifest, and history record. The previous core still refers to
-v1; the updated core refers to v2.
+file, reference manifest, and history record. The previous core referred to
+v1; the installed core uses v2 while v1 remains available.
 
 Offline fixtures cover interruption immediately before and immediately after
 the v2 rename, retry after publication, exact v1 retention, and unchanged
-approved bytes. The target still has v1. The target-side v2 publication and
-independent verification have not been performed.
+approved bytes. The target now has both v1 and v2. Direct post-update checks
+validated both bundles, confirmed identical approved reference bytes, and ran
+the v2 independent recovery `--verify` successfully. No optional feature was
+activated.
 
-## Active lifecycle not yet implemented
+## Active lifecycle blocker
 
-There is no production handler for `activate`, `disable`, or quiesce-and-update
-of active services. The registry does not currently bind an active process to
-an independently verified executable identity and stop proof. The independent
-recovery entry point therefore cannot safely stop a newly running frontend or
-camera process. No production menu option calls the dormant file transaction.
+The accepted transaction remains limited to **disabled static files**. There
+is no production handler for `activate`, stopping an active service, or
+quiesce-and-update. The ownership registry does not bind a running process to
+an independently verified executable identity or stop proof, and the recovery
+handler table is empty. The independent recovery entry point therefore refuses
+unknown active features rather than signalling an unverified process. No
+production menu option calls the dormant file transaction.
 
-The frontend and camera packages also need a persistent independently owned
-startup service, without changing native Creality service or startup files.
-The current external-path ownership and integrity registry does not yet verify
-such a service definition and its enablement link as one exact reversible
-feature transaction. A manually started process is not sufficient production
-startup or recovery behavior.
+Persistent frontend/camera startup needs a Helper Script-owned service and boot
+link. The current registry confines feature files to
+`/mnt/UDISK/stock-first-helper/features/<id>/`; it cannot register or recover
+the exact external service file and enablement link. The stock integrity checker
+also treats `/etc/init.d` and `/etc/rc.d` as protected native paths. Adding a
+boot service without an exact ownership/recovery and stock-accounting design
+would either leave an unowned startup artifact or weaken the stock check. No
+such path was written. Do not modify `rc.local`, existing Creality services,
+their startup scripts, or the native nginx configuration to work around this.
+
+Recovery v2 on the target preserves approved references and supports dormant
+file transactions, but it does not add active-process recovery handlers. Thus
+the 0.3.2-dev update did not make active features recoverable and did not
+authorize them.
 
 Consequently:
 
@@ -74,7 +85,9 @@ Consequently:
    preserve unknown files.
 4. Test interrupted activation, shutdown, update, and removal with synthetic
    process fixtures before proposing target deployment.
-5. Add feature-specific health probes and exact history events. Only then
+5. Establish a separately owned boot/service path and exact integrity
+   accounting that does not alter or broadly exempt Creality-owned paths.
+6. Add feature-specific health probes and exact history events. Only then
    prepare individual physical confirmations for Fluidd, Mainsail, and camera.
 
 No active feature was installed or activated during TEST 01.08.

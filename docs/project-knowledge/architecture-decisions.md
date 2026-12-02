@@ -95,17 +95,21 @@ official source; it may not source files from the active snapshot. A detected
 version never substitutes for source identity, and `server.info` API version
 does not stand in for the Moonraker software version.
 
-The next core update publishes its recovery support as versioned v2 beside the
-retained v1 bundle. It preserves v1 and every approved baseline byte so the old
-core remains recoverable before atomic core publication; the updated core then
-uses v2. Target v2 migration still requires separate confirmation and live
-verification.
+The 0.3.2-dev core update published recovery support as versioned v2 beside
+retained v1. Direct target verification confirmed both bundles, identical
+approved reference bytes, a valid ownership registry and history chain, and a
+passing independent v2 recovery check. This did not qualify feature startup or
+activate any optional component.
 
 Options 03–05 remain locked until their exact official packages, runtime
 ownership, persistent startup, authentication, active lifecycle, and independent
 recovery are verified. No native nginx, service, startup, Moonraker, macro,
 configuration, camera, or CFS modification is allowed. The unresolved CFS
 mechanical-idle interlock blocks restoration and service-affecting actions.
+TEST 01.08 confirmed that the current registry and recovery v2 support dormant
+static files only. Adding persistent startup requires an exact external-path
+ownership and stock-integrity design plus process-safe independent recovery;
+do not bypass this gate with an unregistered init script or startup edit.
 The upstream candidate and its v0.11.0 source identity manifest are retained as
 diagnostic fallback evidence only; no result currently proves replacement is
 required.

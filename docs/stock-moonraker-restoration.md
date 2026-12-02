@@ -45,8 +45,12 @@ The healthy/no-operation path is therefore **PASS (read-only target
 observation)**: original native Moonraker is already operating and no reinstall
 or restart is needed. The API reports software version `?`, so its exact
 Moonraker software version remains `UNKNOWN`; API 1.0.5 is verified separately.
-This current check did not run the newly added option-02 menu on the printer,
-because the accepted core update has not yet been deployed.
+The 0.3.2-dev core update subsequently installed the read-only option-02
+classifier. Its read-only `inspect_installed` function then returned
+`ORIGINAL STOCK AND VERIFIED`, software version `UNKNOWN`, API 1.0.5, and one
+additional Moonraker backup path, which remained untouched. The interactive
+menu itself was not separately observed. Native Moonraker was not restored or
+restarted.
 
 ## Restoration boundary
 
@@ -100,11 +104,9 @@ prove that a restoration is safe or that every third-party Moonraker release
 can be identified.
 
 Frontend and camera installation remain locked. The retained recovery bundle
-now migrates by publishing feature-aware v2 support beside immutable v1
-support; offline interruption fixtures pass. The physical target still needs
-the separately approved core update before that migration can be verified on
-its filesystem. The official browser UI
-coverage gaps, active feature lifecycle, target recovery-bundle migration, and
+now has feature-aware v2 support beside immutable v1 support; offline
+interruption fixtures and direct target verification pass. The official browser UI
+coverage gaps, active feature lifecycle, and
 independent service startup design remain separate release blockers. See the
 [TEST 01.08 operation manifest](test-0108-operation-manifest.md) and
 [development menu specification](menu-specification.md).

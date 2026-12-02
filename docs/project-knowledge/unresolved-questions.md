@@ -136,8 +136,8 @@ See the [compatibility matrix](../native-moonraker-frontend-compatibility.md).
 
 - Current target Moonraker is healthy and its original code/service/config
   matched read-only ROM; its API-reported software version remains `?`.
-  Option 02's current-target no-operation result is verified, but the new menu
-  implementation has not been installed on the printer.
+  The read-only option-02 handler is installed with core 0.3.2-dev; invoking it
+  through the physical menu UI was not separately observed.
 - The exact v0.11.0 upstream release can be identified by source hashes. Other
   third-party versions and vendor-modified upstream trees need their own
   independently verified fingerprints; unknown differences must not be
@@ -147,16 +147,17 @@ See the [compatibility matrix](../native-moonraker-frontend-compatibility.md).
   downgrade/migration compatibility, user configuration preservation, and
   complete runtime dependency restoration remain unqualified. Keep mutation
   locked.
-- Offline code now publishes feature-aware recovery support as versioned v2
-  while retaining v1. Synthetic migration tests cover interruption before and
-  after atomic publication and approved-byte preservation. The physical target
-  still retains v1: v2 creation and use have not been deployed or verified
-  against its filesystem. Target migration remains gated on separate core-update
-  consent and post-update independent recovery verification.
-- Active feature lifecycle and persistent independently owned service startup
-  are not implemented. See the [feature lifecycle report](../feature-installation-and-recovery.md)
-  for the exact ownership, process identity, startup and recovery work that
-  remains before Fluidd, Mainsail, or camera can be unlocked.
+- Feature-aware recovery v2 is installed on the physical target beside retained
+  v1. Direct checks verified both manifests and approved bytes and executed the
+  independent v2 recovery integrity check. This does not resolve the unknown
+  CFS mechanical-idle interlock or permit Revert to Stock.
+- Active feature lifecycle remains blocked: the registry has no external-path
+  service/link ownership, no verified process identity/stop handler exists, and
+  the target's independent recovery handler table remains empty. A new boot
+  service under `/etc/init.d` or `/etc/rc.d` is not currently accounted for by
+  stock integrity and recovery. No native startup file was changed. See the
+  [feature lifecycle report](../feature-installation-and-recovery.md) for the
+  implementation required before Fluidd, Mainsail, or camera can be unlocked.
 - Thumbnail rendering, native auth/reconnect, settings persistence, complete
   macro grouping/visibility/parameters, and native upload/file-change behavior
   remain open. No lack of static endpoint support alone establishes the need
