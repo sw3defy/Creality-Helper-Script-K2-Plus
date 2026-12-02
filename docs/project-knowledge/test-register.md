@@ -445,6 +445,14 @@ before running further physical checks.
   parameters, controlled reboot, production removal and reinstall are pending
   separate confirmation and live acceptance. Fluidd remains installed,
   enabled, and healthy at the previously verified checkpoint.
+- **PASS (direct target, read-only preflight):** installed core 0.3.6-dev and
+  recovery v7 verified; the active Fluidd registry owns 257 paths. The
+  installed stock checker exited 0, the retained recovery bundle passed its
+  independent stock check, the 77-event history validated, and native
+  services and original Moonraker classification passed. Fluidd's registered
+  process is healthy and the static mutation predicate passed. The native CFS
+  activity signal remains **UNKNOWN**; no physical-idle inference was made.
+  No printer file, native service, or hardware state was changed.
 
 ## Historical Findings Review cadence
 
