@@ -53,17 +53,133 @@ class StockFirstBootstrapTests(unittest.TestCase):
             raise AssertionError("Expected a concise private candidate summary")
         return True
 
-    def install_first(self, staged_checker=None):
+    def install_first(self, staged_checker=None, facts=None):
         with test_stock_baseline.contextlib.redirect_stdout(
                 test_stock_baseline.io.StringIO()):
             return bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), consent_provider=self.approve,
                 system_root=str(self.fx.root),
                 reference_confirmation=lambda _message: True,
-                preflight=lambda *_args: {"fixture": True},
+                preflight=lambda *_args: facts or {"fixture": True},
                 staged_checker=staged_checker or (lambda _stage: 0),
                 post_install_checker=lambda _path: 0,
             )
+
+    def retained_bundle(self):
+        library = self.udisk / "stock-reference"
+        return next((library / bootstrap.RECOVERY_STORE).glob("[0-9a-f]*"))
+
+    def test_retained_bundle_missing_corrupt_or_wrong_identity_blocks_reinstall(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        moved = retained.with_name("displaced")
+        shutil.rmtree(self.install)
+        retained.rename(moved)
+        with self.assertRaisesRegex(RuntimeError, "original approved integrity bundle is missing"):
+            self.install_first()
+        moved.rename(retained)
+        manifest_path = retained / "manifest.json"
+        original = manifest_path.read_bytes()
+        manifest = json.loads(original)
+        manifest["identity"] = "0" * 64
+        manifest_path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(RuntimeError, "differs from the verified firmware identity"):
+            self.install_first()
+        manifest_path.write_bytes(original)
+        with (retained / bootstrap.APPROVED_DIR / bootstrap.REFERENCE_FILES[0]).open("ab") as stream:
+            stream.write(b"changed")
+        with self.assertRaisesRegex(RuntimeError, "failed digest verification"):
+            self.install_first()
+        self.assertFalse(self.install.exists())
+
+    def test_interrupted_retained_publication_retries_with_original_bytes(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        key = retained.name
+        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
+        original = {name: (retained / name).read_bytes() for name in bootstrap._retained_paths()}
+        shutil.rmtree(retained)
+        def interrupt(_stage, _dest):
+            raise KeyboardInterrupt
+        args = (str(self.install), str(retained.parent.parent), key, build)
+        with self.assertRaises(KeyboardInterrupt):
+            bootstrap._publish_retained_recovery(*args, interrupt)
+        self.assertFalse(retained.exists())
+        self.assertFalse(list(retained.parent.glob(".unpublished-*")))
+        rename = bootstrap._import_baseline(str(self.install))._rename_noreplace
+        def interrupt_after_copy(stage, dest):
+            rename(stage, dest)
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            bootstrap._publish_retained_recovery(*args, interrupt_after_copy)
+        bootstrap._publish_retained_recovery(*args, rename)
+        self.assertEqual(original, {name: (retained / name).read_bytes() for name in original})
+
+    def test_independent_entry_resumes_uninstall_and_reinstall_reuses_approved_bundle(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        app = str(self.install)
+        library = retained.parent.parent
+        capture_manifest = library / retained.name / "manifest.json"
+        snapshot_before = capture_manifest.read_bytes()
+        before = {name: (retained / name).read_bytes() for name in bootstrap._retained_paths()}
+        engine = bootstrap._import_module(
+            str(retained / "scripts/stock-first-recovery.py"), "independent_fixture")
+        manager_type = engine.RecoveryManager
+        status = {"klipper_state": "ready", "print_state": "standby",
+                  "idle_timeout_state": "ready", "is_paused": False,
+                  "manual_probe_active": False, "cfs_activity": "unknown"}
+        interrupted = {"path": "bin/stock-first-recovery.sh"}
+        def unlink(path):
+            os.unlink(path)
+            if os.path.relpath(path, app) == interrupted["path"]:
+                raise InterruptedError("fixture interrupted after unlink")
+        def checker(root):
+            return self.run_real_integrity_checker(
+                os.path.join(root, "scripts/integrity/stock-integrity-check.py"),
+                os.path.join(root, bootstrap.APPROVED_DIR))
+        def manager(app_root, _ui, bootstrap_module=None):
+            ui = bootstrap._load_ui(str(retained)).TerminalUI(
+                output=io.StringIO(), input_fn=lambda: "y")
+            return manager_type(app_root, ui, bootstrap_module=bootstrap_module,
+                                state_probe=lambda: status,
+                                native_check=lambda: (True, "fixture ready"),
+                                stock_check=checker, unlink=unlink)
+        first = manager(app, None, bootstrap)
+        with mock.patch.object(manager_type, "_run_checker_bundle", side_effect=checker), self.assertRaises(InterruptedError):
+            first.complete_uninstall(confirm=lambda _message: True)
+        self.assertFalse((self.install / interrupted["path"]).exists())
+        unknown = self.install / "unknown-file"
+        unknown.write_text("owner data")
+        with mock.patch.object(engine, "RecoveryManager", side_effect=manager), mock.patch.object(
+                manager_type, "_run_checker_bundle", side_effect=checker):
+            self.assertEqual(2, engine.main(["--app-root", app, "--resume"]))
+            self.assertEqual("owner data", unknown.read_text())
+            unknown.unlink()
+            interrupted["path"] = "scripts/stock-first-recovery.py"
+            self.assertEqual(2, engine.main(["--app-root", app, "--resume"]))
+            self.assertFalse((self.install / "bin/stock-first-bootstrap.py").exists())
+            # Interrupt final verification after all owned files and directories are removed.
+            def stop_after_tree_removal(root):
+                if not self.install.exists():
+                    raise InterruptedError("fixture interrupted at finalization")
+                return checker(root)
+            with mock.patch.object(manager_type, "_run_checker_bundle",
+                                   side_effect=stop_after_tree_removal):
+                self.assertEqual(2, engine.main(["--app-root", app, "--resume"]))
+            self.assertFalse(self.install.exists())
+            self.assertEqual(0, engine.main(["--app-root", app, "--resume"]))
+            self.assertEqual(0, engine.main(["--app-root", app, "--verify"]))
+        self.assertFalse((self.udisk / engine.JOURNAL_NAME).exists())
+        self.assertEqual(snapshot_before, capture_manifest.read_bytes())
+        self.install_first()
+        self.assertEqual(before, {name: (self.install / name).read_bytes() for name in before})
+        ref = bootstrap._import_module(str(retained / "scripts/stock-first-reference.py"),
+                                       "fixture_reference_history")
+        events = [entry["event"] for entry in ref.validate_history(str(library))]
+        self.assertEqual(1, events.count("stock_capture"))
+        self.assertIn("complete_uninstall", events)
+        self.assertIn("reference_reuse", events)
 
     def add_legacy_bytecode(self):
         caches = []
@@ -789,7 +905,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_recorded_identity_yes_update_migrates_bytecode_and_preserves_approval(self):
         self.prepare_recorded_physical_environment()
         with mock.patch.object(bootstrap.os, "uname", self.recorded_uname):
-            self.install_first()
+            self.install_first(facts={key: RECORDED_PHYSICAL_K2_PLUS[key]
+                                      for key in ("model", "firmware", "platform")})
             baseline = json.loads((self.install / bootstrap.APPROVED_DIR /
                                    bootstrap.REFERENCE_FILES[0]).read_text())
             verified = {"identity": baseline["identity"],
@@ -1407,7 +1524,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_tampered_registry_core_version_blocks_migration(self):
         self.install_first()
         registry = self.install / bootstrap.REGISTRY_NAME
-        data = registry.read_text().replace('"version": "0.3.0-dev"',
+        data = registry.read_text().replace('"version": "' + bootstrap.APP_VERSION + '"',
                                              '"version": "tampered"', 1)
         registry.write_text(data)
         called = []

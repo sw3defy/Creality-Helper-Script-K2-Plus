@@ -227,6 +227,21 @@ native database copying when applicable, and verification phases in the terminal
 Existing reference reuse skips capture. SR.04 verified the progress change with
 synthetic fixtures while retaining the accepted physical snapshot.
 
+## Permanent approved integrity bundle
+
+The root-only `approved-recovery-v1/<identity>/` sibling of the captured
+identity directory contains the four original approved schema-3 files, their
+review candidate files, and independently executable recovery support. Its
+manifest binds those files to the firmware identity and build. Migration
+stages byte-identical copies, verifies ownership, permissions and digests,
+then publishes by atomic rename without overwriting an approved entry.
+
+After Complete Uninstall, bootstrap verifies the existing capture and copies
+the retained approved files into installation staging. It blocks reinstall
+for an identity with prior core history when the original bundle is missing
+or fails validation. Use of an approved bundle keeps the original schema-3
+creation metadata and hashes intact. See the [recovery design](stock-first-recovery.md).
+
 ## Remaining acceptance
 
 - Create the reference on the target only under a separately authorized

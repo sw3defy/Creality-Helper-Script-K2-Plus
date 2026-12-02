@@ -22,6 +22,29 @@ all optional features are disabled. The current registry supports only the core;
 there are no production feature handlers. An active unrecognized feature fails
 closed.
 
+## Independent Complete Uninstall recovery
+
+The root-only library path `stock-reference/approved-recovery-v1/<identity>/`
+contains the original approved schema-3 bundle, the retained review files,
+and a manifest of their hashes and firmware identity. The same directory holds
+the independent recovery engine, bootstrap support, terminal UI, V3.1 checker,
+and reference/history code. These resources survive Complete Uninstall with
+the immutable ROM and working snapshots and the private history.
+
+Run the retained `scripts/stock-first-recovery.py` with the native Python
+interpreter and `-B --verify` (put `-B` before the script path and `--verify`
+after it) to verify the retained environment and live stock. To continue an
+interrupted Complete Uninstall, use `--resume` in place of `--verify`, from the
+identity directory bound to the pending journal. Resume requires the existing
+static safety checks and separate confirmation. The journal records unlink
+intent before each removal and validates the expected remaining owned paths.
+It is removed after final checks and the history event.
+
+If publication is interrupted before the atomic rename, the installed bundle
+remains the source of truth. A retry stages another verified copy. Unpublished
+private directories left by a process or power interruption are excluded from
+selection and retained for review. A published entry is verified on retry.
+
 ## Code and file-operation manifest
 
 Development source components copied to the exact owned core paths:
@@ -80,16 +103,16 @@ official v1.30.0 release; that comparison was not repeated here. Preserve native
 descriptions, groups, and parameters; add no generic macro conflicts. Mainsail
 macro organization still needs its own pinned-build source verification.
 
-The Complete Uninstall transaction stages a private copy of the stock checker
-and approved reference files, writes a root-owned journal with the registry
+The Complete Uninstall transaction verifies the retained recovery bundle,
+writes a root-owned journal with the registry
 snapshot and exact file manifest, and removes registered files in a recorded
 order. It retains the registry and recovery module until other registered files
 are removed. It verifies stock integrity, native service presence, and idle
 state before reporting success. On a journaled interruption it validates the
-manifest and resumes from the committed cursor; missing future files or
-reappeared earlier files fail closed. No recursive deletion is used for the
-Helper Script tree; only known empty install directories and the exact
-transaction-owned verifier bundle are removed.
+manifest and resumes from the committed cursor and recorded unlink intent.
+Missing future files or reappeared earlier files fail closed. Cleanup removes
+only the registered paths and known empty install directories. The independent
+verifier bundle remains available.
 
 ## Independent idle and native checks
 

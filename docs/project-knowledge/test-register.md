@@ -148,3 +148,12 @@ Physical checks remain out of scope.
 | Approved baseline preservation and recovery route | **FAIL (source review):** the accepted uninstaller deletes the original approved schema-3 bundle and removes its temporary verification copy. Bootstrap generates a new bundle when reinstalling. The recovery launcher and bootstrap dependency are removed before final verification, with no independent resume launcher in the checker bundle. | Both are preconditions for physical removal. See [known failures](known-failures.md#test-sr04-preflight-blockers). |
 | Physical uninstall and reinstall | **BLOCKED before mutation.** Option 32 was not executed. The existing installation and approved references remained in place. | No reinstall duration or SR.04 reuse result was measured. |
 | First-capture progress | **PASS (offline):** 28 reference tests and 205 full regression tests passed on each of Linux Python 3.9.25 and 3.15.2. The reference regression checks ordered capture messages and their absence on reuse. Archived shell syntax and source line endings passed. | This progress change was not installed on the printer. |
+
+## TEST SR.04A — Recovery independence
+
+| Check | Result and provenance |
+|---|---|
+| Approved bundle retention and reinstall | **PASS (offline):** the retained approved bundle was byte-identical after uninstall and reinstall. The same captured identity was reused and the committed manifest remained unchanged. Missing bundle, wrong identity and corrupt contents each blocked reinstall. |
+| Interrupted retained recovery publication | **PASS (offline):** injected interruptions on both sides of the atomic rename. Retry retained the original approval bytes and verified the complete environment. |
+| Independent journal resume | **PASS (offline):** interrupted after unlinking the launcher, after bootstrap removal, and after complete tree removal. The retained entry point resumed the actual journal. An unknown file blocked further removal and its contents remained unchanged. The retained checker, reference and history survived. |
+| Runtime regression and archive checks | **PASS (offline):** 208 tests on each of Linux Python 3.9.25 and 3.15.2. Archived Python and shell files use LF and all archived shell files passed syntax checks. |

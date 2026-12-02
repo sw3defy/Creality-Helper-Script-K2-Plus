@@ -26,6 +26,10 @@ Updated 2026-12-02. These decisions implement the permanent Stock First policy.
 The first device reference completed physical acceptance in SR.03, including
 LMDB capture, manifest validation and reuse. SR.04 requires the separate approved
 schema-3 bundle and its recovery entry point to survive Complete Uninstall
-before physical removal can proceed.
+before physical removal can proceed. SR.04A places them together in the
+root-only versioned recovery store, outside the capture manifest and uninstall
+ownership scope. The uninstall journal binds the independent manifest digest.
+Changing recovery support requires a reviewed version migration before option 32
+can accept an installation using different recovery support.
 
 These decisions do not constitute printer acceptance or authorize deployment.

@@ -60,6 +60,7 @@ class MenuUI(FakeUI):
 class FakeBootstrap:
     REGISTRY_NAME = "ownership-registry.json"
     LEGACY_BYTECODE_PATHS = ("scripts/integrity/example.pyc",)
+    _sync_directory = staticmethod(lambda _path: None)
 
     @contextlib.contextmanager
     def operation_lock(self, _root):
@@ -335,11 +336,12 @@ class StockFirstRecoveryTests(unittest.TestCase):
                     "sha256": hashlib.sha256(content).hexdigest(),
                     "mode": 0o600, "uid": info.st_uid, "gid": info.st_gid,
                 })
-            bundle = pathlib.Path(tempfile.mkdtemp(
-                prefix=recovery.VERIFY_PREFIX, dir=udisk))
+            bundle = pathlib.Path(tempfile.mkdtemp(prefix="retained-", dir=udisk))
+            for root, dirs, _files in os.walk(app_root):
+                os.chmod(root, 0o700)
             journal_path = udisk / recovery.JOURNAL_NAME
             journal_path.write_text("transaction journal")
-            journal = {"entries": entries, "cursor": 0,
+            journal = {"entries": entries, "cursor": 0, "transaction": "fixture",
                        "checker_bundle": bundle.name, "phase": "removing"}
             manager = object.__new__(recovery.RecoveryManager)
             manager.app_root = str(app_root)
@@ -377,7 +379,7 @@ class StockFirstRecoveryTests(unittest.TestCase):
             self.assertEqual("immutable device reference",
                              (reference / "manifest.json").read_text())
             self.assertFalse(journal_path.exists())
-            self.assertFalse(bundle.exists())
+            self.assertTrue(bundle.exists())
             self.assertTrue(manager.ui.results[-1][1]["success"])
 
 

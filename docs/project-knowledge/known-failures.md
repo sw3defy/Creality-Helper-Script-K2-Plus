@@ -45,3 +45,9 @@ No failure in this table is being re-run as part of knowledge consolidation.
   dependencies before finalization, and the temporary checker bundle omits
   the launcher, bootstrap and UI. Acceptance requires a verified journal
   resume entry point and its dependencies outside the removal list.
+
+SR.04A corrected both designs and exercised the fixes in Linux fixtures.
+The installed registry file is now recorded explicitly for removal. Resume
+validates journal metadata separately from still-present files and uses the
+durable unlink intent to handle interruption after removal but before cursor
+publication. The physical result is recorded separately in the test register.

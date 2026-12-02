@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.0-dev"
+APP_VERSION = "0.3.1-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -183,7 +183,7 @@ def registry_digest(registry):
     return hashlib.sha256(canonical(registry)).hexdigest()
 
 
-def validate_registry_data(registry, app_root):
+def validate_registry_data(registry, app_root, verify_files=True):
     if (not isinstance(registry, dict) or set(registry) != {
             "schema", "transaction_state", "features"} or
             type(registry["schema"]) is not int or registry["schema"] != 1 or
@@ -221,7 +221,8 @@ def validate_registry_data(registry, app_root):
             absolute = os.path.abspath(os.path.join(app_root, relative))
             if os.path.commonpath((app_root, absolute)) != app_root:
                 raise RuntimeError("Ownership registry path is outside the dedicated install")
-            reject_symlink_components(absolute)
+            if verify_files:
+                reject_symlink_components(absolute)
             if relative in all_paths:
                 raise RuntimeError("An owned path is assigned more than once")
             all_paths.add(relative)
@@ -231,9 +232,10 @@ def validate_registry_data(registry, app_root):
                     type(item["uid"]) is not int or item["uid"] != 0 or
                     type(item["gid"]) is not int or item["gid"] != 0):
                 raise RuntimeError("Ownership registry path metadata is invalid")
-            secure_file(absolute, item["mode"])
-            if sha256_file(absolute) != item["sha256"]:
-                raise RuntimeError("Owned file hash differs from registry")
+            if verify_files:
+                secure_file(absolute, item["mode"])
+                if sha256_file(absolute) != item["sha256"]:
+                    raise RuntimeError("Owned file hash differs from registry")
     return True
 
 
@@ -677,9 +679,7 @@ def _record_firmware_identity_change(source_root, udisk_root, system_root,
     return False
 
 
-def _ensure_device_reference(source_root, udisk_root, system_root, preflight_result,
-                             reference_confirmation, ui):
-    """Require a verified ROM/work snapshot before first Helper Script install."""
+def _reference_context(source_root, udisk_root, system_root, preflight_result):
     module = _import_module(os.path.join(source_root, "scripts",
                                          "stock-first-reference.py"),
                             "stock_first_reference")
@@ -694,6 +694,14 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
     }
     key = module.identity_key(identity)
     library = os.path.join(udisk_root, module.LIBRARY_NAME)
+    return module, library, key, identity
+
+
+def _ensure_device_reference(source_root, udisk_root, system_root, preflight_result,
+                             reference_confirmation, ui):
+    """Require a verified ROM/work snapshot before first Helper Script install."""
+    module, library, key, identity = _reference_context(
+        source_root, udisk_root, system_root, preflight_result)
     history_before = module.validate_history(library)
     previous_identity = (history_before[-1]["firmware_identity_sha256"]
                          if history_before else None)
@@ -756,6 +764,124 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
                               {"previous_firmware_identity_sha256": previous_identity})
     return {"created": result["created"], "firmware_identity_sha256": key,
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
+
+
+RECOVERY_STORE = "approved-recovery-v1"
+RECOVERY_SUPPORT = (
+    "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
+    "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
+    "scripts/integrity/stock-integrity-check.py",
+)
+
+
+def _retained_paths():
+    return tuple(os.path.join(directory, name) for directory, names in (
+        (APPROVED_DIR, REFERENCE_FILES), (CANDIDATE_DIR, CANDIDATE_FILES))
+        for name in names)
+
+
+def retained_recovery_path(library, key):
+    if not SHA_RE.fullmatch(key):
+        raise RuntimeError("Invalid retained recovery firmware identity.")
+    return os.path.join(library, RECOVERY_STORE, key)
+
+
+def verify_retained_recovery(path, key, build_fingerprint):
+    reject_symlink_components(path)
+    for directory in (path, os.path.dirname(path), os.path.dirname(os.path.dirname(path))):
+        secure_directory(directory, exact_mode=0o700)
+    metadata = os.path.join(path, "manifest.json")
+    secure_file(metadata)
+    manifest = load_json_unique(metadata)
+    paths = set(_retained_paths()) | set(RECOVERY_SUPPORT)
+    if (not isinstance(manifest, dict) or set(manifest) != {
+            "schema", "identity", "build_fingerprint", "files"} or
+            manifest["schema"] != 1 or manifest["identity"] != key or
+            manifest["build_fingerprint"] != build_fingerprint or
+            not isinstance(manifest["files"], dict) or set(manifest["files"]) != paths):
+        raise RuntimeError("Retained recovery manifest differs from the verified firmware identity.")
+    expected_dirs = {path}
+    for relative in paths:
+        target = os.path.join(path, relative)
+        reject_symlink_components(target)
+        secure_file(target, 0o700 if relative in RECOVERY_SUPPORT else 0o600)
+        parent = os.path.dirname(target)
+        while parent != path:
+            expected_dirs.add(parent)
+            parent = os.path.dirname(parent)
+        if sha256_file(target) != manifest["files"][relative]:
+            raise RuntimeError("A retained recovery component failed digest verification.")
+    for root, dirs, files in os.walk(path, followlinks=False):
+        secure_directory(root, exact_mode=0o700)
+        if any(os.path.join(root, name) not in expected_dirs for name in dirs):
+            raise RuntimeError("An unexpected directory exists in retained recovery.")
+        if any(os.path.relpath(os.path.join(root, name), path)
+               not in paths | {"manifest.json"} for name in files):
+            raise RuntimeError("An unexpected file exists in retained recovery.")
+    approved = load_approved_identity(path)
+    if approved["build_fingerprint"] != build_fingerprint:
+        raise RuntimeError("The retained approved baseline belongs to another firmware build.")
+    for name in REFERENCE_FILES[::2]:
+        target = os.path.join(path, APPROVED_DIR, name)
+        if read_bytes(target + ".sha256").decode("ascii").strip() != sha256_file(target):
+            raise RuntimeError("A retained approved reference digest is invalid.")
+    return manifest
+
+
+def _sync_directory(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
+                               rename_noreplace):
+    """Publish the complete recovery tree in one rename, leaving the source intact."""
+    path = retained_recovery_path(library, key)
+    parent = os.path.dirname(path)
+    reject_symlink_components(library)
+    secure_directory(library, exact_mode=0o700)
+    if not os.path.lexists(parent):
+        os.mkdir(parent, 0o700)
+        _sync_directory(library)
+    reject_symlink_components(parent)
+    secure_directory(parent, exact_mode=0o700)
+    files = {relative: sha256_file(os.path.join(staged_install, relative))
+             for relative in (*_retained_paths(), *RECOVERY_SUPPORT)}
+    if os.path.lexists(path):
+        current = verify_retained_recovery(path, key, build_fingerprint)
+        if any(files[name] != current["files"][name] for name in _retained_paths()):
+            raise RuntimeError("The installed approved bundle differs from permanent recovery.")
+        return path
+    stage = tempfile.mkdtemp(prefix=".unpublished-", dir=parent)
+    try:
+        for relative, digest in files.items():
+            source = os.path.join(staged_install, relative)
+            dest = os.path.join(stage, relative)
+            mode = 0o700 if relative in RECOVERY_SUPPORT else 0o600
+            secure_file(source, mode)
+            os.makedirs(os.path.dirname(dest), mode=0o700, exist_ok=True)
+            write_exclusive(dest, read_bytes(source), mode)
+            if sha256_file(dest) != digest or sha256_file(source) != digest:
+                raise RuntimeError("Approved recovery source or copy changed during staging.")
+        write_exclusive(os.path.join(stage, "manifest.json"), canonical({
+            "schema": 1, "identity": key, "build_fingerprint": build_fingerprint,
+            "files": files,
+        }))
+        for root, _dirs, _files in os.walk(stage):
+            os.chmod(root, 0o700)
+        verify_retained_recovery(stage, key, build_fingerprint)
+        for root, _dirs, _files in os.walk(stage, topdown=False):
+            _sync_directory(root)
+        rename_noreplace(stage, path)
+        _sync_directory(parent)
+        verify_retained_recovery(path, key, build_fingerprint)
+        return path
+    finally:
+        if os.path.isdir(stage):
+            shutil.rmtree(stage)
 
 
 def load_approved_identity(app_root):
@@ -1379,6 +1505,15 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                                      event="staged_incoming_integrity_check"))
         if not _verify_install_tree(stage, staged_check):
             raise RuntimeError("The staged update failed ownership or stock integrity verification.")
+        if os.path.isdir(os.path.join(udisk_root, "stock-reference")):
+            ui.progress("Verifying the device reference and retaining independent recovery...")
+            ref, library, key, identity = _reference_context(
+                source_root, udisk_root, system_root, preflight_result)
+            reference = ref.validate_reference(os.path.join(library, key))
+            if reference["firmware_identity"] != identity:
+                raise RuntimeError("The existing stock reference belongs to another identity.")
+            _publish_retained_recovery(stage, library, key, identity["build_fingerprint"],
+                                       _import_baseline(stage)._rename_noreplace)
         if logger:
             logger.record("update_staged", {"version": APP_VERSION,
                                             "baseline_preserved": True,
@@ -1581,6 +1716,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                       update, update_confirmation, post_install_checker,
                       incoming_checker, reference_confirmation):
     install = os.path.join(udisk_root, APP_NAME)
+    if os.path.lexists(os.path.join(udisk_root, ".stock-first-recovery.json")):
+        raise RuntimeError("Resume the pending Complete Uninstall from independent recovery first.")
     started = time.perf_counter()
     ui.line("Starting Creality K2 Plus Helper Script...", "\033[96m")
     if os.path.lexists(install):
@@ -1666,6 +1803,18 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         ui.error(str(error))
         raise
     ui.status("OK", "Printer compatibility and storage verified.")
+    ref, library, key, identity = _reference_context(
+        source_root, udisk_root, system_root, preflight_result)
+    retained = retained_recovery_path(library, key)
+    reuse_approved = os.path.lexists(retained)
+    prior = ref.validate_history(library)
+    if reuse_approved:
+        verify_retained_recovery(retained, key, identity["build_fingerprint"])
+        if not os.path.isdir(os.path.join(library, key)):
+            raise RuntimeError("The committed snapshot for retained recovery is missing.")
+    elif any(event["firmware_identity_sha256"] == key and event["event"] in (
+            "core_install", "core_update", "complete_uninstall") for event in prior):
+        raise RuntimeError("The original approved integrity bundle is missing; reinstall is blocked.")
     reference_result = _ensure_device_reference(
         source_root, udisk_root, system_root, preflight_result,
         reference_confirmation, ui)
@@ -1692,13 +1841,23 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
             os.chmod(os.path.join(stage, *relative.split("/")), 0o700)
 
         generator = _import_baseline(stage)
-        baseline, inventory, approvals = generator.candidate(system_root)
+        if reuse_approved:
+            _copy_reference_state(retained, stage)
+            ui.progress("Checking the retained original approved integrity bundle...")
+            reference_dir = os.path.join(stage, APPROVED_DIR)
+            baseline = load_json_unique(os.path.join(reference_dir, REFERENCE_FILES[0]))
+            inventory = load_json_unique(os.path.join(reference_dir, REFERENCE_FILES[2]))
+            candidate_path = os.path.join(stage, CANDIDATE_DIR)
+            approvals = load_json_unique(os.path.join(candidate_path, CANDIDATE_FILES[2]))
+        else:
+            baseline, inventory, approvals = generator.candidate(system_root)
         expected_build = (preflight_result.get("build_fingerprint")
                           if isinstance(preflight_result, dict) else None)
         if expected_build and baseline.get("build_fingerprint") != expected_build:
             raise RuntimeError("The firmware build changed after preflight.")
         candidate_path = os.path.join(stage, CANDIDATE_DIR)
-        generator.write_candidate(candidate_path, baseline, inventory, approvals)
+        if not reuse_approved:
+            generator.write_candidate(candidate_path, baseline, inventory, approvals)
         review = _review_text(baseline, inventory, approvals, candidate_path,
                               preflight_result)
         ui.progress("Validating the private stock reference candidate...")
@@ -1738,13 +1897,22 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
             finally:
                 checker_elapsed.append(time.perf_counter() - check_started)
 
-        with contextlib.redirect_stdout(io.StringIO()):
-            generator.atomic_publish(
-                reference_path, baseline, inventory, approvals,
-                before_publish=revalidate,
-                validate_bundle=timed_checker,
-            )
-        ui.status("OK", "Stock reference candidate validated and published in staging.")
+        if reuse_approved:
+            verified = verify_retained_recovery(retained, key, identity["build_fingerprint"])
+            if any(sha256_file(os.path.join(stage, name)) != verified["files"][name]
+                   for name in _retained_paths()):
+                raise RuntimeError("Retained approved bundle changed during reinstall.")
+            if timed_checker(reference_path) not in (0, None):
+                raise RuntimeError("The retained integrity bundle failed staged validation.")
+            ui.status("OK", "Original approved integrity bundle reused byte for byte.")
+        else:
+            with contextlib.redirect_stdout(io.StringIO()):
+                generator.atomic_publish(
+                    reference_path, baseline, inventory, approvals,
+                    before_publish=revalidate,
+                    validate_bundle=timed_checker,
+                )
+            ui.status("OK", "Stock reference candidate validated and published in staging.")
 
         registry = _registry_for_core(stage)
         validate_registry_data(registry, stage)
@@ -1761,6 +1929,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         post_check = post_install_checker or (lambda path: run_checker(path, print_output=False))
         if post_check(install) != 0:
             raise RuntimeError("The completed installation failed stock integrity verification.")
+        _publish_retained_recovery(install, library, key, identity["build_fingerprint"],
+                                   generator._rename_noreplace)
         parent_fd = os.open(udisk_root, os.O_RDONLY)
         try:
             os.fsync(parent_fd)

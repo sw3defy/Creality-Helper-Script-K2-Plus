@@ -103,6 +103,10 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
   unknown files and artifacts for review; do not silently delete them.
 - Preserve the existing approved baseline and inventory byte-for-byte during core
   updates. Never regenerate an already-approved baseline during update.
+- Retain the approved schema-3 bundle and verified recovery support outside the
+  removable installation and outside the committed capture tree. Reinstall on
+  the same identity must reuse the byte-identical bundle. Missing, invalid or
+  mismatched retained data blocks reinstall.
 - Normal startup and feature guards must use the verified installed integrity
   checker. A core update that replaces a checker must first verify the existing
   ownership registry, installed-file hashes, secure metadata, and approved
@@ -162,6 +166,9 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
 - The recovery entry point must not depend on Moonraker, Fluidd, Mainsail, the
   candidate runtime, or another optional add-on. Keep its verified core files and
   dependencies outside add-on-owned mutable paths.
+- Before Complete Uninstall, validate a complete recovery entry point outside
+  the removal scope. Resume a pending journal from that location even when
+  the installed menu, launcher, bootstrap or entire installation is absent.
 - Verify protected stock integrity, exact owned-component state, native service
   health, and native communication after recovery. Report success only when every
   required verification passes; otherwise report recovery as unverified and retain

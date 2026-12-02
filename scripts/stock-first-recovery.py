@@ -17,7 +17,7 @@ import importlib.util
 import json
 import os
 import re
-import shutil
+import secrets
 import socket
 import stat
 import subprocess
@@ -27,7 +27,6 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
 JOURNAL_NAME = ".stock-first-recovery.json"
-VERIFY_PREFIX = ".stock-first-recovery-check-"
 KLIPPY_SOCKET = "/tmp/klippy_uds"
 MAX_RESPONSE_BYTES = 512 * 1024
 SAFE_PRINT_STATES = frozenset(("standby", "idle", "complete", "cancelled"))
@@ -278,22 +277,6 @@ def _write_atomic(path, document):
                 os.unlink(temporary)
 
 
-def _write_owned_file(path, data, mode):
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    fd = os.open(path, flags, mode)
-    try:
-        os.fchown(fd, 0, 0)
-        os.fchmod(fd, mode)
-        with os.fdopen(fd, "wb", closefd=False) as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 def _validate_snapshot(entries, app_root):
     seen = set()
     root = os.path.abspath(app_root)
@@ -501,13 +484,14 @@ class RecoveryManager:
         with self.bootstrap.operation_lock(self.udisk_root):
             registry = self._verify_static_uninstall_preconditions()
             self._reject_unowned_bytecode()
+            bundle, manifest = self._retained_bundle()
             if not (confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
                 self.ui.final_result("Operation cancelled", "The verified Stock Creality recovery remains installed.")
                 return False
             if not self._record_library_event("recovery", {"state": "started",
                                                              "mode": "complete-uninstall"}):
                 raise RecoveryError("The uninstall operation could not be recorded in private history.")
-            return self._begin_or_resume_uninstall(registry, fault_hook=fault_hook)
+            return self._begin_uninstall(registry, bundle, manifest, fault_hook)
 
     def _reject_unowned_bytecode(self):
         """Avoid deleting the core before discovering tolerated legacy caches."""
@@ -521,88 +505,49 @@ class RecoveryManager:
                 "Complete Uninstall is blocked by preserved legacy bytecode artifacts; "
                 "review them separately before removing the recovery core.")
 
-    def _begin_or_resume_uninstall(self, registry=None, fault_hook=None):
+    def _retained_bundle(self):
+        history = self._verify_library_history()
+        key = history[-1]["firmware_identity_sha256"]
+        build = self.bootstrap.load_approved_identity(self.app_root)["build_fingerprint"]
+        library = os.path.join(self.udisk_root, "stock-reference")
+        bundle = self.bootstrap.retained_recovery_path(library, key)
+        manifest = self.bootstrap.verify_retained_recovery(bundle, key, build)
+        for name in self.bootstrap._retained_paths():
+            if self.bootstrap.sha256_file(os.path.join(self.app_root, name)) != manifest["files"][name]:
+                raise RecoveryError("Permanent approved recovery differs from the installed bundle.")
+        for name in self.bootstrap.RECOVERY_SUPPORT:
+            if self.bootstrap.sha256_file(os.path.join(self.app_root, name)) != manifest["files"][name]:
+                raise RecoveryError("The installed and independent recovery versions differ.")
+        if self._run_checker_bundle(bundle) != 0:
+            raise RecoveryError("The independent stock integrity checker did not pass.")
+        return bundle, manifest
+
+    def _begin_uninstall(self, registry, bundle, manifest, fault_hook=None):
         if os.path.lexists(self.journal_path):
-            journal = self._load_journal()
-        else:
-            registry = registry or self._validate_installation()
-            owned = [dict(item) for feature in registry["features"].values()
-                     for item in feature["owned_paths"]]
-            _validate_snapshot(owned, self.app_root)
-            checker = self._prepare_checker_bundle(owned)
-            journal = {
-                "schema": 1,
-                "operation": "complete-uninstall",
-                "phase": "removing",
-                "app_name": APP_NAME,
-                "registry_digest": self.bootstrap.registry_digest(registry),
-                "registry_snapshot": registry,
-                "entries": owned,
-                "cursor": 0,
-                "checker_bundle": os.path.basename(checker),
-                "checker_files": self._checker_bundle_hashes(checker),
-            }
-            self._write_journal(journal)
+            raise RecoveryError("Resume the existing uninstall from the independent entry point.")
+        owned = [dict(item) for feature in registry["features"].values()
+                 for item in feature["owned_paths"]]
+        owned.append(self.bootstrap._registry_entry(self.app_root, self.bootstrap.REGISTRY_NAME))
+        if self.bootstrap.load_json_unique(os.path.join(
+                self.app_root, self.bootstrap.REGISTRY_NAME)) != registry:
+            raise RecoveryError("The ownership registry changed before uninstall.")
+        _validate_snapshot(owned, self.app_root)
+        journal = {
+            "schema": 2,
+            "transaction": secrets.token_hex(16),
+            "operation": "complete-uninstall",
+            "phase": "removing",
+            "app_name": APP_NAME,
+            "registry_digest": self.bootstrap.registry_digest(registry),
+            "registry_snapshot": registry,
+            "entries": owned,
+            "cursor": 0,
+            "checker_bundle": os.path.basename(bundle),
+            "checker_manifest_digest": self.bootstrap.sha256_file(os.path.join(bundle, "manifest.json")),
+            "build_fingerprint": manifest["build_fingerprint"],
+        }
+        self._write_journal(journal)
         return self._resume_uninstall(journal, fault_hook=fault_hook)
-
-    def _prepare_checker_bundle(self, entries):
-        by_path = {item["path"]: item for item in entries}
-        checker_rel = "scripts/integrity/stock-integrity-check.py"
-        reference_rel = self.bootstrap.REFERENCE_FILES
-        source_paths = [checker_rel] + [
-            os.path.join(self.bootstrap.APPROVED_DIR, name) for name in reference_rel]
-        history_rel = "scripts/stock-first-reference.py"
-        source_paths.append(history_rel)
-        for relative in source_paths:
-            if relative not in by_path:
-                raise RecoveryError("Approved stock checker is not registered for recovery.")
-        bundle = tempfile.mkdtemp(prefix=VERIFY_PREFIX, dir=self.udisk_root)
-        os.chown(bundle, 0, 0)
-        os.chmod(bundle, 0o700)
-        script_dir = os.path.join(bundle, "scripts", "integrity")
-        refs_dir = os.path.join(bundle, *self.bootstrap.APPROVED_DIR.split("/"))
-        os.makedirs(script_dir, mode=0o700)
-        os.makedirs(refs_dir, mode=0o700)
-        for directory in (os.path.join(bundle, "scripts"), script_dir,
-                          os.path.join(bundle, "references"),
-                          os.path.dirname(refs_dir), refs_dir):
-            os.chown(directory, 0, 0)
-            os.chmod(directory, 0o700)
-        copies = [(checker_rel, os.path.join(script_dir, "stock-integrity-check.py"))]
-        copies.append((history_rel, os.path.join(bundle, "scripts",
-                                                 "stock-first-reference.py")))
-        for name in reference_rel:
-            relative = os.path.join(self.bootstrap.APPROVED_DIR, name)
-            copies.append((relative, os.path.join(refs_dir, name)))
-        try:
-            for relative, target in copies:
-                source = os.path.join(self.app_root, *relative.split("/"))
-                record = by_path[relative]
-                self.bootstrap.secure_file(source, record["mode"])
-                if _sha256(source) != record["sha256"]:
-                    raise RecoveryError("Approved stock checker/reference changed before staging.")
-                _write_owned_file(target, self.bootstrap.read_bytes(source), record["mode"])
-                _secure_regular(target, record)
-            return bundle
-        except BaseException:
-            shutil.rmtree(bundle)
-            raise
-
-    def _checker_bundle_hashes(self, bundle):
-        result = {}
-        for root, dirs, files in os.walk(bundle, followlinks=False):
-            for directory in dirs:
-                if os.path.islink(os.path.join(root, directory)):
-                    raise RecoveryError("Recovery checker bundle contains a symbolic link.")
-            for name in files:
-                path = os.path.join(root, name)
-                relative = os.path.relpath(path, bundle).replace(os.sep, "/")
-                info = _secure_regular(path)
-                result[relative] = {"sha256": _sha256(path),
-                                    "mode": stat.S_IMODE(info.st_mode)}
-        if len(result) != 6:
-            raise RecoveryError("Recovery checker bundle is incomplete.")
-        return result
 
     def _write_journal(self, journal):
         _write_atomic(self.journal_path, journal)
@@ -612,16 +557,18 @@ class RecoveryManager:
         self.bootstrap.secure_file(self.journal_path)
         journal = self.bootstrap.load_json_unique(self.journal_path)
         if (not isinstance(journal, dict) or set(journal) != {
-                "schema", "operation", "phase", "app_name", "registry_digest",
+                "schema", "transaction", "operation", "phase", "app_name", "registry_digest",
                 "registry_snapshot", "entries", "cursor", "checker_bundle",
-                "checker_files"} or
-                journal["schema"] != 1 or journal["operation"] != "complete-uninstall" or
+                "checker_manifest_digest", "build_fingerprint"} or
+                journal["schema"] != 2 or journal["operation"] != "complete-uninstall" or
+                not re.fullmatch(r"[0-9a-f]{32}", str(journal["transaction"])) or
                 journal["app_name"] != APP_NAME or
-                journal["phase"] not in ("removing", "verifying", "finalizing") or
+                journal["phase"] not in ("removing", "unlinking", "verifying", "finalizing") or
                 not re.fullmatch(r"[0-9a-f]{64}", str(journal["registry_digest"])) or
                 type(journal["cursor"]) is not int or
                 not isinstance(journal["entries"], list) or
-                not isinstance(journal["checker_files"], dict)):
+                not self.bootstrap.SHA_RE.fullmatch(str(journal["checker_manifest_digest"])) or
+                not self.bootstrap.SHA_RE.fullmatch(str(journal["build_fingerprint"]))):
             raise RecoveryError("Interrupted recovery journal is invalid; preserve it for review.")
         _validate_snapshot(journal["entries"], self.app_root)
         registry = journal["registry_snapshot"]
@@ -632,7 +579,7 @@ class RecoveryManager:
                 not isinstance(registry.get("features"), dict)):
             raise RecoveryError("Interrupted recovery registry snapshot is invalid.")
         try:
-            self.bootstrap.validate_registry_data(registry, self.app_root)
+            self.bootstrap.validate_registry_data(registry, self.app_root, verify_files=False)
         except Exception as error:
             raise RecoveryError("Interrupted recovery registry snapshot is invalid.") from error
         if any(feature_id != CORE_FEATURE and
@@ -643,22 +590,23 @@ class RecoveryManager:
         snapshot_entries = [item for feature in registry["features"].values()
                             for item in feature.get("owned_paths", [])]
         if sorted(snapshot_entries, key=lambda item: item["path"]) != sorted(
-                journal["entries"], key=lambda item: item["path"]):
+                (item for item in journal["entries"] if item["path"] != self.bootstrap.REGISTRY_NAME),
+                key=lambda item: item["path"]):
             raise RecoveryError("Interrupted recovery manifest does not match the registry snapshot.")
         if (not isinstance(journal["checker_bundle"], str) or
-                not journal["checker_bundle"].startswith(VERIFY_PREFIX) or
-                os.path.basename(journal["checker_bundle"]) != journal["checker_bundle"]):
+                not self.bootstrap.SHA_RE.fullmatch(journal["checker_bundle"])):
             raise RecoveryError("Interrupted recovery checker path is invalid.")
-        if journal["cursor"] > len(journal["entries"]):
+        if not 0 <= journal["cursor"] <= len(journal["entries"]) or (
+                journal["phase"] == "unlinking" and journal["cursor"] == len(journal["entries"])):
             raise RecoveryError("Interrupted recovery cursor is outside its manifest.")
         return journal
 
     def _verify_checker_bundle(self, journal):
-        bundle = os.path.join(self.udisk_root, journal["checker_bundle"])
-        self.bootstrap.reject_symlink_components(bundle)
-        _secure_dir(bundle, 0o700)
-        actual = self._checker_bundle_hashes(bundle)
-        if actual != journal["checker_files"]:
+        key = journal["checker_bundle"]
+        bundle = self.bootstrap.retained_recovery_path(
+            os.path.join(self.udisk_root, "stock-reference"), key)
+        self.bootstrap.verify_retained_recovery(bundle, key, journal["build_fingerprint"])
+        if self.bootstrap.sha256_file(os.path.join(bundle, "manifest.json")) != journal["checker_manifest_digest"]:
             raise RecoveryError("Interrupted recovery checker/reference copy changed.")
         return bundle
 
@@ -699,11 +647,25 @@ class RecoveryManager:
         ordered += [item for item in journal["entries"] if item["path"] == recovery_rel]
         if len(ordered) != len(journal["entries"]):
             raise RecoveryError("Recovery manifest ordering is invalid.")
-        cursor = min(journal["cursor"], len(ordered))
+        cursor = journal["cursor"]
         if journal["entries"] != ordered:
             journal["entries"] = ordered
             journal["cursor"] = cursor
             self._write_journal(journal)
+        known_dirs = ("bin", "scripts/integrity", "scripts", "references/approved-v3",
+                      "references", "review-candidate")
+        known_files = {item["path"] for item in ordered}
+        if os.path.lexists(app_root):
+            _secure_dir(app_root, 0o700)
+        for root, dirs, files in os.walk(app_root, followlinks=False):
+            for name in dirs:
+                path = os.path.join(root, name)
+                if os.path.relpath(path, app_root) not in known_dirs:
+                    raise RecoveryError("An unowned installation directory blocks uninstall.")
+                _secure_dir(path, 0o700)
+            if any(os.path.relpath(os.path.join(root, name), app_root) not in known_files
+                   for name in files):
+                raise RecoveryError("An unowned installation file blocks uninstall.")
         # A committed cursor is the only evidence that an earlier unlink was
         # intentional. Missing future files or reappeared prior files fail shut.
         for index, item in enumerate(ordered):
@@ -711,7 +673,8 @@ class RecoveryManager:
             exists = os.path.lexists(path)
             if index < cursor and exists:
                 raise RecoveryError("Interrupted recovery state differs from its journal.")
-            if index >= cursor and not exists:
+            pending = journal["phase"] == "unlinking" and index == cursor
+            if index >= cursor and not exists and not pending:
                 raise RecoveryError("A registered Helper Script file disappeared during recovery.")
             if exists:
                 self.bootstrap.reject_symlink_components(path)
@@ -719,11 +682,15 @@ class RecoveryManager:
         for index in range(cursor, len(ordered)):
             item = ordered[index]
             path = os.path.join(app_root, *item["path"].split("/"))
+            journal["phase"] = "unlinking"
+            self._write_journal(journal)
             if os.path.lexists(path):
                 self.bootstrap.reject_symlink_components(path)
                 _secure_regular(path, item)
                 self.unlink(path)
+                self.bootstrap._sync_directory(os.path.dirname(path))
             journal["cursor"] = index + 1
+            journal["phase"] = "removing"
             self._write_journal(journal)
             if fault_hook is not None:
                 fault_hook(index, item)
@@ -744,14 +711,14 @@ class RecoveryManager:
         # Only known installation directories are removed; unknown artifacts are
         # never recursively deleted. The manifest validation required a closed
         # layout before publication of this transaction.
-        known_dirs = ("bin", "scripts/integrity", "scripts", "references/approved-v3",
-                      "references", "review-candidate")
         for relative in known_dirs:
             path = os.path.join(app_root, *relative.split("/"))
             if os.path.isdir(path) and not os.path.islink(path):
                 os.rmdir(path)
+                self.bootstrap._sync_directory(os.path.dirname(path))
         if os.path.isdir(app_root) and not os.path.islink(app_root):
             os.rmdir(app_root)
+            self.bootstrap._sync_directory(self.udisk_root)
         journal["phase"] = "finalizing"
         self._write_journal(journal)
         if self._run_checker_bundle(bundle) != 0:
@@ -759,19 +726,19 @@ class RecoveryManager:
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError("Final native service verification failed: " + reason)
-        # These exact transaction-owned paths are created by this invocation.
-        shutil.rmtree(bundle)
-        os.unlink(self.journal_path)
-        dir_fd = os.open(self.udisk_root, os.O_RDONLY)
-        try:
-            os.fsync(dir_fd)
-        finally:
-            os.close(dir_fd)
-        self._record_library_event("complete_uninstall", {
+        transaction = journal["transaction"]
+        recorded = any(entry["event"] == "complete_uninstall" and
+                       entry["details"].get("transaction") == transaction
+                       for entry in self._verify_library_history())
+        if not recorded and not self._record_library_event("complete_uninstall", {
+            "transaction": transaction,
             "result": "owned-components-removed",
             "stock_integrity_verified": True,
             "native_services_verified": True,
-        })
+        }):
+            raise RecoveryError("The completed uninstall could not be recorded in private history.")
+        os.unlink(self.journal_path)
+        self.bootstrap._sync_directory(self.udisk_root)
         self.ui.final_result(
             "Complete Uninstall verified",
             "Registered Helper Script files were removed; native services and stock integrity verified.",
@@ -779,11 +746,13 @@ class RecoveryManager:
         )
         return True
 
-    def run(self, confirm=None, complete_confirm=None):
+    def run(self, confirm=None, complete_confirm=None, independent_root=None):
         if os.path.lexists(self.journal_path):
             with self.bootstrap.operation_lock(self.udisk_root):
                 journal = self._load_journal()
                 bundle = self._verify_checker_bundle(journal)
+                if independent_root is not None and bundle != independent_root:
+                    raise RecoveryError("The independent entry point does not match the journal.")
                 self._load_reference_module(os.path.join(
                     bundle, "scripts", "stock-first-reference.py"))
                 if not self._verify_library_history():
@@ -804,6 +773,8 @@ class RecoveryManager:
                         "state": "started", "mode": "complete-uninstall-resume"}):
                     raise RecoveryError("The resumed uninstall could not be recorded in private history.")
                 return self._resume_uninstall(journal)
+        if independent_root is not None:
+            raise RecoveryError("There is no Complete Uninstall journal to resume.")
         if not self.revert_to_stock(confirm=confirm):
             return True
         if not (complete_confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
@@ -826,10 +797,43 @@ def run(app_root, ui=None, **kwargs):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app-root", default="/mnt/UDISK/" + APP_NAME)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--resume", action="store_true")
+    modes.add_argument("--verify", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.resume or args.verify:
+            if os.geteuid() != 0:
+                raise RecoveryError("Stock First recovery must run as root.")
+            independent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            manifest_path = os.path.join(independent, "manifest.json")
+            _secure_dir(independent, 0o700)
+            if stat.S_IMODE(_secure_regular(manifest_path).st_mode) != 0o600:
+                raise RecoveryError("The independent recovery manifest permissions are unsafe.")
+            with open(manifest_path, encoding="utf-8") as stream:
+                manifest = json.load(stream)
+            bootstrap_path = os.path.join(independent, "bin", "stock-first-bootstrap.py")
+            _secure_dir(os.path.dirname(bootstrap_path), 0o700)
+            if stat.S_IMODE(_secure_regular(bootstrap_path).st_mode) != 0o700:
+                raise RecoveryError("The independent bootstrap permissions are unsafe.")
+            if _sha256(bootstrap_path) != manifest["files"]["bin/stock-first-bootstrap.py"]:
+                raise RecoveryError("The independent bootstrap failed digest verification.")
+            bootstrap = _load_bootstrap(independent)
+            key = os.path.basename(independent)
+            library = os.path.join(os.path.dirname(os.path.abspath(args.app_root)), "stock-reference")
+            if bootstrap.retained_recovery_path(library, key) != independent:
+                raise RecoveryError("Independent recovery must run from its protected library location.")
+            bootstrap.verify_retained_recovery(independent, key, manifest["build_fingerprint"])
+            manager = RecoveryManager(args.app_root, bootstrap._load_ui(independent).TerminalUI(),
+                                      bootstrap_module=bootstrap)
+            if args.verify:
+                if manager._run_checker_bundle(independent) != 0:
+                    raise RecoveryError("The independent stock integrity checker did not pass.")
+                print("Independent recovery and approved stock integrity verified.")
+                return 0
+            return 0 if manager.run(independent_root=independent) else 1
         return 0 if run(args.app_root) else 1
-    except (RecoveryError, OSError, ValueError) as error:
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError) as error:
         print("Recovery could not be verified; no stock files were changed.",
               file=sys.stderr)
         print(str(error), file=sys.stderr)
