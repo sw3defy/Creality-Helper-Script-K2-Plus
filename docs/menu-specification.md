@@ -1,6 +1,6 @@
 # Development menu specification
 
-Updated for TEST 01.08. This is the development branch menu; the public
+Updated for TEST 01.09. This is the development branch menu; the public
 installer and release status remain unchanged.
 
 | Option | Label | Current capability |

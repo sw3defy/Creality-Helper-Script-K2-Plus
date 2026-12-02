@@ -1,6 +1,6 @@
 # Feature installation and recovery status
 
-Updated for TEST 01.08. This document describes the development branch only.
+Updated for TEST 01.09. This document describes the development branch only.
 It does not enable public installation or authorize physical deployment.
 
 ## Accepted dormant transaction
@@ -91,3 +91,28 @@ Consequently:
    prepare individual physical confirmations for Fluidd, Mainsail, and camera.
 
 No active feature was installed or activated during TEST 01.08.
+
+## TEST 01.09 read-only follow-up
+
+Direct inspection confirmed the target's service manager is OpenWrt `procd`
+with `/bin/ubus`; boot uses `/etc/init.d/rcS`, and service enablement is stored
+as symlinks in `/etc/rc.d`. There is no separate UDISK service directory.
+The target's BusyBox does not include `httpd`. The core's registry still only
+records regular files under the Helper Script app root, and the stock checker
+still treats `/etc/init.d` and `/etc/rc.d` as protected inventory. Therefore
+TEST 01.09 did not add or activate an init script, enablement link, static
+server, or feature files. No active lifecycle implementation or independent
+active-service recovery was completed; all optional menu entries remain
+locked.
+
+GitHub's official `fluidd-core/fluidd` v1.38.1 release asset was fetched to
+the workstation's external cache. Its 4,425,434-byte `fluidd.zip` digest
+`eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6` matches
+the GitHub release API digest. It remains outside Git and was not transferred.
+A read-only Moonraker `OPTIONS` request accepted a separate UI origin; this is
+not proof that Fluidd's authenticated REST/WebSocket workflows work.
+
+The permanent native macro rule now requires exact native inventory and
+definition preservation, dynamic inventory per verified model/build, and
+failure on unexplained drift. The 94/89/5 counts remain historical K2 evidence;
+no macro was executed or re-inventoried for TEST 01.09.

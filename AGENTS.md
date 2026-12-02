@@ -43,6 +43,17 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
 - Prefer original Creality macros and supported native interfaces. Use independent
   Helper Script-owned files. Never create hidden stock modifications, broad path
   exceptions, or automatic stock-file restoration.
+- Preserve the native Klipper macro inventory exactly. Do not copy, rename,
+  override, wrap, shadow, or add generic replacements for native macros by
+  default. Preserve every native macro name, definition, description, parameter,
+  default, variable, dependency, and native visibility rule. Frontends must
+  discover and invoke the original macros through native Moonraker. Macro
+  acceptance is dynamic for each verified model/firmware/build: compare the
+  native inventory and full definitions against that identity's approved
+  read-only reference, and fail acceptance on an unexplained addition, missing
+  macro, or changed definition. The historical K2 Plus inventory of 94 macros,
+  89 visible and five hidden underscore-prefixed macros, is evidence for that
+  tested device only, not a universal count.
 - If a feature cannot work without changing a protected stock file, state the
   specific blocker and obtain explicit project-owner approval before developing
   that change. A normal Yes/No confirmation does not grant an exception.

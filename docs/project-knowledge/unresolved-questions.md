@@ -185,3 +185,27 @@ See the [compatibility matrix](../native-moonraker-frontend-compatibility.md).
 
 Update this list when an item is resolved with evidence, not merely when an
 implementation or synthetic fixture exists.
+
+## TEST 01.09 frontend and service lifecycle
+
+- The exact external procd init script and `/etc/rc.d` enablement link do not
+  fit the current app-root-only ownership registry. Define typed exact-path
+  ownership and stock-check classification without broad exemptions.
+- Active process identity, duplicate prevention, port-conflict handling,
+  journaled start/stop/update/removal, and recovery v3 behavior remain
+  unimplemented and untested. Recovery v2 only verifies dormant files.
+- Fluidd v1.38.1 was downloaded and hashed from its official GitHub release,
+  but was not served on the target. Authentication, API/WebSocket behavior,
+  upload-only, notifications, settings persistence, thumbnail rendering, and
+  reconnection remain unverified for this exact release on this target.
+- The native Moonraker accepted a read-only CORS preflight for a candidate
+  separate origin. The actual browser-to-Moonraker flow and authenticated
+  reconnect behavior remain unknown.
+- Native macro exact-definition comparison and dynamic inventory regression
+  have not been implemented. Previously reported 94/89/5 counts remain
+  device-specific evidence; no frontend UI grouping/parameters test was run in
+  TEST 01.09.
+- No separate target BusyBox `httpd` applet was found. Select and qualify a
+  root-owned static server and SPA fallback before installing Fluidd.
+- Physical target install, activation, browser workflow, and camera coexistence
+  are still separately gated; no such action occurred in TEST 01.09.

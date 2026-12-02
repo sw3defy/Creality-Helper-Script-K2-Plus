@@ -24,6 +24,8 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [Stock Moonraker restoration](../stock-moonraker-restoration.md) | Option 02 source and data safety boundaries, current target finding, and restoration blockers |
 | [Feature installation and recovery](../feature-installation-and-recovery.md) | Dormant transaction evidence, recovery bundle migration, and active lifecycle blockers |
 | [TEST 01.08 operation manifest](../test-0108-operation-manifest.md) | Planned file operations and separately gated deployment sequence |
+| [TEST 01.09 frontend acceptance](../native-frontend-acceptance-0109.md) | Exact native macro preservation, procd evidence, official Fluidd asset, and active lifecycle blockers |
+| [TEST 01.09 operation manifest](../test-0109-operation-manifest.md) | Planned paths, offline checks, and physical deployment boundaries |
 | [Development menu specification](../menu-specification.md) | Approved option 01–05 sequence and current locked/read-only capabilities |
 | [This index](README.md) | Scope and evidence-handling rules |
 

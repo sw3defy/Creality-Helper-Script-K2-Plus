@@ -467,3 +467,30 @@ See the test register for historical K2-MR reports, supervisor-supplied
 acceptance summaries and offline results. Original detailed records are in the
 historical validation repository; private reference archives stay outside this
 public repository.
+
+## TEST 01.09 — Read-only service and frontend preparation
+
+- **Direct target read-only:** the K2 Plus uses OpenWrt `procd`; `/sbin/procd`,
+  `/bin/ubus`, `/etc/rc.common`, `/etc/init.d`, and `/etc/rc.d` are present.
+  `/etc/inittab` invokes `/etc/init.d/rcS` for boot and shutdown. Existing
+  service scripts and start links include the original Creality app,
+  device-manager, Klipper, Moonraker, nginx, WebRTC, and related services. No
+  separate `/mnt/UDISK` `init.d`, `rc.d`, or `services` directory was found.
+  No files or services were changed.
+- **Direct target read-only HTTP check:** an unauthenticated `OPTIONS` request
+  to native Moonraker's `/server/info` endpoint with the candidate Fluidd UI
+  origin on port 8088 received HTTP 204 and `Access-Control-Allow-Origin` for
+  that origin, with GET/POST/PUT/DELETE/OPTIONS and the standard auth headers
+  allowed. This establishes that this origin's preflight is accepted; it does
+  not verify authentication, API workflows, or the real browser application.
+- **Official release source:** GitHub's official `fluidd-core/fluidd` v1.38.1
+  release lists `fluidd.zip` (4,425,434 bytes). The asset was downloaded from
+  its official release URL to the external workstation package cache and
+  locally hashed `eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6`.
+  The local hash matches GitHub's release API asset digest. GitHub reports the
+  tag/release signature as verified, with an expired key. The ZIP lists 259
+  entries and expands to 255 files. No package is committed or installed on
+  the printer.
+- **Historical native macro evidence reused:** the accepted inventory reports
+  94 native definitions, five underscore-prefixed (hidden) entries, and 89
+  visible entries. TEST 01.09 did not repeat macro discovery or invoke a macro.
