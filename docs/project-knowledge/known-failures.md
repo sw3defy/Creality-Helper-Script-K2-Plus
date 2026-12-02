@@ -189,3 +189,29 @@ independent history before procd recovery under the operation lock. It records
 verified recovery after the stock and native health checks. The new core
 package is 0.3.5-dev with retained recovery v6. The prior v5 bundle remains
 available for historical verification.
+
+On the physically installed v1.38.1 origin, native WebSocket
+`access.get_user` and `access.oneshot_token` returned JSON-RPC `-32601`.
+The pinned frontend determines whether the session is trusted using the
+current user returned by `access.get_user`. For a session it does not
+recognize as trusted, it awaits the WebSocket one-shot token before sending
+the native upload POST. The real UI opened its upload dialog but never sent
+the POST. The earlier real-UI fixture supplied both capabilities and did not
+identify this live failure. Do not spoof a trusted identity or token. An
+authorized compatibility design would have to preserve native identity,
+token issuance and request authorization across the transport boundary.
+
+The physical disable test stopped the owned service and unlinked its startup
+resources before updating the registry. Atomic registry publication validates
+the current resources, so it raised a missing-init-file error and left the
+transaction pending. Independent recovery v6 restored the previous active
+registration and startup resources, cleared the journal and started Fluidd.
+The resume command reported a health timeout. A follow-up check then confirmed
+one matching procd process, HTTP 200 on the pinned health endpoint and native
+readiness. Do not count this as a passing recovery command or disable test.
+
+Core 0.3.6-dev and retained recovery v7 contain a candidate correction. Disable
+publishes the new registry while the old live resources are still verifiable.
+The pending journal binds those exact paths until removal and directory sync
+complete. Procd start and resume use a 45-second health window. The physical
+disable and independent resume result still need targeted regression.

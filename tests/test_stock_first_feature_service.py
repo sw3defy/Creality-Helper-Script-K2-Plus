@@ -72,6 +72,29 @@ class FluiddPackageBindingTests(unittest.TestCase):
 
 
 class ProcdServiceContractTests(unittest.TestCase):
+    def test_disable_publishes_registry_before_removing_verified_resources(self):
+        manager = mock.Mock()
+        manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()
+        manager.bootstrap.run_checker.return_value = 0
+        manager.bootstrap.load_json_unique.return_value = {"phase": "prepared"}
+        f = {"transaction_state": "active", "service_resources": [
+            {"path": p} for p in service.PROCD_RESOURCES]}
+        registry = {"features": {"fluidd": f}}
+        changes = mock.Mock()
+        with mock.patch.object(service, "_read_registry", return_value=("registry", registry)), \
+                mock.patch.object(service, "_verify_procd_entry"), \
+                mock.patch.object(service, "_write_procd_journal", return_value="journal"), \
+                mock.patch.object(service, "_call_procd", changes.procd), \
+                mock.patch.object(service, "_set_procd_state", changes.publish), \
+                mock.patch.object(service.os, "unlink", changes.remove), \
+                mock.patch.object(service, "_replace_journal"), \
+                mock.patch.object(service, "_clear_procd_journal"):
+            self.assertTrue(service.disable_procd(
+                service.INSTALL_ROOT, manager, confirm=lambda _: True))
+        self.assertEqual([x[0] for x in changes.mock_calls],
+                         ["procd", "publish", "remove", "remove", "remove"])
+        self.assertEqual(changes.publish.call_args.args[-2:], (False, []))
+
     def test_procd_loads_bootstrap_from_production_install_layout(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

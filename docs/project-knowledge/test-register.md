@@ -349,5 +349,43 @@ before running further physical checks.
 - **PASS (offline):** corrected bootstrap-path and recovery-history fixtures.
   Focused service and recovery tests passed 31/31 on Linux Python 3.9.25.
   The full suite passed 255/255 on Linux Python 3.9.25 and 3.15.2.
-- **NOT RUN:** production browser and automatic service workflows, reboot,
-  removal and reinstall. The corrected core package requires separate approval.
+- **PASS (direct target):** following separate owner approval, the production
+  core update installed 0.3.5-dev from `4d8c016` and published recovery v6.
+  All 15 installed components matched the package. The disabled Fluidd
+  ownership record and all 257 file hashes were preserved. The installed
+  bootstrap import, unchanged baseline and library manifest, validated
+  61-entry history chain, and independent v6 stock check all passed. Recovery
+  v1–v5 remained present.
+- **PASS (direct target):** production Option 03 activated the existing
+  official distribution through native procd. The ownership registry verified
+  257 files and three service resources. Exactly one process matched the
+  registered procd instance and pinned HTTP health. Native readiness and the
+  65-entry history chain validated, with no pending transaction.
+- **PASS (direct target):** a duplicate start kept the same single process.
+  After termination of the exact owned process, procd replaced it automatically
+  and Fluidd health and native readiness passed.
+- **PASS (actual browsers):** installed Full Fluidd and stock Fluidd displayed
+  the same 89 visible native macro names. Native Moonraker exposed 94 macro
+  objects including five hidden names. The installed browser reached READY
+  using native WebSocket and displayed temperature subscriptions and print
+  history. Detailed macro control parity is still pending.
+- **FAIL (actual browser):** Full Fluidd's native WebSocket requests for
+  `access.get_user` and `access.oneshot_token` returned `-32601`. The app
+  displayed the upload dialog but sent no upload POST, so there was no
+  notification, metadata or thumbnail to verify. Authorized automatic
+  reconnection and settings persistence have not passed acceptance.
+- **FAIL (direct target):** production disable removed the links and init
+  definition before its registry validator could verify the original records.
+  The pending journal retained the previous active state.
+- **PARTIAL (direct target):** independent recovery v6 restored the exact
+  active registration and all three startup resources and cleared the journal.
+  It returned a health timeout. Follow-up found one healthy procd-owned Fluidd
+  process and a valid 66-entry history with native readiness. Independent
+  recovery v6 `--verify` passed stock integrity. The resume command did not
+  report verified success.
+- **PASS (offline):** corrected disable ordering and the bounded procd health
+  window. Focused service and recovery tests passed 32/32 on Python 3.9.25.
+  The full suite passed 256/256 on Linux Python 3.9.25 and 3.15.2.
+- **BLOCKED:** the controlled reboot requires preceding browser and service
+  acceptance. Production removal and reinstall are pending. Fluidd is enabled
+  at the verified checkpoint.

@@ -608,3 +608,13 @@ and library manifest matched their pre-update byte digests. The 52-entry
 history chain validated, independent recovery v5 verified stock integrity,
 and recovery v1–v4 remained present. The optional feature registry was empty
 after the update.
+
+TEST 01.10 subsequently verified core 0.3.5-dev/recovery v6 and preserved all
+257 registered Fluidd paths across the core update. Production activation
+started one matching procd process with the three exact startup resources.
+A duplicate start kept the same process, and termination of the owned
+process triggered automatic replacement. Both actual browser dashboards
+rendered the same 89 visible native macro names. The installed browser
+received ready state, live temperatures and print history from native
+Moonraker. Upload acceptance remains blocked by native JSON-RPC method
+availability. See the [test register](test-register.md).

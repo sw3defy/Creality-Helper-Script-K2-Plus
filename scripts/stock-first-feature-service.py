@@ -45,6 +45,7 @@ MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 MAX_FILE_BYTES = 32 * 1024 * 1024
 PROCESS_STOP_TIMEOUT = 5.0
 HEALTH_TIMEOUT = 12.0
+PROCD_HEALTH_TIMEOUT = 45.0
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 EXPECTED_RUNTIME_KEYS = frozenset((
     "pid", "start_ticks", "boot_id", "executable", "executable_sha256",
@@ -415,7 +416,7 @@ def _call_procd(action, *, runner=subprocess.run):
 
 
 def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
-                   runner=subprocess.run, health_wait=HEALTH_TIMEOUT,
+                   runner=subprocess.run, health_wait=PROCD_HEALTH_TIMEOUT,
                    sleep_fn=time.sleep):
     """Enable, register, start and verify Fluidd through native procd."""
     if os.path.normpath(app_root) != INSTALL_ROOT:
@@ -543,14 +544,19 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             "prior_feature": json.loads(json.dumps(feature)),
         })
         _call_procd("stop", runner=runner)
+        # The registry publisher validates the current live ownership records.
+        # Keep the old resources in place until the disabled registry is
+        # published. The journal binds those exact paths until removal finishes.
+        _set_procd_state(core, app_root, registry_path, registry, False, [])
         for path in (PROCD_START_LINK, PROCD_STOP_LINK, PROCD_INIT):
             entry = next((item for item in resources if item["path"] == path), None)
             if entry is not None:
                 _verify_procd_entry(entry)
                 os.unlink(path)
+        for directory in {os.path.dirname(item["path"]) for item in resources}:
+            core._sync_directory(directory)
         if fault_hook:
             fault_hook("boot-links-removed")
-        _set_procd_state(core, app_root, registry_path, registry, False, [])
         journal = core.load_json_unique(journal_path)
         journal["phase"] = "registry-disabled"
         _replace_journal(core, journal_path, udisk_root, journal)
@@ -561,7 +567,7 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
 
 
 def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.run,
-                              sleep_fn=time.sleep, health_wait=HEALTH_TIMEOUT):
+                              sleep_fn=time.sleep, health_wait=PROCD_HEALTH_TIMEOUT):
     """Restore the journaled prior enablement state using only exact procd paths."""
     bootstrap = _import(os.path.join(independent_root, "bin",
                                      "stock-first-bootstrap.py"),
