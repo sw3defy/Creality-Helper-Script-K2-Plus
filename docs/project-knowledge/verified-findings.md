@@ -618,3 +618,12 @@ rendered the same 89 visible native macro names. The installed browser
 received ready state, live temperatures and print history from native
 Moonraker. Upload acceptance remains blocked by native JSON-RPC method
 availability. See the [test register](test-register.md).
+
+On core 0.3.6-dev, the core update automatically restarted exactly one
+registered Fluidd instance. Production disable stopped it and removed its
+three startup resources while preserving the installation. Independent
+recovery v7 verified stock integrity with Fluidd stopped. Production
+activation restored the exact startup resources and one healthy owned
+instance, with native services ready, the history chain valid, and no
+pending journal. The native browser authorization gap still blocks full
+acceptance and the controlled reboot.

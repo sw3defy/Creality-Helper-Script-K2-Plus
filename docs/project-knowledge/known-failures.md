@@ -213,5 +213,13 @@ readiness. Do not count this as a passing recovery command or disable test.
 Core 0.3.6-dev and retained recovery v7 contain a candidate correction. Disable
 publishes the new registry while the old live resources are still verifiable.
 The pending journal binds those exact paths until removal and directory sync
-complete. Procd start and resume use a 45-second health window. The physical
-disable and independent resume result still need targeted regression.
+complete. Procd start and resume use a 45-second health window. Production
+disable and reactivation passed on the target. Independent v7 stock
+verification passed while Fluidd was stopped. A new interrupted-service
+resume under v7 was not induced.
+
+The central Revert to Stock path has a separate source-level ordering issue:
+its Fluidd handler removes procd resources before publishing the replacement
+registry. Target Revert remains outside this test because the native CFS
+mechanical-idle gate is unresolved. A passing Option 03 disable does not
+qualify central Revert.

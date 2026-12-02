@@ -386,6 +386,22 @@ before running further physical checks.
 - **PASS (offline):** corrected disable ordering and the bounded procd health
   window. Focused service and recovery tests passed 32/32 on Python 3.9.25.
   The full suite passed 256/256 on Linux Python 3.9.25 and 3.15.2.
+- **PASS (direct target):** approved production update to 0.3.6-dev from
+  `a5d8342` installed 15 verified core components and recovery v7 alongside
+  v1–v6. It preserved the exact active Fluidd ownership record, all 257 file
+  hashes and all three startup resources. The update automatically restarted
+  one healthy Fluidd process. The approved stock baseline and library
+  manifest were byte-identical. Independent v7 stock verification, the
+  69-entry history, and native readiness passed.
+- **PASS (direct target):** corrected production disable verified the
+  disabled registry and preserved the 257 owned files. The procd instance,
+  port listener, exact init definition and both links were absent. No
+  transaction journal remained. Independent recovery v7 verified stock
+  integrity while Fluidd was stopped, and native readiness passed.
+- **PASS (direct target):** production Option 03 reactivated the verified
+  disabled installation. Follow-up found all three exact startup resources,
+  257 owned file paths, one matching procd process, pinned HTTP health,
+  native readiness, a valid 75-entry history, and no transaction journal.
 - **BLOCKED:** the controlled reboot requires preceding browser and service
   acceptance. Production removal and reinstall are pending. Fluidd is enabled
   at the verified checkpoint.
