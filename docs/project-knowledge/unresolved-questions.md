@@ -101,6 +101,16 @@ test register is updated.
 
 ## Evidence gaps
 
+TEST 01.04 could not locate the named TEST02.30, TEST03.06, MR46H and MR46L
+records in available local project and reference materials. The accepted
+native Fluidd build comparison and available historical camera records were
+reused. The official browsers still need isolated upload/settings and
+authentication validation, thumbnail-bearing fixtures, and macro grouping
+and visibility validation. Production camera readiness requires sustained
+resource and reconnect testing, simultaneous touchscreen and Creality Print
+preview observations, and independent ownership and recovery validation.
+See the [compatibility matrix](../native-moonraker-frontend-compatibility.md).
+
 - The exact Creality Moonraker upstream ancestor and vendor patch attribution
   remain unknown.
 - The complete raw MR01–MR43 packet and a Moonraker database migration

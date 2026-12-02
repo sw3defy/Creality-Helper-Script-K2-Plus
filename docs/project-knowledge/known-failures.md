@@ -72,3 +72,14 @@ interruption and resume were exercised with disposable Linux fixtures.
 - The historical Creality Print connectivity failure persisted after
   restoring native Moonraker. Its cause and candidate compatibility remain
   unresolved.
+
+## TEST 01.04 direct frontend gaps
+
+- Native Moonraker returned an empty webcam list, and native nginx returned
+  502 for stream and snapshot on all four tested camera routes. The separate
+  workstation relay displayed the live native feed and decoded JPEG snapshots.
+- Fluidd's WebSocket user and users-list calls received native -32601.
+  Corresponding HTTP reads returned 200. Mainsail received native 403 for
+  some directory requests. Keep both error behaviors visible.
+- The native Mainsail settings namespace was absent. The local read policy
+  refused both clients' settings writes. This is separate from native failure.

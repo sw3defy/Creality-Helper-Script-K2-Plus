@@ -1,0 +1,385 @@
+'use strict'
+
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const http = require('node:http')
+const { pipeline } = require('node:stream')
+const { createRequire } = require('node:module')
+const { execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+const { cameraRead, httpRead, rpcRead } = require('./read-policy.cjs')
+
+const [, , workspaceArg, nativeArg, browserPath] = process.argv
+if (!workspaceArg || !nativeArg || !browserPath) {
+  throw new Error('Usage: node native-browser.cjs <asset-and-node-modules-dir> <native-http-origin> <browser-executable>')
+}
+const workspace = path.resolve(workspaceArg)
+const native = new URL(nativeArg)
+if (native.protocol !== 'http:' || native.pathname !== '/' ||
+    native.username || native.password || native.search || native.hash) {
+  throw new Error('Expected the direct native HTTP origin')
+}
+const requireTools = createRequire(path.join(workspace, 'package.json'))
+const { chromium } = requireTools('playwright-core')
+const { WebSocket, WebSocketServer } = requireTools('ws')
+
+const contentTypes = {
+  '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
+  '.webmanifest':'application/manifest+json', '.svg':'image/svg+xml', '.png':'image/png',
+  '.woff2':'font/woff2', '.ico':'image/x-icon', '.webp':'image/webp',
+}
+const order = ['fluidd', 'mainsail']
+const localCamera = process.env.K2_LOCAL_CAMERA === '1'
+const cameraBase = 'http://127.0.0.1:19840'
+const cameraQuery = '?src=diagnostic_camera'
+const exec = promisify(execFile)
+let snapshotTask
+
+async function sampleCamera() {
+  const key = process.env.K2_DIAGNOSTIC_SSH_KEY
+  if (!key) return null
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(native.hostname)) {
+    throw new Error('Camera metrics require a direct IPv4 SSH target')
+  }
+  const { spawn } = require('node:child_process')
+  const script = await fs.readFile(path.join(__dirname, 'native-camera-metrics.py'))
+  const child = spawn('ssh', [
+    '-T', '-i', key, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+    '-o', 'ConnectTimeout=5', 'root@' + native.hostname, 'python3.9 -B -',
+  ], {windowsHide:true, stdio:['pipe','pipe','ignore']})
+  const timer = setTimeout(() => child.kill(), 10000)
+  let output = ''
+  child.stdout.on('data', chunk => { output += chunk })
+  child.stdin.on('error', () => {})
+  try {
+    const code = await new Promise((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', resolve)
+      child.stdin.end(script)
+    })
+    return code === 0 ? JSON.parse(output) : null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function captureSnapshot() {
+  if (!snapshotTask) {
+    snapshotTask = exec(path.join(workspace, 'ffmpeg.exe'), [
+      '-nostdin', '-v', 'error', '-rw_timeout', '7000000',
+      '-i', cameraBase + '/api/stream.mp4' + cameraQuery,
+      '-map', '0:v:0', '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1',
+    ], {encoding:'buffer', timeout:12000, maxBuffer:2 * 1024 * 1024, windowsHide:true})
+      .then(({ stdout }) => {
+        if (stdout[0] !== 255 || stdout[1] !== 216 || stdout.at(-2) !== 255 || stdout.at(-1) !== 217) {
+          throw new Error('No complete JPEG was decoded')
+        }
+        return stdout
+      }).finally(() => { snapshotTask = null })
+  }
+  return snapshotTask
+}
+
+function bridgeCameraUrl(url) {
+  return localCamera && url.pathname === '/go2rtc/api/ws' &&
+    url.searchParams.get('src') === 'diagnostic_camera' &&
+    [...url.searchParams].every(([key, value]) => key === 'src' ||
+      key === 'media' && /^(video|video\+audio|video,audio|video audio)$/.test(value))
+}
+
+function summary(method, result) {
+  if (!result || typeof result !== 'object') return undefined
+  if (method === 'server.info') {
+    return { api: result.api_version_string, klippy: result.klippy_state,
+      failedComponents: result.failed_components?.length, warnings: result.warnings?.length }
+  }
+  if (['printer.objects.query','printer.objects.subscribe'].includes(method)) {
+    const objects = Object.keys(result.status ?? {})
+    return { recognizedObjects: objects.length,
+      temperature: objects.some(x => ['extruder', 'heater_bed'].includes(x)),
+      printStats: objects.includes('print_stats') }
+  }
+  if (method === 'printer.gcode.help') return { commands: Object.keys(result).length }
+  if (method === 'printer.objects.list') {
+    const macros = (result.objects ?? []).filter(x => x.toLowerCase().startsWith('gcode_macro '))
+    return { macros: macros.length, hidden: macros.filter(x => x.toLowerCase().startsWith('gcode_macro _')).length }
+  }
+  if (method === 'server.webcams.list') return { webcams: result.webcams?.length }
+  if (method === 'server.history.list') return { returned: result.jobs?.length }
+  if (method === 'server.files.metadata') return { thumbnails: result.thumbnails?.length ?? 0 }
+  if (method === 'access.info') {
+    return { loginRequired: result.login_required, trusted: result.trusted, registered: result.registered }
+  }
+  if (Array.isArray(result)) return { items: result.length }
+  return undefined
+}
+
+function bridge(name, port, fixtures = false) {
+  const rows = new Map()
+  let notifications = 0
+  const record = (key, status, detail = undefined) => {
+    if (!/^[a-zA-Z0-9._:/?-]{1,125}$/.test(key)) key = 'unclassified'
+    const label = key + ' ' + status
+    const row = rows.get(label) ?? { key, status, count: 0 }
+    row.count++
+    if (detail !== undefined) row.detail = detail
+    rows.set(label, row)
+  }
+  const assets = path.join(workspace, name)
+  const origin = 'http://127.0.0.1:' + port
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 })
+  const server = http.createServer(async (req, res) => {
+    if (req.headers.host !== new URL(origin).host || !req.url?.startsWith('/') ||
+        req.url.startsWith('//') || req.url.includes('\\')) {
+      res.writeHead(400).end()
+      return
+    }
+    const url = new URL(req.url, origin)
+    const bridgeSnapshot = localCamera && req.method === 'GET' &&
+      url.pathname === '/go2rtc/api/frame.jpeg' && url.search === cameraQuery
+    if (bridgeSnapshot) {
+      try {
+        const jpeg = await captureSnapshot()
+        record('go2rtc-snapshot', 200)
+        res.writeHead(200, {'content-type':'image/jpeg', 'cache-control':'no-store'}).end(jpeg)
+      } catch {
+        record('go2rtc-snapshot', 502)
+        res.writeHead(502).end()
+      }
+      return
+    }
+    if (httpRead(req.method, url)) {
+      const camera = cameraRead(url)
+      const backend = new URL(url.pathname + url.search, native)
+      if (camera) backend.port = '4408'
+      const transfer = http.request(backend, { method: req.method }, response => {
+        record(url.pathname + (camera ? url.search : ''), response.statusCode)
+        const headers = {}
+        for (const header of ['content-type', 'content-length', 'cache-control', 'www-authenticate']) {
+          if (response.headers[header]) headers[header] = response.headers[header]
+        }
+        res.writeHead(response.statusCode, headers)
+        pipeline(response, res, () => {})
+      })
+      transfer.on('error', () => { if (!res.headersSent) res.writeHead(502).end() })
+      res.on('close', () => transfer.destroy())
+      transfer.setTimeout(camera ? 12000 : 6000, () => transfer.destroy())
+      transfer.end()
+      return
+    }
+    if (req.method !== 'GET' || /^\/(server|printer|machine|access|webcam)/.test(url.pathname)) {
+      record(url.pathname, 'local-refusal')
+      res.writeHead(403).end()
+      return
+    }
+    try {
+      const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '')
+      const file = path.resolve(assets, relative || 'index.html')
+      if (!file.startsWith(assets + path.sep)) return res.writeHead(403).end()
+      const candidate = path.extname(relative) ? file : path.join(assets, 'index.html')
+      const data = await fs.readFile(candidate)
+      res.writeHead(200, {'content-type': contentTypes[path.extname(candidate)] ?? 'application/octet-stream'}).end(data)
+    } catch { res.writeHead(404).end() }
+  })
+  server.on('upgrade', (req, socket, head) => {
+    const socketUrl = new URL(req.url, origin)
+    const cameraSocket = bridgeCameraUrl(socketUrl)
+    if ((!cameraSocket && req.url !== '/websocket') || req.headers.origin !== origin ||
+        req.headers.host !== new URL(origin).host) { socket.destroy(); return }
+    sockets.handleUpgrade(req, socket, head, client => {
+      const dst = cameraSocket ? new URL('/api/ws' + cameraQuery, cameraBase) :
+        new URL('/websocket', native)
+      dst.protocol = 'ws:'
+      const upstream = new WebSocket(dst, { handshakeTimeout: 5000, maxPayload: 2 * 1024 * 1024 })
+      const pending = new Map()
+      const queued = []
+      const close = () => { upstream.terminate(); client.terminate() }
+      upstream.on('open', () => {
+        record(cameraSocket ? 'go2rtc-media' : 'websocket', 'native-open')
+        for (const data of queued.splice(0)) upstream.send(data)
+      })
+      upstream.on('message', data => {
+        let payload
+        try { payload = JSON.parse(data) } catch { return }
+        if (cameraSocket) {
+          if (client.readyState === WebSocket.OPEN &&
+              ['webrtc/answer', 'webrtc/candidate', 'error'].includes(payload.type)) {
+            record('go2rtc-media', payload.type.replace('/', '-'))
+            client.send(data.toString())
+          }
+          return
+        }
+        if (payload.method === 'notify_status_update') notifications++
+        if (pending.has(payload.id)) {
+          const method = pending.get(payload.id)
+          pending.delete(payload.id)
+          record(method, payload.error ? ('rpc-' + payload.error.code) : 'native-result',
+            summary(method, payload.result))
+          if (fixtures && method === 'server.webcams.list' &&
+              Array.isArray(payload.result?.webcams) && payload.result.webcams.length === 0) {
+            payload.result = { webcams: [{
+              uid: '0104beef-0000-4000-8000-000000000001', name: 'TEST 01.04 camera fixture',
+              enabled:true, service:localCamera ? 'webrtc-go2rtc' : 'mjpegstreamer',
+              target_fps:8, target_fps_idle:5,
+              stream_url:localCamera ? origin + '/go2rtc/' + cameraQuery : '/webcam/?action=stream',
+              snapshot_url:localCamera ? origin + '/go2rtc/api/frame.jpeg' + cameraQuery :
+                '/webcam/?action=snapshot',
+              flip_horizontal:false, flip_vertical:false, rotation:0, aspect_ratio:'4:3',
+              icon:'mdiWebcam', location:'printer', source:'database',
+            }] }
+            data = Buffer.from(JSON.stringify(payload))
+            record(method, 'fixture-record')
+          }
+        }
+        if (client.readyState === WebSocket.OPEN) client.send(data.toString())
+      })
+      client.on('message', data => {
+        let payload
+        try { payload = JSON.parse(data) } catch { return }
+        if (cameraSocket) {
+          if (!['webrtc/offer', 'webrtc/candidate'].includes(payload?.type) ||
+              typeof payload.value !== 'string' || payload.value.length > 12000) return close()
+          if (upstream.readyState === WebSocket.OPEN) upstream.send(data.toString())
+          else if (upstream.readyState === WebSocket.CONNECTING && queued.length < 24) queued.push(data.toString())
+          else close()
+          return
+        }
+        if (!rpcRead(payload)) {
+          record(typeof payload?.method === 'string' ? payload.method : 'unclassified-rpc', 'local-refusal')
+          if (typeof payload?.id === 'number' || typeof payload?.id === 'string') {
+            client.send(JSON.stringify({jsonrpc:'2.0', id:payload.id,
+              error:{code:403,message:'Read-only test refused this request'}}))
+          }
+          return
+        }
+        if (pending.has(payload.id) || pending.size >= 128) return close()
+        pending.set(payload.id, payload.method)
+        if (upstream.readyState === WebSocket.OPEN) upstream.send(data.toString())
+        else if (upstream.readyState === WebSocket.CONNECTING) queued.push(data.toString())
+        else close()
+      })
+      client.on('error', close)
+      client.on('close', close)
+      upstream.on('unexpected-response', (_request, response) => {
+        record('websocket', response.statusCode)
+        response.resume()
+        close()
+      })
+      upstream.on('error', error => {
+        record('websocket', 'native-error', {
+          code: error.code ?? null,
+          closedBeforeOpen: /closed before the connection was established/i.test(error.message),
+          timeout: /timed out/i.test(error.message),
+        })
+        close()
+      })
+      upstream.on('close', close)
+    })
+  })
+  return { origin, start: () => new Promise((resolve, reject) => {
+    server.once('error', reject).listen(port, '127.0.0.1', resolve)
+  }), stop: () => {
+    for (const client of sockets.clients) client.terminate()
+    sockets.close()
+    server.closeAllConnections()
+    server.close()
+  }, evidence: () => ({ statusNotifications: notifications, routes: [...rows.values()] }) }
+}
+
+async function main() {
+  const fixtures = process.env.K2_CAMERA_FIXTURE === '1'
+  const gateways = order.map((name, i) => bridge(name, 14104 + i, fixtures))
+  const allowedOrigins = new Set(gateways.map(gateway => gateway.origin))
+  const baseline = localCamera ? await sampleCamera() : null
+  let liveSample
+  let browser
+  try {
+    for (const gateway of gateways) await gateway.start()
+    browser = await chromium.launch({ executablePath: browserPath, headless: true })
+    const context = await browser.newContext({ viewport: {width: 1365, height: 900}, serviceWorkers:'block' })
+    await context.route('**/*', route => {
+      if (allowedOrigins.has(new URL(route.request().url()).origin)) return route.continue()
+      return route.abort()
+    })
+    await context.routeWebSocket('**/*', route => {
+      const url = new URL(route.url())
+      if (allowedOrigins.has('http://' + url.host) &&
+          (url.pathname === '/websocket' || bridgeCameraUrl(url))) route.connectToServer()
+      else route.close()
+    })
+    const screens = await Promise.all(gateways.map(async gateway => {
+      const page = await context.newPage()
+      let errors = 0
+      page.on('pageerror', () => errors++)
+      await page.goto(gateway.origin, {waitUntil:'domcontentloaded', timeout:20000})
+      await page.waitForTimeout(localCamera ? 15000 : 7000)
+      const inspect = async () => page.evaluate(() => {
+        const text = document.body.innerText
+        return {
+          mounted: document.body.innerText.trim().length > 20,
+          temperatures: /extruder|temperature|heater bed/i.test(text),
+          macros: /macros/i.test(text),
+          disconnected: /reconnecting|connecting to moonraker|moonraker.*disconnected/i.test(text),
+          state: /\b(?:standby|ready|idle)\b/i.test(text),
+          cameraCard: /TEST 01\.04 camera fixture/i.test(text),
+          cameraRendered: [...document.images].some(image =>
+            image.src.includes('/webcam') && image.complete && image.naturalWidth > 0),
+          decodedVideo: [...document.querySelectorAll('video')].map(video => ({
+            frames: video.getVideoPlaybackQuality().totalVideoFrames,
+            width: video.videoWidth, height: video.videoHeight,
+          })).filter(video => video.frames > 0),
+        }
+      })
+      const initial = await inspect()
+      let advanced = false
+      let snapshot = null
+      if (localCamera) {
+        await page.waitForTimeout(2500)
+        const next = await inspect()
+        advanced = Boolean(initial.decodedVideo[0] &&
+          next.decodedVideo[0]?.frames > initial.decodedVideo[0].frames)
+        liveSample ??= (async () => {
+          const response = await fetch(cameraBase + '/api/streams' + cameraQuery, {
+            signal:AbortSignal.timeout(2500),
+          })
+          const stream = response.ok ? await response.json() : {}
+          const streams = {producers:stream.producers?.length, consumers:stream.consumers?.length}
+          return {...streams, nativeProcesses:await sampleCamera()}
+        })()
+        await liveSample
+        snapshot = await page.evaluate(async () => {
+          const response = await fetch('/go2rtc/api/frame.jpeg?src=diagnostic_camera')
+          if (!response.ok) return {status: response.status}
+          const image = await createImageBitmap(await response.blob())
+          const dimensions = {status:response.status, width:image.width, height:image.height}
+          image.close()
+          return dimensions
+        }).catch(() => ({status:'browser-error'}))
+      }
+      const nav = await page.locator('a[href]').evaluateAll(anchors => [...new Set(
+        anchors.map(el => el.getAttribute('href')).filter(href => /^(?:\/|#\/)(?:jobs|files|gcodes|history|settings)(?:[/?#]|$)/.test(href))
+      )])
+      const pages = []
+      for (const href of nav) {
+        await page.goto(new URL(href, gateway.origin).href, { waitUntil: 'domcontentloaded' })
+        await page.waitForTimeout(4000)
+        pages.push({ route: href, ...await inspect() })
+      }
+      await page.goto(gateway.origin, {waitUntil:'domcontentloaded'})
+      await page.reload({waitUntil:'domcontentloaded'})
+      await page.waitForTimeout(localCamera ? 12000 : 4500)
+      return { initial, advanced, snapshot, pages, refreshed: await inspect(), pageErrors: errors }
+    }))
+    const evidence = order.map((name, i) => ({ name, ...screens[i], ...gateways[i].evidence() }))
+    console.log(JSON.stringify({ webcamFixture:fixtures, baseline,
+      simultaneousCamera:await liveSample, evidence }, null, 2))
+  } finally {
+    if (browser) await browser.close()
+    for (const gateway of gateways) gateway.stop()
+  }
+}
+
+main().catch(error => {
+  console.error(error.name + ': ' + error.message.split('\n')[0])
+  process.exitCode = 1
+})

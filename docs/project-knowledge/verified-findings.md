@@ -345,6 +345,22 @@ remains limited to the project owner's current explicit assignment.
   lifecycle paths do not exist; their menu entries remain locked. The complete offline suite
   passed 199/199 on each Linux Python 3.9.25 and 3.15.2 runtime.
 
+## TEST 01.04 — Live native API and browser findings
+
+- Official Fluidd v1.38.1 and Mainsail v2.19.0 displayed state and temperatures
+  using native API 1.0.5. Both received the native macro inventory and history.
+- Both official frontends decoded the live camera simultaneously and after
+  refresh through one workstation go2rtc source and two consumers. Both
+  decoded 1920 × 1080 JPEG snapshots in the diagnostic fixture. The native
+  MJPEG routes failed independently of that fixture.
+- Post-test target checks passed for core ownership, captured reference and
+  history, the original installed approval bundle, and independent stock
+  integrity. Native Fluidd and Moonraker responded, Klipper reported ready,
+  and the CFS status object remained readable.
+
+See the [compatibility matrix](../native-moonraker-frontend-compatibility.md)
+for exact outcome boundaries and camera resource measurements.
+
 ## Evidence references
 
 - TEST 01.03B compared selected live code with the committed device reference:

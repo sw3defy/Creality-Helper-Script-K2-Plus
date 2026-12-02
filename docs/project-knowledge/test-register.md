@@ -175,3 +175,16 @@ Physical checks remain out of scope.
 | Core suite | **PASS (offline):** 208 tests each on Linux Python 3.9.25 and 3.15.2. Archived core shell files passed BusyBox syntax checks. |
 | Post-probe stock verification | **PASS (physical):** the incomplete extraction was removed from the owned diagnostic stage. The successful probe remains private. Core ownership, stock integrity and reference history validated. Approved files and committed capture manifest matched SR.04A. Native Klippy ready, Fluidd HTTP 200 and CFS connectivity and capacity verified. |
 | ARMv7 service dependencies and activation | **BLOCKED:** six of 33 locked packages lack compatible packaged wheels at the target glibc ceiling, and the emulated ARMv7 Debian entry point returned `exec format error`. No verified CFS idle interlock, candidate Creality Print parity, or integrated feature lifecycle exists. Menu option 02 stays locked. |
+
+## TEST 01.04 — Native Moonraker compatibility
+
+| Check | Result and boundary |
+|---|---|
+| Release integrity | **PASS (offline):** both official frontend archives matched the recorded SHA-256 digests. The go2rtc and FFmpeg diagnostic archives were verified separately. |
+| Native API and official browsers | **PASS (target reads):** both connected to native API 1.0.5 and displayed printer state and temperatures. Macro inventory, history and refresh passed. Direct file, settings and authentication restrictions are in the [compatibility matrix](../native-moonraker-frontend-compatibility.md). |
+| Direct camera | **FAIL (target reads):** native webcam list empty and all eight native MJPEG stream/snapshot checks returned HTTP 502. |
+| Live camera and snapshots | **PASS (target reads, workstation fixture):** both decoded advancing live video simultaneously and after refresh. Both decoded live snapshots. One workstation process reported one producer and two consumers. The relay's direct JPEG endpoint returned 500, with actual FFmpeg decoding used for the successful fixture snapshots. |
+| Camera process sampling | **PASS (measurement only):** native camera process counts stayed unchanged during concurrent playback. Native `webrtc_local` CPU rose from 16.74% to 58.51% of one core in short samples. This does not establish sustained overhead or vendor preview coexistence. |
+| Read-only request policy | **PASS (offline):** two Node tests verify scope and refuse upload, delete, settings mutations, print start and other hardware commands. All diagnostic scripts passed their syntax checks. No official frontend write transaction was tested. |
+| Post-test native verification | **PASS (target reads):** installed ownership, original approval, capture manifest and history validated, and the retained independent checker exited zero. Native Fluidd and Moonraker responded, Klipper stayed ready, and the native CFS status object remained readable. |
+| Production acceptance | **BLOCKED:** production authentication, ownership/recovery, unresolved frontend behavior, and camera coexistence and sustained load remain open. No target deployment, native restart, or mechanical validation was performed. |

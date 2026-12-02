@@ -33,3 +33,16 @@ Changing recovery support requires a reviewed version migration before option 32
 can accept an installation using different recovery support.
 
 These decisions do not constitute printer acceptance or authorize deployment.
+
+## TEST 01.04 — Native Moonraker first
+
+Retain native Creality Moonraker as the authoritative service. Pause the
+upstream replacement and remaining ARMv7 wheel work until an observed
+requirement proves that native Moonraker and independent additions cannot
+meet it. Retain the candidate artifacts and prior evidence.
+
+The official frontends can use the native status and history APIs directly.
+The [camera diagnostic](../native-moonraker-frontend-compatibility.md) proves
+that a workstation relay can share the native video source. Any production
+addition needs a separate scope, authentication preservation, exact ownership
+and tested recovery. The diagnostic has no production entry point.
