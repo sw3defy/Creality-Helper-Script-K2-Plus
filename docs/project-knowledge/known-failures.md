@@ -109,6 +109,16 @@ recovered the tested WebRTC scenarios without using the HTTP MP4 fallback.
 
 ## TEST 01.09A
 
+- The first authorized 0.3.3-dev target update stopped before transaction
+  staging because the incoming layout validator required the new
+  `scripts/stock-first-feature-payload/` directory in the installed 0.3.2-dev
+  tree. That directory was not present in the prior core's ownership manifest.
+  No core exchange, reference change, Fluidd install or activation occurred.
+  The validator now derives required directories only from exact registered
+  file paths, preserving strict rejection of unowned directories while allowing
+  old-core migration. The old-layout regression and Python 3.9.25 suite pass;
+  physical retry is pending.
+
 - The first `stop_exact` smoke test exposed that a just-exited child can remain
   briefly visible in `/proc` and can leave TCP TIME_WAIT state. Stop handling
   now ceases checking/signaling once the recorded identity no longer matches;

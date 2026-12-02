@@ -1315,10 +1315,16 @@ def validate_install_layout(app_root, registry):
         owned.update(item["path"] for item in feature["owned_paths"])
     expected = owned | {REGISTRY_NAME}
     actual = set()
-    expected_dirs = {"bin", "scripts", "scripts/integrity",
-                     "scripts/stock-first-feature-payload", "references",
-                     APPROVED_DIR, CANDIDATE_DIR}
-    expected_dirs.update(feature_directories(registry))
+    # Derive directories from registered file paths so a newer checker can
+    # validate the previous core layout before migrating it. Newly introduced
+    # recovery directories become required only after the incoming core owns a
+    # file beneath them; unknown directories still fail closed.
+    expected_dirs = set()
+    for relative in expected:
+        directory = os.path.dirname(relative)
+        while directory:
+            expected_dirs.add(directory)
+            directory = os.path.dirname(directory)
     actual_dirs = set()
     for root, dirs, files in os.walk(app_root, followlinks=False):
         for name in list(dirs):

@@ -118,6 +118,12 @@ required.
 
 ## TEST 01.09A — Manual Fluidd lifecycle
 
+When a new core introduces a recovery directory, the incoming ownership
+validator must accept the previous core layout before migration while still
+rejecting every unregistered path. Required directories are derived from the
+registered file paths; a new recovery directory becomes required in the new
+core because its manifest owns the recovery payload beneath it.
+
 Use the existing static feature transaction and registry for Fluidd v1.38.1.
 Serve only the verified official distribution from an independently owned
 Python standard-library HTTP process on port 8088. Native Moonraker remains the

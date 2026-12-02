@@ -509,9 +509,11 @@ public repository.
   stop/restart, cross-port duplicate refusal, occupied-port refusal, PID reuse
   refusal, unexpected exit and read-only HTTP behavior. Mocked retained-recovery
   fixtures verified interrupted activation and shutdown without the frontend.
-- Full regression passed 239/239 on Linux Python 3.9.25 and 239/239 on Linux
-  Python 3.15.2. BusyBox 1.37 syntax and ShellCheck checks passed for the
-  unchanged start and recovery shell entry points.
+- After the recovery-directory migration correction, full regression passed
+  240/240 on Linux Python 3.9.25, including 97/97 bootstrap tests. The previous
+  239/239 Linux Python 3.15.2 run predates this correction and was not repeated
+  on Linux Python 3.15.2 during this session. BusyBox 1.37 syntax and ShellCheck
+  checks passed for the unchanged start and recovery shell entry points.
 - An active-feature fixture remained byte-identical with its runtime registry
   state through an offline core update. Recovery v3 publication retained v1/v2
   fixture directories and approved reference bytes. Physical migration from
@@ -527,4 +529,8 @@ public repository.
   parent directories are root-owned and mode 0700. Post-stage package digest,
   core/registry, no-optional-features, approved reference manifest, history,
   retained recovery-v2, stock integrity and native-service checks passed. The
-  ZIP was not expanded, installed, activated or served.
+  ZIP was not expanded, installed, activated or served. The first core update
+  attempt stopped before publication when the incoming checker rejected the
+  absent recovery-payload directory in the prior 0.3.2 layout. The validator
+  now derives exact directories from the ownership registry, and a synthetic
+  0.3.2-layout regression passes. No target installation files were changed.

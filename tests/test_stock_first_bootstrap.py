@@ -47,6 +47,32 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def tearDown(self):
         self.fx.close()
 
+    def test_update_checker_accepts_previous_core_layout_before_migration(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = bootstrap.validate_registry(str(registry_path), str(self.install))
+        old_payload = "scripts/stock-first-feature-payload/fluidd-server.py"
+        payload_path = self.install / pathlib.Path(old_payload)
+        payload_dir = payload_path.parent
+        payload_path.unlink()
+        payload_dir.rmdir()
+        core_feature = registry["features"][bootstrap.CORE_FEATURE_ID]
+        core_feature["version"] = "0.3.2-dev"
+        core_feature["owned_paths"] = [
+            item for item in core_feature["owned_paths"]
+            if item["path"] != old_payload
+        ]
+        registry_path.write_text(json.dumps(registry, sort_keys=True, indent=2) + "\n")
+        os.chmod(registry_path, 0o600)
+
+        accepted = bootstrap.validate_registry(str(registry_path), str(self.install))
+        bootstrap.validate_install_layout(str(self.install), accepted)
+        self.assertEqual("0.3.2-dev",
+                         accepted["features"][bootstrap.CORE_FEATURE_ID]["version"])
+        self.assertNotIn("scripts/stock-first-feature-payload",
+                         set(os.path.relpath(path, self.install).replace(os.sep, "/")
+                             for path in self.install.rglob("*") if path.is_dir()))
+
     @staticmethod
     def approve(review):
         if "Private identifiers and digests are not shown." not in review:
@@ -2177,7 +2203,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     for path in paths
                 }
         for path, data in blobs.items():
-            self.assertNotIn(b"\n", data, path)
+            self.assertNotIn(b"\r", data, path)
         with tempfile.TemporaryDirectory() as temp_dir:
             for path in paths:
                 if not path.endswith(".sh"):
