@@ -347,6 +347,13 @@ remains limited to the project owner's current explicit assignment.
 
 ## Evidence references
 
+- TEST 01.03B compared selected live code with the committed device reference:
+  49 Moonraker code files, 174 Klipper code files, and eight service and
+  executable files matched both stored trees. The pinned independent ARMv7
+  Python 3.11.18 probe passed on the printer, including parsing 92 candidate
+  files. These are native reference and interpreter results. Service startup,
+  candidate client compatibility, and the full ARMv7 wheel set remain open.
+
 See the test register for historical K2-MR reports, supervisor-supplied
 acceptance summaries and offline results. Original detailed records are in the
 historical validation repository; private reference archives stay outside this

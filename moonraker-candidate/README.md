@@ -14,7 +14,10 @@ It does not establish full Creality compatibility. In particular, Creality
 Print discovery, Cloud/touchscreen/device-manager integration, exact native
 file-watcher semantics, and Python 3.9 target compatibility remain unresolved.
 Upstream v0.11.0 declares Python `>=3.10`; the recorded native runtime is
-Python 3.9. This candidate must not be deployed or connected to a printer.
+Python 3.9. TEST 01.03B ran an independent ARMv7 Python interpreter on the
+printer and parsed the pinned candidate sources without starting the service.
+See the [target readiness report](../docs/moonraker-target-readiness-0103b.md)
+for the diagnostic and the remaining deployment gates.
 
 This package is an independent Moonraker program, not Helper Script code. It
 contains no Creality source, firmware, configuration, macros, credentials, or

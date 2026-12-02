@@ -1,9 +1,9 @@
 # Creality-compatible Moonraker offline candidate
 
-Status: **offline research candidate only; not deployment-ready**. No printer,
-native Moonraker, service, configuration, database, or stock file was contacted
-or changed. This candidate is an independent upstream program, not a Moonraker
-replacement approval.
+Status: **candidate service remains offline**. TEST 01.03B verified an independent
+ARMv7 interpreter and candidate source parsing on the printer. The project still
+requires the ARMv7 dependency set, native compatibility, and a verified recovery
+and safety design before activation. See the [target readiness report](moonraker-target-readiness-0103b.md).
 
 ## Pinned source and license
 
@@ -98,7 +98,7 @@ does not authorize it.
 
 ### Mandatory central recovery gate
 
-Any future Moonraker candidate deployment must be covered by menu option 30,
+Any future Moonraker candidate deployment must be covered by menu option 31,
 **Revert to Stock Creality**, and its independent recovery entry point before
 physical acceptance. Recovery must verify idle/native state, use the exact
 ownership registry and transaction journal, and disable only candidate-owned
@@ -134,7 +134,7 @@ dependency resolution proves target installability.
 | Official full Fluidd/Mainsail release assets | **PASS (static inventory only)** — official `fluidd.zip` v1.38.1 (259 files, 101 JS files, SHA-256 `eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6`) and `mainsail.zip` v2.19.0 (200 files, 145 JS files, SHA-256 `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`) were fetched from the official GitHub release assets in memory and scanned without retaining or modifying the ZIPs. | Identifier inventory only: 109 Fluidd and 152 Mainsail `server.*`/`machine.*` API identifiers. Not a browser/runtime integration test. |
 | Full official Fluidd/Mainsail UI integration | **BLOCKED** — no full dashboard was run against a synthetic Klipper-connected candidate. The target Python mismatch, missing fake Klippy end-to-end harness, and unresolved client expectations prevent a meaningful runtime acceptance. | No physical client or printer test. The frontend matrix remains source-level evidence. |
 | Creality Print discovery | **BLOCKED** — mandatory proprietary client behavior is not established by available offline evidence. | Do not claim compatibility. Requires a later, separately authorized controlled acceptance plan. |
-| ARMv7, BusyBox/ShellCheck | **NOT RUN** — no ARM binary was produced; candidate has no shell entry point or target package yet. | Historical DEV-ENV results remain historical and are not candidate acceptance. |
+| ARMv7, BusyBox/ShellCheck | **Historical offline scope:** no ARM binary or target package was prepared in TEST 01.02. | TEST 01.03B later passed a target interpreter and source parsing diagnostic. The candidate service still requires a complete ARMv7 dependency set. |
 
 The upstream repository's test requirements do not pin pytest/pytest-asyncio.
 The temporary test environment selected pytest 9.2.0 and pytest-asyncio 1.5.0;

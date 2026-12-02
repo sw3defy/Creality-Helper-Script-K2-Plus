@@ -64,12 +64,14 @@ test register is updated.
   on the target without changing native service/startup/configuration or sharing
   native sockets, state, dependencies, or files? This assignment remains
   offline; no process will be started on the printer.
-- Does ARMv7 emulation remain operational after Docker Desktop restart in the
-  current environment? Prior failures reported exec-format errors; no successful
-  current execution is established by this cleanup pass.
-- Can a supported Python 3.9-compatible upstream base or carefully maintained
-  backport be produced without losing v0.11 security and API correctness? The
-  selected v0.11.0 source explicitly requires Python 3.10 or later.
+- Can a pinned ARMv7 builder produce and validate the six locked dependency
+  wheels missing at the glibc 2.29 ceiling? TEST 01.03B ran the independent
+  Python 3.11.18 probe on the physical target. The current Docker ARMv7
+  container entry failed with `exec format error`.
+- Can a native-authoritative architecture deliver the required frontend
+  functionality without duplicate execution? TEST 01.03B retains native
+  Python and has no verified runtime switch, CFS idle interlock, candidate
+  Creality Print parity, or feature lifecycle with independent recovery.
 - Which pinned Fluidd and Mainsail production builds and API paths should be
   used for a synthetic end-to-end candidate harness? The native Fluidd bundle
   is verified as upstream v1.30.0 at `f3e4ac3c5c795051af26c6d195b6fd768c1e8906`,

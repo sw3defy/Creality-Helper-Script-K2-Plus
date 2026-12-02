@@ -57,3 +57,18 @@ history chain validated. The separately approved physical reinstall then reused
 the original approved files byte for byte and verified the existing capture.
 The installed component hashes and ownership registry passed. Journal
 interruption and resume were exercised with disposable Linux fixtures.
+
+## TEST 01.03B candidate blockers
+
+- The initial broad runtime extraction exceeded the diagnostic deadline.
+  Staging just the interpreter and standard library allowed the same pinned
+  runtime archive to pass the physical probe.
+- A new ARMv7 Debian container launch failed before starting its shell with
+  `exec format error`. DEV-ENV-03B's successful emulation is historical.
+  Direct execution of the pinned diagnostic on the printer passed.
+- Six pinned dependencies have no matching published wheel in the upstream
+  lock for ARMv7 CPython 3.11 with the target glibc ceiling. See the [readiness
+  report](../moonraker-target-readiness-0103b.md) for the exact versions.
+- The historical Creality Print connectivity failure persisted after
+  restoring native Moonraker. Its cause and candidate compatibility remain
+  unresolved.
