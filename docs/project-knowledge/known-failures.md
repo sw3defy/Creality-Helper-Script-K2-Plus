@@ -50,4 +50,7 @@ SR.04A corrected both designs and exercised the fixes in Linux fixtures.
 The installed registry file is now recorded explicitly for removal. Resume
 validates journal metadata separately from still-present files and uses the
 durable unlink intent to handle interruption after removal but before cursor
-publication. The physical result is recorded separately in the test register.
+publication. The physical option 32 run passed in SR.04A. With the installation
+removed, the independent entry point passed stock verification, the retained
+approved files and capture manifest matched their original digests, and the
+history chain validated. Physical reinstall remains a separate acceptance step.
