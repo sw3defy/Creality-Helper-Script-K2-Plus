@@ -86,6 +86,16 @@ one exact upload-offset file, and dated `pipe-YYYYMMDD.json` files. It still
 requires path membership, type, owner, group, permissions, CFS-file presence,
 and the separately copied entry digest to verify. Exact changed relative paths
 are recorded only in the root-only private manifest. New synthetic coverage
-and the full 205-test suite pass on Linux Python 3.9.25 and 3.15.2. Physical
-reference publication remains pending until the next accepted package passes
-target parsing and a complete manifest/database verification.
+and the full 205-test suite pass on Linux Python 3.9.25 and 3.15.2. The
+accepted `680f61a` package passed target Python 3.9.12 parsing and shell syntax
+checks. The authorized physical capture then completed and independently
+validated: 11,885 ROM entries, 11,728 working entries, one LMDB archive, two
+runtime socket exclusions, and two allowlisted volatile changes. Its committed
+manifest records 386 scoped ROM/active differences. Root-only storage is about
+820 MiB. Moonraker remained ready, print state standby, Fluidd HTTP 200, and
+more than 26 GB remained free. Capture took about 17 minutes, measured from the
+target process elapsed-time check shortly before return; this is approximate,
+not a recorded monotonic start/end interval. Existing core `0.2.0-dev` passed
+read-only ownership/layout verification; updating to the accepted package is
+pending its separate required confirmation. Reference reuse and post-update
+checks are also pending.

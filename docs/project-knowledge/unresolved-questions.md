@@ -12,14 +12,17 @@ test register is updated.
 - Docker Desktop ARMv7 execution was restored and re-verified in DEV-ENV-03B;
   SR.02 did not restart Docker or repeat the completed ARM checks. No unresolved
   Docker emulation defect is currently recorded.
-- What are the measured target storage and service effects of capturing the
-  full ROM, selected active `/usr/share` and Python/application trees, and
-  consistent LMDB snapshot? The authorized first attempt stopped before data
-  copy; the corrected capture and its service/storage monitoring remain pending.
-- Can LMDB `Environment.copy()` run on the live target database without
-  disrupting Moonraker or changing meaningful database state? The public
-  Python API is documented and target py-lmdb 0.97 is present, but no capture
-  was executed; only a controlled acceptance can resolve runtime behavior.
+- Can the native CFS JSON records be captured as a transactionally consistent
+  pair while preserving live service operation? The first device-specific
+  reference now contains individually hashed copies and records which allowlisted
+  paths changed during capture; it does not assert that rapidly changing CFS
+  records represent the same instant. A future native-supported snapshot
+  mechanism would be needed to make that stronger claim.
+- Physical `Environment.copy()` of the live target LMDB completed within the
+  bounded capture. Moonraker remained responsive and Klippy ready during
+  verification. This records a successful observation on this device only; it
+  does not establish behavior on other targets or validate every database
+  consumer's consistency expectations.
 - Feature installation/update/removal call sites do not exist yet. How should
   each future feature transaction use the shared history event API? These
   options must stay locked until event ordering and verified failure outcomes

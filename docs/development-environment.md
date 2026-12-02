@@ -134,18 +134,29 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   JSON names, while retaining per-entry digest verification and stable path,
   type, owner, group and mode checks. The private root-only capture manifest
   records changed paths. Targeted tests passed 28/28 and complete suites passed
-  205/205 on Linux Python 3.9.25 and 3.15.2. The regression suites are offline;
-  a successful physical capture is still pending.
+  205/205 on Linux Python 3.9.25 and 3.15.2. The accepted physical retry
+  completed with 11,885 ROM entries, 11,728 working entries, one LMDB archive,
+  two excluded runtime sockets, two recorded allowlisted volatile changes, and
+  386 scoped ROM/active differences. An independent target pass validated the
+  committed manifest and content hashes. The reference uses 839,428 KiB and
+  left more than 26 GB free. Approximate capture duration was 17 minutes based
+  on the observed target process elapsed time shortly before return; no precise
+  start/end timer was recorded.
 - Capture consent and physical-idle confirmation were supplied for this
   assignment. A separate update consent is required only after capture and
-  reference verification pass. No native file, database, service, configuration
-  or hardware operation has been changed or invoked.
+  reference verification pass. Post-capture checks report Moonraker HTTP ready,
+  print state `standby`, and native Fluidd HTTP 200. The existing `0.2.0-dev`
+  core and its 15 owned paths pass read-only registry/layout checks; updating to
+  verified `0.3.0-dev` remains pending its separate confirmation. No native
+  file, database, service, configuration or hardware operation has been changed
+  or invoked.
 
 ## Modified files
 
 - `AGENTS.md`, `README.md` — permanent recovery policy and current offline/physical status.
 - `docs/development-environment.md`, `docs/moonraker-candidate.md`, `docs/moonraker-comparison.md` — DEV-ENV/TEST findings, candidate strategy and prior source comparisons.
-- `docs/project-knowledge/architecture-decisions.md`, `known-failures.md`, `test-register.md`, `unresolved-questions.md`, `verified-findings.md` — recovery requirements, read-only TEST 01.03 evidence, exact Fluidd build comparison and test outcomes.
+- `docs/project-knowledge/README.md`, `architecture-decisions.md`, `known-failures.md`, `test-register.md`, `unresolved-questions.md`, `verified-findings.md` — recovery requirements, read-only TEST 01.03 evidence, exact Fluidd build comparison and test outcomes.
+- `docs/stock-reference-library.md`, `scripts/stock-first-reference.py`, `tests/test_stock_first_reference.py` — physical capture results, narrowly allowlisted volatile-file consistency handling, manifest reporting, and regression coverage.
 - `docs/stock-first-bootstrap.md`, `docs/stock-first-recovery.md` — option-30 design, operation manifest, offline tests and current CFS-idle blocker.
 - `scripts/stock-first-bootstrap.py`, `stock-first-menu.py`, `stock-first-ui.py`, `stock-first-recovery.py`, `stock-first-recovery.sh` — register, display and invoke the independent recovery path.
 - `tests/test_stock_first_bootstrap.py`, `test_stock_first_ui.py`, `test_stock_first_recovery.py` — core-version fixture, menu, read-only state gate, ownership and interruption tests.

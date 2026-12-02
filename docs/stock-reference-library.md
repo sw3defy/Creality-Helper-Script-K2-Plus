@@ -80,7 +80,32 @@ changed relative paths. This makes the captured state a bounded point-in-time
 snapshot; it does not claim that rapidly changing CFS records are mutually
 transactional, and these files are never restored automatically. Offline
 coverage is 28 targeted and 205 full regression tests on Python 3.9.25 and
-3.15.2. A successful target reference is still required.
+3.15.2. The accepted physical capture recorded two changed paths and completed
+the final rescan and independent reference validation.
+
+## TEST SR.03 first physical device reference
+
+The first device-specific reference was captured on the authorized K2 Plus
+after the owner confirmed physical idle. The capture took approximately 17
+minutes, using the target Python process elapsed-time observation shortly
+before it returned; an exact monotonic start/end timer was not recorded. The
+committed entry occupies 839,428 KiB on UDISK, leaving over 26 GB free. Its
+validated manifest contains 11,885 ROM entries, 11,728 working entries, one
+LMDB archive, two runtime socket exclusions, two allowlisted volatile working
+paths changed during capture, and 386 scoped ROM/active differences. An
+independent target validation recomputed and accepted the manifest and content
+checks. The capture manifest itself remains root-only on the printer; no private
+firmware data, user-state file contents, identity key or digest is published.
+
+Moonraker remained HTTP responsive with Klippy `ready`, print state `standby`,
+and native Fluidd HTTP 200 after capture. No native file, database, service,
+configuration, calibration or hardware was modified. LMDB `Environment.copy()`
+completed during live operation on this target. The two mutable CFS state files
+were individually copied and hashed, but their values are not guaranteed to
+represent one atomic point in time and are never eligible for automatic restore.
+The Helper Script core remained `0.2.0-dev` at the time of this capture; the
+verified `0.3.0-dev` package update is a separate operation requiring its own
+confirmation.
 
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
@@ -197,8 +222,10 @@ library after simulated Complete Uninstall.
   history events. Feature installation, update and removal paths do not yet
   exist; their menu options remain locked and they must use this API before
   becoming available.
-- Verify ownership/modes and complete ROM/active differences on a captured
-  device-specific reference. No active printer snapshot has been produced.
+- The first device-specific reference is published and validates on this
+  printer. Verify actual external export, preservation through Complete
+  Uninstall, and the captured tree against any future native-format stock
+  integrity acceptance.
 - Verify the reference survives real Complete Uninstall and export to external
   storage; synthetic tests alone do not prove physical recovery.
 - Verify full Fluidd and Mainsail macro groups/parameters against their exact

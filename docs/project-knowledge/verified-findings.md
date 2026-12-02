@@ -304,14 +304,23 @@ remains limited to the project owner's current explicit assignment.
 - A later private diagnostic compared target source-state snapshots around the
   failed long capture and identified native mutable CFS and GUI state JSON
   files. A short read-only sample confirmed continuous updates to the two CFS
-  files. The code now allows content/size/mtime variance only for two exact CFS
-  JSON paths, one exact GUI upload-offset path, and the date-shaped GUI pipe
-  JSON name; file type, uid, gid, mode, path membership, and per-copy digest
-  verification remain required. Changed paths are listed only in the root-only
-  private capture manifest. This is a scoped consistency policy for an
-  immutable point-in-time copy, not permission to restore or classify the live
-  values as original stock. Synthetic tests and the complete 205-test suites
-  pass on Python 3.9.25 and 3.15.2. Physical publication is still pending.
+  files. The code permits content/size/mtime variance only for the two exact CFS
+  paths, one exact GUI upload-offset path, and date-shaped GUI pipe JSON names;
+  file type, uid, gid, mode, path membership, and per-copy digest verification
+  remain required. Changed paths are listed only in the root-only private
+  capture manifest. The accepted target capture recorded two changed paths and
+  passed independent committed-reference validation over 11,885 ROM entries,
+  11,728 working entries and one LMDB archive. The captured files are an
+  immutable point-in-time copy, not a transactional CFS snapshot and not stock
+  restore material. Complete offline suites passed 205/205 on Python 3.9.25 and
+  3.15.2; target Python 3.9.12 package syntax checks passed.
+- The first authorized physical Stock Reference Library entry is now committed
+  on the device. It preserves ROM and active native trees separately, records
+  the exact ROM UDISK mount exclusion, scoped active differences, runtime socket
+  omissions and volatile-file changes, and includes the target LMDB copy.
+  Validation returned 11,885 ROM entries, 11,728 working entries and 386
+  scoped ROM/active differences. This does not establish target-wide software
+  compatibility or prove simultaneous consistency of live CFS state files.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature
