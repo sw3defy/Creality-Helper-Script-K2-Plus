@@ -61,6 +61,13 @@ and verifies the socket set has not changed before publication. Other unsupporte
 special files remain fatal. The offline synthetic regression passes; target
 capture remains to be verified.
 
+One target attempt then failed the final source-stability check after copying.
+The journal and stage were removed. The exact changed path was not retained.
+The current offline-tested rule ignores size and mtime only on a directory
+containing explicitly excluded runtime sockets, while retaining ownership,
+permission, child-file, and socket-set verification. A complete target capture
+is still required to validate this correction.
+
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
 delay-image/video media, local G-code, generated thumbnail media, OTA archives,

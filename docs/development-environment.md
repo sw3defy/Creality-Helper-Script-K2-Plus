@@ -123,6 +123,15 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   with final rescan requiring the same socket set. The targeted reference tests
   passed 26/26 and the full suite passed 203/203 on Linux Python 3.9.25 and
   3.15.2. Target retry remains pending.
+- The next target capture ran for roughly 15 minutes, reached final source
+  rescan, and aborted because a selected source state had changed. Its journal
+  and stage were removed and no reference was published. Moonraker remained
+  HTTP 200, print state remained `standby`, and free space remained above 26 GB.
+  The exact changed path was not retained. The next offline-tested correction
+  ignores size/mtime only for parent directories of explicitly excluded sockets;
+  it retains all other metadata/content and socket-set checks. The corrected
+  suites passed 27/27 targeted tests and 204/204 full tests on both Linux Python
+  3.9.25 and 3.15.2. Physical retry remains pending.
 - Capture consent and physical-idle confirmation were supplied for this
   assignment. A separate update consent is required only after capture and
   reference verification pass. No native file, database, service, configuration

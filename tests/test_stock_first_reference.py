@@ -227,6 +227,35 @@ class ReferenceLibraryTests(unittest.TestCase):
         self.assertEqual(["etc/native-control.sock"], result["manifest"][
             "capture_scope"]["working_runtime_socket_exclusions"])
 
+    def test_source_state_ignores_metadata_only_for_socket_parent_directory(self):
+        socket_dir = self.active / "etc/runtime-sockets"
+        socket_dir.mkdir()
+        config = self.active / "etc/native.conf"
+        config.write_text("stable\n")
+        socket_path = socket_dir / "native.sock"
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            listener.bind(str(socket_path))
+            entries = {"etc": str(self.active / "etc"),
+                       "etc/runtime-sockets": str(socket_dir),
+                       "etc/native.conf": str(config)}
+            before = reference._source_state(
+                str(self.active), entries,
+                reference._socket_parent_directories(("etc/runtime-sockets/native.sock",)))
+            old = os.stat(socket_dir)
+            os.utime(socket_dir, ns=(old.st_atime_ns, old.st_mtime_ns + 2_000_000_000))
+            after = reference._source_state(
+                str(self.active), entries,
+                reference._socket_parent_directories(("etc/runtime-sockets/native.sock",)))
+            self.assertEqual(before, after)
+            config.write_text("changed\n")
+            changed = reference._source_state(
+                str(self.active), entries,
+                reference._socket_parent_directories(("etc/runtime-sockets/native.sock",)))
+            self.assertNotEqual(after, changed)
+        finally:
+            listener.close()
+
     def test_unverified_database_copy_method_blocks_capture(self):
         (self.active / "etc/native.sqlite3").write_bytes(b"database")
         with self.assertRaisesRegex(reference.ReferenceError, "consistent backup"):

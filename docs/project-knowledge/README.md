@@ -74,3 +74,11 @@ while continuing to fail closed on other special files. The targeted suite
 passed 26/26 and the complete suite passed 203/203 on Linux Python 3.9.25 and
 3.15.2. A new target package retry is pending; no physical reference has yet
 been committed.
+
+The next target capture reached final source rescan after about 15 minutes,
+then failed its source-stability check and cleaned its journal/stage. The cause
+was not captured; volatile metadata on the parent directory of the explicitly
+excluded Wi-Fi sockets is a hypothesis. The code now ignores only that
+directory's size/mtime while preserving its type, ownership, permissions, file
+content and socket-set checks. Offline coverage passes 27 targeted and 204 full
+tests on each Python runtime. Target recapture remains pending.

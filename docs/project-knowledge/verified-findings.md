@@ -296,6 +296,11 @@ remains limited to the project owner's current explicit assignment.
   implementation omits sockets from the tree and records their relative paths
   in the private manifest; final rescan must confirm the set is stable. A
   synthetic test covers socket omission and recording.
+- The socket-parent correction ignores only size and mtime of a directory whose
+  excluded runtime socket endpoints are separately recorded and compared across
+  capture. It still checks directory type, owner, group, permissions, selected
+  child membership, regular-file content, and socket set. This is offline test
+  evidence; the target's previous changed path was not retained.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature

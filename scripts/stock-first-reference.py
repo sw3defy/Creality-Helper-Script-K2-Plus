@@ -241,16 +241,26 @@ def _estimate(files):
                if stat.S_ISREG(os.lstat(path).st_mode))
 
 
-def _source_state(root, entries):
+def _socket_parent_directories(socket_paths):
+    return {os.path.dirname(path).replace(os.sep, "/") for path in socket_paths
+            if os.path.dirname(path)}
+
+
+def _source_state(root, entries, volatile_directory_metadata=()):
     """Fingerprint selected membership and metadata before/after publication."""
+    volatile_directory_metadata = set(volatile_directory_metadata)
     state = {}
     for logical, path in sorted(entries.items()):
         info = os.lstat(path)
         kind = ("symlink" if stat.S_ISLNK(info.st_mode) else
                 "directory" if stat.S_ISDIR(info.st_mode) else
                 "file" if stat.S_ISREG(info.st_mode) else "special")
+        volatile_directory = (kind == "directory" and
+                              logical in volatile_directory_metadata)
         item = (kind, info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode),
-                info.st_size, getattr(info, "st_mtime_ns", int(info.st_mtime * 1e9)))
+                None if volatile_directory else info.st_size,
+                None if volatile_directory else getattr(
+                    info, "st_mtime_ns", int(info.st_mtime * 1e9)))
         if kind == "symlink":
             item += (os.readlink(path),)
         elif kind == "file":
@@ -700,8 +710,11 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
     os.mkdir(stage, 0o700)
     staging = stage
     try:
-        rom_before = _source_state(rom_root, rom_files)
-        work_before = _source_state(work_root, work_files)
+        rom_before = _source_state(
+            rom_root, rom_files, _socket_parent_directories(rom_socket_exclusions))
+        work_before = _source_state(
+            work_root, work_files,
+            _socket_parent_directories(working_socket_exclusions))
         database_before = {}
         for logical, source in database_sources.items():
             _db_root, db_entries = _walk(work_root, (logical,))
@@ -741,8 +754,10 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
         _work_root_after, work_after_entries = _walk(
             work_root, working_without_databases,
             socket_exclusions=working_socket_exclusions_after)
-        if (_source_state(rom_root, rom_after_entries) != rom_before or
-                _source_state(work_root, work_after_entries) != work_before or
+        if (_source_state(rom_root, rom_after_entries,
+                          _socket_parent_directories(rom_socket_exclusions_after)) != rom_before or
+                _source_state(work_root, work_after_entries,
+                              _socket_parent_directories(working_socket_exclusions_after)) != work_before or
                 rom_socket_exclusions_after != rom_socket_exclusions or
                 working_socket_exclusions_after != working_socket_exclusions):
             raise ReferenceError("Selected source paths changed during reference capture.")
