@@ -22,6 +22,10 @@ SPEC = importlib.util.spec_from_file_location(
     ROOT / "scripts" / "stock-first-feature-service.py")
 service = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(service)
+SERVER_SPEC = importlib.util.spec_from_file_location(
+    "stock_first_feature_server_test", ROOT / "features" / "fluidd" / "server.py")
+fluidd_server = importlib.util.module_from_spec(SERVER_SPEC)
+SERVER_SPEC.loader.exec_module(fluidd_server)
 
 
 class FluiddPackageBindingTests(unittest.TestCase):
@@ -313,7 +317,8 @@ class FluiddProcessLifecycleTests(unittest.TestCase):
         self.server_path = self.feature_root / "server.py"
         shutil.copyfile(ROOT / "features" / "fluidd" / "server.py", self.server_path)
         os.chmod(self.server_path, 0o600)
-        self.asset = b"<!doctype html><title>fixture</title>\n"
+        self.asset = (b"<!doctype html><html><head><title>fixture</title></head>"
+                      b"<body><script src=\"/app.js\"></script></body></html>\n")
         (self.web_root / "index.html").write_bytes(self.asset)
         os.chmod(self.web_root / "index.html", 0o600)
         self.package_sha = service.EXPECTED_PACKAGE_SHA256
@@ -425,7 +430,9 @@ class FluiddProcessLifecycleTests(unittest.TestCase):
         connection.request("GET", "/")
         response = connection.getresponse()
         self.assertEqual(response.status, 200)
-        self.assertEqual(response.read(), self.asset)
+        bridge = ("<script src=\"{}\"></script>".format(
+            fluidd_server.AUTH_BRIDGE_PATH).encode("ascii"))
+        self.assertEqual(response.read(), self.asset.replace(b"</head>", bridge + b"</head>"))
         connection.request("POST", "/moonraker/printer/print/start")
         response = connection.getresponse()
         self.assertEqual(response.status, 405)

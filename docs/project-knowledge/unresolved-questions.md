@@ -237,3 +237,24 @@ implementation or synthetic fixture exists.
   notifications, thumbnail/settings persistence, browser reconnection and
   reboot-persistent launch remain unverified for this exact Fluidd package on
   the target.
+
+## TEST 01.10A — Live authentication and application acceptance
+
+- The browser-side bridge is implemented offline but has not been installed.
+  Confirm actual frontend CORS/fetch behavior against native Moonraker, then
+  verify native identity, user login where configured, unauthorized and
+  expired-session rejection, and one-shot upload behavior without starting a
+  print. Do not use a printer-side reverse proxy: loopback is not a trusted
+  client and no trusted-proxy entry is configured.
+- After bridge installation, complete real Fluidd upload-only, file-change
+  notification, metadata, thumbnail, settings, authorized reconnect, and
+  detailed macro parameter/visibility checks. Macro-name parity (89 visible,
+  94 definitions, 5 hidden) is already accepted and need not be repeated.
+- Only after those browser checks pass, request separate approval for one
+  controlled reboot, then production removal/reinstall acceptance. Keep Fluidd
+  installed, enabled, and automatically supervised throughout unless the
+  owner-approved lifecycle sequence is reached.
+- Existing target login-account availability was not inventoried because it
+  is not necessary to develop the bridge and user details must remain private.
+  If the browser requires a login account, use native authorized account
+  setup; never fabricate a user or relax trusted-client policy.

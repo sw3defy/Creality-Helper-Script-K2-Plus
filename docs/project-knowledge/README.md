@@ -67,6 +67,17 @@ Details remain in their original records; these six documents consolidate
 decisions and evidence rather than replacing original logs or claiming that
 unavailable raw logs were recovered.
 
+## Historical Findings Review cadence
+
+The baseline checkout and reachable Git history contained no record or counter
+for HFR-001. TEST 01.10A completes and records HFR-001 from the available
+project knowledge and read-only native-source evidence; this does not prove a
+prior HFR-001 was completed. The cadence counter is initialized here at 0/3
+subsequent test assignments. Record one increment per completed test assignment
+and perform the next HFR at 3/3. Keep the counter in `test-register.md`.
+
+TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
+
 TEST SR.02 extends the offline device-specific Stock Reference Library scope
 from a read-only target inventory and records 199/199 full-suite passes on
 Linux Python 3.9.25 and 3.15.2. SR.02 ended with read-only target inventory.

@@ -223,3 +223,25 @@ its Fluidd handler removes procd resources before publishing the replacement
 registry. Target Revert remains outside this test because the native CFS
 mechanical-idle gate is unresolved. A passing Option 03 disable does not
 qualify central Revert.
+
+## TEST 01.10A — Fluidd authentication transport gap
+
+The physical Fluidd v1.38.1 browser asked native Moonraker for
+`access.get_user` and `access.oneshot_token` over WebSocket; native returned
+`-32601`, and the upload dialog never issued a POST. This is a genuine
+transport incompatibility, not a bad native credential response.
+
+A first local reverse-proxy candidate was rejected before deployment. Target
+loopback `/access/user` did not identify as a native trusted client, and no
+`trusted_proxies` configuration exists. Forwarding through the printer would
+therefore change the caller identity and could break native trust and
+IP-bound one-shot-token checks. The rejected proxy was discarded. The current
+candidate performs those HTTP calls in the browser directly to native
+Moonraker, leaving the client's source address and all other WebSocket traffic
+unchanged. Its full real-browser behavior has not yet been accepted.
+
+The earlier actual Fluidd upload failure remains **FAIL** until a browser test
+through the current bridge completes upload-only, verifies one notification,
+metadata and thumbnails, and confirms that no print starts. Settings,
+authenticated reconnection, detailed macro presentation, controlled reboot,
+production removal and reinstall are also not yet accepted.

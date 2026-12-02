@@ -405,3 +405,52 @@ before running further physical checks.
 - **BLOCKED:** the controlled reboot requires preceding browser and service
   acceptance. Production removal and reinstall are pending. Fluidd is enabled
   at the verified checkpoint.
+
+## TEST 01.10A — Fluidd authentication and final acceptance
+
+- **PASS (source review):** pinned Fluidd v1.38.1 invokes
+  `access.get_user`, `access.users.list`, and `access.oneshot_token` over
+  WebSocket. The installed native Moonraker registers the equivalent
+  authorization endpoints over HTTP only. Its oneshot token is native-issued,
+  source-IP/user-bound, expiring, and consumed once.
+- **PASS (direct target, read-only):** loopback did not resolve to the native
+  trusted user, and no trusted-proxy configuration exists. The allowed
+  development workstation origin received HTTP 200 on `/access/user`; the
+  JSON/Authorization POST preflight returned HTTP 204 with the existing
+  Fluidd origin allowed. No native file or service was changed.
+- **PASS (offline, Windows Python 3.15.2):** the 5 new bridge fixtures passed,
+  including JavaScript mapping in Node, unchanged official source bytes,
+  native 401 rejection preservation, and exactly-once calls.
+- **PASS (offline, WSL Python 3.14.4):** 4 Python-serving fixtures passed;
+  the Node-dependent JavaScript fixture was skipped because Node is absent in
+  that WSL distribution. This is supplementary, not the target version run.
+- **PASS (offline, Linux Python 3.15.2):** the targeted Fluidd lifecycle suite
+  passed 21/21; the bridge suite passed its four Python HTTP-serving cases,
+  with Node-only coverage skipped in the Python-only container. The same
+  JavaScript mapping test passed under workstation Node 26.13.1.
+- **PASS (offline, Linux Python 3.15.2):** complete regression suite passed
+  261 tests; one Node-dependent fixture skipped because Node is absent in the
+  minimal official Python image.
+- **PASS (offline, Linux Python 3.9.25):** targeted bridge suite passed its
+  four Python cases with one Node-only skip; complete regression suite passed
+  261 tests with the same single skip.
+- **TEST correction:** the existing supervised-server fixture used an HTML
+  asset without a `<head>` section and expected byte-identical serving. It now
+  uses a valid synthetic HTML entry and expects only the in-memory bridge tag;
+  the on-disk fixture bytes and manifest digest remain unchanged. The separate
+  malformed-document test confirms startup fails closed instead of serving an
+  unbridged Fluidd page.
+- **BLOCKED (target browser):** the bridge has not been installed. Upload-only,
+  notification, metadata, thumbnails, settings, auth reconnect, detailed macro
+  parameters, controlled reboot, production removal and reinstall are pending
+  separate confirmation and live acceptance. Fluidd remains installed,
+  enabled, and healthy at the previously verified checkpoint.
+
+## Historical Findings Review cadence
+
+No prior HFR-001 record or counter was found in the baseline checkout or
+reachable repository history. TEST 01.10A completes and records HFR-001 now
+from the available project knowledge and direct read-only source evidence; it
+does not establish that an earlier HFR-001 was completed. Counter: **0/3
+subsequent test assignments**. Increment it on each completed assignment and
+perform the next HFR at 3/3.

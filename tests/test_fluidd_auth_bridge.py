@@ -1,0 +1,182 @@
+import http.server
+import importlib.util
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+import urllib.request
+from unittest import mock
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SERVER_PATH = ROOT / "features" / "fluidd" / "server.py"
+SPEC = importlib.util.spec_from_file_location("stock_first_fluidd_auth_bridge_test", SERVER_PATH)
+fluidd = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fluidd)
+
+
+class FluiddAuthBridgeHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="stock-first-fluidd-bridge-")
+        self.addCleanup(self.temporary.cleanup)
+        self.root = pathlib.Path(self.temporary.name)
+        self.index_bytes = (
+            b"<!doctype html><html><head><title>Fluidd fixture</title>"
+            b"</head><body><script type=module src=\"/app.js\"></script></body></html>"
+        )
+        self.index_path = self.root / "index.html"
+        self.index_path.write_bytes(self.index_bytes)
+        manifest = {"package_sha256": "0" * 64, "version": "1.38.1"}
+        handler = fluidd.make_handler(str(self.root), manifest, {
+            "index.html": str(self.index_path)})
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        def stop_server():
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(timeout=3)
+        self.addCleanup(stop_server)
+
+    def _get(self, path, method="GET"):
+        request = urllib.request.Request(
+            "http://127.0.0.1:{}{}".format(self.server.server_port, path),
+            method=method)
+        try:
+            return urllib.request.urlopen(request, timeout=3)
+        except Exception as error:
+            if hasattr(error, "read"):
+                error.read()
+            if hasattr(error, "close"):
+                error.close()
+            return error
+
+    def test_injects_owned_bridge_before_official_frontend_code(self):
+        with mock.patch.object(fluidd, "_safe_regular", side_effect=os.lstat):
+            response = self._get("/")
+            payload = response.read()
+        self.assertEqual(response.status, 200)
+        tag = ("<script src=\"{}\"></script>".format(
+            fluidd.AUTH_BRIDGE_PATH)).encode("ascii")
+        self.assertLess(payload.index(tag), payload.index(b"<script type=module"))
+        self.assertEqual(self.index_path.read_bytes(), self.index_bytes)
+        self.assertEqual(int(response.headers["Content-Length"]), len(payload))
+
+    def test_serves_adapter_source_as_independently_owned_runtime_code(self):
+        with mock.patch.object(fluidd, "_safe_regular", side_effect=os.lstat):
+            response = self._get(fluidd.AUTH_BRIDGE_PATH)
+            payload = response.read()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload, fluidd.AUTH_BRIDGE_JS.encode("utf-8"))
+        self.assertIn(b"access.oneshot_token", payload)
+        self.assertIn(b"credentials: \"omit\"", payload)
+
+    def test_missing_head_close_tag_fails_without_serving_unbridged_app(self):
+        self.index_path.write_bytes(b"<!doctype html><html><body>broken</body></html>")
+        with mock.patch.object(fluidd, "_safe_regular", side_effect=os.lstat):
+            response = self._get("/")
+        self.assertEqual(response.code, 503)
+
+    def test_post_api_remains_non_proxying(self):
+        import http.client
+
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", self.server.server_port, timeout=3)
+        with mock.patch.object(fluidd, "_safe_regular", side_effect=os.lstat):
+            connection.request("POST", "/server/files/upload", body=b"synthetic-only")
+            response = connection.getresponse()
+            response.read()
+        self.assertEqual(response.status, 405)
+        connection.close()
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for JavaScript bridge fixtures")
+class FluiddAuthBridgeJavaScriptTests(unittest.TestCase):
+    def test_native_rpc_http_mapping_and_error_preservation(self):
+        setup = r'''global.window = {location: {href: "http://fluidd.test/"}};
+global.MessageEvent = class { constructor(type, values) { this.type = type; this.data = values.data; } };
+class FakeWebSocket {
+  static OPEN = 1;
+  constructor(url) { this.url = url; this.readyState = 1; this.sent = []; this.events = []; }
+  send(data) { this.sent.push(data); }
+  dispatchEvent(event) { this.events.push(event); return true; }
+}
+window.WebSocket = FakeWebSocket;
+const calls = [];
+const replies = [
+  {ok: true, status: 200, payload: {result: {username: "_TRUSTED_USER_", source: "moonraker"}}},
+  {ok: true, status: 200, payload: {result: "native-one-shot-fixture"}},
+  {ok: true, status: 200, payload: {result: {username: "fixture-user", token: "fixture-login-jwt", refresh_token: "fixture-refresh", action: "user_logged_in"}}},
+  {ok: true, status: 200, payload: {result: {username: "fixture-user", source: "moonraker"}}},
+  {ok: false, status: 401, payload: {error: {code: 401, message: "JWT Expired"}}},
+  {ok: false, status: 401, payload: {error: {code: 401, message: "Invalid session"}}}
+];
+global.fetch = async (url, options) => {
+  calls.push({url: String(url), options});
+  const reply = replies.shift();
+  return {ok: reply.ok, status: reply.status, json: async () => reply.payload};
+};
+'''
+        check = r'''
+const assert = require("node:assert/strict");
+const tick = () => new Promise(resolve => setImmediate(resolve));
+(async () => {
+  const ws = new window.WebSocket("ws://printer.test:7125/websocket");
+  ws.send(JSON.stringify({jsonrpc:"2.0", method:"server.connection.identify", params:{}}));
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:1, method:"access.get_user"}));
+  await tick();
+  assert.equal(ws.sent.length, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "http://printer.test:7125/access/user");
+  assert.equal(calls[0].options.headers.Authorization, undefined);
+  assert.deepEqual(JSON.parse(ws.events[0].data), {
+    jsonrpc:"2.0", id:1,
+    result:{username:"_TRUSTED_USER_", source:"moonraker"}
+  });
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:2, method:"access.oneshot_token"}));
+  await tick();
+  assert.equal(calls[1].url, "http://printer.test:7125/access/oneshot_token");
+  assert.equal(JSON.parse(ws.events[1].data).result, "native-one-shot-fixture");
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:3, method:"access.login",
+                          params:{username:"fixture-user", password:"synthetic-only", source:"moonraker"}}));
+  await tick();
+  assert.equal(calls[2].url, "http://printer.test:7125/access/login");
+  assert.equal(calls[2].options.method, "POST");
+  const loginBody = JSON.parse(calls[2].options.body);
+  assert.equal(loginBody.action, "user_logged_in");
+  assert.equal(loginBody.password, "synthetic-only");
+  assert.equal(JSON.parse(ws.events[2].data).result.token, "fixture-login-jwt");
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:4, method:"access.get_user"}));
+  await tick();
+  assert.equal(calls[3].options.headers.Authorization, "Bearer fixture-login-jwt");
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:5, method:"access.get_user"}));
+  await tick();
+  assert.deepEqual(JSON.parse(ws.events[4].data).error,
+                   {code:401, message:"JWT Expired"});
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:6, method:"access.oneshot_token"}));
+  await tick();
+  assert.deepEqual(JSON.parse(ws.events[5].data).error,
+                   {code:401, message:"Invalid session"});
+  ws.send(JSON.stringify({jsonrpc:"2.0", id:7, method:"printer.info"}));
+  assert.equal(ws.sent.length, 2);
+  assert.equal(JSON.parse(ws.sent[1]).method, "printer.info");
+  process.stdout.write("bridge JavaScript fixtures passed\n");
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+        with tempfile.TemporaryDirectory(prefix="stock-first-fluidd-js-") as temp:
+            script = pathlib.Path(temp) / "bridge-test.js"
+            with script.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(setup + fluidd.AUTH_BRIDGE_JS + check)
+            result = subprocess.run(
+                [shutil.which("node"), str(script)], capture_output=True,
+                text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("bridge JavaScript fixtures passed", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

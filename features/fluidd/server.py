@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only static server for the unmodified official Fluidd distribution."""
+"""Serve official Fluidd assets with a narrow native-auth browser bridge."""
 
 import argparse
 import hashlib
@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 import posixpath
+import re
 import stat
 import sys
 import urllib.parse
@@ -15,6 +16,138 @@ import mimetypes
 
 MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 64 * 1024 * 1024
+MAX_INDEX_BYTES = 2 * 1024 * 1024
+AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
+
+# Creality Moonraker exposes these authorization methods over HTTP only.
+# This browser-side bridge invokes the same native endpoints from the original
+# client, preserving Moonraker's real client IP, login, and one-shot token
+# binding. All other WebSocket JSON-RPC remains untouched.
+AUTH_BRIDGE_JS = r'''(() => {
+"use strict";
+if (window.__stockFirstMoonrakerAuthBridge) return;
+const NativeWebSocket = window.WebSocket;
+if (!NativeWebSocket || !NativeWebSocket.prototype) return;
+const nativeSend = NativeWebSocket.prototype.send;
+const sessions = new WeakMap();
+const routes = {
+  "access.info": ["GET", "access/info"],
+  "access.get_user": ["GET", "access/user"],
+  "access.users.list": ["GET", "access/users/list"],
+  "access.oneshot_token": ["GET", "access/oneshot_token"],
+  "access.get_api_key": ["GET", "access/api_key"],
+  "access.login": ["POST", "access/login"],
+  "access.logout": ["POST", "access/logout"],
+  "access.refresh_jwt": ["POST", "access/refresh_jwt"],
+  "access.post_user": ["POST", "access/user"],
+  "access.delete_user": ["DELETE", "access/user"],
+  "access.user.password": ["POST", "access/user/password"],
+  "access.post_api_key": ["POST", "access/api_key"]
+};
+function nativeBase(socket) {
+  const url = new URL(socket.url, window.location.href);
+  if (url.protocol === "ws:") url.protocol = "http:";
+  else if (url.protocol === "wss:") url.protocol = "https:";
+  else return null;
+  if (!url.pathname.endsWith("/websocket")) return null;
+  url.pathname = url.pathname.slice(0, -"websocket".length);
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  url.search = "";
+  url.hash = "";
+  return url;
+}
+function deliver(socket, request, payload) {
+  if (request.id === undefined || request.id === null ||
+      socket.readyState !== NativeWebSocket.OPEN) return;
+  const response = {jsonrpc: "2.0", id: request.id};
+  if (payload.error) response.error = payload.error;
+  else response.result = payload.result;
+  socket.dispatchEvent(new MessageEvent("message", {
+    data: JSON.stringify(response)
+  }));
+}
+function nativeError(payload, status) {
+  if (payload && payload.error && Number.isInteger(payload.error.code)) {
+    return payload.error;
+  }
+  return {code: status || 502,
+          message: "Native Moonraker authorization request was rejected"};
+}
+function bridgeRequest(socket, request, route) {
+  const base = nativeBase(socket);
+  if (!base) return false;
+  const [method, path] = route;
+  const url = new URL(path, base);
+  const headers = {"Accept": "application/json"};
+  const session = sessions.get(socket) || {};
+  if (session.accessToken) headers.Authorization = "Bearer " + session.accessToken;
+  else if (session.apiKey) headers["X-Api-Key"] = session.apiKey;
+  const options = {method, headers, mode: "cors", credentials: "omit",
+                   cache: "no-store", redirect: "error"};
+  if (method !== "GET") {
+    headers["Content-Type"] = "application/json";
+    const body = Object.assign({}, request.params || {});
+    if (request.method === "access.login") body.action = "user_logged_in";
+    options.body = JSON.stringify(body);
+  }
+  fetch(url.href, options).then(async response => {
+    let payload;
+    try { payload = await response.json(); }
+    catch (_error) { payload = null; }
+    if (!payload || !response.ok || payload.error ||
+        !Object.prototype.hasOwnProperty.call(payload, "result")) {
+      deliver(socket, request, {error: nativeError(payload, response.status)});
+      return;
+    }
+    const result = payload.result;
+    const current = sessions.get(socket) || {};
+    if ((request.method === "access.login" ||
+         request.method === "access.refresh_jwt") && result &&
+        typeof result.token === "string") {
+      current.accessToken = result.token;
+      current.apiKey = null;
+    } else if (request.method === "access.logout") {
+      current.accessToken = null;
+      current.apiKey = null;
+    } else if (request.method === "access.post_api_key" &&
+               typeof result === "string") {
+      current.apiKey = result;
+    }
+    sessions.set(socket, current);
+    deliver(socket, request, {result});
+  }).catch(() => {
+    deliver(socket, request, {error: {
+      code: 502, message: "Native Moonraker authorization endpoint is unavailable"
+    }});
+  });
+  return true;
+}
+NativeWebSocket.prototype.send = function(data) {
+  if (this.readyState !== NativeWebSocket.OPEN || typeof data !== "string") {
+    return nativeSend.call(this, data);
+  }
+  let request;
+  try { request = JSON.parse(data); }
+  catch (_error) { return nativeSend.call(this, data); }
+  if (request && request.method === "server.connection.identify" &&
+      request.params && typeof request.params === "object") {
+    const params = request.params;
+    const token = params.access_token;
+    const apiKey = params.api_key;
+    sessions.set(this, {
+      accessToken: typeof token === "string" && token.length <= 8192 &&
+        !/[\r\n]/.test(token) ? token : null,
+      apiKey: typeof apiKey === "string" && apiKey.length <= 256 &&
+        !/[\r\n]/.test(apiKey) ? apiKey : null
+    });
+  }
+  const route = request && routes[request.method];
+  if (route && bridgeRequest(this, request, route)) return;
+  return nativeSend.call(this, data);
+};
+window.__stockFirstMoonrakerAuthBridge = true;
+})();
+'''
 
 
 class FluiddError(RuntimeError):
@@ -146,6 +279,17 @@ def make_handler(root, manifest, files):
                 if not head_only:
                     self.wfile.write(payload)
                 return
+            if decoded == AUTH_BRIDGE_PATH:
+                payload = AUTH_BRIDGE_JS.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                if not head_only:
+                    self.wfile.write(payload)
+                return
             if ("\\" in decoded or "\x00" in decoded or
                     any(part == ".." for part in decoded.split("/"))):
                 self.send_error(404)
@@ -164,15 +308,33 @@ def make_handler(root, manifest, files):
                 return
             try:
                 info = _safe_regular(target)
+                page = None
+                if relative == "index.html":
+                    if info.st_size > MAX_INDEX_BYTES:
+                        raise FluiddError("Fluidd entry document exceeds its limit")
+                    with open(target, "rb") as stream:
+                        page = stream.read(MAX_INDEX_BYTES + 1)
+                    if len(page) > MAX_INDEX_BYTES:
+                        raise FluiddError("Fluidd entry document exceeds its limit")
+                    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
+                    if match is None:
+                        raise FluiddError("Fluidd entry document has no head close tag")
+                    tag = ("<script src=\"{}\"></script>".format(
+                        AUTH_BRIDGE_PATH)).encode("ascii")
+                    page = page[:match.start()] + tag + page[match.start():]
                 self.send_response(200)
                 self.send_header("Content-Type", mimetypes.guess_type(target)[0] or
                                  "application/octet-stream")
-                self.send_header("Content-Length", str(info.st_size))
+                self.send_header("Content-Length", str(len(page) if page is not None
+                                                         else info.st_size))
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Cache-Control", "no-cache" if relative == "index.html"
                                  else "public, max-age=31536000, immutable")
                 self.end_headers()
                 if head_only:
+                    return
+                if page is not None:
+                    self.wfile.write(page)
                     return
                 with open(target, "rb") as stream:
                     while True:

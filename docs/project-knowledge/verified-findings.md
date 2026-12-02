@@ -627,3 +627,31 @@ activation restored the exact startup resources and one healthy owned
 instance, with native services ready, the history chain valid, and no
 pending journal. The native browser authorization gap still blocks full
 acceptance and the controlled reboot.
+
+## TEST 01.10A — Native authentication transport evidence
+
+**Source findings:** the installed native
+`/usr/share/moonraker/components/authorization.py` registers `/access/info`,
+`/access/user`, `/access/users/list`, `/access/oneshot_token`, `/access/login`,
+`/access/logout`, `/access/refresh_jwt`, `/access/user/password`, and
+`/access/api_key` as HTTP routes. The WebSocket transport does not register
+the frontend's `access.get_user`, `access.users.list`, or
+`access.oneshot_token` methods. The native one-shot token is associated with
+the request source IP and current user, expires, and is consumed once.
+
+**Direct target, read-only:** local loopback `/access/user` did not return
+`_TRUSTED_USER_`; the native config has no `trusted_proxies` option. This
+confirmed that a printer-side HTTP/WebSocket reverse proxy would alter native
+trust identity. From the authorized development workstation, HTTP GET
+`/access/user` with the current Fluidd HTTP origin returned status 200 and an
+allowed-origin response header. An OPTIONS preflight for POST with JSON and
+authorization headers returned 204 and allowed the tested origin, methods,
+and headers. No credentials or response identity were recorded.
+
+**Design consequence:** the offline candidate now injects an independently
+owned browser bridge into the served HTML, without changing official Fluidd
+assets. It calls native Moonraker HTTP directly from the browser, so native
+authorization, source-IP trust, and token binding remain authoritative.
+Only the actual installed browser can validate the bridge under the device's
+real CORS, upload, and reconnect behavior; those physical workflows remain
+unverified.

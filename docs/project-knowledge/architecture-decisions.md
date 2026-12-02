@@ -174,3 +174,28 @@ tree. Procd uses one instance and a bounded respawn policy. Core updates
 stop/restart registered active services around publication. This is offline
 implementation evidence only; physical procd behavior and boot acceptance
 remain unverified.
+
+## TEST 01.10A — Native HTTP authorization bridge
+
+The installed Creality Moonraker exposes its authorization routes over HTTP
+only, while Fluidd v1.38.1 invokes several through WebSocket JSON-RPC. Bridge
+only those calls in the browser: issue the equivalent HTTP request directly
+to the native Moonraker origin from the same client, then return the actual
+native result to the original WebSocket request ID. Keep every other WebSocket
+request unchanged. Inject the independently owned bridge into the served entry
+document in memory; do not modify the official Fluidd release files.
+
+Do not implement this bridge as a printer-side reverse proxy. Live target
+inspection found that loopback is not a trusted client and no native
+`trusted_proxies` configuration exists. A local proxy would change source-IP
+identity and break trusted-user and one-shot-token semantics. Direct browser
+HTTP retains native source-IP authorization and token binding. The target's
+HTTP CORS response for the existing Fluidd origin permitted the tested GET and
+preflight without changing native configuration. Actual browser fetch, upload,
+and frontend workflow acceptance remain pending.
+
+The compatibility bridge is part of the existing Fluidd-owned server source,
+not an additional service. Because that source is included in retained
+recovery support, its core package advances to 0.3.7-dev and its retained
+recovery store advances from v7 to v8. Existing recovery bundles remain
+immutable.
