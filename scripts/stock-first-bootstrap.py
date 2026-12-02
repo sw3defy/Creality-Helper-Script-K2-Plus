@@ -55,6 +55,9 @@ REFERENCE_FILES = (
 )
 CANDIDATE_FILES = ("candidate.json", "inventory.json", "approval-digests.json")
 FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+CORE_FEATURE_ID = "stock-first-core"
+FEATURES_DIR = "features"
+CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 DEVICE_MODEL_CODES = {
     # These are the native configuration families in Creality's official
@@ -200,10 +203,10 @@ def validate_registry_data(registry, app_root, verify_files=True):
                 feature["transaction_state"] not in ("committed", "disabled") or
                 not isinstance(feature["owned_paths"], list)):
             raise RuntimeError("Ownership registry feature is invalid")
-        if (feature_id == "stock-first-core" and
+        if (feature_id == CORE_FEATURE_ID and
                 feature["transaction_state"] != "committed"):
             raise RuntimeError("The Stock First core cannot be disabled")
-        if (feature_id == "stock-first-core" and
+        if (feature_id == CORE_FEATURE_ID and
                 not CORE_VERSION_RE.fullmatch(feature["version"])):
             raise RuntimeError("Ownership registry core version is invalid")
         if not feature["owned_paths"]:
@@ -232,6 +235,12 @@ def validate_registry_data(registry, app_root, verify_files=True):
                     type(item["uid"]) is not int or item["uid"] != 0 or
                     type(item["gid"]) is not int or item["gid"] != 0):
                 raise RuntimeError("Ownership registry path metadata is invalid")
+            if feature_id != CORE_FEATURE_ID and (
+                    not relative.startswith(f"{FEATURES_DIR}/{feature_id}/") or
+                    item["mode"] not in (0o600, 0o700)):
+                raise RuntimeError("Optional feature files must use their private owned directory.")
+            if feature_id == CORE_FEATURE_ID and relative.startswith(FEATURES_DIR + "/"):
+                raise RuntimeError("The core cannot own optional feature files.")
             if verify_files:
                 secure_file(absolute, item["mode"])
                 if sha256_file(absolute) != item["sha256"]:
@@ -1257,6 +1266,19 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
             "free_bytes": free}
 
 
+def feature_directories(registry):
+    directories = set()
+    for feature_id, feature in registry["features"].items():
+        if feature_id == CORE_FEATURE_ID:
+            continue
+        for item in feature["owned_paths"]:
+            directory = os.path.dirname(item["path"])
+            while directory:
+                directories.add(directory)
+                directory = os.path.dirname(directory)
+    return directories
+
+
 def validate_install_layout(app_root, registry):
     owned = set()
     for feature in registry["features"].values():
@@ -1265,10 +1287,7 @@ def validate_install_layout(app_root, registry):
     actual = set()
     expected_dirs = {"bin", "scripts", "scripts/integrity", "references",
                      APPROVED_DIR, CANDIDATE_DIR}
-    registered_sources = {
-        item["path"] for feature in registry["features"].values()
-        for item in feature["owned_paths"]
-    }
+    expected_dirs.update(feature_directories(registry))
     actual_dirs = set()
     for root, dirs, files in os.walk(app_root, followlinks=False):
         for name in list(dirs):
@@ -1281,7 +1300,7 @@ def validate_install_layout(app_root, registry):
             relative = os.path.relpath(path, app_root).replace(os.sep, "/")
             if relative in LEGACY_BYTECODE_PATHS:
                 source = relative[:-1]
-                if source not in registered_sources:
+                if source not in owned:
                     raise RuntimeError("Legacy bytecode has no registered source file.")
                 _validate_legacy_bytecode(path)
                 actual.add(relative)
@@ -1291,8 +1310,7 @@ def validate_install_layout(app_root, registry):
         raise RuntimeError("Helper Script installation contains missing or unowned files.")
     if actual_dirs != expected_dirs:
         raise RuntimeError("Helper Script installation contains missing or unowned directories.")
-    for relative in ("", "bin", "scripts", "scripts/integrity",
-                     "references", APPROVED_DIR, CANDIDATE_DIR):
+    for relative in sorted(expected_dirs | {""}):
         path = os.path.join(app_root, relative)
         secure_directory(path, exact_mode=0o700)
 
@@ -1342,6 +1360,28 @@ def _copy_reference_state(install, stage):
                 raise RuntimeError("Approved references changed while staging update.")
 
 
+def _copy_installed_features(install, stage, registry):
+    for relative in sorted(feature_directories(registry)):
+        os.mkdir(os.path.join(stage, relative), mode=0o700)
+    features = {key: value for key, value in registry["features"].items()
+                if key != CORE_FEATURE_ID}
+    for feature in features.values():
+        for item in feature["owned_paths"]:
+            source = os.path.join(install, item["path"])
+            target = os.path.join(stage, item["path"])
+            reject_symlink_components(source)
+            secure_file(source, item["mode"])
+            # Stream large, verified assets without loading them into memory.
+            with open(source, "rb") as incoming, open(target, "xb") as outgoing:
+                os.fchmod(outgoing.fileno(), item["mode"])
+                shutil.copyfileobj(incoming, outgoing)
+                outgoing.flush()
+                os.fsync(outgoing.fileno())
+            if sha256_file(target) != item["sha256"]:
+                raise RuntimeError("An installed feature changed while staging the core update.")
+    return features
+
+
 def _rename_exchange(left, right):
     """Atomically exchange two same-filesystem directories or fail closed."""
     if not sys.platform.startswith("linux"):
@@ -1372,7 +1412,50 @@ def _verify_install_ownership(path):
     return registry
 
 
+def _update_tree_inode(path):
+    reject_symlink_components(path)
+    secure_directory(path, exact_mode=0o700)
+    return os.stat(path).st_ino
+
+
+def _clear_core_update_journal(path):
+    os.unlink(path)
+    _sync_directory(os.path.dirname(path))
+
+
+def _recover_core_update_journal(udisk_root, install, checker):
+    path = os.path.join(udisk_root, CORE_UPDATE_JOURNAL)
+    if not os.path.lexists(path):
+        return False
+    secure_file(path)
+    journal = load_json_unique(path)
+    if (not isinstance(journal, dict) or set(journal) != {"stage", "previous", "incoming"} or
+            not isinstance(journal["stage"], str) or
+            not re.fullmatch(r"\.stock-first-update-[a-z0-9_]+", journal["stage"]) or
+            any(type(journal[key]) is not int or journal[key] <= 0
+                for key in ("previous", "incoming")) or
+            journal["previous"] == journal["incoming"]):
+        raise RuntimeError("The interrupted core update journal is invalid.")
+    stage = os.path.join(udisk_root, journal["stage"])
+    current_inode = _update_tree_inode(install)
+    staged_inode = _update_tree_inode(stage)
+    if (current_inode, staged_inode) == (journal["incoming"], journal["previous"]):
+        if not _verify_install_tree(stage, checker):
+            raise RuntimeError("The previous installed tree cannot be verified for rollback.")
+        _rename_exchange(install, stage)
+        _sync_directory(udisk_root)
+    elif (current_inode, staged_inode) != (journal["previous"], journal["incoming"]):
+        raise RuntimeError("Interrupted core update paths differ from the journal.")
+    if not _verify_install_tree(install, checker):
+        raise RuntimeError("Previous installation recovery could not be verified.")
+    _clear_core_update_journal(path)
+    # Keep interrupted objects as evidence rather than deleting an unverified tree.
+    return True
+
+
 def _recover_interrupted_updates(udisk_root, install, checker=None):
+    if _recover_core_update_journal(udisk_root, install, checker):
+        return True
     backups = sorted(path for path in _glob_update_stages(udisk_root)
                      if os.path.isdir(path) and not os.path.islink(path))
     if not backups:
@@ -1444,9 +1527,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
 
     # Recovery and live-stock validation use the incoming checker only after
     # the fixed package component set has passed metadata and syntax checks.
-    _recover_interrupted_updates(udisk_root, install, recovery_checker)
-    if not _verify_install_ownership(install):
-        raise RuntimeError("The existing installation ownership could not be verified.")
+    if _recover_interrupted_updates(udisk_root, install, recovery_checker):
+        if not _append_library_history(source_root, udisk_root, "operation_failure", {
+                "operation": "interrupted_core_update", "recovery_verified": True}):
+            raise RuntimeError("The interrupted core update recovery could not be recorded.")
+    previous_registry = _verify_install_ownership(install)
+    load_approved_identity(install)
     ui.progress("Validating live stock with the incoming integrity checker...")
     if check_with_incoming(install) != 0:
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
@@ -1467,7 +1553,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     before_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                    for relative in [os.path.join(APPROVED_DIR, name) for name in REFERENCE_FILES]
                    + [os.path.join(CANDIDATE_DIR, name) for name in CANDIDATE_FILES]}
-    previous_registry_digest = sha256_file(os.path.join(install, REGISTRY_NAME))
+    previous_inode = _update_tree_inode(install)
     if not (confirmation() if confirmation else ui.confirm(
             "This will update the Creality K2 Plus Helper Script.\n"
             "Your existing approved stock reference will be preserved.")):
@@ -1477,8 +1563,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         return install
 
     stage = tempfile.mkdtemp(prefix=".stock-first-update-", dir=udisk_root)
+    journal_path = os.path.join(udisk_root, CORE_UPDATE_JOURNAL)
     exchanged = False
-    publication_started = False
+    journal_written = False
+    committed = False
     try:
         os.chown(stage, 0, 0)
         os.chmod(stage, 0o700)
@@ -1497,6 +1585,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             if read_bytes(target) != expected:
                 raise RuntimeError("Approved baseline or inventory changed during update staging.")
         registry = _registry_for_core(stage)
+        registry["features"].update(_copy_installed_features(
+            install, stage, previous_registry))
         registry_path = os.path.join(stage, REGISTRY_NAME)
         write_exclusive(registry_path, json.dumps(
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
@@ -1525,9 +1615,24 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 "package_digest": package_before,
                 "transaction_state": "publishing",
             })
-        publication_started = True
+        if _verify_install_ownership(install) != previous_registry:
+            raise RuntimeError("Installed ownership changed while staging the core update.")
+        if _update_tree_inode(install) != previous_inode:
+            raise RuntimeError("The installed directory changed while staging the core update.")
+        incoming_inode = _update_tree_inode(stage)
+        for root, _dirs, files in os.walk(stage, topdown=False):
+            for name in files:
+                with open(os.path.join(root, name), "rb") as stream:
+                    os.fsync(stream.fileno())
+            _sync_directory(root)
+        write_exclusive(journal_path, canonical({
+            "stage": os.path.basename(stage), "previous": previous_inode, "incoming": incoming_inode,
+        }))
+        journal_written = True
+        _sync_directory(udisk_root)
         _rename_exchange(install, stage)
         exchanged = True
+        _sync_directory(udisk_root)
         if _source_package_digest(source_root) != package_before:
             raise RuntimeError("Incoming update package changed before publication.")
         if post_install_checker is not None:
@@ -1540,13 +1645,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 event="installed_post_update_integrity_check")
         if not _verify_install_tree(install, installed_check):
             raise RuntimeError("The updated installation failed post-publication verification.")
-        if not _append_library_history(source_root, udisk_root, "core_update", {
-                "result": "verified", "version": APP_VERSION}):
-            raise RuntimeError("The verified core update could not be recorded in the private history.")
+        if _verify_install_ownership(install) != registry:
+            raise RuntimeError("Installed feature ownership changed during core publication.")
         after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                       for relative in before_refs}
         if after_refs != before_refs:
             raise RuntimeError("Approved baseline or inventory changed during update.")
+        if not _append_library_history(source_root, udisk_root, "core_update", {
+                "result": "verified", "version": APP_VERSION}):
+            raise RuntimeError("The verified core update could not be recorded in the private history.")
+        _clear_core_update_journal(journal_path)
+        journal_written = False
+        committed = True
         shutil.rmtree(stage)
         ui.final_result("Update successful", "The approved stock reference was preserved.",
                         success=True)
@@ -1555,14 +1665,17 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                                                 "baseline_preserved": True})
         return install
     except BaseException as error:
+        if committed:
+            raise
         recovery_ok = False
-        if publication_started and not exchanged:
+        publication_known = True
+        if journal_written and not exchanged:
             try:
-                current_registry = os.path.join(install, REGISTRY_NAME)
-                exchanged = (os.path.isfile(current_registry) and
-                             sha256_file(current_registry) != previous_registry_digest)
+                current_inode = _update_tree_inode(install)
+                publication_known = current_inode in (previous_inode, incoming_inode)
+                exchanged = current_inode == incoming_inode
             except Exception:
-                exchanged = False
+                publication_known = False
         if exchanged:
             try:
                 _rename_exchange(install, stage)
@@ -1570,11 +1683,13 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             except Exception as recovery_error:
                 if logger:
                     logger.record("update_recovery_failed", {"error": repr(recovery_error)})
-        else:
+        elif publication_known:
             recovery_ok = _tree_valid_safely(install, recovery_checker)
+        if recovery_ok and journal_written:
+            _clear_core_update_journal(journal_path)
         if recovery_ok and os.path.lexists(stage):
             shutil.rmtree(stage)
-        elif not exchanged and os.path.lexists(stage):
+        elif not journal_written and not exchanged and os.path.lexists(stage):
             shutil.rmtree(stage, ignore_errors=True)
         if logger:
             logger.record("update_failed", {"error": repr(error),
@@ -1723,15 +1838,17 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     if os.path.lexists(install):
         if update:
             ui.progress("Verifying existing installation ownership and references...")
-            _verify_install_ownership(install)
+            pending_update = os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL))
+            if not pending_update:
+                _verify_install_ownership(install)
+                try:
+                    load_approved_identity(install)
+                except (OSError, RuntimeError):
+                    raise RuntimeError("The existing approved firmware identity is invalid.")
             if logger:
                 logger.record("installed_integrity_check_skipped_for_migration", {
                     "reason": "incoming checker will validate live stock",
                 })
-            try:
-                load_approved_identity(install)
-            except (OSError, RuntimeError):
-                raise RuntimeError("The existing approved firmware identity is invalid.")
             verified_identity = None
             # startup_checker is retained as a legacy injection seam for the
             # regression suite. Production update entry points do not supply it.
@@ -1745,7 +1862,10 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                 incoming_checker=checker_override,
                 post_install_checker=post_install_checker)
 
-        _recover_interrupted_updates(udisk_root, install)
+        if _recover_interrupted_updates(udisk_root, install):
+            if not _append_library_history(source_root, udisk_root, "operation_failure", {
+                    "operation": "interrupted_core_update", "recovery_verified": True}):
+                raise RuntimeError("The interrupted core update recovery could not be recorded.")
         secure_directory(install, exact_mode=0o700)
         registry = validate_registry(os.path.join(install, REGISTRY_NAME), install)
         validate_install_layout(install, registry)

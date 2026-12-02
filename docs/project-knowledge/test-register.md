@@ -201,3 +201,20 @@ Physical checks remain out of scope.
 | Core regression | **PASS (offline):** 208 tests each on Linux Python 3.9.25 and 3.15.2. Linux-local checkout with root-owned fixtures. BusyBox shell parsing passed. |
 | Final cleanup and stock state | **PASS (workstation and target reads):** temporary listeners and run configuration removed. Installed ownership, reference history, retained approval and independent stock checker passed. Native Moonraker and Fluidd responded, Klipper was ready, and CFS status was readable. |
 | Production acceptance | **BLOCKED:** owner observations during simultaneous playback, automatic reconnect, authenticated app workflows and feature lifecycle are unverified. Optional options remain locked. |
+
+## TEST 01.06 — Production frontend and camera readiness
+
+| Check | Result and boundary |
+|---|---|
+| Core feature preservation | **PASS (offline):** exact optional files, metadata and registry state survived the core update. A hard exit after the actual atomic exchange was recovered through the previous tree and journal on the next invocation. An optional registry path outside its feature directory was refused. |
+| Complete Uninstall scope | **PASS (offline):** interrupted uninstall resumed for a registered static camera fixture and preserved the retained reference. The installed target's retained bundle was neither replaced nor migrated. |
+| Owner-coordinated viewing | **PASS:** both unchanged browser clients displayed 1080p concurrently. The owner reported live Creality Print video and normal touchscreen operation. Separate touchscreen live video was not confirmed explicitly. |
+| WebRTC camera recovery | **FAIL (target viewing):** new offers received answers after the forced signaling drop. Neither client resumed decoded video within the limit. Both recovered on refresh and browser restart. |
+| HTTP H.264 camera recovery | **PARTIAL (target viewing):** both automatically recovered after local transfer abort and simulated browser-offline mode, and both decoded following browser restart. Neither had decoded video at the ordinary refresh checkpoint. A short native camera CPU sample reached 60.75% of one core. |
+| ARM camera binary | **PASS (offline identification):** the official go2rtc v1.9.14 binary matched the published digest and was identified as static ELF32 ARM EABI5. Target execution and snapshot runtime remain unverified. |
+| Actual upload UI | **BLOCKED (offline fixture):** the upload-only widgets did not become available. Fluidd's separate single-file shortcut emitted an upload-and-print request, which the synthetic fixture blocks. No native writes or commands were issued. |
+| Final regressions | **PASS (offline):** 210 tests on both supported Python versions, nine Node tests and BusyBox parsing. |
+| Final stock verification and cleanup | **PASS:** independent checker exited zero before and after viewing. Native Fluidd and Moonraker responded, Klipper remained ready and CFS status stayed readable. Workstation diagnostic listeners and per-run configurations were removed. |
+
+See the [readiness report](../native-frontend-readiness-0106.md) for the
+remaining production gates and native Moonraker limitations.

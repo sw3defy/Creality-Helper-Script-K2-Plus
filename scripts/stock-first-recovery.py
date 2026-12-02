@@ -652,8 +652,9 @@ class RecoveryManager:
             journal["entries"] = ordered
             journal["cursor"] = cursor
             self._write_journal(journal)
-        known_dirs = ("bin", "scripts/integrity", "scripts", "references/approved-v3",
-                      "references", "review-candidate")
+        known_dirs = {"bin", "scripts/integrity", "scripts", "references/approved-v3",
+                      "references", "review-candidate"}
+        known_dirs.update(self.bootstrap.feature_directories(journal["registry_snapshot"]))
         known_files = {item["path"] for item in ordered}
         if os.path.lexists(app_root):
             _secure_dir(app_root, 0o700)
@@ -711,7 +712,7 @@ class RecoveryManager:
         # Only known installation directories are removed; unknown artifacts are
         # never recursively deleted. The manifest validation required a closed
         # layout before publication of this transaction.
-        for relative in known_dirs:
+        for relative in sorted(known_dirs, key=lambda value: (-value.count("/"), value)):
             path = os.path.join(app_root, *relative.split("/"))
             if os.path.isdir(path) and not os.path.islink(path):
                 os.rmdir(path)

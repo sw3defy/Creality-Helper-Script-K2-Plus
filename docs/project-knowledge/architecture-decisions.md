@@ -58,3 +58,13 @@ Keep still decoding demand-driven and shared. The tested workstation
 supervisor is independent of native startup. Production publication awaits
 authenticated reconnect and a feature-preserving transaction and recovery
 review.
+
+## TEST 01.06 — Preserve verified add-ons across a core update
+
+Core updates must stage optional files and registry entries with the incoming
+core, verify both trees, and journal the exact prior and incoming directory
+identities before the atomic exchange. Per-feature paths are rooted under
+`features/<feature-id>/`. Existing approved reference bytes remain fixed.
+Recovery support must remain available, including during any migration of
+the retained independent bundle. An offline core transaction pass does not
+permit installing or activating a feature.

@@ -92,3 +92,10 @@ interruption and resume were exercised with disposable Linux fixtures.
 - Neither official camera player restored video on its own after the
   diagnostic terminated its signaling socket. The ordinary browser refresh
   recovered both. Retain the gap as a release blocker.
+
+In TEST 01.06 the independent iframe viewer retried WebRTC signaling and
+received new SDP answers after the forced drop. No automatic decoded video
+was observed in either frontend's bounded WebRTC recovery window.
+The HTTP H.264 trial restored both browsers after the local transfer and
+network faults. It missed the ordinary refresh checkpoint for both clients
+and had a short target camera CPU sample of 60.75% of one core.

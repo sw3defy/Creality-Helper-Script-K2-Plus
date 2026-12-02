@@ -374,6 +374,20 @@ for exact outcome boundaries and camera resource measurements.
   stayed constant. Browser decode latency and resource limits are described
   in the [TEST 01.05 report](../native-frontend-integration-0105.md).
 
+## TEST 01.06 — Core transaction and live camera coexistence
+
+- After a synthetic updater exited immediately after the atomic exchange,
+  the next update invocation restored the exact prior tree, its optional
+  feature and the verified ownership record. Separate offline recovery
+  coverage exercised removal of registered disabled feature paths.
+- Both unchanged official frontends displayed the same live native source
+  during the owner-observed window. The owner reported live Creality Print
+  preview and normal touchscreen operation. Separate touchscreen live
+  video was not explicitly reported.
+
+See the [readiness report](../native-frontend-readiness-0106.md) for what the
+camera and application workflows still require.
+
 ## Evidence references
 
 - TEST 01.03B compared selected live code with the committed device reference:

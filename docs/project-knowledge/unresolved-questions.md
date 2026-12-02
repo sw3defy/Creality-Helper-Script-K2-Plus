@@ -101,6 +101,13 @@ test register is updated.
 
 ## Evidence gaps
 
+TEST 01.06 still requires authenticated app workflow acceptance and a
+production relay lifecycle. Adopt an updated retained recovery bundle
+through a separately verified migration before using feature removal on an
+existing installation. The owner-observed camera window established
+Creality Print preview and general touchscreen operation. Separate
+touchscreen video was not independently established.
+
 TEST 01.05 narrowed the root errors and established bounded simultaneous
 streaming. Full app workflows for settings, uploads, thumbnails, and macro
 grouping/visibility remain open. The camera feature needs an authenticated

@@ -61,6 +61,7 @@ class FakeBootstrap:
     REGISTRY_NAME = "ownership-registry.json"
     LEGACY_BYTECODE_PATHS = ("scripts/integrity/example.pyc",)
     _sync_directory = staticmethod(lambda _path: None)
+    feature_directories = staticmethod(lambda registry: set(registry.get("fixture_feature_dirs", ())))
 
     @contextlib.contextmanager
     def operation_lock(self, _root):
@@ -323,6 +324,7 @@ class StockFirstRecoveryTests(unittest.TestCase):
                 "bin/helper-entry.sh": b"owned launcher\n",
                 "ownership-registry.json": b"owned registry\n",
                 "scripts/stock-first-recovery.py": b"owned recovery entry\n",
+                "features/test-camera/runtime/settings": b"owned camera fixture\n",
             }
             entries = []
             for relative, content in files.items():
@@ -342,7 +344,9 @@ class StockFirstRecoveryTests(unittest.TestCase):
             journal_path = udisk / recovery.JOURNAL_NAME
             journal_path.write_text("transaction journal")
             journal = {"entries": entries, "cursor": 0, "transaction": "fixture",
-                       "checker_bundle": bundle.name, "phase": "removing"}
+                       "checker_bundle": bundle.name, "phase": "removing",
+                       "registry_snapshot": {"fixture_feature_dirs": (
+                           "features", "features/test-camera", "features/test-camera/runtime")}}
             manager = object.__new__(recovery.RecoveryManager)
             manager.app_root = str(app_root)
             manager.udisk_root = str(udisk)

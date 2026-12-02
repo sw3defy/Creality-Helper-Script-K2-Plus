@@ -1693,6 +1693,68 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(fixture_before, fixture_after)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
 
+    def test_core_update_preserves_optional_files_and_rolls_back_after_exchange(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        relative = "features/test-camera/runtime/settings"
+        feature_file = self.install / relative
+        feature_file.parent.mkdir(parents=True)
+        for directory in list(feature_file.parents)[:3]:
+            directory.chmod(0o700)
+        feature_file.write_bytes(b"synthetic configuration")
+        feature_file.chmod(0o600)
+        expected = {"version": "fixture-1", "transaction_state": "disabled",
+                    "owned_paths": [bootstrap._registry_entry(str(self.install), relative)]}
+        registry["features"]["test-camera"] = expected
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        update = dict(update=True, incoming_checker=lambda *_args: 0,
+                      update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                      preflight=lambda *_args: None, system_root=str(self.fx.root))
+        bootstrap.bootstrap(str(TESTS.parent), str(self.udisk), **update)
+        actual = bootstrap._verify_install_ownership(str(self.install))
+        self.assertEqual(actual["features"]["test-camera"], expected)
+        self.assertEqual(feature_file.read_bytes(), b"synthetic configuration")
+
+        old_inode = self.install.stat().st_ino
+        if not hasattr(os, "fork"):
+            self.skipTest("Hard interruption fixture needs Linux fork")
+        real_exchange = bootstrap._rename_exchange
+        pid = os.fork()
+        if pid == 0:
+            try:
+                def stop_after_exchange(left, right):
+                    real_exchange(left, right)
+                    os._exit(73)
+                with mock.patch.object(bootstrap, "_rename_exchange", stop_after_exchange):
+                    bootstrap.bootstrap(str(TESTS.parent), str(self.udisk), **update)
+            finally:
+                os._exit(74)
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 73)
+        self.assertNotEqual(self.install.stat().st_ino, old_inode)
+        self.assertTrue((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+        update["update_confirmation"] = lambda: False
+        bootstrap.bootstrap(str(TESTS.parent), str(self.udisk), **update)
+        self.assertEqual(self.install.stat().st_ino, old_inode)
+        self.assertEqual(bootstrap._verify_install_ownership(str(self.install))[
+            "features"]["test-camera"], expected)
+        self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+        self.assertEqual(feature_file.read_bytes(), b"synthetic configuration")
+
+    def test_feature_registry_rejects_paths_outside_its_directory(self):
+        entry = {"path": "features/test-camera/runtime.dat", "mode": 0o600,
+                 "uid": 0, "gid": 0, "sha256": "a" * 64}
+        registry = {"schema": 1, "transaction_state": "committed", "features": {
+            "test-camera": {"version": "fixture", "transaction_state": "disabled",
+                            "owned_paths": [entry]}}}
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(self.install), verify_files=False))
+        for unsafe in ("bin/unknown", "features/another-feature/runtime.dat"):
+            with self.subTest(path=unsafe):
+                entry["path"] = unsafe
+                with self.assertRaisesRegex(RuntimeError, "private owned directory"):
+                    bootstrap.validate_registry_data(registry, str(self.install), verify_files=False)
+
     def test_update_postcheck_failure_rolls_back_verified_previous_install(self):
         self.install_first()
         old_menu_hash = bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh"))

@@ -37,6 +37,8 @@ if (localCamera && !/^Basic [A-Za-z0-9+/=]+$/.test(cameraAuth ?? '')) {
   throw new Error('Expected the credential supplied by the camera relay supervisor')
 }
 const extended = process.env.K2_DIAGNOSTIC_EXTENDED === '1'
+const recoveringCamera = localCamera && process.env.K2_RECOVERING_CAMERA === '1'
+const cameraOverHttp = recoveringCamera && process.env.K2_CAMERA_HTTP_STREAM === '1'
 const exec = promisify(execFile)
 
 async function sampleCamera() {
@@ -136,6 +138,7 @@ function bridge(name, port, fixtures = false) {
   const origin = 'http://127.0.0.1:' + port
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 })
   const cameraClients = new Set()
+  const cameraTransfers = new Set()
   const server = http.createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host || !req.url?.startsWith('/') ||
         req.url.startsWith('//') || req.url.includes('\\')) {
@@ -143,6 +146,44 @@ function bridge(name, port, fixtures = false) {
       return
     }
     const url = new URL(req.url, origin)
+    if (cameraOverHttp && req.method === 'GET' &&
+        url.pathname === '/stock-first-camera/stream.mp4' && url.search === '') {
+      const transfer = http.get(cameraBase + '/api/stream.mp4' + cameraQuery, {
+        headers:{authorization:cameraAuth},
+      }, response => {
+        res.writeHead(response.statusCode, {
+          'content-type':response.headers['content-type'] ?? 'application/octet-stream',
+          'cache-control':'no-store',
+        })
+        pipeline(response, res, () => {})
+      })
+      cameraTransfers.add(transfer)
+      transfer.once('close', () => cameraTransfers.delete(transfer))
+      transfer.setTimeout(8000, () => transfer.destroy())
+      transfer.once('error', () => {
+        if (!res.headersSent) res.writeHead(502).end()
+        else res.destroy()
+      })
+      res.once('close', () => transfer.destroy())
+      return
+    }
+    if (recoveringCamera && req.method === 'GET' && url.search === '' &&
+        ['/stock-first-camera/', '/stock-first-camera/viewer.mjs'].includes(url.pathname)) {
+      res.setHeader('content-security-policy',
+        "default-src 'none'; script-src 'self'; connect-src 'self'; media-src blob:; style-src 'unsafe-inline'; frame-ancestors 'self'")
+      if (url.pathname.endsWith('.mjs')) {
+        res.writeHead(200, {'content-type':'text/javascript'})
+        const module = cameraOverHttp ? 'camera-mp4.mjs' : 'camera-viewer.mjs'
+        pipeline(require('node:fs').createReadStream(path.join(__dirname, module)), res, () => {})
+      } else {
+        res.writeHead(200, {'content-type':'text/html; charset=utf-8'}).end(
+          '<!doctype html><meta charset="utf-8"><title>Stock First camera</title>' +
+          '<style>body{margin:0;background:#111;color:#fff;text-align:center}video{width:100%;display:block}</style>' +
+          '<video autoplay muted playsinline></video><span role="status"></span>' +
+          '<script type="module" src="viewer.mjs"></script>')
+      }
+      return
+    }
     const bridgeSnapshot = localCamera && req.method === 'GET' &&
       url.pathname === '/go2rtc/api/frame.jpeg' && url.search === cameraQuery
     if (bridgeSnapshot) {
@@ -233,12 +274,14 @@ function bridge(name, port, fixtures = false) {
               Array.isArray(payload.result?.webcams) && payload.result.webcams.length === 0) {
             payload.result = { webcams: [{
               uid: '0104beef-0000-4000-8000-000000000001', name: 'TEST 01.04 camera fixture',
-              enabled:true, service:localCamera ? 'webrtc-go2rtc' : 'mjpegstreamer',
+              enabled:true, service:recoveringCamera ? 'iframe' :
+                localCamera ? 'webrtc-go2rtc' : 'mjpegstreamer',
               target_fps:8, target_fps_idle:5,
-              stream_url:localCamera ? origin + '/go2rtc/' + cameraQuery : '/webcam/?action=stream',
+              stream_url:recoveringCamera ? origin + '/stock-first-camera/' :
+                localCamera ? origin + '/go2rtc/' + cameraQuery : '/webcam/?action=stream',
               snapshot_url:localCamera ? origin + '/go2rtc/api/frame.jpeg' + cameraQuery :
                 '/webcam/?action=snapshot',
-              flip_horizontal:false, flip_vertical:false, rotation:0, aspect_ratio:'4:3',
+              flip_horizontal:false, flip_vertical:false, rotation:0, aspect_ratio:'16:9',
               icon:'mdiWebcam', location:'printer', source:'database',
             }] }
             data = Buffer.from(JSON.stringify(payload))
@@ -303,8 +346,9 @@ function bridge(name, port, fixtures = false) {
     server.closeAllConnections()
     server.close()
   }, interruptCamera:() => {
-    const count = cameraClients.size
+    const count = cameraClients.size + cameraTransfers.size
     for (const client of cameraClients) client.terminate()
+    for (const transfer of cameraTransfers) transfer.destroy()
     return count
   }, evidence: () => ({ statusNotifications: notifications, routes: [...rows.values()] }) }
 }
@@ -321,6 +365,7 @@ async function main() {
   const healthErrors = []
   const activeCameras = new Set()
   const nativeSamples = []
+  let simulatedNetworkLoss
   async function checkNativeHealth() {
     try {
       const status = await fetch(new URL('/server/info', native), {
@@ -347,7 +392,11 @@ async function main() {
       if (allowedOrigins.has(new URL(route.request().url()).origin)) return route.continue()
       return route.abort()
     })
-    await context.routeWebSocket('**/*', route => {
+    // Let the owned camera socket use Chromium's real transport. The
+    // Playwright WebSocket forwarding layer can mask peer-close semantics.
+    await context.routeWebSocket(url => !(
+      recoveringCamera && allowedOrigins.has('http://' + url.host) && bridgeCameraUrl(url)
+    ), route => {
       const url = new URL(route.url())
       if (allowedOrigins.has('http://' + url.host) &&
           (url.pathname === '/websocket' || bridgeCameraUrl(url))) route.connectToServer()
@@ -355,8 +404,11 @@ async function main() {
     })
     return context
   }
-  const waitForVideo = page => page.waitForFunction(() => [...document.querySelectorAll('video')]
-    .some(video => video.getVideoPlaybackQuality().totalVideoFrames > 0),
+  const waitForVideo = page => page.waitForFunction(() => {
+    const frame = document.querySelector('iframe[src$="/stock-first-camera/"]')?.contentDocument
+    return [...(frame ?? document).querySelectorAll('video')]
+      .some(video => video.videoWidth > 0 && video.getVideoPlaybackQuality().totalVideoFrames > 0)
+  },
     undefined, {timeout:18000}).catch(() => null)
   let browser
   try {
@@ -377,6 +429,7 @@ async function main() {
       await page.waitForTimeout(localCamera ? (extended ? 1500 : 15000) : 7000)
       const inspect = async () => page.evaluate(() => {
         const text = document.body.innerText
+        const frame = document.querySelector('iframe[src$="/stock-first-camera/"]')?.contentDocument
         return {
           mounted: document.body.innerText.trim().length > 20,
           temperatures: /extruder|temperature|heater bed/i.test(text),
@@ -384,9 +437,10 @@ async function main() {
           disconnected: /reconnecting|connecting to moonraker|moonraker.*disconnected/i.test(text),
           state: /\b(?:standby|ready|idle)\b/i.test(text),
           cameraCard: /TEST 01\.04 camera fixture/i.test(text),
+          cameraViewer: frame?.querySelector('[role=status]')?.textContent,
           cameraRendered: [...document.images].some(image =>
             image.src.includes('/webcam') && image.complete && image.naturalWidth > 0),
-          decodedVideo: [...document.querySelectorAll('video')].map(video => ({
+          decodedVideo: [...(frame ?? document).querySelectorAll('video')].map(video => ({
             frames: video.getVideoPlaybackQuality().totalVideoFrames,
             width: video.videoWidth, height: video.videoHeight,
           })).filter(video => video.frames > 0),
@@ -396,6 +450,7 @@ async function main() {
       let advanced = false
       let snapshot = null
       let interrupted = null
+      let networkRestored = null
       let decodedStill = null
       const sustained = []
       if (localCamera) {
@@ -416,7 +471,8 @@ async function main() {
           if (advanced) activeCameras.add(gateway.origin)
           if (activeCameras.size === 2) console.error('Both browser camera feeds are live for the sustained viewing check.')
           let previous = (await inspect()).decodedVideo[0]?.frames ?? 0
-          for (let interval = 0; interval < 6; interval++) {
+          const windows = recoveringCamera && process.env.K2_OWNER_PREVIEW !== '1' ? 2 : 6
+          for (let interval = 0; interval < windows; interval++) {
             await page.waitForTimeout(10000)
             const current = (await inspect()).decodedVideo[0]?.frames ?? 0
             sustained.push(current - previous)
@@ -438,7 +494,8 @@ async function main() {
         }).catch(() => ({status:'browser-error'}))
         if (extended) {
           decodedStill = await page.evaluate(() => {
-            const video = [...document.querySelectorAll('video')].find(item => item.videoWidth > 0)
+            const frame = document.querySelector('iframe[src$="/stock-first-camera/"]')?.contentDocument
+            const video = [...(frame ?? document).querySelectorAll('video')].find(item => item.videoWidth > 0)
             if (!video) return null
             const canvas = document.createElement('canvas')
             canvas.width = video.videoWidth
@@ -447,12 +504,27 @@ async function main() {
             return { width:canvas.width, height:canvas.height,
               jpeg:canvas.toDataURL('image/jpeg').startsWith('data:image/jpeg;base64,') }
           }).catch(() => null)
-          const closed = gateway.interruptCamera()
-          await page.waitForTimeout(10000)
-          const before = (await inspect()).decodedVideo[0]?.frames ?? 0
-          await page.waitForTimeout(2000)
-          const after = (await inspect()).decodedVideo[0]?.frames ?? 0
-          interrupted = {closed, resumed:after > before}
+          if (process.env.K2_OWNER_PREVIEW !== '1') {
+            const closed = gateway.interruptCamera()
+            await page.waitForTimeout(10000)
+            const before = (await inspect()).decodedVideo[0]?.frames ?? 0
+            await page.waitForTimeout(2000)
+            const after = await inspect()
+            interrupted = {closed, resumed:(after.decodedVideo[0]?.frames ?? 0) > before,
+              viewer:after.cameraViewer}
+          }
+          if (recoveringCamera && process.env.K2_OWNER_PREVIEW !== '1') {
+            simulatedNetworkLoss ??= (async () => {
+              await context.setOffline(true)
+              for (const gateway of gateways) gateway.interruptCamera()
+              await new Promise(resolve => setTimeout(resolve, 3000))
+              await context.setOffline(false)
+            })()
+            await simulatedNetworkLoss
+            const restored = await waitForVideo(page)
+            networkRestored = Boolean(restored)
+            await restored?.dispose()
+          }
         }
       }
       const nav = await page.locator('a[href]').evaluateAll(anchors => [...new Set(
@@ -467,7 +539,8 @@ async function main() {
       await page.goto(gateway.origin, {waitUntil:'domcontentloaded'})
       await page.reload({waitUntil:'domcontentloaded'})
       await page.waitForTimeout(localCamera ? 12000 : 4500)
-      return { initial, advanced, startupMillis, sustained, snapshot, decodedStill, interrupted, pages,
+      return { initial, advanced, startupMillis, sustained, snapshot, decodedStill, interrupted,
+        networkRestored, pages,
         refreshed: await inspect(), pageErrors: errors }
     }))
     const evidence = order.map((name, i) => ({ name, ...screens[i], ...gateways[i].evidence() }))
