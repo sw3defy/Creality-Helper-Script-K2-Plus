@@ -233,3 +233,18 @@ remaining production gates and native Moonraker limitations.
 
 See the [acceptance report](../native-frontend-acceptance-0107.md) for exact
 test boundaries.
+
+## TEST 01.08 — Stock Moonraker restoration, frontend deployment and recovery
+
+| Check | Result and provenance | Boundary |
+|---|---|---|
+| Current native Moonraker source and API | **PASS (direct target read-only):** one original native process; API 1.0.5; Klippy connected/ready; no failed components or warnings. The main source tree, service entrypoint/config, and Moonraker config matched the read-only ROM. | One extra backup file remained untouched. The API software version field is `?` and is reported as UNKNOWN. No database or hardware operation occurred. |
+| Option 02 healthy/no-operation path | **PASS (target observation):** healthy native Moonraker was already installed, so no restore or restart was needed. | The new menu implementation has not been installed on the printer. |
+| Moonraker classifier fixtures | **PASS (offline):** 15 tests under Python 3.9.25 and 3.15.2, including original, damaged, modified, exact pinned upstream, missing, unknown, unreadable-tree, extra-file rejection and read-only no-write cases. | Exact third-party recognition is currently limited to the pinned official upstream v0.11.0 source. Fixtures do not authorize restoration. |
+| Retained recovery-bundle migration | **PASS (offline):** v2 feature-aware support publishes atomically beside v1; interruption before and after publication preserves the v1 files, approved schema-3 bytes, and reference manifest. | Target still has v1; physical migration awaits separate core-update confirmation. |
+| Menu regressions | **PASS (offline):** 16 tests under Python 3.9.25 and 3.15.2 in the root-owned Linux test environment. | Initial unprivileged WSL run could not chown its test log directory; rerunning the affected module in the required root-owned test environment passed. |
+| Restoration safety and runtime restore | **BLOCKED:** the CFS mechanical-idle interlock and restoration/database/configuration transaction are not qualified. | No native mutation was performed. Option 02 restoration remains locked. |
+| Target core/recovery update | **PENDING OWNER CONFIRMATION:** package and offline migration tests are prepared; the target still has recovery bundle v1. | The core update is separable from the unimplemented feature lifecycle. No core update, service restart or printer configuration change occurred. |
+| Frontend/camera deployment | **BLOCKED:** the active feature lifecycle and persistent independently owned startup/recovery are not implemented. | Options 03–05 remain locked; no frontend deployment or camera activation occurred. |
+| Complete offline regression | **PASS 226/226** on Linux Python 3.9.25 and **PASS 226/226** on Linux Python 3.15.2. | Root-owned disposable ext4 working copy. A first run on the Windows-mounted checkout failed expected root-ownership preconditions; the complete suites then passed in the documented Linux test environment. |
+| Python and BusyBox syntax | **PASS:** Python sources compile under both tested runtimes; all checked shell launchers pass BusyBox `ash -n`. | Offline source validation only. |

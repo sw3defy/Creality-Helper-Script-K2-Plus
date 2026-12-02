@@ -79,3 +79,33 @@ official frontend distributions and native Moonraker remain unchanged.
 Dormant optional file transactions use exact ownership, native and stock
 gates, atomic exchange and independent rollback. Retained recovery
 compatibility and a verified active-service handler remain deployment gates.
+
+TEST 01.08 advances retained recovery support to a new versioned directory.
+Migration publishes a complete v2 bundle atomically and leaves the original
+v1 bundle untouched. The previously installed core continues to address v1;
+the new core uses v2 after its package update. Both versions retain identical
+approved schema-3 files and the stock-reference capture is never recaptured.
+
+## TEST 01.08 — Native Moonraker restoration and frontend sequence
+
+Option 02 first verifies the device's approved original-ROM reference and
+current native source/runtime. A healthy original service returns a no-change
+result. Restoration may use only the verified original ROM or an authenticated
+official source; it may not source files from the active snapshot. A detected
+version never substitutes for source identity, and `server.info` API version
+does not stand in for the Moonraker software version.
+
+The next core update publishes its recovery support as versioned v2 beside the
+retained v1 bundle. It preserves v1 and every approved baseline byte so the old
+core remains recoverable before atomic core publication; the updated core then
+uses v2. Target v2 migration still requires separate confirmation and live
+verification.
+
+Options 03–05 remain locked until their exact official packages, runtime
+ownership, persistent startup, authentication, active lifecycle, and independent
+recovery are verified. No native nginx, service, startup, Moonraker, macro,
+configuration, camera, or CFS modification is allowed. The unresolved CFS
+mechanical-idle interlock blocks restoration and service-affecting actions.
+The upstream candidate and its v0.11.0 source identity manifest are retained as
+diagnostic fallback evidence only; no result currently proves replacement is
+required.

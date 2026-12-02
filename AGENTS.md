@@ -194,6 +194,14 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
   handle narrow widths, and require no UI package beyond the native runtime.
 - Preserve menu option numbers 1-30 and option 0. Keep unvalidated mutations
   locked; read-only status must describe actual capabilities.
+- The approved menu sequence is: 01 Stock Reference Library; 02 Install / Restore
+  Stock Moonraker; 03 Full Fluidd; 04 Full Mainsail; 05 Camera Support. Existing
+  options continue at 06–30. Option 31 remains Revert to Stock Creality and
+  option 32 remains Complete Uninstall. Option 02 may perform a read-only
+  assessment while actual restoration stays locked until its source, data,
+  transaction, independent recovery, and hardware safety gates all pass.
+  Options 03–05 remain locked until their own package, lifecycle, recovery, and
+  physical acceptance requirements pass.
 
 ## Runtime and validation
 

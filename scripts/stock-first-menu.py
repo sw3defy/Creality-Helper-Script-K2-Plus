@@ -86,6 +86,8 @@ def run(app_root, already_verified=False):
             continue
         if choice == 1:
             _reference_library(ui, app_root)
+        elif choice == 2:
+            _stock_moonraker(ui, app_root)
         elif choice == 24:
             _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 25:
@@ -134,6 +136,33 @@ def _firmware_summary(ui, app_root):
         ui.line("ROM template: {}".format(identity.get("rom_template", "UNKNOWN")))
     except (OSError, ValueError, KeyError, TypeError):
         ui.status("FAIL", "The approved firmware summary could not be read.")
+
+
+def _stock_moonraker(ui, app_root):
+    """Read-only health check; restoration is separately gated and locked."""
+    module_path = os.path.join(app_root, "scripts", "stock-moonraker.py")
+    try:
+        module = load(module_path, "stock_moonraker")
+        result = module.inspect_installed(app_root)
+        classification = result.get("classification", "UNKNOWN OR UNVERIFIABLE")
+        api_version = result.get("api_version", "UNKNOWN")
+        version = result.get("moonraker_version", "UNKNOWN")
+        ui.line("Moonraker classification: " + classification)
+        ui.line("Detected Moonraker version: " + version)
+        ui.line("Native API version: " + api_version)
+        if classification == module.STOCK:
+            ui.status("OK", "Original stock Moonraker is already installed; no operation was performed.")
+        else:
+            for reason in result.get("reasons", []):
+                ui.status("WARN", reason)
+            ui.status("WARN", "No files or services were changed. Restoration remains locked pending verified recovery and CFS safety gates.")
+        extras = result.get("extra_paths", [])
+        if extras:
+            ui.status("WARN", "{} additional Moonraker path(s) were left untouched and are not adopted as stock.".format(
+                len(extras)))
+    except Exception as error:
+        ui.status("FAIL", "Moonraker could not be classified; no operation was performed.")
+        ui.status("WARN", str(error))
 
 
 def _reference_library(ui, app_root):

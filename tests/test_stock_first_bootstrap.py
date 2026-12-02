@@ -115,6 +115,57 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap._publish_retained_recovery(*args, rename)
         self.assertEqual(original, {name: (retained / name).read_bytes() for name in original})
 
+    def test_feature_aware_recovery_migration_preserves_v1_and_approved_bytes(self):
+        self.install_first()
+        current = self.retained_bundle()
+        key = current.name
+        library = current.parent.parent
+        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
+        old = library / "approved-recovery-v1" / key
+        old.parent.mkdir(mode=0o700)
+        shutil.copytree(current, old)
+        old_bytes = {path.relative_to(old).as_posix(): path.read_bytes()
+                     for path in old.rglob("*") if path.is_file()}
+        approved_before = {name: (old / name).read_bytes()
+                           for name in bootstrap._retained_paths()}
+        reference_manifest = (library / key / "manifest.json").read_bytes()
+        shutil.rmtree(current)
+
+        def interrupted_before(_stage, _destination):
+            raise KeyboardInterrupt("before v2 publication")
+
+        args = (str(self.install), str(library), key, build)
+        with self.assertRaises(KeyboardInterrupt):
+            bootstrap._publish_retained_recovery(
+                *args, interrupted_before)
+        self.assertEqual(old_bytes, {
+            path.relative_to(old).as_posix(): path.read_bytes()
+            for path in old.rglob("*") if path.is_file()})
+        self.assertFalse((library / "approved-recovery-v2" / key).exists())
+
+        rename = bootstrap._import_baseline(str(self.install))._rename_noreplace
+
+        def interrupted_after(stage, destination):
+            rename(stage, destination)
+            raise KeyboardInterrupt("after v2 publication")
+
+        with self.assertRaises(KeyboardInterrupt):
+            bootstrap._publish_retained_recovery(*args, interrupted_after)
+        migrated = bootstrap.retained_recovery_path(str(library), key)
+        manifest = bootstrap.verify_retained_recovery(migrated, key, build)
+        self.assertEqual(approved_before, {
+            name: (pathlib.Path(migrated) / name).read_bytes()
+            for name in approved_before})
+        for relative in bootstrap.RECOVERY_SUPPORT:
+            self.assertEqual(manifest["files"][relative],
+                             bootstrap.sha256_file(
+                                 self.install / relative))
+        self.assertEqual(reference_manifest, (library / key / "manifest.json").read_bytes())
+        self.assertEqual(old_bytes, {
+            path.relative_to(old).as_posix(): path.read_bytes()
+            for path in old.rglob("*") if path.is_file()})
+        self.assertEqual(bootstrap._publish_retained_recovery(*args, rename), migrated)
+
     def test_independent_entry_resumes_uninstall_and_reinstall_reuses_approved_bundle(self):
         self.install_first()
         retained = self.retained_bundle()

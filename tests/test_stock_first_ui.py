@@ -96,14 +96,17 @@ class StockFirstUITests(unittest.TestCase):
         text = output.getvalue()
         self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)))
         for title in ("01 / STOCK REFERENCE & RECOVERY LIBRARY",
-                      "02 / WEB INTERFACES & CONNECTIVITY",
+                      "02 / STOCK MOONRAKER & WEB INTERFACES",
                       "03 / PRINTING & CALIBRATION",
                       "04 / APPLICATIONS & INTEGRATIONS",
                       "05 / SYSTEM MAINTENANCE",
                       "06 / DIAGNOSTICS & UPDATES",
                       "07 / RECOVERY"):
             self.assertIn(title, text)
-        self.assertIn("03) Fluidd", text)
+        self.assertIn("02) Install / Restore Stock Moonraker", text)
+        self.assertIn("03) Install / Update Full Fluidd", text)
+        self.assertIn("04) Install / Update Full Mainsail", text)
+        self.assertIn("05) Camera Support", text)
         self.assertIn("[LOCKED]", text)
         self.assertIn("31) Revert to Stock Creality", text)
         self.assertRegex(text, r"31\)\s+Revert to Stock Creality\s+\[AVAILABLE\]")

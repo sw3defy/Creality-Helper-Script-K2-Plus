@@ -21,7 +21,7 @@ RESET = "\033[0m"
 
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
-    ("02 / WEB INTERFACES & CONNECTIVITY", (2, 3, 4, 5)),
+    ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
     ("03 / PRINTING & CALIBRATION", (6, 7, 8, 9, 10, 11, 12)),
     ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
     ("05 / SYSTEM MAINTENANCE", (18, 19, 20, 21, 22, 23)),
@@ -30,10 +30,9 @@ SECTIONS = (
 )
 
 _LEGACY_FEATURES = {
-    1: "Moonraker Extensions", 2: "Fluidd", 3: "Mainsail",
-    4: "Camera Support for Fluidd and Mainsail", 5: "Fans Control Macros",
-    6: "Useful Macros (START_PRINT / END_PRINT)", 7: "Save Z-Offset Macros",
-    8: "M600 Filament Change Support", 9: "Klipper Adaptive Meshing & Purging (KAMP)",
+    5: "Fans Control Macros", 6: "Useful Macros (START_PRINT / END_PRINT)",
+    7: "Save Z-Offset Macros", 8: "M600 Filament Change Support",
+    9: "Klipper Adaptive Meshing & Purging (KAMP)",
     10: "Improved Shapers Calibrations", 11: "Moonraker Timelapse",
     12: "HelixScreen", 13: "Entware Package Manager", 14: "OctoEverywhere",
     15: "Mobileraker Companion", 16: "Git Backup", 17: "Remove a feature",
@@ -42,11 +41,16 @@ _LEGACY_FEATURES = {
     23: "View Klipper log", 24: "View Moonraker log",
     25: "Show installed features", 26: "Check add-on updates",
     27: "Audit Moonraker configuration", 28: "K2 Plus Firmware Inspector",
-    29: "Safe Update Manager", 30: "Revert to Stock Creality",
+    29: "Safe Update Manager",
 }
 FEATURES = {1: "Stock Reference & Recovery Library"}
-FEATURES.update({number + 1: name for number, name in _LEGACY_FEATURES.items()
-                 if number < 30})
+FEATURES.update({
+    2: "Install / Restore Stock Moonraker",
+    3: "Install / Update Full Fluidd",
+    4: "Install / Update Full Mainsail",
+    5: "Camera Support",
+})
+FEATURES.update({number + 1: name for number, name in _LEGACY_FEATURES.items()})
 FEATURES[31] = "Revert to Stock Creality"
 FEATURES[32] = "Complete Uninstall"
 
@@ -340,6 +344,6 @@ def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
     statuses[1] = "READ ONLY"
-    for number in (24, 25, 26, 27, 28, 29):
+    for number in (2, 24, 25, 26, 27, 28, 29):
         statuses[number] = "READ ONLY"
     return statuses

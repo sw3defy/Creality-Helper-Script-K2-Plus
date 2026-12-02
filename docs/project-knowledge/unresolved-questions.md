@@ -132,6 +132,36 @@ resource and reconnect testing, simultaneous touchscreen and Creality Print
 preview observations, and independent ownership and recovery validation.
 See the [compatibility matrix](../native-moonraker-frontend-compatibility.md).
 
+## TEST 01.08 restoration and deployment gates
+
+- Current target Moonraker is healthy and its original code/service/config
+  matched read-only ROM; its API-reported software version remains `?`.
+  Option 02's current-target no-operation result is verified, but the new menu
+  implementation has not been installed on the printer.
+- The exact v0.11.0 upstream release can be identified by source hashes. Other
+  third-party versions and vendor-modified upstream trees need their own
+  independently verified fingerprints; unknown differences must not be
+  mislabeled as a known replacement.
+- Safe Moonraker restoration still lacks an accepted pre-change recovery
+  transaction and a verified native CFS mechanical-idle interlock. Database
+  downgrade/migration compatibility, user configuration preservation, and
+  complete runtime dependency restoration remain unqualified. Keep mutation
+  locked.
+- Offline code now publishes feature-aware recovery support as versioned v2
+  while retaining v1. Synthetic migration tests cover interruption before and
+  after atomic publication and approved-byte preservation. The physical target
+  still retains v1: v2 creation and use have not been deployed or verified
+  against its filesystem. Target migration remains gated on separate core-update
+  consent and post-update independent recovery verification.
+- Active feature lifecycle and persistent independently owned service startup
+  are not implemented. See the [feature lifecycle report](../feature-installation-and-recovery.md)
+  for the exact ownership, process identity, startup and recovery work that
+  remains before Fluidd, Mainsail, or camera can be unlocked.
+- Thumbnail rendering, native auth/reconnect, settings persistence, complete
+  macro grouping/visibility/parameters, and native upload/file-change behavior
+  remain open. No lack of static endpoint support alone establishes the need
+  for a Moonraker replacement.
+
 - The exact Creality Moonraker upstream ancestor and vendor patch attribution
   remain unknown.
 - The complete raw MR01–MR43 packet and a Moonraker database migration

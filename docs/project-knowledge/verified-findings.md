@@ -399,6 +399,42 @@ Linux fixtures restored the prior ownership tree after interrupted dormant
 feature install, update and removal and preserved the existing stock
 reference. This does not qualify active feature lifecycle or target migration.
 
+## TEST 01.08 — Stock Moonraker detection
+
+- **Direct target reads (current assignment):** native Moonraker `/server/info`
+  reported API 1.0.5, Klippy connected/ready, no failed components, and no
+  warnings. Exactly one process ran from the original native Moonraker
+  entrypoint. The complete active `/usr/share/moonraker` inventory had 106
+  original-ROM entries and one additional backup entry; all expected source
+  entries matched the read-only `/rom` tree. The main init script, configuration,
+  and entrypoint matched ROM. No restart, file change, database access, or
+  hardware command occurred.
+- The no-operation path is **PASS** for this printer: native Moonraker was
+  already healthy. Its software version field is `?`, so software version is
+  **UNKNOWN**; native API 1.0.5 is reported separately. The extra backup file
+  was preserved and not adopted as original stock.
+- **Source/archive finding:** the trusted upstream v0.11.0 release archive in
+  the repository has source SHA-256
+  `5b3dc7b2957fde037334bd50e04220219b35808b5d63e8d7e978364e46ac0593` and
+  official tag commit `985c1d0bbeb90bc057d34a232c9dc3b05e0c6c8d`. A generated
+  hash-only manifest indexes 75 official source files for exact recognition.
+  It adds no Moonraker code and does not prove service compatibility.
+- **Offline targeted tests:** 15 source-classification tests passed under both
+  Linux Python 3.9.25 and 3.15.2; the 16-test menu module passed under both
+  runtimes when run with the root-owned temporary-file permissions its logger
+  test requires. These fixtures do not establish physical restoration safety.
+- **Retained recovery migration (offline):** the new package publishes
+  feature-aware support under `approved-recovery-v2/<identity>/` while keeping
+  every v1 file unchanged. Fixtures injected interruption before and after the
+  v2 atomic publication and verified original schema-3 files and the committed
+  stock-reference manifest remained byte-identical. No printer bundle was
+  changed; target migration remains pending the separately approved core update.
+- **Complete regression (offline):** 226/226 tests passed on Linux Python
+  3.9.25 and 226/226 on Linux Python 3.15.2. Python source compilation and
+  BusyBox shell parsing passed. The first run from the Windows-mounted checkout
+  was invalid for tests that require root-owned package sources; final results
+  come from the disposable root-owned ext4 copy.
+
 ## Evidence references
 
 - TEST 01.03B compared selected live code with the committed device reference:

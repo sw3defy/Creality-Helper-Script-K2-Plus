@@ -6,9 +6,13 @@ code and its limits. For the physical SR.04A outcome, see the
 
 ## Required behavior
 
-Menu option 31 is **Revert to Stock Creality**. Menu option 32 is **Complete
-Uninstall**, offered only after Stock recovery is verified. Menu option 01 opens
-the Stock Reference & Recovery Library. The Revert confirmation is:
+Menu option 01 opens the Stock Reference & Recovery Library. Option 02 performs
+a read-only native Moonraker assessment; restoration remains locked until the
+database, dependency, independent recovery, transaction, and CFS safety gates
+pass. Options 03–05 are reserved for Full Fluidd, Full Mainsail, and Camera
+Support and remain locked until their own acceptance. Menu option 31 is
+**Revert to Stock Creality**. Menu option 32 is **Complete Uninstall**, offered
+only after Stock recovery is verified. The Revert confirmation is:
 
 ```text
 This will revert your printer to Stock Creality operation.
@@ -25,9 +29,11 @@ closed.
 
 ## Independent Complete Uninstall recovery
 
-The root-only library path `stock-reference/approved-recovery-v1/<identity>/`
-contains the original approved schema-3 bundle, the retained review files,
-and a manifest of their hashes and firmware identity. The same directory holds
+The root-only library stores versioned independent bundles at
+`stock-reference/approved-recovery-vN/<identity>/`. The original v1 bundle is
+retained byte for byte when feature-aware v2 support is published. Each bundle
+contains the original approved schema-3 bundle, retained review files, and a
+manifest of hashes and firmware identity. The same directory holds
 the independent recovery engine, bootstrap support, terminal UI, V3.1 checker,
 and reference/history code. These resources survive Complete Uninstall with
 the immutable ROM and working snapshots and the private history.
@@ -54,10 +60,12 @@ Development source components copied to the exact owned core paths:
 |---|---|---|
 | `scripts/stock-first-recovery.py` | `scripts/stock-first-recovery.py` | Standalone recovery engine; no Moonraker or frontend import. |
 | `scripts/stock-first-recovery.sh` | `bin/stock-first-recovery.sh` | Direct recovery launcher, separate from the development menu. |
-| `scripts/stock-first-menu.py` | `scripts/stock-first-menu.py` | Routes options 31/32 and blocks ordinary actions when startup integrity fails. |
-| `scripts/stock-first-ui.py` | `scripts/stock-first-ui.py` | Reserves option 01 for the library, shifts the historical options 01–29 to 02–30, and reserves 31/32 for recovery. Historical test IDs are unchanged. |
+| `scripts/stock-first-menu.py` | `scripts/stock-first-menu.py` | Routes options 31/32, offers the read-only option-02 assessment, and blocks ordinary actions when startup integrity fails. |
+| `scripts/stock-first-ui.py` | `scripts/stock-first-ui.py` | Reserves option 01 for the library, assigns options 02–05 to Moonraker, Fluidd, Mainsail, and Camera, continues existing options 06–30, and reserves 31/32 for recovery. Historical test IDs are unchanged. |
+| `scripts/stock-moonraker.py` | `scripts/stock-moonraker.py` | Compares the active native Moonraker source and runtime against the approved ROM reference without mutation. |
+| `moonraker-candidate/moonraker-v0.11.0-source-manifest.json` | `references/moonraker-v0.11.0-source-manifest.json` | Exact code hashes for recognizing the pinned upstream v0.11.0 distribution; it does not install or activate that candidate. |
 | `scripts/stock-first-reference.py` | `scripts/stock-first-reference.py` | External library manifests, transactional capture, consistent LMDB snapshot, history, and export primitives. |
-| `scripts/stock-first-bootstrap.py` | `bin/stock-first-bootstrap.py` | Registers the two recovery components in the core ownership manifest. |
+| `scripts/stock-first-bootstrap.py` | `bin/stock-first-bootstrap.py` | Registers exact core ownership and publishes the versioned independent recovery bundle. |
 
 The ownership registry and exact file hashes are created and checked by the
 existing bootstrap. Runtime recovery reads the native approved schema-3 stock

@@ -21,6 +21,10 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [TEST 01.05 native frontend and camera integration](../native-frontend-integration-0105.md) | Native transport and permissions findings, camera candidate and remaining acceptance gates |
 | [TEST 01.06 frontend and camera readiness](../native-frontend-readiness-0106.md) | Owned feature preservation, interrupted core update recovery, and camera fault and coexistence evidence |
 | [TEST 01.07 native frontend acceptance](../native-frontend-acceptance-0107.md) | WebRTC recovery, owner-observed coexistence, and dormant feature transaction evidence |
+| [Stock Moonraker restoration](../stock-moonraker-restoration.md) | Option 02 source and data safety boundaries, current target finding, and restoration blockers |
+| [Feature installation and recovery](../feature-installation-and-recovery.md) | Dormant transaction evidence, recovery bundle migration, and active lifecycle blockers |
+| [TEST 01.08 operation manifest](../test-0108-operation-manifest.md) | Planned file operations and separately gated deployment sequence |
+| [Development menu specification](../menu-specification.md) | Approved option 01–05 sequence and current locked/read-only capabilities |
 | [This index](README.md) | Scope and evidence-handling rules |
 
 ## Evidence classes
@@ -41,6 +45,11 @@ not complete until its provenance and outcome are in `test-register.md`.
   not support a conclusion. Absence of a record is not a failure or a pass.
 
 ## Consolidation baseline
+
+TEST 01.08 adds the read-only native Moonraker assessment and documents why
+restoration and frontend deployment remain locked. Direct target observations,
+offline classification, recovery-bundle migration, and their evidence limits
+are recorded in the TEST 01.08 section of the [test register](test-register.md).
 
 Initial consolidation: 2026-12-01, based on the Stock First repository,
 historical `K2-Fluidd-Hardware-Validation` reports and Git history, the original
