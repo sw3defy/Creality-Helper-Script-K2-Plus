@@ -29,3 +29,19 @@ accepted.
 | First post-update diagnostic failed the ownership check. | **Resolved; verifier artifact, not package/update defect.** The installed startup/menu check had passed before an auxiliary verifier was run without Python's `-B` flag. That diagnostic created one unregistered `.pyc` file in the Helper Script-owned tree. The exact root-owned file was positively identified and removed; the same full verifier then passed under `-B`/`PYTHONDONTWRITEBYTECODE=1`. | Diagnostic scripts must disable bytecode generation before importing installed modules. No stock/native file was touched; the final installed core and registry were verified clean. |
 
 No failure in this table is being re-run as part of knowledge consolidation.
+
+## TEST SR.04 preflight blockers
+
+- **Approved baseline preservation.** Complete Uninstall includes the four
+  approved schema-3 bundle files in its removal list. Its verified checker
+  bundle holds copies only until finalization. A later bootstrap uses the
+  existing Stock Reference Library entry and separately generates and
+  publishes a new schema-3 baseline and inventory. The original bundle
+  therefore needs verified retention outside the installation and a
+  supported reinstall path that consumes it byte for byte.
+- **Recovery entry point during removal.** The installed launcher reads the
+  recovery script from the installation being removed. The recovery script
+  also loads bootstrap support from that tree. Uninstall removes those
+  dependencies before finalization, and the temporary checker bundle omits
+  the launcher, bootstrap and UI. Acceptance requires a verified journal
+  resume entry point and its dependencies outside the removal list.

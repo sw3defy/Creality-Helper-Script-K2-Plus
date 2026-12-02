@@ -113,8 +113,8 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   that overlay lower-layer files can have a different `st_dev` from their
   merged directory without being a mountpoint. Mount-boundary checks now use
   the target's `/proc/self/mountinfo`; targeted tests passed 25/25 and full
-  suites passed 202/202 on Linux Python 3.9.25 and 3.15.2. A new target retry,
-  LMDB snapshot, complete manifest and reference-reuse checks remain pending.
+  suites passed 202/202 on Linux Python 3.9.25 and 3.15.2. The successful
+  SR.03 retry below covers the LMDB copy, manifest verification and reuse.
 - The following target copy attempt encountered two native `wpa_supplicant`
   AF_UNIX sockets under `/etc`. A scoped scan found no FIFO, character, or block
   device in the selected active roots. The transaction removed its private
@@ -122,7 +122,7 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   objects are now omitted and their relative paths recorded in the manifest,
   with final rescan requiring the same socket set. The targeted reference tests
   passed 26/26 and the full suite passed 203/203 on Linux Python 3.9.25 and
-  3.15.2. Target retry remains pending.
+  3.15.2. The successful SR.03 retry recorded both socket exclusions.
 - The next target capture ran for roughly 15 minutes, reached final source
   rescan, and aborted because a selected source state had changed. Its journal
   and stage were removed and no reference was published. Moonraker remained

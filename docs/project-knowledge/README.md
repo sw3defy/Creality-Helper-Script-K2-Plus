@@ -52,9 +52,9 @@ unavailable raw logs were recovered.
 
 TEST SR.02 extends the offline device-specific Stock Reference Library scope
 from a read-only target inventory and records 199/199 full-suite passes on
-Linux Python 3.9.25 and 3.15.2. No printer snapshot, database copy, export,
-recovery, or uninstall has been performed. Target storage/service effects,
-database coexistence, and physical recovery remain open.
+Linux Python 3.9.25 and 3.15.2. SR.02 ended with read-only target inventory.
+SR.03 subsequently measured storage and service health during the first
+physical reference capture, including the LMDB copy.
 
 TEST SR.03 preflight verified target identity, firmware, native integrity,
 service readiness, storage, and the accepted package. Its first authorized
@@ -64,16 +64,14 @@ implemented and the offline suite passes 201/201 on both Linux Python 3.9.25
 and 3.15.2. The first corrected-package retry passed the ROM exclusion but
 stopped before copy because overlay lower-layer files have a different `st_dev`
 from merged directories. Mount-ID boundary checking is now implemented and
-passes its offline regressions. A new target package retry is pending; no
-physical reference has yet been committed.
+passed its offline regressions and was included in the successful SR.03 package.
 
 The next capture reached file copying and correctly refused native Wi-Fi
 control sockets under `/etc`. A scoped target scan found two such sockets and
 no other special-file types. The reference code now omits and records sockets
 while continuing to fail closed on other special files. The targeted suite
 passed 26/26 and the complete suite passed 203/203 on Linux Python 3.9.25 and
-3.15.2. A new target package retry is pending; no physical reference has yet
-been committed.
+3.15.2. The successful SR.03 retry recorded both socket exclusions.
 
 Subsequent target captures reached the final source rescan after about 15
 minutes and safely discarded their private stage/journal. A temporary private

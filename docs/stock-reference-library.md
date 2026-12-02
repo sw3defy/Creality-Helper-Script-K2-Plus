@@ -50,23 +50,23 @@ lower-layer regular files can report the squashfs `st_dev` while their merged
 parent directory reports the overlay device. This is not sufficient evidence
 of a nested mount. The walker now compares the nearest mount ID in
 `/proc/self/mountinfo` and still rejects a true nested mount. The target retry
-stopped before staging; this correction is offline-tested but not yet verified
-by a complete target capture.
+stopped before staging. The corrected walker was included in the successful
+SR.03 capture below.
 
 The subsequent target copy scan found two native `wpa_supplicant` Unix control
 sockets beneath `/etc`. They are runtime endpoints and cannot be reproduced by
 archiving. The bounded capture omits socket objects from the ROM/active
 inventories, records their exact relative paths in private capture-scope metadata,
 and verifies the socket set has not changed before publication. Other unsupported
-special files remain fatal. The offline synthetic regression passes; target
-capture remains to be verified.
+special files remain fatal. The offline regression passed and SR.03 recorded
+both socket exclusions in the committed manifest.
 
 One target attempt then failed the final source-stability check after copying.
 The journal and stage were removed. The exact changed path was not retained.
 The current offline-tested rule ignores size and mtime only on a directory
 containing explicitly excluded runtime sockets, while retaining ownership,
-permission, child-file, and socket-set verification. A complete target capture
-is still required to validate this correction.
+permission, child-file, and socket-set verification. The successful SR.03
+package included this rule.
 
 Later private read-only comparison identified active CFS and GUI state JSON
 files that changed during the long capture interval. The CFS pair also changed
@@ -212,14 +212,29 @@ library after simulated Complete Uninstall.
 | ARMv7 Python execution | **FAIL (SR.01 initial attempt; later resolved in DEV-ENV-03B):** cached `python:3.9.25-alpine3.22` first returned `exec format error`; after the authorized Docker Desktop procedure, actual ARMv7 container and cross-compiled executable checks passed. | SR.02 reused that completed result without restarting Docker. Emulation is not target hardware compatibility. |
 | Native Python 3.9 runtime suite | **NOT RUN in SR.01; superseded in SR.02:** Linux Python 3.9.25 now passes 199/199. | The printer's historical CPython 3.9.12 runtime itself was not tested. |
 
+## TEST SR.04 readiness
+
+The accepted core's Complete Uninstall removes the approved schema-3 baseline
+and inventory from the installation. It also deletes their temporary verification
+copies during finalization. The regular bootstrap can reuse the separate library
+entry, but generates a new schema-3 bundle for an absent installation. The
+installed recovery entry point and bootstrap support also lie within the removal
+scope. Physical uninstall and reinstall stopped at preflight. See the
+[failure register](project-knowledge/known-failures.md#test-sr04-preflight-blockers).
+
+Future first captures report source scans, ROM and active snapshot copying,
+native database copying when applicable, and verification phases in the terminal.
+Existing reference reuse skips capture. SR.04 verified the progress change with
+synthetic fixtures while retaining the accepted physical snapshot.
+
 ## Remaining acceptance
 
 - Create the reference on the target only under a separately authorized
   physical assignment; measure storage, LMDB and service impact, and verify
   recovery/power-loss behavior on the target filesystem.
-- Run the complete regression suite on Linux Python 3.9.25 and the supported
-  Linux Python 3.15.2 environment when available; restore ARMv7 execution before
-  claiming target architecture coverage.
+- SR.02 passed the complete offline suite on Linux Python 3.9.25 and 3.15.2.
+  DEV-ENV-03B restored and verified ARMv7 emulation. See the table above for
+  those results and the SR.03 section for physical evidence.
 - All currently implemented reference/core and recovery production paths append
   history events. Feature installation, update and removal paths do not yet
   exist; their menu options remain locked and they must use this API before

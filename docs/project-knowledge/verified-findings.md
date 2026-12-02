@@ -250,7 +250,8 @@ remains limited to the project owner's current explicit assignment.
   method as a consistent environment copy and warns that read-only opens still
   modify the LMDB lock file. SR.02's archive excludes transient `lock.mdb` and
   source-change comparison ignores only that file; database data remains hashed
-  and archived. No target database copy was run.
+  and archived. SR.02 performed no target database copy. SR.03 completed and
+  validated the live LMDB archive on the printer.
 - The existing private macro inventory has 94 definitions, five with leading
   underscores. Fluidd's official macro documentation says underscore-prefixed
   macros are hidden automatically; 94 minus five equals the historical 89
@@ -276,14 +277,15 @@ remains limited to the project owner's current explicit assignment.
 - The reference implementation now rejects nested device/mount crossings,
   preserves/verifies selected hard links, rescans selected path membership and
   content before publication, reserves inode/metadata headroom, and stages the
-  LMDB environment copy beside the archive. Tests use synthetic trees; no device
-  reference or database snapshot has been produced.
+  LMDB environment copy beside the archive. SR.02 tested these changes with
+  synthetic trees. SR.03 subsequently validated the committed device reference
+  and its database archive on the printer.
 - TEST SR.03 directly verified the first-capture ROM edge case: `/rom/mnt/UDISK`
   is an empty mountpoint placeholder. The initial authorized capture stopped
   before copying. The reviewed correction skips only this exact ROM path and
   records it in the manifest; synthetic regression coverage verifies adjacent
-  `/rom/mnt` content remains included. This is offline code evidence until the
-  corrected target package completes capture and manifest verification.
+  `/rom/mnt` content remains included. SR.03 also verified the exclusion in
+  the committed manifest.
 - The first corrected target retry verified that merged `/bin` has overlay
   directory metadata while its lower-layer ROM files report the squashfs
   `st_dev`; `/bin/adb_shell` also exists under `/rom/bin` and is not a mountpoint.

@@ -624,7 +624,7 @@ def _lmdb_consistent_archive(source, logical, destination):
 def capture_reference(library_root, rom_source_root, working_source_root,
                       rom_paths, working_paths, firmware_identity,
                       database_backup=None, database_paths=(), free_bytes=None,
-                      clock=None, rom_exclusions=()):
+                      clock=None, rom_exclusions=(), progress=None):
     """Publish one immutable ROM/work snapshot for a verified build identity."""
     key = identity_key(firmware_identity)
     library_root = os.path.abspath(library_root)
@@ -651,7 +651,7 @@ def capture_reference(library_root, rom_source_root, working_source_root,
         return _capture_reference_locked(
             library_root, rom_source_root, working_source_root, rom_paths,
             working_paths, firmware_identity, key, database_backup, free_bytes, clock,
-            database_paths, rom_exclusions)
+            database_paths, rom_exclusions, progress)
     finally:
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
         os.close(lock_fd)
@@ -660,7 +660,7 @@ def capture_reference(library_root, rom_source_root, working_source_root,
 def _capture_reference_locked(library_root, rom_source_root, working_source_root,
                               rom_paths, working_paths, firmware_identity, key,
                               database_backup, free_bytes, clock, database_paths=(),
-                              rom_exclusions=()):
+                              rom_exclusions=(), progress=None):
     destination = os.path.join(library_root, key)
     if os.path.lexists(destination):
         manifest = validate_reference(destination)
@@ -671,6 +671,8 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                        {"reference_reused": True,
                         "reference_manifest_sha256": manifest["manifest_sha256"]})
         return {"created": False, "path": destination, "manifest": manifest}
+    if progress is not None:
+        progress("Scanning native files and checking space for the stock reference...")
     rom_exclusions = _validated_rom_exclusions(rom_exclusions)
     rom_socket_exclusions = set()
     working_socket_exclusions = set()
@@ -734,6 +736,8 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
     os.mkdir(stage, 0o700)
     staging = stage
     try:
+        if progress is not None:
+            progress("Checking source file contents before copying...")
         rom_before = _source_state(
             rom_root, rom_files, _socket_parent_directories(rom_socket_exclusions))
         work_before = _source_state(
@@ -745,11 +749,17 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
             database_before[logical] = _source_state(
                 work_root, {path: value for path, value in db_entries.items()
                             if os.path.basename(path) != "lock.mdb"})
+        if progress is not None:
+            progress("Copying the original ROM snapshot...")
         rom_entries = _copy_tree(rom_root, rom_files, os.path.join(staging, "original-rom"))
+        if progress is not None:
+            progress("Copying selected active native files...")
         working_entries = _copy_tree(work_root, work_files,
                                      os.path.join(staging, "working-snapshot"),
                                      database_backup)
         working_root = os.path.join(staging, "working-snapshot")
+        if database_sources and progress is not None:
+            progress("Creating the native database snapshot...")
         for logical, source in sorted(database_sources.items()):
             relative_archive = logical + ".lmdb.tar"
             destination_archive = os.path.join(working_root, *relative_archive.split("/"))
@@ -769,6 +779,8 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                 "source_mode": stat.S_IMODE(os.lstat(source).st_mode),
                 "uid": os.lstat(source).st_uid,
             })
+        if progress is not None:
+            progress("Verifying copied files and rescanning the native sources...")
         _verify_tree(os.path.join(staging, "original-rom"), rom_entries)
         _verify_tree(os.path.join(staging, "working-snapshot"), working_entries)
         rom_socket_exclusions_after = set()
@@ -796,6 +808,8 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                                 if os.path.basename(path) != "lock.mdb"}
             if _source_state(work_root, db_after_entries) != original_state:
                 raise ReferenceError("Native database source changed during reference capture.")
+        if progress is not None:
+            progress("Preparing and verifying the final stock reference...")
         differences = _rom_working_differences(rom_entries, working_entries,
                                                working_paths)
         manifest = {

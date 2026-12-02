@@ -48,10 +48,21 @@ class ReferenceLibraryTests(unittest.TestCase):
             self.identity, **kwargs)
 
     def test_create_verify_and_reuse_immutable_reference(self):
-        first = self.capture()
+        progress = []
+        first = self.capture(progress=progress.append)
         self.assertTrue(first["created"])
+        self.assertEqual([
+            "Scanning native files and checking space for the stock reference...",
+            "Checking source file contents before copying...",
+            "Copying the original ROM snapshot...",
+            "Copying selected active native files...",
+            "Verifying copied files and rescanning the native sources...",
+            "Preparing and verifying the final stock reference...",
+        ], progress)
         (self.rom / "etc/os-release").write_text("changed\n")
-        again = self.capture()
+        progress.clear()
+        again = self.capture(progress=progress.append)
+        self.assertEqual([], progress)
         self.assertFalse(again["created"])
         self.assertEqual(first["manifest"]["manifest_sha256"],
                          again["manifest"]["manifest_sha256"])

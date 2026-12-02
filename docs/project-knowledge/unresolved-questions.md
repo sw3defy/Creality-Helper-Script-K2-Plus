@@ -7,8 +7,9 @@ test register is updated.
 
 - The full suite passes on Linux Python 3.9.25 and 3.15.2. Does the target's
   CPython 3.9.12 runtime expose behavioral differences not represented by these
-  offline environments? SR.03 will run syntax/compatibility checks on the target,
-  but desktop suites still do not establish full target runtime compatibility.
+  offline environments? SR.03 passed target syntax, reference capture, and
+  core update checks. Full regression suites ran in the Linux development
+  environments.
 - Docker Desktop ARMv7 execution was restored and re-verified in DEV-ENV-03B;
   SR.02 did not restart Docker or repeat the completed ARM checks. No unresolved
   Docker emulation defect is currently recorded.
@@ -35,6 +36,10 @@ test register is updated.
   private-directory export was tested.
 - Does the target filesystem honor the implemented fsync/rename journal sequence
   through actual power loss? Only offline ext4 exception injection is available.
+- TEST SR.04 is blocked by approved baseline retention and the availability of
+  the recovery entry point through finalization. See the failure register for
+  the two source findings. Physical uninstall, owner checks of touchscreen,
+  Creality Print and camera, and physical reinstall remain pending.
 
 ## Creality-compatible Moonraker candidate
 
