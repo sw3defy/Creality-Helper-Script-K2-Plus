@@ -54,6 +54,24 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
   macro, or changed definition. The historical K2 Plus inventory of 94 macros,
   89 visible and five hidden underscore-prefixed macros, is evidence for that
   tested device only, not a universal count.
+- All installed/enabled Helper Script services must be automatically managed.
+  Installation/activation starts them; enabled services start after reboot and
+  power restoration; services wait for required dependencies and recover from
+  unexpected exits or temporary dependency loss with bounded restart-loop
+  behavior. Disabled state persists across reboot. Updates restart only affected
+  owned services; removal stops them and removes their exact registered startup
+  resources. Complete Uninstall removes all Helper Script-owned services and
+  startup resources. Normal operation must not require SSH, PuTTY, manual
+  service commands, or manual configuration edits.
+- Use native OpenWrt `procd` where appropriate. Keep Helper Script init
+  definitions and boot links independently owned, exactly registered, integrity
+  checked, and covered by transactional recovery. The integrity checker may
+  recognize only exact verified registered additions. Never modify native
+  Creality service definitions, startup scripts, `rc.local`, firmware, or
+  system parameters; never broaden integrity exclusions or regenerate an
+  approved stock baseline. Offline service-manager fixtures do not establish
+  physical boot acceptance; prepare a separately confirmed controlled reboot
+  test.
 - If a feature cannot work without changing a protected stock file, state the
   specific blocker and obtain explicit project-owner approval before developing
   that change. A normal Yes/No confirmation does not grant an exception.

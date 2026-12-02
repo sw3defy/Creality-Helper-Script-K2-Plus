@@ -108,8 +108,9 @@ recovery gates have not passed.
 
 ## TEST 01.09A addendum — implementation and physical update status
 
-The manually activated UDISK lifecycle, read-only Fluidd static server,
-ownership/runtime registry state, lifecycle journal and recovery-v3 handler
+At that historical checkpoint, the manually activated UDISK lifecycle,
+read-only Fluidd static server, ownership/runtime registry state, lifecycle
+journal and recovery-v3 handler
 are implemented on `development/stock-first`. The pinned official archive was
 validated on Linux Python 3.9.25 and 3.15.2. Current tests pass 242/242 on
 Linux Python 3.9.25; the 11-test lifecycle suite also passes there. The two
@@ -127,8 +128,30 @@ checks passed. The first Fluidd install attempt stopped before a feature
 transaction because the installer requested its not-yet-installed
 `features/fluidd/server.py`; post-failure checks found no feature files,
 registry entry, process or journal. Source resolution now uses the exact
-core-owned payload and its focused tests pass. The authorized corrected retry
-is in progress. Fluidd browser workflows and reboot persistence remain
-untested. A second install attempt stopped before staging because recovery-v3
+core-owned payload and its focused tests pass. The then-authorized corrected
+retry was pending. The later automatic-service correction superseded that
+package; it has not been deployed. Fluidd browser workflows and reboot
+persistence remain untested. A second install attempt stopped before staging because recovery-v3
 support was stale; the v4 migration and final retry remain pending. No native
 service, macro, camera path or configuration was changed.
+
+## Mandatory correction — automatic service management
+
+The manual lifecycle and deferred-startup wording above is superseded. Current
+offline code prepares core `0.3.4-dev`/recovery v5. Fluidd's independently
+owned procd definition and exact registered boot links are installed on feature
+enable, removed on disable, and managed across feature/core updates. Dependency
+wait for UDISK availability, bounded respawn configuration, registry/integrity
+checks and interrupted enable/disable/revert recovery have offline coverage.
+The service definition is
+generated from the repository-owned feature manager; no Creality service,
+startup script, `rc.local`, nginx or system setting is changed. Fluidd has not
+been physically installed. Do not call it production-ready until controlled
+target service and reboot acceptance passes.
+
+The init link can run before UDISK is mounted: its one procd instance remains
+in a shell wait until the exact registered service manager file is readable.
+The service runner then waits for transaction completion and verified feature
+assets. Procd's `respawn 3600 5 5` provides a bounded retry window; it is not a
+claim of successful target restart-loop behavior. No production service or
+printer reboot was performed for this correction.

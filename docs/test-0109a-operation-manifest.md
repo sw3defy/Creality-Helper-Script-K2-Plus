@@ -1,11 +1,17 @@
 # TEST 01.09A implementation and staging manifest
 
-Status: implementation and offline acceptance complete; the exact Fluidd ZIP
-is staged privately on the target. Baseline was commit
+Status: initial implementation and offline acceptance complete; the exact Fluidd ZIP
+is staged privately on the target. The later automatic-service correction is
+offline-only; current core/recovery changes have not been transferred. Baseline was commit
 `afd4b7dfb75545a992f99d4180c84538fa70d951` on `development/stock-first`.
 The only printer write was the owner-authorized root-only package and manifest
 under `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`. Feature installation,
 activation, native service changes and reboot were not performed.
+
+This status and the original implementation plan below describe the initial
+manually supervised proposal and are superseded by the automatic-service
+correction recorded at the end of this manifest. The staged target ZIP remains
+unchanged and no target service was installed.
 
 ## Planned local repository changes
 
@@ -27,7 +33,7 @@ activation, native service changes and reboot were not performed.
 | `docs/project-knowledge/README.md` | Index TEST 01.09A report and manifest. | Keep historical records. |
 | `docs/project-knowledge/test-register.md` | Record focused/full tests and physical staging results with provenance. | Do not repeat accepted tests. |
 | `docs/project-knowledge/verified-findings.md` | Record source and target staging evidence. | No device identifiers, credentials or private payloads. |
-| `docs/project-knowledge/architecture-decisions.md` | Record the manually activated UDISK supervisor approach and reboot boundary. | No init.d/rc.d/rc.local/nginx/native service edits. |
+| `docs/project-knowledge/architecture-decisions.md` | Record independently owned procd management and the physical reboot boundary. | No Creality init.d/rc.d/rc.local/nginx/native service edits. |
 | `docs/project-knowledge/known-failures.md` | Record any verified test/runtime failures and resolutions. | No hypothetical failures. |
 | `docs/project-knowledge/unresolved-questions.md` | Keep only evidence-backed remaining questions. | Do not claim reboot persistence unless tested. |
 
@@ -91,7 +97,7 @@ documents. No native printer file or original Creality component was changed.
 
 ## Authorized physical follow-up
 
-- The corrected 0.3.3-dev package installed physically from commit `3612949`.
+- At that historical checkpoint, the corrected 0.3.3-dev package installed physically from commit `3612949`.
   Core component ownership and hashes, stock integrity, history, retained
   recovery v3, native Moonraker/Klipper status and unchanged reference digest
   passed. Recovery v1/v2 remain available.
@@ -101,11 +107,75 @@ documents. No native printer file or original Creality component was changed.
   preparation now uses the exact registry-owned core payload. The correction
   passes 11/11 focused tests and the complete 242/242 Linux Python 3.9.25 suite;
   its two new tests also pass on Windows Python 3.15.2.
-- A corrected install retry is proceeding under the owner's explicit approval.
-  Authentication and real browser workflows, startup after reboot, and a
-  complete current Linux Python 3.15.2 suite remain unverified.
+- At that historical checkpoint, a corrected install retry was proceeding
+  under the then-current approval. The later automatic-service correction
+  superseded that package and no physical retry occurred. Authentication and
+  real browser workflows, startup after reboot, and the then-current Python
+  3.15.2 suite were unverified at that checkpoint.
 - The first corrected retry was safely blocked because recovery-v3 lacked the
   updated feature-service support hash. No optional feature state was created.
   The offline fix advances the retained store to v4 and fails closed on
   same-version recovery-support drift; a second core-update/recovery migration
-  and Fluidd retry are pending under the same explicit authorization.
+  and Fluidd retry were pending under the approval then in force. That
+  authorization does not cover the current package's activation or a physical
+  reboot.
+
+## Mandatory correction — automatic service management
+
+The project owner superseded all manual process-management and deferred-startup
+references above. The implementation uses native OpenWrt procd with only
+independently owned resources:
+
+- `/etc/init.d/stock-first-fluidd`, generated at the fixed Helper Script UDISK
+  path and published through a transaction-specific staged file.
+- `/etc/rc.d/S95stock-first-fluidd` and `/etc/rc.d/K10stock-first-fluidd`,
+  exact symlinks to the independently owned init definition.
+- Registry entries bind exact paths, content digests, owner/modes and link
+  targets. The integrity checker allows only these registered service paths or
+  journal-bound in-progress resources; it does not add broad exclusions.
+- Procd starts one instance, retries missing verified Fluidd files with a
+  capped exponential delay, and uses `respawn 3600 5 5`, `term_timeout 10`, and
+  stdout/stderr capture. The static server has no Moonraker process dependency;
+  frontend browsers connect directly to native Moonraker.
+- Enable/disable transitions have an independent recovery journal. Disable
+  stops the exact procd service and removes its init definition and boot links.
+  Feature removal runs under a journal that lets stock verification recognize
+  only the exact pending owned init resource. Core updates stop/restart active
+  registered services around atomic publication and recover the prior service
+  after rollback.
+- Complete Uninstall is allowed only after each feature is disabled and its
+  service resources have been removed. Revert to Stock continues to use its
+  stricter hardware-idle safety gate.
+
+The current offline package changes the core version to `0.3.4-dev` and retained
+recovery store to v5. It does not update the physical printer. Do not remove
+the previously staged Fluidd ZIP or alter its target manifest; it remains a
+private, staged-only artifact. Target install, service supervision, disable
+persistence, boot ordering, reboot/power restoration, and live Fluidd behavior
+remain untested and require separate confirmation.
+
+### Automatic-service offline evidence
+
+The generated init definition is checked with BusyBox `sh -n` and ShellCheck.
+The first standalone ShellCheck run reported only SC2034 for `START`, `STOP`,
+and `USE_PROCD`, which `/etc/rc.common` consumes dynamically; the generated
+definition has a narrow explanatory SC2034 directive. Final lint results are
+recorded in the TEST 01.09A correction test-register entry.
+
+The procd contract, dependency-delay and interrupted enable/disable fixture
+tests run on Linux Python 3.9.25 and 3.15.2. Final full suite counts are
+recorded in the TEST 01.09A correction test-register entry. Actual procd respawn
+semantics, duplicate-instance prevention, service stop/start behavior, UDISK
+mount ordering, and boot persistence remain physical acceptance items, not
+proven by a configuration fixture.
+
+### Modified files for this correction
+
+`AGENTS.md`; `scripts/stock-first-bootstrap.py`;
+`scripts/stock-first-feature-service.py`; `scripts/stock-first-recovery.py`;
+`scripts/stock-first-menu.py`; `scripts/integrity/stock-integrity-check.py`;
+`tests/test_stock_first_feature_service.py`;
+`tests/test_stock_first_bootstrap.py`; `tests/test_stock_first_recovery.py`;
+`docs/feature-installation-and-recovery.md`;
+`docs/native-frontend-acceptance-0109.md`; this operation manifest; and the
+six `docs/project-knowledge/` documents. No printer path was changed.

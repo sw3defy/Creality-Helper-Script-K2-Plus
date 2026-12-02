@@ -45,7 +45,7 @@ class FluiddPackageBindingTests(unittest.TestCase):
         with mock.patch.object(service, "_read_registry",
                                return_value=("registry", self.registry)), \
                 mock.patch.object(service, "prepare_fluidd_files", return_value={}) as prepare, \
-                mock.patch.object(service, "activate", return_value={"active": True}) as activate:
+                mock.patch.object(service, "activate_procd", return_value={"active": True}) as activate:
             result = lifecycle.install_and_activate(
                 "official-fluidd.zip", confirm=lambda _message: True)
         self.assertEqual({"active": True}, result)
@@ -68,6 +68,164 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.assertEqual(service.RECOVERY_SERVER_REL,
                          os.path.relpath(prepare.call_args.kwargs["server_source"],
                                          self.app_root).replace(os.sep, "/"))
+
+
+class ProcdServiceContractTests(unittest.TestCase):
+    def test_init_definition_uses_native_procd_and_bounded_respawn(self):
+        value = service.procd_init_bytes().decode("ascii")
+        self.assertIn("#!/bin/sh /etc/rc.common", value)
+        self.assertIn("USE_PROCD=1", value)
+        self.assertIn("START=95", value)
+        self.assertIn("STOP=10", value)
+        self.assertIn("procd_set_param respawn 3600 5 5", value)
+        self.assertIn(".stock-first-procd-transaction.json", value)
+        self.assertIn(".stock-first-feature-lifecycle.json", value)
+        self.assertIn("while [ ! -r /mnt/UDISK/stock-first-helper/scripts/stock-first-feature-service.py ]", value)
+        self.assertIn("--supervise-fluidd", value)
+        self.assertEqual(value.count("procd_open_instance"), 1)
+        self.assertEqual(value.count("procd_close_instance"), 1)
+        self.assertEqual(service.procd_resource_paths(True), (
+            "/etc/init.d/stock-first-fluidd",
+            "/etc/rc.d/S95stock-first-fluidd",
+            "/etc/rc.d/K10stock-first-fluidd"))
+
+    def test_definition_is_bound_to_exact_supported_install_path(self):
+        with self.assertRaisesRegex(service.FeatureError, "verified UDISK"):
+            service.procd_init_bytes("/tmp/stock-first-helper")
+
+    def test_dependency_wait_retries_temporary_tree_failure(self):
+        delays = []
+        results = iter((RuntimeError("mount pending"), None))
+        def fake_registry(*_args):
+            value = next(results)
+            if value is not None:
+                raise value
+            return ("registry", {"features": {"fluidd": {"transaction_state": "active"}}})
+        server = type("Server", (), {"load_distribution": staticmethod(lambda _root: (None, {}, {}))})
+        with mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
+                mock.patch.object(service, "_read_registry", side_effect=fake_registry), \
+                mock.patch.object(service, "_import", return_value=server), \
+                mock.patch.object(service.os.path, "normpath", side_effect=lambda value: value):
+            self.assertTrue(service._wait_for_fluidd_dependencies(
+                service.INSTALL_ROOT, sleep_fn=delays.append))
+        self.assertEqual(delays, [1.0])
+
+    def test_dependency_wait_defers_while_procd_transaction_is_journaled(self):
+        delays = []
+        procd_path = os.path.join(os.path.dirname(service.INSTALL_ROOT),
+                                  service.PROCD_JOURNAL)
+        procd_checks = []
+
+        def fake_exists(path):
+            if path == procd_path:
+                procd_checks.append(path)
+                return len(procd_checks) == 1
+            return False
+
+        server = type("Server", (), {"load_distribution": staticmethod(
+            lambda _root: (None, {}, {}))})
+        with mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
+                mock.patch.object(service, "_read_registry", return_value=(
+                    "registry", {"features": {"fluidd": {"transaction_state": "active"}}})), \
+                mock.patch.object(service, "_import", return_value=server), \
+                mock.patch.object(service.os.path, "lexists", side_effect=fake_exists), \
+                mock.patch.object(service.os.path, "normpath", side_effect=lambda value: value):
+            self.assertTrue(service._wait_for_fluidd_dependencies(
+                service.INSTALL_ROOT, sleep_fn=delays.append))
+        self.assertEqual(delays, [1.0])
+        self.assertEqual(len(procd_checks), 2)
+
+    def test_interrupted_disable_restores_exact_prior_service_and_boot_links(self):
+        self._exercise_interrupted_procd_state("active", "disable")
+
+    def test_interrupted_enable_returns_to_disabled_without_owned_resources(self):
+        self._exercise_interrupted_procd_state("disabled", "enable")
+
+    def _exercise_interrupted_procd_state(self, prior_state, operation):
+        with tempfile.TemporaryDirectory(prefix="stock-first-procd-recovery-") as temp:
+            root = pathlib.Path(temp)
+            app_root = root / "stock-first-helper"
+            (app_root / "bin").mkdir(parents=True)
+            udisk = app_root.parent
+            init_dir = root / "etc" / "init.d"
+            rc_dir = root / "etc" / "rc.d"
+            init_dir.mkdir(parents=True)
+            rc_dir.mkdir(parents=True)
+            init = init_dir / "stock-first-fluidd"
+            start = rc_dir / "S95stock-first-fluidd"
+            stop = rc_dir / "K10stock-first-fluidd"
+            init_bytes = service.procd_init_bytes()
+            patchers = [
+                mock.patch.object(service, "PROCD_INIT", str(init)),
+                mock.patch.object(service, "PROCD_START_LINK", str(start)),
+                mock.patch.object(service, "PROCD_STOP_LINK", str(stop)),
+                mock.patch.object(service, "INSTALL_ROOT", str(app_root)),
+                mock.patch.object(service, "_service_directory"),
+                mock.patch.object(service, "procd_init_bytes",
+                                  side_effect=lambda *_args: init_bytes),
+                mock.patch.object(service.os.path, "normpath",
+                                  side_effect=lambda value: value),
+            ]
+            for patcher in patchers:
+                patcher.start()
+                self.addCleanup(patcher.stop)
+            prior_resources = []
+            init.write_bytes(service.procd_init_bytes())
+            os.chmod(init, 0o755)
+            if prior_state == "active":
+                prior_resources.append(service._procd_entry(str(init)))
+                os.symlink(service.PROCD_LINK_TARGET, start)
+                os.symlink(service.PROCD_LINK_TARGET, stop)
+                prior_resources.extend((service._procd_entry(str(start)),
+                                        service._procd_entry(str(stop))))
+            prior = {"version": service.FEATURE_VERSION,
+                     "transaction_state": prior_state,
+                     "owned_paths": [], "service_resources": prior_resources}
+            journal = {"schema": 1, "transaction": "1" * 32,
+                       "operation": operation, "phase": "prepared",
+                       "prior_registry_digest": "a" * 64,
+                       "prior_feature": prior}
+            journal_path = udisk / service.PROCD_JOURNAL
+            journal_path.write_text(json.dumps(journal), encoding="ascii")
+            os.chmod(journal_path, 0o600)
+            registry = {"schema": 1, "transaction_state": "committed",
+                        "features": {
+                            "stock-first-core": {"version": "0.3.4-dev",
+                                "transaction_state": "committed", "owned_paths": []},
+                            "fluidd": dict(prior)}}
+            publication = []
+            fake_bootstrap = type("Bootstrap", (), {
+                "REGISTRY_NAME": "ownership-registry.json",
+                "secure_file": staticmethod(lambda *_args, **_kwargs: None),
+                "load_json_unique": staticmethod(
+                    lambda path: journal if path == str(journal_path) else registry),
+                "validate_registry_data": staticmethod(lambda *_args, **_kwargs: True),
+                "validate_install_layout": staticmethod(lambda *_args, **_kwargs: True),
+                "sha256_file": staticmethod(service.sha256_file),
+                "registry_digest": staticmethod(lambda _value: "b" * 64),
+                "atomic_registry_update": staticmethod(
+                    lambda *_args: publication.append(_args[2])),
+                "canonical": staticmethod(lambda value: json.dumps(value).encode("ascii")),
+                "_sync_directory": staticmethod(lambda _path: None),
+            })
+            calls = []
+
+            def fake_procd(action, **_kwargs):
+                if action == "start":
+                    self.assertFalse(journal_path.exists())
+                calls.append(action)
+
+            with mock.patch.object(service, "_import", return_value=fake_bootstrap), \
+                    mock.patch.object(service, "_call_procd", side_effect=fake_procd), \
+                    mock.patch.object(service, "procd_health", return_value=True):
+                self.assertTrue(service.recover_procd_transaction(
+                    str(root), str(app_root)))
+            self.assertEqual(calls, ["stop"] + (["start"] if prior_state == "active" else []))
+            self.assertFalse(journal_path.exists())
+            self.assertEqual(publication[-1]["features"]["fluidd"]["transaction_state"], prior_state)
+            self.assertEqual(start.exists() or start.is_symlink(), prior_state == "active")
+            self.assertEqual(stop.exists() or stop.is_symlink(), prior_state == "active")
+            self.assertEqual(init.exists(), prior_state == "active")
 
 
 class FluiddProcessLifecycleTests(unittest.TestCase):

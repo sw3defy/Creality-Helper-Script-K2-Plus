@@ -567,3 +567,28 @@ public repository.
   publishes recovery v4, retains v1/v2/v3, and fails closed if any support hash
   changes under an already-existing version. Focused and complete Linux Python
   3.9.25 tests pass; physical v4 publication remains pending.
+
+## TEST 01.09A correction — procd implementation (offline source finding)
+
+The revised Fluidd lifecycle generates an independently owned OpenWrt `rc.common`
+definition at `/etc/init.d/stock-first-fluidd` and exact enable/disable links
+under `/etc/rc.d`. It records the service file digest, root ownership/mode and
+both link targets in the feature registry. The stock integrity checker recognizes
+only these exact paths when the current registry or a validated transaction
+journal owns them. The service runner waits for an integrity-verified Fluidd
+tree; native Moonraker is not a process dependency of the static asset server.
+procd supervises one instance with a configured bounded respawn policy. Core
+updates stop and restart registered active services; feature disablement removes
+the init definition and boot links. Synthetic recovery fixtures exercise
+interrupted enable and disable. These are source/offline results, not evidence
+of target procd behavior or reboot acceptance.
+
+The boot wrapper waits until the exact UDISK-owned service-manager file is
+readable before invoking Python. The runner also waits for pending core,
+feature, recovery, lifecycle, and procd transactions, with an exponential
+readiness retry capped at 30 seconds. A new fixture verifies that a procd
+transaction journal delays startup. Revert-to-Stock now delegates to the exact
+registered procd cleanup handler and has an offline routing test. Generated
+init syntax passed BusyBox `sh -n` and ShellCheck. The full offline suite passed
+251/251 on Python 3.9.25 and 251/251 on Python 3.15.2. These results do not
+verify native procd execution, target boot order, or physical reboot behavior.

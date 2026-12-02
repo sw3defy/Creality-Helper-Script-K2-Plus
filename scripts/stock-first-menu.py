@@ -126,7 +126,7 @@ def _fluidd_status(app_root, bootstrap, registry):
                          "stock_first_menu_fluidd_moonraker")
         assessment = moonraker.inspect_installed(app_root)
         native_healthy, _reason = manager.native_check()
-        if (service.health(feature.get("runtime"), app_root) and native_healthy and
+        if (service.procd_health(app_root, bootstrap) and native_healthy and
                 assessment.get("classification") == moonraker.STOCK):
             return "HEALTHY"
         return "NEEDS REPAIR"
@@ -171,7 +171,7 @@ def _fluidd_action(ui, app_root, bootstrap):
             if action == "install":
                 result = lifecycle.install_and_activate(archive)
             else:
-                result = service.activate(app_root, manager)
+                result = lifecycle.activate()
         elif action == "update":
             if state == "active":
                 _fluidd_native_preflight(ui, app_root, bootstrap, manager)

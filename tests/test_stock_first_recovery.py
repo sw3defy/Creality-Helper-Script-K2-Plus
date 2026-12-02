@@ -93,6 +93,26 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
+    def test_revert_routes_active_fluidd_through_exact_procd_cleanup(self):
+        calls = []
+        fake_service = type("Service", (), {
+            "stop_procd_feature_resources": staticmethod(
+                lambda feature: calls.append(("procd", feature))),
+            "stop_feature_process": staticmethod(
+                lambda *_args: calls.append(("legacy", None))),
+        })
+        fake_spec = type("Spec", (), {"loader": type("Loader", (), {
+            "exec_module": staticmethod(lambda _module: None)})()})()
+        with mock.patch.object(recovery.importlib.util,
+                               "spec_from_file_location", return_value=fake_spec), \
+                mock.patch.object(recovery.importlib.util,
+                                  "module_from_spec", return_value=fake_service):
+            self.assertTrue(recovery._stop_fluidd(
+                "fluidd", {"service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}]},
+                "/synthetic/helper"))
+        self.assertEqual(calls, [("procd", {"service_resources": [
+            {"path": "/etc/init.d/stock-first-fluidd"}]})])
+
     def test_menu_option_31_invokes_revert_and_returns_to_menu(self):
         with tempfile.TemporaryDirectory() as directory:
             app_root = pathlib.Path(directory) / recovery.APP_NAME

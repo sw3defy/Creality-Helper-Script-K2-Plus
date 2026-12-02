@@ -153,3 +153,14 @@ recovered the tested WebRTC scenarios without using the HTTP MP4 fallback.
   unprivileged WSL user failed tests that require root ownership and POSIX
   directory modes. This was invalid test context; the final suite ran on a
   root-owned Linux checkout and passed on both supported Python versions.
+
+## TEST 01.09A automatic-service correction
+
+The earlier implementation relied on manual process start and did not satisfy
+the owner's automatic-service requirement. That architecture is superseded.
+Offline code now prepares core `0.3.4-dev` and retained recovery v5 with an
+independently owned procd service, exact registry/integrity handling, recovery
+journaling, dependency waiting and core-update service management. The physical
+printer remains at the last historically verified core `0.3.3-dev`/recovery
+v3; no Fluidd files, procd service or boot link are installed. Physical service
+and reboot behavior are unresolved rather than accepted.

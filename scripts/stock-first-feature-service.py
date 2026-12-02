@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transactional management for independently owned, manually run features."""
+"""Transactional management for independently owned procd-managed features."""
 
 import hashlib
 import http.client
@@ -31,6 +31,14 @@ RUNTIME_PORT = 8088
 EXPECTED_PACKAGE_SHA256 = (
     "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6")
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
+PROCD_JOURNAL = ".stock-first-procd-transaction.json"
+INSTALL_ROOT = "/mnt/UDISK/stock-first-helper"
+PROCD_INIT = "/etc/init.d/stock-first-fluidd"
+PROCD_START_LINK = "/etc/rc.d/S95stock-first-fluidd"
+PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
+PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
+PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
+MOONRAKER_INFO_URL = "http://127.0.0.1:7125/server/info"
 MAX_ARCHIVE_FILES = 400
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 MAX_FILE_BYTES = 32 * 1024 * 1024
@@ -46,6 +54,97 @@ class FeatureError(RuntimeError):
     pass
 
 
+def procd_init_bytes(app_root=INSTALL_ROOT):
+    """Return the exact native procd init definition for the pinned install."""
+    if os.path.normpath(app_root) != INSTALL_ROOT:
+        raise FeatureError("The procd definition is bound to the verified UDISK install path")
+    return ("#!/bin/sh /etc/rc.common\n"
+            "# shellcheck disable=SC2034\n"
+            "# /etc/rc.common reads these declarations dynamically.\n"
+            "START=95\nSTOP=10\nUSE_PROCD=1\n\n"
+            "start_service() {\n"
+            "    [ ! -e /mnt/UDISK/.stock-first-procd-transaction.json ] || return 0\n"
+            "    [ ! -e /mnt/UDISK/.stock-first-feature-lifecycle.json ] || return 0\n"
+            "    procd_open_instance\n"
+            "    procd_set_param command /bin/sh -c 'while [ ! -r {root}/scripts/stock-first-feature-service.py ]; do sleep 2; done; exec /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --supervise-fluidd'\n"
+            "    procd_set_param respawn 3600 5 5\n"
+            "    procd_set_param term_timeout 10\n"
+            "    procd_set_param stdout 1\n"
+            "    procd_set_param stderr 1\n"
+            "    procd_close_instance\n"
+            "}\n").replace("{root}", INSTALL_ROOT).encode("ascii")
+
+
+def procd_resource_paths(enabled):
+    paths = [PROCD_INIT]
+    if enabled:
+        paths.extend((PROCD_START_LINK, PROCD_STOP_LINK))
+    return tuple(paths)
+
+
+def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
+                                  server_source=None, stop_requested=None):
+    """Wait for the UDISK feature tree, then exec its verified static server.
+
+    The web server has no Moonraker process dependency: browser clients connect
+    directly to native Moonraker. Its actual startup dependency is the mounted,
+    integrity-checked feature tree. A missing or temporarily unavailable tree
+    is retried with bounded exponential delay rather than reported as healthy.
+    """
+    source = server_source or os.path.join(app_root, SERVER_REL)
+    if os.path.normpath(app_root) != INSTALL_ROOT:
+        raise FeatureError("Unexpected Fluidd installation path")
+    delay = 1.0
+    while True:
+        if stop_requested and stop_requested():
+            return False
+        try:
+            udisk_root = os.path.dirname(app_root)
+            pending = (".stock-first-core-update-transaction.json",
+                       ".stock-first-feature-transaction.json",
+                       ".stock-first-recovery.json",
+                       LIFECYCLE_JOURNAL, PROCD_JOURNAL)
+            if any(os.path.lexists(os.path.join(udisk_root, name)) for name in pending):
+                raise FeatureError("A core transaction is in progress")
+            _read_registry(_load_bootstrap_module(app_root), app_root)
+            feature_root = os.path.join(app_root, FEATURE_REL)
+            load_distribution = _import(source, "stock_first_procd_fluidd_server").load_distribution
+            load_distribution(feature_root)
+            return True
+        except (OSError, ValueError, FeatureError, RuntimeError):
+            sleep_fn(delay)
+            delay = min(delay * 2.0, 30.0)
+
+
+def _load_bootstrap_module(app_root):
+    return _import(os.path.join(app_root, "scripts", "stock-first-bootstrap.py"),
+                   "stock_first_procd_bootstrap")
+
+
+def _fluidd_service_enabled(app_root=INSTALL_ROOT):
+    bootstrap = _load_bootstrap_module(app_root)
+    _path, registry = _read_registry(bootstrap, app_root)
+    feature = registry["features"].get(FEATURE_ID)
+    if not feature or feature.get("transaction_state") != "active":
+        return False
+    expected = set(procd_resource_paths(True))
+    return {entry.get("path") for entry in feature.get("service_resources", [])} == expected
+
+
+def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
+    """Entry point supervised by procd; wait for files and exec the web server."""
+    if not _fluidd_service_enabled(app_root):
+        return 0
+    if not _wait_for_fluidd_dependencies(app_root):
+        return 0
+    server = os.path.join(app_root, SERVER_REL)
+    argv = [python, "-B", server, "--feature-root",
+            os.path.join(app_root, FEATURE_REL), "--host", "0.0.0.0",
+            "--port", str(RUNTIME_PORT)]
+    os.execv(python, argv)
+    return 127
+
+
 def sha256_bytes(value):
     return hashlib.sha256(value).hexdigest()
 
@@ -59,6 +158,11 @@ def sha256_file(path):
                 break
             digest.update(data)
     return digest.hexdigest()
+
+
+def read_file(path):
+    with open(path, "rb") as stream:
+        return stream.read()
 
 
 def _import(path, name):
@@ -183,6 +287,439 @@ def _write_lifecycle_journal(bootstrap, udisk_root, data):
 def _replace_registry(bootstrap, registry_path, app_root, registry):
     digest = bootstrap.registry_digest(registry)
     bootstrap.atomic_registry_update(registry_path, app_root, registry, digest)
+
+
+def _procd_entry(path):
+    info = os.lstat(path)
+    entry = {"path": path, "mode": stat.S_IMODE(info.st_mode),
+             "uid": info.st_uid, "gid": info.st_gid}
+    if stat.S_ISREG(info.st_mode):
+        entry.update({"type": "file", "sha256": sha256_file(path)})
+    elif stat.S_ISLNK(info.st_mode):
+        target = os.readlink(path)
+        entry.update({"type": "symlink", "target": target,
+                      "sha256": sha256_bytes(target.encode("utf-8"))})
+    else:
+        raise FeatureError("A Helper Script service resource has an unsupported type")
+    return entry
+
+
+def _verify_procd_entry(entry):
+    current = _procd_entry(entry["path"])
+    if current != entry:
+        raise FeatureError("A registered procd resource changed; it was not modified")
+
+
+def _service_directory(path):
+    info = os.lstat(path)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) & 0o022):
+        raise FeatureError("Native procd resource directory is not secure")
+
+
+def _write_procd_definition(app_root, existing=None, transaction=None):
+    if os.path.normpath(app_root) != INSTALL_ROOT:
+        raise FeatureError("procd resources are restricted to the verified installation")
+    _service_directory("/etc/init.d")
+    path = PROCD_INIT
+    expected = procd_init_bytes(app_root)
+    if os.path.lexists(path):
+        if existing is None:
+            raise FeatureError("An unregistered procd init path already exists")
+        _verify_procd_entry(existing)
+        if existing["type"] != "file" or read_file(path) != expected:
+            raise FeatureError("The registered procd definition differs from this package")
+    else:
+        if not re.fullmatch(r"[0-9a-f]{32}", str(transaction)):
+            raise FeatureError("The procd definition publication lacks a transaction identity")
+        temporary = path + ".pending-" + transaction
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        fd = os.open(temporary, flags, 0o755)
+        try:
+            os.fchown(fd, 0, 0)
+            os.fchmod(fd, 0o755)
+            with os.fdopen(fd, "wb", closefd=False) as stream:
+                stream.write(expected)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.link(temporary, path)
+            os.unlink(temporary)
+        finally:
+            os.close(fd)
+        bootstrap = _load_bootstrap_module(app_root)
+        bootstrap._sync_directory("/etc/init.d")
+    return _procd_entry(path)
+
+
+def _make_procd_links(existing=()):
+    _service_directory("/etc/rc.d")
+    known = {entry["path"]: entry for entry in existing}
+    created = []
+    try:
+        for path in (PROCD_START_LINK, PROCD_STOP_LINK):
+            if os.path.lexists(path):
+                entry = known.get(path)
+                if entry is None:
+                    raise FeatureError("An unregistered procd boot link already exists")
+                _verify_procd_entry(entry)
+                if entry.get("target") != PROCD_LINK_TARGET:
+                    raise FeatureError("A registered procd boot link has an unexpected target")
+            else:
+                os.symlink(PROCD_LINK_TARGET, path)
+                created.append(path)
+        return [_procd_entry(path) for path in
+                (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)]
+    except BaseException:
+        for path in created:
+            if os.path.islink(path) and os.readlink(path) == PROCD_LINK_TARGET:
+                os.unlink(path)
+        raise
+
+
+def _set_procd_state(bootstrap, app_root, registry_path, registry, enabled,
+                     resources):
+    replacement = json.loads(json.dumps(registry))
+    feature = replacement["features"].get(FEATURE_ID)
+    if not isinstance(feature, dict):
+        raise FeatureError("Fluidd is not installed with verified ownership")
+    feature["transaction_state"] = "active" if enabled else "disabled"
+    feature.pop("runtime", None)
+    feature["service_resources"] = resources
+    _replace_registry(bootstrap, registry_path, app_root, replacement)
+    return replacement
+
+
+def _write_procd_journal(bootstrap, udisk_root, journal):
+    path = os.path.join(udisk_root, PROCD_JOURNAL)
+    if os.path.lexists(path):
+        raise FeatureError("A procd service recovery transaction is already pending")
+    bootstrap.write_exclusive(path, bootstrap.canonical(journal), 0o600)
+    bootstrap._sync_directory(udisk_root)
+    return path
+
+
+def _clear_procd_journal(bootstrap, path, udisk_root):
+    bootstrap.secure_file(path)
+    os.unlink(path)
+    bootstrap._sync_directory(udisk_root)
+
+
+def _call_procd(action, *, runner=subprocess.run):
+    result = runner([PROCD_INIT, action], check=False,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, timeout=20)
+    if result.returncode != 0:
+        raise FeatureError("Native procd {} request failed".format(action))
+
+
+def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
+                   runner=subprocess.run, health_wait=HEALTH_TIMEOUT,
+                   sleep_fn=time.sleep):
+    """Enable, register, start and verify Fluidd through native procd."""
+    if os.path.normpath(app_root) != INSTALL_ROOT:
+        raise FeatureError("procd activation is restricted to the verified install path")
+    core = recovery_manager.bootstrap
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    with core.operation_lock(udisk_root):
+        recovery_manager._require_no_owned_exchange()
+        registry_path, registry = _read_registry(core, app_root)
+        if core.run_checker(app_root, print_output=False) != 0:
+            raise FeatureError("Native stock integrity failed; Fluidd remains unchanged")
+        try:
+            printer_state = recovery_manager.state_probe()
+        except Exception as error:
+            raise FeatureError("Native printer state is unavailable; Fluidd activation is blocked") from error
+        recovery = _import(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
+                           "stock_first_procd_fluidd_printer_state")
+        safe, reason = recovery.evaluate_static_uninstall_status(printer_state)
+        if not safe:
+            raise FeatureError("Native printer must be idle before Fluidd activation: " + reason)
+        healthy, reason = recovery_manager.native_check()
+        if not healthy:
+            raise FeatureError("Native services are not verified: " + reason)
+        moonraker = _import(os.path.join(app_root, "scripts", "stock-moonraker.py"),
+                            "stock_first_procd_fluidd_moonraker")
+        if moonraker.inspect_installed(app_root).get("classification") != moonraker.STOCK:
+            raise FeatureError("Fluidd requires healthy, verified stock Moonraker")
+        if recovery_manager.reference_module is None:
+            recovery_manager._load_reference_module(os.path.join(
+                app_root, "scripts", "stock-first-reference.py"))
+        if not recovery_manager._verify_library_history():
+            raise FeatureError("The approved device history is unavailable")
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Fluidd must be installed before activation")
+        if feature["transaction_state"] == "active":
+            raise FeatureError("Fluidd is already enabled or has stale service state")
+        if feature["transaction_state"] != "disabled":
+            raise FeatureError("Fluidd ownership state is not activatable")
+        if not (confirm or recovery_manager.ui.confirm)(
+                "Enable and start official Fluidd v1.38.1 under native procd?"):
+            return False
+        prior = list(feature.get("service_resources", []))
+        journal_path = _write_procd_journal(core, udisk_root, {
+            "schema": 1, "transaction": secrets.token_hex(16),
+            "operation": "enable", "phase": "prepared",
+            "prior_registry_digest": core.registry_digest(registry),
+            "prior_feature": json.loads(json.dumps(feature)),
+        })
+        init_entry = _write_procd_definition(app_root,
+                    next((item for item in prior if item.get("path") == PROCD_INIT), None),
+                    journal["transaction"])
+        resources = _make_procd_links([*prior, init_entry])
+        if fault_hook:
+            fault_hook("boot-links-published")
+        _set_procd_state(core, app_root, registry_path, registry, True, resources)
+        journal = core.load_json_unique(journal_path)
+        journal["phase"] = "registry-enabled"
+        _replace_journal(core, journal_path, udisk_root, journal)
+        if fault_hook:
+            fault_hook("registry-enabled")
+        if core.run_checker(app_root, print_output=False) != 0:
+            raise FeatureError("Post-enable stock integrity failed")
+        _clear_procd_journal(core, journal_path, udisk_root)
+        try:
+            _call_procd("start", runner=runner)
+            deadline = time.monotonic() + health_wait
+            while time.monotonic() < deadline:
+                if probe_health(RUNTIME_PORT, _package_sha_from_feature(
+                        os.path.join(app_root, FEATURE_REL))):
+                    return True
+                sleep_fn(0.1)
+            raise FeatureError("Fluidd did not become healthy after procd start")
+        except BaseException:
+            disable_procd(app_root, recovery_manager, confirm=lambda _message: True,
+                          runner=runner)
+            raise
+
+
+def procd_health(app_root, bootstrap):
+    try:
+        _path, registry = _read_registry(bootstrap, app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature or feature.get("transaction_state") != "active":
+            return False
+        if set(item["path"] for item in feature.get("service_resources", [])) != set(
+                procd_resource_paths(True)):
+            return False
+        package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
+        matches = _find_processes(app_root, None, "/proc")
+        if len(matches) != 1:
+            return False
+        record = matches[0]
+        return (int(record["argv"][-1], 10) == RUNTIME_PORT and
+                probe_health(RUNTIME_PORT, package))
+    except (FeatureError, OSError, ValueError, RuntimeError, KeyError):
+        return False
+
+
+def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess.run,
+                  fault_hook=None):
+    """Stop Fluidd and remove only its registered enablement links."""
+    core = recovery_manager.bootstrap
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    with core.operation_lock(udisk_root):
+        recovery_manager._require_no_owned_exchange()
+        registry_path, registry = _read_registry(core, app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Fluidd is not installed")
+        if feature["transaction_state"] == "disabled":
+            return True
+        if feature.get("runtime") is not None:
+            raise FeatureError("Legacy process state requires explicit lifecycle migration")
+        resources = feature.get("service_resources", [])
+        if not (confirm or recovery_manager.ui.confirm)(
+                "Disable and stop the independently owned Fluidd service?"):
+            return False
+        for item in resources:
+            _verify_procd_entry(item)
+        journal_path = _write_procd_journal(core, udisk_root, {
+            "schema": 1, "transaction": secrets.token_hex(16),
+            "operation": "disable", "phase": "prepared",
+            "prior_registry_digest": core.registry_digest(registry),
+            "prior_feature": json.loads(json.dumps(feature)),
+        })
+        _call_procd("stop", runner=runner)
+        for path in (PROCD_START_LINK, PROCD_STOP_LINK, PROCD_INIT):
+            entry = next((item for item in resources if item["path"] == path), None)
+            if entry is not None:
+                _verify_procd_entry(entry)
+                os.unlink(path)
+        if fault_hook:
+            fault_hook("boot-links-removed")
+        _set_procd_state(core, app_root, registry_path, registry, False, [])
+        journal = core.load_json_unique(journal_path)
+        journal["phase"] = "registry-disabled"
+        _replace_journal(core, journal_path, udisk_root, journal)
+        if core.run_checker(app_root, print_output=False) != 0:
+            raise FeatureError("Post-disable stock integrity failed")
+        _clear_procd_journal(core, journal_path, udisk_root)
+        return True
+
+
+def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.run,
+                              sleep_fn=time.sleep, health_wait=HEALTH_TIMEOUT):
+    """Restore the journaled prior enablement state using only exact procd paths."""
+    bootstrap = _import(os.path.join(independent_root, "bin",
+                                     "stock-first-bootstrap.py"),
+                        "stock_first_procd_recovery_bootstrap")
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    journal_path = os.path.join(udisk_root, PROCD_JOURNAL)
+    if not os.path.lexists(journal_path):
+        return False
+    bootstrap.secure_file(journal_path)
+    journal = bootstrap.load_json_unique(journal_path)
+    if (not isinstance(journal, dict) or set(journal) != {
+            "schema", "transaction", "operation", "phase",
+            "prior_registry_digest", "prior_feature"} or
+            journal["schema"] != 1 or journal["operation"] not in ("enable", "disable", "remove") or
+            journal["phase"] not in ("prepared", "registry-enabled", "registry-disabled") or
+            not re.fullmatch(r"[0-9a-f]{32}", str(journal["transaction"])) or
+            not SHA_RE.fullmatch(str(journal["prior_registry_digest"]))):
+        raise FeatureError("The interrupted procd transaction journal is invalid")
+    prior = journal["prior_feature"]
+    if (not isinstance(prior, dict) or prior.get("transaction_state") not in
+            ("disabled", "active") or prior.get("runtime") is not None):
+        raise FeatureError("The prior procd feature state is invalid")
+    registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+    bootstrap.secure_file(registry_path)
+    registry = bootstrap.load_json_unique(registry_path)
+    bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+    bootstrap.validate_install_layout(app_root, registry)
+    for registered_feature in registry["features"].values():
+        for item in registered_feature["owned_paths"]:
+            path = os.path.join(app_root, *item["path"].split("/"))
+            bootstrap.secure_file(path, item["mode"])
+            if bootstrap.sha256_file(path) != item["sha256"]:
+                raise FeatureError("A core-owned file changed during procd recovery")
+    current = registry["features"].get(FEATURE_ID)
+    temporary = PROCD_INIT + ".pending-" + journal["transaction"]
+    if os.path.lexists(temporary):
+        info = os.lstat(temporary)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o755 or info.st_nlink not in (1, 2)):
+            raise FeatureError("The staged procd definition is unknown; recovery preserved it")
+        if os.path.lexists(PROCD_INIT):
+            definition = _procd_entry(PROCD_INIT)
+            if (definition.get("type") != "file" or definition.get("uid") != 0 or
+                    definition.get("gid") != 0 or definition.get("mode") != 0o755 or
+                    read_file(PROCD_INIT) != procd_init_bytes(app_root)):
+                raise FeatureError("The published procd definition is unknown")
+        os.unlink(temporary)
+    if journal["operation"] == "remove" and current is None:
+        for item in prior.get("service_resources", []):
+            path = item["path"]
+            if not os.path.lexists(path):
+                continue
+            _verify_procd_entry(item)
+            os.unlink(path)
+        _clear_procd_journal(bootstrap, journal_path, udisk_root)
+        return True
+    if (not isinstance(current, dict) or current.get("version") != prior.get("version") or
+            current.get("owned_paths") != prior.get("owned_paths")):
+        raise FeatureError("Fluidd files changed during procd transaction recovery")
+
+    if os.path.lexists(PROCD_INIT):
+        current_init = _procd_entry(PROCD_INIT)
+        if (current_init.get("type") != "file" or current_init.get("uid") != 0 or
+                current_init.get("gid") != 0 or current_init.get("mode") != 0o755 or
+                read_file(PROCD_INIT) != procd_init_bytes(app_root)):
+            raise FeatureError("The procd definition is unknown; recovery preserved it")
+        _call_procd("stop", runner=runner)
+    for path in (PROCD_START_LINK, PROCD_STOP_LINK):
+        if os.path.lexists(path):
+            if not os.path.islink(path) or os.readlink(path) != PROCD_LINK_TARGET:
+                raise FeatureError("An unknown procd boot resource blocks recovery")
+            os.unlink(path)
+
+    prior_resources = list(prior.get("service_resources", []))
+    prior_enabled = prior["transaction_state"] == "active"
+    if prior_enabled:
+        init_entry = _write_procd_definition(app_root,
+            next((item for item in prior_resources if item.get("path") == PROCD_INIT), None),
+            journal["transaction"])
+        resources = _make_procd_links([init_entry])
+    elif any(item.get("path") == PROCD_INIT for item in prior_resources):
+        _write_procd_definition(app_root,
+            next(item for item in prior_resources if item.get("path") == PROCD_INIT))
+        resources = [_procd_entry(PROCD_INIT)]
+    else:
+        resources = []
+        if os.path.lexists(PROCD_INIT):
+            current_init = _procd_entry(PROCD_INIT)
+            if read_file(PROCD_INIT) != procd_init_bytes(app_root):
+                raise FeatureError("An unregistered init definition blocks recovery")
+            os.unlink(PROCD_INIT)
+    replacement = json.loads(json.dumps(registry))
+    replacement["features"][FEATURE_ID] = json.loads(json.dumps(prior))
+    replacement["features"][FEATURE_ID]["service_resources"] = resources
+    replacement["features"][FEATURE_ID].pop("runtime", None)
+    _replace_registry(bootstrap, registry_path, app_root, replacement)
+    _clear_procd_journal(bootstrap, journal_path, udisk_root)
+    if prior_enabled:
+        _call_procd("start", runner=runner)
+        deadline = time.monotonic() + health_wait
+        while time.monotonic() < deadline:
+            if procd_health(app_root, bootstrap):
+                return True
+            sleep_fn(0.1)
+        raise FeatureError("The restored procd service did not become healthy")
+    return True
+
+
+def stop_procd_feature_resources(feature, *, runner=subprocess.run):
+    """Stop and remove only the exact procd resources in an active feature record."""
+    resources = feature.get("service_resources")
+    if not isinstance(resources, list) or {item.get("path") for item in resources} != set(
+            procd_resource_paths(True)):
+        raise FeatureError("The active procd resource registry is incomplete")
+    for item in resources:
+        _verify_procd_entry(item)
+    _call_procd("stop", runner=runner)
+    for item in resources:
+        _verify_procd_entry(item)
+        os.unlink(item["path"])
+    return True
+
+
+def recover_procd_lifecycle_journal(independent_root, app_root, journal):
+    """Complete an interrupted central Revert disable using its exact feature snapshot."""
+    core = _import(os.path.join(independent_root, "bin", "stock-first-bootstrap.py"),
+                   "stock_first_procd_revert_bootstrap")
+    prior = journal.get("prior_feature")
+    if (not isinstance(prior, dict) or prior.get("transaction_state") != "active" or
+            "runtime" in prior or not isinstance(prior.get("service_resources"), list) or
+            {item.get("path") for item in prior["service_resources"]} !=
+            set(procd_resource_paths(True))):
+        raise FeatureError("The interrupted Revert procd ownership snapshot is invalid")
+    registry_path = os.path.join(app_root, core.REGISTRY_NAME)
+    core.secure_file(registry_path)
+    registry = core.load_json_unique(registry_path)
+    core.validate_registry_data(registry, app_root, verify_files=False)
+    core.validate_install_layout(app_root, registry)
+    current = registry["features"].get(FEATURE_ID)
+    if (not isinstance(current, dict) or current.get("version") != prior.get("version") or
+            current.get("owned_paths") != prior.get("owned_paths")):
+        raise FeatureError("Fluidd files changed during interrupted Revert recovery")
+    resources = prior["service_resources"]
+    init_entry = next(item for item in resources if item["path"] == PROCD_INIT)
+    if os.path.lexists(PROCD_INIT):
+        _verify_procd_entry(init_entry)
+        _call_procd("stop")
+    for item in resources:
+        path = item["path"]
+        if not os.path.lexists(path):
+            continue
+        _verify_procd_entry(item)
+        os.unlink(path)
+    replacement = json.loads(json.dumps(registry))
+    feature = replacement["features"][FEATURE_ID]
+    feature["transaction_state"] = "disabled"
+    feature["service_resources"] = []
+    feature.pop("runtime", None)
+    _replace_registry(core, registry_path, app_root, replacement)
+    return True
 
 
 def _record(reference_module, udisk_root, event, details):
@@ -758,6 +1295,14 @@ def recover_lifecycle_journal(independent_root, app_root, *, proc_root="/proc",
             not SHA_RE.fullmatch(str(journal["package_sha256"])) or
             type(journal["port"]) is not int):
         raise FeatureError("The interrupted feature lifecycle journal is invalid")
+    if journal["prior_feature"].get("service_resources"):
+        recovered = service.recover_procd_lifecycle_journal(
+            independent_root, app_root, journal)
+        if not recovered:
+            raise FeatureError("The interrupted procd-backed Revert was not recovered")
+        os.unlink(journal_path)
+        core._sync_directory(udisk_root)
+        return True
     retained_server = os.path.join(
         independent_root, "scripts", "stock-first-feature-payload",
         "fluidd-server.py")
@@ -858,18 +1403,19 @@ class FluiddLifecycle:
             confirm=lambda _message: True)
         if not installed:
             raise FeatureError("Fluidd files were not installed")
-        return activate(self.app_root, self.recovery, confirm=lambda _message: True,
-                        fault_hook=fault_hook)
+        return activate_procd(self.app_root, self.recovery,
+                              confirm=lambda _message: True,
+                              fault_hook=fault_hook)
 
     def health(self, proc_root="/proc"):
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
-        feature = registry["features"].get(FEATURE_ID)
-        if not feature or feature.get("transaction_state") != "active":
-            return False
-        return health(feature.get("runtime"), self.app_root, proc_root=proc_root)
+        return procd_health(self.app_root, self.bootstrap)
+
+    def activate(self, *, confirm=None, fault_hook=None):
+        return activate_procd(self.app_root, self.recovery, confirm=confirm,
+                              fault_hook=fault_hook)
 
     def disable(self, *, confirm=None, **kwargs):
-        return disable(self.app_root, self.recovery, confirm=confirm, **kwargs)
+        return disable_procd(self.app_root, self.recovery, confirm=confirm, **kwargs)
 
     def update(self, archive_path, *, expected_sha256=EXPECTED_PACKAGE_SHA256,
                confirm=None, fault_hook=None):
@@ -895,10 +1441,10 @@ class FluiddLifecycle:
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook):
             if was_active:
-                activate(self.app_root, self.recovery, confirm=lambda _message: True)
+                activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
             return False
         if was_active:
-            return activate(self.app_root, self.recovery, confirm=lambda _message: True)
+            return activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
         return True
 
     def remove(self, *, confirm=None, fault_hook=None):
@@ -912,9 +1458,54 @@ class FluiddLifecycle:
         was_active = feature.get("transaction_state") == "active"
         if was_active and not self.disable(confirm=lambda _message: True):
             return False
+        registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        resources = feature.get("service_resources", [])
+        if any(item.get("path") in (PROCD_START_LINK, PROCD_STOP_LINK)
+               for item in resources):
+            raise FeatureError("Fluidd boot links remain enabled after disable")
+        udisk_root = os.path.dirname(self.app_root)
+        journal_path = _write_procd_journal(self.bootstrap, udisk_root, {
+            "schema": 1, "transaction": secrets.token_hex(16),
+            "operation": "remove", "phase": "prepared",
+            "prior_registry_digest": self.bootstrap.registry_digest(registry),
+            "prior_feature": json.loads(json.dumps(feature)),
+        })
+        _set_procd_state(self.bootstrap, self.app_root, registry_path,
+                         registry, False, [])
+        if fault_hook:
+            fault_hook("service-unregistered")
+        init_entry = next((item for item in resources
+                           if item.get("path") == PROCD_INIT), None)
+        if init_entry is not None:
+            _verify_procd_entry(init_entry)
+            os.unlink(PROCD_INIT)
+        if fault_hook:
+            fault_hook("service-definition-removed")
         removed = self.recovery.transact_static_feature(
             "remove", FEATURE_ID, confirm=lambda _message: True,
             fault_hook=fault_hook)
-        if not removed and was_active:
-            activate(self.app_root, self.recovery, confirm=lambda _message: True)
+        if removed:
+            _clear_procd_journal(self.bootstrap, journal_path, udisk_root)
         return removed
+
+
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--check-fluidd-enabled", action="store_true")
+    modes.add_argument("--supervise-fluidd", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        if args.check_fluidd_enabled:
+            return 0 if _fluidd_service_enabled() else 1
+        return run_procd_fluidd()
+    except Exception as error:
+        print("Stock First Fluidd service is not ready: " + str(error),
+              file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

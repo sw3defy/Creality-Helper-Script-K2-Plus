@@ -212,21 +212,28 @@ implementation or synthetic fixture exists.
 
 ## TEST 01.09A follow-up
 
-- The current UDISK supervisor has no reboot-persistent startup path. Do not
-  add a native init script, enablement link, `rc.local`, nginx or other Creality
-  service change to solve this; evaluate a separately owned boot mechanism
-  only under an explicit future scope.
+- **Superseded design constraint:** the prior proposal rejected separately
+  owned OpenWrt init definitions and boot links. The owner correction now
+  requires procd-managed automatic service management and explicitly permits
+  exact independently owned service resources. Native Creality service files,
+  `rc.local`, nginx and system parameters remain protected.
+- The offline procd implementation is source-tested only. No physical service
+  definition, boot link, or Fluidd feature has been installed. Controlled target
+  install, service supervision, disable persistence, feature lifecycle and boot/
+  power-restoration acceptance remain unverified and require separate owner
+  confirmation.
+- Procd's generated restart policy is covered by source-contract fixtures;
+  actual target procd restart-loop and dependency behavior have not been
+  observed.
 - Docker Desktop cannot execute an actual ARMv7 container in this session
   (`exec format error`). Target ARMv7 Python execution remains unverified until
   the trusted emulation path is restored or a native ARM test environment is
   explicitly available.
-- Physical core 0.3.3-dev and retained recovery v3 are installed and verified.
-  Fluidd v1.38.1 remains uninstalled after two attempts safely stopped before
-  feature staging: first the source path, then a stale retained recovery-v3
-  support digest. Offline code now selects the registry-owned server payload,
-  advances retained recovery to v4 when support changes and rejects same-version
-  support drift. The physical v4 migration and authorized install retry remain
-  in progress.
+- Historical direct-target evidence: core 0.3.3-dev/recovery v3 were installed;
+  Fluidd was not installed after two preflight stops. Current offline package
+  advances retained recovery to v5 and core package to 0.3.4-dev. Target
+  migration has not occurred.
 - Authentication, native API connection, upload-only behavior, file-change
   notifications, thumbnail/settings persistence, browser reconnection and
-  reboot-persistent launch remain unverified. Current startup is manual.
+  reboot-persistent launch remain unverified for this exact Fluidd package on
+  the target.

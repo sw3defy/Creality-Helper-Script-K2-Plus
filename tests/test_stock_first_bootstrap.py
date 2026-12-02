@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import hashlib
 import json
 import os
 import pathlib
@@ -1895,6 +1896,36 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 entry["path"] = unsafe
                 with self.assertRaisesRegex(RuntimeError, "private owned directory"):
                     bootstrap.validate_registry_data(registry, str(self.install), verify_files=False)
+
+    def test_fluidd_service_registry_accepts_only_exact_procd_resources(self):
+        target = "../init.d/stock-first-fluidd"
+        init_path = "/etc/init.d/stock-first-fluidd"
+        start_path = "/etc/rc.d/S95stock-first-fluidd"
+        stop_path = "/etc/rc.d/K10stock-first-fluidd"
+        init_digest = hashlib.sha256(b"verified init definition").hexdigest()
+        link_digest = hashlib.sha256(target.encode("utf-8")).hexdigest()
+        resources = [
+            {"path": init_path, "type": "file", "sha256": init_digest,
+             "mode": 0o755, "uid": 0, "gid": 0},
+            {"path": start_path, "type": "symlink", "target": target,
+             "sha256": link_digest, "mode": 0o777, "uid": 0, "gid": 0},
+            {"path": stop_path, "type": "symlink", "target": target,
+             "sha256": link_digest, "mode": 0o777, "uid": 0, "gid": 0},
+        ]
+        registry = {"schema": 1, "transaction_state": "committed", "features": {
+            "stock-first-core": {"version": "0.3.4-dev",
+                "transaction_state": "committed", "owned_paths": [
+                    {"path": "scripts/stock-first-bootstrap.py", "mode": 0o700,
+                     "uid": 0, "gid": 0, "sha256": "a" * 64}]},
+            "fluidd": {"version": "1.38.1", "transaction_state": "active",
+                "owned_paths": [{"path": "features/fluidd/index.html",
+                    "mode": 0o600, "uid": 0, "gid": 0, "sha256": "b" * 64}],
+                "service_resources": resources}}}
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(self.install), verify_files=False))
+        registry["features"]["fluidd"]["service_resources"][1]["path"] = "/etc/rc.local"
+        with self.assertRaisesRegex(RuntimeError, "exact allowlist"):
+            bootstrap.validate_registry_data(registry, str(self.install), verify_files=False)
 
     def test_static_feature_operations_resume_from_independent_recovery(self):
         self.install_first()

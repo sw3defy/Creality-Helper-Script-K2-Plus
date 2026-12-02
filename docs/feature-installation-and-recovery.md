@@ -161,20 +161,44 @@ Alpine image (`exec format error`), so ARMv7 runtime compatibility remains
 unverified. No emulation registration, security change or Docker restart was
 performed.
 
-The service starts manually and does not survive reboot automatically. The
-physical printer is now on core 0.3.3-dev/recovery v3; v1/v2 remain available.
+At that historical checkpoint, the service started manually and did not
+survive reboot automatically. The physical printer was on core 0.3.3-dev/
+recovery v3; v1/v2 remained available.
 The approved reference manifest digest is unchanged and stock integrity,
 ownership, history and native service checks passed. The first Fluidd
 installation attempt stopped before feature staging because source resolution
 referenced the feature-owned server path before it existed. The correction
 uses the exact retained core-owned payload, with focused tests and the full
 Linux Python 3.9.25 suite passing. The exact Fluidd archive remains root-only
-in its staging path. A corrected physical installation retry is authorized
-and pending. Browser workflows and reboot-persistent launch remain unverified.
+in its staging path. At that historical checkpoint, a corrected physical
+installation retry was authorized and pending. The later automatic-service
+correction changes the package and has not been physically approved or applied.
+Browser workflows and reboot-persistent launch remain unverified.
 The corrected retry passed package preparation but was blocked before feature
-staging because the retained recovery-v3 manifest lacked the updated
+staging at that time because the retained recovery-v3 manifest lacked the updated
 feature-service support hash. No feature state was created. Offline code now
 publishes recovery v4 and rejects same-version recovery-support drift; target
-v4 publication and the authorized Fluidd retry remain pending.
+At that checkpoint, v4 publication and the authorized Fluidd retry remained
+pending; the automatic-service correction below supersedes that package state.
 See the
 [TEST 01.09A operation manifest](test-0109a-operation-manifest.md).
+
+## Automatic service management correction
+
+The prior manual-start design is superseded. The current offline Fluidd
+implementation creates a dedicated procd init file and exact root-owned boot
+links, journals service transitions for independent recovery, waits for the
+feature asset tree, and configures bounded process respawn. Disablement removes
+the service file and links; core/feature updates stop and restart the exact
+registered service. Complete Uninstall accepts only disabled features whose
+startup resources have been removed. Core/recovery versions are now prepared as
+`0.3.4-dev` and recovery v5; the printer remains on the previously verified
+0.3.3-dev/recovery v3. No target activation or reboot has occurred.
+
+The generated OpenWrt init script now waits in a procd-supervised shell for the
+UDISK-owned service manager to become readable before invoking Python. The
+runner also waits for pending core, feature, recovery, lifecycle, and procd
+transactions to clear. This avoids assuming `/mnt/UDISK` is mounted when its
+boot link first runs. This behavior is syntax-checked and fixture-tested; real
+mount ordering and procd supervision still require controlled target
+acceptance.

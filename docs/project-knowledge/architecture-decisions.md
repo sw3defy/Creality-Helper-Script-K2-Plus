@@ -7,7 +7,7 @@ Updated 2026-12-02. These decisions implement the permanent Stock First policy.
 | Keep the single native Creality Moonraker process and canonical service/configuration. | Historical duplicate-process incident; native source/service review. | Do not replace Moonraker, run a second server, alter native service scripts or redirect startup. |
 | Preserve Creality Klipper, macros, configuration, CFS and print sequence. | Historical native homing, CFS, single/multicolour print and power-cycle reports; project permanent rules. | Use only generic read/query and verified native behavior; no generic movement, homing, fan, calibration or filament macros. |
 | Treat the complete native macro inventory and definitions as immutable frontend inputs. | Private K2 ROM inventory and accepted historical native API/browser inventory report 94 definitions, 89 visible and five underscore-hidden. | Fluidd and Mainsail discover and invoke native macros through native Moonraker. Preserve each identity's exact names, definitions, help, parameters/defaults, variables, dependencies and visibility; unexplained drift fails acceptance. The historical count is not universal. |
-| Prefer a manually activated, directly supervised process for optional frontends, with assets and state on UDISK; do not require boot integration for initial acceptance. | Revised TEST 01.09A scope chose a UDISK-owned supervisor after TEST 01.09 showed native `procd` paths would require external ownership and startup changes. | Keep `/etc/init.d`, `/etc/rc.d`, `rc.local`, nginx and native services untouched. Report reboot-persistent startup as unavailable until a separately owned, verified boot path is approved and tested. |
+| Automatically manage enabled add-on services through independently owned native `procd` definitions and exact registered boot links where appropriate. | Project-owner mandatory correction to TEST 01.09A; supersedes the earlier manually managed process decision. | Install/activation starts the service; native boot/power restoration starts enabled services; dependencies are awaited; exits and temporary dependency loss recover with bounded retries; disablement persists; updates restart only affected services; removal and Complete Uninstall stop/remove exact registered service resources. Do not edit Creality resources or system settings. Physical reboot acceptance remains required. |
 | Keep unsupported/unsafe UI actions unavailable. | Native source/API comparison and stock settings. | Do not proxy service, firmware/system update, machine configuration, destructive DB or queue mutation endpoints. |
 | Keep core install and optional features separate. | Current Stock First transaction/ownership model. | Add-on files need exact ownership, deterministic dependency checks, integrity validation and verified rollback; unvalidated menu entries remain locked. |
 | Build an isolated, independently owned candidate from pinned upstream Moonraker v0.11.0 for compatibility research. | Revised TEST 01.02 owner direction; existing v0.8/native-v0.11 semantic comparison is the baseline. | Candidate stays offline and must not replace, run beside, or connect to native Moonraker. Track vendor changes as required Creality, upstream, normal development, platform adaptation, obsolete, or unresolved. |
@@ -116,7 +116,7 @@ The upstream candidate and its v0.11.0 source identity manifest are retained as
 diagnostic fallback evidence only; no result currently proves replacement is
 required.
 
-## TEST 01.09A — Manual Fluidd lifecycle
+## TEST 01.09A — Initial Fluidd lifecycle implementation (historical)
 
 When a new core introduces a recovery directory, the incoming ownership
 validator must accept the previous core layout before migration while still
@@ -128,7 +128,9 @@ Use the existing static feature transaction and registry for Fluidd v1.38.1.
 Serve only the verified official distribution from an independently owned
 Python standard-library HTTP process on port 8088. Native Moonraker remains the
 only printer API and Klipper controller. Do not proxy Moonraker or add hardware
-operations or replacement macros to the frontend server.
+operations or replacement macros to the frontend server. The server is managed
+by a separately owned procd definition with exact registry-bound startup links;
+its runner waits for required feature files and its restart policy is bounded.
 
 Activation and disablement are journaled before process changes. The registry
 records PID, boot ID, start ticks, executable and argv digests, server/package
@@ -136,8 +138,10 @@ digests and listener port. Recovery v3 retains the manager and recovery copy
 of the web-server source while preserving v1/v2 and the approved schema-3
 reference. Core updates copy active feature files and runtime registry state.
 
-Startup is manual. No native service or startup file is modified. Actual target
-activation, frontend workflows and reboot persistence remain unaccepted.
+No native Creality service or startup file is modified. Helper Script-owned
+procd definitions and boot links are permitted only as exact registered
+resources covered by transactional recovery. Offline fixture results do not
+establish physical activation or reboot acceptance.
 
 Before a Fluidd feature has been installed, package preparation must use the
 retained static-server payload owned by the verified core registry. The
@@ -154,3 +158,19 @@ matching only the stock baseline is insufficient. TEST 01.09A advances the
 recovery store to v4 because the feature-service source is part of independent
 recovery. Prior v1/v2/v3 directories and the approved reference remain
 immutable.
+
+## TEST 01.09A correction — automatic service management
+
+The project-owner correction supersedes the earlier manually managed UDISK
+process decision. Enabled Fluidd uses a separately owned OpenWrt procd init
+definition and exact S95/K10 boot links. The ownership registry records exact
+file hashes, metadata and link targets; the stock integrity checker accepts
+only those exact registered paths. A journaled independent recovery restores
+the prior service state after interrupted enable, disable or removal. Disable
+removes the service definition and both links; re-enable recreates them.
+The boot wrapper waits until the exact UDISK-owned service-manager file is
+readable; the runner waits for pending transactions and the verified feature
+tree. Procd uses one instance and a bounded respawn policy. Core updates
+stop/restart registered active services around publication. This is offline
+implementation evidence only; physical procd behavior and boot acceptance
+remain unverified.

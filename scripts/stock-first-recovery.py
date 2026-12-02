@@ -34,6 +34,7 @@ SAFE_PRINT_STATES = frozenset(("standby", "idle", "complete", "cancelled"))
 SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
 CORE_FEATURE = "stock-first-core"
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
+PROCD_JOURNAL = ".stock-first-procd-transaction.json"
 
 
 def _stop_fluidd(feature_id, feature, app_root):
@@ -45,7 +46,10 @@ def _stop_fluidd(feature_id, feature, app_root):
         return False
     service = importlib.util.module_from_spec(module)
     module.loader.exec_module(service)
-    service.stop_feature_process(feature, app_root)
+    if feature.get("service_resources"):
+        service.stop_procd_feature_resources(feature)
+    else:
+        service.stop_feature_process(feature, app_root)
     return True
 
 
@@ -433,6 +437,9 @@ class RecoveryManager:
             raise RecoveryError("The device-specific operation history has no verified capture.")
         if self._active_features(registry):
             raise RecoveryError("Disable all registered add-ons before Complete Uninstall.")
+        if any(feature.get("service_resources")
+               for feature in registry["features"].values()):
+            raise RecoveryError("Disable and remove all registered add-on startup resources before Complete Uninstall.")
         if self.stock_check(self.app_root) != 0:
             raise RecoveryError("Stock integrity is not verified; uninstall is blocked.")
         healthy, reason = self.native_check()
@@ -482,6 +489,8 @@ class RecoveryManager:
                 replacement = json.loads(json.dumps(registry))
                 replacement["features"][feature_id]["transaction_state"] = "disabled"
                 replacement["features"][feature_id].pop("runtime", None)
+                if "service_resources" in replacement["features"][feature_id]:
+                    replacement["features"][feature_id]["service_resources"] = []
                 registry_path = os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)
                 digest = self.bootstrap.registry_digest(replacement)
                 self.bootstrap.atomic_registry_update(registry_path, self.app_root,
@@ -525,11 +534,21 @@ class RecoveryManager:
                 raise RecoveryError("The uninstall operation could not be recorded in private history.")
             return self._begin_uninstall(registry, bundle, manifest, fault_hook)
 
-    def _require_no_owned_exchange(self):
+    def _require_no_owned_exchange(self, allow_procd_removal=False):
         names = (".stock-first-core-update-transaction.json",
                  ".stock-first-feature-transaction.json",
-                 LIFECYCLE_JOURNAL)
-        if any(os.path.lexists(os.path.join(self.udisk_root, name)) for name in names):
+                 LIFECYCLE_JOURNAL, PROCD_JOURNAL)
+        pending = [name for name in names
+                   if os.path.lexists(os.path.join(self.udisk_root, name))]
+        if allow_procd_removal and pending == [PROCD_JOURNAL]:
+            path = os.path.join(self.udisk_root, PROCD_JOURNAL)
+            self.bootstrap.secure_file(path)
+            journal = self.bootstrap.load_json_unique(path)
+            if (isinstance(journal, dict) and journal.get("schema") == 1 and
+                    journal.get("operation") == "remove" and
+                    isinstance(journal.get("prior_feature"), dict)):
+                return
+        if pending:
             raise RecoveryError("Resolve the pending ownership transaction before recovery or removal.")
 
     def _write_lifecycle_journal(self, journal):
@@ -574,7 +593,8 @@ class RecoveryManager:
                 raise RecoveryError("Optional package path, mode or digest is invalid.")
             payloads.append((relative, data, mode))
         with core.operation_lock(self.udisk_root):
-            self._require_no_owned_exchange()
+            self._require_no_owned_exchange(
+                allow_procd_removal=(action == "remove" and feature_id == "fluidd"))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
             registry = self._verify_static_uninstall_preconditions()
@@ -610,6 +630,9 @@ class RecoveryManager:
                     replacement["features"][feature_id] = {
                         "version": version, "transaction_state": "disabled", "owned_paths": entries,
                     }
+                    if old and "service_resources" in old:
+                        replacement["features"][feature_id]["service_resources"] = (
+                            json.loads(json.dumps(old["service_resources"])))
                     for directory in core.feature_directories(replacement):
                         os.chmod(os.path.join(stage, directory), 0o700)
                 _write_atomic(os.path.join(stage, core.REGISTRY_NAME), replacement)
@@ -919,6 +942,11 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        procd_path = os.path.join(self.udisk_root, PROCD_JOURNAL)
+        if os.path.lexists(procd_path):
+            if independent_root is None:
+                raise RecoveryError("Resume the pending procd service transaction from independent recovery.")
+            return self._resume_procd_lifecycle(independent_root)
         lifecycle_path = os.path.join(self.udisk_root, LIFECYCLE_JOURNAL)
         if os.path.lexists(lifecycle_path):
             if independent_root is None:
@@ -956,6 +984,35 @@ class RecoveryManager:
                 return self._resume_uninstall(journal)
         if independent_root is not None:
             raise RecoveryError("There is no Complete Uninstall journal to resume.")
+
+    def _resume_procd_lifecycle(self, independent_root):
+        service_path = os.path.join(independent_root, "scripts",
+                                    "stock-first-feature-service.py")
+        service = importlib.util.spec_from_file_location(
+            "stock_first_independent_procd_recovery", service_path)
+        if service is None or service.loader is None:
+            raise RecoveryError("Independent procd recovery support is unavailable.")
+        module = importlib.util.module_from_spec(service)
+        service.loader.exec_module(module)
+        try:
+            recovered = module.recover_procd_transaction(
+                independent_root, self.app_root)
+        except Exception as error:
+            raise RecoveryError("The procd service transaction could not be recovered: " +
+                                str(error)) from error
+        if not recovered:
+            raise RecoveryError("The pending procd transaction was not recovered.")
+        if self._run_checker_bundle(independent_root) != 0:
+            raise RecoveryError("Approved stock integrity failed after procd recovery.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError("Native services could not be verified after procd recovery: " + reason)
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history failed verification.")
+        self.ui.final_result("Service recovery verified",
+                             "The prior exact procd service state and stock integrity were restored.",
+                             success=True)
+        return True
         if not self.revert_to_stock(confirm=confirm):
             return True
         if not (complete_confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
@@ -969,8 +1026,6 @@ class RecoveryManager:
             independent_root, "scripts", "stock-first-reference.py"))
         if not self._verify_library_history():
             raise RecoveryError("The device-specific operation history failed verification.")
-        if self._run_checker_bundle(independent_root) != 0:
-            raise RecoveryError("Approved stock integrity failed before lifecycle recovery.")
         service_path = os.path.join(
             independent_root, "scripts", "stock-first-feature-service.py")
         service = importlib.util.spec_from_file_location(
@@ -987,6 +1042,8 @@ class RecoveryManager:
                                 str(error)) from error
         if not recovered:
             raise RecoveryError("The pending feature lifecycle was not recovered.")
+        self._record_library_event("feature_recovery", {
+            "feature": "fluidd", "result": "verified-disabled"})
         if self._run_checker_bundle(independent_root) != 0:
             raise RecoveryError("Approved stock integrity failed after lifecycle recovery.")
         if not self._verify_library_history():

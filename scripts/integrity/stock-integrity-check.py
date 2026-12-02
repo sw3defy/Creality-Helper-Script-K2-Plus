@@ -59,6 +59,13 @@ SAVE_CONFIG_FIELDS = {
     },
 }
 BACKUP_RE = re.compile(r"^printer-([0-9]{8})_([0-9]{6})\.cfg$")
+PROCD_PATHS = {
+    "/etc/init.d/stock-first-fluidd": ("file", 0o755, None),
+    "/etc/rc.d/S95stock-first-fluidd": ("symlink", 0o777,
+                                          "../init.d/stock-first-fluidd"),
+    "/etc/rc.d/K10stock-first-fluidd": ("symlink", 0o777,
+                                          "../init.d/stock-first-fluidd"),
+}
 FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
 INTEGER_RE = re.compile(r"^[0-9]+$")
 SHAPER_TYPES = {"zv", "mzv", "zvd", "ei", "2hump_ei", "3hump_ei"}
@@ -261,6 +268,110 @@ def collect(path, entries, prefix=""):
                 entries,
                 prefix
             )
+
+
+def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
+    """Return only exact, hash-verified procd additions in the ownership registry."""
+    registry_path = os.path.join(app_root, "ownership-registry.json")
+    try:
+        info = os.lstat(registry_path)
+    except FileNotFoundError:
+        return set()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
+        raise RuntimeError("Helper Script service ownership registry is insecure")
+    registry = load_json_unique(registry_path)
+    if (not isinstance(registry, dict) or registry.get("schema") != 1 or
+            registry.get("transaction_state") != "committed" or
+            not isinstance(registry.get("features"), dict)):
+        raise RuntimeError("Helper Script service ownership registry is invalid")
+    result = set()
+    for feature_id, feature in registry["features"].items():
+        resources = feature.get("service_resources", []) if isinstance(feature, dict) else None
+        if not isinstance(resources, list):
+            raise RuntimeError("Helper Script service resource registry is invalid")
+        if not resources:
+            continue
+        if feature_id != "fluidd" or feature.get("transaction_state") not in ("active", "disabled"):
+            raise RuntimeError("Unrecognized Helper Script service owner")
+        paths = set()
+        for item in resources:
+            if not isinstance(item, dict):
+                raise RuntimeError("Helper Script service resource entry is invalid")
+            path = item.get("path")
+            expected = PROCD_PATHS.get(path)
+            if expected is None or path in paths:
+                raise RuntimeError("Helper Script service path is outside the exact allowlist")
+            paths.add(path)
+            kind, mode, target = expected
+            fields = {"path", "type", "sha256", "mode", "uid", "gid"}
+            if target is not None:
+                fields.add("target")
+            if (set(item) != fields or item["type"] != kind or item["mode"] != mode or
+                    item["uid"] != 0 or item["gid"] != 0 or
+                    not isinstance(item["sha256"], str) or
+                    not SHA256_RE.fullmatch(item["sha256"])):
+                raise RuntimeError("Helper Script service resource metadata is invalid")
+            if target is not None and item["target"] != target:
+                raise RuntimeError("Helper Script service link target is invalid")
+            current = metadata(path)
+            if (current.get("type") != kind or current.get("mode") != mode or
+                    current.get("uid") != 0 or current.get("gid") != 0):
+                raise RuntimeError("Helper Script service resource metadata changed")
+            actual_hash = (hashlib.sha256(target.encode("utf-8")).hexdigest()
+                           if kind == "symlink" else current.get("sha256"))
+            if actual_hash != item["sha256"]:
+                raise RuntimeError("Helper Script service resource hash changed")
+            result.add(path)
+        expected_paths = {"/etc/init.d/stock-first-fluidd"}
+        if feature["transaction_state"] == "active":
+            expected_paths.update(("/etc/rc.d/S95stock-first-fluidd",
+                                   "/etc/rc.d/K10stock-first-fluidd"))
+        if paths != expected_paths:
+            raise RuntimeError("Helper Script service resources do not match enabled state")
+    journal_path = "/mnt/UDISK/.stock-first-procd-transaction.json"
+    if os.path.lexists(journal_path):
+        info = os.lstat(journal_path)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
+            raise RuntimeError("Helper Script procd transaction journal is insecure")
+        journal = load_json_unique(journal_path)
+        if (not isinstance(journal, dict) or journal.get("schema") != 1 or
+                journal.get("operation") not in ("enable", "disable", "remove") or
+                journal.get("phase") not in ("prepared", "registry-enabled",
+                                               "registry-disabled") or
+                not re.fullmatch(r"[0-9a-f]{32}", str(journal.get("transaction", ""))) or
+                not SHA256_RE.fullmatch(str(journal.get("prior_registry_digest", ""))) or
+                not isinstance(journal.get("prior_feature"), dict)):
+            raise RuntimeError("Helper Script procd transaction journal is invalid")
+        for item in journal["prior_feature"].get("service_resources", []):
+            path = item.get("path") if isinstance(item, dict) else None
+            if path not in PROCD_PATHS:
+                raise RuntimeError("Procd recovery journal contains an unapproved path")
+            kind, mode, target = PROCD_PATHS[path]
+            fields = {"path", "type", "sha256", "mode", "uid", "gid"}
+            if target is not None:
+                fields.add("target")
+            if (set(item) != fields or item["type"] != kind or item["mode"] != mode or
+                    item["uid"] != 0 or item["gid"] != 0 or
+                    not isinstance(item["sha256"], str) or
+                    not SHA256_RE.fullmatch(item["sha256"]) or
+                    (target is not None and item["target"] != target)):
+                raise RuntimeError("Procd recovery journal metadata is invalid")
+            if not os.path.lexists(path):
+                continue
+            current = metadata(path)
+            actual_hash = (hashlib.sha256(target.encode("utf-8")).hexdigest()
+                           if kind == "symlink" else current.get("sha256"))
+            if (item.get("type") != kind or item.get("mode") != mode or
+                    item.get("uid") != 0 or item.get("gid") != 0 or
+                    item.get("sha256") != actual_hash or current.get("mode") != mode or
+                    current.get("uid") != 0 or current.get("gid") != 0 or
+                    (kind == "symlink" and
+                     (item.get("target") != target or current.get("target") != target))):
+                raise RuntimeError("Procd recovery journal does not match the live resource")
+            result.add(path)
+    return result
 
 def config_structure(path):
     parser = configparser.ConfigParser(
@@ -831,6 +942,8 @@ def main():
         if os.path.lexists(root):
             collect(root, active)
 
+    registered_procd = registered_procd_additions()
+
     compare(
         firmware,
         active,
@@ -842,6 +955,8 @@ def main():
     for path in sorted(set(active) - set(firmware)):
         if valid_native_backup(path, firmware):
             counts["NATIVE_RUNTIME"] += 1
+        elif path in registered_procd:
+            counts["HELPER_OWNED"] += 1
         else:
             issues.append(
                 ("ADDED", "FIRMWARE", path)

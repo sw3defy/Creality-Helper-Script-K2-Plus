@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.3-dev"
+APP_VERSION = "0.3.4-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -62,6 +62,15 @@ CANDIDATE_FILES = ("candidate.json", "inventory.json", "approval-digests.json")
 FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 CORE_FEATURE_ID = "stock-first-core"
 FEATURES_DIR = "features"
+PROCD_FEATURE_RESOURCES = {
+    "fluidd": {
+        "/etc/init.d/stock-first-fluidd": ("file", 0o755, None),
+        "/etc/rc.d/S95stock-first-fluidd": ("symlink", 0o777,
+                                              "../init.d/stock-first-fluidd"),
+        "/etc/rc.d/K10stock-first-fluidd": ("symlink", 0o777,
+                                              "../init.d/stock-first-fluidd"),
+    },
+}
 CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
 FEATURE_UPDATE_JOURNAL = ".stock-first-feature-transaction.json"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -205,14 +214,23 @@ def validate_registry_data(registry, app_root, verify_files=True):
         if (not isinstance(feature_id, str) or not FEATURE_ID_RE.fullmatch(feature_id) or
                 not isinstance(feature, dict) or set(feature) not in (
                     {"version", "transaction_state", "owned_paths"},
-                    {"version", "transaction_state", "owned_paths", "runtime"}) or
+                    {"version", "transaction_state", "owned_paths", "runtime"},
+                    {"version", "transaction_state", "owned_paths", "service_resources"},
+                    {"version", "transaction_state", "owned_paths", "runtime",
+                     "service_resources"}) or
                 not isinstance(feature["version"], str) or
                 feature["transaction_state"] not in ("committed", "disabled", "active") or
                 not isinstance(feature["owned_paths"], list)):
             raise RuntimeError("Ownership registry feature is invalid")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
-            if (feature_id != "fluidd" or not isinstance(runtime, dict) or
+            service_active = (feature_id == "fluidd" and
+                              isinstance(feature.get("service_resources"), list) and
+                              bool(feature.get("service_resources")) and
+                              "runtime" not in feature)
+            if service_active:
+                pass
+            elif (feature_id != "fluidd" or not isinstance(runtime, dict) or
                     set(runtime) != {
                         "pid", "start_ticks", "boot_id", "executable",
                         "executable_sha256", "argv_sha256", "server_sha256",
@@ -273,7 +291,115 @@ def validate_registry_data(registry, app_root, verify_files=True):
                 secure_file(absolute, item["mode"])
                 if sha256_file(absolute) != item["sha256"]:
                     raise RuntimeError("Owned file hash differs from registry")
+        resources = feature.get("service_resources", [])
+        if not isinstance(resources, list):
+            raise RuntimeError("Owned service resource registry is invalid")
+        allowed_resources = PROCD_FEATURE_RESOURCES.get(feature_id, {})
+        resource_paths = set()
+        for item in resources:
+            if not isinstance(item, dict) or set(item) not in (
+                    {"path", "type", "sha256", "mode", "uid", "gid"},
+                    {"path", "type", "sha256", "mode", "uid", "gid", "target"}):
+                raise RuntimeError("Owned service resource metadata is invalid")
+            path = item["path"]
+            expected = allowed_resources.get(path)
+            if (not isinstance(path, str) or expected is None or path in resource_paths or
+                    item["type"] != expected[0] or item["mode"] != expected[1] or
+                    type(item["uid"]) is not int or item["uid"] != 0 or
+                    type(item["gid"]) is not int or item["gid"] != 0 or
+                    not isinstance(item["sha256"], str) or
+                    not SHA_RE.fullmatch(item["sha256"])):
+                raise RuntimeError("Service resource is outside its exact allowlist")
+            resource_paths.add(path)
+            if expected[0] == "symlink":
+                if set(item) != {"path", "type", "sha256", "mode", "uid", "gid", "target"} or item["target"] != expected[2]:
+                    raise RuntimeError("Service boot link target is invalid")
+            elif set(item) != {"path", "type", "sha256", "mode", "uid", "gid"}:
+                raise RuntimeError("Service definition metadata is invalid")
+            if verify_files:
+                current = "/"
+                components = path.strip("/").split("/")
+                for component in components[:-1]:
+                    current = os.path.join(current, component)
+                    info = os.lstat(current)
+                    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or
+                            info.st_gid != 0 or stat.S_IMODE(info.st_mode) & 0o022):
+                        raise RuntimeError("Service resource parent is not secure")
+                info = os.lstat(path)
+                if (info.st_uid != item["uid"] or info.st_gid != item["gid"] or
+                        stat.S_IMODE(info.st_mode) != item["mode"]):
+                    raise RuntimeError("Service resource metadata differs from registry")
+                if item["type"] == "file":
+                    if not stat.S_ISREG(info.st_mode) or sha256_file(path) != item["sha256"]:
+                        raise RuntimeError("Service definition differs from registry")
+                elif (not stat.S_ISLNK(info.st_mode) or os.readlink(path) != item["target"] or
+                      hashlib.sha256(item["target"].encode("utf-8")).hexdigest() != item["sha256"]):
+                    raise RuntimeError("Service boot link differs from registry")
+        if resources:
+            expected_paths = {"/etc/init.d/stock-first-fluidd"}
+            if feature["transaction_state"] == "active":
+                expected_paths.update(("/etc/rc.d/S95stock-first-fluidd",
+                                       "/etc/rc.d/K10stock-first-fluidd"))
+            if resource_paths != expected_paths:
+                raise RuntimeError("Service resources do not match enabled state")
     return True
+
+
+def manage_registered_addon_services(registry, action, *, install_root=None,
+                                     runner=subprocess.run, timeout=20):
+    """Stop/start only exact registered add-on procd definitions."""
+    if action not in ("start", "stop"):
+        raise RuntimeError("Invalid managed service action")
+    install_root = os.path.abspath(install_root or
+                                  "/mnt/UDISK/stock-first-helper")
+    active = []
+    for feature_id, feature in registry.get("features", {}).items():
+        if feature.get("transaction_state") != "active":
+            continue
+        resources = feature.get("service_resources", [])
+        allowed = PROCD_FEATURE_RESOURCES.get(feature_id, {})
+        init_path = "/etc/init.d/stock-first-{}".format(feature_id)
+        entry = next((item for item in resources
+                      if isinstance(item, dict) and item.get("path") == init_path), None)
+        if allowed.get(init_path, (None,))[0] != "file" or entry is None:
+            raise RuntimeError("An active add-on service lacks exact registered procd ownership")
+        active.append((feature_id, init_path))
+    for feature_id, init_path in active:
+        result = runner([init_path, action], check=False,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        text=True, timeout=timeout)
+        if result.returncode != 0:
+            raise RuntimeError("Registered add-on service {} failed to {}".format(
+                feature_id, action))
+    if action == "start":
+        for feature_id, _init_path in active:
+            if feature_id != "fluidd":
+                continue
+            manifest_path = os.path.join(install_root, "features", "fluidd", "manifest.json")
+            manifest = load_json_unique(manifest_path)
+            expected = {"status": "ok", "feature": "fluidd",
+                        "version": manifest.get("version"),
+                        "package_sha256": manifest.get("package_sha256")}
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                try:
+                    with urllib.request.urlopen(
+                            "http://127.0.0.1:8088/healthz", timeout=1.0) as response:
+                        value = json.loads(response.read(4096).decode("ascii"))
+                    if response.status == 200 and value == expected:
+                        break
+                except (OSError, ValueError, UnicodeError):
+                    pass
+                time.sleep(0.1)
+            else:
+                raise RuntimeError("Fluidd did not recover after the core update")
+
+
+def registered_active_addon_services(registry):
+    return [feature_id for feature_id, feature in registry.get("features", {}).items()
+            if feature_id != CORE_FEATURE_ID and
+            feature.get("transaction_state") == "active" and
+            feature.get("service_resources")]
 
 
 def validate_registry(path, app_root):
@@ -803,7 +929,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v4"
+RECOVERY_STORE = "approved-recovery-v5"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1492,6 +1618,11 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
     if not _verify_install_tree(install, checker):
         raise RuntimeError("Previous installation recovery could not be verified.")
     _clear_core_update_journal(path)
+    if not feature:
+        recovered_registry = validate_registry(
+            os.path.join(install, REGISTRY_NAME), install)
+        manage_registered_addon_services(recovered_registry, "start",
+                                         install_root=install)
     # Keep interrupted objects as evidence rather than deleting an unverified tree.
     return True
 
@@ -1610,6 +1741,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     exchanged = False
     journal_written = False
     committed = False
+    addon_services_stopped = False
     try:
         os.chown(stage, 0, 0)
         os.chmod(stage, 0o700)
@@ -1673,6 +1805,13 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         }))
         journal_written = True
         _sync_directory(udisk_root)
+        addon_services_stopped = any(
+            feature.get("transaction_state") == "active" and
+            feature.get("service_resources")
+            for feature_id, feature in previous_registry.get("features", {}).items()
+            if feature_id != CORE_FEATURE_ID)
+        if addon_services_stopped:
+            manage_registered_addon_services(previous_registry, "stop")
         _rename_exchange(install, stage)
         exchanged = True
         _sync_directory(udisk_root)
@@ -1694,11 +1833,13 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                       for relative in before_refs}
         if after_refs != before_refs:
             raise RuntimeError("Approved baseline or inventory changed during update.")
+        _clear_core_update_journal(journal_path)
+        journal_written = False
+        if addon_services_stopped:
+            manage_registered_addon_services(registry, "start", install_root=install)
         if not _append_library_history(source_root, udisk_root, "core_update", {
                 "result": "verified", "version": APP_VERSION}):
             raise RuntimeError("The verified core update could not be recorded in the private history.")
-        _clear_core_update_journal(journal_path)
-        journal_written = False
         committed = True
         shutil.rmtree(stage)
         ui.final_result("Update successful", "The approved stock reference was preserved.",
@@ -1721,6 +1862,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 publication_known = False
         if exchanged:
             try:
+                if addon_services_stopped:
+                    manage_registered_addon_services(registry, "stop", install_root=install)
                 _rename_exchange(install, stage)
                 recovery_ok = _verify_install_tree(install, recovery_checker)
             except Exception as recovery_error:
@@ -1730,6 +1873,15 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             recovery_ok = _tree_valid_safely(install, recovery_checker)
         if recovery_ok and journal_written:
             _clear_core_update_journal(journal_path)
+            journal_written = False
+        if recovery_ok and addon_services_stopped:
+            try:
+                manage_registered_addon_services(previous_registry, "start", install_root=install)
+            except Exception as service_error:
+                recovery_ok = False
+                if logger:
+                    logger.record("addon_service_recovery_failed", {
+                        "error": repr(service_error)})
         if recovery_ok and os.path.lexists(stage):
             shutil.rmtree(stage)
         elif not journal_written and not exchanged and os.path.lexists(stage):

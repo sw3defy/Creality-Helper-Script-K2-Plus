@@ -280,4 +280,34 @@ test boundaries.
 | ARMv7 runtime | **BLOCKED:** cached ARM/v7 Python image and ARMv7 Alpine both returned `exec format error`. | Docker Desktop currently has no functioning ARMv7 binfmt/QEMU execution in this session. No privileged registration, security change, Docker restart or image replacement was attempted. |
 | Physical package staging | **PASS (staged only):** exact Fluidd ZIP and staging manifest are root-owned, mode 0600, under mode-0700 `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`; pinned SHA-256 and 4,425,434-byte length match. | No extraction, feature install, activation, native service change or reboot. |
 | Post-update/post-failure target checks | **PASS (direct target, read-only):** core 0.3.3-dev, valid ownership, no optional features after failed preflight, no lifecycle journals, unchanged approved reference, valid history, recovery v3 and stock integrity. Native service health passed. | The previously accepted stock-Moonraker classification was reused; no full source scan or unrelated test was repeated. |
-| Browser/target acceptance | **IN PROGRESS:** corrected physical install/activation is authorized and being retried. | Authenticated browser workflows and reboot persistence remain outside the completed checks. Startup is manual. |
+| Browser/target acceptance (earlier TEST 01.09A checkpoint) | **SUPERSEDED / NOT RUN:** the previously authorized manual-start retry was superseded by the project owner's mandatory automatic-service correction before feature installation. | No current approval to install/activate production Fluidd or reboot. Authenticated browser workflows and reboot persistence remain unverified. |
+
+## TEST 01.09A correction — automatic service management
+
+| Check | Result and provenance | Boundary |
+|---|---|---|
+| Procd service definition | **PASS (offline source contract):** generated OpenWrt `rc.common` service uses one procd instance, readiness gate and bounded `respawn 3600 5 5` policy. | BusyBox parsing and ShellCheck cover generated script syntax; procd itself is not present in the workstation test environment. |
+| Exact service ownership | **PASS (offline):** registry accepts only the Fluidd init file and exact S95/K10 links, expected modes/owner, hashes and link targets. The checker recognizes only verified registered additions. | No broad integrity exclusion or baseline regeneration; no system paths changed in tests. |
+| Dependency delay | **PASS (offline fixture):** startup retry waits through temporary feature-tree unavailability with exponential delay capped at 30 seconds. | UDISK mount ordering on the physical target remains unverified. Static Fluidd serving has no Moonraker process dependency. |
+| Interrupted enable/disable recovery | **PASS (offline):** interrupted enable returns to disabled and removes exact staged service resources; interrupted disable restores the exact prior enabled definition and boot links. | Synthetic filesystem and mocked procd calls only. |
+| Feature/core lifecycle | **PASS (source/offline):** Fluidd install, enable, disable, update, removal and core-update service stop/restart paths use registered procd resources. | Complete Uninstall requires disabled features with no remaining startup resources. Physical service behavior remains unverified. |
+| Target service and reboot acceptance | **NOT RUN:** no procd file/link or Fluidd feature has been installed. | Separate owner confirmation is required for activation and controlled physical reboot/power-restoration checks. |
+
+## Automatic-service final validation correction
+
+The project owner's mandatory automatic-management instruction supersedes the
+historical TEST 01.09A row that says activation was being retried under the
+earlier manual lifecycle plan. Offline implementation now prepares procd-backed
+automatic start, supervised restart, persistent disable, update, removal, and
+exact-resource recovery. Generated shell validation passed BusyBox `sh -n` and
+ShellCheck. After the final implementation correction, the complete suite is
+**251/251 PASS** on Linux Python 3.9.25 and **251/251 PASS** on Linux Python
+3.15.2. No service definition or boot link has been installed on the printer;
+physical enablement, process supervision, native service coexistence, and
+reboot/power-restoration acceptance are **NOT RUN** and remain required before
+Fluidd can be called production-ready.
+
+The generated boot wrapper waits for the exact UDISK-owned service-manager
+script before invoking Python. The runner defers while any core, feature,
+recovery, lifecycle, or procd journal is present. Synthetic coverage verifies
+procd-journal delay and the Revert-to-Stock handler's exact procd cleanup path.
