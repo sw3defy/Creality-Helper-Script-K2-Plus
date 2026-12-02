@@ -211,7 +211,7 @@ class IndependentLifecycleRecoveryTests(unittest.TestCase):
         self.root = pathlib.Path(self.temporary.name)
         self.app_root = self.root / "stock-first-helper"
         self.app_root.mkdir(mode=0o700)
-        self.independent = self.root / "approved-recovery-v3"
+        self.independent = self.root / "approved-recovery-v4"
         payload = self.independent / "scripts" / "stock-first-feature-payload"
         payload.mkdir(parents=True, mode=0o700)
         retained = payload / "fluidd-server.py"

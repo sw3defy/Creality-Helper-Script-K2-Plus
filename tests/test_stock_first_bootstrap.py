@@ -141,7 +141,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap._publish_retained_recovery(*args, rename)
         self.assertEqual(original, {name: (retained / name).read_bytes() for name in original})
 
-    def test_recovery_v3_migration_preserves_v1_v2_and_approved_bytes(self):
+    def test_recovery_v4_migration_preserves_v1_v2_v3_and_approved_bytes(self):
         self.install_first()
         current = self.retained_bundle()
         key = current.name
@@ -153,17 +153,22 @@ class StockFirstBootstrapTests(unittest.TestCase):
         prior_v2 = library / "approved-recovery-v2" / key
         prior_v2.parent.mkdir(mode=0o700)
         shutil.copytree(current, prior_v2)
+        prior_v3 = library / "approved-recovery-v3" / key
+        prior_v3.parent.mkdir(mode=0o700)
+        shutil.copytree(current, prior_v3)
         old_bytes = {path.relative_to(old).as_posix(): path.read_bytes()
                      for path in old.rglob("*") if path.is_file()}
         prior_v2_bytes = {path.relative_to(prior_v2).as_posix(): path.read_bytes()
                           for path in prior_v2.rglob("*") if path.is_file()}
+        prior_v3_bytes = {path.relative_to(prior_v3).as_posix(): path.read_bytes()
+                          for path in prior_v3.rglob("*") if path.is_file()}
         approved_before = {name: (old / name).read_bytes()
                            for name in bootstrap._retained_paths()}
         reference_manifest = (library / key / "manifest.json").read_bytes()
         shutil.rmtree(current)
 
         def interrupted_before(_stage, _destination):
-            raise KeyboardInterrupt("before v3 publication")
+            raise KeyboardInterrupt("before v4 publication")
 
         args = (str(self.install), str(library), key, build)
         with self.assertRaises(KeyboardInterrupt):
@@ -172,13 +177,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(old_bytes, {
             path.relative_to(old).as_posix(): path.read_bytes()
             for path in old.rglob("*") if path.is_file()})
-        self.assertFalse((library / "approved-recovery-v3" / key).exists())
+        self.assertFalse((library / "approved-recovery-v4" / key).exists())
 
         rename = bootstrap._import_baseline(str(self.install))._rename_noreplace
 
         def interrupted_after(stage, destination):
             rename(stage, destination)
-            raise KeyboardInterrupt("after v3 publication")
+            raise KeyboardInterrupt("after v4 publication")
 
         with self.assertRaises(KeyboardInterrupt):
             bootstrap._publish_retained_recovery(*args, interrupted_after)
@@ -198,7 +203,23 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(prior_v2_bytes, {
             path.relative_to(prior_v2).as_posix(): path.read_bytes()
             for path in prior_v2.rglob("*") if path.is_file()})
+        self.assertEqual(prior_v3_bytes, {
+            path.relative_to(prior_v3).as_posix(): path.read_bytes()
+            for path in prior_v3.rglob("*") if path.is_file()})
         self.assertEqual(bootstrap._publish_retained_recovery(*args, rename), migrated)
+
+    def test_existing_recovery_bundle_rejects_changed_recovery_support(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        key = retained.name
+        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
+        support = self.install / "scripts/stock-first-feature-service.py"
+        with support.open("ab") as stream:
+            stream.write(b"# changed recovery support\\n")
+        args = (str(self.install), str(retained.parent.parent), key, build)
+        rename = bootstrap._import_baseline(str(self.install))._rename_noreplace
+        with self.assertRaisesRegex(RuntimeError, "advance the recovery version"):
+            bootstrap._publish_retained_recovery(*args, rename)
 
     def test_independent_entry_resumes_uninstall_and_reinstall_reuses_approved_bundle(self):
         self.install_first()

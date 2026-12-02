@@ -146,3 +146,11 @@ transaction and therefore cannot be the source for first installation. Verify
 the retained source path against the exact core ownership registry before
 reading it. Updates use the same source, avoiding dependence on feature files
 that may be absent during recovery or replacement.
+
+Any change to a component in `RECOVERY_SUPPORT` requires a new versioned
+retained-recovery directory. Reusing an existing recovery directory must
+compare both approved-reference digests and every recovery-support digest;
+matching only the stock baseline is insufficient. TEST 01.09A advances the
+recovery store to v4 because the feature-service source is part of independent
+recovery. Prior v1/v2/v3 directories and the approved reference remain
+immutable.

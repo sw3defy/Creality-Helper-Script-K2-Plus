@@ -171,5 +171,10 @@ uses the exact retained core-owned payload, with focused tests and the full
 Linux Python 3.9.25 suite passing. The exact Fluidd archive remains root-only
 in its staging path. A corrected physical installation retry is authorized
 and pending. Browser workflows and reboot-persistent launch remain unverified.
+The corrected retry passed package preparation but was blocked before feature
+staging because the retained recovery-v3 manifest lacked the updated
+feature-service support hash. No feature state was created. Offline code now
+publishes recovery v4 and rejects same-version recovery-support drift; target
+v4 publication and the authorized Fluidd retry remain pending.
 See the
 [TEST 01.09A operation manifest](test-0109a-operation-manifest.md).

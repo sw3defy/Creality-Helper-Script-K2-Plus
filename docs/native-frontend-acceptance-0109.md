@@ -129,4 +129,6 @@ transaction because the installer requested its not-yet-installed
 registry entry, process or journal. Source resolution now uses the exact
 core-owned payload and its focused tests pass. The authorized corrected retry
 is in progress. Fluidd browser workflows and reboot persistence remain
-untested. No native service, macro, camera path or configuration was changed.
+untested. A second install attempt stopped before staging because recovery-v3
+support was stale; the v4 migration and final retry remain pending. No native
+service, macro, camera path or configuration was changed.

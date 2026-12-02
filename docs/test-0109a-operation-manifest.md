@@ -104,3 +104,8 @@ documents. No native printer file or original Creality component was changed.
 - A corrected install retry is proceeding under the owner's explicit approval.
   Authentication and real browser workflows, startup after reboot, and a
   complete current Linux Python 3.15.2 suite remain unverified.
+- The first corrected retry was safely blocked because recovery-v3 lacked the
+  updated feature-service support hash. No optional feature state was created.
+  The offline fix advances the retained store to v4 and fails closed on
+  same-version recovery-support drift; a second core-update/recovery migration
+  and Fluidd retry are pending under the same explicit authorization.

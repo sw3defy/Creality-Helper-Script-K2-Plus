@@ -803,7 +803,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v3"
+RECOVERY_STORE = "approved-recovery-v4"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -893,6 +893,10 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
         current = verify_retained_recovery(path, key, build_fingerprint)
         if any(files[name] != current["files"][name] for name in _retained_paths()):
             raise RuntimeError("The installed approved bundle differs from permanent recovery.")
+        if any(files[name] != current["files"][name] for name in RECOVERY_SUPPORT):
+            raise RuntimeError(
+                "Installed recovery support differs from the retained bundle; "
+                "advance the recovery version before updating.")
         return path
     stage = tempfile.mkdtemp(prefix=".unpublished-", dir=parent)
     try:

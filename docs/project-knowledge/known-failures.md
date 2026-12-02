@@ -128,6 +128,19 @@ recovered the tested WebRTC scenarios without using the HTTP MP4 fallback.
   Windows Python 3.15.2 and Linux Python 3.9.25; the full Linux 3.9.25 suite
   passes 242/242. The authorized corrected physical install retry is pending.
 
+- The first Fluidd retry after the package-source fix stopped before feature
+  staging because installed recovery support differed from the retained
+  recovery-v3 bundle only at `scripts/stock-first-feature-service.py`. The
+  preceding same-version core update had changed that registered recovery
+  component, while the publisher reused the existing v3 path after comparing
+  only approved reference files. Fluidd's independent-recovery gate correctly
+  blocked installation; read-only checks found no feature files, registry
+  entry, process or journal, and native services remained healthy. The fix
+  advances the recovery store to v4 and makes same-version reuse compare every
+  recovery-support digest, failing closed if any differ. Focused migration and
+  mismatch tests and the full Linux Python 3.9.25 suite pass. Physical v4
+  publication and the authorized Fluidd retry remain pending.
+
 - The first `stop_exact` smoke test exposed that a just-exited child can remain
   briefly visible in `/proc` and can leave TCP TIME_WAIT state. Stop handling
   now ceases checking/signaling once the recorded identity no longer matches;

@@ -556,3 +556,14 @@ public repository.
   `scripts/stock-first-feature-payload/fluidd-server.py` path before package
   preparation. The two targeted source-binding tests and full Linux Python
   3.9.25 suite pass; the corrected authorized physical retry is pending.
+- **Second Fluidd installation attempt, direct target:** package preparation
+  passed its preflight, but the transaction stopped because retained recovery
+  v3 lacked the current `scripts/stock-first-feature-service.py` digest. This
+  mismatch resulted from the same-version update changing recovery support
+  while the publisher reused v3 after checking only approved-reference files.
+  The independent-recovery gate correctly blocked the operation. Read-only
+  post-failure checks confirmed no Fluidd files, ownership entry, runtime or
+  journal; native services remained healthy. The new offline correction
+  publishes recovery v4, retains v1/v2/v3, and fails closed if any support hash
+  changes under an already-existing version. Focused and complete Linux Python
+  3.9.25 tests pass; physical v4 publication remains pending.

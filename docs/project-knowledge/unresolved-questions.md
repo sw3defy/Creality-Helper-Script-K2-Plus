@@ -221,9 +221,12 @@ implementation or synthetic fixture exists.
   the trusted emulation path is restored or a native ARM test environment is
   explicitly available.
 - Physical core 0.3.3-dev and retained recovery v3 are installed and verified.
-  Fluidd v1.38.1 remains uninstalled after the first attempt failed before
-  feature staging; the source-path defect has an offline correction and the
-  authorized corrected retry remains in progress.
+  Fluidd v1.38.1 remains uninstalled after two attempts safely stopped before
+  feature staging: first the source path, then a stale retained recovery-v3
+  support digest. Offline code now selects the registry-owned server payload,
+  advances retained recovery to v4 when support changes and rejects same-version
+  support drift. The physical v4 migration and authorized install retry remain
+  in progress.
 - Authentication, native API connection, upload-only behavior, file-change
   notifications, thumbnail/settings persistence, browser reconnection and
   reboot-persistent launch remain unverified. Current startup is manual.
