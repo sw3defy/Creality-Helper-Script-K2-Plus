@@ -1755,6 +1755,56 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "private owned directory"):
                     bootstrap.validate_registry_data(registry, str(self.install), verify_files=False)
 
+    def test_static_feature_operations_resume_from_independent_recovery(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        capture = (retained.parent.parent / retained.name / "manifest.json").read_bytes()
+        approval = {name: (retained / name).read_bytes() for name in bootstrap._retained_paths()}
+        recovery = bootstrap._import_module(
+            str(retained / "scripts/stock-first-recovery.py"), "feature_test_recovery")
+        installed = self.install
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(io.StringIO(), io.StringIO())
+        manager = recovery.RecoveryManager(
+            str(installed), ui, bootstrap_module=bootstrap, stock_check=lambda _root: 0,
+            native_check=lambda: (True, "fixture"), state_probe=lambda: {
+                "klipper_state": "ready", "print_state": "standby", "idle_timeout_state": "ready",
+                "is_paused": False, "manual_probe_active": False, "cfs_activity": "unknown",
+            })
+        manager._run_checker_bundle = lambda _bundle: 0
+        relative = "features/test-camera/data/settings"
+        feature = installed / relative
+        approve = lambda _message: True
+
+        def interrupt():
+            raise RuntimeError("interrupted feature exchange")
+
+        for action, old, updated in (("install", None, b"initial"),
+                                     ("update", b"initial", b"updated"),
+                                     ("remove", b"updated", None)):
+            with self.subTest(action=action):
+                kwargs = {}
+                if updated:
+                    kwargs = dict(version=action, files={
+                        relative: (updated, bootstrap.hashlib.sha256(updated).hexdigest(), 0o600),
+                    })
+                with self.assertRaisesRegex(RuntimeError, "interrupted feature exchange"):
+                    manager.transact_static_feature(action, "test-camera", confirm=approve,
+                                                    fault_hook=interrupt, **kwargs)
+                self.assertTrue(manager.run(independent_root=str(retained), complete_confirm=approve))
+                self.assertEqual(feature.read_bytes() if feature.exists() else None, old)
+                self.assertTrue(manager.transact_static_feature(
+                    action, "test-camera", confirm=approve, **kwargs))
+                self.assertEqual(feature.read_bytes() if feature.exists() else None, updated)
+                if updated:
+                    stranger = feature.parent / "unowned"
+                    stranger.write_bytes(b"keep")
+                    with self.assertRaisesRegex(RuntimeError, "unowned files"):
+                        manager.transact_static_feature("remove", "test-camera", confirm=approve)
+                    self.assertEqual(stranger.read_bytes(), b"keep")
+                    stranger.unlink()
+        self.assertEqual((retained.parent.parent / retained.name / "manifest.json").read_bytes(), capture)
+        self.assertEqual({name: (retained / name).read_bytes() for name in approval}, approval)
+
     def test_update_postcheck_failure_rolls_back_verified_previous_install(self):
         self.install_first()
         old_menu_hash = bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh"))

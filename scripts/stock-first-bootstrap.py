@@ -58,6 +58,7 @@ FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 CORE_FEATURE_ID = "stock-first-core"
 FEATURES_DIR = "features"
 CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
+FEATURE_UPDATE_JOURNAL = ".stock-first-feature-transaction.json"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 DEVICE_MODEL_CODES = {
     # These are the native configuration families in Creality's official
@@ -1423,15 +1424,17 @@ def _clear_core_update_journal(path):
     _sync_directory(os.path.dirname(path))
 
 
-def _recover_core_update_journal(udisk_root, install, checker):
-    path = os.path.join(udisk_root, CORE_UPDATE_JOURNAL)
+def _recover_core_update_journal(udisk_root, install, checker, *, feature=False):
+    name = FEATURE_UPDATE_JOURNAL if feature else CORE_UPDATE_JOURNAL
+    prefix = ".stock-first-feature-" if feature else ".stock-first-update-"
+    path = os.path.join(udisk_root, name)
     if not os.path.lexists(path):
         return False
     secure_file(path)
     journal = load_json_unique(path)
     if (not isinstance(journal, dict) or set(journal) != {"stage", "previous", "incoming"} or
             not isinstance(journal["stage"], str) or
-            not re.fullmatch(r"\.stock-first-update-[a-z0-9_]+", journal["stage"]) or
+            not re.fullmatch(re.escape(prefix) + r"[a-z0-9_]+", journal["stage"]) or
             any(type(journal[key]) is not int or journal[key] <= 0
                 for key in ("previous", "incoming")) or
             journal["previous"] == journal["incoming"]):
@@ -1831,6 +1834,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                       update, update_confirmation, post_install_checker,
                       incoming_checker, reference_confirmation):
     install = os.path.join(udisk_root, APP_NAME)
+    if os.path.lexists(os.path.join(udisk_root, FEATURE_UPDATE_JOURNAL)):
+        raise RuntimeError("Resume the pending optional feature transaction from independent recovery first.")
     if os.path.lexists(os.path.join(udisk_root, ".stock-first-recovery.json")):
         raise RuntimeError("Resume the pending Complete Uninstall from independent recovery first.")
     started = time.perf_counter()

@@ -388,6 +388,17 @@ for exact outcome boundaries and camera resource measurements.
 See the [readiness report](../native-frontend-readiness-0106.md) for what the
 camera and application workflows still require.
 
+## TEST 01.07 — WebRTC recovery and dormant feature exchange
+
+The old WebRTC failure stalled before RTP delivery. Keeping healthy media
+through signaling-only loss and reinitializing the owned iframe on media
+failure restored video for both clients during bounded tests. Creality Print
+preview coexistence was owner-observed.
+
+Linux fixtures restored the prior ownership tree after interrupted dormant
+feature install, update and removal and preserved the existing stock
+reference. This does not qualify active feature lifecycle or target migration.
+
 ## Evidence references
 
 - TEST 01.03B compared selected live code with the committed device reference:

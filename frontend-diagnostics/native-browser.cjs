@@ -39,6 +39,7 @@ if (localCamera && !/^Basic [A-Za-z0-9+/=]+$/.test(cameraAuth ?? '')) {
 const extended = process.env.K2_DIAGNOSTIC_EXTENDED === '1'
 const recoveringCamera = localCamera && process.env.K2_RECOVERING_CAMERA === '1'
 const cameraOverHttp = recoveringCamera && process.env.K2_CAMERA_HTTP_STREAM === '1'
+const traceCamera = recoveringCamera && process.env.K2_CAMERA_TRACE === '1'
 const exec = promisify(execFile)
 
 async function sampleCamera() {
@@ -177,7 +178,8 @@ function bridge(name, port, fixtures = false) {
         pipeline(require('node:fs').createReadStream(path.join(__dirname, module)), res, () => {})
       } else {
         res.writeHead(200, {'content-type':'text/html; charset=utf-8'}).end(
-          '<!doctype html><meta charset="utf-8"><title>Stock First camera</title>' +
+          '<!doctype html><html data-trace="' + traceCamera +
+          '"><meta charset="utf-8"><title>Stock First camera</title>' +
           '<style>body{margin:0;background:#111;color:#fff;text-align:center}video{width:100%;display:block}</style>' +
           '<video autoplay muted playsinline></video><span role="status"></span>' +
           '<script type="module" src="viewer.mjs"></script>')
@@ -417,6 +419,57 @@ async function main() {
     browser = await chromium.launch({ executablePath: browserPath, headless: true })
     if (extended) healthMonitor = setInterval(checkNativeHealth, 5000)
     const context = await diagnosticContext(browser)
+    if (traceCamera) {
+      const pages = await Promise.all(gateways.map(async gateway => {
+        const page = await context.newPage()
+        await page.goto(gateway.origin, {waitUntil:'domcontentloaded', timeout:20000})
+        const ready = await waitForVideo(page)
+        if (!ready) throw new Error('Both clients must have live video before fault injection')
+        await ready.dispose()
+        return page
+      }))
+      const series = []
+      async function sample(phase, count) {
+        for (let index = 0; index < count; index++) {
+          const response = await fetch(cameraBase + '/api/streams' + cameraQuery, {
+            headers:{authorization:cameraAuth}, redirect:'error', signal:AbortSignal.timeout(2000),
+          })
+          if (!response.ok) throw new Error('Camera relay telemetry failed')
+          const stream = await response.json()
+          series.push({phase, index, sources:(stream.producers ?? []).map(source => ({
+            format: source.format_name === 'webrtc' ? 'webrtc' : 'other',
+            bytes: Number.isSafeInteger(source.bytes_recv) ? source.bytes_recv : null,
+            packets: (source.receivers ?? []).map(track => track.packets ?? null),
+          })), consumers:stream.consumers?.length,
+          viewers:await Promise.all(pages.map(page => page.evaluate(() => {
+            const frame = document.querySelector('iframe[src$="/stock-first-camera/"]')
+            return frame?.contentWindow?.cameraMediaStats ?? null
+          })))})
+          await new Promise(resolve => setTimeout(resolve, 1250))
+        }
+      }
+      await sample('both-live', 3)
+      const closed = gateways[0].interruptCamera()
+      await sample('fluidd-signaling-drop', 4)
+      const reconnect = page => page.evaluate(() => {
+        const frame = document.querySelector('iframe[src$="/stock-first-camera/"]')
+        // Schedule the fault so document replacement cannot interrupt evaluation.
+        frame?.contentWindow?.setTimeout(() => frame.contentWindow.disconnectCameraForTrace?.(), 0)
+      })
+      await reconnect(pages[0])
+      await sample('fluidd-peer-replacement', 10)
+      const bothClosed = gateways.map(gateway => gateway.interruptCamera())
+      await Promise.all(pages.map(reconnect))
+      await sample('both-peer-replacement', 12)
+      await context.setOffline(true)
+      await Promise.all(pages.map(reconnect))
+      await sample('browser-offline', 3)
+      await context.setOffline(false)
+      await sample('browser-network-restored', 12)
+      console.log(JSON.stringify({closed, bothClosed, nativeHealth, healthErrors,
+        before:baseline, after:await sampleCamera(), series}, null, 2))
+      return
+    }
     const screens = await Promise.all(gateways.map(async gateway => {
       const page = await context.newPage()
       let errors = 0

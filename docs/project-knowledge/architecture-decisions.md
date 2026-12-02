@@ -68,3 +68,14 @@ identities before the atomic exchange. Per-feature paths are rooted under
 Recovery support must remain available, including during any migration of
 the retained independent bundle. An offline core transaction pass does not
 permit installing or activating a feature.
+
+## TEST 01.07 — Separate signaling loss from media failure
+
+Preserve an established media peer during signaling-only loss. On media
+failure after playback, recreate only the independent camera player document.
+Keep one native H.264 source and retain bounded shared still decoding. The
+official frontend distributions and native Moonraker remain unchanged.
+
+Dormant optional file transactions use exact ownership, native and stock
+gates, atomic exchange and independent rollback. Retained recovery
+compatibility and a verified active-service handler remain deployment gates.

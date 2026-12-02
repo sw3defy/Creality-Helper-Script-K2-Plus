@@ -20,6 +20,7 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [TEST 01.04 native Moonraker compatibility](../native-moonraker-frontend-compatibility.md) | Official browser results, native API compatibility, and live camera diagnostic |
 | [TEST 01.05 native frontend and camera integration](../native-frontend-integration-0105.md) | Native transport and permissions findings, camera candidate and remaining acceptance gates |
 | [TEST 01.06 frontend and camera readiness](../native-frontend-readiness-0106.md) | Owned feature preservation, interrupted core update recovery, and camera fault and coexistence evidence |
+| [TEST 01.07 native frontend acceptance](../native-frontend-acceptance-0107.md) | WebRTC recovery, owner-observed coexistence, and dormant feature transaction evidence |
 | [This index](README.md) | Scope and evidence-handling rules |
 
 ## Evidence classes

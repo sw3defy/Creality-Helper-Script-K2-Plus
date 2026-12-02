@@ -101,6 +101,12 @@ test register is updated.
 
 ## Evidence gaps
 
+TEST 01.07 passed bounded WebRTC recovery and Creality Print coexistence.
+The owner confirmed that this stock touchscreen offers no camera preview.
+Native authenticated application flows, full UI workflow coverage, active
+feature disablement and migration of the existing retained recovery bundle
+remain open. No evidence currently requires an upstream Moonraker switch.
+
 TEST 01.06 still requires authenticated app workflow acceptance and a
 production relay lifecycle. Adopt an updated retained recovery bundle
 through a separately verified migration before using feature removal on an

@@ -18,6 +18,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import stat
 import subprocess
@@ -436,6 +437,7 @@ class RecoveryManager:
 
     def revert_to_stock(self, confirm=None):
         with self.bootstrap.operation_lock(self.udisk_root):
+            self._require_no_owned_exchange()
             registry = self._verify_preconditions()
             active = self._active_features(registry)
             if not (confirm or self.ui.confirm)(REVERT_CONFIRMATION):
@@ -482,6 +484,7 @@ class RecoveryManager:
 
     def complete_uninstall(self, confirm=None, fault_hook=None):
         with self.bootstrap.operation_lock(self.udisk_root):
+            self._require_no_owned_exchange()
             registry = self._verify_static_uninstall_preconditions()
             self._reject_unowned_bytecode()
             bundle, manifest = self._retained_bundle()
@@ -492,6 +495,128 @@ class RecoveryManager:
                                                              "mode": "complete-uninstall"}):
                 raise RecoveryError("The uninstall operation could not be recorded in private history.")
             return self._begin_uninstall(registry, bundle, manifest, fault_hook)
+
+    def _require_no_owned_exchange(self):
+        names = (".stock-first-core-update-transaction.json",
+                 ".stock-first-feature-transaction.json")
+        if any(os.path.lexists(os.path.join(self.udisk_root, name)) for name in names):
+            raise RecoveryError("Resolve the pending ownership transaction before recovery or removal.")
+
+    def transact_static_feature(self, action, feature_id, *, version=None, files=None,
+                                confirm=None, fault_hook=None):
+        """Publish only dormant files supplied by a verified development caller."""
+        events = {"install": "feature_install", "update": "feature_update",
+                  "remove": "feature_removal"}
+        core = self.bootstrap
+        if (action not in events or not isinstance(feature_id, str) or
+                not core.FEATURE_ID_RE.fullmatch(feature_id) or feature_id == CORE_FEATURE):
+            raise RecoveryError("Invalid optional feature transaction.")
+        if action == "remove":
+            if version is not None or files is not None:
+                raise RecoveryError("Removal uses the verified installed manifest.")
+        elif not isinstance(files, dict) or not files or not isinstance(version, str) or not version:
+            raise RecoveryError("The verified optional package is incomplete.")
+        payloads = []
+        for relative, entry in (files or {}).items():
+            if not isinstance(entry, tuple) or len(entry) != 3:
+                raise RecoveryError("Optional package file metadata is invalid.")
+            data, digest, mode = entry
+            if (not isinstance(relative, str) or
+                    not relative.startswith("features/" + feature_id + "/") or
+                    os.path.normpath(relative) != relative or "\\" in relative or
+                    mode not in (0o600, 0o700) or not isinstance(data, bytes) or
+                    hashlib.sha256(data).hexdigest() != digest):
+                raise RecoveryError("Optional package path, mode or digest is invalid.")
+            payloads.append((relative, data, mode))
+        with core.operation_lock(self.udisk_root):
+            self._require_no_owned_exchange()
+            if os.path.lexists(self.journal_path):
+                raise RecoveryError("Complete Uninstall is already pending.")
+            registry = self._verify_static_uninstall_preconditions()
+            self._reject_unowned_bytecode()
+            bundle, _manifest = self._retained_bundle()
+            old = registry["features"].get(feature_id)
+            if (action == "install") != (old is None):
+                raise RecoveryError("The feature's installed state does not match the request.")
+            if not (confirm or self.ui.confirm)(
+                    "{} the dormant optional feature '{}'?".format(action.capitalize(), feature_id)):
+                return False
+            stage = tempfile.mkdtemp(prefix=".stock-first-feature-", dir=self.udisk_root)
+            journal_path = os.path.join(self.udisk_root, core.FEATURE_UPDATE_JOURNAL)
+            try:
+                shutil.copytree(self.app_root, stage, symlinks=True, dirs_exist_ok=True)
+                if core._verify_install_ownership(stage) != registry:
+                    raise RecoveryError("The installed feature tree changed during staging.")
+                replacement = json.loads(json.dumps(registry))
+                if old:
+                    for entry in old["owned_paths"]:
+                        os.unlink(os.path.join(stage, entry["path"]))
+                    del replacement["features"][feature_id]
+                    obsolete = core.feature_directories(registry) - core.feature_directories(replacement)
+                    for directory in sorted(obsolete, key=lambda value: (-value.count("/"), value)):
+                        os.rmdir(os.path.join(stage, directory))
+                if files:
+                    entries = []
+                    for relative, data, mode in sorted(payloads):
+                        target = os.path.join(stage, relative)
+                        os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+                        core.write_exclusive(target, data, mode)
+                        entries.append(core._registry_entry(stage, relative))
+                    replacement["features"][feature_id] = {
+                        "version": version, "transaction_state": "disabled", "owned_paths": entries,
+                    }
+                    for directory in core.feature_directories(replacement):
+                        os.chmod(os.path.join(stage, directory), 0o700)
+                _write_atomic(os.path.join(stage, core.REGISTRY_NAME), replacement)
+                if (core._verify_install_ownership(stage) != replacement or
+                        core._verify_install_ownership(self.app_root) != registry):
+                    raise RecoveryError("Optional feature ownership validation failed before publication.")
+                for root, _dirs, names in os.walk(stage, topdown=False):
+                    for name in names:
+                        with open(os.path.join(root, name), "rb") as stream:
+                            os.fsync(stream.fileno())
+                    core._sync_directory(root)
+                _write_atomic(journal_path, {
+                    "stage": os.path.basename(stage), "previous": core._update_tree_inode(self.app_root),
+                    "incoming": core._update_tree_inode(stage),
+                })
+                core._rename_exchange(self.app_root, stage)
+                core._sync_directory(self.udisk_root)
+                if fault_hook:
+                    fault_hook()
+                if (self._verify_static_uninstall_preconditions() != replacement or
+                        core._verify_install_ownership(stage) != registry or
+                        self._run_checker_bundle(bundle) != 0):
+                    raise RecoveryError("Optional feature publication could not be verified.")
+                if not self._record_library_event(
+                        events[action], {"feature": feature_id, "state": "verified"}):
+                    raise RecoveryError("The optional feature transaction could not be recorded.")
+                core._clear_core_update_journal(journal_path)
+                return True
+            finally:
+                if not os.path.lexists(journal_path) and os.path.isdir(stage):
+                    shutil.rmtree(stage)
+
+    def _resume_static_feature(self, independent_root, confirm):
+        core = self.bootstrap
+        self._load_reference_module(os.path.join(independent_root, "scripts", "stock-first-reference.py"))
+        with core.operation_lock(self.udisk_root):
+            safe, reason = evaluate_static_uninstall_status(self.state_probe())
+            healthy, native_reason = self.native_check()
+            if not safe or not healthy:
+                raise RecoveryError(reason if not safe else native_reason)
+            if not self._verify_library_history() or self._run_checker_bundle(independent_root) != 0:
+                raise RecoveryError("The independent stock reference could not be verified.")
+            if not (confirm or self.ui.confirm)("Restore the verified pre-transaction feature state?"):
+                return False
+            if not core._recover_core_update_journal(
+                    self.udisk_root, self.app_root,
+                    lambda _path: self._run_checker_bundle(independent_root), feature=True):
+                raise RecoveryError("No matching optional feature transaction was found.")
+            if not self._record_library_event("operation_failure", {
+                    "operation": "interrupted_feature", "recovery_verified": True}):
+                raise RecoveryError("The optional feature rollback could not be recorded.")
+            return True
 
     def _reject_unowned_bytecode(self):
         """Avoid deleting the core before discovering tolerated legacy caches."""
@@ -748,6 +873,10 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        if os.path.lexists(os.path.join(self.udisk_root, ".stock-first-feature-transaction.json")):
+            if independent_root is None:
+                raise RecoveryError("Resume the pending feature transaction from independent recovery.")
+            return self._resume_static_feature(independent_root, complete_confirm)
         if os.path.lexists(self.journal_path):
             with self.bootstrap.operation_lock(self.udisk_root):
                 journal = self._load_journal()

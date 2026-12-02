@@ -21,14 +21,21 @@ async function exercise(browser, name) {
   let uploaded = 0
   let blockedPrintUpload = 0
   let commandDispatch = 0
+  let metadataRequests = 0
   let session = null
   let settings
   const observedRoutes = new Set()
+  const printerConfig = {
+    virtual_sdcard:{path:'/fixture/gcodes'}, pause_resume:{}, display_status:{},
+    'gcode_macro PAUSE':{}, 'gcode_macro RESUME':{}, 'gcode_macro CANCEL_PRINT':{},
+  }
   const status = {
     webhooks:{state:'ready'}, print_stats:{state:'standby', filename:''},
     virtual_sdcard:{is_active:false, progress:0}, idle_timeout:{state:'Ready'},
     extruder:{temperature:24, target:0}, heater_bed:{temperature:24, target:0},
-    configfile:{settings:{}, config:{}},
+    pause_resume:{is_paused:false}, display_status:{progress:0, message:null},
+    'gcode_macro PAUSE':{}, 'gcode_macro RESUME':{}, 'gcode_macro CANCEL_PRINT':{},
+    configfile:{settings:printerConfig, config:printerConfig},
   }
   const root = {name:'gcodes', path:'/fixture/gcodes', permissions:'rw'}
   const item = {root:'gcodes', path:'fixture.gcode', modified:1700000000, size:15, permissions:'rw'}
@@ -36,10 +43,14 @@ async function exercise(browser, name) {
     'server.info':{api_version:[1,0,5], api_version_string:'1.0.5',
       klippy_connected:true, klippy_state:'ready', registered_directories:['gcodes'],
       components:['file_manager','database','webcam'], warnings:[], failed_components:[]},
-    'server.config':{config:{}}, 'server.files.roots':[root], 'server.database.list':{namespaces:[]},
+    'server.config':{config:{file_manager:{}}}, 'server.files.roots':[root],
+    'server.database.list':{namespaces:[]},
+    'server.gcode_store':{gcode_store:[]}, 'server.temperature_store':{},
+    'machine.system_info':{system_info:{}}, 'machine.proc_stats':{moonraker_stats:[]},
     'server.history.list':{jobs:[], count:0}, 'server.history.totals':{job_totals:{}, all_totals:[]},
     'server.webcams.list':{webcams:[]}, 'printer.info':{state:'ready', software_version:'fixture'},
-    'printer.gcode.help':{TEST_FIXTURE:'Synthetic macro'},
+    'printer.gcode.help':{TEST_FIXTURE:'Synthetic macro', PAUSE:'Fixture pause',
+      RESUME:'Fixture resume', CANCEL_PRINT:'Fixture cancel'},
     'printer.objects.list':{objects:Object.keys(status)}, 'server.job_queue.status':{queued_jobs:[]},
     'server.announcements.list':{entries:[]},
   }
@@ -70,8 +81,14 @@ async function exercise(browser, name) {
               dirs:[], files:uploaded ? [{...item, filename:item.path}] : []})
           }
           if (request.method === 'server.files.metadata') {
+            metadataRequests++
             return reply({filename:item.path, size:item.size, modified:item.modified,
               thumbnails:[{width:1,height:1,size:pixel.length,relative_path:'.thumbs/fixture.png'}]})
+          }
+          if (request.method === 'printer.gcode.script' &&
+              request.params?.script === 'TEST_FIXTURE P=7') {
+            commandDispatch++
+            return reply('ok')
           }
           if (standard[request.method]) return reply(standard[request.method])
           return reply(null, {code:-32601, message:'Unavailable in the isolated fixture'})
@@ -127,6 +144,10 @@ async function exercise(browser, name) {
           params:[{action:'create_file', item}]}))
         return route.fulfill({status:201, json:{result:{action:'create_file', item, print_started:false}}})
       }
+      if (appWorkflow && request.method() === 'GET' &&
+          /^\/(server|printer|machine|access)\//.test(url.pathname)) {
+        return route.fulfill({status:404, json:{error:{message:'Resource absent from the offline fixture'}}})
+      }
       if (request.method() !== 'GET' || /^\/(server|printer|machine|access)\//.test(url.pathname)) {
         return route.abort()
       }
@@ -146,11 +167,27 @@ async function exercise(browser, name) {
     if (appWorkflow) page.on('pageerror', error => pageErrors.push(error.message))
     if (appWorkflow) {
       await page.goto(origin + (name === 'fluidd' ? '/' : '/files'), {waitUntil:'domcontentloaded'})
-      const picker = page.locator('input[type=file][accept*=".gcode"][multiple]').first()
+      const fixtureFile = '; fixture only\n'
       try {
-        await picker.setInputFiles({
-          name:item.path, mimeType:'text/plain', buffer:Buffer.from('; fixture only\n'),
-        }, {timeout:14000})
+        if (name === 'fluidd') {
+          await page.waitForFunction(() => /\bREADY\b/i.test(document.body.innerText),
+            undefined, {timeout:14000})
+          await page.evaluate(({filename, content}) => {
+            const transfer = new DataTransfer()
+            transfer.items.add(new File([content], filename, {type:'text/plain'}))
+            // Use the ordinary files fallback. Script-created files lack a
+            // disk-backed webkit entry, unlike files dragged from Explorer.
+            Object.defineProperty(transfer, 'items', {value:[]})
+            for (const type of ['dragenter', 'dragover', 'drop']) {
+              window.dispatchEvent(new DragEvent(type, {dataTransfer:transfer, cancelable:true}))
+            }
+          }, {filename:item.path, content:fixtureFile})
+        } else {
+          const picker = page.locator('input[type=file][accept*=".gcode"][multiple]').first()
+          await picker.setInputFiles({
+            name:item.path, mimeType:'text/plain', buffer:Buffer.from(fixtureFile),
+          }, {timeout:14000})
+        }
       } catch {
         const detail = await page.evaluate(() => ({
           excerpt:document.body.innerText.trim().slice(0,200),
@@ -166,7 +203,21 @@ async function exercise(browser, name) {
       assert.equal(uploaded, 1, 'Expected one app upload, routes: ' +
         [...observedRoutes].filter(route => !route.includes('/assets/')).join(', '))
       assert.equal(blockedPrintUpload, 0)
-      return {name, appUpload:true, visibleAfterUpload:visible, uploadRequests:uploaded}
+      const thumbnailRendered = await page.locator('img').evaluateAll(images => images.some(image =>
+        image.src.includes('/.thumbs/fixture.png') && image.complete && image.naturalWidth > 0))
+      await page.goto(origin + (name === 'fluidd' ? '/#/console' : '/console'),
+        {waitUntil:'domcontentloaded'})
+      const command = page.locator(name === 'fluidd' ?
+        '.console-command textarea' : '.gcode-command-field textarea').first()
+      await command.fill('TEST_FIXTURE P=7', {timeout:14000})
+      await command.press('Enter')
+      for (let attempt = 0; attempt < 20 && commandDispatch === 0; attempt++) {
+        await page.waitForTimeout(100)
+      }
+      await page.waitForTimeout(500)
+      assert.equal(commandDispatch, 1)
+      return {name, appUpload:true, visibleAfterUpload:visible, uploadRequests:uploaded,
+        metadataRequests, thumbnailRendered, commandDispatch}
     }
     await page.goto(origin, {waitUntil:'domcontentloaded'})
     const result = await page.evaluate(async () => {

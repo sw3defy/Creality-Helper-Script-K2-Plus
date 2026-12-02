@@ -218,3 +218,18 @@ Physical checks remain out of scope.
 
 See the [readiness report](../native-frontend-readiness-0106.md) for the
 remaining production gates and native Moonraker limitations.
+
+## TEST 01.07 — Stable camera and native frontend acceptance
+
+| Check | Result and boundary |
+|---|---|
+| Old WebRTC failure | **FAIL (traced on target):** replacement peers stayed in ICE checking with zero RTP, while the native source and control browser kept advancing. Relay consumers grew to five. TCP-only did not establish initial video. |
+| Revised WebRTC | **PASS (bounded target viewing):** signaling-only loss kept the original media advancing. Selective replacement, dual replacement, and an isolated browser offline/online scenario recovered automatically without refreshing the official pages. |
+| Owner window | **PASS:** both clients advanced 1080p video throughout the window, displayed snapshots and resumed on refresh and browser restart. Owner verified Creality Print live preview and confirmed the stock touchscreen offers no preview option. |
+| Native overhead and cleanup | **PASS (bounded sample):** one producer, two consumers, one `webrtc_local` at 10.12–15.62% of a core and 13,776–15,832 KiB RSS. Native readiness and independent stock checks passed and temporary listeners were removed. |
+| Official application fixture | **PASS (offline):** each real client uploaded once without print, displayed the file, and dispatched the parameterized synthetic console command once. Fluidd requested metadata. **Unverified:** thumbnails in both views, settings persistence, native authentication, and native write flows. |
+| Dormant optional transactions | **PASS (offline):** interrupted install, update and removal recovered through the independent entry point with the original approval and capture intact. Unknown files blocked removal. Core interruption regression passed. |
+| Regression and disposition | **PASS (offline):** 211 tests on both supported Python versions, 11 Node tests and BusyBox parsing. **BLOCKED (production):** active feature disablement, retained-bundle migration, deployment and full native application acceptance. |
+
+See the [acceptance report](../native-frontend-acceptance-0107.md) for exact
+test boundaries.

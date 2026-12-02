@@ -99,3 +99,9 @@ was observed in either frontend's bounded WebRTC recovery window.
 The HTTP H.264 trial restored both browsers after the local transfer and
 network faults. It missed the ordinary refresh checkpoint for both clients
 and had a short target camera CPU sample of 60.75% of one core.
+
+In TEST 01.07 the old retry reached ICE checking without inbound RTP while
+the native producer and a control viewer continued. The relay temporarily
+counted up to five consumers. TCP-only did not establish initial video.
+Preserving the working peer or reinitializing only the failed iframe
+recovered the tested WebRTC scenarios without using the HTTP MP4 fallback.
