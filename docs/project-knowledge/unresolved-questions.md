@@ -209,3 +209,22 @@ implementation or synthetic fixture exists.
   root-owned static server and SPA fallback before installing Fluidd.
 - Physical target install, activation, browser workflow, and camera coexistence
   are still separately gated; no such action occurred in TEST 01.09.
+
+## TEST 01.09A follow-up
+
+- The current UDISK supervisor has no reboot-persistent startup path. Do not
+  add a native init script, enablement link, `rc.local`, nginx or other Creality
+  service change to solve this; evaluate a separately owned boot mechanism
+  only under an explicit future scope.
+- Docker Desktop cannot execute an actual ARMv7 container in this session
+  (`exec format error`). Target ARMv7 Python execution remains unverified until
+  the trusted emulation path is restored or a native ARM test environment is
+  explicitly available.
+- Fluidd v1.38.1 remains uninstalled and inactive. Authentication, native API
+  connection, upload-only behavior, file notifications, thumbnail/settings
+  persistence and real-browser reconnection were not tested in this assignment.
+- The physical printer still has the accepted 0.3.2-dev core/recovery v2.
+  This branch prepares core 0.3.3-dev/recovery v3 and a Fluidd lifecycle, but no
+  v2-to-v3 migration or feature activation has been physically approved or
+  performed. A separate exact owner confirmation is required for the combined
+  core/recovery update and Fluidd install/activation operation.

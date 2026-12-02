@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.2-dev"
+APP_VERSION = "0.3.3-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -46,6 +46,8 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-recovery.py": "scripts/stock-first-recovery.py",
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
+    "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
+    "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
     "moonraker-candidate/moonraker-v0.11.0-source-manifest.json":
@@ -201,12 +203,34 @@ def validate_registry_data(registry, app_root, verify_files=True):
     all_paths = set()
     for feature_id, feature in registry["features"].items():
         if (not isinstance(feature_id, str) or not FEATURE_ID_RE.fullmatch(feature_id) or
-                not isinstance(feature, dict) or set(feature) != {
-                    "version", "transaction_state", "owned_paths"} or
+                not isinstance(feature, dict) or set(feature) not in (
+                    {"version", "transaction_state", "owned_paths"},
+                    {"version", "transaction_state", "owned_paths", "runtime"}) or
                 not isinstance(feature["version"], str) or
-                feature["transaction_state"] not in ("committed", "disabled") or
+                feature["transaction_state"] not in ("committed", "disabled", "active") or
                 not isinstance(feature["owned_paths"], list)):
             raise RuntimeError("Ownership registry feature is invalid")
+        if feature["transaction_state"] == "active":
+            runtime = feature.get("runtime")
+            if (feature_id != "fluidd" or not isinstance(runtime, dict) or
+                    set(runtime) != {
+                        "pid", "start_ticks", "boot_id", "executable",
+                        "executable_sha256", "argv_sha256", "server_sha256",
+                        "package_sha256", "port"} or
+                    type(runtime["pid"]) is not int or runtime["pid"] <= 1 or
+                    type(runtime["start_ticks"]) is not int or runtime["start_ticks"] <= 0 or
+                    not isinstance(runtime["boot_id"], str) or
+                    not re.fullmatch(r"[0-9a-f-]{36}", runtime["boot_id"]) or
+                    not isinstance(runtime["executable"], str) or
+                    not runtime["executable"].startswith("/") or
+                    any(not SHA_RE.fullmatch(str(runtime[name])) for name in (
+                        "executable_sha256", "argv_sha256", "server_sha256",
+                        "package_sha256")) or
+                    type(runtime["port"]) is not int or
+                    not 1 <= runtime["port"] <= 65535):
+                raise RuntimeError("Active feature process identity is invalid")
+        elif "runtime" in feature:
+            raise RuntimeError("Disabled feature contains stale process identity")
         if (feature_id == CORE_FEATURE_ID and
                 feature["transaction_state"] != "committed"):
             raise RuntimeError("The Stock First core cannot be disabled")
@@ -779,11 +803,13 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v2"
+RECOVERY_STORE = "approved-recovery-v3"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
     "scripts/integrity/stock-integrity-check.py",
+    "scripts/stock-first-feature-service.py",
+    "scripts/stock-first-feature-payload/fluidd-server.py",
 )
 
 
@@ -1289,7 +1315,8 @@ def validate_install_layout(app_root, registry):
         owned.update(item["path"] for item in feature["owned_paths"])
     expected = owned | {REGISTRY_NAME}
     actual = set()
-    expected_dirs = {"bin", "scripts", "scripts/integrity", "references",
+    expected_dirs = {"bin", "scripts", "scripts/integrity",
+                     "scripts/stock-first-feature-payload", "references",
                      APPROVED_DIR, CANDIDATE_DIR}
     expected_dirs.update(feature_directories(registry))
     actual_dirs = set()

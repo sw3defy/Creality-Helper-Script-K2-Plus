@@ -494,3 +494,37 @@ public repository.
 - **Historical native macro evidence reused:** the accepted inventory reports
   94 native definitions, five underscore-prefixed (hidden) entries, and 89
   visible entries. TEST 01.09 did not repeat macro discovery or invoke a macro.
+
+## TEST 01.09A — Offline lifecycle evidence
+
+- The pinned official Fluidd v1.38.1 ZIP in the workstation cache is
+  4,425,434 bytes and has SHA-256
+  `eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6`.
+  Package preparation verified the digest and produced 257 registered paths
+  totaling 13,045,499 bytes on Linux Python 3.9.25 and 3.15.2.
+- The new static server serves only manifest-verified assets, supports an SPA
+  fallback and `/healthz`, and rejects write verbs. It does not proxy Moonraker
+  or synthesize Moonraker responses.
+- Disposable Linux process tests verified exact start identity, ready/health,
+  stop/restart, cross-port duplicate refusal, occupied-port refusal, PID reuse
+  refusal, unexpected exit and read-only HTTP behavior. Mocked retained-recovery
+  fixtures verified interrupted activation and shutdown without the frontend.
+- Full regression passed 239/239 on Linux Python 3.9.25 and 239/239 on Linux
+  Python 3.15.2. BusyBox 1.37 syntax and ShellCheck checks passed for the
+  unchanged start and recovery shell entry points.
+- An active-feature fixture remained byte-identical with its runtime registry
+  state through an offline core update. Recovery v3 publication retained v1/v2
+  fixture directories and approved reference bytes. Physical migration from
+  installed recovery v2 has not occurred.
+- Docker Desktop reported `linux/x86_64`; attempts to execute the cached
+  `linux/arm/v7` Python image and ARMv7 Alpine returned `exec format error`.
+  This is a current-session execution limitation, not evidence that the source
+  is incompatible with ARM. ARMv7 runtime behavior remains unverified.
+- No printer files, native services, firmware, macros, configuration,
+  calibration or CFS data were changed in TEST 01.09A. The exact pinned Fluidd
+  ZIP and a `staged-only` manifest are staged at
+  `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`, root-owned and mode 0600;
+  parent directories are root-owned and mode 0700. Post-stage package digest,
+  core/registry, no-optional-features, approved reference manifest, history,
+  retained recovery-v2, stock integrity and native-service checks passed. The
+  ZIP was not expanded, installed, activated or served.

@@ -11,6 +11,10 @@ SPEC = importlib.util.spec_from_file_location(
     "stock_first_ui", ROOT / "scripts/stock-first-ui.py")
 ui_module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ui_module)
+MENU_SPEC = importlib.util.spec_from_file_location(
+    "stock_first_menu_test", ROOT / "scripts/stock-first-menu.py")
+menu_module = importlib.util.module_from_spec(MENU_SPEC)
+MENU_SPEC.loader.exec_module(menu_module)
 
 
 class TTY(io.StringIO):
@@ -28,6 +32,19 @@ class StockFirstUITests(unittest.TestCase):
         input_stream = TTY("\n".join(answers) + ("\n" if answers else ""))
         return ui_module.TerminalUI(output, input_stream, color=color,
                                     width=width), output
+
+    def test_fluidd_option_is_available_only_when_not_installed(self):
+        self.assertEqual(menu_module._fluidd_status("/unused", None,
+                                                    {"features": {}}), "AVAILABLE")
+        self.assertEqual(menu_module._fluidd_status("/unused", None, {
+            "features": {"fluidd": {"transaction_state": "disabled"}},
+        }), "INSTALLED")
+
+    def test_fluidd_action_selector_reprompts_on_invalid_choice(self):
+        ui, output = self.make_ui(("unknown", "disable"))
+        self.assertEqual(menu_module._read_feature_action(ui, ("disable", "update")),
+                         "disable")
+        self.assertIn("Choose one of the listed Fluidd actions.", output.getvalue())
 
     def test_yes_variants_and_whitespace(self):
         for answer in ("y", "yes", "Y", "YES", "YeS", "  yes  "):

@@ -1,5 +1,8 @@
 # TEST 01.09 — Independent add-on services and Fluidd readiness
 
+The following is the historical TEST 01.09 report. Its active lifecycle
+blocker was addressed offline in TEST 01.09A, documented at the end.
+
 ## Decision
 
 **Fluidd installation: BLOCKED.** The current core can install dormant files,
@@ -102,3 +105,27 @@ not exercise active procd lifecycle behavior that has not been implemented.
 recovery, and real Fluidd application workflows. No physical installation or
 activation authorization was requested because the implementation and
 recovery gates have not passed.
+
+## TEST 01.09A addendum — Offline implementation status
+
+The manually activated UDISK lifecycle, read-only Fluidd static server,
+ownership/runtime registry state, lifecycle journal and recovery-v3 handler
+are implemented on `development/stock-first`. The pinned official archive was
+validated on Linux Python 3.9.25 and 3.15.2. The full regression suites passed
+239/239 on each version. BusyBox 1.37 syntax and ShellCheck passed for the
+unchanged shell entry points.
+
+ARMv7 execution is **BLOCKED** in the current Docker Desktop session because
+both the cached ARM/v7 Python image and an ARMv7 Alpine image return
+`exec format error`. No emulation registration or Docker restart was attempted.
+
+The exact pinned Fluidd v1.38.1 ZIP and `staged-only` manifest are staged
+root-owned, mode 0600 under `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`;
+parent directories are mode 0700. Post-stage digest, core/registry, no-feature,
+reference manifest, history, retained recovery-v2, stock integrity and native
+service checks passed. The ZIP was not expanded, installed or activated. No
+core update, v2-to-v3 recovery migration, browser workflow or reboot test
+occurred. Startup is manual; reboot-persistent launch is not implemented.
+Physical core/recovery migration and Fluidd installation/activation remain
+**BLOCKED pending exact owner confirmation**. Existing native services, macros,
+camera paths and configuration were not changed.

@@ -1,6 +1,6 @@
 # Feature installation and recovery status
 
-Updated for TEST 01.09. This document describes the development branch only.
+Updated for TEST 01.09A. This document describes the development branch only.
 It does not enable public installation or authorize physical deployment.
 
 ## Accepted dormant transaction
@@ -35,7 +35,10 @@ validated both bundles, confirmed identical approved reference bytes, and ran
 the v2 independent recovery `--verify` successfully. No optional feature was
 activated.
 
-## Active lifecycle blocker
+## TEST 01.09 historical lifecycle blocker
+
+This section records the state at the end of TEST 01.09 and is superseded
+offline by the TEST 01.09A implementation below.
 
 The accepted transaction remains limited to **disabled static files**. There
 is no production handler for `activate`, stopping an active service, or
@@ -116,3 +119,49 @@ The permanent native macro rule now requires exact native inventory and
 definition preservation, dynamic inventory per verified model/build, and
 failure on unexplained drift. The 94/89/5 counts remain historical K2 evidence;
 no macro was executed or re-inventoried for TEST 01.09.
+
+## TEST 01.09A — Offline active lifecycle implementation
+
+The development core is now 0.3.3-dev and carries recovery v3 beside v1/v2.
+Fluidd's official v1.38.1 distribution is unpacked only after its pinned ZIP
+digest, archive path/type/size limits, and each asset hash are validated. The
+feature owns its web files, static-server source and manifest under
+`features/fluidd/`. The server binds separate port 8088, serves only verified
+assets, provides `/healthz`, and rejects write verbs; it does not proxy or
+emulate Moonraker APIs.
+
+The registry binds an active feature to PID, boot ID, start ticks, executable
+and argv digests, server/package digests and port. Start refuses an existing
+matching service at any port and refuses a port collision. Shutdown verifies
+the recorded identity before SIGTERM and never uses process-name matching.
+Activation and disablement write a private lifecycle journal before changing
+process state. Independent recovery v3 can stop the exact owned process using
+its retained server source when the installed frontend tree is unavailable.
+The existing dormant install/update/remove exchange handles file transactions;
+failure leaves a journal or a safely disabled installed feature. Core update
+fixtures preserve active registry state and feature file bytes.
+
+Offline Linux acceptance passed 239/239 tests on Python 3.9.25 and 239/239 on
+Python 3.15.2. Harmless-process tests cover startup/readiness, stop/restart,
+cross-port duplicate refusal, port conflict, PID reuse refusal, unexpected
+exit, read-only static requests, interrupted activation recovery and
+interrupted shutdown recovery. Existing file-transaction tests cover
+interrupted feature install, update and removal. Recovery v3 fixtures preserve
+v1/v2 fixture bytes and the approved schema-3 reference. No physical recovery
+migration or live-process core update was tested.
+
+BusyBox 1.37 shell syntax and ShellCheck passed for the unchanged start and
+recovery entry points. Docker Desktop could not execute the ARMv7 Python or
+Alpine image (`exec format error`), so ARMv7 runtime compatibility remains
+unverified. No emulation registration, security change or Docker restart was
+performed.
+
+The service starts manually and does not survive reboot automatically. The
+physical printer remains on core 0.3.2-dev/recovery v2. The exact Fluidd
+v1.38.1 archive and a `staged-only` manifest have been staged root-owned, mode
+0600 under `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`; the ZIP remains
+unexpanded. No v2-to-v3 migration, installation, activation, real browser
+workflow or reboot test has been performed. The exact combined core/recovery
+migration and Fluidd install/activate operation requires separate owner
+confirmation. See the
+[TEST 01.09A operation manifest](test-0109a-operation-manifest.md).

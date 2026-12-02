@@ -1,0 +1,900 @@
+#!/usr/bin/env python3
+"""Transactional management for independently owned, manually run features."""
+
+import hashlib
+import http.client
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import secrets
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+sys.dont_write_bytecode = True
+
+FEATURE_ID = "fluidd"
+FEATURE_VERSION = "1.38.1"
+FEATURE_REL = "features/fluidd"
+SERVER_REL = FEATURE_REL + "/server.py"
+MANIFEST_REL = FEATURE_REL + "/manifest.json"
+RUNTIME_PORT = 8088
+EXPECTED_PACKAGE_SHA256 = (
+    "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6")
+LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
+MAX_ARCHIVE_FILES = 400
+MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
+MAX_FILE_BYTES = 32 * 1024 * 1024
+PROCESS_STOP_TIMEOUT = 5.0
+HEALTH_TIMEOUT = 12.0
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+EXPECTED_RUNTIME_KEYS = frozenset((
+    "pid", "start_ticks", "boot_id", "executable", "executable_sha256",
+    "argv_sha256", "server_sha256", "package_sha256", "port"))
+
+
+class FeatureError(RuntimeError):
+    pass
+
+
+def sha256_bytes(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        while True:
+            data = stream.read(1024 * 1024)
+            if not data:
+                break
+            digest.update(data)
+    return digest.hexdigest()
+
+
+def _import(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise FeatureError("The feature lifecycle support is unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _safe_zip_name(name):
+    if (not isinstance(name, str) or not name or name.startswith("/") or
+            "\\" in name or "\x00" in name):
+        return False
+    parts = name.rstrip("/").split("/")
+    return (bool(parts) and all(part not in ("", ".", "..") for part in parts) and
+            not (len(parts[0]) >= 2 and parts[0][1] == ":"))
+
+
+def prepare_fluidd_files(archive_path, expected_sha256=EXPECTED_PACKAGE_SHA256,
+                         server_source=None):
+    """Return exact root-owned package bytes without altering the release ZIP."""
+    if not SHA_RE.fullmatch(expected_sha256):
+        raise FeatureError("The expected Fluidd package digest is invalid")
+    if sha256_file(archive_path) != expected_sha256:
+        raise FeatureError("The Fluidd package digest does not match the official release")
+    server_source = server_source or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "features", "fluidd", "server.py")
+    with open(server_source, "rb") as stream:
+        server_bytes = stream.read(MAX_FILE_BYTES + 1)
+    if len(server_bytes) > MAX_FILE_BYTES:
+        raise FeatureError("The Fluidd server component exceeds its size limit")
+
+    package_files = {}
+    names = set()
+    total = 0
+    try:
+        with zipfile.ZipFile(archive_path, "r") as bundle:
+            entries = bundle.infolist()
+            if not 0 < len(entries) <= MAX_ARCHIVE_FILES:
+                raise FeatureError("The Fluidd archive entry count is invalid")
+            for entry in entries:
+                name = entry.filename.rstrip("/")
+                if not _safe_zip_name(name):
+                    raise FeatureError("The Fluidd archive contains an unsafe path")
+                if name in names:
+                    raise FeatureError("The Fluidd archive contains duplicate paths")
+                names.add(name)
+                file_type = (entry.external_attr >> 16) & 0o170000
+                if entry.is_dir():
+                    if file_type not in (0, stat.S_IFDIR):
+                        raise FeatureError("The Fluidd archive contains an unsafe directory")
+                    continue
+                if file_type not in (0, stat.S_IFREG):
+                    raise FeatureError("The Fluidd archive contains a non-regular file")
+                if entry.file_size > MAX_FILE_BYTES:
+                    raise FeatureError("A Fluidd archive file exceeds its size limit")
+                total += entry.file_size
+                if total > MAX_UNCOMPRESSED_BYTES:
+                    raise FeatureError("The Fluidd archive exceeds its total size limit")
+                data = bundle.read(entry)
+                if len(data) != entry.file_size:
+                    raise FeatureError("A Fluidd archive file failed its size check")
+                relative = "www/" + name
+                package_files[relative] = data
+    except (OSError, zipfile.BadZipFile, RuntimeError) as error:
+        if isinstance(error, FeatureError):
+            raise
+        raise FeatureError("The Fluidd archive could not be verified") from error
+
+    if "www/index.html" not in package_files:
+        raise FeatureError("The Fluidd archive does not contain index.html")
+    manifest = {
+        "schema": 1,
+        "version": FEATURE_VERSION,
+        "package_sha256": expected_sha256,
+        "files": {name[4:]: sha256_bytes(data)
+                  for name, data in sorted(package_files.items())},
+    }
+    manifest_bytes = (json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+    all_files = {
+        SERVER_REL: server_bytes,
+        MANIFEST_REL: manifest_bytes,
+    }
+    all_files.update({FEATURE_REL + "/" + name: data
+                      for name, data in package_files.items()})
+    return {
+        path: (data, sha256_bytes(data), 0o600)
+        for path, data in all_files.items()
+    }
+
+
+def _read_registry(bootstrap, app_root):
+    path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+    registry = bootstrap.validate_registry(path, app_root)
+    bootstrap.validate_install_layout(app_root, registry)
+    return path, registry
+
+
+def _write_lifecycle_journal(bootstrap, udisk_root, data):
+    path = os.path.join(udisk_root, LIFECYCLE_JOURNAL)
+    if os.path.lexists(path):
+        raise FeatureError("A feature lifecycle recovery is already pending")
+    bootstrap.write_exclusive(path, bootstrap.canonical(data), 0o600)
+    bootstrap._sync_directory(udisk_root)
+    return path
+
+
+def _replace_registry(bootstrap, registry_path, app_root, registry):
+    digest = bootstrap.registry_digest(registry)
+    bootstrap.atomic_registry_update(registry_path, app_root, registry, digest)
+
+
+def _record(reference_module, udisk_root, event, details):
+    library = os.path.join(udisk_root, "stock-reference")
+    reference_module.append_latest_history(library, event, details)
+
+
+def _load_runtime_runtime(runtime):
+    if (not isinstance(runtime, dict) or set(runtime) != EXPECTED_RUNTIME_KEYS or
+            type(runtime["pid"]) is not int or runtime["pid"] <= 1 or
+            type(runtime["start_ticks"]) is not int or runtime["start_ticks"] <= 0 or
+            not isinstance(runtime["boot_id"], str) or
+            not re.fullmatch(r"[0-9a-f-]{36}", runtime["boot_id"]) or
+            not isinstance(runtime["executable"], str) or not runtime["executable"].startswith("/") or
+            not SHA_RE.fullmatch(str(runtime["executable_sha256"])) or
+            not SHA_RE.fullmatch(str(runtime["argv_sha256"])) or
+            not SHA_RE.fullmatch(str(runtime["server_sha256"])) or
+            not SHA_RE.fullmatch(str(runtime["package_sha256"])) or
+            type(runtime["port"]) is not int or not 1 <= runtime["port"] <= 65535):
+        raise FeatureError("The recorded Fluidd process identity is invalid")
+    return runtime
+
+
+def _proc_start_ticks(stat_text):
+    right = stat_text.rfind(")")
+    if right < 0:
+        raise FeatureError("The process start identity is unavailable")
+    fields = stat_text[right + 1:].split()
+    if len(fields) <= 19:
+        raise FeatureError("The process start identity is incomplete")
+    try:
+        return int(fields[19], 10)
+    except ValueError as error:
+        raise FeatureError("The process start identity is malformed") from error
+
+
+def _process_has_exited(pid, proc_root="/proc"):
+    """Treat a reaped or zombie PID as stopped, never as a reusable live PID."""
+    path = os.path.join(proc_root, str(pid), "stat")
+    try:
+        with open(path, "r", encoding="ascii") as stream:
+            value = stream.read(8192)
+    except OSError:
+        return not os.path.exists(os.path.join(proc_root, str(pid)))
+    right = value.rfind(")")
+    if right < 0:
+        return False
+    fields = value[right + 1:].split()
+    return bool(fields and fields[0] in ("Z", "X"))
+
+
+def _proc_status_uid(status_text):
+    for line in status_text.splitlines():
+        if line.startswith("Uid:"):
+            fields = line.split()
+            if len(fields) >= 2:
+                try:
+                    return int(fields[1], 10)
+                except ValueError:
+                    break
+    raise FeatureError("The process owner cannot be verified")
+
+
+def _proc_record(pid, proc_root="/proc"):
+    root = os.path.join(proc_root, str(pid))
+    try:
+        with open(os.path.join(root, "cmdline"), "rb") as stream:
+            argv = [os.fsdecode(item) for item in stream.read(65536).split(b"\0") if item]
+        with open(os.path.join(root, "stat"), "r", encoding="ascii") as stream:
+            start_ticks = _proc_start_ticks(stream.read(8192))
+        with open(os.path.join(root, "status"), "r", encoding="ascii") as stream:
+            uid = _proc_status_uid(stream.read(65536))
+        executable = os.path.realpath(os.path.join(root, "exe"))
+        boot_path = os.path.join(proc_root, "sys", "kernel", "random", "boot_id")
+        with open(boot_path, "r", encoding="ascii") as stream:
+            boot_id = stream.read(128).strip()
+        executable_sha = sha256_file(os.path.join(root, "exe"))
+    except (OSError, UnicodeError) as error:
+        raise FeatureError("The recorded process is no longer verifiable") from error
+    return {
+        "pid": pid,
+        "start_ticks": start_ticks,
+        "boot_id": boot_id,
+        "executable": executable,
+        "executable_sha256": executable_sha,
+        "argv": argv,
+        "argv_sha256": sha256_bytes(b"\0".join(os.fsencode(value) for value in argv)),
+        "uid": uid,
+    }
+
+
+def _expected_argv(app_root, port):
+    executable = os.path.realpath(sys.executable)
+    server = os.path.join(os.path.abspath(app_root), FEATURE_REL, "server.py")
+    feature_root = os.path.join(os.path.abspath(app_root), FEATURE_REL)
+    return [executable, server, "--feature-root", feature_root,
+            "--host", "0.0.0.0", "--port", str(port)]
+
+
+def _find_processes(app_root, port, proc_root="/proc"):
+    expected = _expected_argv(app_root, port or RUNTIME_PORT)
+    if port is None:
+        expected = expected[:-1]
+    results = []
+    try:
+        pids = [name for name in os.listdir(proc_root) if name.isdigit()]
+    except OSError as error:
+        raise FeatureError("The process table is unavailable") from error
+    for pid_text in pids:
+        pid = int(pid_text, 10)
+        try:
+            record = _proc_record(pid, proc_root)
+        except FeatureError:
+            continue
+        matches = (record["argv"] == expected if port is not None else
+                   record["argv"][:-1] == expected and
+                   len(record["argv"]) == len(expected) + 1 and
+                   record["argv"][-1].isdigit() and
+                   1 <= int(record["argv"][-1], 10) <= 65535)
+        if matches:
+            if record["uid"] != 0:
+                raise FeatureError("A matching Fluidd process has unexpected ownership")
+            results.append(record)
+    return results
+
+
+def _runtime_from_record(record, app_root, port, package_sha256,
+                         server_source_override=None):
+    expected = _expected_argv(app_root, port)
+    if record["argv"] != expected or record["uid"] != 0:
+        raise FeatureError("Fluidd process identity differs from the verified invocation")
+    server_path = server_source_override or expected[1]
+    return {
+        "pid": record["pid"],
+        "start_ticks": record["start_ticks"],
+        "boot_id": record["boot_id"],
+        "executable": record["executable"],
+        "executable_sha256": record["executable_sha256"],
+        "argv_sha256": record["argv_sha256"],
+        "server_sha256": sha256_file(server_path),
+        "package_sha256": package_sha256,
+        "port": port,
+    }
+
+
+def verify_process(runtime, app_root, proc_root="/proc", server_source_override=None):
+    runtime = _load_runtime_runtime(runtime)
+    record = _proc_record(runtime["pid"], proc_root)
+    if (record["start_ticks"] != runtime["start_ticks"] or
+            record["boot_id"] != runtime["boot_id"] or
+            record["executable"] != runtime["executable"] or
+            record["executable_sha256"] != runtime["executable_sha256"] or
+            record["argv_sha256"] != runtime["argv_sha256"] or
+            record["uid"] != 0 or
+            record["argv"] != _expected_argv(app_root, runtime["port"])):
+        raise FeatureError("The running PID no longer matches the recorded Fluidd process")
+    server_path = server_source_override or _expected_argv(app_root, runtime["port"])[1]
+    if sha256_file(server_path) != runtime["server_sha256"]:
+        raise FeatureError("The running Fluidd server source differs from its recorded identity")
+    return record
+
+
+def port_is_available(port, host="0.0.0.0"):
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        # Match ThreadingHTTPServer's reuse policy so a clean stop can be
+        # followed by an immediate restart despite old TCP TIME_WAIT entries.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind((host, port))
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
+def probe_health(port, package_sha256, timeout=1.0, opener=None):
+    opener = opener or http.client.HTTPConnection
+    connection = opener("127.0.0.1", port, timeout=timeout)
+    try:
+        connection.request("GET", "/healthz", headers={"Connection": "close"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return False
+        payload = response.read(4096)
+        result = json.loads(payload.decode("ascii"))
+        return (result == {"status": "ok", "feature": "fluidd",
+                           "version": FEATURE_VERSION,
+                           "package_sha256": package_sha256})
+    except (OSError, ValueError, UnicodeError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def _identity_is_live(runtime, app_root, proc_root="/proc",
+                      server_source_override=None):
+    try:
+        verify_process(runtime, app_root, proc_root, server_source_override)
+        return True
+    except (FeatureError, OSError):
+        return False
+
+
+def stop_exact(runtime, app_root, *, proc_root="/proc", kill_fn=None,
+               sleep_fn=time.sleep, timeout=PROCESS_STOP_TIMEOUT,
+               server_source_override=None):
+    """Send SIGTERM only to a PID whose full recorded identity still matches."""
+    runtime = _load_runtime_runtime(runtime)
+    kill_fn = kill_fn or os.kill
+    try:
+        verify_process(runtime, app_root, proc_root, server_source_override)
+    except FeatureError as error:
+        # A missing PID means it is already stopped. A reused or changed PID is
+        # intentionally not signalled and remains a recovery blocker.
+        if _process_has_exited(runtime["pid"], proc_root):
+            return True
+        raise error
+    kill_fn(runtime["pid"], signal.SIGTERM)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not os.path.exists(os.path.join(proc_root, str(runtime["pid"]))):
+            return True
+        try:
+            verify_process(runtime, app_root, proc_root, server_source_override)
+        except FeatureError:
+            # The exact process was verified immediately before SIGTERM. Once
+            # identity no longer matches, the original is gone or has exec'd;
+            # never signal the new occupant of a reused PID.
+            return True
+        sleep_fn(0.05)
+    raise FeatureError("Fluidd did not stop after the verified SIGTERM request")
+
+
+def _package_sha_from_feature(feature_root):
+    path = os.path.join(feature_root, "manifest.json")
+    try:
+        with open(path, "r", encoding="utf-8") as stream:
+            value = json.load(stream)
+    except (OSError, ValueError) as error:
+        raise FeatureError("The installed Fluidd manifest is unavailable") from error
+    if (not isinstance(value, dict) or value.get("version") != FEATURE_VERSION or
+            value.get("schema") != 1 or
+            not SHA_RE.fullmatch(str(value.get("package_sha256")))):
+        raise FeatureError("The installed Fluidd manifest is invalid")
+    return value["package_sha256"]
+
+
+def _wait_ready(process, app_root, package_sha256, port, *, timeout=HEALTH_TIMEOUT,
+                sleep_fn=time.sleep, proc_root="/proc"):
+    expected_argv = _expected_argv(app_root, port)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise FeatureError("Fluidd exited before its health check passed")
+        matches = _find_processes(app_root, port, proc_root)
+        if len(matches) > 1:
+            raise FeatureError("Multiple processes match the Fluidd feature identity")
+        if (len(matches) == 1 and matches[0]["argv"] == expected_argv and
+                probe_health(port, package_sha256)):
+            return _runtime_from_record(matches[0], app_root, port, package_sha256)
+        sleep_fn(0.1)
+    raise FeatureError("Fluidd did not pass its exact readiness check")
+
+
+def start_process(app_root, *, port=RUNTIME_PORT, popen=None,
+                  diagnostics_root=None, timeout=HEALTH_TIMEOUT,
+                  proc_root="/proc", sleep_fn=time.sleep):
+    app_root = os.path.abspath(app_root)
+    feature_root = os.path.join(app_root, FEATURE_REL)
+    server_path = os.path.join(feature_root, "server.py")
+    package_sha256 = _package_sha_from_feature(feature_root)
+    server_sha256 = sha256_file(server_path)
+    # Verify all distribution bytes before making an executable process.
+    from_module = _import(server_path, "stock_first_fluidd_server_verify")
+    _root, manifest, _files = from_module.load_distribution(feature_root)
+    if manifest["package_sha256"] != package_sha256:
+        raise FeatureError("The Fluidd manifest changed during verification")
+    matches = _find_processes(app_root, None, proc_root)
+    if matches:
+        raise FeatureError("A Fluidd process for this owned installation is already running")
+    if not port_is_available(port):
+        raise FeatureError("Fluidd port {} is already in use".format(port))
+    executable = os.path.realpath(sys.executable)
+    argv = [executable, server_path, "--feature-root", feature_root,
+            "--host", "0.0.0.0", "--port", str(port)]
+    if popen is None:
+        popen = subprocess.Popen
+    diagnostics_root = diagnostics_root or os.path.join(
+        os.path.dirname(app_root), "stock-first-helper-diagnostics", "fluidd")
+    if not os.path.exists(diagnostics_root):
+        os.makedirs(diagnostics_root, mode=0o700)
+        os.chown(diagnostics_root, 0, 0)
+        os.chmod(diagnostics_root, 0o700)
+    info = os.lstat(diagnostics_root)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) != 0o700):
+        raise FeatureError("The private Fluidd diagnostics directory is unsafe")
+    log_path = os.path.join(diagnostics_root, "service.log")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    log_fd = os.open(log_path, flags, 0o600)
+    try:
+        log_stat = os.fstat(log_fd)
+        if (not stat.S_ISREG(log_stat.st_mode) or log_stat.st_uid != 0 or
+                log_stat.st_gid != 0 or log_stat.st_nlink != 1 or
+                stat.S_IMODE(log_stat.st_mode) != 0o600):
+            raise FeatureError("The private Fluidd service log is unsafe")
+        with os.fdopen(os.dup(log_fd), "ab") as log:
+            log.write(("Starting Fluidd {} on port {} package {}\n".format(
+                FEATURE_VERSION, port, package_sha256)).encode("ascii"))
+            log.flush()
+            os.fsync(log.fileno())
+        process = popen(
+            argv, cwd=app_root, stdin=subprocess.DEVNULL,
+            stdout=log_fd, stderr=log_fd, close_fds=True, start_new_session=True,
+            env={"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1",
+                 "HOME": "/mnt/UDISK/stock-first-helper"},
+        )
+    finally:
+        os.close(log_fd)
+    try:
+        runtime = _wait_ready(process, app_root, package_sha256, port,
+                              timeout=timeout, sleep_fn=sleep_fn,
+                              proc_root=proc_root)
+        if runtime["server_sha256"] != server_sha256:
+            raise FeatureError("The Fluidd server source changed during startup")
+        return runtime
+    except Exception:
+        try:
+            if process.poll() is None:
+                record = _proc_record(process.pid, proc_root)
+                candidate = _runtime_from_record(record, app_root, port, package_sha256)
+                stop_exact(candidate, app_root, proc_root=proc_root)
+        except Exception:
+            pass
+        raise
+
+
+def health(runtime, app_root, *, proc_root="/proc"):
+    runtime = _load_runtime_runtime(runtime)
+    verify_process(runtime, app_root, proc_root)
+    return probe_health(runtime["port"], runtime["package_sha256"])
+
+
+def stop_feature_process(feature, app_root, *, proc_root="/proc", kill_fn=None,
+                         sleep_fn=time.sleep):
+    runtime = feature.get("runtime")
+    if runtime is None:
+        raise FeatureError("Active Fluidd has no verified process identity")
+    return stop_exact(runtime, app_root, proc_root=proc_root, kill_fn=kill_fn,
+                      sleep_fn=sleep_fn)
+
+
+def validate_feature_package(path, expected_sha256=EXPECTED_PACKAGE_SHA256):
+    if not os.path.isfile(path) or os.path.islink(path):
+        raise FeatureError("The official Fluidd release archive is unavailable")
+    if sha256_file(path) != expected_sha256:
+        raise FeatureError("The official Fluidd release archive digest changed")
+    return True
+
+
+def _set_feature_runtime(bootstrap, app_root, registry_path, registry,
+                         feature_id, enabled, runtime=None):
+    replacement = json.loads(json.dumps(registry))
+    feature = replacement["features"].get(feature_id)
+    if not isinstance(feature, dict):
+        raise FeatureError("Fluidd is not installed with verified ownership")
+    if enabled:
+        feature["transaction_state"] = "active"
+        feature["runtime"] = _load_runtime_runtime(runtime)
+    else:
+        feature["transaction_state"] = "disabled"
+        feature.pop("runtime", None)
+    _replace_registry(bootstrap, registry_path, app_root, replacement)
+    return replacement
+
+
+def activate(app_root, recovery_manager, *, feature_id=FEATURE_ID,
+             port=RUNTIME_PORT, confirm=None, fault_hook=None):
+    if feature_id != FEATURE_ID:
+        raise FeatureError("Only the validated Fluidd feature can be activated")
+    core = recovery_manager.bootstrap
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    with core.operation_lock(udisk_root):
+        recovery_manager._require_no_owned_exchange()
+        registry_path, registry = _read_registry(core, app_root)
+        if core.run_checker(app_root, print_output=False) != 0:
+            raise FeatureError("Native stock integrity failed; Fluidd remains unchanged")
+        try:
+            printer_state = recovery_manager.state_probe()
+        except Exception as error:
+            raise FeatureError("Native printer state is unavailable; Fluidd activation is blocked") from error
+        recovery = _import(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
+                           "stock_first_fluidd_printer_state")
+        safe, reason = recovery.evaluate_static_uninstall_status(printer_state)
+        if not safe:
+            raise FeatureError("Native printer must be idle before Fluidd activation: " + reason)
+        if recovery_manager.reference_module is None:
+            recovery_manager._load_reference_module(os.path.join(
+                app_root, "scripts", "stock-first-reference.py"))
+        if not recovery_manager._verify_library_history():
+            raise FeatureError("The approved device history is unavailable")
+        healthy, reason = recovery_manager.native_check()
+        if not healthy:
+            raise FeatureError("Native services are not verified: " + reason)
+        module_path = os.path.join(app_root, "scripts", "stock-moonraker.py")
+        moonraker = _import(module_path, "stock_first_fluidd_moonraker")
+        assessment = moonraker.inspect_installed(app_root)
+        if assessment.get("classification") != moonraker.STOCK:
+            raise FeatureError("Fluidd requires healthy, verified stock Moonraker")
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Fluidd must be installed before activation")
+        if feature["transaction_state"] == "active":
+            raise FeatureError("Fluidd is already active or has a stale process record")
+        if feature["transaction_state"] != "disabled":
+            raise FeatureError("Fluidd ownership state is not activatable")
+        if not (confirm or recovery_manager.ui.confirm)(
+                "Activate official Fluidd v1.38.1 using original Creality Moonraker?"):
+            return False
+        feature_runtime_path = os.path.join(app_root, SERVER_REL)
+        core.secure_file(feature_runtime_path, 0o600)
+        reference = recovery_manager.reference_module
+        if reference is None:
+            recovery_manager._load_reference_module(os.path.join(
+                app_root, "scripts", "stock-first-reference.py"))
+            reference = recovery_manager.reference_module
+        previous = json.loads(json.dumps(feature))
+        journal = {
+            "schema": 1, "transaction": secrets.token_hex(16),
+            "operation": "activate", "feature": FEATURE_ID,
+            "phase": "prepared", "prior_registry_digest": core.registry_digest(registry),
+            "prior_feature": previous, "runtime": None, "port": port,
+            "package_sha256": _package_sha_from_feature(os.path.join(app_root, FEATURE_REL)),
+        }
+        journal_path = _write_lifecycle_journal(core, udisk_root, journal)
+        if fault_hook:
+            fault_hook("prepared")
+        runtime = start_process(app_root, port=port)
+        journal["phase"] = "process-ready"
+        journal["runtime"] = runtime
+        _replace_journal(core, journal_path, udisk_root, journal)
+        if fault_hook:
+            fault_hook("process-ready")
+        replacement = _set_feature_runtime(
+            core, app_root, registry_path, registry, FEATURE_ID, True, runtime)
+        journal["phase"] = "registry-active"
+        _replace_journal(core, journal_path, udisk_root, journal)
+        if fault_hook:
+            fault_hook("registry-active")
+        if core.run_checker(app_root, print_output=False) != 0:
+            raise FeatureError("Post-activation stock integrity failed; recovery journal was preserved")
+        if not health(runtime, app_root):
+            raise FeatureError("Fluidd lost readiness after activation")
+        _record(reference, udisk_root, "feature_activation", {
+            "feature": FEATURE_ID, "version": FEATURE_VERSION,
+            "state": "active", "port": port,
+        })
+        os.unlink(journal_path)
+        core._sync_directory(udisk_root)
+        return replacement
+
+
+def _replace_journal(bootstrap, path, udisk_root, journal):
+    parent = os.path.dirname(path)
+    bootstrap.secure_file(path)
+    previous_digest = sha256_file(path)
+    fd, temporary = tempfile.mkstemp(prefix=".feature-lifecycle-", dir=parent)
+    try:
+        os.fchown(fd, 0, 0)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(bootstrap.canonical(journal))
+            stream.flush()
+            os.fsync(stream.fileno())
+        bootstrap.secure_file(path)
+        if sha256_file(path) != previous_digest:
+            raise FeatureError("Lifecycle journal changed during publication")
+        os.replace(temporary, path)
+        bootstrap.secure_file(path)
+        bootstrap._sync_directory(udisk_root)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
+def disable(app_root, recovery_manager, *, confirm=None, fault_hook=None,
+            proc_root="/proc", kill_fn=None, sleep_fn=time.sleep):
+    core = recovery_manager.bootstrap
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    with core.operation_lock(udisk_root):
+        recovery_manager._require_no_owned_exchange()
+        registry_path, registry = _read_registry(core, app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Fluidd is not installed")
+        if feature["transaction_state"] == "disabled":
+            return True
+        if feature["transaction_state"] != "active":
+            raise FeatureError("Fluidd state is unknown; no process will be signalled")
+        runtime = _load_runtime_runtime(feature.get("runtime"))
+        # Health failure does not authorize a broad kill. Shutdown still uses
+        # the recorded PID, boot ID, start ticks, executable and exact argv.
+        if os.path.exists(os.path.join(proc_root, str(runtime["pid"]))):
+            verify_process(runtime, app_root, proc_root)
+        if not (confirm or recovery_manager.ui.confirm)(
+                "Disable the independently owned Fluidd service?"):
+            return False
+        journal = {
+            "schema": 1, "transaction": secrets.token_hex(16),
+            "operation": "disable", "feature": FEATURE_ID,
+            "phase": "prepared", "prior_registry_digest": core.registry_digest(registry),
+            "prior_feature": json.loads(json.dumps(feature)),
+            "runtime": runtime, "port": runtime["port"],
+            "package_sha256": runtime["package_sha256"],
+        }
+        journal_path = _write_lifecycle_journal(core, udisk_root, journal)
+        if fault_hook:
+            fault_hook("prepared")
+        stop_exact(runtime, app_root, proc_root=proc_root, kill_fn=kill_fn,
+                   sleep_fn=sleep_fn)
+        journal["phase"] = "process-stopped"
+        _replace_journal(core, journal_path, udisk_root, journal)
+        if fault_hook:
+            fault_hook("process-stopped")
+        replacement = _set_feature_runtime(
+            core, app_root, registry_path, registry, FEATURE_ID, False)
+        journal["phase"] = "registry-disabled"
+        _replace_journal(core, journal_path, udisk_root, journal)
+        if fault_hook:
+            fault_hook("registry-disabled")
+        if core.run_checker(app_root, print_output=False) != 0:
+            raise FeatureError("Post-disable stock integrity failed; recovery journal was preserved")
+        reference = recovery_manager.reference_module
+        if reference is None:
+            recovery_manager._load_reference_module(os.path.join(
+                app_root, "scripts", "stock-first-reference.py"))
+            reference = recovery_manager.reference_module
+        _record(reference, udisk_root, "feature_disable", {
+            "feature": FEATURE_ID, "result": "verified"})
+        os.unlink(journal_path)
+        core._sync_directory(udisk_root)
+        return replacement
+
+
+def recover_lifecycle_journal(independent_root, app_root, *, proc_root="/proc",
+                              kill_fn=None, sleep_fn=time.sleep):
+    """Fail-safe rollback to disabled state using only exact owned process IDs."""
+    core = _import(os.path.join(independent_root, "bin", "stock-first-bootstrap.py"),
+                   "stock_first_feature_recovery_bootstrap")
+    service = _import(os.path.join(independent_root, "scripts",
+                                   "stock-first-feature-service.py"),
+                      "stock_first_feature_recovery_service")
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    journal_path = os.path.join(udisk_root, LIFECYCLE_JOURNAL)
+    if not os.path.lexists(journal_path):
+        return False
+    core.secure_file(journal_path)
+    journal = core.load_json_unique(journal_path)
+    required = {"schema", "transaction", "operation", "feature", "phase",
+                "prior_registry_digest", "prior_feature", "runtime", "port",
+                "package_sha256"}
+    if (not isinstance(journal, dict) or set(journal) != required or
+            journal["schema"] != 1 or journal["feature"] != FEATURE_ID or
+            journal["operation"] not in ("activate", "disable") or
+            journal["phase"] not in ("prepared", "process-ready", "process-stopped",
+                                     "registry-active", "registry-disabled") or
+            not re.fullmatch(r"[0-9a-f]{32}", str(journal["transaction"])) or
+            not SHA_RE.fullmatch(str(journal["prior_registry_digest"])) or
+            not SHA_RE.fullmatch(str(journal["package_sha256"])) or
+            type(journal["port"]) is not int):
+        raise FeatureError("The interrupted feature lifecycle journal is invalid")
+    retained_server = os.path.join(
+        independent_root, "scripts", "stock-first-feature-payload",
+        "fluidd-server.py")
+    runtime = journal["runtime"]
+    if runtime is not None:
+        runtime = service._load_runtime_runtime(runtime)
+        if runtime["server_sha256"] != sha256_file(retained_server):
+            raise FeatureError("Retained recovery does not match the recorded server source")
+        if service._identity_is_live(runtime, app_root, proc_root, retained_server):
+            service.stop_exact(runtime, app_root, proc_root=proc_root,
+                               kill_fn=kill_fn, sleep_fn=sleep_fn,
+                               server_source_override=retained_server)
+        elif os.path.exists(os.path.join(proc_root, str(runtime["pid"]))):
+            raise FeatureError("The recorded PID exists but its identity changed; recovery will not signal it")
+    if journal["runtime"] is None:
+        matches = service._find_processes(app_root, None, proc_root)
+        if len(matches) > 1:
+            raise FeatureError("Multiple Fluidd processes match the interrupted activation")
+        if matches:
+            matched_port = int(matches[0]["argv"][-1], 10)
+            current = service._runtime_from_record(
+                matches[0], app_root, matched_port, journal["package_sha256"],
+                retained_server)
+            service.stop_exact(current, app_root, proc_root=proc_root,
+                               kill_fn=kill_fn, sleep_fn=sleep_fn,
+                               server_source_override=retained_server)
+
+    checker = os.path.join(independent_root, "scripts", "integrity",
+                           "stock-integrity-check.py")
+    approved = os.path.join(independent_root, *core.APPROVED_DIR.split("/"))
+    if core.run_checker_file(checker, approved, print_output=False) != 0:
+        raise FeatureError("Stock integrity failed during interrupted lifecycle recovery")
+
+    registry_path = os.path.join(app_root, core.REGISTRY_NAME)
+    if not os.path.exists(app_root):
+        registry = None
+        feature = None
+    else:
+        registry_path, registry = _read_registry(core, app_root)
+        feature = registry["features"].get(FEATURE_ID)
+    if not feature:
+        # A partial removal may leave files. Recovery stops the exact process
+        # and preserves every remaining file for review.
+        reference = _import(os.path.join(independent_root, "scripts",
+                                         "stock-first-reference.py"),
+                            "stock_first_feature_partial_recovery_reference")
+        _record(reference, udisk_root, "feature_recovery", {
+            "feature": FEATURE_ID, "transaction": journal["transaction"],
+            "result": "process-stopped"})
+        os.unlink(journal_path)
+        core._sync_directory(udisk_root)
+        return True
+    current_static = {"version": feature.get("version"),
+                      "owned_paths": feature.get("owned_paths")}
+    prior = journal["prior_feature"]
+    if (not isinstance(prior, dict) or
+            current_static != {"version": prior.get("version"),
+                               "owned_paths": prior.get("owned_paths")}):
+        raise FeatureError("The installed Fluidd files changed during lifecycle recovery")
+    if feature.get("transaction_state") == "active" or "runtime" in feature:
+        _set_feature_runtime(core, app_root, registry_path, registry,
+                             FEATURE_ID, False)
+    reference = _import(os.path.join(independent_root, "scripts",
+                                     "stock-first-reference.py"),
+                        "stock_first_feature_recovery_reference")
+    _record(reference, udisk_root, "feature_recovery", {
+        "feature": FEATURE_ID, "transaction": journal["transaction"],
+        "result": "verified-disabled"})
+    os.unlink(journal_path)
+    core._sync_directory(udisk_root)
+    return True
+
+
+class FluiddLifecycle:
+    """Option 03 feature lifecycle that composes with the accepted file exchange."""
+
+    def __init__(self, app_root, recovery_manager):
+        self.app_root = os.path.abspath(app_root)
+        self.recovery = recovery_manager
+        self.bootstrap = recovery_manager.bootstrap
+
+    def install_and_activate(self, archive_path, *, expected_sha256=EXPECTED_PACKAGE_SHA256,
+                             confirm=None, fault_hook=None):
+        if expected_sha256 != EXPECTED_PACKAGE_SHA256:
+            raise FeatureError("Only the pinned official Fluidd v1.38.1 package is accepted")
+        files = prepare_fluidd_files(archive_path, expected_sha256)
+        registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        if FEATURE_ID in registry["features"]:
+            raise FeatureError("Fluidd is already installed; use its verified update flow")
+        if not (confirm or self.recovery.ui.confirm)(
+                "Install and activate official Fluidd v1.38.1 with native Moonraker?"):
+            return False
+        installed = self.recovery.transact_static_feature(
+            "install", FEATURE_ID, version=FEATURE_VERSION, files=files,
+            confirm=lambda _message: True)
+        if not installed:
+            raise FeatureError("Fluidd files were not installed")
+        return activate(self.app_root, self.recovery, confirm=lambda _message: True,
+                        fault_hook=fault_hook)
+
+    def health(self, proc_root="/proc"):
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature or feature.get("transaction_state") != "active":
+            return False
+        return health(feature.get("runtime"), self.app_root, proc_root=proc_root)
+
+    def disable(self, *, confirm=None, **kwargs):
+        return disable(self.app_root, self.recovery, confirm=confirm, **kwargs)
+
+    def update(self, archive_path, *, expected_sha256=EXPECTED_PACKAGE_SHA256,
+               confirm=None, fault_hook=None):
+        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Fluidd is not installed")
+        if not (confirm or self.recovery.ui.confirm)(
+                "Update the independently owned Fluidd files, preserving native Creality services?"):
+            return False
+        was_active = feature.get("transaction_state") == "active"
+        if was_active:
+            disabled = self.disable(confirm=lambda _message: True)
+            if not disabled:
+                return False
+        files = prepare_fluidd_files(archive_path, expected_sha256)
+        if not self.recovery.transact_static_feature(
+                "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
+                confirm=lambda _message: True, fault_hook=fault_hook):
+            if was_active:
+                activate(self.app_root, self.recovery, confirm=lambda _message: True)
+            return False
+        if was_active:
+            return activate(self.app_root, self.recovery, confirm=lambda _message: True)
+        return True
+
+    def remove(self, *, confirm=None, fault_hook=None):
+        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            return True
+        if not (confirm or self.recovery.ui.confirm)(
+                "Remove the independently owned Fluidd files and stop only their verified process?"):
+            return False
+        was_active = feature.get("transaction_state") == "active"
+        if was_active and not self.disable(confirm=lambda _message: True):
+            return False
+        removed = self.recovery.transact_static_feature(
+            "remove", FEATURE_ID, confirm=lambda _message: True,
+            fault_hook=fault_hook)
+        if not removed and was_active:
+            activate(self.app_root, self.recovery, confirm=lambda _message: True)
+        return removed

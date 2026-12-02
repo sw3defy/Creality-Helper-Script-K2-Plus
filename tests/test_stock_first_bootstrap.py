@@ -115,7 +115,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap._publish_retained_recovery(*args, rename)
         self.assertEqual(original, {name: (retained / name).read_bytes() for name in original})
 
-    def test_feature_aware_recovery_migration_preserves_v1_and_approved_bytes(self):
+    def test_recovery_v3_migration_preserves_v1_v2_and_approved_bytes(self):
         self.install_first()
         current = self.retained_bundle()
         key = current.name
@@ -124,15 +124,20 @@ class StockFirstBootstrapTests(unittest.TestCase):
         old = library / "approved-recovery-v1" / key
         old.parent.mkdir(mode=0o700)
         shutil.copytree(current, old)
+        prior_v2 = library / "approved-recovery-v2" / key
+        prior_v2.parent.mkdir(mode=0o700)
+        shutil.copytree(current, prior_v2)
         old_bytes = {path.relative_to(old).as_posix(): path.read_bytes()
                      for path in old.rglob("*") if path.is_file()}
+        prior_v2_bytes = {path.relative_to(prior_v2).as_posix(): path.read_bytes()
+                          for path in prior_v2.rglob("*") if path.is_file()}
         approved_before = {name: (old / name).read_bytes()
                            for name in bootstrap._retained_paths()}
         reference_manifest = (library / key / "manifest.json").read_bytes()
         shutil.rmtree(current)
 
         def interrupted_before(_stage, _destination):
-            raise KeyboardInterrupt("before v2 publication")
+            raise KeyboardInterrupt("before v3 publication")
 
         args = (str(self.install), str(library), key, build)
         with self.assertRaises(KeyboardInterrupt):
@@ -141,13 +146,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(old_bytes, {
             path.relative_to(old).as_posix(): path.read_bytes()
             for path in old.rglob("*") if path.is_file()})
-        self.assertFalse((library / "approved-recovery-v2" / key).exists())
+        self.assertFalse((library / "approved-recovery-v3" / key).exists())
 
         rename = bootstrap._import_baseline(str(self.install))._rename_noreplace
 
         def interrupted_after(stage, destination):
             rename(stage, destination)
-            raise KeyboardInterrupt("after v2 publication")
+            raise KeyboardInterrupt("after v3 publication")
 
         with self.assertRaises(KeyboardInterrupt):
             bootstrap._publish_retained_recovery(*args, interrupted_after)
@@ -164,6 +169,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(old_bytes, {
             path.relative_to(old).as_posix(): path.read_bytes()
             for path in old.rglob("*") if path.is_file()})
+        self.assertEqual(prior_v2_bytes, {
+            path.relative_to(prior_v2).as_posix(): path.read_bytes()
+            for path in prior_v2.rglob("*") if path.is_file()})
         self.assertEqual(bootstrap._publish_retained_recovery(*args, rename), migrated)
 
     def test_independent_entry_resumes_uninstall_and_reinstall_reuses_approved_bundle(self):
@@ -1744,6 +1752,41 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(fixture_before, fixture_after)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
 
+    def test_core_update_preserves_active_fluidd_runtime_registry_and_bytes(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        relative = "features/fluidd/index.html"
+        feature_file = self.install / relative
+        feature_file.parent.mkdir(parents=True, mode=0o700)
+        feature_file.parent.parent.chmod(0o700)
+        feature_file.write_bytes(b"verified active frontend fixture")
+        feature_file.chmod(0o600)
+        registry["features"]["fluidd"] = {
+            "version": "1.38.1", "transaction_state": "active",
+            "owned_paths": [bootstrap._registry_entry(str(self.install), relative)],
+            "runtime": {
+                "pid": 9876, "start_ticks": 4321,
+                "boot_id": "12345678-1234-1234-1234-123456789abc",
+                "executable": "/usr/bin/python3",
+                "executable_sha256": "a" * 64, "argv_sha256": "b" * 64,
+                "server_sha256": "c" * 64, "package_sha256": "d" * 64,
+                "port": 8088,
+            },
+        }
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        expected = json.loads(json.dumps(registry["features"]["fluidd"]))
+        bootstrap.validate_registry(str(registry_path), str(self.install))
+        bootstrap.bootstrap(
+            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+            startup_checker=lambda _path: 0, update=True,
+            update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+            preflight=lambda *_args: None,
+        )
+        actual = bootstrap._verify_install_ownership(str(self.install))
+        self.assertEqual(actual["features"]["fluidd"], expected)
+        self.assertEqual(feature_file.read_bytes(), b"verified active frontend fixture")
+
     def test_core_update_preserves_optional_files_and_rolls_back_after_exchange(self):
         self.install_first()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -2134,7 +2177,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     for path in paths
                 }
         for path, data in blobs.items():
-            self.assertNotIn(b"\r\n", data, path)
+            self.assertNotIn(b"\n", data, path)
         with tempfile.TemporaryDirectory() as temp_dir:
             for path in paths:
                 if not path.endswith(".sh"):

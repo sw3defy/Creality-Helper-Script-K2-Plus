@@ -34,6 +34,7 @@ WORKING_VOLATILE_FILE_ALLOWLIST = frozenset((
 HISTORY_EVENTS = frozenset(("stock_capture", "firmware_change", "integrity_verification",
                            "core_install", "core_update", "feature_install",
                            "feature_update", "feature_removal", "operation_failure",
+                           "feature_activation", "feature_disable", "feature_recovery",
                            "recovery", "complete_uninstall", "reference_reuse",
                            "detected_difference", "result"))
 

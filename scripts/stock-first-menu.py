@@ -45,6 +45,7 @@ def run(app_root, already_verified=False):
     info = bootstrap.display_information(
         "VERIFIED" if startup_error is None else "UNKNOWN", verified_identity)
     statuses = ui_module.safe_status_from_registry(registry)
+    statuses[3] = _fluidd_status(app_root, bootstrap, registry)
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
@@ -88,6 +89,8 @@ def run(app_root, already_verified=False):
             _reference_library(ui, app_root)
         elif choice == 2:
             _stock_moonraker(ui, app_root)
+        elif choice == 3:
+            _fluidd_action(ui, app_root, bootstrap)
         elif choice == 24:
             _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 25:
@@ -103,6 +106,122 @@ def run(app_root, already_verified=False):
         else:
             name = ui_module.FEATURES[choice]
             ui.status("WARN", name + " is locked pending individual validation.")
+
+
+def _fluidd_status(app_root, bootstrap, registry):
+    feature = registry.get("features", {}).get("fluidd")
+    if feature is None:
+        return "AVAILABLE"
+    if feature.get("transaction_state") == "disabled":
+        return "INSTALLED"
+    if feature.get("transaction_state") != "active":
+        return "UNKNOWN"
+    try:
+        service = load(os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
+                       "stock_first_menu_fluidd_service")
+        recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
+                        "stock_first_menu_fluidd_recovery")
+        manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
+        moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
+                         "stock_first_menu_fluidd_moonraker")
+        assessment = moonraker.inspect_installed(app_root)
+        native_healthy, _reason = manager.native_check()
+        if (service.health(feature.get("runtime"), app_root) and native_healthy and
+                assessment.get("classification") == moonraker.STOCK):
+            return "HEALTHY"
+        return "NEEDS REPAIR"
+    except Exception:
+        return "UNKNOWN"
+
+
+def _fluidd_action(ui, app_root, bootstrap):
+    service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
+    recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    try:
+        service = load(service_path, "stock_first_fluidd_lifecycle")
+        recovery = load(recovery_path, "stock_first_fluidd_lifecycle_recovery")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        lifecycle = service.FluiddLifecycle(app_root, manager)
+        registry = bootstrap.validate_registry(
+            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        feature = registry["features"].get("fluidd")
+        state = feature.get("transaction_state") if feature else "absent"
+        if state not in ("absent", "disabled", "active"):
+            raise RuntimeError("Fluidd ownership state is not safe to manage.")
+        if state == "active":
+            ui.line("Fluidd actions: health, disable, update, remove, cancel")
+            action = _read_feature_action(ui, ("health", "disable", "update", "remove"))
+        elif state == "disabled":
+            ui.line("Fluidd actions: activate, update, remove, cancel")
+            action = _read_feature_action(ui, ("activate", "update", "remove"))
+        else:
+            action = "install"
+
+        if action in (None, "cancel"):
+            return
+        if action == "health":
+            healthy = lifecycle.health()
+            ui.status("OK" if healthy else "FAIL",
+                      "Fluidd process identity and health check passed." if healthy
+                      else "Fluidd is not healthy.")
+            return
+        if action in ("install", "activate"):
+            _fluidd_native_preflight(ui, app_root, bootstrap, manager)
+            archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
+            if action == "install":
+                result = lifecycle.install_and_activate(archive)
+            else:
+                result = service.activate(app_root, manager)
+        elif action == "update":
+            if state == "active":
+                _fluidd_native_preflight(ui, app_root, bootstrap, manager)
+            archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
+            result = lifecycle.update(archive)
+        elif action == "disable":
+            result = lifecycle.disable()
+        else:
+            result = lifecycle.remove()
+        if result is False:
+            ui.status("WARN", "Fluidd operation was cancelled; no success was reported.")
+        else:
+            ui.status("OK", "Fluidd operation completed and its ownership state was verified.")
+    except Exception as error:
+        ui.status("FAIL", "Fluidd operation failed; verify recovery before retrying.")
+        ui.status("WARN", str(error))
+
+
+def _read_feature_action(ui, choices):
+    while True:
+        ui._write("Choose an action (" + "/".join(choices) + "/cancel): ")
+        try:
+            answer = ui._read()
+        except (EOFError, KeyboardInterrupt):
+            return None
+        if answer is None:
+            return None
+        answer = str(answer).strip().casefold()
+        if answer in choices or answer == "cancel":
+            return answer
+        ui.status("WARN", "Choose one of the listed Fluidd actions.")
+
+
+def _fluidd_native_preflight(ui, app_root, bootstrap, manager):
+    if bootstrap.run_checker(app_root, print_output=False) != 0:
+        raise RuntimeError("Native stock integrity failed; Fluidd was not changed.")
+    status = manager.state_probe()
+    recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
+                    "stock_first_fluidd_preflight_recovery")
+    safe, reason = recovery.evaluate_static_uninstall_status(status)
+    if not safe:
+        raise RuntimeError("Printer must be idle before Fluidd activation: " + reason)
+    native_healthy, reason = manager.native_check()
+    if not native_healthy:
+        raise RuntimeError("Native services are not verified: " + reason)
+    moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
+                     "stock_first_fluidd_preflight_moonraker")
+    assessment = moonraker.inspect_installed(app_root)
+    if assessment.get("classification") != moonraker.STOCK:
+        raise RuntimeError("Fluidd requires healthy, verified stock Moonraker.")
 
 
 def _tail(ui, path, title):

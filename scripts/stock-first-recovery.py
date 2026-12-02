@@ -33,7 +33,23 @@ MAX_RESPONSE_BYTES = 512 * 1024
 SAFE_PRINT_STATES = frozenset(("standby", "idle", "complete", "cancelled"))
 SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
 CORE_FEATURE = "stock-first-core"
-RECOVERY_HANDLERS = {}
+LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
+
+
+def _stop_fluidd(feature_id, feature, app_root):
+    if feature_id != "fluidd":
+        return False
+    path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
+    module = importlib.util.spec_from_file_location("stock_first_fluidd_recovery", path)
+    if module is None or module.loader is None:
+        return False
+    service = importlib.util.module_from_spec(module)
+    module.loader.exec_module(service)
+    service.stop_feature_process(feature, app_root)
+    return True
+
+
+RECOVERY_HANDLERS = {"fluidd": _stop_fluidd}
 
 REVERT_CONFIRMATION = (
     "This will revert your printer to Stock Creality operation.\n"
@@ -447,22 +463,35 @@ class RecoveryManager:
                                                              "mode": "revert-to-stock"}):
                 raise RecoveryError("The Revert operation could not be recorded in private history.")
             for feature_id, feature in active:
+                lifecycle = {
+                    "schema": 1, "transaction": secrets.token_hex(16),
+                    "operation": "disable", "feature": feature_id,
+                    "phase": "prepared",
+                    "prior_registry_digest": self.bootstrap.registry_digest(registry),
+                    "prior_feature": json.loads(json.dumps(feature)),
+                    "runtime": feature.get("runtime"),
+                    "port": feature.get("runtime", {}).get("port", 8088),
+                    "package_sha256": feature.get("runtime", {}).get(
+                        "package_sha256", "0" * 64),
+                }
+                self._write_lifecycle_journal(lifecycle)
                 handler = self.handlers[feature_id]
                 if handler(feature_id, feature, self.app_root) is not True:
                     raise RecoveryError("Recovery handler did not verify feature disablement: " +
                                         feature_id)
-            if active:
                 replacement = json.loads(json.dumps(registry))
-                for feature_id, _ in active:
-                    replacement["features"][feature_id]["transaction_state"] = "disabled"
+                replacement["features"][feature_id]["transaction_state"] = "disabled"
+                replacement["features"][feature_id].pop("runtime", None)
                 registry_path = os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)
                 digest = self.bootstrap.registry_digest(replacement)
                 self.bootstrap.atomic_registry_update(registry_path, self.app_root,
                                                       replacement, digest)
+                registry = replacement
             self._verify_postconditions()
             if not self._record_library_event("recovery", {"state": "verified",
                                                              "mode": "revert-to-stock"}):
                 raise RecoveryError("Revert verification could not be recorded in private history.")
+            self._clear_lifecycle_journal()
             self.ui.final_result(
                 "Stock recovery verified",
                 "All registered optional features are disabled; native Creality files and settings were preserved.",
@@ -498,9 +527,25 @@ class RecoveryManager:
 
     def _require_no_owned_exchange(self):
         names = (".stock-first-core-update-transaction.json",
-                 ".stock-first-feature-transaction.json")
+                 ".stock-first-feature-transaction.json",
+                 LIFECYCLE_JOURNAL)
         if any(os.path.lexists(os.path.join(self.udisk_root, name)) for name in names):
             raise RecoveryError("Resolve the pending ownership transaction before recovery or removal.")
+
+    def _write_lifecycle_journal(self, journal):
+        path = os.path.join(self.udisk_root, LIFECYCLE_JOURNAL)
+        if os.path.lexists(path):
+            raise RecoveryError("A feature lifecycle recovery is already pending.")
+        self.bootstrap.write_exclusive(path, self.bootstrap.canonical(journal), 0o600)
+        self.bootstrap._sync_directory(self.udisk_root)
+        return path
+
+    def _clear_lifecycle_journal(self):
+        path = os.path.join(self.udisk_root, LIFECYCLE_JOURNAL)
+        if os.path.lexists(path):
+            self.bootstrap.secure_file(path)
+            os.unlink(path)
+            self.bootstrap._sync_directory(self.udisk_root)
 
     def transact_static_feature(self, action, feature_id, *, version=None, files=None,
                                 confirm=None, fault_hook=None):
@@ -777,7 +822,8 @@ class RecoveryManager:
             journal["entries"] = ordered
             journal["cursor"] = cursor
             self._write_journal(journal)
-        known_dirs = {"bin", "scripts/integrity", "scripts", "references/approved-v3",
+        known_dirs = {"bin", "scripts/integrity", "scripts",
+                      "scripts/stock-first-feature-payload", "references/approved-v3",
                       "references", "review-candidate"}
         known_dirs.update(self.bootstrap.feature_directories(journal["registry_snapshot"]))
         known_files = {item["path"] for item in ordered}
@@ -873,6 +919,11 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        lifecycle_path = os.path.join(self.udisk_root, LIFECYCLE_JOURNAL)
+        if os.path.lexists(lifecycle_path):
+            if independent_root is None:
+                raise RecoveryError("Resume the pending feature lifecycle from independent recovery.")
+            return self._resume_lifecycle(independent_root)
         if os.path.lexists(os.path.join(self.udisk_root, ".stock-first-feature-transaction.json")):
             if independent_root is None:
                 raise RecoveryError("Resume the pending feature transaction from independent recovery.")
@@ -912,6 +963,40 @@ class RecoveryManager:
                                  success=True)
             return True
         return self.complete_uninstall(confirm=lambda _message: True)
+
+    def _resume_lifecycle(self, independent_root):
+        self._load_reference_module(os.path.join(
+            independent_root, "scripts", "stock-first-reference.py"))
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history failed verification.")
+        if self._run_checker_bundle(independent_root) != 0:
+            raise RecoveryError("Approved stock integrity failed before lifecycle recovery.")
+        service_path = os.path.join(
+            independent_root, "scripts", "stock-first-feature-service.py")
+        service = importlib.util.spec_from_file_location(
+            "stock_first_independent_feature_recovery", service_path)
+        if service is None or service.loader is None:
+            raise RecoveryError("Independent feature recovery support is unavailable.")
+        service_module = importlib.util.module_from_spec(service)
+        service.loader.exec_module(service_module)
+        try:
+            recovered = service_module.recover_lifecycle_journal(
+                independent_root, self.app_root)
+        except Exception as error:
+            raise RecoveryError("The interrupted feature could not be safely stopped: " +
+                                str(error)) from error
+        if not recovered:
+            raise RecoveryError("The pending feature lifecycle was not recovered.")
+        if self._run_checker_bundle(independent_root) != 0:
+            raise RecoveryError("Approved stock integrity failed after lifecycle recovery.")
+        if not self._verify_library_history():
+            raise RecoveryError("The lifecycle recovery history failed verification.")
+        self.ui.final_result(
+            "Feature recovery verified",
+            "The exact Helper Script process is stopped and native files remain verified.",
+            success=True,
+        )
+        return True
 
 
 def run(app_root, ui=None, **kwargs):

@@ -106,3 +106,18 @@ the native producer and a control viewer continued. The relay temporarily
 counted up to five consumers. TCP-only did not establish initial video.
 Preserving the working peer or reinitializing only the failed iframe
 recovered the tested WebRTC scenarios without using the HTTP MP4 fallback.
+
+## TEST 01.09A
+
+- The first `stop_exact` smoke test exposed that a just-exited child can remain
+  briefly visible in `/proc` and can leave TCP TIME_WAIT state. Stop handling
+  now ceases checking/signaling once the recorded identity no longer matches;
+  the port probe matches the server's `SO_REUSEADDR` behavior. Immediate
+  restart, duplicate-start and PID-reuse tests passed after the correction.
+- Docker Desktop ARMv7 execution remains unavailable in this session: direct
+  execution of the cached ARM/v7 Python image and ARMv7 Alpine both fail with
+  `exec format error`. No binfmt/QEMU or Docker Desktop settings were changed.
+- A preliminary regression run from the Windows-mounted checkout as an
+  unprivileged WSL user failed tests that require root ownership and POSIX
+  directory modes. This was invalid test context; the final suite ran on a
+  root-owned Linux checkout and passed on both supported Python versions.
