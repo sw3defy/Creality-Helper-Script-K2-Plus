@@ -7,13 +7,15 @@ test register is updated.
 
 - The full suite passes on Linux Python 3.9.25 and 3.15.2. Does the target's
   CPython 3.9.12 runtime expose behavioral differences not represented by these
-  offline environments? No printer code was executed.
+  offline environments? SR.03 will run syntax/compatibility checks on the target,
+  but desktop suites still do not establish full target runtime compatibility.
 - Docker Desktop ARMv7 execution was restored and re-verified in DEV-ENV-03B;
   SR.02 did not restart Docker or repeat the completed ARM checks. No unresolved
   Docker emulation defect is currently recorded.
 - What are the measured target storage and service effects of capturing the
   full ROM, selected active `/usr/share` and Python/application trees, and
-  consistent LMDB snapshot? No physical capture was performed.
+  consistent LMDB snapshot? The authorized first attempt stopped before data
+  copy; the corrected capture and its service/storage monitoring remain pending.
 - Can LMDB `Environment.copy()` run on the live target database without
   disrupting Moonraker or changing meaningful database state? The public
   Python API is documented and target py-lmdb 0.97 is present, but no capture

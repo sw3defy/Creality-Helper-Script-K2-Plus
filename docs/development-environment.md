@@ -99,6 +99,23 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   LMDB open/copy, export, Revert, Complete Uninstall, service action or hardware
   operation occurred.
 
+## TEST SR.03 target compatibility and capture correction
+
+- The actual printer runtime is CPython 3.9.12 with py-lmdb 0.97. The offline
+  full regression suites remain Linux Python 3.9.25 and 3.15.2; they are not
+  evidence of complete target compatibility. The accepted package was parsed
+  by target Python 3.9.12, and packaged shell entrypoints passed the target
+  `/bin/sh -n` check. BusyBox is not used as a substitute for native Python.
+- The first authorized capture stopped before copying when the ROM walker
+  reached the empty `/rom/mnt/UDISK` placeholder. A narrowly allowlisted
+  exclusion now omits and records only `mnt/UDISK` from the ROM tree while
+  preserving other `/rom/mnt` content. Target retry, LMDB snapshot, complete
+  manifest and reference-reuse checks remain pending at this checkpoint.
+- Capture consent and physical-idle confirmation were supplied for this
+  assignment. A separate update consent is required only after capture and
+  reference verification pass. No native file, database, service, configuration
+  or hardware operation has been changed or invoked.
+
 ## Modified files
 
 - `AGENTS.md`, `README.md` — permanent recovery policy and current offline/physical status.

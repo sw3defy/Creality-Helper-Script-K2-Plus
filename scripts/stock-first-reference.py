@@ -24,6 +24,7 @@ LIBRARY_NAME = "stock-reference"
 SCHEMA = 1
 EXCLUDED_PREFIXES = ("proc/", "sys/", "dev/", "run/", "tmp/", "var/tmp/")
 DATABASE_SUFFIXES = (".db", ".sqlite", ".sqlite3", ".lmdb")
+ROM_EXCLUSION_ALLOWLIST = frozenset(("mnt/UDISK",))
 HISTORY_EVENTS = frozenset(("stock_capture", "firmware_change", "integrity_verification",
                            "core_install", "core_update", "feature_install",
                            "feature_update", "feature_removal", "operation_failure",
@@ -65,12 +66,31 @@ def _safe_relative(value):
     return normalized
 
 
-def _walk(source_root, selected_paths):
+def _validated_rom_exclusions(excluded_paths):
+    normalized = []
+    for path in excluded_paths:
+        value = path.replace("\\", "/") if isinstance(path, str) else None
+        if value not in ROM_EXCLUSION_ALLOWLIST:
+            raise ReferenceError("ROM exclusion is not in the reviewed allowlist.")
+        normalized.append(value)
+    return frozenset(normalized)
+
+
+def _is_excluded(logical, excluded_paths):
+    return any(logical == path or logical.startswith(path + "/")
+               for path in excluded_paths)
+
+
+def _walk(source_root, selected_paths, excluded_paths=()):
     root = os.path.abspath(source_root)
     if os.path.islink(root) or not os.path.isdir(root):
         raise ReferenceError("Source root must be a real directory.")
+    excluded_paths = _validated_rom_exclusions(excluded_paths)
     found = {}
     for selected in selected_paths:
+        if isinstance(selected, str) and _is_excluded(
+                selected.replace("\\", "/"), excluded_paths):
+            continue
         rel = _safe_relative(selected)
         source = os.path.join(root, *rel.split("/"))
         current = root
@@ -100,6 +120,9 @@ def _walk(source_root, selected_paths):
             for name in list(dirs):
                 path = os.path.join(current, name)
                 logical = os.path.relpath(path, root).replace(os.sep, "/")
+                if _is_excluded(logical, excluded_paths):
+                    dirs.remove(name)
+                    continue
                 _safe_relative(logical)
                 if os.lstat(path).st_dev != selected_device:
                     raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
@@ -111,6 +134,8 @@ def _walk(source_root, selected_paths):
             for name in files:
                 path = os.path.join(current, name)
                 logical = os.path.relpath(path, root).replace(os.sep, "/")
+                if _is_excluded(logical, excluded_paths):
+                    continue
                 _safe_relative(logical)
                 if os.lstat(path).st_dev != selected_device:
                     raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
@@ -528,7 +553,8 @@ def _lmdb_consistent_archive(source, logical, destination):
 
 def capture_reference(library_root, rom_source_root, working_source_root,
                       rom_paths, working_paths, firmware_identity,
-                      database_backup=None, database_paths=(), free_bytes=None, clock=None):
+                      database_backup=None, database_paths=(), free_bytes=None,
+                      clock=None, rom_exclusions=()):
     """Publish one immutable ROM/work snapshot for a verified build identity."""
     key = identity_key(firmware_identity)
     library_root = os.path.abspath(library_root)
@@ -555,7 +581,7 @@ def capture_reference(library_root, rom_source_root, working_source_root,
         return _capture_reference_locked(
             library_root, rom_source_root, working_source_root, rom_paths,
             working_paths, firmware_identity, key, database_backup, free_bytes, clock,
-            database_paths)
+            database_paths, rom_exclusions)
     finally:
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
         os.close(lock_fd)
@@ -563,7 +589,8 @@ def capture_reference(library_root, rom_source_root, working_source_root,
 
 def _capture_reference_locked(library_root, rom_source_root, working_source_root,
                               rom_paths, working_paths, firmware_identity, key,
-                              database_backup, free_bytes, clock, database_paths=()):
+                              database_backup, free_bytes, clock, database_paths=(),
+                              rom_exclusions=()):
     destination = os.path.join(library_root, key)
     if os.path.lexists(destination):
         manifest = validate_reference(destination)
@@ -574,7 +601,8 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                        {"reference_reused": True,
                         "reference_manifest_sha256": manifest["manifest_sha256"]})
         return {"created": False, "path": destination, "manifest": manifest}
-    rom_root, rom_files = _walk(rom_source_root, rom_paths)
+    rom_exclusions = _validated_rom_exclusions(rom_exclusions)
+    rom_root, rom_files = _walk(rom_source_root, rom_paths, rom_exclusions)
     database_paths = tuple(_safe_relative(path) for path in database_paths)
     working_without_databases = tuple(path for path in working_paths
                                       if _safe_relative(path) not in database_paths)
@@ -665,7 +693,8 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
             })
         _verify_tree(os.path.join(staging, "original-rom"), rom_entries)
         _verify_tree(os.path.join(staging, "working-snapshot"), working_entries)
-        _rom_root_after, rom_after_entries = _walk(rom_root, rom_paths)
+        _rom_root_after, rom_after_entries = _walk(
+            rom_root, rom_paths, rom_exclusions)
         _work_root_after, work_after_entries = _walk(work_root, working_without_databases)
         if (_source_state(rom_root, rom_after_entries) != rom_before or
                 _source_state(work_root, work_after_entries) != work_before):
@@ -681,6 +710,7 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
         manifest = {
             "captured_utc": (clock or datetime.datetime.now(datetime.timezone.utc)).isoformat(),
             "capture_scope": {"rom_paths": sorted(rom_paths),
+                              "rom_exclusions": sorted(rom_exclusions),
                               "working_paths": sorted(working_paths),
                               "database_paths": sorted(database_paths)},
             "firmware_identity": firmware_identity,

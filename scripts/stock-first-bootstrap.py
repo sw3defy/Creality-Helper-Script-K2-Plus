@@ -749,7 +749,8 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
         raise RuntimeError("The native Moonraker database is unavailable; a complete working reference cannot be captured.")
     result = module.capture_reference(
         library, rom_root, system_root, rom_paths, working_paths, identity,
-        database_paths=("mnt/UDISK/printer_data/database",))
+        database_paths=("mnt/UDISK/printer_data/database",),
+        rom_exclusions=("mnt/UDISK",))
     if previous_identity is not None and previous_identity != key:
         module.append_history(library, "firmware_change", key,
                               {"previous_firmware_identity_sha256": previous_identity})

@@ -14,7 +14,11 @@ remain `UNKNOWN`. Serial numbers, UUIDs, network addresses and raw CFS payloads
 are not identity fields.
 
 The ROM tree captures the mounted read-only ROM except virtual and temporary
-top-level trees (`dev`, `proc`, `sys`, `run`, and `tmp`). The active snapshot
+top-level trees (`dev`, `proc`, `sys`, `run`, and `tmp`) and the exact nested
+`/mnt/UDISK` mountpoint under `/rom`. That empty mountpoint is recorded as
+`capture_scope.rom_exclusions: ["mnt/UDISK"]`; the bounded native UDISK roots
+below are captured separately from the active filesystem. The exclusion is an
+allowlisted path, not a broad `mnt` exception. The active snapshot
 selects `/bin`, `/sbin`, `/lib`, `/usr/bin`, `/usr/sbin`, `/usr/lib`,
 `/usr/local/bin`, `/usr/local/lib`, `/opt`, `/etc`, `/usr/share`, and bounded
 native roots under `/mnt/UDISK/printer_data` and `/mnt/UDISK/creality`.
@@ -33,6 +37,13 @@ in the inspected `/etc/config`. The native web/app services and supporting code
 are covered by the selected `/usr`, `/etc`, `/opt`, and `/usr/share` paths.
 These are source/path observations, not proof that every runtime dependency or
 IPC caller has been captured.
+
+During TEST SR.03, the first production capture attempt exposed that `/rom/mnt`
+contains the UDISK mountpoint. The original walker correctly rejected copying
+the UDISK root, but did not yet support recording that exact ROM-side exclusion.
+The attempt stopped before staging any reference data and left only the library
+serialization lock. The corrected walker prunes only `mnt/UDISK`, preserves
+other `/rom/mnt` entries, and records the exclusion in the manifest.
 
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
@@ -59,7 +70,7 @@ comparison.
 | Operation | Exact path scope | Guard and result |
 |---|---|---|
 | Install ownership | `scripts/stock-first-reference.py` is added at the exact Helper Script-owned path `scripts/stock-first-reference.py`. | Included in the core ownership manifest and hash validation; removed only through its registered path on Complete Uninstall. |
-| First reference capture | ROM source `/rom` into `stock-reference/<identity>/original-rom/`; selected OS and native persistent roots above into `working-snapshot/`. | Read-only sources, explicit path validation, reject unexpected nested mount crossings and special files, preserve in-scope symlinks and hard links, hash source before/after copy, final membership/content rescan, block/inode headroom preflight, private stage and journaled publication; exclusive identity path. |
+| First reference capture | ROM source `/rom` into `stock-reference/<identity>/original-rom/`, excluding the exact ROM-side `/mnt/UDISK` mountpoint; selected OS and native persistent roots above into `working-snapshot/`. | Read-only sources, explicit path validation, allowlisted mountpoint exclusion recorded in `capture_scope`, reject all other unexpected nested mount crossings and special files, preserve in-scope symlinks and hard links, hash source before/after copy, final membership/content rescan, block/inode headroom preflight, private stage and journaled publication; exclusive identity path. |
 | Native database snapshot | `/mnt/UDISK/printer_data/database` into `working-snapshot/mnt/UDISK/printer_data/database.lmdb.tar`. | Uses the existing py-lmdb `Environment.copy()` API; missing target DB blocks production capture; non-LMDB database files fail closed without an explicit consistent-backup provider. |
 | Reuse | Existing `stock-reference/<identity>/` only. | Validates manifest, content, identity, modes and exact path inventory. Invalid or partial references block and are not overwritten. |
 | Interrupted capture recovery | Exact `.capture-<identity>.json.tmp`, `.capture-<identity>.json` journal, and its named `.reference-stage-<32-hex-nonce>/` directory. | Removes only a regular identity-scoped temporary journal owned by the library owner; validates the committed journal digest/schema/identity and exact private stage metadata before removing that named stage. Unknown files outside those reserved transaction paths are preserved. |

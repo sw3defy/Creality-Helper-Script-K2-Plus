@@ -55,3 +55,11 @@ from a read-only target inventory and records 199/199 full-suite passes on
 Linux Python 3.9.25 and 3.15.2. No printer snapshot, database copy, export,
 recovery, or uninstall has been performed. Target storage/service effects,
 database coexistence, and physical recovery remain open.
+
+TEST SR.03 preflight verified target identity, firmware, native integrity,
+service readiness, storage, and the accepted package. Its first authorized
+capture stopped before data copy because the ROM walker reached the empty
+`/rom/mnt/UDISK` mountpoint. The narrow, manifest-recorded exclusion is now
+implemented and the offline suite passes 201/201 on both Linux Python 3.9.25
+and 3.15.2. A corrected-package target retry and complete manifest/database
+verification are still required; no physical reference has yet been committed.

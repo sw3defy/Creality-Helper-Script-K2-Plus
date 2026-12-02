@@ -278,6 +278,12 @@ remains limited to the project owner's current explicit assignment.
   content before publication, reserves inode/metadata headroom, and stages the
   LMDB environment copy beside the archive. Tests use synthetic trees; no device
   reference or database snapshot has been produced.
+- TEST SR.03 directly verified the first-capture ROM edge case: `/rom/mnt/UDISK`
+  is an empty mountpoint placeholder. The initial authorized capture stopped
+  before copying. The reviewed correction skips only this exact ROM path and
+  records it in the manifest; synthetic regression coverage verifies adjacent
+  `/rom/mnt` content remains included. This is offline code evidence until the
+  corrected target package completes capture and manifest verification.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature

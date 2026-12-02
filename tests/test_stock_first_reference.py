@@ -164,6 +164,28 @@ class ReferenceLibraryTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(reference.ReferenceError):
                 reference._safe_relative(path)
 
+    def test_rom_capture_excludes_only_the_udisks_mountpoint_and_records_it(self):
+        (self.rom / "mnt/UDISK").mkdir(parents=True)
+        (self.rom / "mnt/UDISK/lower-layer-marker").write_text("exclude\n")
+        (self.rom / "mnt/vendor-readme").write_text("retain\n")
+        result = reference.capture_reference(
+            str(self.library), str(self.rom), str(self.active),
+            ("etc", "mnt", "usr/share/klipper"), ("etc", "usr/share"),
+            self.identity, rom_exclusions=("mnt/UDISK",))
+        snapshot = pathlib.Path(result["path"]) / "original-rom"
+        self.assertEqual("retain\n", (snapshot / "mnt/vendor-readme").read_text())
+        self.assertFalse((snapshot / "mnt/UDISK").exists())
+        self.assertEqual(["mnt/UDISK"],
+                         result["manifest"]["capture_scope"]["rom_exclusions"])
+        self.assertFalse(any(entry["path"].startswith("mnt/UDISK/")
+                             for entry in result["manifest"]["rom_entries"]))
+
+    def test_rom_exclusion_cannot_be_broadened(self):
+        for excluded in (("mnt",), ("mnt/UDISK/other",), ("etc",)):
+            with self.subTest(excluded=excluded), self.assertRaisesRegex(
+                    reference.ReferenceError, "allowlist"):
+                reference._walk(str(self.rom), ("etc",), excluded)
+
     def test_unexpected_nested_mount_boundary_fails_closed(self):
         nested_file = str(self.rom / "usr/share/klipper/native.py")
         original_lstat = os.lstat

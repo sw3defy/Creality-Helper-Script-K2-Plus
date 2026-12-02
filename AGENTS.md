@@ -133,6 +133,10 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
   snapshot. Record file type, source metadata, symlinks, and SHA-256 manifests;
   exclude virtual/runtime paths and bulk user files. Use a documented consistent
   database snapshot method or block capture when none is verified. Record each
+  ROM-side `/mnt/UDISK` mountpoint as the exact allowlisted exclusion when it
+  exists beneath `/rom`; never broaden this to `/rom/mnt`, and capture selected
+  persistent UDISK roots only through the separate bounded active snapshot.
+  Record this exclusion in the per-device capture scope. Record each
   capture, firmware change, integrity result, feature lifecycle event, detected
   difference, and recovery in the private chained library history. Never publish
   device IDs, credentials, or firmware contents into this repository.
