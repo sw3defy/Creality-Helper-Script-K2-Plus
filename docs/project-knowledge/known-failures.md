@@ -164,3 +164,14 @@ journaling, dependency waiting and core-update service management. The physical
 printer remains at the last historically verified core `0.3.3-dev`/recovery
 v3; no Fluidd files, procd service or boot link are installed. Physical service
 and reboot behavior are unresolved rather than accepted.
+
+## TEST 01.10 — Fluidd activation defects found before deployment
+
+The accepted offline implementation tried to use the activation journal's
+transaction ID before binding the journal object. It would leave a journal and
+stop before publishing the init definition. The procd health matcher also
+omitted the Python bytecode flag used by the supervised process, and startup
+failure attempted to reacquire the non-reentrant operation lock during cleanup.
+The deployment candidate binds the journal before publishing, measures health
+against the exact supervised command, and reuses the held lock for rollback.
+These defects were found by source inspection before target activation.

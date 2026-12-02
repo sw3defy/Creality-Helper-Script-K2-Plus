@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Transactional management for independently owned procd-managed features."""
 
+import contextlib
 import hashlib
 import http.client
 import importlib.util
@@ -138,10 +139,11 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
     if not _wait_for_fluidd_dependencies(app_root):
         return 0
     server = os.path.join(app_root, SERVER_REL)
-    argv = [python, "-B", server, "--feature-root",
+    executable = os.path.realpath(python)
+    argv = [executable, "-B", server, "--feature-root",
             os.path.join(app_root, FEATURE_REL), "--host", "0.0.0.0",
             "--port", str(RUNTIME_PORT)]
-    os.execv(python, argv)
+    os.execv(executable, argv)
     return 127
 
 
@@ -457,12 +459,13 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                 "Enable and start official Fluidd v1.38.1 under native procd?"):
             return False
         prior = list(feature.get("service_resources", []))
-        journal_path = _write_procd_journal(core, udisk_root, {
+        journal = {
             "schema": 1, "transaction": secrets.token_hex(16),
             "operation": "enable", "phase": "prepared",
             "prior_registry_digest": core.registry_digest(registry),
             "prior_feature": json.loads(json.dumps(feature)),
-        })
+        }
+        journal_path = _write_procd_journal(core, udisk_root, journal)
         init_entry = _write_procd_definition(app_root,
                     next((item for item in prior if item.get("path") == PROCD_INIT), None),
                     journal["transaction"])
@@ -482,14 +485,13 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             _call_procd("start", runner=runner)
             deadline = time.monotonic() + health_wait
             while time.monotonic() < deadline:
-                if probe_health(RUNTIME_PORT, _package_sha_from_feature(
-                        os.path.join(app_root, FEATURE_REL))):
+                if procd_health(app_root, core):
                     return True
                 sleep_fn(0.1)
             raise FeatureError("Fluidd did not become healthy after procd start")
         except BaseException:
             disable_procd(app_root, recovery_manager, confirm=lambda _message: True,
-                          runner=runner)
+                          runner=runner, _lock_held=True)
             raise
 
 
@@ -503,7 +505,7 @@ def procd_health(app_root, bootstrap):
                 procd_resource_paths(True)):
             return False
         package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
-        matches = _find_processes(app_root, None, "/proc")
+        matches = _find_processes(app_root, None, "/proc", procd=True)
         if len(matches) != 1:
             return False
         record = matches[0]
@@ -514,11 +516,11 @@ def procd_health(app_root, bootstrap):
 
 
 def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess.run,
-                  fault_hook=None):
+                  fault_hook=None, _lock_held=False):
     """Stop Fluidd and remove only its registered enablement links."""
     core = recovery_manager.bootstrap
     udisk_root = os.path.dirname(os.path.abspath(app_root))
-    with core.operation_lock(udisk_root):
+    with (contextlib.nullcontext() if _lock_held else core.operation_lock(udisk_root)):
         recovery_manager._require_no_owned_exchange()
         registry_path, registry = _read_registry(core, app_root)
         feature = registry["features"].get(FEATURE_ID)
@@ -819,8 +821,10 @@ def _expected_argv(app_root, port):
             "--host", "0.0.0.0", "--port", str(port)]
 
 
-def _find_processes(app_root, port, proc_root="/proc"):
+def _find_processes(app_root, port, proc_root="/proc", *, procd=False):
     expected = _expected_argv(app_root, port or RUNTIME_PORT)
+    if procd:
+        expected.insert(1, "-B")
     if port is None:
         expected = expected[:-1]
     results = []

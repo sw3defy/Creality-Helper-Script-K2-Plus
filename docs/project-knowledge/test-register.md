@@ -311,3 +311,20 @@ The generated boot wrapper waits for the exact UDISK-owned service-manager
 script before invoking Python. The runner defers while any core, feature,
 recovery, lifecycle, or procd journal is present. Synthetic coverage verifies
 procd-journal delay and the Revert-to-Stock handler's exact procd cleanup path.
+
+## TEST 01.10 — Physical Fluidd acceptance preflight
+
+- **PASS (direct target, read-only):** the installed core and ownership registry
+  report 0.3.3-dev with no optional features. The installed core selects
+  recovery v4 and retains v1 through v4. Independent v4 verification passed the
+  stock checker, and the 49-entry private history chain validated. The committed
+  reference manifest digest matches the history and prior accepted evidence.
+- **PASS (direct target, read-only):** Klipper reported ready and standby, the
+  required native processes were present, the privately staged Fluidd archive
+  matched its pinned digest, and no transaction journal was present.
+- **PASS (offline):** the two new activation and process-identity fixtures
+  passed. The focused service suite passed 19/19 on Python 3.9.25, and the
+  complete suite passed 253/253 on Python 3.9.25 and 3.15.2.
+- **NOT RUN:** core update, Fluidd installation, browser and service workflow
+  tests, reboot, removal, and reinstall. The core update requires approval for
+  the exact package before transfer or installation.

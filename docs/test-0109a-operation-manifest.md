@@ -179,3 +179,28 @@ proven by a configuration fixture.
 `docs/feature-installation-and-recovery.md`;
 `docs/native-frontend-acceptance-0109.md`; this operation manifest; and the
 six `docs/project-knowledge/` documents. No printer path was changed.
+
+## TEST 01.10 — Physical acceptance sequence
+
+1. Capture read-only ownership, approved baseline and reference checks,
+   independent recovery, private history, native service state and the pinned
+   Fluidd archive digest before changing the target.
+2. Obtain approval for the exact core package. Transfer only its production
+   components to a private staging directory. Verify the archive again and
+   run the production bootstrap update. Verify recovery v5, preserved baseline
+   and reference bytes, the history chain, and native stock integrity.
+3. Obtain separate Fluidd installation approval. Use production Option 03.
+   Verify exactly one owned service and its registered init definition and
+   two links. Compare the native and full Fluidd macro panels and run the
+   authorized browser workflows with a disposable upload.
+4. Test duplicate-instance prevention, recovery from termination of the
+   exact owned service process, disable and reactivation. Check native
+   health and stock integrity before and after the service tests.
+5. After those checks pass, obtain approval for one controlled reboot.
+   Observe Fluidd returning without a start command. Verify a single process,
+   stock integrity, history, native Moonraker, Klipper, and read-only CFS
+   status. Ask the owner to check touchscreen, Creality Print and native
+   camera operation. Physical power interruption is outside this test.
+6. Use production removal with its confirmation. Verify the service and its
+   registered startup resources are gone and stock health passes. Obtain
+   separate reinstall approval and verify the reinstalled service is healthy.

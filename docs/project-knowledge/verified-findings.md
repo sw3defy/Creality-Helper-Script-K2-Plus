@@ -592,3 +592,12 @@ registered procd cleanup handler and has an offline routing test. Generated
 init syntax passed BusyBox `sh -n` and ShellCheck. The full offline suite passed
 251/251 on Python 3.9.25 and 251/251 on Python 3.15.2. These results do not
 verify native procd execution, target boot order, or physical reboot behavior.
+
+## TEST 01.10 — Starting target state
+
+Read-only inspection verified an installed 0.3.3-dev core with no optional
+feature entries. The installed core selects retained recovery v4. Its read-only
+verification passed stock integrity. The reference manifest's canonical digest
+matched the previously accepted digest and the current validated history chain.
+Private byte digests for the approved baseline files and the reference manifest
+were captured separately for post-update comparison.

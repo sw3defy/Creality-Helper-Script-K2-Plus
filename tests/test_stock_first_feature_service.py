@@ -1,5 +1,6 @@
 """Offline lifecycle tests using only synthetic web assets and a local process."""
 
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -71,6 +72,43 @@ class FluiddPackageBindingTests(unittest.TestCase):
 
 
 class ProcdServiceContractTests(unittest.TestCase):
+    def test_activation_uses_written_journal_id_and_verifies_owned_process(self):
+        manager = mock.Mock()
+        manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()
+        manager.bootstrap.run_checker.return_value = 0
+        manager.native_check.return_value = (True, "")
+        recovery = mock.Mock()
+        recovery.evaluate_static_uninstall_status.return_value = (True, "")
+        moonraker = mock.Mock()
+        moonraker.inspect_installed.return_value = {"classification": moonraker.STOCK}
+        registry = {"features": {"fluidd": {"transaction_state": "disabled"}}}
+        with mock.patch.object(service, "_read_registry", return_value=("registry", registry)), \
+                mock.patch.object(service, "_import", side_effect=[recovery, moonraker]), \
+                mock.patch.object(service, "_write_procd_journal", return_value="journal") as write, \
+                mock.patch.object(service, "_write_procd_definition") as publish, \
+                mock.patch.object(service, "_make_procd_links"), \
+                mock.patch.object(service, "_set_procd_state"), \
+                mock.patch.object(service, "_replace_journal"), \
+                mock.patch.object(service, "_clear_procd_journal"), \
+                mock.patch.object(service, "_call_procd"), \
+                mock.patch.object(service, "procd_health", return_value=True) as health:
+            manager.bootstrap.load_json_unique.side_effect = lambda _: dict(write.call_args.args[2])
+            self.assertTrue(service.activate_procd(service.INSTALL_ROOT, manager,
+                                                  confirm=lambda _: True))
+        self.assertEqual(publish.call_args.args[2], write.call_args.args[2]["transaction"])
+        health.assert_called_once_with(service.INSTALL_ROOT, manager.bootstrap)
+
+    def test_supervised_command_matches_procd_process_lookup(self):
+        with mock.patch.object(service, "_fluidd_service_enabled", return_value=True), \
+                mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=True), \
+                mock.patch.object(service.os, "execv") as execute:
+            service.run_procd_fluidd(python=sys.executable)
+        argv = execute.call_args.args[1]
+        with mock.patch.object(service.os, "listdir", return_value=["123"]), \
+                mock.patch.object(service, "_proc_record", return_value={"argv": argv, "uid": 0}):
+            self.assertEqual(len(service._find_processes(
+                service.INSTALL_ROOT, service.RUNTIME_PORT, procd=True)), 1)
+
     def test_init_definition_uses_native_procd_and_bounded_respawn(self):
         value = service.procd_init_bytes().decode("ascii")
         self.assertIn("#!/bin/sh /etc/rc.common", value)
