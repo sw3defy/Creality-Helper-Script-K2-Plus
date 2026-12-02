@@ -36,10 +36,11 @@ test register is updated.
   private-directory export was tested.
 - Does the target filesystem honor the implemented fsync/rename journal sequence
   through actual power loss? Only offline ext4 exception injection is available.
-- TEST SR.04 is blocked by approved baseline retention and the availability of
-  the recovery entry point through finalization. See the failure register for
-  the two source findings. Physical uninstall, owner checks of touchscreen,
-  Creality Print and camera, and physical reinstall remain pending.
+- SR.04A resolved the two SR.04 blockers in a physical uninstall and reinstall.
+  The independent entry point passed stock verification with the core absent,
+  and reinstall reused the original approved bundle. The owner reported that
+  the touchscreen, Creality Print connectivity, and native camera preview
+  worked while the core was absent. See the [test register](test-register.md).
 
 ## Creality-compatible Moonraker candidate
 

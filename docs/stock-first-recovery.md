@@ -1,7 +1,8 @@
 # Stock First recovery design and offline verification
 
 Updated 2026-12-02. This document describes the independently owned recovery
-code and its limits. It does not authorize or record a printer-side mutation.
+code and its limits. For the physical SR.04A outcome, see the
+[test register](project-knowledge/test-register.md#test-sr04a--recovery-independence).
 
 ## Required behavior
 

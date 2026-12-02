@@ -53,4 +53,7 @@ durable unlink intent to handle interruption after removal but before cursor
 publication. The physical option 32 run passed in SR.04A. With the installation
 removed, the independent entry point passed stock verification, the retained
 approved files and capture manifest matched their original digests, and the
-history chain validated. Physical reinstall remains a separate acceptance step.
+history chain validated. The separately approved physical reinstall then reused
+the original approved files byte for byte and verified the existing capture.
+The installed component hashes and ownership registry passed. Journal
+interruption and resume were exercised with disposable Linux fixtures.

@@ -214,12 +214,11 @@ library after simulated Complete Uninstall.
 
 ## TEST SR.04 readiness
 
-The accepted core's Complete Uninstall removes the approved schema-3 baseline
-and inventory from the installation. It also deletes their temporary verification
-copies during finalization. The regular bootstrap can reuse the separate library
-entry, but generates a new schema-3 bundle for an absent installation. The
-installed recovery entry point and bootstrap support also lie within the removal
-scope. Physical uninstall and reinstall stopped at preflight. See the
+The `0.3.0-dev` Complete Uninstall would have removed the approved schema-3
+baseline and inventory and deleted their temporary copies. Its bootstrap would
+have generated a new schema-3 bundle for an absent installation. The installed
+recovery entry point and bootstrap support also lay within the removal scope.
+SR.04 stopped at preflight. See the
 [failure register](project-knowledge/known-failures.md#test-sr04-preflight-blockers).
 
 Future first captures report source scans, ROM and active snapshot copying,
@@ -242,11 +241,18 @@ for an identity with prior core history when the original bundle is missing
 or fails validation. Use of an approved bundle keeps the original schema-3
 creation metadata and hashes intact. See the [recovery design](stock-first-recovery.md).
 
+SR.04A verified this lifecycle on the printer. The approved files and committed
+capture manifest matched their original digests after both Complete Uninstall
+and reinstall. The independent checker passed with the installation absent.
+The owner reported a working touchscreen, Creality Print connectivity, and native
+camera preview at that point. The production reinstall reused the committed
+capture, logged a reuse event, and completed in 165.12 seconds as measured by
+bootstrap. See the [test register](project-knowledge/test-register.md).
+
 ## Remaining acceptance
 
-- Create the reference on the target only under a separately authorized
-  physical assignment; measure storage, LMDB and service impact, and verify
-  recovery/power-loss behavior on the target filesystem.
+- Verify recovery behavior during power loss on the target filesystem under
+  a separately authorized procedure. SR.04A used offline fault injection.
 - SR.02 passed the complete offline suite on Linux Python 3.9.25 and 3.15.2.
   DEV-ENV-03B restored and verified ARMv7 emulation. See the table above for
   those results and the SR.03 section for physical evidence.
@@ -254,19 +260,16 @@ creation metadata and hashes intact. See the [recovery design](stock-first-recov
   history events. Feature installation, update and removal paths do not yet
   exist; their menu options remain locked and they must use this API before
   becoming available.
-- The first device-specific reference is published and validates on this
-  printer. Verify actual external export, preservation through Complete
-  Uninstall, and the captured tree against any future native-format stock
-  integrity acceptance.
-- Verify the reference survives real Complete Uninstall and export to external
-  storage; synthetic tests alone do not prove physical recovery.
+- Verify export to external storage and the captured tree against any future
+  native-format stock integrity acceptance.
 - Verify full Fluidd and Mainsail macro groups/parameters against their exact
   builds while preserving native macros and settings.
 - Identify a reliable native CFS-operation-idle source before permitting
   Revert to Stock, runtime switching, or other CFS-affecting actions. Complete
-  Uninstall uses a separate offline-tested static-file predicate that tolerates
+  Uninstall uses a separate static-file predicate that tolerates
   CFS UNKNOWN only while all features are disabled and print/pause/idle-timeout/
-  probe/native-service/stock-integrity gates pass; this is not physical testing.
+  probe/native-service/stock-integrity gates pass. The physical procedure
+  also required the owner's idle confirmation and separate uninstall consent.
 
 ## TEST SR.02 target acceptance procedure
 

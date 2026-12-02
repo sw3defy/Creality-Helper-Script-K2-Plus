@@ -332,6 +332,13 @@ remains limited to the project owner's current explicit assignment.
   appended a valid history event. The read-only menu reports options 02–30
   locked; stock integrity is VERIFIED, Moonraker/Klippy is ready, native Fluidd
   is HTTP 200, and print state is standby. No optional feature was activated.
+- SR.04A physically updated the core to `0.3.1-dev`, removed it through
+  production option 32, and reinstalled it with separate owner consent. The
+  independent checker verified stock with the installation absent. The
+  approved schema-3 bundle and committed capture manifest matched their
+  original digests after both operations. The owner reported the native
+  touchscreen, Creality Print connection, and camera preview working while
+  the core was absent. The final menu kept optional actions locked.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature
