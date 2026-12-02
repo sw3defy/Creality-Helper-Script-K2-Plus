@@ -53,6 +53,14 @@ of a nested mount. The walker now compares the nearest mount ID in
 stopped before staging; this correction is offline-tested but not yet verified
 by a complete target capture.
 
+The subsequent target copy scan found two native `wpa_supplicant` Unix control
+sockets beneath `/etc`. They are runtime endpoints and cannot be reproduced by
+archiving. The bounded capture omits socket objects from the ROM/active
+inventories, records their exact relative paths in private capture-scope metadata,
+and verifies the socket set has not changed before publication. Other unsupported
+special files remain fatal. The offline synthetic regression passes; target
+capture remains to be verified.
+
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
 delay-image/video media, local G-code, generated thumbnail media, OTA archives,

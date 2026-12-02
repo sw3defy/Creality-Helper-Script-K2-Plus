@@ -115,6 +115,14 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   the target's `/proc/self/mountinfo`; targeted tests passed 25/25 and full
   suites passed 202/202 on Linux Python 3.9.25 and 3.15.2. A new target retry,
   LMDB snapshot, complete manifest and reference-reuse checks remain pending.
+- The following target copy attempt encountered two native `wpa_supplicant`
+  AF_UNIX sockets under `/etc`. A scoped scan found no FIFO, character, or block
+  device in the selected active roots. The transaction removed its private
+  stage and journal; no library reference or native state was changed. Socket
+  objects are now omitted and their relative paths recorded in the manifest,
+  with final rescan requiring the same socket set. The targeted reference tests
+  passed 26/26 and the full suite passed 203/203 on Linux Python 3.9.25 and
+  3.15.2. Target retry remains pending.
 - Capture consent and physical-idle confirmation were supplied for this
   assignment. A separate update consent is required only after capture and
   reference verification pass. No native file, database, service, configuration

@@ -290,6 +290,12 @@ remains limited to the project owner's current explicit assignment.
   The reference walker now compares mount IDs from `/proc/self/mountinfo` so
   genuine nested mounts still fail closed. Offline tests cover both conditions;
   target capture has not yet passed.
+- A scoped read-only scan of the selected active snapshot paths found two native
+  AF_UNIX `wpa_supplicant` control sockets and no FIFO, character, or block
+  devices. They are runtime endpoints and must not be archived as files. The
+  implementation omits sockets from the tree and records their relative paths
+  in the private manifest; final rescan must confirm the set is stable. A
+  synthetic test covers socket omission and recording.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature

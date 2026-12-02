@@ -66,3 +66,11 @@ stopped before copy because overlay lower-layer files have a different `st_dev`
 from merged directories. Mount-ID boundary checking is now implemented and
 passes its offline regressions. A new target package retry is pending; no
 physical reference has yet been committed.
+
+The next capture reached file copying and correctly refused native Wi-Fi
+control sockets under `/etc`. A scoped target scan found two such sockets and
+no other special-file types. The reference code now omits and records sockets
+while continuing to fail closed on other special files. The targeted suite
+passed 26/26 and the complete suite passed 203/203 on Linux Python 3.9.25 and
+3.15.2. A new target package retry is pending; no physical reference has yet
+been committed.

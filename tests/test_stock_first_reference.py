@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import pathlib
+import socket
 import sys
 import tarfile
 import tempfile
@@ -212,6 +213,19 @@ class ReferenceLibraryTests(unittest.TestCase):
                 _root, entries = reference._walk(
                     str(self.rom), ("usr/share/klipper",))
         self.assertIn("usr/share/klipper/native.py", entries)
+
+    def test_capture_excludes_and_records_stable_runtime_sockets(self):
+        socket_path = self.active / "etc/native-control.sock"
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            listener.bind(str(socket_path))
+            result = self.capture()
+        finally:
+            listener.close()
+        snapshot = pathlib.Path(result["path"]) / "working-snapshot"
+        self.assertFalse((snapshot / "etc/native-control.sock").exists())
+        self.assertEqual(["etc/native-control.sock"], result["manifest"][
+            "capture_scope"]["working_runtime_socket_exclusions"])
 
     def test_unverified_database_copy_method_blocks_capture(self):
         (self.active / "etc/native.sqlite3").write_bytes(b"database")

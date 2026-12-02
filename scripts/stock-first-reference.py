@@ -113,7 +113,7 @@ def _mount_id(path, entries=None):
     return max(matches)[1]
 
 
-def _walk(source_root, selected_paths, excluded_paths=()):
+def _walk(source_root, selected_paths, excluded_paths=(), socket_exclusions=None):
     root = os.path.abspath(source_root)
     if os.path.islink(root) or not os.path.isdir(root):
         raise ReferenceError("Source root must be a real directory.")
@@ -172,6 +172,9 @@ def _walk(source_root, selected_paths, excluded_paths=()):
                 _safe_relative(logical)
                 if _mount_id(path, mount_entries) != selected_mount:
                     raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
+                if stat.S_ISSOCK(os.lstat(path).st_mode) and socket_exclusions is not None:
+                    socket_exclusions.add(logical)
+                    continue
                 found[logical] = path
     return root, found
 
@@ -635,11 +638,16 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                         "reference_manifest_sha256": manifest["manifest_sha256"]})
         return {"created": False, "path": destination, "manifest": manifest}
     rom_exclusions = _validated_rom_exclusions(rom_exclusions)
-    rom_root, rom_files = _walk(rom_source_root, rom_paths, rom_exclusions)
+    rom_socket_exclusions = set()
+    working_socket_exclusions = set()
+    rom_root, rom_files = _walk(
+        rom_source_root, rom_paths, rom_exclusions, rom_socket_exclusions)
     database_paths = tuple(_safe_relative(path) for path in database_paths)
     working_without_databases = tuple(path for path in working_paths
                                       if _safe_relative(path) not in database_paths)
-    work_root, work_files = _walk(working_source_root, working_without_databases)
+    work_root, work_files = _walk(
+        working_source_root, working_without_databases,
+        socket_exclusions=working_socket_exclusions)
     estimated = _estimate(rom_files) + _estimate(work_files)
     database_sources = {}
     for logical in database_paths:
@@ -726,11 +734,17 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
             })
         _verify_tree(os.path.join(staging, "original-rom"), rom_entries)
         _verify_tree(os.path.join(staging, "working-snapshot"), working_entries)
+        rom_socket_exclusions_after = set()
+        working_socket_exclusions_after = set()
         _rom_root_after, rom_after_entries = _walk(
-            rom_root, rom_paths, rom_exclusions)
-        _work_root_after, work_after_entries = _walk(work_root, working_without_databases)
+            rom_root, rom_paths, rom_exclusions, rom_socket_exclusions_after)
+        _work_root_after, work_after_entries = _walk(
+            work_root, working_without_databases,
+            socket_exclusions=working_socket_exclusions_after)
         if (_source_state(rom_root, rom_after_entries) != rom_before or
-                _source_state(work_root, work_after_entries) != work_before):
+                _source_state(work_root, work_after_entries) != work_before or
+                rom_socket_exclusions_after != rom_socket_exclusions or
+                working_socket_exclusions_after != working_socket_exclusions):
             raise ReferenceError("Selected source paths changed during reference capture.")
         for logical, original_state in database_before.items():
             _db_root_after, db_after_entries = _walk(work_root, (logical,))
@@ -744,7 +758,10 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
             "captured_utc": (clock or datetime.datetime.now(datetime.timezone.utc)).isoformat(),
             "capture_scope": {"rom_paths": sorted(rom_paths),
                               "rom_exclusions": sorted(rom_exclusions),
+                              "rom_runtime_socket_exclusions": sorted(rom_socket_exclusions),
                               "working_paths": sorted(working_paths),
+                              "working_runtime_socket_exclusions": sorted(
+                                  working_socket_exclusions),
                               "database_paths": sorted(database_paths)},
             "firmware_identity": firmware_identity,
             "firmware_identity_sha256": key,
