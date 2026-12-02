@@ -46,3 +46,15 @@ The [camera diagnostic](../native-moonraker-frontend-compatibility.md) proves
 that a workstation relay can share the native video source. Any production
 addition needs a separate scope, authentication preservation, exact ownership
 and tested recovery. The diagnostic has no production entry point.
+
+## TEST 01.05 — Keep native authorization and camera transport
+
+Retain native reserved-path denials and native HTTP-only user management.
+Do not bind a WebSocket caller's identity to a trusted proxy address or
+return a synthesized authorization response.
+
+Run one optional relay per printer source. Fan out H.264 without transcode.
+Keep still decoding demand-driven and shared. The tested workstation
+supervisor is independent of native startup. Production publication awaits
+authenticated reconnect and a feature-preserving transaction and recovery
+review.

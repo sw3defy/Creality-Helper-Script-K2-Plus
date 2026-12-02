@@ -361,6 +361,19 @@ remains limited to the project owner's current explicit assignment.
 See the [compatibility matrix](../native-moonraker-frontend-compatibility.md)
 for exact outcome boundaries and camera resource measurements.
 
+## TEST 01.05 — Native transport and camera
+
+- The target's authorization source explicitly declares the two user reads
+  HTTP-only. Directory reads of `config_examples` and `docs` returned native
+  reserved-path 403 from both transports. G-code, config and logs were
+  readable.
+- No local nginx MJPEG backend was listening on any of ports 8080–8083.
+  The existing native WebRTC service supplied the video.
+- Both official frontends decoded the same live source for 60 seconds,
+  rendered a shared JPEG, and resumed on refresh. Native process counts
+  stayed constant. Browser decode latency and resource limits are described
+  in the [TEST 01.05 report](../native-frontend-integration-0105.md).
+
 ## Evidence references
 
 - TEST 01.03B compared selected live code with the committed device reference:

@@ -3,11 +3,13 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const http = require('node:http')
-const { pipeline } = require('node:stream')
+const { pipeline, Readable } = require('node:stream')
 const { createRequire } = require('node:module')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const { cameraRead, httpRead, rpcRead } = require('./read-policy.cjs')
+const { sharedSnapshot } = require('./camera-snapshot.cjs')
+const { cameraBase, cameraQuery } = require('./camera-relay.cjs')
 
 const [, , workspaceArg, nativeArg, browserPath] = process.argv
 if (!workspaceArg || !nativeArg || !browserPath) {
@@ -30,10 +32,12 @@ const contentTypes = {
 }
 const order = ['fluidd', 'mainsail']
 const localCamera = process.env.K2_LOCAL_CAMERA === '1'
-const cameraBase = 'http://127.0.0.1:19840'
-const cameraQuery = '?src=diagnostic_camera'
+const cameraAuth = process.env.K2_CAMERA_AUTH
+if (localCamera && !/^Basic [A-Za-z0-9+/=]+$/.test(cameraAuth ?? '')) {
+  throw new Error('Expected the credential supplied by the camera relay supervisor')
+}
+const extended = process.env.K2_DIAGNOSTIC_EXTENDED === '1'
 const exec = promisify(execFile)
-let snapshotTask
 
 async function sampleCamera() {
   const key = process.env.K2_DIAGNOSTIC_SSH_KEY
@@ -63,22 +67,25 @@ async function sampleCamera() {
   }
 }
 
-function captureSnapshot() {
-  if (!snapshotTask) {
-    snapshotTask = exec(path.join(workspace, 'ffmpeg.exe'), [
-      '-nostdin', '-v', 'error', '-rw_timeout', '7000000',
-      '-i', cameraBase + '/api/stream.mp4' + cameraQuery,
-      '-map', '0:v:0', '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1',
-    ], {encoding:'buffer', timeout:12000, maxBuffer:2 * 1024 * 1024, windowsHide:true})
-      .then(({ stdout }) => {
-        if (stdout[0] !== 255 || stdout[1] !== 216 || stdout.at(-2) !== 255 || stdout.at(-1) !== 217) {
-          throw new Error('No complete JPEG was decoded')
-        }
-        return stdout
-      }).finally(() => { snapshotTask = null })
+const captureSnapshot = sharedSnapshot(async () => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12000)
+  try {
+    const stream = await fetch(cameraBase + '/api/stream.mp4' + cameraQuery, {
+      headers:{authorization:cameraAuth}, signal:controller.signal, redirect:'error',
+    })
+    if (!stream.ok || !stream.body) throw new Error('The snapshot camera source was unavailable')
+    const decode = exec(path.join(workspace, 'ffmpeg.exe'), [
+      '-nostdin', '-v', 'error', '-i', 'pipe:0', '-map', '0:v:0',
+      '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1',
+    ], {encoding:'buffer', signal:controller.signal, maxBuffer:2 * 1024 * 1024, windowsHide:true})
+    pipeline(Readable.fromWeb(stream.body), decode.child.stdin, () => {})
+    return (await decode).stdout
+  } finally {
+    clearTimeout(timer)
+    controller.abort()
   }
-  return snapshotTask
-}
+})
 
 function bridgeCameraUrl(url) {
   return localCamera && url.pathname === '/go2rtc/api/ws' &&
@@ -128,6 +135,7 @@ function bridge(name, port, fixtures = false) {
   const assets = path.join(workspace, name)
   const origin = 'http://127.0.0.1:' + port
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 })
+  const cameraClients = new Set()
   const server = http.createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host || !req.url?.startsWith('/') ||
         req.url.startsWith('//') || req.url.includes('\\')) {
@@ -187,10 +195,15 @@ function bridge(name, port, fixtures = false) {
     if ((!cameraSocket && req.url !== '/websocket') || req.headers.origin !== origin ||
         req.headers.host !== new URL(origin).host) { socket.destroy(); return }
     sockets.handleUpgrade(req, socket, head, client => {
+      if (cameraSocket) {
+        cameraClients.add(client)
+        client.once('close', () => cameraClients.delete(client))
+      }
       const dst = cameraSocket ? new URL('/api/ws' + cameraQuery, cameraBase) :
         new URL('/websocket', native)
       dst.protocol = 'ws:'
-      const upstream = new WebSocket(dst, { handshakeTimeout: 5000, maxPayload: 2 * 1024 * 1024 })
+      const upstream = new WebSocket(dst, {handshakeTimeout:5000, maxPayload:2 * 1024 * 1024,
+        headers:cameraSocket ? {authorization:cameraAuth} : undefined})
       const pending = new Map()
       const queued = []
       const close = () => { upstream.terminate(); client.terminate() }
@@ -211,9 +224,10 @@ function bridge(name, port, fixtures = false) {
         }
         if (payload.method === 'notify_status_update') notifications++
         if (pending.has(payload.id)) {
-          const method = pending.get(payload.id)
+          const { method, directoryRoot } = pending.get(payload.id)
           pending.delete(payload.id)
-          record(method, payload.error ? ('rpc-' + payload.error.code) : 'native-result',
+          record(directoryRoot ? method + '/' + directoryRoot : method,
+            payload.error ? ('rpc-' + payload.error.code) : 'native-result',
             summary(method, payload.result))
           if (fixtures && method === 'server.webcams.list' &&
               Array.isArray(payload.result?.webcams) && payload.result.webcams.length === 0) {
@@ -253,7 +267,12 @@ function bridge(name, port, fixtures = false) {
           return
         }
         if (pending.has(payload.id) || pending.size >= 128) return close()
-        pending.set(payload.id, payload.method)
+        const directory = payload.method === 'server.files.get_directory' &&
+          typeof payload.params?.path === 'string' ? payload.params.path.split('/')[0] : undefined
+        const directoryRoot = directory === undefined ? undefined :
+          ['gcodes', 'config', 'config_examples', 'docs', 'logs', 'timelapse'].includes(directory) ?
+            directory : 'other'
+        pending.set(payload.id, {method:payload.method, directoryRoot})
         if (upstream.readyState === WebSocket.OPEN) upstream.send(data.toString())
         else if (upstream.readyState === WebSocket.CONNECTING) queued.push(data.toString())
         else close()
@@ -283,6 +302,10 @@ function bridge(name, port, fixtures = false) {
     sockets.close()
     server.closeAllConnections()
     server.close()
+  }, interruptCamera:() => {
+    const count = cameraClients.size
+    for (const client of cameraClients) client.terminate()
+    return count
   }, evidence: () => ({ statusNotifications: notifications, routes: [...rows.values()] }) }
 }
 
@@ -292,11 +315,34 @@ async function main() {
   const allowedOrigins = new Set(gateways.map(gateway => gateway.origin))
   const baseline = localCamera ? await sampleCamera() : null
   let liveSample
-  let browser
-  try {
-    for (const gateway of gateways) await gateway.start()
-    browser = await chromium.launch({ executablePath: browserPath, headless: true })
-    const context = await browser.newContext({ viewport: {width: 1365, height: 900}, serviceWorkers:'block' })
+  const healthController = new AbortController()
+  let healthMonitor
+  let nativeHealth = 0
+  const healthErrors = []
+  const activeCameras = new Set()
+  const nativeSamples = []
+  async function checkNativeHealth() {
+    try {
+      const status = await fetch(new URL('/server/info', native), {
+        redirect:'error', signal:AbortSignal.any([healthController.signal, AbortSignal.timeout(3000)]),
+      })
+      if (!status.ok || (await status.json()).result?.klippy_state !== 'ready') {
+        healthErrors.push('native Klippy readiness check failed')
+        await browser?.close()
+        return false
+      }
+      nativeHealth++
+      return true
+    } catch {
+      if (!healthController.signal.aborted) {
+        healthErrors.push('native Moonraker health request failed')
+        await browser?.close()
+      }
+      return false
+    }
+  }
+  async function diagnosticContext(browser) {
+    const context = await browser.newContext({viewport:{width:1365,height:900}, serviceWorkers:'block'})
     await context.route('**/*', route => {
       if (allowedOrigins.has(new URL(route.request().url()).origin)) return route.continue()
       return route.abort()
@@ -307,12 +353,28 @@ async function main() {
           (url.pathname === '/websocket' || bridgeCameraUrl(url))) route.connectToServer()
       else route.close()
     })
+    return context
+  }
+  const waitForVideo = page => page.waitForFunction(() => [...document.querySelectorAll('video')]
+    .some(video => video.getVideoPlaybackQuality().totalVideoFrames > 0),
+    undefined, {timeout:18000}).catch(() => null)
+  let browser
+  try {
+    for (const gateway of gateways) await gateway.start()
+    if (extended && !await checkNativeHealth()) throw new Error(healthErrors[0])
+    browser = await chromium.launch({ executablePath: browserPath, headless: true })
+    if (extended) healthMonitor = setInterval(checkNativeHealth, 5000)
+    const context = await diagnosticContext(browser)
     const screens = await Promise.all(gateways.map(async gateway => {
       const page = await context.newPage()
       let errors = 0
       page.on('pageerror', () => errors++)
+      const started = Date.now()
       await page.goto(gateway.origin, {waitUntil:'domcontentloaded', timeout:20000})
-      await page.waitForTimeout(localCamera ? 15000 : 7000)
+      const firstFrame = localCamera && extended ? await waitForVideo(page) : null
+      const startupMillis = firstFrame ? Date.now() - started : null
+      await firstFrame?.dispose()
+      await page.waitForTimeout(localCamera ? (extended ? 1500 : 15000) : 7000)
       const inspect = async () => page.evaluate(() => {
         const text = document.body.innerText
         return {
@@ -333,6 +395,9 @@ async function main() {
       const initial = await inspect()
       let advanced = false
       let snapshot = null
+      let interrupted = null
+      let decodedStill = null
+      const sustained = []
       if (localCamera) {
         await page.waitForTimeout(2500)
         const next = await inspect()
@@ -340,21 +405,55 @@ async function main() {
           next.decodedVideo[0]?.frames > initial.decodedVideo[0].frames)
         liveSample ??= (async () => {
           const response = await fetch(cameraBase + '/api/streams' + cameraQuery, {
-            signal:AbortSignal.timeout(2500),
+            signal:AbortSignal.timeout(2500), redirect:'error', headers:{authorization:cameraAuth},
           })
           const stream = response.ok ? await response.json() : {}
           const streams = {producers:stream.producers?.length, consumers:stream.consumers?.length}
           return {...streams, nativeProcesses:await sampleCamera()}
         })()
         await liveSample
+        if (extended) {
+          if (advanced) activeCameras.add(gateway.origin)
+          if (activeCameras.size === 2) console.error('Both browser camera feeds are live for the sustained viewing check.')
+          let previous = (await inspect()).decodedVideo[0]?.frames ?? 0
+          for (let interval = 0; interval < 6; interval++) {
+            await page.waitForTimeout(10000)
+            const current = (await inspect()).decodedVideo[0]?.frames ?? 0
+            sustained.push(current - previous)
+            previous = current
+            if (gateway === gateways[0] && (interval === 1 || interval === 3)) {
+              nativeSamples.push(await sampleCamera())
+            }
+          }
+        }
         snapshot = await page.evaluate(async () => {
+          const started = performance.now()
           const response = await fetch('/go2rtc/api/frame.jpeg?src=diagnostic_camera')
           if (!response.ok) return {status: response.status}
           const image = await createImageBitmap(await response.blob())
-          const dimensions = {status:response.status, width:image.width, height:image.height}
+          const dimensions = {status:response.status, width:image.width, height:image.height,
+            millis:Math.round(performance.now() - started)}
           image.close()
           return dimensions
         }).catch(() => ({status:'browser-error'}))
+        if (extended) {
+          decodedStill = await page.evaluate(() => {
+            const video = [...document.querySelectorAll('video')].find(item => item.videoWidth > 0)
+            if (!video) return null
+            const canvas = document.createElement('canvas')
+            canvas.width = video.videoWidth
+            canvas.height = video.videoHeight
+            canvas.getContext('2d').drawImage(video, 0, 0)
+            return { width:canvas.width, height:canvas.height,
+              jpeg:canvas.toDataURL('image/jpeg').startsWith('data:image/jpeg;base64,') }
+          }).catch(() => null)
+          const closed = gateway.interruptCamera()
+          await page.waitForTimeout(10000)
+          const before = (await inspect()).decodedVideo[0]?.frames ?? 0
+          await page.waitForTimeout(2000)
+          const after = (await inspect()).decodedVideo[0]?.frames ?? 0
+          interrupted = {closed, resumed:after > before}
+        }
       }
       const nav = await page.locator('a[href]').evaluateAll(anchors => [...new Set(
         anchors.map(el => el.getAttribute('href')).filter(href => /^(?:\/|#\/)(?:jobs|files|gcodes|history|settings)(?:[/?#]|$)/.test(href))
@@ -368,12 +467,28 @@ async function main() {
       await page.goto(gateway.origin, {waitUntil:'domcontentloaded'})
       await page.reload({waitUntil:'domcontentloaded'})
       await page.waitForTimeout(localCamera ? 12000 : 4500)
-      return { initial, advanced, snapshot, pages, refreshed: await inspect(), pageErrors: errors }
+      return { initial, advanced, startupMillis, sustained, snapshot, decodedStill, interrupted, pages,
+        refreshed: await inspect(), pageErrors: errors }
     }))
     const evidence = order.map((name, i) => ({ name, ...screens[i], ...gateways[i].evidence() }))
-    console.log(JSON.stringify({ webcamFixture:fixtures, baseline,
-      simultaneousCamera:await liveSample, evidence }, null, 2))
+    let browserRestart
+    if (localCamera && extended && healthErrors.length === 0) {
+      await browser.close()
+      browser = await chromium.launch({executablePath:browserPath, headless:true})
+      const restarted = await diagnosticContext(browser)
+      browserRestart = await Promise.all(gateways.map(async (gateway, index) => {
+        const page = await restarted.newPage()
+        await page.goto(gateway.origin, {waitUntil:'domcontentloaded', timeout:20000})
+        const video = await waitForVideo(page)
+        await video?.dispose()
+        return {name:order[index], videoDecoded:Boolean(video)}
+      }))
+    }
+    console.log(JSON.stringify({ webcamFixture:fixtures, baseline, nativeHealth, healthErrors,
+      simultaneousCamera:await liveSample, nativeSamples, evidence, browserRestart }, null, 2))
   } finally {
+    clearInterval(healthMonitor)
+    healthController.abort()
     if (browser) await browser.close()
     for (const gateway of gateways) gateway.stop()
   }

@@ -101,6 +101,14 @@ test register is updated.
 
 ## Evidence gaps
 
+TEST 01.05 narrowed the root errors and established bounded simultaneous
+streaming. Full app workflows for settings, uploads, thumbnails, and macro
+grouping/visibility remain open. The camera feature needs an authenticated
+deployment and recovery design, automatic signaling recovery, and a
+concurrent owner observation of the native touchscreen and Creality Print
+previews. A synthetic browser request to a fixture is separate from a real
+application UI or device result.
+
 TEST 01.04 could not locate the named TEST02.30, TEST03.06, MR46H and MR46L
 records in available local project and reference materials. The accepted
 native Fluidd build comparison and available historical camera records were

@@ -188,3 +188,16 @@ Physical checks remain out of scope.
 | Read-only request policy | **PASS (offline):** two Node tests verify scope and refuse upload, delete, settings mutations, print start and other hardware commands. All diagnostic scripts passed their syntax checks. No official frontend write transaction was tested. |
 | Post-test native verification | **PASS (target reads):** installed ownership, original approval, capture manifest and history validated, and the retained independent checker exited zero. Native Fluidd and Moonraker responded, Klipper stayed ready, and the native CFS status object remained readable. |
 | Production acceptance | **BLOCKED:** production authentication, ownership/recovery, unresolved frontend behavior, and camera coexistence and sustained load remain open. No target deployment, native restart, or mechanical validation was performed. |
+
+## TEST 01.05 — Native frontend and camera integration
+
+| Check | Result and boundary |
+|---|---|
+| Native auth and directory root cause | **PASS (target reads/source):** HTTP-only user routes explain -32601. Both transports preserved reserved-path 403 for `config_examples` and `docs`. G-code, config and logs were readable. All four nginx MJPEG backend ports had no listeners. |
+| Relay integrity and authentication | **PASS (offline):** six Node tests cover target URL, executable identity and linked-file rejection, bounded shared JPEGs, and refusal of native mutations. The pinned real loopback backend required its per-run credential and rejected a disabled endpoint. |
+| Browser fixture | **PASS (offline, transport only):** on both pinned clients' origins, synthesized upload, file notification, image decode, settings read after reload, unauthorized refusal and one synthetic command dispatch. The test drives those transactions directly. It does not validate the apps' production write flows. |
+| Concurrent live camera | **PASS (target):** both unmodified frontends advanced 1080p video throughout the sustained window. Both rendered snapshots, refreshed, and displayed video after a full browser process restart. One producer and two consumers, stable native process counts and 24 successful readiness checks in the final run. See the [integration report](../native-frontend-integration-0105.md) for the sampling limits. |
+| Camera signaling interruption | **FAIL (target viewing, diagnostic disconnect only):** neither client resumed automatically after the diagnostic closed its camera WebSocket. Both recovered on refresh. |
+| Core regression | **PASS (offline):** 208 tests each on Linux Python 3.9.25 and 3.15.2. Linux-local checkout with root-owned fixtures. BusyBox shell parsing passed. |
+| Final cleanup and stock state | **PASS (workstation and target reads):** temporary listeners and run configuration removed. Installed ownership, reference history, retained approval and independent stock checker passed. Native Moonraker and Fluidd responded, Klipper was ready, and CFS status was readable. |
+| Production acceptance | **BLOCKED:** owner observations during simultaneous playback, automatic reconnect, authenticated app workflows and feature lifecycle are unverified. Optional options remain locked. |

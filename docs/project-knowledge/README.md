@@ -18,6 +18,7 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [Moonraker candidate](../moonraker-candidate.md) | Pinned upstream candidate, compatibility register, operations, tests, and blockers |
 | [TEST 01.03B target readiness](../moonraker-target-readiness-0103b.md) | ARMv7 interpreter probe, committed native reference comparison, and remaining Option 02 gates |
 | [TEST 01.04 native Moonraker compatibility](../native-moonraker-frontend-compatibility.md) | Official browser results, native API compatibility, and live camera diagnostic |
+| [TEST 01.05 native frontend and camera integration](../native-frontend-integration-0105.md) | Native transport and permissions findings, camera candidate and remaining acceptance gates |
 | [This index](README.md) | Scope and evidence-handling rules |
 
 ## Evidence classes

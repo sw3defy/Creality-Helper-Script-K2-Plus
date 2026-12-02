@@ -83,3 +83,12 @@ interruption and resume were exercised with disposable Linux fixtures.
   some directory requests. Keep both error behaviors visible.
 - The native Mainsail settings namespace was absent. The local read policy
   refused both clients' settings writes. This is separate from native failure.
+
+## TEST 01.05 clarifications
+
+- Native Moonraker reserves `config_examples` and `docs` for direct
+  directory access. Preserve the observed 403 on both browser RPC and HTTP.
+  Native source confirms the authorization endpoints at issue are HTTP-only.
+- Neither official camera player restored video on its own after the
+  diagnostic terminated its signaling socket. The ordinary browser refresh
+  recovered both. Retain the gap as a release blocker.
