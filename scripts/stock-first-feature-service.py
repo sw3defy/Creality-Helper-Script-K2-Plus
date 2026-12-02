@@ -118,7 +118,7 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
 
 
 def _load_bootstrap_module(app_root):
-    return _import(os.path.join(app_root, "scripts", "stock-first-bootstrap.py"),
+    return _import(os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
                    "stock_first_procd_bootstrap")
 
 

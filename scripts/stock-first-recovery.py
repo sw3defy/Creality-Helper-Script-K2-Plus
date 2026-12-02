@@ -946,7 +946,8 @@ class RecoveryManager:
         if os.path.lexists(procd_path):
             if independent_root is None:
                 raise RecoveryError("Resume the pending procd service transaction from independent recovery.")
-            return self._resume_procd_lifecycle(independent_root)
+            with self.bootstrap.operation_lock(self.udisk_root):
+                return self._resume_procd_lifecycle(independent_root)
         lifecycle_path = os.path.join(self.udisk_root, LIFECYCLE_JOURNAL)
         if os.path.lexists(lifecycle_path):
             if independent_root is None:
@@ -986,6 +987,10 @@ class RecoveryManager:
             raise RecoveryError("There is no Complete Uninstall journal to resume.")
 
     def _resume_procd_lifecycle(self, independent_root):
+        self._load_reference_module(os.path.join(independent_root, "scripts",
+                                                 "stock-first-reference.py"))
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history failed verification.")
         service_path = os.path.join(independent_root, "scripts",
                                     "stock-first-feature-service.py")
         service = importlib.util.spec_from_file_location(
@@ -1009,6 +1014,9 @@ class RecoveryManager:
             raise RecoveryError("Native services could not be verified after procd recovery: " + reason)
         if not self._verify_library_history():
             raise RecoveryError("The device-specific operation history failed verification.")
+        if not self._record_library_event("feature_recovery", {
+                "feature": "fluidd", "result": "prior-service-state-verified"}):
+            raise RecoveryError("The verified procd recovery could not be recorded.")
         self.ui.final_result("Service recovery verified",
                              "The prior exact procd service state and stock integrity were restored.",
                              success=True)

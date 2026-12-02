@@ -93,6 +93,31 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
+    def test_procd_resume_loads_retained_history_before_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            (scripts / "stock-first-feature-service.py").write_text(
+                "def recover_procd_transaction(*args):\n    return True\n",
+                encoding="utf-8")
+            ui = FakeUI()
+            manager = recovery.RecoveryManager(
+                str(root / recovery.APP_NAME), ui, bootstrap_module=FakeBootstrap())
+            checks = mock.Mock()
+            checks.history.side_effect = lambda: checks.load.called
+            with mock.patch.object(manager, "_load_reference_module", checks.load), \
+                    mock.patch.object(manager, "_verify_library_history", checks.history), \
+                    mock.patch.object(manager, "_run_checker_bundle", return_value=0), \
+                    mock.patch.object(manager, "native_check", return_value=(True, "")), \
+                    mock.patch.object(manager, "_record_library_event", return_value=True) as record:
+                self.assertTrue(manager._resume_procd_lifecycle(str(root)))
+            self.assertEqual(checks.mock_calls[0], mock.call.load(
+                str(scripts / "stock-first-reference.py")))
+            record.assert_called_once_with("feature_recovery", {
+                "feature": "fluidd", "result": "prior-service-state-verified"})
+            self.assertTrue(ui.results[-1][1]["success"])
+
     def test_revert_routes_active_fluidd_through_exact_procd_cleanup(self):
         calls = []
         fake_service = type("Service", (), {

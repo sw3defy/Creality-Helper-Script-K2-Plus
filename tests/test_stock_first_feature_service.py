@@ -72,6 +72,15 @@ class FluiddPackageBindingTests(unittest.TestCase):
 
 
 class ProcdServiceContractTests(unittest.TestCase):
+    def test_procd_loads_bootstrap_from_production_install_layout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            installed = root / "bin" / "stock-first-bootstrap.py"
+            installed.parent.mkdir()
+            shutil.copyfile(ROOT / "scripts" / "stock-first-bootstrap.py", installed)
+            core = service._load_bootstrap_module(str(root))
+            self.assertEqual(pathlib.Path(core.__file__), installed)
+
     def test_activation_uses_written_journal_id_and_verifies_owned_process(self):
         manager = mock.Mock()
         manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()

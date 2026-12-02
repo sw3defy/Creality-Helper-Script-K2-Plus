@@ -337,5 +337,17 @@ before running further physical checks.
 - **PASS (direct target, read-only):** the Fluidd ZIP remained pinned and
   private, required native processes and the idle gate passed, and the three
   startup paths and port 8088 were available. No lifecycle journal was present.
-- **NOT RUN:** Fluidd installation, browser and service workflow tests, reboot,
-  removal, and reinstall. Fluidd installation requires separate owner approval.
+- **PARTIAL (direct target):** approved production Option 03 verified native
+  Moonraker and installed 257 owned Fluidd paths. Activation failed at the
+  bootstrap import, leaving the feature disabled with a procd journal.
+- **PARTIAL (direct target):** independent v5 resume removed the incomplete
+  procd resources and journal. It returned an error during final history
+  verification. Separate checks validated the 58-entry chain, registry,
+  native readiness, stock integrity, and the absence of the incomplete init
+  definition, temporary file, both startup links and the journal.
+  See [known failures](known-failures.md#test-0110--fluidd-activation-defects-found-before-deployment).
+- **PASS (offline):** corrected bootstrap-path and recovery-history fixtures.
+  Focused service and recovery tests passed 31/31 on Linux Python 3.9.25.
+  The full suite passed 255/255 on Linux Python 3.9.25 and 3.15.2.
+- **NOT RUN:** production browser and automatic service workflows, reboot,
+  removal and reinstall. The corrected core package requires separate approval.

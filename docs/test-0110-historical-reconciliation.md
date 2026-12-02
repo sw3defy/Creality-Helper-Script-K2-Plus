@@ -40,3 +40,11 @@ for an unavailable exact test record.
 | Duplicate start, exit recovery, disable, reactivation and independent active-service recovery | **NOT PREVIOUSLY TESTED** on target procd. Confirm service identity from ownership, process metadata and procd state. Test only the exact add-on process. Reuse offline interruption fixtures and verify the independent recovery entry point while the add-on is unavailable. Any further recovery mutation remains subject to its production predicates. |
 | Controlled reboot | **NOT PREVIOUSLY TESTED** with these startup links. One explicitly approved reboot after preceding checks pass. Combine automatic startup, single instance, stock/history, native service and read-only CFS checks with the owner’s touchscreen, Creality Print and camera observations. |
 | Production Fluidd removal and reinstall | **NOT PREVIOUSLY TESTED** for this procd implementation. Verify service and exact owned startup resource removal, preserve native health, then reinstall with owner approval. Leave enabled after verification. |
+
+During TEST 01.10, the production install committed the official distribution
+in the disabled state. Automatic activation and independent recovery reporting
+then exposed the installed bootstrap path and retained history initialization
+defects recorded in [known failures](project-knowledge/known-failures.md).
+After the corrected core migration is approved, resume at production
+activation of the verified disabled feature. Reuse its existing owned
+distribution and perform the remaining targeted acceptance checks.

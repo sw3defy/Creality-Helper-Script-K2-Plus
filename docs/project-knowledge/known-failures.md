@@ -175,3 +175,17 @@ failure attempted to reacquire the non-reentrant operation lock during cleanup.
 The deployment candidate binds the journal before publishing, measures health
 against the exact supervised command, and reuses the held lock for rollback.
 These defects were found by source inspection before target activation.
+
+The first production Option 03 install committed 257 distribution paths with
+Fluidd disabled. Activation then failed because the procd service manager
+imported the bootstrap from the source layout (`scripts/`) instead of its
+registered installed path (`bin/`). The retained v5 recovery command removed
+the incomplete startup definition and journal, but returned failure during
+its final history check because that route had not loaded the retained
+reference module. The history chain independently validated afterward.
+
+The correction uses the installed bootstrap path and loads and validates the
+independent history before procd recovery under the operation lock. It records
+verified recovery after the stock and native health checks. The new core
+package is 0.3.5-dev with retained recovery v6. The prior v5 bundle remains
+available for historical verification.
