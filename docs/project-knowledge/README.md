@@ -96,6 +96,14 @@ manifest records 386 scoped ROM/active differences. Root-only storage is about
 more than 26 GB remained free. Capture took about 17 minutes, measured from the
 target process elapsed-time check shortly before return; this is approximate,
 not a recorded monotonic start/end interval. Existing core `0.2.0-dev` passed
-read-only ownership/layout verification; updating to the accepted package is
-pending its separate required confirmation. Reference reuse and post-update
-checks are also pending.
+read-only ownership/layout verification; after separate owner confirmation the
+transactional update installed
+`0.3.0-dev`, retained the approved baseline, and passed the incoming stock
+checker. All 11 installed source components match the accepted package and all
+18 registered owned paths validate. The read-only menu validated the reference;
+the production reuse path then reused it and appended one valid reuse event.
+Post-update menu showed options 02–30 locked. Moonraker was ready, Fluidd HTTP
+200, print state standby, and stock integrity verified. One verifier-generated
+bytecode artifact was removed from the exact Helper Script path and the final
+verification was rerun with bytecode generation disabled. No native Creality
+component was changed or activated.

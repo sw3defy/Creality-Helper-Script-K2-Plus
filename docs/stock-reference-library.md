@@ -103,9 +103,11 @@ configuration, calibration or hardware was modified. LMDB `Environment.copy()`
 completed during live operation on this target. The two mutable CFS state files
 were individually copied and hashed, but their values are not guaranteed to
 represent one atomic point in time and are never eligible for automatic restore.
-The Helper Script core remained `0.2.0-dev` at the time of this capture; the
-verified `0.3.0-dev` package update is a separate operation requiring its own
-confirmation.
+At capture time the Helper Script core was `0.2.0-dev`; after a separate owner
+confirmation the transactional updater installed `0.3.0-dev`, validated all 11
+source components against the accepted package, and preserved the approved
+baseline. The production reference-reuse path validated and reused this library
+entry after update.
 
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,

@@ -23,6 +23,9 @@ test register is updated.
   verification. This records a successful observation on this device only; it
   does not establish behavior on other targets or validate every database
   consumer's consistency expectations.
+- The accepted development core update and reference reuse both passed on this
+  device. This is not a feature deployment or fleet-wide compatibility result;
+  each optional feature still requires its own offline and physical acceptance.
 - Feature installation/update/removal call sites do not exist yet. How should
   each future feature transaction use the shared history event API? These
   options must stay locked until event ordering and verified failure outcomes

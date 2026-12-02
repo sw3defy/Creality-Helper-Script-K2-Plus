@@ -321,6 +321,15 @@ remains limited to the project owner's current explicit assignment.
   Validation returned 11,885 ROM entries, 11,728 working entries and 386
   scoped ROM/active differences. This does not establish target-wide software
   compatibility or prove simultaneous consistency of live CFS state files.
+- After the accepted physical update confirmation, the existing transactional
+  updater installed core `0.3.0-dev` from the exact package commit, reported the
+  approved reference preserved, and passed incoming/post-publication stock
+  checks. The final ownership registry and exact layout validate with 18 owned
+  paths; all 11 source components byte-match the accepted package. The
+  installed production reference path returned reuse rather than recapture and
+  appended a valid history event. The read-only menu reports options 02–30
+  locked; stock integrity is VERIFIED, Moonraker/Klippy is ready, native Fluidd
+  is HTTP 200, and print state is standby. No optional feature was activated.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature

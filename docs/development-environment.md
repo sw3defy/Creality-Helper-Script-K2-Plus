@@ -142,14 +142,17 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
   left more than 26 GB free. Approximate capture duration was 17 minutes based
   on the observed target process elapsed time shortly before return; no precise
   start/end timer was recorded.
-- Capture consent and physical-idle confirmation were supplied for this
-  assignment. A separate update consent is required only after capture and
-  reference verification pass. Post-capture checks report Moonraker HTTP ready,
-  print state `standby`, and native Fluidd HTTP 200. The existing `0.2.0-dev`
-  core and its 15 owned paths pass read-only registry/layout checks; updating to
-  verified `0.3.0-dev` remains pending its separate confirmation. No native
-  file, database, service, configuration or hardware operation has been changed
-  or invoked.
+- Capture and physical-idle confirmation were supplied first; a separate
+  confirmation then authorized the core update. The transactional update from
+  `0.2.0-dev` to `0.3.0-dev` succeeded, reported the approved baseline
+  preserved, and final registry/layout validation passed with 18 owned paths.
+  All 11 installed source components match the exact accepted package. The
+  read-only menu validated one device reference and showed options 02–30 locked.
+  The production reference path reused the reference and recorded a valid
+  history event. Post-update checks report stock integrity verified, Moonraker
+  Klippy `ready`, print state `standby`, and native Fluidd HTTP 200. No optional
+  feature was activated and no native file, database, service, configuration
+  or hardware operation was changed or invoked.
 
 ## Modified files
 
