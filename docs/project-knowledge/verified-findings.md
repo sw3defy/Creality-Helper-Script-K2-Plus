@@ -301,6 +301,17 @@ remains limited to the project owner's current explicit assignment.
   capture. It still checks directory type, owner, group, permissions, selected
   child membership, regular-file content, and socket set. This is offline test
   evidence; the target's previous changed path was not retained.
+- A later private diagnostic compared target source-state snapshots around the
+  failed long capture and identified native mutable CFS and GUI state JSON
+  files. A short read-only sample confirmed continuous updates to the two CFS
+  files. The code now allows content/size/mtime variance only for two exact CFS
+  JSON paths, one exact GUI upload-offset path, and the date-shaped GUI pipe
+  JSON name; file type, uid, gid, mode, path membership, and per-copy digest
+  verification remain required. Changed paths are listed only in the root-only
+  private capture manifest. This is a scoped consistency policy for an
+  immutable point-in-time copy, not permission to restore or classify the live
+  values as original stock. Synthetic tests and the complete 205-test suites
+  pass on Python 3.9.25 and 3.15.2. Physical publication is still pending.
 - Chained history is wired for reference capture/difference/reuse, firmware
   identity changes detected during startup/bootstrap, core installation/update,
   routine integrity, recovery attempts/failures, and Complete Uninstall. Feature

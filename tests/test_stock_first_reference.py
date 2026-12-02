@@ -256,6 +256,28 @@ class ReferenceLibraryTests(unittest.TestCase):
         finally:
             listener.close()
 
+    def test_only_known_volatile_files_may_change_during_working_snapshot(self):
+        path = "mnt/UDISK/creality/userdata/box/material_box_info.json"
+        before = {path: ("file", 0, 0, 0o600, 20, 1, "before")}
+        after = {path: ("file", 0, 0, 0o600, 24, 2, "after")}
+        self.assertEqual([path], reference._validated_working_volatile_changes(
+            before, after))
+
+        changed_mode = {path: ("file", 0, 0, 0o644, 24, 2, "after")}
+        with self.assertRaisesRegex(reference.ReferenceError, "source paths changed"):
+            reference._validated_working_volatile_changes(before, changed_mode)
+
+        unexpected = {"etc/native.conf": ("file", 0, 0, 0o600, 8, 2, "changed")}
+        with self.assertRaisesRegex(reference.ReferenceError, "source paths changed"):
+            reference._validated_working_volatile_changes(
+                {"etc/native.conf": ("file", 0, 0, 0o600, 8, 1, "old")},
+                unexpected)
+
+        dated_pipe = "mnt/UDISK/creality/gui/config/pipe-20261202.json"
+        self.assertEqual([dated_pipe], reference._validated_working_volatile_changes(
+            {dated_pipe: ("file", 0, 0, 0o600, 8, 1, "old")},
+            {dated_pipe: ("file", 0, 0, 0o600, 8, 2, "new")}))
+
     def test_unverified_database_copy_method_blocks_capture(self):
         (self.active / "etc/native.sqlite3").write_bytes(b"database")
         with self.assertRaisesRegex(reference.ReferenceError, "consistent backup"):

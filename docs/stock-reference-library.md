@@ -68,6 +68,20 @@ containing explicitly excluded runtime sockets, while retaining ownership,
 permission, child-file, and socket-set verification. A complete target capture
 is still required to validate this correction.
 
+Later private read-only comparison identified active CFS and GUI state JSON
+files that changed during the long capture interval. The CFS pair also changed
+repeatedly during a short sample. A subsequent offline-tested revision allows
+content, size and mtime variance only for the exact two CFS state files, the
+specific GUI upload-offset file, and GUI pipe-state files with the documented
+date-shaped filename. The copy still verifies each captured file's digest and
+preserves/checks path, type, owner, group and mode; additions/removals and all
+other file changes remain fatal. A private root-only manifest records the
+changed relative paths. This makes the captured state a bounded point-in-time
+snapshot; it does not claim that rapidly changing CFS records are mutually
+transactional, and these files are never restored automatically. Offline
+coverage is 28 targeted and 205 full regression tests on Python 3.9.25 and
+3.15.2. A successful target reference is still required.
+
 The active scope also includes `printer_data/config`, the `printer_data/database`
 LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
 delay-image/video media, local G-code, generated thumbnail media, OTA archives,

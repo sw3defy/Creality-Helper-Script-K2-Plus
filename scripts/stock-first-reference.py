@@ -26,6 +26,11 @@ SCHEMA = 1
 EXCLUDED_PREFIXES = ("proc/", "sys/", "dev/", "run/", "tmp/", "var/tmp/")
 DATABASE_SUFFIXES = (".db", ".sqlite", ".sqlite3", ".lmdb")
 ROM_EXCLUSION_ALLOWLIST = frozenset(("mnt/UDISK",))
+WORKING_VOLATILE_FILE_ALLOWLIST = frozenset((
+    "mnt/UDISK/creality/userdata/box/material_box_info.json",
+    "mnt/UDISK/creality/userdata/box/tn_data.json",
+    "mnt/UDISK/creality/gui/config/upload_data_offset.json",
+))
 HISTORY_EVENTS = frozenset(("stock_capture", "firmware_change", "integrity_verification",
                            "core_install", "core_update", "feature_install",
                            "feature_update", "feature_removal", "operation_failure",
@@ -267,6 +272,25 @@ def _source_state(root, entries, volatile_directory_metadata=()):
             item += (_file_hash(path),)
         state[logical] = item
     return state
+
+
+def _is_working_volatile_file(path):
+    if path in WORKING_VOLATILE_FILE_ALLOWLIST:
+        return True
+    return bool(re.fullmatch(
+        r"mnt/UDISK/creality/gui/config/pipe-[0-9]{8}\.json", path))
+
+
+def _validated_working_volatile_changes(before, after):
+    changed = {path for path in set(before) | set(after)
+               if before.get(path) != after.get(path)}
+    for path in changed:
+        previous = before.get(path)
+        current = after.get(path)
+        if (not _is_working_volatile_file(path) or previous is None or
+                current is None or previous[:4] != current[:4]):
+            raise ReferenceError("Selected source paths changed during reference capture.")
+    return sorted(changed)
 
 
 def _copy_tree(source_root, entries, destination, database_backup=None):
@@ -754,10 +778,15 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
         _work_root_after, work_after_entries = _walk(
             work_root, working_without_databases,
             socket_exclusions=working_socket_exclusions_after)
-        if (_source_state(rom_root, rom_after_entries,
-                          _socket_parent_directories(rom_socket_exclusions_after)) != rom_before or
-                _source_state(work_root, work_after_entries,
-                              _socket_parent_directories(working_socket_exclusions_after)) != work_before or
+        rom_after_state = _source_state(
+            rom_root, rom_after_entries,
+            _socket_parent_directories(rom_socket_exclusions_after))
+        work_after_state = _source_state(
+            work_root, work_after_entries,
+            _socket_parent_directories(working_socket_exclusions_after))
+        working_volatile_changes = _validated_working_volatile_changes(
+            work_before, work_after_state)
+        if (rom_after_state != rom_before or
                 rom_socket_exclusions_after != rom_socket_exclusions or
                 working_socket_exclusions_after != working_socket_exclusions):
             raise ReferenceError("Selected source paths changed during reference capture.")
@@ -775,6 +804,7 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                               "rom_exclusions": sorted(rom_exclusions),
                               "rom_runtime_socket_exclusions": sorted(rom_socket_exclusions),
                               "working_paths": sorted(working_paths),
+                              "working_volatile_file_changes": working_volatile_changes,
                               "working_runtime_socket_exclusions": sorted(
                                   working_socket_exclusions),
                               "database_paths": sorted(database_paths)},

@@ -75,10 +75,17 @@ passed 26/26 and the complete suite passed 203/203 on Linux Python 3.9.25 and
 3.15.2. A new target package retry is pending; no physical reference has yet
 been committed.
 
-The next target capture reached final source rescan after about 15 minutes,
-then failed its source-stability check and cleaned its journal/stage. The cause
-was not captured; volatile metadata on the parent directory of the explicitly
-excluded Wi-Fi sockets is a hypothesis. The code now ignores only that
-directory's size/mtime while preserving its type, ownership, permissions, file
-content and socket-set checks. Offline coverage passes 27 targeted and 204 full
-tests on each Python runtime. Target recapture remains pending.
+Subsequent target captures reached the final source rescan after about 15
+minutes and safely discarded their private stage/journal. A temporary private
+diagnostic identified expected changes in two continuously updated native CFS
+JSON files and two Creality GUI state JSON files. A read-only short sample
+confirmed the CFS pair changes repeatedly; the GUI pair was stable in that
+sample but had changed during the longer capture interval. The implementation
+now permits source-content/size/mtime changes only for the two exact CFS files,
+one exact upload-offset file, and dated `pipe-YYYYMMDD.json` files. It still
+requires path membership, type, owner, group, permissions, CFS-file presence,
+and the separately copied entry digest to verify. Exact changed relative paths
+are recorded only in the root-only private manifest. New synthetic coverage
+and the full 205-test suite pass on Linux Python 3.9.25 and 3.15.2. Physical
+reference publication remains pending until the next accepted package passes
+target parsing and a complete manifest/database verification.
