@@ -106,26 +106,27 @@ recovery, and real Fluidd application workflows. No physical installation or
 activation authorization was requested because the implementation and
 recovery gates have not passed.
 
-## TEST 01.09A addendum — Offline implementation status
+## TEST 01.09A addendum — implementation and physical update status
 
 The manually activated UDISK lifecycle, read-only Fluidd static server,
 ownership/runtime registry state, lifecycle journal and recovery-v3 handler
 are implemented on `development/stock-first`. The pinned official archive was
-validated on Linux Python 3.9.25 and 3.15.2. The full regression suites passed
-239/239 on each version. BusyBox 1.37 syntax and ShellCheck passed for the
-unchanged shell entry points.
+validated on Linux Python 3.9.25 and 3.15.2. Current tests pass 242/242 on
+Linux Python 3.9.25; the 11-test lifecycle suite also passes there. The two
+new source-binding tests pass on Windows Python 3.15.2. A full Linux Python
+3.15.2 rerun is unavailable in this session. BusyBox 1.37 syntax and
+ShellCheck passed earlier for the unchanged shell entry points.
 
 ARMv7 execution is **BLOCKED** in the current Docker Desktop session because
 both the cached ARM/v7 Python image and an ARMv7 Alpine image return
 `exec format error`. No emulation registration or Docker restart was attempted.
 
-The exact pinned Fluidd v1.38.1 ZIP and `staged-only` manifest are staged
-root-owned, mode 0600 under `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`;
-parent directories are mode 0700. Post-stage digest, core/registry, no-feature,
-reference manifest, history, retained recovery-v2, stock integrity and native
-service checks passed. The ZIP was not expanded, installed or activated. No
-core update, v2-to-v3 recovery migration, browser workflow or reboot test
-occurred. Startup is manual; reboot-persistent launch is not implemented.
-Physical core/recovery migration and Fluidd installation/activation remain
-**BLOCKED pending exact owner confirmation**. Existing native services, macros,
-camera paths and configuration were not changed.
+The physical core update to 0.3.3-dev and recovery-v3 publication passed. The
+approved manifest digest stayed `5beae24bdb0352fb4a809ef76d30c4bed1c3aa1e4213ed8034f39b72f07e8e73`; recovery v1/v2 remain, history validates, and stock/native
+checks passed. The first Fluidd install attempt stopped before a feature
+transaction because the installer requested its not-yet-installed
+`features/fluidd/server.py`; post-failure checks found no feature files,
+registry entry, process or journal. Source resolution now uses the exact
+core-owned payload and its focused tests pass. The authorized corrected retry
+is in progress. Fluidd browser workflows and reboot persistence remain
+untested. No native service, macro, camera path or configuration was changed.

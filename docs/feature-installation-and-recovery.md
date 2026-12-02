@@ -141,10 +141,13 @@ The existing dormant install/update/remove exchange handles file transactions;
 failure leaves a journal or a safely disabled installed feature. Core update
 fixtures preserve active registry state and feature file bytes.
 
-Offline Linux acceptance after the migration compatibility correction passed
-240/240 tests on Python 3.9.25, including 97/97 bootstrap tests. The earlier
-239/239 Python 3.15.2 result predates this correction and was not rerun on
-Linux Python 3.15.2 in this session. Harmless-process tests cover startup/readiness, stop/restart,
+The first migration compatibility correction passed 240/240 Linux Python
+3.9.25 tests. After adding and correcting first-install source binding, the
+current full suite passes 242/242 on Linux Python 3.9.25 and the focused
+service suite passes 11/11. The two new source-binding tests pass on Windows
+Python 3.15.2. The earlier 239/239 Python 3.15.2 result predates these
+corrections; a current full Linux Python 3.15.2 rerun is unavailable.
+Harmless-process tests cover startup/readiness, stop/restart,
 cross-port duplicate refusal, port conflict, PID reuse refusal, unexpected
 exit, read-only static requests, interrupted activation recovery and
 interrupted shutdown recovery. Existing file-transaction tests cover
@@ -159,16 +162,14 @@ unverified. No emulation registration, security change or Docker restart was
 performed.
 
 The service starts manually and does not survive reboot automatically. The
-physical printer remains on core 0.3.2-dev/recovery v2. A first authorized
-update attempt stopped before staging or publication because the new checker
-required its recovery payload directory in the old installation. The validator
-now derives exact directories from registry-owned file paths, and its migration
-regression passes. The corrected package is pending a separately verified
-physical retry. The exact Fluidd
-v1.38.1 archive and a `staged-only` manifest have been staged root-owned, mode
-0600 under `/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/`; the ZIP remains
-unexpanded. No v2-to-v3 migration, installation, activation, real browser
-workflow or reboot test has been performed. The exact combined core/recovery
-migration and Fluidd install/activate operation requires separate owner
-confirmation. See the
+physical printer is now on core 0.3.3-dev/recovery v3; v1/v2 remain available.
+The approved reference manifest digest is unchanged and stock integrity,
+ownership, history and native service checks passed. The first Fluidd
+installation attempt stopped before feature staging because source resolution
+referenced the feature-owned server path before it existed. The correction
+uses the exact retained core-owned payload, with focused tests and the full
+Linux Python 3.9.25 suite passing. The exact Fluidd archive remains root-only
+in its staging path. A corrected physical installation retry is authorized
+and pending. Browser workflows and reboot-persistent launch remain unverified.
+See the
 [TEST 01.09A operation manifest](test-0109a-operation-manifest.md).

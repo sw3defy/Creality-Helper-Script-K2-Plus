@@ -26,6 +26,7 @@ FEATURE_VERSION = "1.38.1"
 FEATURE_REL = "features/fluidd"
 SERVER_REL = FEATURE_REL + "/server.py"
 MANIFEST_REL = FEATURE_REL + "/manifest.json"
+RECOVERY_SERVER_REL = "scripts/stock-first-feature-payload/fluidd-server.py"
 RUNTIME_PORT = 8088
 EXPECTED_PACKAGE_SHA256 = (
     "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6")
@@ -157,6 +158,17 @@ def _read_registry(bootstrap, app_root):
     registry = bootstrap.validate_registry(path, app_root)
     bootstrap.validate_install_layout(app_root, registry)
     return path, registry
+
+
+def _core_owned_source(registry, app_root, relative):
+    core = registry.get("features", {}).get("stock-first-core")
+    if not isinstance(core, dict) or not any(
+            item.get("path") == relative for item in core.get("owned_paths", ())):
+        raise FeatureError("The retained Fluidd server source is not core-owned")
+    path = os.path.join(app_root, *relative.split("/"))
+    if os.path.islink(path) or not os.path.isfile(path):
+        raise FeatureError("The retained Fluidd server source is unavailable")
+    return path
 
 
 def _write_lifecycle_journal(bootstrap, udisk_root, data):
@@ -831,10 +843,13 @@ class FluiddLifecycle:
                              confirm=None, fault_hook=None):
         if expected_sha256 != EXPECTED_PACKAGE_SHA256:
             raise FeatureError("Only the pinned official Fluidd v1.38.1 package is accepted")
-        files = prepare_fluidd_files(archive_path, expected_sha256)
         registry_path, registry = _read_registry(self.bootstrap, self.app_root)
         if FEATURE_ID in registry["features"]:
             raise FeatureError("Fluidd is already installed; use its verified update flow")
+        server_source = _core_owned_source(
+            registry, self.app_root, RECOVERY_SERVER_REL)
+        files = prepare_fluidd_files(
+            archive_path, expected_sha256, server_source=server_source)
         if not (confirm or self.recovery.ui.confirm)(
                 "Install and activate official Fluidd v1.38.1 with native Moonraker?"):
             return False
@@ -858,6 +873,8 @@ class FluiddLifecycle:
 
     def update(self, archive_path, *, expected_sha256=EXPECTED_PACKAGE_SHA256,
                confirm=None, fault_hook=None):
+        if expected_sha256 != EXPECTED_PACKAGE_SHA256:
+            raise FeatureError("Only the pinned official Fluidd v1.38.1 package is accepted")
         _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
@@ -870,7 +887,10 @@ class FluiddLifecycle:
             disabled = self.disable(confirm=lambda _message: True)
             if not disabled:
                 return False
-        files = prepare_fluidd_files(archive_path, expected_sha256)
+        server_source = _core_owned_source(
+            registry, self.app_root, RECOVERY_SERVER_REL)
+        files = prepare_fluidd_files(
+            archive_path, expected_sha256, server_source=server_source)
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook):

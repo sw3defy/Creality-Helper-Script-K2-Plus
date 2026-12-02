@@ -59,7 +59,7 @@ Klipper, camera services, native macros/configuration, calibration, CFS data,
 print history or G-code. No printer operation, movement, print, CFS command or
 reboot is included.
 
-## TEST 01.09A completed results
+## TEST 01.09A initial implementation results (superseded by follow-up)
 
 - Full offline regression: 239/239 on Linux Python 3.9.25 and 239/239 on Linux
   Python 3.15.2. Targeted lifecycle tests: 9/9 on each version.
@@ -88,3 +88,19 @@ modules; added the Fluidd static server and lifecycle manager; added focused
 service tests and updated bootstrap/UI regression tests; and updated the
 development lifecycle report and the six permanent project-knowledge
 documents. No native printer file or original Creality component was changed.
+
+## Authorized physical follow-up
+
+- The corrected 0.3.3-dev package installed physically from commit `3612949`.
+  Core component ownership and hashes, stock integrity, history, retained
+  recovery v3, native Moonraker/Klipper status and unchanged reference digest
+  passed. Recovery v1/v2 remain available.
+- The first Fluidd install attempt stopped before transaction staging because
+  package preparation selected the feature-owned server path before it existed.
+  No feature file, registry record, process or journal was created. Package
+  preparation now uses the exact registry-owned core payload. The correction
+  passes 11/11 focused tests and the complete 242/242 Linux Python 3.9.25 suite;
+  its two new tests also pass on Windows Python 3.15.2.
+- A corrected install retry is proceeding under the owner's explicit approval.
+  Authentication and real browser workflows, startup after reboot, and a
+  complete current Linux Python 3.15.2 suite remain unverified.

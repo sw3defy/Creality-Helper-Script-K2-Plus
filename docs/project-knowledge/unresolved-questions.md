@@ -220,11 +220,10 @@ implementation or synthetic fixture exists.
   (`exec format error`). Target ARMv7 Python execution remains unverified until
   the trusted emulation path is restored or a native ARM test environment is
   explicitly available.
-- Fluidd v1.38.1 remains uninstalled and inactive. Authentication, native API
-  connection, upload-only behavior, file notifications, thumbnail/settings
-  persistence and real-browser reconnection were not tested in this assignment.
-- The physical printer still has the accepted 0.3.2-dev core/recovery v2.
-  This branch prepares core 0.3.3-dev/recovery v3 and a Fluidd lifecycle, but no
-  v2-to-v3 migration or feature activation has been physically approved or
-  performed. A separate exact owner confirmation is required for the combined
-  core/recovery update and Fluidd install/activation operation.
+- Physical core 0.3.3-dev and retained recovery v3 are installed and verified.
+  Fluidd v1.38.1 remains uninstalled after the first attempt failed before
+  feature staging; the source-path defect has an offline correction and the
+  authorized corrected retry remains in progress.
+- Authentication, native API connection, upload-only behavior, file-change
+  notifications, thumbnail/settings persistence, browser reconnection and
+  reboot-persistent launch remain unverified. Current startup is manual.

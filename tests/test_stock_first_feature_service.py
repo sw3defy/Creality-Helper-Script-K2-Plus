@@ -23,6 +23,53 @@ service = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(service)
 
 
+class FluiddPackageBindingTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="stock-first-fluidd-package-")
+        self.addCleanup(self.temporary.cleanup)
+        self.app_root = pathlib.Path(self.temporary.name) / "stock-first-helper"
+        self.payload = self.app_root / pathlib.Path(service.RECOVERY_SERVER_REL)
+        self.payload.parent.mkdir(parents=True, mode=0o700)
+        self.payload.write_bytes((ROOT / service.SERVER_REL).read_bytes())
+        core_feature = {
+            "version": "0.3.3-dev", "transaction_state": "committed",
+            "owned_paths": [{"path": service.RECOVERY_SERVER_REL}],
+        }
+        self.registry = {"features": {"stock-first-core": core_feature}}
+        self.recovery = mock.Mock()
+        self.recovery.bootstrap = object()
+        self.recovery.transact_static_feature.return_value = True
+
+    def test_initial_install_uses_core_owned_recovery_server_source(self):
+        lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
+        with mock.patch.object(service, "_read_registry",
+                               return_value=("registry", self.registry)), \
+                mock.patch.object(service, "prepare_fluidd_files", return_value={}) as prepare, \
+                mock.patch.object(service, "activate", return_value={"active": True}) as activate:
+            result = lifecycle.install_and_activate(
+                "official-fluidd.zip", confirm=lambda _message: True)
+        self.assertEqual({"active": True}, result)
+        self.assertEqual(service.RECOVERY_SERVER_REL,
+                         os.path.relpath(prepare.call_args.kwargs["server_source"],
+                                         self.app_root).replace(os.sep, "/"))
+        self.assertFalse((self.app_root / pathlib.Path(service.SERVER_REL)).exists())
+        activate.assert_called_once()
+
+    def test_update_uses_core_owned_recovery_server_source(self):
+        feature = {"version": service.FEATURE_VERSION,
+                   "transaction_state": "disabled", "owned_paths": []}
+        registry = {"features": dict(self.registry["features"], fluidd=feature)}
+        lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
+        with mock.patch.object(service, "_read_registry",
+                               return_value=("registry", registry)), \
+                mock.patch.object(service, "prepare_fluidd_files", return_value={}) as prepare:
+            self.assertTrue(lifecycle.update(
+                "official-fluidd.zip", confirm=lambda _message: True))
+        self.assertEqual(service.RECOVERY_SERVER_REL,
+                         os.path.relpath(prepare.call_args.kwargs["server_source"],
+                                         self.app_root).replace(os.sep, "/"))
+
+
 class FluiddProcessLifecycleTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="stock-first-fluidd-")

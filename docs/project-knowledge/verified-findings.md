@@ -510,10 +510,12 @@ public repository.
   refusal, unexpected exit and read-only HTTP behavior. Mocked retained-recovery
   fixtures verified interrupted activation and shutdown without the frontend.
 - After the recovery-directory migration correction, full regression passed
-  240/240 on Linux Python 3.9.25, including 97/97 bootstrap tests. The previous
-  239/239 Linux Python 3.15.2 run predates this correction and was not repeated
-  on Linux Python 3.15.2 during this session. BusyBox 1.37 syntax and ShellCheck
-  checks passed for the unchanged start and recovery shell entry points.
+  240/240 on Linux Python 3.9.25, including 97/97 bootstrap tests. The later
+  source-binding fix brought the current full Linux Python 3.9.25 suite to
+  242/242. The two new source-binding tests pass on Windows Python 3.15.2; the
+  Linux Python 3.15.2 full suite has not been rerun. BusyBox 1.37 syntax and
+  ShellCheck previously passed for the unchanged start and recovery shell entry
+  points.
 - An active-feature fixture remained byte-identical with its runtime registry
   state through an offline core update. Recovery v3 publication retained v1/v2
   fixture directories and approved reference bytes. Physical migration from
@@ -534,3 +536,23 @@ public repository.
   absent recovery-payload directory in the prior 0.3.2 layout. The validator
   now derives exact directories from the ownership registry, and a synthetic
   0.3.2-layout regression passes. No target installation files were changed.
+
+- **Physical core update, direct target:** the corrected package from commit
+  `3612949` installed core `0.3.3-dev` and published independent recovery v3,
+  retaining recovery v1/v2. All 15 core source components matched the staged
+  package, the ownership registry and installed layout validated, and stock
+  integrity passed. The approved reference manifest remained byte-identical
+  at `5beae24bdb0352fb4a809ef76d30c4bed1c3aa1e4213ed8034f39b72f07e8e73`;
+  the private history chain validated and included the core-update event.
+  Native Moonraker/Klipper state and native Fluidd availability passed
+  read-only checks; no native service was changed or restarted.
+- **First Fluidd installation attempt, direct target:** Option 03 completed
+  startup verification and the native preflight, then stopped because package
+  preparation tried to read the not-yet-installed
+  `features/fluidd/server.py`. It stopped before the feature transaction; no
+  feature files, registry entries, process or journal were created. Read-only
+  post-failure checks confirmed no optional features and no journals. The fix
+  resolves the server source only from the core ownership registry's exact
+  `scripts/stock-first-feature-payload/fluidd-server.py` path before package
+  preparation. The two targeted source-binding tests and full Linux Python
+  3.9.25 suite pass; the corrected authorized physical retry is pending.

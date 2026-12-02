@@ -138,3 +138,11 @@ reference. Core updates copy active feature files and runtime registry state.
 
 Startup is manual. No native service or startup file is modified. Actual target
 activation, frontend workflows and reboot persistence remain unaccepted.
+
+Before a Fluidd feature has been installed, package preparation must use the
+retained static-server payload owned by the verified core registry. The
+feature-owned `features/fluidd/server.py` is created only by the feature
+transaction and therefore cannot be the source for first installation. Verify
+the retained source path against the exact core ownership registry before
+reading it. Updates use the same source, avoiding dependence on feature files
+that may be absent during recovery or replacement.

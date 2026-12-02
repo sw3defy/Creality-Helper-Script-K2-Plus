@@ -117,7 +117,16 @@ recovered the tested WebRTC scenarios without using the HTTP MP4 fallback.
   The validator now derives required directories only from exact registered
   file paths, preserving strict rejection of unowned directories while allowing
   old-core migration. The old-layout regression and Python 3.9.25 suite pass;
-  physical retry is pending.
+  The correction was committed as `3612949`; the transaction then completed
+  physically and installed core 0.3.3-dev with recovery v3. The first Fluidd
+  install attempt later stopped before any feature transaction because the
+  installer looked for `features/fluidd/server.py` before that feature existed.
+  It did not create files, update the registry, start a process, or leave a
+  journal. The retained, registry-verified source is the core-owned
+  `scripts/stock-first-feature-payload/fluidd-server.py`; install and update
+  now bind package preparation to that source. Two focused tests pass on
+  Windows Python 3.15.2 and Linux Python 3.9.25; the full Linux 3.9.25 suite
+  passes 242/242. The authorized corrected physical install retry is pending.
 
 - The first `stop_exact` smoke test exposed that a just-exited child can remain
   briefly visible in `/proc` and can leave TCP TIME_WAIT state. Stop handling
