@@ -16,12 +16,34 @@ are not identity fields.
 The ROM tree captures the mounted read-only ROM except virtual and temporary
 top-level trees (`dev`, `proc`, `sys`, `run`, and `tmp`). The active snapshot
 selects `/bin`, `/sbin`, `/lib`, `/usr/bin`, `/usr/sbin`, `/usr/lib`,
-`/usr/local/bin`, `/usr/local/lib`, `/opt`, `/etc`, `/usr/share`, and the
-specific native printer configuration and database paths under
-`/mnt/UDISK/printer_data/`. It does not recursively copy UDISK, G-code, logs,
-or the full user-data volume. `/usr/share` covers native Klipper, Moonraker,
-Fluidd and application assets and Python environments located there; other
-locations outside the selected paths are not covered.
+`/usr/local/bin`, `/usr/local/lib`, `/opt`, `/etc`, `/usr/share`, and bounded
+native roots under `/mnt/UDISK/printer_data` and `/mnt/UDISK/creality`.
+`/usr/share` includes native Klipper, Moonraker, Fluidd, Creality application
+assets, and runtime environments located there. The capture walks only these
+explicit selections; it never recursively copies UDISK.
+
+TEST SR.02's read-only target inventory confirmed persistent native roots at
+`creality/userdata/config` (system and camera settings), `userdata/box` (CFS
+and material state), `userdata/history` (print history and small thumbnails),
+`userdata/fault_code`, `userdata/cloud` (private account state), `gui/config`
+(GUI settings and small generated photos), and `produceInfo`. The device-manager
+startup definition and its binary are in the captured OS roots; no separate
+`/etc/config/device_manager`, camera, CFS, or box configuration file was found
+in the inspected `/etc/config`. The native web/app services and supporting code
+are covered by the selected `/usr`, `/etc`, `/opt`, and `/usr/share` paths.
+These are source/path observations, not proof that every runtime dependency or
+IPC caller has been captured.
+
+The active scope also includes `printer_data/config`, the `printer_data/database`
+LMDB snapshot, and `printer_data/certs`. It deliberately excludes UDISK logs,
+delay-image/video media, local G-code, generated thumbnail media, OTA archives,
+temporary point clouds, caches, generic AI/layer/timelapse user data, and the
+existing `stock-reference-1.1.8.0` archive. The inspected target contained
+large amounts of such generated or private data; those files are not needed to
+identify native software and would inflate or expose the reference. The small
+settings/history roots are kept with owner-only reference permissions; private
+cloud and user state is retained for comparison only and is never automatically
+restored. No active snapshot is evidence of original stock.
 
 File, directory and symlink metadata, source ownership, permission mode,
 symlink target, and file SHA-256 are recorded. The copied content is verified
@@ -37,28 +59,30 @@ comparison.
 | Operation | Exact path scope | Guard and result |
 |---|---|---|
 | Install ownership | `scripts/stock-first-reference.py` is added at the exact Helper Script-owned path `scripts/stock-first-reference.py`. | Included in the core ownership manifest and hash validation; removed only through its registered path on Complete Uninstall. |
-| First reference capture | ROM source `/rom` into `stock-reference/<identity>/original-rom/`; selected active roots above into `working-snapshot/`. | Read-only sources, path validation, ROM virtual-tree exclusion, free-space preflight, private stage, source/copy digest and mode checks, journaled publication, exclusive identity path. |
+| First reference capture | ROM source `/rom` into `stock-reference/<identity>/original-rom/`; selected OS and native persistent roots above into `working-snapshot/`. | Read-only sources, explicit path validation, reject unexpected nested mount crossings and special files, preserve in-scope symlinks and hard links, hash source before/after copy, final membership/content rescan, block/inode headroom preflight, private stage and journaled publication; exclusive identity path. |
 | Native database snapshot | `/mnt/UDISK/printer_data/database` into `working-snapshot/mnt/UDISK/printer_data/database.lmdb.tar`. | Uses the existing py-lmdb `Environment.copy()` API; missing target DB blocks production capture; non-LMDB database files fail closed without an explicit consistent-backup provider. |
 | Reuse | Existing `stock-reference/<identity>/` only. | Validates manifest, content, identity, modes and exact path inventory. Invalid or partial references block and are not overwritten. |
 | Interrupted capture recovery | Exact `.capture-<identity>.json.tmp`, `.capture-<identity>.json` journal, and its named `.reference-stage-<32-hex-nonce>/` directory. | Removes only a regular identity-scoped temporary journal owned by the library owner; validates the committed journal digest/schema/identity and exact private stage metadata before removing that named stage. Unknown files outside those reserved transaction paths are preserved. |
-| Chronology | `stock-reference/history.jsonl`. | Private SHA-256 chained records with `fsync`; capture, detected ROM/active differences, reuse and interrupted-capture recovery are currently wired. The API defines other event types, but firmware-change, routine integrity, feature lifecycle and recovery events are not yet wired to their respective production paths. |
+| Chronology | `stock-reference/history.jsonl`. | Private SHA-256 chained records with `fsync`; capture, ROM/active difference, reference reuse, firmware identity change, routine integrity checks, core installation/update failures and Revert/Complete Uninstall events are connected to current production paths. Feature install/update/removal has no production call site because all such menu entries remain locked; future implementations must append these events before reporting success. |
 | External export | Caller-supplied existing private directory, into a child named by reference identity. | No overwrite; stage, verify manifest and hashes, then publish. Physical removable-storage testing remains outstanding. |
-| Complete Uninstall | Only exact paths listed in the Helper Script ownership registry and exact journal/checker artifacts. | The external `stock-reference/` directory is outside the install root and is neither owned nor traversed. A synthetic regression verifies it survives Complete Uninstall. |
+| Complete Uninstall | Only exact paths listed in the Helper Script ownership registry and exact journal/checker/history support artifacts. | The external `stock-reference/` directory is outside the install root and is neither owned nor traversed. The recovery transaction stages a hash-verified copy of the integrity checker, approved reference files, and history support before removing the registered copies; synthetic regression verifies the library survives. |
 
-**Process note:** the operation manifest above was finalized after implementation
-work had begun. The required pre-implementation manifest ordering was missed;
-this document is an accurate retrospective manifest, not evidence that the
-ordering requirement was met.
+The TEST SR.02 pre-implementation manifest is recorded in
+[stock-reference-operation-manifest-sr02.md](stock-reference-operation-manifest-sr02.md).
+The table above is the final implementation mapping. The manifest documents the
+future target sequence and explicit no-deployment authorization boundary.
 
 ## Database and native evidence
 
 The target's read-only native Python inspection reported py-lmdb 0.97 and an
 available `Environment.copy()` method. The official [py-lmdb documentation](https://lmdb.readthedocs.io/en/latest/)
-describes `Environment.copy()` as making a consistent copy. No database copy
-was run on the printer. The method opens a read-only LMDB handle, but LMDB may
-update transient reader-lock metadata; target runtime impact and service
-coexistence require a controlled acceptance. The production capture path fails
-closed if the known native database directory is absent.
+describes `Environment.copy()` as making a consistent copy and warns that even
+read-only opens modify the lock file. The reference therefore archives the
+consistent database data but discards transient `lock.mdb` and excludes that
+file from source-change comparisons. No database copy was run on the printer.
+Target runtime impact and service coexistence require a controlled acceptance.
+The production capture path fails closed if the known native database
+directory is absent.
 
 The verified private ROM macro inventory contains 94 definitions, five with
 leading underscores. Fluidd's [macro documentation](https://docs.fluidd.xyz/features/macros/)
@@ -105,11 +129,13 @@ library after simulated Complete Uninstall.
 
 | Check | Result | Boundary |
 |---|---|---|
-| Complete project regression | **PASS 191/191**, Ubuntu WSL Python 3.14.4, Linux ext4 copy with root-owned test fixtures. | Offline synthetic tests only; no target or printer execution. |
-| New reference/bootstrap source grammar | **PASS** under Python 3.9 grammar parsing; Python 3.15.2 also parsed the new Python source files. | Grammar/source parsing only; neither is a Python 3.9.25 runtime test or a full Python 3.15.2 suite run. |
-| BusyBox recovery launcher syntax | **PASS**, installed BusyBox `ash -n` on `scripts/stock-first-recovery.sh`. | The shell launcher itself was not changed; syntax check does not exercise printer recovery. |
-| ARMv7 Python execution | **BLOCKED/FAIL:** cached `python:3.9.25-alpine3.22` image, explicitly requested as `linux/arm/v7`, failed with `exec format error`. | No emulator configuration was changed or restarted. This is not a Python compatibility result. |
-| Native Python 3.9 runtime suite | **NOT RUN:** no Linux Python 3.9 runtime is currently available in the active environment. | The printer's historical CPython 3.9.12 inspection is not a test of this code. |
+| Complete project regression before TEST SR.02 changes | **PASS 191/191**, Ubuntu WSL Python 3.14.4, Linux ext4 copy with root-owned test fixtures. | Historical SR.01 result; offline only. |
+| TEST SR.02 complete project regression | **PASS 199/199** on Linux Python 3.9.25 and **PASS 199/199** on Linux Python 3.15.2, root-owned disposable ext4 copies under Ubuntu WSL. | Offline synthetic tests. One initial run was invalid because it ran as the unprivileged WSL user; the corrected root-owned run passed. No target capture or printer operation was run. |
+| TEST SR.02 reference safety additions | **PASS** in the full suites: in-scope hard-link preservation, nested-mount rejection, source membership-change rejection, LMDB transient-lock exclusion, chained event ordering/concurrency, static uninstall gate, and existing interruption/export/integrity cases. | Synthetic fixtures only. Does not verify target filesystem mount topology, power-loss behavior, LMDB service coexistence, or physical recovery. |
+| New reference/bootstrap source grammar | **PASS (SR.01 historical check):** Python 3.9 grammar parser and Python 3.15.2 source parse. | Superseded by the full 199/199 runtime suites under both Linux interpreters in SR.02. |
+| BusyBox recovery launcher syntax | **PASS (prior DEV-ENV/TEST SR.01 evidence; not repeated)**, installed BusyBox `ash -n` on `scripts/stock-first-recovery.sh`. | Shell launcher is unchanged by TEST SR.02; no target shell was executed. |
+| ARMv7 Python execution | **FAIL (SR.01 initial attempt; later resolved in DEV-ENV-03B):** cached `python:3.9.25-alpine3.22` first returned `exec format error`; after the authorized Docker Desktop procedure, actual ARMv7 container and cross-compiled executable checks passed. | SR.02 reused that completed result without restarting Docker. Emulation is not target hardware compatibility. |
+| Native Python 3.9 runtime suite | **NOT RUN in SR.01; superseded in SR.02:** Linux Python 3.9.25 now passes 199/199. | The printer's historical CPython 3.9.12 runtime itself was not tested. |
 
 ## Remaining acceptance
 
@@ -119,8 +145,10 @@ library after simulated Complete Uninstall.
 - Run the complete regression suite on Linux Python 3.9.25 and the supported
   Linux Python 3.15.2 environment when available; restore ARMv7 execution before
   claiming target architecture coverage.
-- Wire firmware-change capture, routine integrity, recovery and future feature
-  lifecycle results into the history at their production call sites.
+- All currently implemented reference/core and recovery production paths append
+  history events. Feature installation, update and removal paths do not yet
+  exist; their menu options remain locked and they must use this API before
+  becoming available.
 - Verify ownership/modes and complete ROM/active differences on a captured
   device-specific reference. No active printer snapshot has been produced.
 - Verify the reference survives real Complete Uninstall and export to external
@@ -128,4 +156,45 @@ library after simulated Complete Uninstall.
 - Verify full Fluidd and Mainsail macro groups/parameters against their exact
   builds while preserving native macros and settings.
 - Identify a reliable native CFS-operation-idle source before permitting
-  physical recovery, runtime switching or other CFS-affecting actions.
+  Revert to Stock, runtime switching, or other CFS-affecting actions. Complete
+  Uninstall uses a separate offline-tested static-file predicate that tolerates
+  CFS UNKNOWN only while all features are disabled and print/pause/idle-timeout/
+  probe/native-service/stock-integrity gates pass; this is not physical testing.
+
+## TEST SR.02 target acceptance procedure
+
+This procedure is prepared for a separately authorized physical assignment; it
+was not executed in TEST SR.02:
+
+1. Verify model/build and the existing approved reference, printer idle state,
+   native services, current storage blocks/inodes, and current CFS status. Obtain
+   the distinct reference-capture confirmation.
+2. Capture the bounded ROM and active snapshot, including the native LMDB through
+   its consistent-copy API. Measure before/after storage and inspect the private
+   manifest in place. Compare hashes, ownership/modes, symlink targets, hard-link
+   groups, mount roots, and recorded native configuration/CFS/history roots.
+3. Check native Moonraker/Klipper readiness, Creality service/process health,
+   print state, and CFS status before, during, and after capture. Stop and retain
+   the journal on any source mutation, unexpected mount, integrity error, or
+   unknown service impact. Do not restart services to make capture pass.
+4. Repeat capture only as a read-only reuse check for the same verified identity;
+   verify its manifest digest is unchanged and no file is overwritten.
+5. On an offline ext4 copy, fault-inject interruption at journal, copy, verify,
+   rename, and directory-sync points; confirm exact-stage cleanup and that a
+   committed reference is immutable. A physical power cut is not part of this
+   acceptance.
+6. Export to owner-provided private media and verify hashes, modes, complete
+   path inventory, no-overwrite behavior, and cleanup of only the transaction's
+   staging directory.
+7. Revert to Stock and Complete Uninstall each require a separate assignment.
+   Revert requires reliable native CFS-idle evidence and verifies stock/native
+   service state while preserving settings, calibration, CFS data, history, and
+   G-code. Complete Uninstall may ignore only CFS activity UNKNOWN under its
+   static-only preconditions; verify the library remains accessible and native
+   service behavior is unchanged.
+
+Read-only SSH checks, source capture, manifest comparison, and native service
+queries are technically scriptable by Codex. The project owner must observe the
+physical operating state and approve capture, media export, Revert, and Complete
+Uninstall in their separate assignments. No printer operation is authorized by
+this offline procedure.

@@ -16,6 +16,10 @@ RECOVERY_PATH = ROOT / "scripts" / "stock-first-recovery.py"
 spec = importlib.util.spec_from_file_location("stock_first_recovery", RECOVERY_PATH)
 recovery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recovery)
+reference_spec = importlib.util.spec_from_file_location(
+    "stock_first_recovery_reference", ROOT / "scripts" / "stock-first-reference.py")
+reference_history = importlib.util.module_from_spec(reference_spec)
+reference_spec.loader.exec_module(reference_history)
 menu_spec = importlib.util.spec_from_file_location(
     "stock_first_menu", ROOT / "scripts" / "stock-first-menu.py")
 menu_module = importlib.util.module_from_spec(menu_spec)
@@ -175,6 +179,20 @@ class StockFirstRecoveryTests(unittest.TestCase):
         self.assertFalse(safe)
         self.assertIn("CFS", reason)
 
+    def test_static_uninstall_allows_unknown_cfs_only_when_other_states_are_safe(self):
+        status = {
+            "klipper_state": "ready", "print_state": "standby",
+            "idle_timeout_state": "ready", "is_paused": False,
+            "manual_probe_active": False, "cfs_activity": "unknown",
+        }
+        self.assertTrue(recovery.evaluate_static_uninstall_status(status)[0])
+        for field, value in (("print_state", "printing"), ("is_paused", True),
+                             ("manual_probe_active", True),
+                             ("klipper_state", "unknown"),
+                             ("idle_timeout_state", "printing")):
+            self.assertFalse(recovery.evaluate_static_uninstall_status(
+                dict(status, **{field: value}))[0], field)
+
     def test_idle_gate_rejects_print_pause_probe_and_missing_state(self):
         base = {
             "klipper_state": "ready", "print_state": "standby",
@@ -249,6 +267,10 @@ class StockFirstRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app_root = os.path.join(directory, recovery.APP_NAME)
             os.mkdir(app_root, 0o700)
+            library = pathlib.Path(directory) / "stock-reference"
+            library.mkdir(mode=0o700)
+            reference_history.append_history(str(library), "stock_capture",
+                                             "a" * 64, {"fixture": True})
             ui = FakeUI()
             status = {
                 "klipper_state": "ready", "print_state": "standby",
@@ -261,6 +283,7 @@ class StockFirstRecoveryTests(unittest.TestCase):
                 stock_check=lambda _root: 0,
                 native_check=lambda: (True, "native services ready"),
             )
+            manager.reference_module = reference_history
             with self.assertRaisesRegex(recovery.RecoveryError, "CFS operation state is unknown"):
                 manager.revert_to_stock()
             self.assertEqual(ui.confirmations, [])
@@ -287,7 +310,10 @@ class StockFirstRecoveryTests(unittest.TestCase):
             app_root = udisk / recovery.APP_NAME
             reference = udisk / "stock-reference" / ("a" * 64)
             reference.mkdir(parents=True, mode=0o700)
+            os.chmod(reference.parent, 0o700)
             (reference / "manifest.json").write_text("immutable device reference")
+            reference_history.append_history(str(reference.parent), "stock_capture",
+                                             "a" * 64, {"fixture": True})
             for relative in ("bin", "scripts/integrity", "references/approved-v3",
                              "review-candidate"):
                 (app_root / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -322,9 +348,16 @@ class StockFirstRecoveryTests(unittest.TestCase):
             manager.bootstrap = FakeBootstrap()
             manager.ui = FakeUI()
             manager.unlink = os.unlink
+            manager.reference_module = reference_history
             manager._verify_checker_bundle = lambda _journal: str(bundle)
+            manager._load_reference_module = lambda _path: setattr(
+                manager, "reference_module", reference_history)
             manager._run_checker_bundle = lambda _bundle: 0
-            manager._activity_status = lambda: (True, "idle")
+            manager.state_probe = lambda: {
+                "klipper_state": "ready", "print_state": "standby",
+                "idle_timeout_state": "ready", "is_paused": False,
+                "manual_probe_active": False, "cfs_activity": "unknown",
+            }
             manager.native_check = lambda: (True, "native services ready")
             manager._write_journal = lambda _journal: None
 

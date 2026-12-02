@@ -164,6 +164,30 @@ def evaluate_idle_status(status):
     return True, "Native print and hardware state is idle."
 
 
+def evaluate_static_uninstall_status(status):
+    """Gate owned-file removal without mislabeling CFS as mechanically idle.
+
+    Complete Uninstall runs only after every add-on is disabled and removes
+    static Helper Script paths. It does not stop or reconfigure native services
+    or invoke hardware. Print, pause, Klipper, idle-timeout and probe state
+    remain fail-closed. This predicate deliberately does not classify CFS
+    motion, which is not reliable on the inspected native interface.
+    """
+    if not isinstance(status, dict):
+        return False, "The printer operating state is unavailable."
+    if status.get("klipper_state") != "ready":
+        return False, "Native Klipper is not verified ready."
+    if status.get("print_state") not in SAFE_PRINT_STATES:
+        return False, "The print state is active or unknown."
+    if status.get("idle_timeout_state") not in SAFE_IDLE_TIMEOUT_STATES:
+        return False, "Klipper reports active or unknown hardware activity."
+    if status.get("is_paused") is not False:
+        return False, "The print pause state is active or unknown."
+    if status.get("manual_probe_active") is not False:
+        return False, "A probe or calibration operation may be active."
+    return True, "Static Helper Script removal is safe; no native hardware action is performed."
+
+
 NATIVE_PROCESS_TOKENS = {
     "Moonraker": b"moonraker.py",
     "Klipper": b"klippy.py",
@@ -311,6 +335,16 @@ class RecoveryManager:
         self.handlers = RECOVERY_HANDLERS if handlers is None else handlers
         self.unlink = unlink or os.unlink
         self.journal_path = os.path.join(self.udisk_root, JOURNAL_NAME)
+        self.reference_module = None
+
+    def _load_reference_module(self, reference_path):
+        spec = importlib.util.spec_from_file_location(
+            "stock_first_recovery_history", reference_path)
+        if spec is None or spec.loader is None:
+            raise RecoveryError("The private operation history support is unavailable.")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.reference_module = module
 
     def _stock_check(self, app_root):
         return self.bootstrap.run_checker(app_root, print_output=False)
@@ -326,6 +360,22 @@ class RecoveryManager:
         if not healthy:
             return False, "Native services are not all verified: " + ", ".join(missing)
         return True, "Native Klipper and required Creality services are present."
+
+    def _record_library_event(self, event, details):
+        library = os.path.join(self.udisk_root, "stock-reference")
+        if self.reference_module is None or not os.path.isdir(library):
+            return False
+        self.reference_module.append_latest_history(library, event, details)
+        return True
+
+    def _verify_library_history(self):
+        library = os.path.join(self.udisk_root, "stock-reference")
+        if self.reference_module is None or not os.path.isdir(library):
+            raise RecoveryError("The device-specific operation history is unavailable.")
+        try:
+            return self.reference_module.validate_history(library)
+        except Exception as error:
+            raise RecoveryError("The device-specific operation history failed verification.") from error
 
     def _activity_status(self):
         try:
@@ -355,8 +405,36 @@ class RecoveryManager:
         if not idle:
             raise RecoveryError(reason)
         registry = self._validate_installation()
+        reference_path = os.path.join(self.app_root, "scripts",
+                                      "stock-first-reference.py")
+        self._load_reference_module(reference_path)
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history has no verified capture.")
         if self.stock_check(self.app_root) != 0:
             raise RecoveryError("Stock integrity is not verified; recovery is blocked.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError(reason)
+        return registry
+
+    def _verify_static_uninstall_preconditions(self):
+        try:
+            status = self.state_probe()
+        except Exception as error:
+            raise RecoveryError("Native printer state is unavailable; uninstall is blocked.") from error
+        safe, reason = evaluate_static_uninstall_status(status)
+        if not safe:
+            raise RecoveryError(reason)
+        registry = self._validate_installation()
+        reference_path = os.path.join(self.app_root, "scripts",
+                                      "stock-first-reference.py")
+        self._load_reference_module(reference_path)
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history has no verified capture.")
+        if self._active_features(registry):
+            raise RecoveryError("Disable all registered add-ons before Complete Uninstall.")
+        if self.stock_check(self.app_root) != 0:
+            raise RecoveryError("Stock integrity is not verified; uninstall is blocked.")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError(reason)
@@ -380,6 +458,9 @@ class RecoveryManager:
             if not (confirm or self.ui.confirm)(REVERT_CONFIRMATION):
                 self.ui.final_result("Operation cancelled", "The Helper Script installation is unchanged.")
                 return False
+            if not self._record_library_event("recovery", {"state": "started",
+                                                             "mode": "revert-to-stock"}):
+                raise RecoveryError("The Revert operation could not be recorded in private history.")
             for feature_id, feature in active:
                 handler = self.handlers[feature_id]
                 if handler(feature_id, feature, self.app_root) is not True:
@@ -394,6 +475,9 @@ class RecoveryManager:
                 self.bootstrap.atomic_registry_update(registry_path, self.app_root,
                                                       replacement, digest)
             self._verify_postconditions()
+            if not self._record_library_event("recovery", {"state": "verified",
+                                                             "mode": "revert-to-stock"}):
+                raise RecoveryError("Revert verification could not be recorded in private history.")
             self.ui.final_result(
                 "Stock recovery verified",
                 "All registered optional features are disabled; native Creality files and settings were preserved.",
@@ -415,13 +499,14 @@ class RecoveryManager:
 
     def complete_uninstall(self, confirm=None, fault_hook=None):
         with self.bootstrap.operation_lock(self.udisk_root):
-            registry = self._verify_preconditions()
-            if self._active_features(registry):
-                raise RecoveryError("Disable all registered add-ons before Complete Uninstall.")
+            registry = self._verify_static_uninstall_preconditions()
             self._reject_unowned_bytecode()
             if not (confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
                 self.ui.final_result("Operation cancelled", "The verified Stock Creality recovery remains installed.")
                 return False
+            if not self._record_library_event("recovery", {"state": "started",
+                                                             "mode": "complete-uninstall"}):
+                raise RecoveryError("The uninstall operation could not be recorded in private history.")
             return self._begin_or_resume_uninstall(registry, fault_hook=fault_hook)
 
     def _reject_unowned_bytecode(self):
@@ -466,6 +551,8 @@ class RecoveryManager:
         reference_rel = self.bootstrap.REFERENCE_FILES
         source_paths = [checker_rel] + [
             os.path.join(self.bootstrap.APPROVED_DIR, name) for name in reference_rel]
+        history_rel = "scripts/stock-first-reference.py"
+        source_paths.append(history_rel)
         for relative in source_paths:
             if relative not in by_path:
                 raise RecoveryError("Approved stock checker is not registered for recovery.")
@@ -482,6 +569,8 @@ class RecoveryManager:
             os.chown(directory, 0, 0)
             os.chmod(directory, 0o700)
         copies = [(checker_rel, os.path.join(script_dir, "stock-integrity-check.py"))]
+        copies.append((history_rel, os.path.join(bundle, "scripts",
+                                                 "stock-first-reference.py")))
         for name in reference_rel:
             relative = os.path.join(self.bootstrap.APPROVED_DIR, name)
             copies.append((relative, os.path.join(refs_dir, name)))
@@ -511,7 +600,7 @@ class RecoveryManager:
                 info = _secure_regular(path)
                 result[relative] = {"sha256": _sha256(path),
                                     "mode": stat.S_IMODE(info.st_mode)}
-        if len(result) != 5:
+        if len(result) != 6:
             raise RecoveryError("Recovery checker bundle is incomplete.")
         return result
 
@@ -582,8 +671,16 @@ class RecoveryManager:
 
     def _resume_uninstall(self, journal, fault_hook=None):
         bundle = self._verify_checker_bundle(journal)
-        idle, reason = self._activity_status()
-        if not idle:
+        self._load_reference_module(os.path.join(bundle, "scripts",
+                                                  "stock-first-reference.py"))
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history has no verified capture.")
+        try:
+            status = self.state_probe()
+        except Exception as error:
+            raise RecoveryError("Native printer state is unavailable; uninstall is blocked.") from error
+        safe, reason = evaluate_static_uninstall_status(status)
+        if not safe:
             raise RecoveryError(reason)
         healthy, reason = self.native_check()
         if not healthy:
@@ -637,8 +734,12 @@ class RecoveryManager:
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError("Native Creality services could not be verified after recovery: " + reason)
-        idle, reason = self._activity_status()
-        if not idle:
+        try:
+            status = self.state_probe()
+        except Exception as error:
+            raise RecoveryError("Native printer state is unavailable after uninstall.") from error
+        safe, reason = evaluate_static_uninstall_status(status)
+        if not safe:
             raise RecoveryError("Printer state changed during recovery: " + reason)
         # Only known installation directories are removed; unknown artifacts are
         # never recursively deleted. The manifest validation required a closed
@@ -666,6 +767,11 @@ class RecoveryManager:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
+        self._record_library_event("complete_uninstall", {
+            "result": "owned-components-removed",
+            "stock_integrity_verified": True,
+            "native_services_verified": True,
+        })
         self.ui.final_result(
             "Complete Uninstall verified",
             "Registered Helper Script files were removed; native services and stock integrity verified.",
@@ -678,11 +784,25 @@ class RecoveryManager:
             with self.bootstrap.operation_lock(self.udisk_root):
                 journal = self._load_journal()
                 bundle = self._verify_checker_bundle(journal)
+                self._load_reference_module(os.path.join(
+                    bundle, "scripts", "stock-first-reference.py"))
+                if not self._verify_library_history():
+                    raise RecoveryError("The device-specific operation history has no verified capture.")
                 if self._run_checker_bundle(bundle) != 0:
                     raise RecoveryError("Stock integrity is not verified; recovery is blocked.")
+                try:
+                    status = self.state_probe()
+                except Exception as error:
+                    raise RecoveryError("Native printer state is unavailable; uninstall is blocked.") from error
+                safe, reason = evaluate_static_uninstall_status(status)
+                if not safe:
+                    raise RecoveryError(reason)
                 if not (complete_confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
                     self.ui.final_result("Operation cancelled", "The recovery journal was preserved.")
                     return False
+                if not self._record_library_event("recovery", {
+                        "state": "started", "mode": "complete-uninstall-resume"}):
+                    raise RecoveryError("The resumed uninstall could not be recorded in private history.")
                 return self._resume_uninstall(journal)
         if not self.revert_to_stock(confirm=confirm):
             return True

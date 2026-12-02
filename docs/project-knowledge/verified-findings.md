@@ -228,12 +228,12 @@ remains limited to the project owner's current explicit assignment.
   Library, shifts historical options 01–29 to 02–30, and routes options 31/32
   to Revert/Complete Uninstall. The module checks
   native status through Klipper's local read-only socket and has exact-owned-path
-  journaled removal logic. It is an offline implementation only. Live TEST 01.03
-  and compiled-wrapper review did not establish CFS mechanical idle, so the
-  fail-closed gate blocks recovery on the inspected printer. Current synthetic
-  historical recovery-focused coverage was 8/8 and the full suite was 176/176
-  on Python 3.15.2 and 3.9.25 at that earlier commit. These results do not
-  prove physical recovery, target Python compatibility, or power-loss durability.
+  journaled removal logic. It remains an offline implementation. Live TEST 01.03
+  did not establish CFS mechanical idle, so Revert to Stock and hardware/service
+  operations stay fail-closed on the inspected printer. SR.02 separately tests a
+  static Complete Uninstall predicate that permits CFS UNKNOWN only after all
+  features are disabled and native, stock, print, pause, timeout and probe gates
+  pass. This does not establish physical recovery or power-loss durability.
 - The Stock Reference Library code stores ROM and active files separately under
   an identity-keyed external root, records metadata/hashes, refuses reference
   overwrite, uses a journaled stage and records chained history. It preserves
@@ -247,8 +247,10 @@ remains limited to the project owner's current explicit assignment.
   blocked while CFS activity is UNKNOWN.
 - A read-only native Python check reported py-lmdb 0.97 with
   `Environment.copy()` available. Official py-lmdb documentation describes the
-  method as a consistent environment copy. This supports the implemented
-  offline capture method; no target database copy was run.
+  method as a consistent environment copy and warns that read-only opens still
+  modify the LMDB lock file. SR.02's archive excludes transient `lock.mdb` and
+  source-change comparison ignores only that file; database data remains hashed
+  and archived. No target database copy was run.
 - The existing private macro inventory has 94 definitions, five with leading
   underscores. Fluidd's official macro documentation says underscore-prefixed
   macros are hidden automatically; 94 minus five equals the historical 89
@@ -263,18 +265,24 @@ remains limited to the project owner's current explicit assignment.
 - The current compatibility recommendation is to preserve one native
   Moonraker, adapt Fluidd/Mainsail separately, and expose narrowly scoped
   optional read-only data only where a supported interface exists.
-- TEST SR.01's offline implementation now captures original ROM and selected
-  active runtime trees separately, verifies stored file bytes, path inventory
-  and permission modes, and records scoped ROM/active differences without
-  assigning their cause. Production bootstrap requires the target LMDB path;
-  its snapshot uses the existing py-lmdb `Environment.copy()` API. No device
+- TEST SR.02 extended the active snapshot to bounded persistent Creality roots:
+  userdata configuration, box/material state, print history, fault-code data,
+  cloud account state, GUI config, production info, and printer-data certs.
+  Read-only source review found the device-manager service/binary in selected OS
+  roots and no separate device-manager/camera/CFS/box file under inspected
+  `/etc/config`. Logs, delay media, G-code, OTA, point clouds, caches, generic
+  user media, and recursive old-reference copies remain excluded. Sensitive
+  state is private comparison evidence and is never automatically restored.
+- The reference implementation now rejects nested device/mount crossings,
+  preserves/verifies selected hard links, rescans selected path membership and
+  content before publication, reserves inode/metadata headroom, and stages the
+  LMDB environment copy beside the archive. Tests use synthetic trees; no device
   reference or database snapshot has been produced.
-- The library's history currently records capture, detected ROM/active
-  differences, reuse and interrupted-capture recovery. The event API includes
-  other lifecycle names, but firmware-change, routine-integrity, feature and
-  recovery call sites remain unwired. Python 3.14.4 full-suite results and
-  Python 3.9 grammar parsing are recorded in the test register; neither proves
-  execution on the native Python 3.9 runtime.
+- Chained history is wired for reference capture/difference/reuse, firmware
+  identity changes detected during startup/bootstrap, core installation/update,
+  routine integrity, recovery attempts/failures, and Complete Uninstall. Feature
+  lifecycle paths do not exist; their menu entries remain locked. The complete offline suite
+  passed 199/199 on each Linux Python 3.9.25 and 3.15.2 runtime.
 
 ## Evidence references
 

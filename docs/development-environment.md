@@ -76,6 +76,29 @@ The repository has no `pyproject.toml`, `requirements.txt`, or `uv.lock`, and it
 - **BLOCKED (physical recovery):** Read-only status and compiled CFS source review exposed no verified CFS mechanical-idle signal. The recovery gate reports CFS activity `UNKNOWN` and refuses before consent or mutation. Do not equate Klipper standby or CFS connectivity with mechanical idle. Real target Python/BusyBox execution, complete install/update interruption windows, power-loss behavior and physical recovery remain unverified.
 - No recovery action, G-code, write API, service restart, or printer mutation was performed. No TEST 02 or Stock Reference & Recovery Library assignment was started.
 
+## TEST SR.02 environment and regression update
+
+- **PASS:** the existing uv-managed Ubuntu environments were found without
+  installation or package changes: uv 0.13.10, Python 3.9.25, and Python
+  3.15.2.
+- **PASS 199/199 on each:** the full project suite passed on both Linux Python
+  runtimes from a root-owned disposable ext4 copy under Ubuntu WSL. The first
+  unprivileged copy run was invalid because project tests require root-owned
+  fixture metadata; that run was discarded. A later test-only import error was
+  corrected before the final passes.
+- Docker Desktop was inspected read-only before any possible restart. No running
+  containers were present. The existing tradingbot container remains present
+  in Exited state. No Docker restart or container/image/volume/data operation
+  was performed because the previously authorized DEV-ENV-03B ARMv7 recovery
+  and execution checks were already complete and the current application
+  changes do not touch Docker or native binaries.
+- Prior DEV-ENV-03B ARMv7 container, cross-compiled executable and BusyBox
+  results remain historical verified evidence; SR.02 did not repeat those
+  successful checks. None establishes physical printer compatibility.
+- Direct printer access in SR.02 remained read-only. No reference capture,
+  LMDB open/copy, export, Revert, Complete Uninstall, service action or hardware
+  operation occurred.
+
 ## Modified files
 
 - `AGENTS.md`, `README.md` — permanent recovery policy and current offline/physical status.

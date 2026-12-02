@@ -50,8 +50,8 @@ Details remain in their original records; these six documents consolidate
 decisions and evidence rather than replacing original logs or claiming that
 unavailable raw logs were recovered.
 
-TEST SR.01 adds an offline device-specific Stock Reference Library design and
-regression evidence. Current 191/191 Python 3.14.4 results, source grammar
-checks, the failed ARMv7 container attempt, and remaining target-runtime and
-physical-capture limits are in the test register. No printer snapshot or
-database copy has been taken.
+TEST SR.02 extends the offline device-specific Stock Reference Library scope
+from a read-only target inventory and records 199/199 full-suite passes on
+Linux Python 3.9.25 and 3.15.2. No printer snapshot, database copy, export,
+recovery, or uninstall has been performed. Target storage/service effects,
+database coexistence, and physical recovery remain open.

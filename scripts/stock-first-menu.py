@@ -59,6 +59,7 @@ def run(app_root, already_verified=False):
             ui.line("Goodbye.", ui_module.CYAN)
             return 0
         if choice in (31, 32):
+            manager = None
             try:
                 recovery = load(recovery_path, "stock_first_recovery")
                 manager = recovery.RecoveryManager(
@@ -71,6 +72,12 @@ def run(app_root, already_verified=False):
                     return 0
                 continue
             except Exception as error:
+                try:
+                    if manager is not None:
+                        manager._record_library_event("operation_failure", {
+                            "operation": "revert-to-stock" if choice == 31 else "complete-uninstall"})
+                except Exception:
+                    pass
                 ui.status("FAIL", "Recovery could not be verified; no success was reported.")
                 ui.status("WARN", str(error))
                 continue

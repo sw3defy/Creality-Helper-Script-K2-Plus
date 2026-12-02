@@ -5,13 +5,12 @@ test register is updated.
 
 ## TEST SR.01 Stock Reference & Recovery Library
 
-- Can the complete project regression suite run on the currently supported
-  Linux Python 3.9.25 and Linux Python 3.15.2 environments? TEST SR.01 passed
-  191/191 on Ubuntu Python 3.14.4 and parsed new sources under Python 3.9
-  grammar; neither result establishes 3.9 runtime behavior.
-- Why does the current Docker engine return `exec format error` for its cached
-  `linux/arm/v7` Python image despite historical DEV-ENV-03B success? Do not
-  claim ARM execution until a current real container and executable run pass.
+- The full suite passes on Linux Python 3.9.25 and 3.15.2. Does the target's
+  CPython 3.9.12 runtime expose behavioral differences not represented by these
+  offline environments? No printer code was executed.
+- Docker Desktop ARMv7 execution was restored and re-verified in DEV-ENV-03B;
+  SR.02 did not restart Docker or repeat the completed ARM checks. No unresolved
+  Docker emulation defect is currently recorded.
 - What are the measured target storage and service effects of capturing the
   full ROM, selected active `/usr/share` and Python/application trees, and
   consistent LMDB snapshot? No physical capture was performed.
@@ -19,16 +18,15 @@ test register is updated.
   disrupting Moonraker or changing meaningful database state? The public
   Python API is documented and target py-lmdb 0.97 is present, but no capture
   was executed; only a controlled acceptance can resolve runtime behavior.
-- How should the private history receive firmware-change, routine integrity,
-  recovery and future feature lifecycle events at their production call sites?
-  Capture, detected-difference, reuse and interrupted-capture events are wired;
-  the remaining event API entries are not yet integrated.
+- Feature installation/update/removal call sites do not exist yet. How should
+  each future feature transaction use the shared history event API? These
+  options must stay locked until event ordering and verified failure outcomes
+  are implemented and tested.
 - What verified mechanism can export a library to external media and preserve
   ownership and integrity through actual removal/reconnection? Only a synthetic
   private-directory export was tested.
-- The file-operation manifest for this implementation was finalized after
-  code work began. Future assignments must create and review the exact manifest
-  before implementation changes start.
+- Does the target filesystem honor the implemented fsync/rename journal sequence
+  through actual power loss? Only offline ext4 exception injection is available.
 
 ## Creality-compatible Moonraker candidate
 

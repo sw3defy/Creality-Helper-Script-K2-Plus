@@ -259,7 +259,11 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
   modes and identity before reuse or export. Wire firmware, integrity,
   feature-lifecycle and recovery events to the private history when those
   production paths are implemented. A future feature must not be offered until
-  its recovery and history behavior are documented and tested.
+  its recovery and history behavior are documented and tested. Existing core,
+  integrity, reference and recovery operations must append truthful chained
+  events before reporting success. Future feature install/update/removal code
+  must append its matching lifecycle and failure events; keep absent lifecycle
+  paths locked.
 - Keep physical verification, technical core compatibility, firmware test
   status, and each optional feature's compatibility separate. A feature must
   check its own model, architecture, firmware capabilities, native APIs,

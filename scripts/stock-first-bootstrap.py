@@ -630,6 +630,53 @@ def _live_firmware_identity(source_root, system_root):
             "build_fingerprint": generator.digest_object(identity)}
 
 
+def _append_library_history(source_root, udisk_root, event, details=None,
+                            firmware_identity_sha256=None):
+    """Best-effort append to the private chain; never include raw device facts."""
+    try:
+        module = _import_module(os.path.join(source_root, "scripts",
+                                             "stock-first-reference.py"),
+                                "stock_first_reference_history")
+        library = os.path.join(udisk_root, module.LIBRARY_NAME)
+        if firmware_identity_sha256 is not None:
+            module.append_history(library, event, firmware_identity_sha256,
+                                  details or {})
+        else:
+            module.append_latest_history(library, event, details or {})
+        return True
+    except Exception:
+        return False
+
+
+def _record_firmware_identity_change(source_root, udisk_root, system_root,
+                                    verified_identity):
+    if not isinstance(verified_identity, dict):
+        return False
+    module = _import_module(os.path.join(source_root, "scripts",
+                                         "stock-first-reference.py"),
+                            "stock_first_reference_firmware_event")
+    detected = detect_device_identity(verified_identity, system_root)
+    if (detected.get("model") == "UNKNOWN" or detected.get("firmware") == "UNKNOWN" or
+            detected.get("build_fingerprint") == "UNKNOWN"):
+        return False
+    identity = {
+        "build_fingerprint": detected["build_fingerprint"],
+        "firmware": detected["firmware"],
+        "model": detected["model"],
+        "platform": detected["platform"],
+        "rom_identity": verified_identity.get("identity"),
+    }
+    key = module.identity_key(identity)
+    library = os.path.join(udisk_root, module.LIBRARY_NAME)
+    history = module.validate_history(library)
+    previous = history[-1]["firmware_identity_sha256"] if history else None
+    if previous is not None and previous != key:
+        module.append_history(library, "firmware_change", key,
+                              {"previous_firmware_identity_sha256": previous})
+        return True
+    return False
+
+
 def _ensure_device_reference(source_root, udisk_root, system_root, preflight_result,
                              reference_confirmation, ui):
     """Require a verified ROM/work snapshot before first Helper Script install."""
@@ -647,10 +694,19 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
     }
     key = module.identity_key(identity)
     library = os.path.join(udisk_root, module.LIBRARY_NAME)
+    history_before = module.validate_history(library)
+    previous_identity = (history_before[-1]["firmware_identity_sha256"]
+                         if history_before else None)
     target = os.path.join(library, key)
     if os.path.lexists(target):
-        module.validate_reference(target)
-        return {"created": False, "firmware_identity_sha256": key}
+        manifest = module.validate_reference(target)
+        if previous_identity is not None and previous_identity != key:
+            module.append_history(library, "firmware_change", key,
+                                  {"previous_firmware_identity_sha256": previous_identity})
+        module.append_history(library, "reference_reuse", key,
+                              {"reference_manifest_sha256": manifest["manifest_sha256"]})
+        return {"created": False, "firmware_identity_sha256": key,
+                "reference_manifest_sha256": manifest["manifest_sha256"]}
 
     description = (
         "This will create a private device-specific Stock Reference Library entry.\n"
@@ -676,6 +732,16 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
         "etc/init.d", "etc/rc.d", "etc/rc.local",
         "mnt/UDISK/printer_data/config",
         "mnt/UDISK/printer_data/database",
+        # Native Creality GUI/app state is persistent outside printer_data.
+        # Keep it private in the device-specific reference; never restore it.
+        "mnt/UDISK/creality/userdata/config",
+        "mnt/UDISK/creality/userdata/box",
+        "mnt/UDISK/creality/userdata/history",
+        "mnt/UDISK/creality/userdata/fault_code",
+        "mnt/UDISK/creality/userdata/cloud",
+        "mnt/UDISK/creality/gui/config",
+        "mnt/UDISK/creality/produceInfo",
+        "mnt/UDISK/printer_data/certs",
     ]
     working_paths = tuple(sorted(set(working_paths)))
     database_root = os.path.join(system_root, "mnt", "UDISK", "printer_data", "database")
@@ -684,7 +750,11 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
     result = module.capture_reference(
         library, rom_root, system_root, rom_paths, working_paths, identity,
         database_paths=("mnt/UDISK/printer_data/database",))
-    return {"created": result["created"], "firmware_identity_sha256": key}
+    if previous_identity is not None and previous_identity != key:
+        module.append_history(library, "firmware_change", key,
+                              {"previous_firmware_identity_sha256": previous_identity})
+    return {"created": result["created"], "firmware_identity_sha256": key,
+            "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
 def load_approved_identity(app_root):
@@ -1334,6 +1404,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 event="installed_post_update_integrity_check")
         if not _verify_install_tree(install, installed_check):
             raise RuntimeError("The updated installation failed post-publication verification.")
+        if not _append_library_history(source_root, udisk_root, "core_update", {
+                "result": "verified", "version": APP_VERSION}):
+            raise RuntimeError("The verified core update could not be recorded in the private history.")
         after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                       for relative in before_refs}
         if after_refs != before_refs:
@@ -1370,6 +1443,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if logger:
             logger.record("update_failed", {"error": repr(error),
                                              "recovery_verified": recovery_ok})
+        _append_library_history(source_root, udisk_root, "operation_failure", {
+            "operation": "core_update", "recovery_verified": recovery_ok})
         ui.final_result("Update failed", "Previous installation recovery was {}.".format(
             "verified" if recovery_ok else "not verified; attention is required."))
         raise
@@ -1556,6 +1631,15 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
             verified_identity = _live_firmware_identity(source_root, system_root)
         except (OSError, RuntimeError):
             verified_identity = None
+        if verified_identity is not None:
+            try:
+                _record_firmware_identity_change(source_root, udisk_root, system_root,
+                                                 verified_identity)
+            except Exception as error:
+                if logger:
+                    logger.record("firmware_history_write_failed", {
+                        "error": repr(error)})
+                raise RuntimeError("The detected firmware identity change could not be recorded.") from error
         if logger:
             logger.record("detected_environment", display_information(
                 verified_identity=verified_identity))
@@ -1686,6 +1770,11 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         ui.status("OK", "Installation verified.")
         ui.line("Bootstrap time: {:.2f}s; integrity validation: {:.2f}s".format(
             elapsed, sum(checker_elapsed)))
+        if not _append_library_history(
+                source_root, udisk_root, "core_install",
+                {"result": "verified", "version": APP_VERSION},
+                reference_result.get("firmware_identity_sha256")):
+            raise RuntimeError("The verified core installation could not be recorded in the private history.")
         if logger:
             logger.record("installation_succeeded", {
                 "elapsed_seconds": elapsed,
@@ -1696,6 +1785,10 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     except Exception as error:
         if logger:
             logger.record("installation_failed", {"error": repr(error)})
+        _append_library_history(
+            source_root, udisk_root, "operation_failure",
+            {"operation": "core_install"},
+            reference_result.get("firmware_identity_sha256"))
         if os.path.lexists(stage):
             shutil.rmtree(stage, ignore_errors=True)
         if published and os.path.lexists(install):
@@ -1734,7 +1827,21 @@ def run_checker(app_root, print_output=True, logger=None,
     checker = os.path.join(app_root, "scripts", "integrity",
                            "stock-integrity-check.py")
     reference = os.path.join(app_root, *APPROVED_DIR.split("/"))
-    return run_checker_file(checker, reference, print_output, logger, event)
+    result = run_checker_file(checker, reference, print_output, logger, event)
+    reference_module = os.path.join(app_root, "scripts", "stock-first-reference.py")
+    library = os.path.join(os.path.dirname(app_root), "stock-reference")
+    try:
+        if os.path.isfile(reference_module) and os.path.isdir(library):
+            module = _import_module(reference_module, "stock_first_reference_runtime")
+            module.append_latest_history(
+                library, "integrity_verification", {"returncode": result})
+    except Exception as error:
+        if logger:
+            logger.record("reference_history_write_failed", {
+                "event": "integrity_verification", "error": repr(error)})
+        if os.path.isdir(library):
+            return 2
+    return result
 
 
 def guarded_operation(integrity_check, operation):

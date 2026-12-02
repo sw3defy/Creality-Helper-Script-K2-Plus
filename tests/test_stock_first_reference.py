@@ -1,7 +1,12 @@
 import importlib.util
+import os
 import pathlib
+import sys
+import tarfile
 import tempfile
+import threading
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).parent.parent
 SPEC = importlib.util.spec_from_file_location(
@@ -87,6 +92,37 @@ class ReferenceLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceError, "permissions"):
             reference.validate_reference(result["path"])
 
+    def test_selected_hard_links_remain_linked_and_are_manifested(self):
+        os_link = self.rom / "etc/os-release-alias"
+        os.link(self.rom / "etc/os-release", os_link)
+        result = self.capture()
+        root = pathlib.Path(result["path"]) / "original-rom"
+        original = root / "etc/os-release"
+        alias = root / "etc/os-release-alias"
+        self.assertEqual(original.stat().st_ino, alias.stat().st_ino)
+        record = next(item for item in result["manifest"]["rom_entries"]
+                      if item["path"] == "etc/os-release-alias")
+        self.assertEqual("hardlink", record["kind"])
+        self.assertEqual("etc/os-release", record["target"])
+
+    def test_directory_membership_change_during_capture_is_rejected(self):
+        original = reference._copy_tree
+        calls = 0
+
+        def mutate_after_copy(*args, **kwargs):
+            nonlocal calls
+            result = original(*args, **kwargs)
+            calls += 1
+            if calls == 1:
+                (self.rom / "etc/late-file").write_text("changed during capture\n")
+            return result
+
+        with mock.patch.object(reference, "_copy_tree", side_effect=mutate_after_copy):
+            with self.assertRaisesRegex(reference.ReferenceError, "changed during reference capture"):
+                self.capture()
+        self.assertFalse(any(path.name.startswith(".reference-stage-")
+                             for path in self.library.iterdir()))
+
     def test_interrupted_publication_reuses_valid_published_reference(self):
         result = self.capture()
         key = result["manifest"]["firmware_identity_sha256"]
@@ -128,6 +164,22 @@ class ReferenceLibraryTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(reference.ReferenceError):
                 reference._safe_relative(path)
 
+    def test_unexpected_nested_mount_boundary_fails_closed(self):
+        nested_file = str(self.rom / "usr/share/klipper/native.py")
+        original_lstat = os.lstat
+
+        def fake_lstat(path, *args, **kwargs):
+            info = original_lstat(path, *args, **kwargs)
+            if os.fspath(path) == nested_file:
+                values = list(info)
+                values[2] += 1
+                return os.stat_result(values)
+            return info
+
+        with mock.patch.object(reference.os, "lstat", side_effect=fake_lstat):
+            with self.assertRaisesRegex(reference.ReferenceError, "mount boundary"):
+                reference._walk(str(self.rom), ("usr/share/klipper",))
+
     def test_unverified_database_copy_method_blocks_capture(self):
         (self.active / "etc/native.sqlite3").write_bytes(b"database")
         with self.assertRaisesRegex(reference.ReferenceError, "consistent backup"):
@@ -154,6 +206,27 @@ class ReferenceLibraryTests(unittest.TestCase):
         self.assertFalse((snapshot / "mnt/UDISK/printer_data/database/data.mdb").exists())
         self.assertTrue((snapshot / "mnt/UDISK/printer_data/database.lmdb.tar").is_file())
         self.assertEqual(0o600, (snapshot / "mnt/UDISK/printer_data/database.lmdb.tar").stat().st_mode & 0o777)
+
+    def test_lmdb_archive_discards_transient_lock_file(self):
+        source = self.root / "database"
+        source.mkdir()
+        destination = self.root / "snapshot.tar"
+
+        class FakeEnvironment:
+            def copy(self, target, compact=False):
+                pathlib.Path(target, "data.mdb").write_bytes(b"database bytes")
+                pathlib.Path(target, "lock.mdb").write_bytes(b"transient lock")
+
+            def close(self):
+                pass
+
+        fake_lmdb = type("FakeLMDB", (), {
+            "open": staticmethod(lambda *_args, **_kwargs: FakeEnvironment())})
+        with mock.patch.dict(sys.modules, {"lmdb": fake_lmdb}):
+            reference._lmdb_consistent_archive(
+                str(source), "mnt/UDISK/printer_data/database", str(destination))
+        with tarfile.open(destination, "r") as archive:
+            self.assertEqual(["data.mdb"], archive.getnames())
 
     def test_corruption_and_overwrite_are_rejected(self):
         result = self.capture()
@@ -184,6 +257,54 @@ class ReferenceLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceError, "history chain"):
             reference.append_history(str(self.library), "recovery",
                                      result["manifest"]["firmware_identity_sha256"])
+
+    def test_chained_history_serializes_concurrent_operation_events(self):
+        result = self.capture()
+        failures = []
+
+        def append(index):
+            try:
+                reference.append_latest_history(
+                    str(self.library), "operation_failure", {"attempt": index})
+            except Exception as error:
+                failures.append(error)
+
+        workers = [threading.Thread(target=append, args=(index,))
+                   for index in range(12)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=3)
+        self.assertFalse(any(worker.is_alive() for worker in workers))
+        self.assertEqual([], failures)
+        records = reference.validate_history(str(self.library))
+        self.assertEqual(14, len(records))
+        self.assertEqual(12, sum(item["event"] == "operation_failure"
+                                 for item in records))
+
+    def test_operation_history_keeps_failure_and_recovery_order(self):
+        self.capture()
+        events = (("recovery", {"state": "started"}),
+                  ("operation_failure", {"operation": "revert-to-stock"}),
+                  ("recovery", {"state": "started"}),
+                  ("recovery", {"state": "verified"}))
+        for event, details in events:
+            reference.append_latest_history(str(self.library), event, details)
+        records = reference.validate_history(str(self.library))
+        self.assertEqual(["recovery", "operation_failure", "recovery", "recovery"],
+                         [item["event"] for item in records[-4:]])
+        self.assertEqual(["started", None, "started", "verified"],
+                         [item["details"].get("state") for item in records[-4:]])
+
+    def test_history_rejects_hard_linked_log_file(self):
+        result = self.capture()
+        history = self.library / "history.jsonl"
+        external = self.root / "linked-history.jsonl"
+        os.link(history, external)
+        with self.assertRaisesRegex(reference.ReferenceError, "private regular file"):
+            reference.append_history(
+                str(self.library), "recovery",
+                result["manifest"]["firmware_identity_sha256"], {})
 
     def test_interrupted_copy_is_recovered_from_exact_transaction_journal(self):
         self.library.mkdir(parents=True, mode=0o700)

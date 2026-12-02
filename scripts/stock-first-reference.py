@@ -25,8 +25,10 @@ SCHEMA = 1
 EXCLUDED_PREFIXES = ("proc/", "sys/", "dev/", "run/", "tmp/", "var/tmp/")
 DATABASE_SUFFIXES = (".db", ".sqlite", ".sqlite3", ".lmdb")
 HISTORY_EVENTS = frozenset(("stock_capture", "firmware_change", "integrity_verification",
-                           "feature_install", "feature_update", "feature_removal",
-                           "recovery", "detected_difference", "result"))
+                           "core_install", "core_update", "feature_install",
+                           "feature_update", "feature_removal", "operation_failure",
+                           "recovery", "complete_uninstall", "reference_reuse",
+                           "detected_difference", "result"))
 
 
 class ReferenceError(RuntimeError):
@@ -90,6 +92,7 @@ def _walk(source_root, selected_paths):
             continue
         if not os.path.isdir(source):
             raise ReferenceError("Unsupported source object: " + rel)
+        selected_device = os.stat(source, follow_symlinks=False).st_dev
         found[rel] = source
         for current, dirs, files in os.walk(source, topdown=True, followlinks=False):
             dirs.sort()
@@ -98,6 +101,8 @@ def _walk(source_root, selected_paths):
                 path = os.path.join(current, name)
                 logical = os.path.relpath(path, root).replace(os.sep, "/")
                 _safe_relative(logical)
+                if os.lstat(path).st_dev != selected_device:
+                    raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
                 if os.path.islink(path):
                     found[logical] = path
                     dirs.remove(name)
@@ -107,11 +112,14 @@ def _walk(source_root, selected_paths):
                 path = os.path.join(current, name)
                 logical = os.path.relpath(path, root).replace(os.sep, "/")
                 _safe_relative(logical)
+                if os.lstat(path).st_dev != selected_device:
+                    raise ReferenceError("Unexpected mount boundary below selected root: " + logical)
                 found[logical] = path
     return root, found
 
 
-def _entry(source, destination, logical, consistent_database_backup=None):
+def _entry(source, destination, logical, consistent_database_backup=None,
+           hardlinks=None):
     info = os.lstat(source)
     mode = stat.S_IMODE(info.st_mode)
     common = {"gid": info.st_gid, "mode": mode, "path": logical,
@@ -134,6 +142,13 @@ def _entry(source, destination, logical, consistent_database_backup=None):
         source = consistent_database_backup(source, logical, destination)
         if not os.path.isfile(source) or os.path.islink(source):
             raise ReferenceError("Database backup method did not produce a regular file.")
+    source_info = os.stat(source, follow_symlinks=False)
+    group = (source_info.st_dev, source_info.st_ino)
+    if hardlinks is not None and group in hardlinks:
+        first_logical, first_destination = hardlinks[group]
+        os.link(first_destination, destination)
+        return dict(common, kind="hardlink", target=first_logical,
+                    size=os.path.getsize(destination), sha256=_file_hash(destination))
     source_digest = _file_hash(source)
     source_size = os.path.getsize(source)
     with open(source, "rb") as src, open(destination, "xb") as dst:
@@ -145,8 +160,11 @@ def _entry(source, destination, logical, consistent_database_backup=None):
     if source_size != os.path.getsize(destination) or source_digest != _file_hash(destination):
         raise ReferenceError("Source-to-copy verification failed: " + logical)
     os.chmod(destination, mode)
+    if hardlinks is not None and source_info.st_nlink > 1:
+        hardlinks[group] = (logical, destination)
     return dict(common, kind="file", size=os.path.getsize(destination),
-                sha256=_file_hash(destination))
+                sha256=_file_hash(destination),
+                source_link_count=source_info.st_nlink)
 
 
 def _file_hash(path):
@@ -162,9 +180,28 @@ def _estimate(files):
                if stat.S_ISREG(os.lstat(path).st_mode))
 
 
+def _source_state(root, entries):
+    """Fingerprint selected membership and metadata before/after publication."""
+    state = {}
+    for logical, path in sorted(entries.items()):
+        info = os.lstat(path)
+        kind = ("symlink" if stat.S_ISLNK(info.st_mode) else
+                "directory" if stat.S_ISDIR(info.st_mode) else
+                "file" if stat.S_ISREG(info.st_mode) else "special")
+        item = (kind, info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode),
+                info.st_size, getattr(info, "st_mtime_ns", int(info.st_mtime * 1e9)))
+        if kind == "symlink":
+            item += (os.readlink(path),)
+        elif kind == "file":
+            item += (_file_hash(path),)
+        state[logical] = item
+    return state
+
+
 def _copy_tree(source_root, entries, destination, database_backup=None):
     os.mkdir(destination, 0o700)
     records = []
+    hardlinks = {}
     for logical, source in sorted(entries.items()):
         target = os.path.join(destination, *logical.split("/"))
         parent = os.path.dirname(target)
@@ -175,7 +212,7 @@ def _copy_tree(source_root, entries, destination, database_backup=None):
             if os.path.islink(current):
                 raise ReferenceError("Staging path contains a symlink.")
             os.makedirs(current, mode=0o700, exist_ok=True)
-        record = _entry(source, target, logical, database_backup)
+        record = _entry(source, target, logical, database_backup, hardlinks)
         records.append(record)
     return records
 
@@ -225,6 +262,15 @@ def _verify_tree(root, records):
                 raise ReferenceError("Captured directory is missing or changed type.")
             if stat.S_IMODE(info.st_mode) != record["mode"]:
                 raise ReferenceError("Captured directory permissions differ from the source record.")
+        elif record["kind"] == "hardlink":
+            target = os.path.join(root, *record["target"].split("/"))
+            target_info = os.stat(target, follow_symlinks=False)
+            if (not stat.S_ISREG(info.st_mode) or info.st_dev != target_info.st_dev or
+                    info.st_ino != target_info.st_ino or
+                    stat.S_IMODE(info.st_mode) != record["mode"] or
+                    os.path.getsize(path) != record["size"] or
+                    _file_hash(path) != record["sha256"]):
+                raise ReferenceError("Captured hard-link relationship failed verification.")
 
 
 def _rom_working_differences(rom_records, working_records, working_paths):
@@ -307,6 +353,10 @@ def append_history(library_root, event, firmware_identity_sha256, details=None,
     raw_details = _canonical(details)
     if len(raw_details) > 4096:
         raise ReferenceError("History details exceed the private record limit.")
+    root_info = os.lstat(library_root)
+    if (not stat.S_ISDIR(root_info.st_mode) or stat.S_ISLNK(root_info.st_mode) or
+            stat.S_IMODE(root_info.st_mode) != 0o700):
+        raise ReferenceError("Reference history directory is not private and verified.")
     path = os.path.join(library_root, "history.jsonl")
     flags = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags, 0o600)
@@ -314,7 +364,8 @@ def append_history(library_root, event, firmware_identity_sha256, details=None,
         if fcntl is not None:
             fcntl.flock(fd, fcntl.LOCK_EX)
         info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.stat(library_root).st_uid):
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != root_info.st_uid or info.st_gid != root_info.st_gid):
             raise ReferenceError("Reference history file is not a private regular file.")
         os.fchmod(fd, 0o600)
         previous = "0" * 64
@@ -339,6 +390,11 @@ def append_history(library_root, event, firmware_identity_sha256, details=None,
         payload = _canonical(record) + b"\n"
         os.write(fd, payload)
         os.fsync(fd)
+        directory_fd = os.open(library_root, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
         return record
     finally:
         if fcntl is not None:
@@ -347,12 +403,21 @@ def append_history(library_root, event, firmware_identity_sha256, details=None,
 
 
 def validate_history(library_root):
+    if not os.path.lexists(library_root):
+        return []
+    root_info = os.lstat(library_root)
+    if (not stat.S_ISDIR(root_info.st_mode) or stat.S_ISLNK(root_info.st_mode) or
+            stat.S_IMODE(root_info.st_mode) != 0o700):
+        raise ReferenceError("Reference history directory is not private and verified.")
     path = os.path.join(library_root, "history.jsonl")
     if not os.path.lexists(path):
         return []
     if os.path.islink(path) or not os.path.isfile(path):
         raise ReferenceError("Reference history path is unsafe.")
-    if stat.S_IMODE(os.stat(path).st_mode) != 0o600:
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+            info.st_uid != root_info.st_uid or info.st_gid != root_info.st_gid or
+            stat.S_IMODE(info.st_mode) != 0o600):
         raise ReferenceError("Reference history permissions are not private.")
     previous = "0" * 64
     result = []
@@ -371,6 +436,15 @@ def validate_history(library_root):
             except (ValueError, KeyError, TypeError) as error:
                 raise ReferenceError("Reference history chain is invalid.") from error
     return result
+
+
+def append_latest_history(library_root, event, details=None, clock=None):
+    """Append against the latest known device identity without inventing one."""
+    records = validate_history(library_root)
+    if not records:
+        raise ReferenceError("There is no captured firmware identity for history.")
+    return append_history(library_root, event,
+                          records[-1]["firmware_identity_sha256"], details, clock)
 
 
 def _recover_capture(library_root, identity_digest):
@@ -422,7 +496,7 @@ def _lmdb_consistent_archive(source, logical, destination):
         import lmdb
     except ImportError as error:
         raise ReferenceError("Native LMDB backup requires the existing py-lmdb runtime.") from error
-    work = tempfile.mkdtemp(prefix="stock-reference-lmdb-")
+    work = tempfile.mkdtemp(prefix=".lmdb-copy-", dir=os.path.dirname(destination))
     environment = None
     try:
         environment = lmdb.open(source, readonly=True, lock=True, create=False,
@@ -432,6 +506,11 @@ def _lmdb_consistent_archive(source, logical, destination):
         environment = None
         with tarfile.open(destination, "w", format=tarfile.PAX_FORMAT) as archive:
             for name in sorted(os.listdir(work)):
+                # LMDB documents that even readonly opens update lock.mdb.
+                # It is transient reader coordination, not database content;
+                # never carry it into the device-specific reference.
+                if name == "lock.mdb":
+                    continue
                 path = os.path.join(work, name)
                 if os.path.islink(path) or not os.path.isfile(path):
                     raise ReferenceError("LMDB snapshot contains an unsupported file type.")
@@ -491,7 +570,7 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
         if (manifest.get("firmware_identity") != firmware_identity or
                 manifest.get("firmware_identity_sha256") != key):
             raise ReferenceError("Existing reference identity does not match its directory.")
-        append_history(library_root, "result", key,
+        append_history(library_root, "reference_reuse", key,
                        {"reference_reused": True,
                         "reference_manifest_sha256": manifest["manifest_sha256"]})
         return {"created": False, "path": destination, "manifest": manifest}
@@ -514,8 +593,27 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                                  if stat.S_ISREG(os.lstat(os.path.join(current, name)).st_mode))
     database_backup = database_backup or _lmdb_consistent_archive
     if free_bytes is None:
-        free_bytes = shutil.disk_usage(library_root).free
-    if free_bytes < estimated + max(estimated // 20, 1024 * 1024):
+        usage = os.statvfs(library_root)
+        free_bytes = usage.f_bavail * usage.f_frsize
+        free_inodes = usage.f_favail
+    else:
+        free_inodes = None
+    required_entries = len(rom_files) + len(work_files) + len(database_sources) + 32
+    # LMDB's consistent copy and archive coexist in the private stage, so
+    # reserve another database-sized workspace plus metadata/inode headroom.
+    database_bytes = 0
+    for source in database_sources.values():
+        for current, _dirs, names in os.walk(source, followlinks=False):
+            database_bytes += sum(
+                os.lstat(os.path.join(current, name)).st_size for name in names
+                if stat.S_ISREG(os.lstat(os.path.join(current, name)).st_mode))
+    # `estimated` already counted one input copy while walking the database;
+    # reserve an additional copy for Environment.copy() staging.
+    estimated += database_bytes
+    required_bytes = (estimated + max(estimated // 20, 1024 * 1024) +
+                      required_entries * 4096)
+    if free_bytes < required_bytes or (free_inodes is not None and
+                                       free_inodes < required_entries + 64):
         raise ReferenceError("Insufficient space for a verified staged reference.")
     stage_name = ".reference-stage-" + secrets.token_hex(16)
     stage = os.path.join(library_root, stage_name)
@@ -533,6 +631,14 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
     os.mkdir(stage, 0o700)
     staging = stage
     try:
+        rom_before = _source_state(rom_root, rom_files)
+        work_before = _source_state(work_root, work_files)
+        database_before = {}
+        for logical, source in database_sources.items():
+            _db_root, db_entries = _walk(work_root, (logical,))
+            database_before[logical] = _source_state(
+                work_root, {path: value for path, value in db_entries.items()
+                            if os.path.basename(path) != "lock.mdb"})
         rom_entries = _copy_tree(rom_root, rom_files, os.path.join(staging, "original-rom"))
         working_entries = _copy_tree(work_root, work_files,
                                      os.path.join(staging, "working-snapshot"),
@@ -559,6 +665,17 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
             })
         _verify_tree(os.path.join(staging, "original-rom"), rom_entries)
         _verify_tree(os.path.join(staging, "working-snapshot"), working_entries)
+        _rom_root_after, rom_after_entries = _walk(rom_root, rom_paths)
+        _work_root_after, work_after_entries = _walk(work_root, working_without_databases)
+        if (_source_state(rom_root, rom_after_entries) != rom_before or
+                _source_state(work_root, work_after_entries) != work_before):
+            raise ReferenceError("Selected source paths changed during reference capture.")
+        for logical, original_state in database_before.items():
+            _db_root_after, db_after_entries = _walk(work_root, (logical,))
+            db_after_entries = {path: value for path, value in db_after_entries.items()
+                                if os.path.basename(path) != "lock.mdb"}
+            if _source_state(work_root, db_after_entries) != original_state:
+                raise ReferenceError("Native database source changed during reference capture.")
         differences = _rom_working_differences(rom_entries, working_entries,
                                                working_paths)
         manifest = {
