@@ -47,6 +47,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
+    "scripts/stock-first-mounts.py": "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
     "features/mainsail/server.py": "scripts/stock-first-feature-payload/mainsail-server.py",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
@@ -63,6 +64,13 @@ CANDIDATE_FILES = ("candidate.json", "inventory.json", "approval-digests.json")
 FEATURE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 CORE_FEATURE_ID = "stock-first-core"
 FEATURES_DIR = "features"
+FLUIDD_PRESENTATION_KEYS = frozenset((
+    "schema", "native_root", "native_view", "target", "public_source",
+    "native_tree_sha256", "public_tree_sha256", "package_sha256",
+    "reference_identity_sha256", "reference_manifest_sha256"))
+FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
+FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
+FLUIDD_PUBLIC_PREFIX = "/tmp/stock-first-fluidd-"
 PROCD_FEATURE_RESOURCES = {
     "fluidd": {
         "/etc/init.d/stock-first-fluidd": ("file", 0o755, None),
@@ -219,17 +227,52 @@ def validate_registry_data(registry, app_root, verify_files=True):
     app_root = os.path.abspath(app_root)
     all_paths = set()
     for feature_id, feature in registry["features"].items():
+        feature_keys = (set(feature) if isinstance(feature, dict) else set())
+        base_feature_keys = {"version", "transaction_state", "owned_paths"}
+        accepted_feature_keys = {
+            frozenset(base_feature_keys),
+            frozenset(base_feature_keys | {"runtime"}),
+            frozenset(base_feature_keys | {"service_resources"}),
+            frozenset(base_feature_keys | {"runtime", "service_resources"}),
+            frozenset(base_feature_keys | {"presentation"}),
+            frozenset(base_feature_keys | {"runtime", "presentation"}),
+            frozenset(base_feature_keys | {"service_resources", "presentation"}),
+            frozenset(base_feature_keys | {"runtime", "service_resources", "presentation"}),
+        }
         if (not isinstance(feature_id, str) or not FEATURE_ID_RE.fullmatch(feature_id) or
-                not isinstance(feature, dict) or set(feature) not in (
-                    {"version", "transaction_state", "owned_paths"},
-                    {"version", "transaction_state", "owned_paths", "runtime"},
-                    {"version", "transaction_state", "owned_paths", "service_resources"},
-                    {"version", "transaction_state", "owned_paths", "runtime",
-                     "service_resources"}) or
+                not isinstance(feature, dict) or frozenset(feature_keys) not in accepted_feature_keys or
                 not isinstance(feature["version"], str) or
                 feature["transaction_state"] not in ("committed", "disabled", "active") or
                 not isinstance(feature["owned_paths"], list)):
             raise RuntimeError("Ownership registry feature is invalid")
+        if "presentation" in feature:
+            presentation = feature["presentation"]
+            if (feature_id != "fluidd" or feature["version"] != "1.38.1" or
+                    not isinstance(presentation, dict) or
+                    set(presentation) != FLUIDD_PRESENTATION_KEYS or
+                    type(presentation["schema"]) is not int or presentation["schema"] != 1 or
+                    presentation["native_root"] != FLUIDD_NATIVE_ROOT or
+                    presentation["target"] != FLUIDD_NATIVE_ROOT or
+                    presentation["native_view"] != FLUIDD_NATIVE_VIEW or
+                    not isinstance(presentation["public_source"], str) or
+                    not presentation["public_source"].startswith(FLUIDD_PUBLIC_PREFIX) or
+                    len(presentation["public_source"]) != len(FLUIDD_PUBLIC_PREFIX) + 64 or
+                    not SHA_RE.fullmatch(presentation["public_source"][len(FLUIDD_PUBLIC_PREFIX):]) or
+                    not all(SHA_RE.fullmatch(str(presentation[name])) for name in (
+                        "native_tree_sha256", "public_tree_sha256", "package_sha256",
+                        "reference_identity_sha256", "reference_manifest_sha256")) or
+                    presentation["public_source"] !=
+                    FLUIDD_PUBLIC_PREFIX + presentation["package_sha256"]):
+                raise RuntimeError("Fluidd presentation ownership is invalid")
+            if verify_files:
+                manifest_path = os.path.join(
+                    app_root, FEATURES_DIR, "fluidd", "manifest.json")
+                manifest = load_json_unique(manifest_path)
+                if (not isinstance(manifest, dict) or
+                        manifest.get("schema") != 1 or
+                        manifest.get("version") != "1.38.1" or
+                        manifest.get("package_sha256") != presentation["package_sha256"]):
+                    raise RuntimeError("Fluidd presentation does not match the owned official package")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
@@ -382,19 +425,33 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         for feature_id, _init_path in active:
             if feature_id not in ("fluidd", "mainsail"):
                 continue
-            port = 8088 if feature_id == "fluidd" else 4409
-            manifest_path = os.path.join(install_root, "features", feature_id, "manifest.json")
-            manifest = load_json_unique(manifest_path)
-            expected = {"status": "ok", "feature": feature_id,
-                        "version": manifest.get("version"),
-                        "package_sha256": manifest.get("package_sha256")}
             deadline = time.monotonic() + 15.0
             while time.monotonic() < deadline:
                 try:
-                    with urllib.request.urlopen(
-                            "http://127.0.0.1:{}/healthz".format(port), timeout=1.0) as response:
-                        value = json.loads(response.read(4096).decode("ascii"))
-                    if response.status == 200 and value == expected:
+                    if feature_id == "fluidd":
+                        service_path = os.path.join(
+                            install_root, "scripts", "stock-first-feature-service.py")
+                        spec = importlib.util.spec_from_file_location(
+                            "stock_first_bootstrap_fluidd_health", service_path)
+                        if spec is None or spec.loader is None:
+                            raise RuntimeError("Fluidd route health support is unavailable")
+                        service = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(service)
+                        service.configure_feature("fluidd")
+                        service_bootstrap = service._load_bootstrap_module(install_root)
+                        healthy = service.procd_health(install_root, service_bootstrap)
+                    else:
+                        manifest_path = os.path.join(
+                            install_root, "features", feature_id, "manifest.json")
+                        manifest = load_json_unique(manifest_path)
+                        expected = {"status": "ok", "feature": feature_id,
+                                    "version": manifest.get("version"),
+                                    "package_sha256": manifest.get("package_sha256")}
+                        with urllib.request.urlopen(
+                                "http://127.0.0.1:4409/healthz", timeout=1.0) as response:
+                            value = json.loads(response.read(4096).decode("ascii"))
+                        healthy = response.status == 200 and value == expected
+                    if healthy:
                         break
                 except (OSError, ValueError, UnicodeError):
                     pass
@@ -938,13 +995,14 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v8"
+RECOVERY_STORE = "approved-recovery-v9"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
     "scripts/integrity/stock-integrity-check.py",
     "scripts/stock-first-feature-service.py",
     "scripts/stock-first-feature-payload/fluidd-server.py",
+    "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "scripts/stock-first-feature-payload/mainsail-server.py",
 )
 

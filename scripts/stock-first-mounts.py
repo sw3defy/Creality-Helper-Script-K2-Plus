@@ -8,10 +8,69 @@ allowlist and a verified transaction/ownership record.
 
 import os
 import subprocess
+import hashlib
+import json
+import re
+import shutil
+import tempfile
 
 
 class MountError(RuntimeError):
     """An exact bind mount could not be verified or safely changed."""
+
+
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+PUBLIC_TREE_RE = re.compile(r"^/tmp/stock-first-fluidd-[0-9a-f]{64}$")
+
+
+def public_tree_path(package_sha256):
+    if not SHA_RE.fullmatch(str(package_sha256)):
+        raise MountError("The Full Fluidd package identity is invalid")
+    return "/tmp/stock-first-fluidd-" + package_sha256
+
+
+def _derived_public_files(files, bridge_path, bridge_source):
+    files = dict(files)
+    if "index.html" not in files or bridge_path in files:
+        raise MountError("The verified Fluidd asset set is incomplete or conflicting")
+    if (not isinstance(bridge_path, str) or not bridge_path.startswith("__stock_first__/") or
+            not isinstance(bridge_source, bytes)):
+        raise MountError("The independently owned Fluidd bridge is invalid")
+    page = files["index.html"]
+    if not isinstance(page, bytes) or len(page) > 2 * 1024 * 1024:
+        raise MountError("The official Fluidd entry document is invalid")
+    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
+    if match is None:
+        raise MountError("The official Fluidd entry document has no head close tag")
+    tag = ("<script src=\"/" + bridge_path + "\"></script>").encode("ascii")
+    files["index.html"] = page[:match.start()] + tag + page[match.start():]
+    files[bridge_path] = bridge_source
+    for relative, data in files.items():
+        if (not isinstance(relative, str) or not relative or relative.startswith("/") or
+                "\\" in relative or "\x00" in relative or
+                any(part in ("", ".", "..") for part in relative.split("/")) or
+                not isinstance(data, bytes)):
+            raise MountError("The official Fluidd file set contains an unsafe entry")
+    return files
+
+
+def public_tree_digest(files, bridge_path, bridge_source, *, uid=0, gid=0):
+    """Compute the expected public tree digest before publishing any files."""
+    derived = _derived_public_files(files, bridge_path, bridge_source)
+    records = {}
+    directories = set()
+    for relative, data in derived.items():
+        parts = relative.split("/")
+        for index in range(1, len(parts)):
+            directories.add("/".join(parts[:index]))
+        records[relative] = ("file", 0o644, uid, gid,
+                            hashlib.sha256(data).hexdigest())
+    for directory in directories:
+        records[directory] = ("directory", 0o755, uid, gid, "")
+    normalized = [(path, *records[path]) for path in sorted(records)]
+    encoded = json.dumps(normalized, ensure_ascii=True,
+                         separators=(",", ":")).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _validate_path(path):
@@ -87,8 +146,122 @@ def _same_bind_source(source, target, stat_fn=os.stat):
             source_info.st_ino == target_info.st_ino)
 
 
+def tree_digest(root):
+    """Hash a regular-file/directory tree, rejecting links and special files."""
+    _validate_path(root)
+    records = []
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        dirs.sort()
+        files.sort()
+        for name in dirs + files:
+            path = os.path.join(current, name)
+            info = os.lstat(path)
+            relative = os.path.relpath(path, root).replace(os.sep, "/")
+            mode = info.st_mode
+            if os.path.islink(path):
+                raise MountError("Links are not accepted in a mounted web tree")
+            if os.path.isdir(path):
+                kind = "directory"
+                digest = ""
+            elif os.path.isfile(path):
+                kind = "file"
+                hasher = hashlib.sha256()
+                with open(path, "rb") as stream:
+                    for block in iter(lambda: stream.read(1024 * 1024), b""):
+                        hasher.update(block)
+                digest = hasher.hexdigest()
+            else:
+                raise MountError("Special files are not accepted in a mounted web tree")
+            records.append((relative, kind, mode & 0o777, info.st_uid, info.st_gid, digest))
+    records.sort(key=lambda item: item[0])
+    encoded = json.dumps(records, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def publish_public_tree(files, destination, bridge_path, bridge_source, *,
+                        expected_digest=None, uid=None, gid=None):
+    """Atomically publish a public static tree from verified in-memory assets.
+
+    The caller must pass assets already checked against the official release
+    manifest. The official index bytes are derived only in the staged copy.
+    Existing destinations are accepted only when their complete tree digest
+    already matches; unknown trees are never replaced.
+    """
+    if not isinstance(destination, str) or not PUBLIC_TREE_RE.fullmatch(destination):
+        raise MountError("The public Fluidd staging path is outside its fixed allowlist")
+    _validate_path(os.path.dirname(destination))
+    if not isinstance(bridge_path, str) or not bridge_path.startswith("__stock_first__/"):
+        raise MountError("The authentication bridge path is invalid")
+    if uid is None:
+        uid = os.geteuid()
+    if gid is None:
+        gid = os.getegid()
+    if type(uid) is not int or type(gid) is not int:
+        raise MountError("Public tree ownership is invalid")
+    files = _derived_public_files(files, bridge_path, bridge_source)
+
+    if os.path.lexists(destination):
+        if os.path.islink(destination) or not os.path.isdir(destination):
+            raise MountError("The public Fluidd destination is occupied by an unknown path")
+        existing_digest = tree_digest(destination)
+        if not expected_digest or existing_digest != expected_digest:
+            raise MountError("The existing public Fluidd tree differs from its manifest")
+        return existing_digest
+
+    parent = os.path.dirname(destination)
+    stage = tempfile.mkdtemp(prefix=".stock-first-fluidd-stage-", dir=parent)
+    try:
+        os.chown(stage, uid, gid)
+        os.chmod(stage, 0o755)
+        for relative, data in sorted(files.items()):
+            target = os.path.join(stage, *relative.split("/"))
+            directory = os.path.dirname(target)
+            os.makedirs(directory, mode=0o755, exist_ok=True)
+            os.chown(directory, uid, gid)
+            os.chmod(directory, 0o755)
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            try:
+                os.fchown(fd, uid, gid)
+                os.fchmod(fd, 0o644)
+                with os.fdopen(fd, "wb", closefd=False) as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            finally:
+                os.close(fd)
+        digest = tree_digest(stage)
+        if expected_digest and digest != expected_digest:
+            raise MountError("The staged public Fluidd tree differs from its manifest")
+        os.rename(stage, destination)
+        stage = None
+        if tree_digest(destination) != digest:
+            raise MountError("The published public Fluidd tree failed verification")
+        return digest
+    finally:
+        if stage and os.path.isdir(stage) and not os.path.islink(stage):
+            shutil.rmtree(stage)
+
+
+def remove_public_tree(destination, expected_digest):
+    """Remove only the exact, digest-verified public staging directory."""
+    if not SHA_RE.fullmatch(str(expected_digest)):
+        raise MountError("The public Fluidd removal digest is invalid")
+    _validate_path(os.path.dirname(destination))
+    if not PUBLIC_TREE_RE.fullmatch(destination):
+        raise MountError("The public Fluidd removal path is outside its fixed allowlist")
+    if not os.path.lexists(destination):
+        return False
+    actual = tree_digest(destination)
+    if actual != expected_digest:
+        raise MountError("The public Fluidd tree changed; it was preserved for review")
+    shutil.rmtree(destination)
+    if os.path.lexists(destination):
+        raise MountError("The public Fluidd staging tree remains after removal")
+    return True
+
+
 def verify_bind(source, target, *, mountinfo_reader=_read_mountinfo,
-                stat_fn=os.stat):
+                stat_fn=os.stat, read_only=False):
     """Verify one exact target mount and that its root is the source inode."""
     _validate_path(source)
     _validate_path(target)
@@ -99,11 +272,16 @@ def verify_bind(source, target, *, mountinfo_reader=_read_mountinfo,
         raise MountError("The mount target is absent or has stacked/ambiguous mounts")
     if not _same_bind_source(source, target, stat_fn=stat_fn):
         raise MountError("The mounted target does not resolve to the registered source")
-    return records[0]
+    record = records[0]
+    options = set(record["mount_options"].split(","))
+    if read_only and "ro" not in options:
+        raise MountError("The registered bind mount is not read-only")
+    return record
 
 
 def ensure_bind(source, target, *, runner=subprocess.run,
-                mountinfo_reader=_read_mountinfo, stat_fn=os.stat):
+                mountinfo_reader=_read_mountinfo, stat_fn=os.stat,
+                read_only=True):
     """Create the exact bind mount or accept an already verified one."""
     _validate_path(source)
     _validate_path(target)
@@ -112,13 +290,24 @@ def ensure_bind(source, target, *, runner=subprocess.run,
     records = mount_targets(mountinfo_reader(), target)
     if records:
         return verify_bind(source, target, mountinfo_reader=mountinfo_reader,
-                           stat_fn=stat_fn)
+                           stat_fn=stat_fn, read_only=read_only)
     result = runner(["mount", "-o", "bind", source, target], check=False,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode != 0:
         raise MountError("The bind mount command failed")
+    if read_only:
+        result = runner(["mount", "-o", "remount,bind,ro", source, target],
+                        check=False, stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE, text=True)
+        if result.returncode != 0:
+            try:
+                runner(["umount", target], check=False,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       text=True)
+            finally:
+                raise MountError("The bind mount could not be made read-only")
     return verify_bind(source, target, mountinfo_reader=mountinfo_reader,
-                       stat_fn=stat_fn)
+                       stat_fn=stat_fn, read_only=read_only)
 
 
 def remove_bind(source, target, *, runner=subprocess.run,
@@ -132,11 +321,126 @@ def remove_bind(source, target, *, runner=subprocess.run,
     if not records:
         return False
     verify_bind(source, target, mountinfo_reader=mountinfo_reader,
-                stat_fn=stat_fn)
+                stat_fn=stat_fn, read_only=True)
     result = runner(["umount", target], check=False,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode != 0:
         raise MountError("The registered bind mount could not be removed")
     if mount_targets(mountinfo_reader(), target):
         raise MountError("The mount target remains mounted after unmount")
+    return True
+
+
+def fluidd_mount_active(native_view, full_source, target, *,
+                        expected_native_digest=None, expected_full_digest=None,
+                        mountinfo_reader=_read_mountinfo, stat_fn=os.stat):
+    """Verify the complete two-mount Fluidd presentation, without mutation."""
+    view_records = mount_targets(mountinfo_reader(), native_view)
+    target_records = mount_targets(mountinfo_reader(), target)
+    if len(view_records) != 1 or len(target_records) != 1:
+        return False
+    verify_bind(full_source, target, mountinfo_reader=mountinfo_reader,
+                stat_fn=stat_fn, read_only=True)
+    if "ro" not in set(view_records[0]["mount_options"].split(",")):
+        raise MountError("The native verification view is not read-only")
+    if expected_native_digest and tree_digest(native_view) != expected_native_digest:
+        raise MountError("The preserved native Fluidd tree differs from its reference")
+    if expected_full_digest and tree_digest(target) != expected_full_digest:
+        raise MountError("The active Full Fluidd tree differs from its package")
+    return True
+
+
+def activate_fluidd(native_root, native_view, full_source, target,
+                    expected_native_digest, expected_full_digest, *,
+                    runner=subprocess.run, mountinfo_reader=_read_mountinfo,
+                    stat_fn=os.stat):
+    """Expose Full Fluidd while retaining a read-only verified native view."""
+    for path in (native_root, native_view, full_source, target):
+        _validate_path(path)
+    if len(expected_native_digest) != 64 or len(expected_full_digest) != 64:
+        raise MountError("A pinned tree digest is malformed")
+    if (tree_digest(full_source) != expected_full_digest):
+        raise MountError("The Full Fluidd source tree differs from its manifest")
+
+    view_records = mount_targets(mountinfo_reader(), native_view)
+    target_records = mount_targets(mountinfo_reader(), target)
+    if len(view_records) > 1 or len(target_records) > 1:
+        raise MountError("A Fluidd route contains stacked or ambiguous mounts")
+    if target_records:
+        if not view_records:
+            raise MountError("A Full Fluidd mount has no registered native verification view")
+        verify_bind(full_source, target, mountinfo_reader=mountinfo_reader,
+                    stat_fn=stat_fn, read_only=True)
+        if tree_digest(native_view) != expected_native_digest:
+            raise MountError("The preserved native Fluidd tree differs from its reference")
+        if tree_digest(target) != expected_full_digest:
+            raise MountError("The mounted Full Fluidd tree differs from its package")
+        return True
+
+    if view_records:
+        if tree_digest(native_view) != expected_native_digest:
+            raise MountError("An existing native verification mount is not the approved tree")
+    else:
+        if tree_digest(native_root) != expected_native_digest:
+            raise MountError("The live native Fluidd tree differs from its approved reference")
+        ensure_bind(native_root, native_view, runner=runner,
+                    mountinfo_reader=mountinfo_reader, stat_fn=stat_fn,
+                    read_only=True)
+        if tree_digest(native_view) != expected_native_digest:
+            raise MountError("The native verification view failed its digest check")
+    try:
+        ensure_bind(full_source, target, runner=runner,
+                    mountinfo_reader=mountinfo_reader, stat_fn=stat_fn,
+                    read_only=True)
+        if tree_digest(native_view) != expected_native_digest:
+            raise MountError("The native verification view changed during activation")
+        if tree_digest(target) != expected_full_digest:
+            raise MountError("The active Full Fluidd tree failed verification")
+    except BaseException as error:
+        try:
+            restore_fluidd(native_root, native_view, full_source, target,
+                           expected_native_digest, expected_full_digest,
+                           runner=runner, mountinfo_reader=mountinfo_reader,
+                           stat_fn=stat_fn)
+        except MountError as rollback_error:
+            raise MountError("Fluidd activation failed and exact-route rollback needs review") from rollback_error
+        raise error
+    return True
+
+
+def restore_fluidd(native_root, native_view, full_source, target,
+                    expected_native_digest, expected_full_digest, *,
+                    runner=subprocess.run, mountinfo_reader=_read_mountinfo,
+                    stat_fn=os.stat):
+    """Restore native Fluidd only after both exact owned mount checks pass."""
+    for path in (native_root, native_view, full_source, target):
+        _validate_path(path)
+    view_records = mount_targets(mountinfo_reader(), native_view)
+    target_records = mount_targets(mountinfo_reader(), target)
+    if len(view_records) > 1 or len(target_records) > 1:
+        raise MountError("A Fluidd route contains stacked or ambiguous mounts")
+    if target_records:
+        if not view_records:
+            raise MountError("A foreign or stale Full Fluidd mount blocks restoration")
+        verify_bind(full_source, target, mountinfo_reader=mountinfo_reader,
+                    stat_fn=stat_fn, read_only=True)
+        # A digest failure must not keep native Fluidd hidden when the live
+        # mount is still the exact registered, read-only Full Fluidd source.
+        remove_bind(full_source, target, runner=runner,
+                    mountinfo_reader=mountinfo_reader, stat_fn=stat_fn)
+        if tree_digest(native_root) != expected_native_digest:
+            raise MountError("The original native Fluidd tree did not reappear intact")
+    elif not view_records:
+        if tree_digest(native_root) != expected_native_digest:
+            raise MountError("The unmounted native Fluidd tree differs from its reference")
+        return False
+    if view_records:
+        verify_bind(native_root, native_view, mountinfo_reader=mountinfo_reader,
+                    stat_fn=stat_fn, read_only=True)
+        if tree_digest(native_view) != expected_native_digest:
+            raise MountError("The preserved native Fluidd view failed verification")
+        remove_bind(native_root, native_view, runner=runner,
+                    mountinfo_reader=mountinfo_reader, stat_fn=stat_fn)
+    if tree_digest(native_root) != expected_native_digest:
+        raise MountError("Native Fluidd failed its post-restoration digest check")
     return True

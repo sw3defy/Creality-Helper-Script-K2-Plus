@@ -1207,3 +1207,9 @@ through native nginx on 4408, with native Fluidd restored at that same route
 after disable/removal; native Fluidd no longer has a separate port assignment.
 This is a project requirement, not a verified implementation result. The
 current ownership/integrity/recovery code still lacks mount-aware semantics.
+
+## Fluidd 4408 presentation lifecycle — offline evidence (3 December 2026)
+
+The development implementation binds its Full Fluidd presentation descriptor to the pinned official package digest, the approved Stock Reference Library identity/manifest, and matching active/ROM native Fluidd trees. Installation/update publish this metadata with the feature transaction; the owned procd supervisor waits for native Moonraker/nginx readiness and checks route/service identity. Disable, update, removal, core update and independent recovery restore and verify the native route before unregistering owned resources. The checker rejects a disabled feature that still covers native Fluidd.
+
+Offline verification: 154/154 focused route/lifecycle/bootstrap/recovery tests passed on Ubuntu WSL Python 3.15.2; the full 289-test suite ran with 287 passed and 2 Node-dependent skips on Ubuntu WSL Python 3.9.25 and 3.15.2. Tests used a disposable root-owned scratch copy and actual bind mounts in a private Linux namespace. These results do not establish target OpenWrt, nginx worker access, procd, ARMv7, BusyBox or physical behavior. The implementation is not physically accepted.

@@ -435,3 +435,23 @@ implemented.
   abandon the add-on; never modify stock functionality to accommodate it.
   Do not repeat completed physical diagnostics without a specific technical
   reason; use synthetic regression fixtures for routine changes.
+
+## Permanent public documentation and CI synchronization
+
+- Every verified development milestone must be reflected in the appropriate
+  public documentation as part of normal development: development README and
+  changelog, public main README when a documentation-only update is useful,
+  GitHub Wiki where it is initialized, and the separate MkDocs website.
+- Keep `Implemented`, `Offline tested`, `Physically tested`, `Accepted`,
+  `Pending`, and `Blocked` claims distinct. Never present offline fixtures or
+  historical physical acceptance as acceptance of current code.
+- Review open issues, discussions, and pull requests when their guidance is
+  made obsolete by a verified architecture or safety decision. Update status
+  without merging unfinished executable development into `main` or publishing
+  the public installer.
+- Applicable regression workflows must run on `development/stock-first` and
+  report the exact tested commit. Reuse the repository's existing suite and
+  avoid duplicate workflows or release triggers.
+- After publishing MkDocs documentation, verify the Pages deployment and the
+  rendered live homepage, banner, changelog, and affected pages. A local change
+  or Git commit alone is not proof of publication.

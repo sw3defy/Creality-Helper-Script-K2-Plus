@@ -182,6 +182,18 @@ def _safe_regular(path):
     return info
 
 
+def inject_auth_bridge(page):
+    """Return a derived entry document without changing the official asset."""
+    if not isinstance(page, bytes) or len(page) > MAX_INDEX_BYTES:
+        raise FluiddError("Fluidd entry document exceeds its limit")
+    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
+    if match is None:
+        raise FluiddError("Fluidd entry document has no head close tag")
+    tag = ("<script src=\"{}\"></script>".format(
+        AUTH_BRIDGE_PATH)).encode("ascii")
+    return page[:match.start()] + tag + page[match.start():]
+
+
 def load_distribution(feature_root):
     feature_root = os.path.abspath(feature_root)
     if os.path.islink(feature_root) or not os.path.isdir(feature_root):
@@ -310,18 +322,9 @@ def make_handler(root, manifest, files):
                 info = _safe_regular(target)
                 page = None
                 if relative == "index.html":
-                    if info.st_size > MAX_INDEX_BYTES:
-                        raise FluiddError("Fluidd entry document exceeds its limit")
                     with open(target, "rb") as stream:
                         page = stream.read(MAX_INDEX_BYTES + 1)
-                    if len(page) > MAX_INDEX_BYTES:
-                        raise FluiddError("Fluidd entry document exceeds its limit")
-                    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
-                    if match is None:
-                        raise FluiddError("Fluidd entry document has no head close tag")
-                    tag = ("<script src=\"{}\"></script>".format(
-                        AUTH_BRIDGE_PATH)).encode("ascii")
-                    page = page[:match.start()] + tag + page[match.start():]
+                    page = inject_auth_bridge(page)
                 self.send_response(200)
                 self.send_header("Content-Type", mimetypes.guess_type(target)[0] or
                                  "application/octet-stream")

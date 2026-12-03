@@ -1,57 +1,75 @@
 # Full Fluidd 4408 routing operation manifest
 
-Status: design manifest only. No target access, mount, file operation, service
-change, or physical acceptance occurred while preparing this document.
+Status: **offline implementation in progress; not physically installed or
+accepted.** No printer access or native-file change occurred in this work.
 
-## Accepted constraints
+## Permanent port allocation
 
-- Full Fluidd is presented at `http://<printer>:4408` through the already
-  existing native nginx listener.
-- Full Mainsail remains on 4409. Native Moonraker remains on 7125.
-- Native Fluidd has no alternate port. Disabling/removing Full Fluidd must
-  reveal the native Fluidd tree at the same native nginx route.
-- Native nginx configuration, its service, Creality files, network settings,
-  Moonraker, camera routes, and startup resources are not edited.
-- Historical direct Fluidd ports 8088/8090 and native Fluidd 8090 are
-  superseded. They are not fallback choices.
+- Full Fluidd v1.38.1: **4408**, presented through the existing native nginx
+  listener.
+- Full Mainsail v2.19.0: **4409**.
+- Native Creality Moonraker: **7125**.
+- Native Fluidd has no separate port; it must reappear on 4408 whenever Full
+  Fluidd is disabled or removed.
 
-## Candidate operation manifest (not yet implemented or approved for target)
+Historical direct allocations 8088/8090 and native Fluidd 8090 are obsolete;
+they are preserved only in dated history.
 
-| Resource | Operation | Ownership and verification requirement |
-|---|---|---|
-| Official Fluidd v1.38.1 distribution | Stage a pinned archive into an independently owned public-readable asset tree. | Verify the accepted archive SHA-256, every extracted path, file hash, exact public permissions, and a complete manifest. Do not write to `/usr/share/fluidd` directly. |
-| Moonraker auth bridge | Add an independently owned bridge asset and a derived Fluidd entry document that references it. | Preserve the upstream archive unchanged. Record the derived entry-document hash separately from the official release manifest; never log secrets. Verify exact-once forwarding and native auth behavior with synthetic responses. |
-| Native document root `/usr/share/fluidd` | Bind the owned Full Fluidd tree over this path while enabled. | Never unlink, rename, chmod, chown, or write native files. Verify mount source, target, type, and identity against the feature registry before treating it as active. |
-| Native-tree verification view | Bind the original native directory to a private, independently owned verification target before covering the native path. | Must be root-only, exact and read-only after staging. Integrity checks must compare that preserved view against the approved stock reference, mapped to the original native paths. A missing, changed, or ambiguous mount fails closed. |
-| Fluidd procd definition and boot links | Add only exact allowlisted Helper Script-owned resources. | Hash/mode/owner/target must match the registry. They start the owned route supervisor; native nginx is not restarted. |
-| Ownership registry extension | Add an exact mount/presentation record to the Fluidd feature only. | Schema migration must be atomic, backward-compatible for existing non-mounted records, reject unknown keys, and bind source/target/native-view paths to constants rather than user input. |
-| Transaction/recovery journals | Record prepare, native-view-mounted, Full-Fluidd-mounted, verified, unmounted, and rolled-back phases. | Recovery can only unmount an exact registered mount whose live source and target match. It must preserve unknown mounts and all unowned files. Independent recovery must reveal native Fluidd without relying on the Fluidd server, Moonraker, or nginx restart. |
-| Disable/remove | Stop the owned supervisor, unmount Full Fluidd, verify the original document root is visible, then unmount the verification view. | Removal deletes only registry-verified add-on paths and owned service resources. Native files and the approved baseline remain byte-identical. |
+## Independently owned route
 
-## Blocking implementation work
+The current implementation uses an exact read-only bind mount of a derived
+Full Fluidd public tree over `/usr/share/fluidd`, preserving the approved
+native tree at `/mnt/UDISK/.stock-first-fluidd-native-view`. The derived tree
+inserts the independently owned Moonraker authentication bridge into a copy of
+the official entry page. Official release assets remain unchanged.
 
-The current registry and integrity checker support exact files and procd
-resources, but do not represent mount identity or compare a covered native
-directory through a preserved read-only verification view. The current
-feature server also assumes it owns an independent HTTP listener, and the
-recovery bundle has no mount-aware fail-closed unmount path. Those are code
-gaps; the routing design is not implemented by this manifest.
+The feature record binds the native and public tree digests, pinned official
+package digest, approved reference identity and reference-manifest digest.
+Install and update calculate the record from the latest validated private
+reference and compare both the active native tree and `/rom` tree against its
+captured ROM content. The checker verifies the currently visible route or its
+preserved native view. A disabled feature with a Full Fluidd mount is rejected.
 
-Before a mount implementation can be considered safe, implement and test:
+The procd supervisor waits for native Moonraker, native nginx and the verified
+feature package, creates the exact route, checks for one owned supervisor, and
+recovers an absent route. Service stop, disable, update, removal, core-update
+stop, and registered recovery invoke native-route restoration; restoration
+verifies both mountpoints are clear, native content matches its approved tree,
+and the owned public staging tree is gone before unregistering the service.
+Unknown mounts and modified unowned content fail closed.
 
-1. A strict Linux mountinfo parser with exact source/target matching.
-2. Atomic registry/journal schema changes and recovery for every partial mount
-   phase.
-3. Integrity-checker path remapping from the preserved native view to the
-   approved `/usr/share/fluidd` reference entries.
-4. Public static-tree permissions that let the actual native nginx worker read
-   the files without widening access to private Helper Script data.
-5. Transactional install, update, disable, remove, core update, and independent
-   Complete Uninstall behavior.
-6. Synthetic tests for pre-existing/foreign mounts, interrupted operations,
-   duplicate supervisor instances, missing source, wrong source, permission
-   failures, and exact restoration of the stock view.
+## Offline verification on 3 December 2026
 
-No Full Fluidd route should be activated until those offline gates pass and a
-separate physical acceptance is authorized. Physical motion testing remains
-suspended because of the unresolved motion incident.
+- **54/54 targeted** route, service, Fluidd/Mainsail lifecycle and recovery
+  tests passed on Linux Python 3.15.2. The tests performed real bind mounts in
+  a private Ubuntu WSL mount namespace using disposable synthetic files.
+- **288/288 full regression tests** passed on Linux Python 3.9.25 and 3.15.2;
+  each run skipped two Node-dependent cases. The six-test authentication-bridge
+  suite passed on Windows Python 3.15.2 with Node.js 26.13.1.
+- The tests verify read-only mounts, correct canonical tree digests, native-tree
+  preservation, idempotent activation, partial-mount recovery, wrong/foreign
+  mount preservation, Full Fluidd tamper cleanup, exact service identity,
+  profile port assignment, and disabled-feature route rejection.
+- A separate disposable Docker nginx test previously served a synthetic file
+  from a bind-mounted web root. It did not use this WSL mount namespace and did
+  not validate native K2 nginx, its worker identity, or target overlay mounts.
+
+## Not yet verified
+
+- The actual K2 Plus `/usr/share/fluidd` filesystem, mount namespace, `/rom`
+  comparison at install time, native nginx read access to `/tmp` staging, and
+  procd lifecycle are unverified on target.
+- The reference-bound metadata builder passes offline regressions, but complete physical
+  install/update/disable/remove/core-update/recovery acceptance remains pending.
+- Full Fluidd/Mainsail physical behavioral parity is not established by unit
+  tests. Native motion acceptance remains suspended after the unresolved
+  Home-Z incident.
+- No optional menu is unlocked and no production package has been activated by
+  this route implementation.
+
+## Final regression rerun — 3 December 2026
+
+- **Focused route/lifecycle selection: 154/154 passed** on Ubuntu WSL Python 3.15.2. The selection covered Mainsail lifecycle profiles, bootstrap/update and recovery, feature service, mount management, and stock recovery.
+- **Complete suite: 289 tests, 287 passed, 2 skipped** on Ubuntu WSL Python 3.9.25 and 3.15.2; both interpreters produced the same result. The two skips are Node-dependent fixtures because Node is not installed inside that WSL distribution. They are unrelated to the route implementation; prior Windows bridge tests passed separately.
+- Tests ran in a disposable root-owned Linux scratch copy. The working checkout was not normalized or otherwise altered for POSIX permissions.
+- **Target/physical status remains pending or blocked:** this does not verify ARMv7, BusyBox, OpenWrt, K2 nginx, procd, native behavior, reboot persistence, or physical frontend parity. No printer was contacted.

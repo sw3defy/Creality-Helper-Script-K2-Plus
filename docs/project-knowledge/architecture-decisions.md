@@ -283,3 +283,65 @@ is **not implemented or accepted** until exact mount ownership, active-stock
 integrity verification through the covered native tree, crash/interruption
 recovery, and offline lifecycle tests are added. Physical validation remains
 separately restricted by the motion-incident safety hold.
+
+### Offline route prototype checkpoint (2026-12-03)
+
+The exact read-only bind helper now passes actual Linux mount operations in a
+private Ubuntu WSL mount namespace. It preserves a read-only native-tree view,
+serves a derived Full Fluidd tree at the covered path, refuses unknown/foreign
+mounts, and restores the native tree without writing it. The bridge script is
+inserted into a derived entry document; official release bytes stay unchanged.
+The tests also cover an interrupted first mount, altered owned content,
+read-only writes, and local HTTP reads. A disposable nginx container separately
+served synthetic content through one HTTP document root.
+
+This is an offline prototype only. The ownership schema now recognizes a
+fixed presentation descriptor, the checker has a ROM-reference route verifier,
+and recovery payload v9 retains the helper. The procd service, feature
+transactions, core-update behavior, and independent recovery do not yet
+activate or restore the mounts. Native nginx's actual worker permissions and
+the K2 mount/overlay behavior remain unverified. This prototype checkpoint is
+superseded by the implementation record below; its WSL and disposable nginx
+evidence remains historical and unchanged.
+
+### TEST 01.11A continuation — offline route lifecycle integration (2026-12-03)
+
+The fixed Fluidd descriptor is now created during install/update from the
+latest chained Stock Reference Library identity and manifest, the approved
+build record, and matching active/ROM native Fluidd tree digests. The feature
+transaction publishes this descriptor atomically with the official package.
+Procd owns the Full Fluidd route supervisor on the native listener, and health
+checks validate exact supervisor identity, mounts, tree digests and HTTP
+response. Stop/disable/update/remove/core-update and recovery paths restore and
+verify native Fluidd before unregistering the owned service. The integrity
+checker rejects a disabled feature that still covers native Fluidd.
+
+The canonical tree digest now sorts paths explicitly. This corrected a real
+prototype defect where expected-tree ordering differed from the filesystem
+walk ordering. The service also imports its HTTP client explicitly; offline
+dependency tests now provide synthetic ready responses instead of spinning on
+the real network.
+
+Focused route/service/recovery tests passed 54/54 on Python 3.15.2, including
+real read-only bind mounts in a private Linux namespace. The full offline suite
+passed 288/288 on Python 3.9.25 and 3.15.2, with two Node-dependent tests
+skipped in each WSL run; the six authentication-bridge tests passed separately
+on Windows Node.js 26.13.1. These results establish offline code behavior only.
+The real K2 target filesystem, nginx worker access, procd behavior, actual
+route exposure, full transaction interruption recovery, physical startup, and
+frontend/native behavioral parity remain unverified. Keep Full Fluidd and
+Mainsail physical acceptance pending and keep their public menu options locked.
+
+### Permanent documentation synchronization policy (2026-12-03)
+
+Every verified milestone must be reflected in the development README and
+changelog, public main README when a documentation-only update is useful,
+initialized GitHub Wiki pages, and the separate MkDocs website. Public status
+must distinguish implemented, offline tested, physically tested, accepted,
+pending and blocked work. Applicable regression workflows run on
+`development/stock-first` and identify the tested commit. Documentation-only
+changes may reach `main`; unfinished executable code may not. After Web Wiki
+publication, verify the live pages and deployment result.
+
+
+Final regression rerun on 3 December 2026 supersedes the earlier totals in this history: focused route/lifecycle selection 154/154 passed on Python 3.15.2; full suite 289 tests, 287 passed and 2 Node-dependent skips on Python 3.9.25 and 3.15.2. The tests ran in root-owned Ubuntu WSL scratch only and do not establish target compatibility.

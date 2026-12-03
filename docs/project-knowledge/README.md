@@ -5,6 +5,14 @@ First K2 Plus project. Read all six documents before starting a development
 assignment. Update the relevant records with each assignment; a test result is
 not complete until its provenance and outcome are in `test-register.md`.
 
+Every verified milestone must also be synchronized with the development
+README/changelog, appropriate documentation-only public-main update, GitHub
+Wiki when initialized, and the separate MkDocs website. Distinguish current
+implementation and test evidence from historical, physical, accepted, pending
+and blocked status. The active branch requires applicable CI results tied to
+its exact commit. See the permanent policy in `AGENTS.md` and the [architecture
+decisions](architecture-decisions.md).
+
 ## Documents
 
 | Document | Purpose |

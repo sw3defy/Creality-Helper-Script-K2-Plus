@@ -98,7 +98,7 @@ class FakeBootstrap:
 
 class StockFirstRecoveryTests(unittest.TestCase):
     def test_frontend_recovery_uses_assigned_default_and_preserves_runtime_port(self):
-        self.assertEqual(recovery.frontend_recovery_port("fluidd", {}), 8088)
+        self.assertEqual(recovery.frontend_recovery_port("fluidd", {}), 4408)
         self.assertEqual(recovery.frontend_recovery_port("mainsail", {}), 4409)
         self.assertEqual(recovery.frontend_recovery_port(
             "mainsail", {"runtime": {"port": 4410}}), 4410)

@@ -45,11 +45,70 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.recovery.bootstrap = object()
         self.recovery.transact_static_feature.return_value = True
 
+    def test_presentation_record_binds_package_to_latest_approved_native_reference(self):
+        identity = "4" * 64
+        package = "5" * 64
+        native = "6" * 64
+        public = "7" * 64
+        manifest_digest = "8" * 64
+        registry = {"features": {"stock-first-core": {
+            "transaction_state": "committed", "owned_paths": []}}}
+        reference = mock.Mock()
+        reference.validate_history.return_value = [
+            {"firmware_identity_sha256": identity}]
+        reference.validate_reference.return_value = {
+            "firmware_identity_sha256": identity,
+            "firmware_identity": {"build_fingerprint": "approved-build"},
+            "manifest_sha256": manifest_digest,
+        }
+        bootstrap_module = mock.Mock()
+        bootstrap_module.load_approved_identity.return_value = {
+            "build_fingerprint": "approved-build"}
+        mounts = mock.Mock()
+        mounts.tree_digest.return_value = native
+        mounts.public_tree_path.return_value = "/tmp/stock-first-fluidd-" + package
+        mounts.public_tree_digest.return_value = public
+        server = type("Server", (), {
+            "AUTH_BRIDGE_PATH": "/__stock_first__/bridge.js",
+            "AUTH_BRIDGE_JS": "bridge fixture"})
+        files = {
+            "features/fluidd/www/index.html": (
+                b"<html><head></head></html>",
+                service.sha256_bytes(b"<html><head></head></html>"), 0o600),
+            service.MANIFEST_REL: (json.dumps({
+                "package_sha256": package}).encode("ascii"),
+                "a" * 64, 0o600),
+        }
+        with mock.patch.object(service, "_load_bootstrap_module",
+                               return_value=bootstrap_module), \
+                mock.patch.object(service, "_read_registry",
+                                  return_value=("registry", registry)), \
+                mock.patch.object(service, "_core_owned_source",
+                                  return_value="core-source"), \
+                mock.patch.object(service, "_import",
+                                  side_effect=[reference, server]), \
+                mock.patch.object(service, "_load_fluidd_mounts",
+                                  return_value=mounts):
+            metadata = service.fluidd_presentation_metadata(
+                files, str(self.app_root))
+        record = metadata["presentation"]
+        self.assertEqual(record["reference_identity_sha256"], identity)
+        self.assertEqual(record["reference_manifest_sha256"], manifest_digest)
+        self.assertEqual(record["native_tree_sha256"], native)
+        self.assertEqual(record["public_tree_sha256"], public)
+        self.assertEqual(record["package_sha256"], package)
+        self.assertEqual(record["public_source"], mounts.public_tree_path.return_value)
+        mounts.public_tree_digest.assert_called_once_with(
+            {"index.html": b"<html><head></head></html>"},
+            "__stock_first__/bridge.js", b"bridge fixture", uid=0, gid=0)
+
     def test_initial_install_uses_core_owned_recovery_server_source(self):
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
         with mock.patch.object(service, "_read_registry",
                                return_value=("registry", self.registry)), \
                 mock.patch.object(service, "prepare_fluidd_files", return_value={}) as prepare, \
+                mock.patch.object(service, "fluidd_presentation_metadata",
+                                  return_value={"presentation": {"fixture": True}}) as metadata, \
                 mock.patch.object(service, "activate_procd", return_value={"active": True}) as activate:
             result = lifecycle.install_and_activate(
                 "official-fluidd.zip", confirm=lambda _message: True)
@@ -58,6 +117,9 @@ class FluiddPackageBindingTests(unittest.TestCase):
                          os.path.relpath(prepare.call_args.kwargs["server_source"],
                                          self.app_root).replace(os.sep, "/"))
         self.assertFalse((self.app_root / pathlib.Path(service.SERVER_REL)).exists())
+        self.assertEqual(self.recovery.transact_static_feature.call_args.kwargs[
+            "feature_metadata"], {"presentation": {"fixture": True}})
+        metadata.assert_called_once()
         activate.assert_called_once()
 
     def test_update_uses_core_owned_recovery_server_source(self):
@@ -67,12 +129,17 @@ class FluiddPackageBindingTests(unittest.TestCase):
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
         with mock.patch.object(service, "_read_registry",
                                return_value=("registry", registry)), \
-                mock.patch.object(service, "prepare_fluidd_files", return_value={}) as prepare:
+                mock.patch.object(service, "prepare_fluidd_files", return_value={}) as prepare, \
+                mock.patch.object(service, "fluidd_presentation_metadata",
+                                  return_value={"presentation": {"fixture": True}}) as metadata:
             self.assertTrue(lifecycle.update(
                 "official-fluidd.zip", confirm=lambda _message: True))
         self.assertEqual(service.RECOVERY_SERVER_REL,
                          os.path.relpath(prepare.call_args.kwargs["server_source"],
                                          self.app_root).replace(os.sep, "/"))
+        self.assertEqual(self.recovery.transact_static_feature.call_args.kwargs[
+            "feature_metadata"], {"presentation": {"fixture": True}})
+        metadata.assert_called_once()
 
 
 class ProcdServiceContractTests(unittest.TestCase):
@@ -135,15 +202,16 @@ class ProcdServiceContractTests(unittest.TestCase):
         health.assert_called_once_with(service.INSTALL_ROOT, manager.bootstrap)
 
     def test_supervised_command_matches_procd_process_lookup(self):
-        with mock.patch.object(service, "_fluidd_service_enabled", return_value=True), \
-                mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=True), \
-                mock.patch.object(service.os, "execv") as execute:
-            service.run_procd_fluidd(python=sys.executable)
-        argv = execute.call_args.args[1]
+        definition = service.procd_init_bytes().decode("ascii")
+        self.assertIn("--supervise-fluidd", definition)
+        argv = ["/usr/bin/python3", "-B",
+                os.path.join(service.INSTALL_ROOT, "scripts",
+                             "stock-first-feature-service.py"),
+                "--supervise-fluidd"]
         with mock.patch.object(service.os, "listdir", return_value=["123"]), \
                 mock.patch.object(service, "_proc_record", return_value={"argv": argv, "uid": 0}):
-            self.assertEqual(len(service._find_processes(
-                service.INSTALL_ROOT, service.RUNTIME_PORT, procd=True)), 1)
+            self.assertEqual(len(service._find_fluidd_route_supervisors(
+                service.INSTALL_ROOT)), 1)
 
     def test_init_definition_uses_native_procd_and_bounded_respawn(self):
         value = service.procd_init_bytes().decode("ascii")
@@ -176,9 +244,13 @@ class ProcdServiceContractTests(unittest.TestCase):
                 raise value
             return ("registry", {"features": {"fluidd": {"transaction_state": "active"}}})
         server = type("Server", (), {"load_distribution": staticmethod(lambda _root: (None, {}, {}))})
+        response = type("Response", (), {
+            "status": 200, "read": staticmethod(lambda _size: b'{"result":{}}')})()
         with mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
                 mock.patch.object(service, "_read_registry", side_effect=fake_registry), \
                 mock.patch.object(service, "_import", return_value=server), \
+                mock.patch.object(service.urllib.request, "urlopen",
+                                  return_value=contextlib.nullcontext(response)), \
                 mock.patch.object(service.os.path, "normpath", side_effect=lambda value: value):
             self.assertTrue(service._wait_for_fluidd_dependencies(
                 service.INSTALL_ROOT, sleep_fn=delays.append))
@@ -198,10 +270,14 @@ class ProcdServiceContractTests(unittest.TestCase):
 
         server = type("Server", (), {"load_distribution": staticmethod(
             lambda _root: (None, {}, {}))})
+        response = type("Response", (), {
+            "status": 200, "read": staticmethod(lambda _size: b'{"result":{}}')})()
         with mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
                 mock.patch.object(service, "_read_registry", return_value=(
                     "registry", {"features": {"fluidd": {"transaction_state": "active"}}})), \
                 mock.patch.object(service, "_import", return_value=server), \
+                mock.patch.object(service.urllib.request, "urlopen",
+                                  return_value=contextlib.nullcontext(response)), \
                 mock.patch.object(service.os.path, "lexists", side_effect=fake_exists), \
                 mock.patch.object(service.os.path, "normpath", side_effect=lambda value: value):
             self.assertTrue(service._wait_for_fluidd_dependencies(
@@ -514,7 +590,7 @@ class IndependentLifecycleRecoveryTests(unittest.TestCase):
             "operation": operation, "feature": "fluidd", "phase": phase,
             "prior_registry_digest": "b" * 64,
             "prior_feature": self.feature, "runtime": runtime,
-            "port": 8088,
+            "port": 4408,
             "package_sha256": service.EXPECTED_PACKAGE_SHA256,
         }
         self.journal_path.write_text(json.dumps(journal), encoding="ascii")
@@ -550,7 +626,7 @@ class IndependentLifecycleRecoveryTests(unittest.TestCase):
             "executable_sha256": "a" * 64, "argv_sha256": "b" * 64,
             "server_sha256": self.retained_server_hash,
             "package_sha256": service.EXPECTED_PACKAGE_SHA256,
-            "port": 8088,
+            "port": 4408,
         }
         recovered, events = self._run_recovery(
             phase="process-ready", operation="disable", runtime=runtime)
@@ -572,7 +648,7 @@ class IndependentLifecycleRecoveryTests(unittest.TestCase):
             "executable_sha256": "a" * 64, "argv_sha256": "b" * 64,
             "server_sha256": self.retained_server_hash,
             "package_sha256": service.EXPECTED_PACKAGE_SHA256,
-            "port": 8088,
+            "port": 4408,
         }
         with self.assertRaisesRegex(service.FeatureError, "identity changed"):
             self._run_recovery(phase="process-ready", operation="activate",

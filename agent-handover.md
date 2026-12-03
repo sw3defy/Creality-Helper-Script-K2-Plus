@@ -1,3 +1,16 @@
+> **Active checkpoint — 3 December 2026 (supersedes stale status below).**
+>
+> Current branch is `development/stock-first`. The working tree contains the Fluidd 4408 presentation lifecycle integration, regression-test updates, development status docs, and a development-only CI workflow. Do not treat earlier “clean tree”, 54-test, or prototype-only route statements below as current.
+>
+> Route behavior now implemented offline: reference-bound presentation metadata is atomically published with the Fluidd feature transaction; procd supervisor waits for native Moonraker/nginx readiness and checks exact service identity/route health; disable/update/remove/core-update/recovery restore and verify native Fluidd; integrity rejects a disabled feature that remains mounted. Recent fixes include deterministic tree digest sorting, explicit `urllib.request`, and route-aware health checks.
+>
+> Final regression rerun: focused lifecycle/mount/bootstrap/recovery selection **154/154 PASS** on Ubuntu WSL Python 3.15.2; full suite **289 tests, 287 passed, 2 Node-dependent skips** on both Python 3.9.25 and 3.15.2. Tests ran in a disposable root-owned Linux scratch copy; the shared Windows checkout was not normalized or modified for POSIX ownership.
+>
+> Public documentation synchronization is active: separate main-only README worktree, MkDocs Web Wiki clone, and the newly initialized GitHub Wiki. Update/push only verified docs to main; push verified code and docs to `development/stock-first`. Do not merge executable work, enable installer, or publish a release. Verify Actions result on the pushed SHA, Pages deployment/live pages, and remote commit.
+>
+> No printer contact or movement is allowed; physical motion testing remains suspended after the unresolved Home-Z incident. Full Fluidd route target acceptance, current Mainsail physical service, Camera Option 05, and native behavioral parity remain pending/blocked.
+>
+> Next steps: (1) record regression counts and review full diff/line endings; (2) finish Wiki pages, main README, MkDocs docs; (3) push scoped changes and verify CI/Pages/live content; (4) update relevant GitHub issue/PR status without merging; (5) report what could not be published and continue the active offline master queue.
 # Agent handover
 
 This document is the shared work-in-progress record for Codex, Claude Code, and

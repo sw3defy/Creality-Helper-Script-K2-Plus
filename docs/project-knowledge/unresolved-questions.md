@@ -441,3 +441,13 @@ implementation or synthetic fixture exists.
   verify the covered native tree. Offline implementation and synthetic
   transaction recovery remain required; physical activation is separately
   blocked by the motion-incident hold.
+- Earlier integration question — **resolved offline 3 December 2026**: route metadata, transaction lifecycle, service supervision, integrity checks, restoration and independent recovery are now connected in development source and pass offline regressions. Target behavior remains unverified.
+- What exact native nginx worker identity and target filesystem/overlay
+  behavior govern reads from the temporary public Full Fluidd tree on the K2?
+  The disposable nginx container and WSL private mount namespace were separate
+  tests; their combination and target behavior remain unverified.
+- Docker Desktop's CLI is available in Windows but not in the Ubuntu WSL
+  distribution. The actual bind-mount tests run directly in a root-owned WSL
+  namespace; the Nginx HTTP test ran as a separate Windows-controlled
+  container. This is an environment boundary, not evidence that Docker or
+  Docker Desktop is unavailable overall.

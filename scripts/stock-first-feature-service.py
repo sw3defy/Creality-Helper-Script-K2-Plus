@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -29,7 +30,8 @@ FEATURE_REL = "features/fluidd"
 SERVER_REL = FEATURE_REL + "/server.py"
 MANIFEST_REL = FEATURE_REL + "/manifest.json"
 RECOVERY_SERVER_REL = "scripts/stock-first-feature-payload/fluidd-server.py"
-RUNTIME_PORT = 8088
+RECOVERY_MOUNTS_REL = "scripts/stock-first-feature-payload/fluidd-mounts.py"
+RUNTIME_PORT = 4408
 EXPECTED_PACKAGE_SHA256 = (
     "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6")
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
@@ -42,7 +44,7 @@ PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
 PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
 FEATURE_PROFILES = {
     "fluidd": {
-        "label": "Fluidd", "version": "1.38.1", "port": 8088,
+        "label": "Fluidd", "version": "1.38.1", "port": 4408,
         "package_sha256": "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6",
     },
     "mainsail": {
@@ -140,7 +142,7 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
     """Return the exact native procd init definition for the pinned install."""
     if os.path.normpath(app_root) != INSTALL_ROOT:
         raise FeatureError("The procd definition is bound to the verified UDISK install path")
-    return ("#!/bin/sh /etc/rc.common\n"
+    definition = ("#!/bin/sh /etc/rc.common\n"
             "# shellcheck disable=SC2034\n"
             "# /etc/rc.common reads these declarations dynamically.\n"
             "START=95\nSTOP=10\nUSE_PROCD=1\n\n"
@@ -155,7 +157,12 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
             "    procd_set_param stderr 1\n"
             "    procd_close_instance\n"
             "}\n").replace("{root}", INSTALL_ROOT).replace(
-                "{feature}", FEATURE_ID).encode("ascii")
+                "{feature}", FEATURE_ID)
+    if FEATURE_ID == "fluidd":
+        definition += ("\nservice_stopped() {\n"
+                       "    /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --restore-fluidd-route\n"
+                       "}\n").replace("{root}", INSTALL_ROOT)
+    return definition.encode("ascii")
 
 
 def procd_resource_paths(enabled):
@@ -167,7 +174,7 @@ def procd_resource_paths(enabled):
 
 def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
                                   server_source=None, stop_requested=None):
-    """Wait for the UDISK feature tree, then exec its verified static server.
+    """Wait for native Moonraker/nginx and the verified feature tree.
 
     The web server has no Moonraker process dependency: browser clients connect
     directly to native Moonraker. Its actual startup dependency is the mounted,
@@ -194,8 +201,16 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
             load_distribution = _import(
                 source, "stock_first_procd_{}_server".format(FEATURE_ID)).load_distribution
             load_distribution(feature_root)
+            if FEATURE_ID == "fluidd":
+                with urllib.request.urlopen(MOONRAKER_INFO_URL, timeout=1.0) as response:
+                    payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
+                if response.status != 200 or not isinstance(payload.get("result"), dict):
+                    raise FeatureError("Native Moonraker is not ready")
+                with urllib.request.urlopen("http://127.0.0.1:4408/", timeout=1.0) as response:
+                    if response.status != 200:
+                        raise FeatureError("Native nginx listener is not ready")
             return True
-        except (OSError, ValueError, FeatureError, RuntimeError):
+        except (OSError, ValueError, FeatureError, RuntimeError, KeyError):
             sleep_fn(delay)
             delay = min(delay * 2.0, 30.0)
 
@@ -216,10 +231,22 @@ def _fluidd_service_enabled(app_root=INSTALL_ROOT):
 
 
 def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
-    """Entry point supervised by procd; wait for files and exec the web server."""
+    """Entry point supervised by procd; maintain Fluidd's reversible route."""
     if not _fluidd_service_enabled(app_root):
         return 0
     if not _wait_for_fluidd_dependencies(app_root):
+        return 0
+    if FEATURE_ID == "fluidd":
+        bootstrap = _load_bootstrap_module(app_root)
+        _path, registry = _read_registry(bootstrap, app_root)
+        feature = registry["features"].get("fluidd", {})
+        if "presentation" not in feature:
+            raise FeatureError("Full Fluidd requires a verified native-nginx presentation record")
+        _activate_fluidd_route(app_root, registry, feature["presentation"])
+        while True:
+            time.sleep(2.0)
+            if not _fluidd_route_is_healthy(app_root, bootstrap, registry):
+                _activate_fluidd_route(app_root, registry, feature["presentation"])
         return 0
     server = os.path.join(app_root, SERVER_REL)
     executable = os.path.realpath(python)
@@ -228,6 +255,111 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
             "--port", str(RUNTIME_PORT)]
     os.execv(executable, argv)
     return 127
+
+
+def _load_fluidd_mounts(app_root, registry=None):
+    bootstrap = _load_bootstrap_module(app_root)
+    if registry is None:
+        _path, registry = _read_registry(bootstrap, app_root)
+    path = _core_owned_source(registry, app_root, RECOVERY_MOUNTS_REL)
+    return _import(path, "stock_first_{}_mounts".format(FEATURE_ID))
+
+
+def _fluidd_route_is_healthy(app_root, bootstrap, registry):
+    feature = registry.get("features", {}).get("fluidd", {})
+    presentation = feature.get("presentation")
+    if feature.get("transaction_state") != "active" or not presentation:
+        return False
+    try:
+        mounts = _load_fluidd_mounts(app_root, registry)
+        if not mounts.fluidd_mount_active(
+                presentation["native_view"], presentation["public_source"],
+                presentation["target"],
+                expected_native_digest=presentation["native_tree_sha256"],
+                expected_full_digest=presentation["public_tree_sha256"]):
+            return False
+        matches = _find_fluidd_route_supervisors(app_root)
+        if len(matches) != 1:
+            return False
+        with urllib.request.urlopen("http://127.0.0.1:4408/", timeout=1.0) as response:
+            return response.status == 200 and "text/html" in response.headers.get(
+                "Content-Type", "").lower()
+    except (OSError, ValueError, RuntimeError, KeyError, FeatureError):
+        return False
+
+
+def _find_fluidd_route_supervisors(app_root, proc_root="/proc"):
+    expected = ["/usr/bin/python3", "-B",
+                os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
+                "--supervise-fluidd"]
+    results = []
+    for pid_text in os.listdir(proc_root):
+        if not pid_text.isdigit():
+            continue
+        try:
+            record = _proc_record(int(pid_text, 10), proc_root)
+        except FeatureError:
+            continue
+        if record["argv"] == expected:
+            if record["uid"] != 0:
+                raise FeatureError("A Fluidd route supervisor has unexpected ownership")
+            results.append(record)
+    return results
+
+
+def _activate_fluidd_route(app_root, registry, presentation):
+    feature = registry.get("features", {}).get("fluidd", {})
+    if (feature.get("transaction_state") != "active" or
+            feature.get("presentation") != presentation):
+        raise FeatureError("Fluidd route ownership is not active in the verified registry")
+    server_source = _core_owned_source(registry, app_root, RECOVERY_SERVER_REL)
+    server = _import(server_source, "stock_first_fluidd_route_server")
+    root, manifest, indexed_files = server.load_distribution(
+        os.path.join(app_root, FEATURE_REL))
+    assets = {}
+    for relative, path in indexed_files.items():
+        with open(path, "rb") as stream:
+            assets[relative] = stream.read(MAX_FILE_BYTES + 1)
+        if len(assets[relative]) > MAX_FILE_BYTES:
+            raise FeatureError("A Fluidd asset exceeds its verified size limit")
+    mounts = _load_fluidd_mounts(app_root, registry)
+    bridge_path = server.AUTH_BRIDGE_PATH.lstrip("/")
+    digest = mounts.publish_public_tree(
+        assets, presentation["public_source"], bridge_path,
+        server.AUTH_BRIDGE_JS.encode("utf-8"),
+        expected_digest=presentation["public_tree_sha256"], uid=0, gid=0)
+    if digest != presentation["public_tree_sha256"]:
+        raise FeatureError("The staged public Fluidd tree differs from its manifest")
+    mounts.activate_fluidd(
+        presentation["native_root"], presentation["native_view"],
+        presentation["public_source"], presentation["target"],
+        presentation["native_tree_sha256"], presentation["public_tree_sha256"])
+
+
+def restore_registered_fluidd_route(app_root=INSTALL_ROOT, *, registry=None,
+                                    recovery_helper=None):
+    """Restore native Fluidd, unmounting only the registry-pinned route."""
+    bootstrap = _load_bootstrap_module(app_root)
+    if registry is None:
+        _path, registry = _read_registry(bootstrap, app_root)
+    feature = registry.get("features", {}).get("fluidd", {})
+    presentation = feature.get("presentation")
+    if not presentation:
+        return False
+    mounts = recovery_helper or _load_fluidd_mounts(app_root, registry)
+    restored = mounts.restore_fluidd(
+        presentation["native_root"], presentation["native_view"],
+        presentation["public_source"], presentation["target"],
+        presentation["native_tree_sha256"], presentation["public_tree_sha256"])
+    mounts.remove_public_tree(presentation["public_source"],
+                              presentation["public_tree_sha256"])
+    if (mounts.mount_targets(mounts._read_mountinfo(), presentation["native_view"]) or
+            mounts.mount_targets(mounts._read_mountinfo(), presentation["target"]) or
+            mounts.tree_digest(presentation["native_root"]) !=
+            presentation["native_tree_sha256"] or
+            os.path.lexists(presentation["public_source"])):
+        raise FeatureError("Native Fluidd was not fully restored and verified")
+    return restored
 
 
 def sha256_bytes(value):
@@ -341,6 +473,81 @@ def prepare_fluidd_files(archive_path, expected_sha256=None,
         path: (data, sha256_bytes(data), 0o600)
         for path, data in all_files.items()
     }
+
+
+def fluidd_presentation_metadata(files, app_root, *, system_root="/"):
+    """Bind a Fluidd package to the verified native ROM/reference and route."""
+    if FEATURE_ID != "fluidd":
+        raise FeatureError("Only the Full Fluidd profile owns the native route")
+    bootstrap = _load_bootstrap_module(app_root)
+    registry_path, registry = _read_registry(bootstrap, app_root)
+    core_entry = registry["features"].get("stock-first-core", {})
+    if core_entry.get("transaction_state") != "committed":
+        raise FeatureError("The installed core and approved reference are unavailable")
+
+    reference_source = _core_owned_source(
+        registry, app_root, "scripts/stock-first-reference.py")
+    reference = _import(reference_source, "stock_first_fluidd_presentation_reference")
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    library = os.path.join(udisk_root, "stock-reference")
+    history = reference.validate_history(library)
+    if not history:
+        raise FeatureError("The device-specific stock reference history is unavailable")
+    identity = history[-1].get("firmware_identity_sha256")
+    if not SHA_RE.fullmatch(str(identity)):
+        raise FeatureError("The latest stock reference identity is invalid")
+    reference_root = os.path.join(library, identity)
+    manifest = reference.validate_reference(reference_root)
+    if manifest.get("firmware_identity_sha256") != identity:
+        raise FeatureError("The approved native reference identity does not match history")
+    approved = bootstrap.load_approved_identity(app_root)
+    recorded_firmware_identity = manifest.get("firmware_identity", {})
+    if (not isinstance(recorded_firmware_identity, dict) or
+            recorded_firmware_identity.get("build_fingerprint") !=
+            approved.get("build_fingerprint")):
+        raise FeatureError("The device reference differs from the installed approved baseline")
+
+    mounts = _load_fluidd_mounts(app_root, registry)
+    native_root = os.path.join(system_root, "usr", "share", "fluidd")
+    rom_root = os.path.join(system_root, "rom", "usr", "share", "fluidd")
+    reference_native = os.path.join(reference_root, "original-rom", "usr", "share", "fluidd")
+    native_digest = mounts.tree_digest(reference_native)
+    if (mounts.tree_digest(native_root) != native_digest or
+            mounts.tree_digest(rom_root) != native_digest):
+        raise FeatureError("Active and ROM native Fluidd differ from the approved reference")
+
+    prefix = "features/fluidd/www/"
+    assets = {}
+    for path, (data, digest, _mode) in files.items():
+        if path.startswith(prefix):
+            relative = path[len(prefix):]
+            if sha256_bytes(data) != digest or not relative:
+                raise FeatureError("A staged official Fluidd asset failed its digest check")
+            assets[relative] = data
+    if not assets or "index.html" not in assets:
+        raise FeatureError("The staged official Fluidd assets are incomplete")
+    server_path = _core_owned_source(registry, app_root, RECOVERY_SERVER_REL)
+    server = _import(server_path, "stock_first_fluidd_presentation_server")
+    package_manifest = json.loads(files[MANIFEST_REL][0].decode("ascii"))
+    package_sha = package_manifest.get("package_sha256")
+    if not SHA_RE.fullmatch(str(package_sha)):
+        raise FeatureError("The official Fluidd package identity is invalid")
+    public_source = mounts.public_tree_path(package_sha)
+    public_digest = mounts.public_tree_digest(
+        assets, server.AUTH_BRIDGE_PATH.lstrip("/"),
+        server.AUTH_BRIDGE_JS.encode("utf-8"), uid=0, gid=0)
+    return {"presentation": {
+        "schema": 1,
+        "native_root": "/usr/share/fluidd",
+        "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+        "target": "/usr/share/fluidd",
+        "public_source": public_source,
+        "native_tree_sha256": native_digest,
+        "public_tree_sha256": public_digest,
+        "package_sha256": package_sha,
+        "reference_identity_sha256": identity,
+        "reference_manifest_sha256": manifest["manifest_sha256"],
+    }}
 
 
 def _read_registry(bootstrap, app_root):
@@ -590,6 +797,8 @@ def procd_health(app_root, bootstrap):
         if set(item["path"] for item in feature.get("service_resources", [])) != set(
                 procd_resource_paths(True)):
             return False
+        if FEATURE_ID == "fluidd":
+            return _fluidd_route_is_healthy(app_root, bootstrap, registry)
         package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
         matches = _find_processes(app_root, None, "/proc", procd=True)
         if len(matches) != 1:
@@ -630,6 +839,8 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             "prior_feature": json.loads(json.dumps(feature)),
         })
         _call_procd("stop", runner=runner)
+        if FEATURE_ID == "fluidd" and feature.get("presentation"):
+            restore_registered_fluidd_route(app_root, registry=registry)
         # The registry publisher validates the current live ownership records.
         # Keep the old resources in place until the disabled registry is
         # published. The journal binds those exact paths until removal finishes.
@@ -736,6 +947,8 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
                 read_file(PROCD_INIT) != procd_init_bytes(app_root)):
             raise FeatureError("The procd definition is unknown; recovery preserved it")
         _call_procd("stop", runner=runner)
+        if FEATURE_ID == "fluidd" and prior.get("presentation"):
+            restore_registered_fluidd_route(app_root, registry=registry)
     for path in (PROCD_START_LINK, PROCD_STOP_LINK):
         if os.path.lexists(path):
             if not os.path.islink(path) or os.readlink(path) != PROCD_LINK_TARGET:
@@ -786,6 +999,8 @@ def stop_procd_feature_resources(feature, *, runner=subprocess.run):
     for item in resources:
         _verify_procd_entry(item)
     _call_procd("stop", runner=runner)
+    if FEATURE_ID == "fluidd" and feature.get("presentation"):
+        restore_registered_fluidd_route()
     for item in resources:
         _verify_procd_entry(item)
         os.unlink(item["path"])
@@ -816,6 +1031,8 @@ def recover_procd_lifecycle_journal(independent_root, app_root, journal):
     if os.path.lexists(PROCD_INIT):
         _verify_procd_entry(init_entry)
         _call_procd("stop")
+        if FEATURE_ID == "fluidd" and prior.get("presentation"):
+            restore_registered_fluidd_route(app_root, registry=registry)
     for item in resources:
         path = item["path"]
         if not os.path.lexists(path):
@@ -1510,13 +1727,15 @@ class FluiddLifecycle:
             registry, self.app_root, RECOVERY_SERVER_REL)
         files = prepare_fluidd_files(
             archive_path, expected_sha256, server_source=server_source)
+        feature_metadata = (fluidd_presentation_metadata(files, self.app_root)
+                            if FEATURE_ID == "fluidd" else None)
         if not (confirm or self.recovery.ui.confirm)(
                 "Install and activate official {} v{} with native Moonraker?".format(
                     FEATURE_LABEL, FEATURE_VERSION)):
             return False
         installed = self.recovery.transact_static_feature(
             "install", FEATURE_ID, version=FEATURE_VERSION, files=files,
-            confirm=lambda _message: True)
+            confirm=lambda _message: True, feature_metadata=feature_metadata)
         if not installed:
             raise FeatureError("Fluidd files were not installed")
         return activate_procd(self.app_root, self.recovery,
@@ -1547,18 +1766,21 @@ class FluiddLifecycle:
                 "Update the independently owned {} files, preserving native Creality services?".format(
                     FEATURE_LABEL)):
             return False
+        server_source = _core_owned_source(
+            registry, self.app_root, RECOVERY_SERVER_REL)
+        files = prepare_fluidd_files(
+            archive_path, expected_sha256, server_source=server_source)
+        feature_metadata = (fluidd_presentation_metadata(files, self.app_root)
+                            if FEATURE_ID == "fluidd" else None)
         was_active = feature.get("transaction_state") == "active"
         if was_active:
             disabled = self.disable(confirm=lambda _message: True)
             if not disabled:
                 return False
-        server_source = _core_owned_source(
-            registry, self.app_root, RECOVERY_SERVER_REL)
-        files = prepare_fluidd_files(
-            archive_path, expected_sha256, server_source=server_source)
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
-                confirm=lambda _message: True, fault_hook=fault_hook):
+                confirm=lambda _message: True, fault_hook=fault_hook,
+                feature_metadata=feature_metadata):
             if was_active:
                 activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
             return False
@@ -1580,6 +1802,8 @@ class FluiddLifecycle:
             return False
         registry_path, registry = _read_registry(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
+        if FEATURE_ID == "fluidd" and feature.get("presentation"):
+            restore_registered_fluidd_route(self.app_root, registry=registry)
         resources = feature.get("service_resources", [])
         if any(item.get("path") in (PROCD_START_LINK, PROCD_STOP_LINK)
                for item in resources):
@@ -1645,10 +1869,15 @@ def main(argv=None):
     modes.add_argument("--supervise-fluidd", action="store_true")
     modes.add_argument("--check-mainsail-enabled", action="store_true")
     modes.add_argument("--supervise-mainsail", action="store_true")
+    modes.add_argument("--restore-fluidd-route", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.check_mainsail_enabled or args.supervise_mainsail:
             configure_feature("mainsail")
+        if args.restore_fluidd_route:
+            configure_feature("fluidd")
+            restore_registered_fluidd_route()
+            return 0
         if args.check_fluidd_enabled:
             return 0 if _fluidd_service_enabled() else 1
         if args.check_mainsail_enabled:

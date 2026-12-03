@@ -11,6 +11,7 @@ import stat
 import json
 import hashlib
 import configparser
+import importlib.util
 import re
 from collections import Counter
 
@@ -292,6 +293,8 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
         raise RuntimeError("Helper Script service ownership registry is invalid")
     result = set()
     for feature_id, feature in registry["features"].items():
+        if isinstance(feature, dict) and "presentation" in feature:
+            verify_fluidd_presentation(feature, app_root)
         resources = feature.get("service_resources", []) if isinstance(feature, dict) else None
         if not isinstance(resources, list):
             raise RuntimeError("Helper Script service resource registry is invalid")
@@ -379,6 +382,85 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
                 raise RuntimeError("Procd recovery journal does not match the live resource")
             result.add(path)
     return result
+
+
+def _load_owned_module(path, name):
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) not in (0o600, 0o700) or info.st_nlink != 1):
+        raise RuntimeError("The retained route verification component is insecure")
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("The retained route verification component is unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def verify_fluidd_presentation(feature, app_root):
+    """Verify native Fluidd against its approved ROM tree through mount states."""
+    presentation = feature.get("presentation")
+    if not isinstance(presentation, dict) or set(presentation) != {
+            "schema", "native_root", "native_view", "target", "public_source",
+            "native_tree_sha256", "public_tree_sha256", "package_sha256",
+            "reference_identity_sha256", "reference_manifest_sha256"}:
+        raise RuntimeError("Fluidd presentation registry is invalid")
+    if (presentation["native_root"] != "/usr/share/fluidd" or
+            presentation["target"] != "/usr/share/fluidd" or
+            presentation["native_view"] != "/mnt/UDISK/.stock-first-fluidd-native-view" or
+            presentation["public_source"] !=
+            "/tmp/stock-first-fluidd-" + str(presentation["package_sha256"])):
+        raise RuntimeError("Fluidd presentation paths differ from the fixed allowlist")
+    for key in ("native_tree_sha256", "public_tree_sha256", "package_sha256",
+                "reference_identity_sha256", "reference_manifest_sha256"):
+        if not SHA256_RE.fullmatch(str(presentation[key])):
+            raise RuntimeError("Fluidd presentation digest is malformed")
+
+    app_root = os.path.abspath(app_root)
+    helper_path = os.path.join(app_root, "scripts", "stock-first-feature-payload",
+                               "fluidd-mounts.py")
+    reference_path = os.path.join(app_root, "scripts", "stock-first-reference.py")
+    mounts = _load_owned_module(helper_path, "stock_first_integrity_fluidd_mounts")
+    reference = _load_owned_module(reference_path, "stock_first_integrity_reference")
+    identity = presentation["reference_identity_sha256"]
+    library = os.path.join(os.path.dirname(app_root), "stock-reference")
+    reference_root = os.path.join(library, identity)
+    manifest = reference.validate_reference(reference_root)
+    if (manifest.get("manifest_sha256") != presentation["reference_manifest_sha256"] or
+            manifest.get("firmware_identity_sha256") != identity):
+        raise RuntimeError("Fluidd route does not match the approved device reference")
+    rom_tree = os.path.join(reference_root, "original-rom", "usr", "share", "fluidd")
+    if mounts.tree_digest(rom_tree) != presentation["native_tree_sha256"]:
+        raise RuntimeError("The registered native Fluidd tree differs from approved ROM")
+
+    mountinfo = mounts._read_mountinfo()
+    view_records = mounts.mount_targets(mountinfo, presentation["native_view"])
+    target_records = mounts.mount_targets(mountinfo, presentation["target"])
+    if len(view_records) > 1 or len(target_records) > 1:
+        raise RuntimeError("Fluidd presentation has stacked or ambiguous mounts")
+    if target_records:
+        if feature.get("transaction_state") != "active":
+            raise RuntimeError("A disabled Full Fluidd feature still covers native Fluidd")
+        if not view_records:
+            raise RuntimeError("A Full Fluidd mount has no preserved native verification view")
+        mounts.verify_bind(presentation["public_source"], presentation["target"],
+                           read_only=True)
+        if "ro" not in set(view_records[0]["mount_options"].split(",")):
+            raise RuntimeError("The preserved native Fluidd view is not read-only")
+        if (mounts.tree_digest(presentation["native_view"]) !=
+                presentation["native_tree_sha256"] or
+                mounts.tree_digest(presentation["target"]) !=
+                presentation["public_tree_sha256"]):
+            raise RuntimeError("The active Fluidd presentation differs from its manifest")
+        return "active"
+    if view_records:
+        mounts.verify_bind(presentation["native_root"], presentation["native_view"],
+                           read_only=True)
+        if mounts.tree_digest(presentation["native_view"]) != presentation["native_tree_sha256"]:
+            raise RuntimeError("The preserved native Fluidd view differs from approved ROM")
+    elif mounts.tree_digest(presentation["native_root"]) != presentation["native_tree_sha256"]:
+        raise RuntimeError("The visible native Fluidd tree differs from approved ROM")
+    return "native-visible"
 
 def config_structure(path):
     parser = configparser.ConfigParser(

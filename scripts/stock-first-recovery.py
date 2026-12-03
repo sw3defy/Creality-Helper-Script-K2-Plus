@@ -35,7 +35,7 @@ SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
 CORE_FEATURE = "stock-first-core"
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
-FRONTEND_DEFAULT_PORTS = {"fluidd": 8088, "mainsail": 4409}
+FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409}
 
 
 def frontend_recovery_port(feature_id, feature):
@@ -583,7 +583,7 @@ class RecoveryManager:
             self.bootstrap._sync_directory(self.udisk_root)
 
     def transact_static_feature(self, action, feature_id, *, version=None, files=None,
-                                confirm=None, fault_hook=None):
+                                confirm=None, fault_hook=None, feature_metadata=None):
         """Publish only dormant files supplied by a verified development caller."""
         events = {"install": "feature_install", "update": "feature_update",
                   "remove": "feature_removal"}
@@ -592,10 +592,14 @@ class RecoveryManager:
                 not core.FEATURE_ID_RE.fullmatch(feature_id) or feature_id == CORE_FEATURE):
             raise RecoveryError("Invalid optional feature transaction.")
         if action == "remove":
-            if version is not None or files is not None:
+            if version is not None or files is not None or feature_metadata is not None:
                 raise RecoveryError("Removal uses the verified installed manifest.")
         elif not isinstance(files, dict) or not files or not isinstance(version, str) or not version:
             raise RecoveryError("The verified optional package is incomplete.")
+        if feature_metadata is not None and (feature_id != "fluidd" or
+                not isinstance(feature_metadata, dict) or
+                set(feature_metadata) != {"presentation"}):
+            raise RecoveryError("Optional feature metadata is outside its exact allowlist.")
         payloads = []
         for relative, entry in (files or {}).items():
             if not isinstance(entry, tuple) or len(entry) != 3:
@@ -647,6 +651,11 @@ class RecoveryManager:
                     replacement["features"][feature_id] = {
                         "version": version, "transaction_state": "disabled", "owned_paths": entries,
                     }
+                    if feature_metadata is not None:
+                        replacement["features"][feature_id].update(
+                            json.loads(json.dumps(feature_metadata)))
+                    elif old and "presentation" in old:
+                        raise RecoveryError("A Fluidd update must replace its presentation manifest atomically.")
                     if old and "service_resources" in old:
                         replacement["features"][feature_id]["service_resources"] = (
                             json.loads(json.dumps(old["service_resources"])))

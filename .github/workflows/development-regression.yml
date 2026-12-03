@@ -1,0 +1,35 @@
+name: Development regression suite
+
+on:
+  push:
+    branches:
+      - development/stock-first
+  pull_request:
+    branches:
+      - development/stock-first
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Python ${{ matrix.python-version }} offline regression
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9.25", "3.15.2"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Run complete offline regression suite with POSIX ownership semantics
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sudo -E "$(command -v python)" -m unittest discover -s tests -v

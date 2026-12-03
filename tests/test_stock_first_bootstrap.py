@@ -54,7 +54,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         registry = bootstrap.validate_registry(str(registry_path), str(self.install))
         payload_dir = self.install / "scripts/stock-first-feature-payload"
         old_payloads = {"scripts/stock-first-feature-payload/fluidd-server.py",
-                        "scripts/stock-first-feature-payload/mainsail-server.py"}
+                        "scripts/stock-first-feature-payload/mainsail-server.py",
+                        "scripts/stock-first-feature-payload/fluidd-mounts.py"}
         for old_payload in old_payloads:
             payload_path = self.install / pathlib.Path(old_payload)
             if payload_path.exists():
@@ -1823,7 +1824,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 "executable": "/usr/bin/python3",
                 "executable_sha256": "a" * 64, "argv_sha256": "b" * 64,
                 "server_sha256": "c" * 64, "package_sha256": "d" * 64,
-                "port": 8088,
+                "port": 4408,
             },
         }
         registry_path.write_bytes(bootstrap.canonical(registry))

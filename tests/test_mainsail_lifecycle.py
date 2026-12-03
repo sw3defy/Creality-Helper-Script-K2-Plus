@@ -36,7 +36,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         self.assertEqual(service.FEATURE_VERSION, "2.19.0")
         self.assertEqual(service.RUNTIME_PORT, 4409)
         self.assertEqual(service.FEATURE_PROFILES["mainsail"]["port"], 4409)
-        self.assertEqual(service.FEATURE_PROFILES["fluidd"]["port"], 8088)
+        self.assertEqual(service.FEATURE_PROFILES["fluidd"]["port"], 4408)
         self.assertEqual(service.procd_resource_paths(True), (
             "/etc/init.d/stock-first-mainsail",
             "/etc/rc.d/S96stock-first-mainsail",
@@ -51,7 +51,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             self.assertEqual(service.FEATURE_ID, "mainsail")
             self.assertEqual(service.RUNTIME_PORT, 4409)
         self.assertEqual(service.FEATURE_ID, "fluidd")
-        self.assertEqual(service.RUNTIME_PORT, 8088)
+        self.assertEqual(service.RUNTIME_PORT, 4408)
 
     def test_feature_package_is_separate_and_manifest_pinned(self):
         with tempfile.TemporaryDirectory(prefix="mainsail-package-fixture-") as temporary:
@@ -94,6 +94,90 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "exact allowlist"):
             bootstrap.validate_registry_data(
                 registry, str(ROOT / "unused-install"), verify_files=False)
+
+    def test_fluidd_presentation_registry_is_exact_and_fixed(self):
+        package = "1" * 64
+        presentation = {
+            "schema": 1,
+            "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": "/tmp/stock-first-fluidd-" + package,
+            "native_tree_sha256": "2" * 64,
+            "public_tree_sha256": "3" * 64,
+            "package_sha256": package,
+            "reference_identity_sha256": "4" * 64,
+            "reference_manifest_sha256": "5" * 64,
+        }
+        registry = {"schema": 1, "transaction_state": "committed", "features": {
+            "fluidd": {"version": "1.38.1", "transaction_state": "disabled",
+                       "owned_paths": [{"path": "features/fluidd/server.py",
+                                        "sha256": "a" * 64, "mode": 0o600,
+                                        "uid": 0, "gid": 0}],
+                       "presentation": presentation}}}
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(ROOT / "unused-install"), verify_files=False))
+        registry["features"]["fluidd"]["presentation"]["target"] = "/etc/nginx"
+        with self.assertRaisesRegex(RuntimeError, "presentation ownership"):
+            bootstrap.validate_registry_data(
+                registry, str(ROOT / "unused-install"), verify_files=False)
+
+    def test_native_fluidd_integrity_uses_approved_rom_and_visible_tree(self):
+        package = "1" * 64
+        native = "2" * 64
+        presentation = {
+            "schema": 1, "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": "/tmp/stock-first-fluidd-" + package,
+            "native_tree_sha256": native, "public_tree_sha256": "3" * 64,
+            "package_sha256": package, "reference_identity_sha256": "4" * 64,
+            "reference_manifest_sha256": "5" * 64,
+        }
+        mount_module = mock.Mock()
+        mount_module._read_mountinfo.return_value = "synthetic mountinfo"
+        mount_module.mount_targets.return_value = []
+        mount_module.tree_digest.return_value = native
+        reference_module = mock.Mock()
+        reference_module.validate_reference.return_value = {
+            "manifest_sha256": "5" * 64,
+            "firmware_identity_sha256": "4" * 64,
+        }
+        with mock.patch.object(integrity, "_load_owned_module",
+                               side_effect=[mount_module, reference_module]):
+            self.assertEqual(integrity.verify_fluidd_presentation(
+                {"presentation": presentation}, str(ROOT / "synthetic-app")),
+                "native-visible")
+        self.assertEqual(mount_module.tree_digest.call_count, 2)
+
+    def test_disabled_fluidd_cannot_leave_full_route_mounted(self):
+        package = "1" * 64
+        native = "2" * 64
+        presentation = {
+            "schema": 1, "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": "/tmp/stock-first-fluidd-" + package,
+            "native_tree_sha256": native, "public_tree_sha256": "3" * 64,
+            "package_sha256": package, "reference_identity_sha256": "4" * 64,
+            "reference_manifest_sha256": "5" * 64,
+        }
+        mount_module = mock.Mock()
+        mount_module._read_mountinfo.return_value = "synthetic mountinfo"
+        mount_module.mount_targets.side_effect = [[], [{"target": "/usr/share/fluidd"}]]
+        mount_module.tree_digest.return_value = native
+        reference_module = mock.Mock()
+        reference_module.validate_reference.return_value = {
+            "manifest_sha256": "5" * 64,
+            "firmware_identity_sha256": "4" * 64,
+        }
+        with mock.patch.object(integrity, "_load_owned_module",
+                               side_effect=[mount_module, reference_module]):
+            with self.assertRaisesRegex(RuntimeError, "disabled Full Fluidd"):
+                integrity.verify_fluidd_presentation(
+                    {"transaction_state": "disabled",
+                     "presentation": presentation},
+                    str(ROOT / "synthetic-app"))
 
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
                          "secure service fixture requires root metadata")
