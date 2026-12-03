@@ -538,11 +538,32 @@ superseded by this verified update.
   captured, and the generic notification drawer is not evidence either way.
 - The upload and preview were not followed by a print, hardware command,
   rename, or deletion. The user's files remain in place.
-- **NOT RUN:** one controlled reboot, production Fluidd removal, and reinstall.
-  Fluidd remains installed, enabled and automatically managed. The reboot can
-  proceed as an independent acceptance check after separate explicit owner
-  approval. Do not remove or reinstall until that later gate is approved. No
-  printer-side mutation was performed by this browser verification.
+- **PASS (physical controlled reboot, 2026-12-03):** after explicit owner
+  approval, one `sync; /sbin/reboot` was issued. SSH and native API access
+  returned after startup. Moonraker responded, Klipper reported `ready`, print
+  state was `standby`, idle timeout was `Ready`, and the read-only CFS status
+  object was available. No print or hardware command was issued.
+- **PASS (post-reboot recovery and integrity):** the retained recovery v8
+  verifier returned exit 0 and reported independent recovery plus approved
+  stock integrity verified. The private chained history independently
+  validated with 93 records. These checks did not change native files.
+- **PASS (automatic Fluidd startup):** the exact owned procd query succeeded,
+  reported one running Fluidd instance, and the isolated HTTP endpoint returned
+  200. The real Full Fluidd v1.38.1 browser reconnected after the reboot
+  without a manual refresh, returned to Home/`READY`, and showed live status,
+  temperatures, and the existing 89 visible native macros.
+- **PASS (Creality Print after reboot):** the connected printer tab remained
+  selected in Creality Print 7.3, and its camera panel showed a live printer
+  image. This is a visual live-frame observation; no camera transport or
+  performance metrics were collected in this reboot check.
+- **PENDING OWNER OBSERVATION:** post-reboot touchscreen responsiveness and
+  displayed CFS status require the owner's physical observation. The remote
+  CFS object being available does not establish touchscreen state or unchanged
+  CFS mechanics.
+- **NOT RUN:** production Fluidd removal and reinstall. Fluidd remains
+  installed, enabled, and automatically managed; these steps require their
+  separately specified confirmation. No printer files, including uploaded
+  G-code, were deleted or altered.
 - **PASS (offline regression):** on a root-owned Ubuntu WSL ext4 clone with
   Git metadata, the targeted bridge suite ran first on Python 3.15.2: 4 passed,
   one Node-only test skipped. Complete `unittest` discovery then passed
@@ -553,5 +574,7 @@ superseded by this verified update.
   7 tests and errored 15 for that harness reason and is not counted as a
   regression result. The corrected Git clone results above are authoritative.
 
-The historical findings review remains recorded as HFR-001. The TEST 01.10A
-assignment is not complete, so the subsequent-assignment cadence remains 0/3.
+The historical findings review remains recorded as HFR-001. TEST 01.10A
+remains in progress pending the owner-observed post-reboot touchscreen check
+and separately confirmed Fluidd removal/reinstall acceptance; cadence remains
+0/3 until the assignment is complete.

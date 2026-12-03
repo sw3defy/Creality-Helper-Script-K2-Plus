@@ -8,44 +8,42 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Policy commits: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f` and
-  `661525abe5251e1dbc9d20696bd03ee157eb03de`; both are pushed to the remote
-  development branch.
-- Prior pushed TEST 01.10A documentation checkpoint:
-  `e7b5619379f972b0263406b9a0242874ccbcb708`. This documentation-only handover
-  records the subsequent read-only target thumbnail inspection and browser
-  verification. After this checkpoint is pushed, release the writer slot
-  while awaiting reboot approval.
-- TEST 01.10A remains **in progress**, not accepted as complete. The installed
-  target state recorded in the knowledge register is core `0.3.7-dev`, retained
-  recovery v8, Fluidd v1.38.1 enabled and automatically managed. Its approved
-  stock baseline and reference manifest were verified unchanged in that
-  checkpoint. Do not repeat that verification without a relevant change.
-- Previously recorded checks include read-only target integrity/recovery,
-  browser readiness/reconnect, settings persistence, and one macro's
-  parameters. The owner has now confirmed two uploads through installed Full
-  Fluidd v1.38.1: first an STL, then a G-code file. The G-code is visible in
-  the installed app's file list; Fluidd displayed parsed metadata and rendered
-  a 703-layer toolpath preview. It was not printed, renamed, or deleted.
-- The upload and metadata path passes at application level for the current
-  authenticated browser session. The file list updated without an agent-issued
-  reload, consistent with a live update, but no raw notification frame or
-  bridge RPC trace was captured. Read-only target inspection found four other
-  existing G-code files with two valid PNG thumbnails each; the owner's upload
-  had none. Full Fluidd v1.38.1 showed a generic file icon and its G-code
-  Preview rendered toolpaths instead of the embedded thumbnail. This is a
-  physical UI failure with valid test data; root cause remains unresolved.
-  It does not block the separate reboot test. No files were modified.
-- No controlled reboot, production Fluidd removal, or reinstall has occurred.
-  A reboot requires separate explicit owner approval. Removal and reinstall
-  require their own later approval. Fluidd remains enabled and automatically
-  supervised.
-- HFR-001 is recorded. TEST 01.10A remains incomplete, so the cross-provider
-  cadence remains **0/3 subsequent completed test assignments**.
-
-- This checkpoint changes documentation only; there are no production code
-  changes or printer-side mutations. Reuse the previously recorded regression
-  results; do not rerun them for this documentation correction.
+- Last pushed baseline before the current documentation changes:
+  `a99a4ee4876a04bc098bde512a3790d2050ad6a4`.
+- Current task: TEST 01.10A, still in progress. The target has core
+  `0.3.7-dev`, retained recovery v8, and Full Fluidd v1.38.1 installed,
+  enabled, and automatically supervised.
+- One controlled reboot was performed after explicit owner approval. After
+  boot, Moonraker responded, Klipper was `ready`, print state was `standby`,
+  idle timeout was `Ready`, and the read-only CFS object was available. The
+  retained v8 recovery verifier and approved stock-integrity checker passed;
+  the private history chain validated with 93 records.
+- The exact owned Fluidd procd query reported one instance and the isolated
+  HTTP endpoint returned 200. The real Fluidd browser reconnected without a
+  manual refresh and returned to Home/`READY`, with live status, temperatures,
+  and 89 visible native macros. Creality Print 7.3 remained connected and its
+  camera panel showed a live image. The owner's post-reboot touchscreen
+  responsiveness and displayed CFS status confirmation is pending.
+- Earlier TEST 01.10A scope remains recorded: the owner uploaded an STL then a
+  G-code file through installed Full Fluidd. The G-code's file listing,
+  metadata, and toolpath preview passed at observed UI level. Existing valid
+  embedded PNG data was found in four other G-code files, but Fluidd's Jobs
+  view showed a generic icon and Preview rendered toolpaths instead of the
+  embedded bitmap. That thumbnail-rendering failure is unresolved and does not
+  block the reboot result. No G-code was printed, changed, renamed, or deleted.
+- Fluidd production removal and reinstall have not been performed. Obtain
+  their separate required owner confirmation before those mutations. Do not
+  repeat accepted upload, macro inventory, reference capture, core update, or
+  unrelated tests.
+- Existing targeted/full offline results remain 4 targeted Python cases and
+  261/261 full tests on Python 3.15.2 and 3.9.25, each with the same Node-only
+  test skipped. Do not rerun without a code change affecting them.
+- HFR-001 is recorded. TEST 01.10A is not complete; the shared cadence remains
+  0/3 subsequent completed test assignments.
+- Current documentation changes record the reboot evidence in the test
+  register, verified findings, known failures, unresolved questions, README,
+  TEST 01.10A operation manifest, and this handover. They have not yet been
+  committed or pushed. No production code change is included.
 
 ## Provider instruction verification
 
@@ -58,25 +56,20 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   `AGENTS.md`; no redundant `GEMINI.md` policy copy is needed. Actual
   loaded-context acknowledgement has not been observed in an Antigravity
   session.
-- Local Claude Code and Antigravity application processes were present, but
-  their windows were minimized and neither `claude`, `antigravity`, `agy`, nor
-  `gemini` was available as a shell command. No undocumented app API, separate
-  provider account, or separately billed API was used. Runtime comprehension
-  verification remains unresolved; the next agent using each provider must
-  confirm the loaded file in its own instruction/context view and acknowledge
-  the shared-writer and HFR rules before taking the writer slot.
+- Runtime comprehension verification for Claude Code and Antigravity remains
+  unresolved. A future agent must verify the shared instructions in each
+  provider's own context view before taking the writer slot.
 
 ## Writer slot and next action
 
-The next TEST 01.10A action is to request the owner's explicit confirmation
-for one controlled reboot. Thumbnail rendering failed with suitable existing
-data and remains a separate unresolved issue; it does not block the reboot
-acceptance. Do not print, delete, rename, or upload another file. After reboot
-acceptance, request separate approval before production Fluidd
-removal/reinstall. Do not start a later TEST assignment or activate another
-feature from this handover.
+The current writer is Codex. First incorporate the pending owner observation of
+the physical touchscreen and displayed CFS state. Then request the separately
+required confirmation for production Fluidd removal and reinstall; do not
+remove until granted. If accepted, complete those operations using the
+existing production lifecycle and verify the feature is left installed,
+enabled, and automatically supervised. Preserve the unresolved thumbnail
+failure and all existing user files.
 
-Before acting after this handover, verify `git status --short --branch` and
-`git rev-parse HEAD`; the commit containing this handover is its exact shared
-state boundary. Update this document before any provider switch or subsequent
-mutation.
+Before a provider switch, commit, or further physical mutation, verify the
+working tree and exact `HEAD`, then update this handover with the resulting
+checkpoint and next action. Do not start a later TEST assignment.

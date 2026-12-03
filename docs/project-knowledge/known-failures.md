@@ -238,7 +238,9 @@ therefore change the caller identity and could break native trust and
 IP-bound one-shot-token checks. The rejected proxy was discarded. The current
 candidate performs those HTTP calls in the browser directly to native
 Moonraker, leaving the client's source address and all other WebSocket traffic
-unchanged. Its full real-browser behavior has not yet been accepted.
+unchanged. Owner-assisted upload, file listing, metadata, and toolpath preview
+have passed at observed UI level; no bridge RPC trace exists, and invalid or
+expired credential behavior remains unverified in a live browser.
 
 The earlier actual Fluidd upload failure occurred before the browser bridge was
 installed and is evidence of the native WebSocket transport gap. The later
@@ -258,5 +260,6 @@ valid test data. The cause is unresolved; compare the native thumbnail API
 response with the frontend's request before changing any implementation.
 This finding does not block the separate controlled reboot acceptance.
 Settings persistence across refresh, existing-session reconnection, and the
-focused macro-parameter display passed; controlled reboot, removal and
+focused macro-parameter display passed. One controlled reboot subsequently
+passed automatic Fluidd startup and reconnect checks; production removal and
 reinstall remain unperformed.

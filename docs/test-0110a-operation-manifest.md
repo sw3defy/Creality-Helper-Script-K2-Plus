@@ -32,10 +32,10 @@
    recovery payload, prepare and verify the exact package first, then obtain
    confirmation for that transaction. Development authorization does not
    itself authorize installation.
-4. Request separate owner approval for one controlled reboot after the
-   independent application checks are complete. Record thumbnail-rendering
-   failure separately; it does not block this reboot acceptance. Production
-   removal and reinstall each require separate owner confirmation.
+4. **Completed:** after separate owner approval and the independent application
+   checks, one controlled reboot was performed. Thumbnail-rendering failure was
+   recorded separately and did not block reboot acceptance. Production removal
+   and reinstall each still require separate owner confirmation.
 
 ## Acceptance evidence required
 
@@ -84,7 +84,14 @@
 - The targeted bridge regression passed four cases on Linux Python 3.15.2;
   one Node-only test skipped in WSL. Full regression passed 261/261 on Linux
   Python 3.15.2 and 3.9.25, each with the same Node-only skip.
-- No reboot, Fluidd removal, or reinstall has occurred. The controlled reboot
-  is ready for separate explicit owner approval; removal and reinstall require
-  their own later confirmation. Fluidd remains installed, enabled and
-  automatically managed.
+- **Post-reboot PASS:** native Moonraker responded; Klipper was `ready`; print
+  state was `standby`; idle timeout was `Ready`; the CFS status object was
+  available. Recovery v8 and approved stock integrity passed, and the private
+  93-record history chain validated. Fluidd's owned service reported exactly
+  one instance, isolated HTTP returned 200, and the official browser
+  reconnected without manual refresh. Creality Print remained connected and
+  displayed live camera video. Owner confirmation of touchscreen responsiveness
+  and displayed CFS state is pending.
+- Production Fluidd removal and reinstall have not occurred and require their
+  own later confirmations. Fluidd remains installed, enabled, and automatically
+  managed. No uploaded G-code or other printer file was changed or removed.

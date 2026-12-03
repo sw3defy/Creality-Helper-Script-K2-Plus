@@ -729,7 +729,17 @@ The offline targeted bridge suite passed four Python cases on Linux Python
 3.15.2; its Node-only case was skipped in WSL. Full regression discovery passed
 261 tests on Linux Python 3.15.2 and 261 on Python 3.9.25, each with the same
 Node-only skip. The standalone JavaScript mapping test had previously passed
-with Node 26.13.1. Physical reboot, production removal, and reinstall have not
-been performed. These results do not establish reboot acceptance or raw
-notification protocol behavior. Upload and metadata have passed at observed
-application level; embedded thumbnail rendering has failed in the tested UI.
+with Node 26.13.1. Following separate owner approval, one controlled reboot
+completed. Post-boot Moonraker responded, Klipper reported `ready`, printer
+state was `standby`, idle timeout was `Ready`, CFS status was available, the
+retained recovery v8 verifier and approved stock integrity passed, and the
+private history validated with 93 records. The owned Fluidd procd query
+reported one instance and its HTTP endpoint returned 200. The official
+Fluidd v1.38.1 browser reconnected without manual refresh, returned to Home
+and `READY`, and showed live values and 89 visible macros. Creality Print 7.3
+remained connected and displayed a live camera image. The owner has not yet
+confirmed post-reboot touchscreen responsiveness/CFS display. Production
+Fluidd removal and reinstall remain unperformed. These results do not
+establish raw notification protocol behavior. Upload and metadata passed at
+observed application level; embedded thumbnail rendering failed in the tested
+UI.

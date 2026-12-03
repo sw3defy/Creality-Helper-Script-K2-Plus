@@ -278,10 +278,12 @@ implementation or synthetic fixture exists.
   remains the baseline; no inventory is needed.
 - The upload and metadata browser checks pass at application level; thumbnail
   rendering fails with valid existing data. The thumbnail issue is independent
-  and does not block reboot testing. Request separate explicit owner approval
-  for one controlled reboot. If reboot acceptance proceeds, request a further
-  separate confirmation before Fluidd removal and reinstall. Leave Fluidd
-  enabled and automatically supervised.
+  of startup acceptance. One owner-approved controlled reboot has now passed
+  native service, recovery/integrity, Fluidd automatic-start, browser
+  reconnect, and Creality Print live-camera checks. Post-reboot touchscreen
+  responsiveness and displayed CFS status still need owner observation.
+  Production Fluidd removal and reinstall require separate confirmation; leave
+  Fluidd enabled and automatically supervised until then.
 - Existing target login-account availability was not inventoried because it
   is not necessary to develop the bridge and user details must remain private.
   If the browser requires a login account, use native authorized account

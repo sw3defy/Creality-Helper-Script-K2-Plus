@@ -93,9 +93,12 @@ through Full Fluidd v1.38.1; the G-code appeared in the file list and its
 metadata and toolpath preview rendered. Read-only inspection found valid
 embedded thumbnails in four other existing G-code files, but Full Fluidd did
 not render the bitmap in Jobs or Preview; root cause remains unresolved. Raw
-notification/bridge protocol capture remains unverified. This thumbnail
-failure does not block the separately approved reboot gate. Reboot, removal
-and reinstall are not complete.
+notification/bridge protocol capture remains unverified. One owner-approved
+controlled reboot then passed the native service, stock integrity/recovery,
+Fluidd auto-start/reconnect, and Creality Print live-camera checks. The
+post-reboot touchscreen observation is pending; production Fluidd removal and
+reinstall remain separate, not-yet-approved steps. This assignment remains
+in progress.
 
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 
