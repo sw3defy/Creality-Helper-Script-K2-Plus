@@ -618,3 +618,11 @@ Fluidd removal/reinstall acceptance. HFR cadence is 0/3 after HFR-002.
 | Native behavioral parity matrix | **COMPLETE (evidence bounded):** [stock versus Full Fluidd matrix](../test-0110b-native-behavioral-parity.md) distinguishes established UI/service evidence from unknown motion/homing parity. | Native and full frontend motion sequencing across homing/fault states remains UNKNOWN/BLOCKED. No physical motion test was performed. |
 | Helper Script defect/correction assessment | **No confirmed defect; no production correction justified.** The added source-only test is synthetic. | Root cause, current mechanics, event command origin, runtime consistency, and resource/load effects remain unresolved. |
 | Physical motion acceptance | **BLOCKED / SAFETY HOLD.** | Do not home, move, print, restart services, reboot, install/remove, or alter stock under this assignment. |
+
+### TEST 01.10B addendum — Error labels and E-axis evidence
+
+| Check | Result and provenance | Limits |
+|---|---|---|
+| Native fault code and axis | **CORROBORATED (incident log):** Klippy reports `key789`, `values:["x"]`, and “position tracking error too large”; the adjacent status exchange uses X/Y motor controller addresses `0x81`/`0x82`. | No source establishes exact translation from `key789` to touchscreen `CM2728-x` or Creality Print `CM2789`. |
+| Official CM2789 description | **PASS (official Creality reference):** its general error-code entry says “Abnormal resistance in the movement direction,” with no extruder-specific meaning. | The owner's Creality Print extruder/blockage wording was not found in an authoritative translation source. |
+| Home-Z and extruder path | **PARTIAL (ROM-identical config + log review):** unhomed `G28 Z` runs XY home before native `BOX_GO_TO_EXTRUDE_POS` and `BOX_NOZZLE_CLEAN` calls. No explicit E-axis G-code or extruder motor fault is present in the supplied event interval. | `BOX_*` implementations are proprietary compiled extensions. Klippy's log is not a full command trace; internal E motion cannot be excluded. These calls follow successful XY homing and do not account for the first failed attempt's pre-XY rearward motion from visible macro ordering. |

@@ -869,6 +869,35 @@ rendering failed in the tested UI.
   whether these IDs are routine polling responses, unsupported replies, or
   actual communication faults. Frequency around the incident did not show a
   unique spike or establish causation.
+- **PASS (targeted native fault-label and Home-Z call-path review; mapping
+  remains partial):** the incident log reports Creality `key789` with
+  `values:["x"]` and the Chinese message for “position tracking error too
+  large” at 11:51:26.888. The contemporaneous native motor-status requests use
+  addresses `0x81`/`0x82`, the X/Y motor controllers, and the fault is labeled
+  X; no E-axis fault or extruder motor-release record appears in the reviewed
+  incident interval. Creality's official [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
+  describes generic abnormal resistance in the movement direction, not an
+  extruder-specific fault. The owner separately observed the touchscreen
+  display `[CM2728-x]` and Creality Print describe `CM2789` as an extruder
+  anomaly/possible blockage. Available native source does not establish a
+  direct `key789` → `CM2789` or `key789` → `CM2728-x` translation; the timed
+  X-axis correlation is strong, but an exact UI mapping is **UNKNOWN**. The
+  Creality Print extruder wording is not supported by the generic official
+  CM2789 description and is inconsistent with the logged X axis, but the
+  translation defect itself is not independently proven.
+- The ROM-identical native homing override for an unhomed `G28 Z` homes Y and
+  X first. Only after successful XY homing does it call native
+  `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK`, and `BOX_NOZZLE_CLEAN` before `_HOME_Z`.
+  Therefore Home-Z can invoke these native nozzle/box operations, but their
+  implementations are in proprietary compiled Klipper extensions; the call
+  sites alone do not prove whether they actuate the E axis. The first logged
+  Y homing attempt failed, so that failed attempt should not advance to these
+  later calls. The supplied incident interval contains no explicit `G1 E`,
+  `G92 E`, or named extruder movement/fault record. Klippy does not provide a
+  complete raw command trace here, so absence of those log strings does not
+  exclude opaque extension-internal E motion during the later successful retry.
+  The owner confirms no filament was loaded and Home-Z was the only manual
+  command requested. No printer files, services, or hardware were changed.
 - **PASS (read-only target comparison):** one read-only SSH script compared
   SHA-256 values for six active Klipper config files against the target's ROM
   directory. `gcode_macro.cfg`, `sensorless.cfg`, `motor_control.cfg`,

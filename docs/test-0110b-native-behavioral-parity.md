@@ -112,3 +112,38 @@ read-only. Physical homing, movement, printing, Fluidd removal/reinstall,
 service restart, and reboot remain blocked until the owner resolves the native
 fault using Creality guidance and a subsequent assignment separately
 authorizes any physical acceptance.
+
+## Fault-code labels and extruder-path review
+
+- **Native Klippy evidence:** at 11:51:26.888, `motor_control_wrapper`'s
+  `key789` report carries `values:["x"]` and the message “position tracking
+  error too large.” The nearby motor status exchange is for X/Y controller
+  addresses `0x81`/`0x82`. This is positive evidence of an X-axis tracking
+  fault, not evidence of an E-axis fault.
+- **Official code meaning:** Creality's [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
+  describes generic abnormal resistance in the movement direction. It does not
+  define CM2789 as an extruder clog. The owner observed Creality Print show an
+  extruder/blockage explanation for CM2789 and the touchscreen show
+  `[CM2728-x]`. No native mapping source was found that proves the direct
+  `key789` → `CM2789` or `key789` → `CM2728-x` conversion. The X-axis/time
+  correlation is strong; exact UI mapping remains UNKNOWN.
+- **E-axis evidence:** no explicit `G1 E`, `G92 E`, extruder position-tracking
+  error, or extruder motor-release message occurs in the reviewed incident
+  interval. The owner confirms no filament was loaded and Home-Z was the only
+  manual request. The Klippy log does not record every native command, so this
+  is not proof that no compiled extension internally requested E movement.
+- **Home-Z call order:** with X/Y unhomed, native `G28 Z` first invokes Y and
+  X homing. After both succeed, the override calls `BOX_GO_TO_EXTRUDE_POS`,
+  `PRES_CHECK`, and `BOX_NOZZLE_CLEAN` before `_HOME_Z`. The BOX implementations
+  are proprietary compiled extensions. The first logged Y homing attempt
+  failed and should not reach those calls; any later successful retry could.
+  These post-XY operations therefore do not explain the initial rearward move
+  before the reported normal XY/Z sequence from the visible configuration
+  ordering. Whether the compiled operations use E remains unresolved.
+
+This evidence distinguishes a **fault-label discrepancy** from **motor
+control**. Creality Print's extruder wording is inconsistent with the logged X
+axis and the official generic CM2789 wording, but does not demonstrate that
+the display caused incorrect motor control. The unexpected rearward movement,
+the UI translation path, and any opaque extension behavior remain unresolved;
+physical motion acceptance remains blocked.

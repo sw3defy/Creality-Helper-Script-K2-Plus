@@ -321,3 +321,34 @@ frontend, bridge, service, runtime, Serial_485, or mechanical causation. Leave
 the cause UNKNOWN and keep physical motion acceptance on hold. The
 [behavioral matrix](../test-0110b-native-behavioral-parity.md) records the
 evidence and limits.
+
+### TEST 01.10B — Owner evidence: fault-code labels and extruder activity
+
+The owner confirms no filament was loaded and Home-Z was the only manual
+command requested. Klippy logged `key789` at 11:51:26.888 with
+`values:["x"]` and a native message translating to “position tracking error
+too large.” The adjacent native motor-status exchange addresses X/Y controller
+IDs `0x81`/`0x82`; the reviewed incident window contains no explicit `G1 E`,
+`G92 E`, E-axis movement, extruder position-tracking error, or extruder
+motor-release entry. Klippy's log is not a full command trace, and the native
+`BOX_*` implementations are compiled, so it is not proven that no extension
+internally requested E motion.
+
+The native `G28 Z` override can call `BOX_GO_TO_EXTRUDE_POS` and
+`BOX_NOZZLE_CLEAN`, but only after its Y and X homing calls return successfully.
+The first logged Y homing attempt failed; it should not reach those later
+pre-Z calls. Whether the opaque `BOX_*` commands use E during a later
+successful retry is unknown. The reported initial rearward move occurred
+before the later normal XY/Z sequence, so these post-XY calls do not explain
+that initial motion from the visible configuration ordering.
+
+Creality's official [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
+describes generic movement-direction resistance, not an extruder blockage.
+The owner reports Creality Print displayed an extruder/blockage explanation
+for CM2789 and the touchscreen displayed `[CM2728-x]`. No native mapping source
+was found that directly equates `key789` with either displayed code. The
+X-axis value and timestamps support correlation with the X fault; they do not
+prove either UI's translation path. Treat Creality Print's extruder wording as
+unsubstantiated/inconsistent with the available X-axis evidence, not proof of
+an extruder motor event. The physical movement root cause and any UI mapping
+defect remain unresolved. Motion remains suspended.
