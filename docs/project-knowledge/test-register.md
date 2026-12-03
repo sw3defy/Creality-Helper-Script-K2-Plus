@@ -7,11 +7,14 @@ historical or supervisor-supplied results as re-run in a later assignment.
 
 Codex, Claude Code, and Google Antigravity share the same local checkout and
 HFR counter. Provider/session switching does not reset the cadence. HFR-001
-remains recorded; counter remains **0/3 subsequent completed test assignments**
-because TEST 01.10A is still in progress. This policy-only documentation change
-does not advance the count. The provider discovery configuration is present,
-but actual loaded-instruction acknowledgement by Claude Code and Antigravity
-remains pending; see root `agent-handover.md`.
+remains recorded. HFR-002 was completed during TEST 01.10B because the motion
+incident required historical source reconciliation; it reviewed available
+local project records and commit histories, identified unavailable named
+reports, and added no unsupported conclusions. HFR cadence is **0/3 after
+HFR-002**; TEST 01.10B is recorded as completed with physical motion criteria
+blocked. Provider discovery configuration is present, but actual loaded-
+instruction acknowledgement by Claude Code and Antigravity remains pending;
+see root `agent-handover.md`.
 
 ## Historical printer and UI reports
 
@@ -592,7 +595,18 @@ superseded by this verified update.
   7 tests and errored 15 for that harness reason and is not counted as a
   regression result. The corrected Git clone results above are authoritative.
 
-The historical findings review remains recorded as HFR-001. TEST 01.10A
-remains in progress and physically blocked by the unresolved motion fault and
-the separately confirmed Fluidd removal/reinstall acceptance; cadence remains
-0/3 until the assignment is complete.
+HFR-001 and HFR-002 remain recorded. TEST 01.10A remains in progress and
+physically blocked by the unresolved motion fault and the separately confirmed
+Fluidd removal/reinstall acceptance. HFR cadence is 0/3 after HFR-002.
+
+## TEST 01.10B — Motion incident investigation and native behavioral parity
+
+| Check | Result and provenance | Limits |
+|---|---|---|
+| HFR-002 historical review | **PASS (records/source review):** reviewed available project knowledge, current and relevant legacy repository histories, the recorded TEST 01.03–01.10A findings, native Fluidd comparison, and legacy Helper Script source. Named TEST02.14/15/30, TEST03.06/08, MR46H/MR46L raw records were not present in the accessible local material; historical summaries remain explicitly labeled as such. | No missing report was reconstructed or treated as fact. This review was triggered by the critical incident; cadence is 0/3 after HFR-002. |
+| Relevant live configuration comparison | **PASS (read-only SSH):** SHA-256 equality against the device ROM tree: `gcode_macro.cfg`, `sensorless.cfg`, `motor_control.cfg`, `printer_params.cfg`, and `box.cfg` matched; `printer.cfg` differed. | No file contents or hashes were published. The previously accepted approved checker passed post-reboot, but this assignment did not classify every `printer.cfg` delta or prove runtime behavior. No file was changed. |
+| Serial_485 attachment frequency | **PASS (offline sanitized count):** 32,910 `Serial_485` marker occurrences over 12h03m; 61 in the 11:51 incident minute versus 43–52 in nearby minutes and 103 in an earlier minute. The attachment also includes buffer/parser patterns and 18 `Socket Closed` occurrences. | Counts are log text occurrences, not packet-loss or fault counts. No comparable prior-session counts, target transport trace, or causal direction are available. |
+| Bridge exactly-once and correlation | **PASS (synthetic offline):** simulated motion/print JSON-RPC is forwarded once unchanged; two concurrent synthetic authorization responses retain their original IDs when completion order reverses. Targeted suite on Windows Python 3.15.2 + Node: 6/6 PASS. | Linux WSL Python 3.14.4 targeted run: 4 PASS, 2 Node-dependent tests SKIPPED because Node is unavailable in that WSL distribution. |
+| Native behavioral parity matrix | **COMPLETE (evidence bounded):** [stock versus Full Fluidd matrix](../test-0110b-native-behavioral-parity.md) distinguishes established UI/service evidence from unknown motion/homing parity. | Native and full frontend motion sequencing across homing/fault states remains UNKNOWN/BLOCKED. No physical motion test was performed. |
+| Helper Script defect/correction assessment | **No confirmed defect; no production correction justified.** The added source-only test is synthetic. | Root cause, current mechanics, event command origin, runtime consistency, and resource/load effects remain unresolved. |
+| Physical motion acceptance | **BLOCKED / SAFETY HOLD.** | Do not home, move, print, restart services, reboot, install/remove, or alter stock under this assignment. |

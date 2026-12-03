@@ -103,6 +103,15 @@ Cause is unknown, and physical acceptance is paused until the native motion
 fault is resolved. Production Fluidd removal/reinstall remain unperformed, and
 this assignment remains in progress.
 
+TEST 01.10B has completed its offline/source and strictly read-only target
+investigation. The native Home-Z incident is corroborated by the supplied
+Klipper log, but its command origin and root cause remain unknown. Relevant ROM
+configuration comparisons and sanitized Serial_485 counts are in
+`verified-findings.md`; physical movement remains blocked. The
+[stock-versus-Full-Fluidd behavioral matrix](../test-0110b-native-behavioral-parity.md)
+states which frontend behavior is evidenced and which remains UNKNOWN. HFR-002
+was recorded and the shared counter starts at 0/3 after that review.
+
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 
 TEST SR.02 extends the offline device-specific Stock Reference Library scope

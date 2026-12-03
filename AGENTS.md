@@ -137,6 +137,31 @@ suspended and apply to all 32 menu options, dependencies, and future updates.
   motor protection and safety behavior, and native communication after a full
   power cycle. Integrity checks alone do not establish acceptance.
 
+## Mandatory Native Behavioral Parity
+
+- Official Fluidd and Mainsail must preserve the behavior of the original native
+  Creality touchscreen and supported native controls for movement, homing, motor
+  protection, CFS, calibration, printing, and recovery. Native behavior has
+  priority over frontend completeness or convenience.
+- A frontend or compatibility layer must delegate machine operations to the
+  original native Moonraker/Klipper path exactly once. It must not synthesize,
+  reorder, retry after ambiguous execution, bypass native readiness/safety
+  checks, suppress native errors, or replace native macros and controls.
+- Acceptance is per verified model/build and state. Maintain a behavioral
+  matrix for the native frontend and each full frontend covering startup,
+  reconnect, released/faulted state, no/partial/full homing, and relevant native
+  controls. Mark behavior UNKNOWN until directly supported by evidence. Macro
+  name parity, static API discovery, source review, file hashes, or desktop
+  tests alone do not establish behavioral parity.
+- Never reproduce or validate a reported motion fault by moving hardware. Stop
+  physical acceptance when unexpected motion, resistance, or a native safety
+  error occurs; leave the printer's native protections intact and require the
+  fault to be resolved under Creality guidance before separately authorized
+  physical testing.
+- Every feature acceptance record must state its parity evidence and remaining
+  gaps. An unresolved parity criterion remains BLOCKED/UNKNOWN and must not be
+  reported as passed.
+
 ## User experience and confirmations
 
 - Ordinary users must not enter hashes, digests, tokens, or uppercase approval

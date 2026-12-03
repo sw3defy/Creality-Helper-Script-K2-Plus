@@ -1,0 +1,114 @@
+# TEST 01.10B — Native versus Full Fluidd behavioral matrix
+
+## Scope and evidence
+
+This matrix compares the tested stock Creality Fluidd build
+`v1.30.0-f3e4ac3` with official Full Fluidd `v1.38.1` against the same native
+Creality Moonraker/Klipper stack. The accepted native release comparison found
+153/153 files identical to the official upstream release at commit
+`f3e4ac3c5c795051af26c6d195b6fd768c1e8906`; it found no Creality-specific
+Fluidd package patch. The full frontend was installed as an independently
+owned add-on. Existing native API, browser, macro, service, and reboot results
+are reused from the test register; no movement behavior was retested.
+
+The December 3 Home-Z incident is owner-reported physical evidence corroborated
+by the supplied Klipper log. No UI command trace identifies which client or
+request caused the Klipper error. Therefore this matrix does not attribute the
+incident to Full Fluidd, the authorization bridge, the native touchscreen, or
+the service manager.
+
+## Behavior matrix
+
+| Behavior/state | Stock Fluidd v1.30.0-f3e4ac3 | Full Fluidd v1.38.1 | Parity result and evidence boundary |
+|---|---|---|---|
+| Native API startup and printer status | **PASS (historical target observation)** | **PASS (target/browser and after controlled reboot)** | Both use the native Moonraker service. Full Fluidd displayed native readiness, state, and temperatures after reconnect. No stock service was replaced. |
+| Native macro discovery and visible names | **PASS (accepted baseline)** | **PASS (accepted target observation)** | The visible list matched at 89 names; the native inventory remains 94 definitions with five hidden. This establishes names/visibility for the tested device, not motion outcomes. |
+| Macro parameter/default details | **PARTIAL** | **PARTIAL/PASS for focused inspected macro** | Existing acceptance includes one focused parameter/default display; full description/default parity for every macro was not retested in this incident assignment. No macro was executed. |
+| Full macro definitions, grouping, and semantics | **UNKNOWN in this incident review** | **UNKNOWN in this incident review** | Existing name parity does not prove complete definition, grouping, caller, or side-effect parity. Original native definitions remain authoritative and unchanged. |
+| Motion command dispatch path | **Native frontend behavior, no incident trace available** | **Source-reviewed forwarding only** | The bridge intercepts only `access.*` authorization methods. Other WebSocket JSON-RPC is passed to the original socket `send` exactly once; a new synthetic fixture tests simulated motion/print requests and concurrent auth response IDs. This is not a physical motion test or proof of client UI ordering. |
+| Home-Z / X-Y-Z sequencing | **UNKNOWN for this incident** | **UNKNOWN** | The reported Home-Z action was tapped on the native touchscreen after reboot, not in Fluidd. The log records X tracking and Y no-trigger errors, but no request trace or clean no-fault comparison exists. No movement test is safe or authorized. |
+| Homing when axes are unhomed, partly homed, fully homed, released, or faulted | **UNKNOWN** | **UNKNOWN** | No state-by-state frontend comparison was performed. Keep physical motion acceptance blocked until the native fault is resolved and a later controlled test is authorized. |
+| Motor protection and native fault propagation | **Native Klipper reports fault; command origin unresolved** | **UNKNOWN parity** | Supplied log contains native X position-tracking and Y no-trigger errors. The bridge preserves native HTTP auth errors; it does not mediate hardware RPC. No evidence shows any layer weakened motor protection. Runtime protection behavior has not been independently re-tested. |
+| CFS startup and native readiness | **PASS (owner report after reboot)** | **PASS only for coexisting read-only status/reconnect** | Owner reports native CFS self-test completed. This is not CFS mechanical acceptance and does not establish parity for filament operations. No CFS motion command was issued by the agent. |
+| Calibration and native configuration | **Not modified by this assignment** | **Not modified by this assignment** | Read-only ROM hash comparison matched `gcode_macro.cfg`, `sensorless.cfg`, `motor_control.cfg`, `printer_params.cfg`, and `box.cfg`. `printer.cfg` differed from ROM; the approved post-reboot integrity checker had passed, but this assignment did not classify every live delta. No calibration change or restoration occurred. |
+| Printing and recovery | **Historical native results reused** | **No print/recovery operation in this assignment** | No print, recovery, install/remove, or service operation was performed. Existing native print/recovery acceptance remains separate; no new parity claim is made. |
+| Startup/reconnect after reboot | **No new stock comparison** | **PASS (target/browser after approved reboot)** | The owned Fluidd instance automatically started once and the browser reconnected without manual refresh. This is lifecycle acceptance, not proof of motion parity. |
+
+## Compatibility bridge and service audit
+
+The browser bridge keeps a per-WebSocket in-memory session map. Its explicit
+route table is limited to Moonraker authorization methods. It converts the
+socket URL to the same-origin HTTP base, forwards the original request
+parameters to native HTTP, carries native access token/API key only in request
+headers, returns the native result/error with the original JSON-RPC ID, and
+does not log credentials. It does not retry failed requests. Native WebSocket
+traffic outside that table is sent unchanged. The offline synthetic fixture
+checks exactly-once pass-through for simulated `G28` and print requests and
+out-of-order completion correlation for two authorization requests. This does
+not replace an actual protocol trace or physical command acceptance.
+
+Audit detail: the bridge captures the native access token/API key only from
+`server.connection.identify`, stores it in a per-socket `WeakMap`, and places
+it on the corresponding native HTTP request. A new WebSocket has no inherited
+bridge session until the frontend identifies again; there is no disk or
+cross-session credential store. Native HTTP rejection responses retain their
+error code/message; a transport/JSON failure returns a 502-class error rather
+than success. No password or token logging was found. Fetch has no explicit
+application timeout/abort; if the socket closes before the HTTP result,
+delivery is dropped. The bridge does not retry or replay the pending request.
+Frontend-level retries after reconnect are outside this source fixture and
+were not traced in the real browser.
+
+The independently owned procd service launches the Fluidd static HTTP server.
+It does not connect to Klippy, issue G-code, alter macro variables, home or
+move axes, modify motor parameters, or change native service definitions/order.
+It waits for its documented readiness checks and is supervised with bounded
+restart behavior. No incident-time CPU/memory sample or Serial_485 load
+measurement exists, so service-load interference is not excluded by resource
+measurement. Existing camera process/resource measurements describe another
+test scope and are not attributed to this event.
+
+## Serial_485 log observations
+
+Read-only parsing of the owner-supplied 59,114,034-byte log attachment found
+333,325 lines spanning 00:00:00 through 12:03:10 on 2026-12-03. The literal
+`Serial_485` marker occurred 32,910 times (about 45.52 marked lines per active
+minute across 723 minutes). The supplied log also contains 32,908 occurrences
+of the literal zero-buffer pattern, 250 buffer/message-length records, and 18
+`Socket Closed` occurrences. These counts describe the supplied attachment,
+not distinct physical faults, packet loss, or a hardware failure rate. The
+native X/Y error records occur at 11:51:25–11:51:29. The corresponding minute
+contains 61 marked Serial_485 lines; nearby minutes contain 43–52, while an
+earlier 11:46 minute contains 103. Thus the log establishes temporal overlap
+and frequent background messages, but no unique incident-time spike or causal
+direction. The private prior logs were not re-downloaded or compared in this
+assignment; cross-session frequency and component-level transport attribution
+remain unavailable. The private stock-reference checksum index lists native
+Klipper paths `extras/serial_485.py` and `extras/serial_485_wrapper.cpython-39.so`;
+the corresponding source/binary was not opened or executed for this review.
+That inventory identifies a native Serial_485 implementation in the stock
+build, but does not map these log lines to a particular MCU, motor, CFS action,
+or packet failure.
+
+## Competing explanations — evidence only
+
+| Hypothesis | Supporting evidence | Contradictory/limiting evidence | Assessment |
+|---|---|---|---|
+| Full Fluidd incompatibility | Full Fluidd was installed before the reboot and an owner-tested motion event occurred afterward. | Owner identifies the action as native touchscreen Home-Z. No Fluidd request trace ties a command to the event; same native backend was healthy/readable after boot. | **Unproven; no causal attribution.** |
+| Authorization bridge defect | The bridge is an additional client-side code path and has not been protocol-traced during the event. | It intercepts only explicit `access.*` requests; motion RPC is passed to native WebSocket unchanged, with no retry path. The synthetic fixture now checks this boundary. | **No motion-path defect found in source; incident causation unproven.** |
+| Add-on service interference | An independently owned service was running; no incident-time performance sample exists. | Its source serves static assets/HTTP only and does not contact Klippy or alter native configuration/service order. | **Not indicated by code; resource-mediated effects not measured.** |
+| Runtime inconsistency | Native Klipper logged axis errors; hash equality alone cannot establish runtime state. | No direct runtime-state diff or trace around the command is available. The approved stock checker passed post-reboot; target was otherwise reported ready. | **Unresolved.** |
+| Native homing/protection fault | Owner observed unexpected rearward motion/grinding and CM2728-x; Klipper logged X tracking error and Y homing no-trigger. | Exact command, homing sequence, coordinates, sensorless state, motor parameters at event, and current mechanical condition are unknown. | **A native motion fault is established; its underlying cause is not.** |
+| Serial_485 communication fault | Many Serial_485 buffer/parser messages overlap the broader log window and event minute. | Similar messages are frequent across the 12-hour attachment; event minute is not the highest observed and no packet/MCU attribution or causal trace exists. | **Possible contributing signal only; causation not established.** |
+| Mechanical resistance | Owner reports motor grinding and the printer's X-axis resistance warning. | No physical inspection or isolated mechanical measurement was performed; none is safe under this assignment. | **Plausible but unverified.** |
+
+## Result and safe next action
+
+The incident's software, communication, and mechanical root cause remains
+**UNKNOWN**. No confirmed Helper Script defect was identified, so no production
+code correction was justified. The only code change for this assignment is an
+offline synthetic test fixture. Printer access for this assignment remained
+read-only. Physical homing, movement, printing, Fluidd removal/reinstall,
+service restart, and reboot remain blocked until the owner resolves the native
+fault using Creality guidance and a subsequent assignment separately
+authorizes any physical acceptance.

@@ -177,6 +177,75 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("bridge JavaScript fixtures passed", result.stdout)
 
+    def test_native_commands_are_single_dispatch_and_auth_responses_keep_ids(self):
+        setup = r'''global.window = {location: {href: "http://fluidd.test/"}};
+global.MessageEvent = class { constructor(type, values) { this.type = type; this.data = values.data; } };
+class FakeWebSocket {
+  static OPEN = 1;
+  constructor(url) { this.url = url; this.readyState = 1; this.sent = []; this.events = []; }
+  send(data) { this.sent.push(data); }
+  dispatchEvent(event) { this.events.push(event); return true; }
+}
+window.WebSocket = FakeWebSocket;
+const pending = [];
+global.fetch = (url, options) => new Promise(resolve => pending.push({url, options, resolve}));
+'''
+        check = r'''
+const assert = require("node:assert/strict");
+const tick = () => new Promise(resolve => setImmediate(resolve));
+(async () => {
+  const ws = new window.WebSocket("ws://printer.test:7125/websocket");
+  const identify = JSON.stringify({jsonrpc:"2.0", method:"server.connection.identify",
+                                   params:{access_token:"synthetic-token-a"}});
+  ws.send(identify);
+  const ws2 = new window.WebSocket("ws://printer.test:7125/websocket");
+  ws2.send(JSON.stringify({jsonrpc:"2.0", method:"server.connection.identify",
+                           params:{access_token:"synthetic-token-b"}}));
+  const user = JSON.stringify({jsonrpc:"2.0", id:41, method:"access.get_user"});
+  const users = JSON.stringify({jsonrpc:"2.0", id:42, method:"access.users.list"});
+  ws.send(user);
+  ws.send(users);
+  ws2.send(user);
+  assert.equal(pending.length, 3);
+  assert.equal(pending[0].options.headers.Authorization, "Bearer synthetic-token-a");
+  assert.equal(pending[1].options.headers.Authorization, "Bearer synthetic-token-a");
+  assert.equal(pending[2].options.headers.Authorization, "Bearer synthetic-token-b");
+
+  const motion = JSON.stringify({jsonrpc:"2.0", id:43, method:"printer.gcode.script",
+                                 params:{script:"G28"}});
+  const print = JSON.stringify({jsonrpc:"2.0", id:44, method:"printer.print.start",
+                                params:{filename:"synthetic-only.gcode"}});
+  ws.send(motion);
+  ws.send(print);
+  assert.equal(ws.sent.length, 3);
+  assert.equal(ws.sent[1], motion);
+  assert.equal(ws.sent[2], print);
+  assert.equal(pending.length, 3);
+
+  pending[1].resolve({ok:true, status:200, json:async () => ({result:["native-user"]})});
+  pending[0].resolve({ok:true, status:200, json:async () => ({result:{username:"native-user"}})});
+  pending[2].resolve({ok:true, status:200, json:async () => ({result:{username:"other-user"}})});
+  await tick();
+  await tick();
+  assert.deepEqual(ws.events.map(event => JSON.parse(event.data).id), [42, 41]);
+  assert.deepEqual(JSON.parse(ws.events[0].data).result, ["native-user"]);
+  assert.deepEqual(JSON.parse(ws.events[1].data).result, {username:"native-user"});
+  assert.deepEqual(JSON.parse(ws2.events[0].data), {
+    jsonrpc:"2.0", id:41, result:{username:"other-user"}
+  });
+  process.stdout.write("single-dispatch and correlation fixtures passed\n");
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+        with tempfile.TemporaryDirectory(prefix="stock-first-fluidd-correlation-") as temp:
+            script = pathlib.Path(temp) / "bridge-correlation-test.js"
+            with script.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(setup + fluidd.AUTH_BRIDGE_JS + check)
+            result = subprocess.run(
+                [shutil.which("node"), str(script)], capture_output=True,
+                text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("single-dispatch and correlation fixtures passed", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

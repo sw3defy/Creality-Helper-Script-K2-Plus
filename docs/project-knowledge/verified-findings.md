@@ -751,3 +751,55 @@ reinstall was performed; physical acceptance is on hold pending native fault
 resolution. These results do not establish raw notification protocol behavior.
 Upload and metadata passed at observed application level; embedded thumbnail
 rendering failed in the tested UI.
+
+### TEST 01.10B — Read-only native configuration and source audit
+
+- **PASS (read-only target comparison):** one read-only SSH script compared
+  SHA-256 values for six active Klipper config files against the target's ROM
+  directory. `gcode_macro.cfg`, `sensorless.cfg`, `motor_control.cfg`,
+  `printer_params.cfg`, and `box.cfg` matched ROM. `printer.cfg` differed.
+  Existing post-reboot approved stock-integrity verification passed, but this
+  focused comparison did not classify every allowed/live `printer.cfg` delta
+  and does not prove runtime state. No file was read back into public records,
+  modified, or restored.
+- **HFR-002 (historical review):** current project knowledge and branch
+  histories, the accessible legacy Helper Script and hardware-validation
+  records, accepted native Fluidd comparison, and available TEST 01.03–01.10A
+  results were reviewed. Raw records for TEST02.14, TEST02.15, TEST02.30,
+  TEST03.06, TEST03.08, MR46H, and MR46L were unavailable in accessible local
+  material; their existing summaries were not promoted to independent
+  verification. A legacy source snapshot contains a disabled wrapper and a
+  separate dormant patch function that, if invoked, could rewrite native
+  macros/configuration and copy ROM `motor_control.cfg`; it is not part of the
+  current Stock First package or its registered Fluidd service. This is a
+  source/history finding, not evidence that the legacy action ran during the
+  December incident.
+- **PASS (sanitized owner log attachment analysis):** the supplied file
+  contains 333,325 lines (59,114,034 bytes) spanning 00:00:00 to 12:03:10.
+  `Serial_485` appears 32,910 times (about 45.52 marked lines per active
+  minute across 723 active minutes); the 11:51 incident minute has 61 such
+  lines, adjacent minutes have 43–52, and an earlier 11:46 minute has 103.
+  Literal buffer/parser patterns occur frequently, including 32,908
+  zero-buffer strings, 250 buffer/message-length records and 18 `Socket
+  Closed` strings. These are log-text counts, not independent faults or packet
+  loss. The source log corroborates X tracking (`key789`) and Y homing no
+  trigger (`key22`); it does not establish a causal Serial_485 relationship.
+- **PASS (offline simulated bridge audit):** the bridge only translates its
+  explicit native authorization route table. Other JSON-RPC is passed
+  unchanged to the original WebSocket `send`; source contains no retry or
+  hardware-command replay path. The synthetic fixture confirmed one dispatch
+  each for simulated G28/print calls, response-ID correlation when two auth
+  calls finish in reverse order, and separate tokens across two fake WebSocket
+  clients. Windows Python 3.15.2 with Node passed all 6 targeted bridge tests.
+  Linux WSL Python 3.14.4 passed 4 and skipped the two Node-only fixtures
+  because Node is unavailable there.
+- **Source audit (service):** the independent procd feature service launches
+  the owned Fluidd static server; no Klippy/G-code channel, native macro/state
+  mutation, motor setting change, or native service ordering change was found
+  in the reviewed service source. No incident-time CPU/memory or Serial_485
+  load sample exists.
+- **Assessment:** a native X/Y motion fault is corroborated. The command
+  origin, exact homing state/order, event-time runtime configuration, target
+  communication integrity, mechanical condition, and root cause remain
+  unknown. No production code change was justified. Physical motion tests
+  remain blocked.

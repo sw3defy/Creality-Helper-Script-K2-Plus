@@ -291,3 +291,30 @@ implementation or synthetic fixture exists.
   is not necessary to develop the bridge and user details must remain private.
   If the browser requires a login account, use native authorized account
   setup; never fabricate a user or relax trusted-client policy.
+
+## TEST 01.10B native motion incident
+
+- What exact native touchscreen request, axis state, coordinate/homing state,
+  and command ordering preceded the December 3 Home-Z motion fault? No UI/API
+  request trace was captured, and physical reproduction is blocked.
+- What runtime state did the Klipper host, MCU, sensorless subsystem, motor
+  protection logic, and Serial_485 link have at the event? Log excerpts and
+  file hashes do not answer this.
+- What explains the active `printer.cfg` ROM delta, and is it entirely within
+  accepted native calibration/runtime allowances? The approved checker passed
+  after reboot, but this assignment did not classify every delta or compare
+  live runtime state.
+- Do Serial_485 buffer/parser messages indicate routine empty-buffer polling,
+  malformed responses, transient transport faults, or another condition? The
+  owner-supplied log contains frequent messages and incident overlap but no
+  comparable historical frequency set, parsed frame capture, or causal trace.
+- Is mechanical resistance present? No physical inspection or intervention was
+  performed; the owner report and native warning establish a safety concern,
+  not its mechanical source.
+- Raw source records for TEST02.14/15/30, TEST03.06/08, MR46H, and MR46L were
+  not located in the accessible local repositories. Preserve existing
+  summaries as historical reports until the original artifacts are available.
+- `docs/test-0110b-native-behavioral-parity.md` marks frontend home/movement
+  parity UNKNOWN. Do not clear the block or repeat motion until the native
+  fault is resolved under Creality guidance and a separate controlled test is
+  explicitly authorized.

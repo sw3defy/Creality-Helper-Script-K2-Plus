@@ -280,3 +280,19 @@ is unknown. Do not attribute this event to the Helper Script or native
 firmware without further evidence. Stop physical acceptance and do not repeat
 homing or printing until the owner resolves the native motion fault through
 Creality service guidance. No corrective changes were made.
+
+### TEST 01.10B — Root cause remains unresolved
+
+The owner-reported Home-Z action from the native touchscreen caused rearward
+head motion with grinding and an X-axis resistance warning. The supplied
+Klipper log corroborates an X position-tracking error and Y homing no-trigger
+error. A read-only ROM comparison found five relevant configuration files
+byte-identical and `printer.cfg` different; the post-reboot approved integrity
+check passed, but the live `printer.cfg` delta and event-time runtime state
+were not classified. Serial_485 messages are frequent across the log and
+overlap the incident minute without a unique count spike. Source audit found
+no motion path in the Full Fluidd auth bridge or Fluidd procd server. There is
+no evidence establishing frontend, bridge, service, runtime, Serial_485, or
+mechanical causation. Leave the cause UNKNOWN and keep physical motion
+acceptance on hold. The [behavioral matrix](../test-0110b-native-behavioral-parity.md)
+records the evidence and limits.

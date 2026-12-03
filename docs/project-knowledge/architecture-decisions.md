@@ -224,8 +224,26 @@ existing native Moonraker remain active; the bridge is part of the current
 Fluidd-owned server source, not a competing Moonraker or additional service.
 The installed official Fluidd release reported v1.38.1-8823798. Existing
 authenticated reconnect, `READY`, local preference persistence, and focused
-macro parameter display passed in the browser. Actual upload acceptance is
-still unverified because the available browser-control interface cannot
-select a local file. Do not change the bridge's transport design based solely
-on this UI-tooling limitation. Reboot/removal/reinstall remain separate
-physical acceptance steps.
+macro parameter display passed in the browser. The owner successfully uploaded
+an STL and a G-code through the actual browser; the G-code appeared with parsed
+metadata and toolpath preview. Embedded bitmap rendering failed with suitable
+existing files. One approved reboot verified automatic Fluidd startup and
+authenticated browser reconnection. Subsequent native Home-Z use caused a
+reported motion fault; physical removal/reinstall remain paused.
+
+## TEST 01.10B — Mandatory Native Behavioral Parity
+
+Full Fluidd and Mainsail must preserve the tested model/build's native
+movement, homing, motor-protection, CFS, calibration, printing and recovery
+behavior. Native Moonraker/Klipper remains authoritative. Machine requests
+must cross the native path once, with native errors/readiness preserved; never
+retry an ambiguous hardware operation. Maintain a per-frontend/per-state
+matrix. UI macro-name parity, API availability, source inspection and file
+integrity do not establish physical behavioral parity. Any unexpected motion
+or native safety fault blocks further physical motion acceptance pending
+resolution under Creality guidance.
+
+TEST 01.10B found no confirmed Helper Script defect. The bridge's exact-once
+and correlation boundary is covered by a synthetic offline fixture; no
+production correction is warranted without a traced defect. See the [native
+behavioral parity matrix](../test-0110b-native-behavioral-parity.md).
