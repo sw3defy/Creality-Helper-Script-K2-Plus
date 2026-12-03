@@ -711,3 +711,13 @@ unverified.
 | Focused UI regression | **PASS (Ubuntu WSL root, Python 3.9.25):** 20/20 tests passed, including Option 04 dispatch and Mainsail state. | Windows Python 3.15.2 full-file attempt had POSIX/TTY environment failures; the new focused tests themselves passed. |
 | Full post-push regression | **PASS:** Actions run [47186300940](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47186300940) on commit `50ecb786515ed5976c28965dbae75fd75fb9b473`; Python 3.9.25 and 3.15.2 each ran 293/293 tests with Node.js available and no skips. | Offline CI only; this does not establish physical acceptance. |
 | Physical preflight/installation | **PENDING OWNER APPROVAL:** Mainsail-first bounded procedure is in `docs/frontend-physical-acceptance-03-04.md`. | No printer contact, target preflight, or mutation occurred. |
+
+## Public documentation delivery — 3 December 2026
+
+| Check | Result | Limits |
+|---|---|---|
+| Web Wiki commit `65360c2` deployment | **PASS:** Pages run [47189157476](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47189157476) completed successfully. | Publication only; no product test. |
+| Pages artifact rerun correction | **PASS:** Web Wiki commit `4e871f8646bd6d752f7e3b60144419c59998384c` uses unique artifact names per run and attempt; Pages run [47189585927](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47189585927) completed successfully. | Prevents same-name artifact collisions by configuration; no repeated-failure simulation. |
+| Published page checks | **PASS:** HTTP 200 and expected current markers on home/banner, changelog, Helper overview, install menu, stock reference, integrity, recovery, Moonraker, Fluidd, Mainsail, camera, and web-interface pages. | Live documentation checks do not establish printer behavior. |
+| Failed deployment root cause | **CONFIRMED:** run [47177686032](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47177686032), source commit `1b3810665f5b386ed6876b928eab14c4cdb7164e`, built and uploaded successfully; deploy attempt 2 found two artifacts named `github-pages` and rejected ambiguity. | First attempt also reported no matching artifact. The corrected per-run/per-attempt names and later successful deployments are recorded in verified findings. |
+| Docs-only README publication | **PASS:** PR [#18](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/18) merged as `3812939c4a5bf0a315d430f3928e1d9bdd5e769c`; GitHub Actions for the development branch are unaffected by main-only documentation. | No executable code merged to `main`. |

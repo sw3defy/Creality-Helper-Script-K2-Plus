@@ -461,6 +461,7 @@ implemented.
   integrity/safety checks to obtain a green run.
 - After publishing MkDocs documentation, verify the Pages workflow succeeds and
   inspect the rendered live homepage, banner, changelog, and affected pages. A
-  local change or Git commit alone is not proof of publication. A retry that
-  causes duplicate artifacts must be replaced with a fresh workflow run; inspect
-  artifact logs before retrying deployment.
+  local change or Git commit alone is not proof of publication. Name the Pages
+  upload and deploy artifact with both `github.run_id` and `github.run_attempt`
+  to prevent same-name collisions on reruns. If an existing run already has
+  ambiguous artifacts, use a fresh workflow run and verify the deployment.

@@ -96,4 +96,10 @@ The immediately preceding documentation procedure ordered Fluidd before Mainsail
 
 No printer contact, movement, installation, service restart or reboot is authorized before the owner approves the concrete bounded procedure. The Home-Z motion testing hold remains. Keep native Creality files/services untouched and all physical acceptance gates pending. Preserve HFR cadence 0/3 after HFR-002.
 
+## Public documentation and workflow checkpoint — 3 December 2026
+
+Documentation-only README PR #18 merged to `main` as `3812939c4a5bf0a315d430f3928e1d9bdd5e769c`. GitHub Wiki head is `1e5f37523d20b32414c318e4f3454b9d4e3d4321`. Web Wiki head is `4e871f8646bd6d752f7e3b60144419c59998384c`; Pages run 47189585927 passed, and live HTTP 200 checks verified the homepage/banner, changelog, Helper overview, install menu, Stock Reference, integrity, recovery, Moonraker, Fluidd, Mainsail, camera, and access pages.
+
+The 1b38106 Pages failure was caused by artifact metadata ambiguity on a rerun. The Web Wiki now uses a unique upload/deploy artifact name derived from `github.run_id` and `github.run_attempt`. Follow-up Pages run 47189157476 and corrected run 47189585927 both succeeded. Internal policy and permanent findings record the root cause and prevention. No printer contact occurred. Next action remains to present the exact bounded Mainsail-only physical preflight/install procedure and wait for explicit owner approval; if current target state needs core/recovery migration, stop for separate approval. Motion, native service, reboot, and other feature gates remain as assigned.
+
 The revised Mainsail-first procedure is at `docs/frontend-physical-acceptance-03-04.md`; it is not itself authorization to contact or deploy to the printer. Reuse accepted Fluidd upload, macro, camera, reference, and homing evidence. Leave movement acceptance suspended. After the owner approves, verify current package/recovery identity and preflight; stop for separate approval if migration or any scope expansion is needed. Continue to Fluidd and then Option 05 only after the assigned prerequisites and approvals. Preserve HFR cadence 0/3 after HFR-002.

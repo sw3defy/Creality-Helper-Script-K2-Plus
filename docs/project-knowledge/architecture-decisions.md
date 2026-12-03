@@ -362,3 +362,5 @@ Option 04 offline coexistence evidence (3 December): two offline tests validated
 ## Repository push and workflow acceptance (3 December 2026)
 
 Every push to either public repository is followed through GitHub Actions to completion. Failed job logs must be investigated and corrected without suppressing tests or weakening safety checks. MkDocs publication is accepted only after a successful Pages workflow and live content checks. This policy applies across agents and assignments; do not make the owner report routine failures.
+
+For MkDocs Pages, upload and deployment must use the same artifact name containing both `github.run_id` and `github.run_attempt`. This prevents a rerun from leaving two eligible artifacts with the same default name. A run with already ambiguous artifacts is recovered through a fresh run, not by weakening deployment checks.
