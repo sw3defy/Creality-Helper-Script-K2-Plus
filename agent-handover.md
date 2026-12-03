@@ -9,9 +9,16 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
 - Baseline before this policy change: `a3da7ad55adfd3a2098e6d7d2d9bd00324ebd2b4`
-- Writer: Codex owns the single-writer slot for the three-agent policy change;
-  no other agent may modify the repository or printer until this slot is
-  released below.
+- Policy commit: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f`.
+- Final handover commit: the commit containing this version of `agent-handover.md`;
+  its parent is the policy commit above. Verify the exact current commit with
+  `git rev-parse HEAD` and the clean state with `git status --short --branch`.
+- Policy change set: `AGENTS.md`, `CLAUDE.md`, `agent-handover.md`, and the six
+  `docs/project-knowledge/` documents. No production code, printer files, or
+  private printer data changed. No tests or background transactions were run.
+- Writer: Codex's single-writer slot is released after this handover commit is
+  pushed and its remote commit is verified. Until then, no other agent may
+  modify the repository or printer.
 - TEST 01.10A remains **in progress**, not accepted as complete. The installed
   target state recorded in the knowledge register is core `0.3.7-dev`, retained
   recovery v8, Fluidd v1.38.1 enabled and automatically managed. Its approved
@@ -56,9 +63,9 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex's only mutation in this handoff is the policy/documentation commit. It
-will verify the resulting commit and remote branch, then release the writer
-slot. The next development action remains TEST 01.10A: have the owner perform
+Codex's only mutation in this handoff is the policy/documentation change. After
+the final handover commit is pushed and verified, the writer slot is released.
+The next development action remains TEST 01.10A: have the owner perform
 the one harmless upload-only selection in the already-open Fluidd UI, verify
 upload/notification/metadata/thumbnail outcomes, and only then continue through
 its separately approved physical acceptance gates. Do not start a later TEST
