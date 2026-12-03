@@ -450,3 +450,13 @@ synthetic tests. Physical UI behavior, automatic startup/reboot acceptance,
 macro parity, and native behavioral parity remain unverified. Keep option 04
 locked until those gates are separately accepted. Historical Mainsail
 publication logic remains ineligible for restoration.
+
+## TEST 01.11A — Full Fluidd port collision
+
+**BLOCKED (architecture/source evidence):** the required Full Fluidd port is
+4408, but the verified historical native nginx route serves native Fluidd and
+camera endpoints on 4408. A direct Full Fluidd listener cannot bind the same
+address/port while native nginx remains untouched. Moving or editing native
+nginx would violate Stock First. No routing workaround has been accepted or
+tested against the target; retain existing behavior and do not claim the new
+port allocation is active.

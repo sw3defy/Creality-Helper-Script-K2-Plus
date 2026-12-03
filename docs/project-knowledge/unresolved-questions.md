@@ -433,3 +433,10 @@ implementation or synthetic fixture exists.
   supervised restart, controlled reboot, and native behavioral parity on the
   target? These remain untested physical acceptance criteria; option 04 stays
   locked until a separate authorized assignment completes them.
+- Can an independently owned, reversible route expose Full Fluidd on 4408 and
+  native Creality Fluidd on 8090 while native nginx currently owns 4408 for the
+  native UI and camera routes, without editing native configuration or
+  disturbing Creality Print, CFS, Moonraker, camera access, or recovery? Offline
+  source/history establishes the listener collision, but no compliant router
+  is verified. Full Fluidd remains on the previously accepted legacy port 8088
+  until this is resolved. No printer contact was made for this assignment.

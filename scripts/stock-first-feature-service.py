@@ -46,7 +46,7 @@ FEATURE_PROFILES = {
         "package_sha256": "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6",
     },
     "mainsail": {
-        "label": "Mainsail", "version": "2.19.0", "port": 8090,
+        "label": "Mainsail", "version": "2.19.0", "port": 4409,
         "package_sha256": "c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a",
     },
 }

@@ -642,12 +642,12 @@ Fluidd removal/reinstall acceptance. HFR cadence is 0/3 after HFR-002.
 | First failed G28 Z motor-control trace | **PARTIAL (reuse of retained log and ROM-matching source):** the visible override starts `_HOME_Y`/`G28 Y`; configured Y-min homing means logical Y-negative toward the front. Under the CoreXY transform, constant-X travel requires opposite `stepper_x`/`stepper_y` coordinate changes. Native G28's explicit failure path calls `motor_off()`, clears homed-axis tracking, and raises before the later touchscreen/master-server retry. | No synchronized motor step/direction, encoder, or per-driver readiness trace exists. Host Klipper `ready` is not proof of motor-controller initialization. The X tracking alert does not prove physical reversal or explain prior rearward motion. Cause remains UNKNOWN. |
 | Successful homing comparison | **PARTIAL (historical summaries):** MR54.01 reports 9/9 successful homing checks; the same-incident subsequent retry completed the logged homing sequence. | MR54.01 raw traces and per-motor data are unavailable; the later retry lacks a trace detailed enough to compare controller initialization/encoder state to the failed first request. |
 | Mainsail v2.19.0 archive identity | **PASS (offline artifact):** private official release asset is 3,137,812 bytes with SHA-256 `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`, matching the previously recorded official GitHub release API digest. | Private package cache only; archive not added to Git and no target transfer occurred. |
-| Mainsail v2.19.0 server and auth bridge | **PASS (offline synthetic):** separate manifest/health identity and static SPA server on profile port 8090; bridge JS matches Fluidd byte-for-byte; path escape and modified assets reject; HTTP mutation requests return 405. | Does not establish real browser authentication or Mainsail UI behavior. |
+| Mainsail v2.19.0 server and auth bridge | **PASS (offline synthetic; original implementation):** separate manifest/health identity and static SPA server on original profile port 8090; bridge JS matches Fluidd byte-for-byte; path escape and modified assets reject; HTTP mutation requests return 405. Port 8090 was superseded by TEST 01.11A's 4409 correction. | Does not establish real browser authentication or Mainsail UI behavior. |
 | Mainsail package and owned lifecycle | **PASS (offline synthetic):** exact Mainsail feature package paths and digest manifest; independent `mainsail` service profile, process health/shutdown, port, procd init command, exact S96/K11 boot resources, registry allowlist, and recovery-handler routing. Existing transaction and independent recovery paths are reused. | No service, file, boot resource, or registry was installed on the printer. Procd/reboot acceptance remains open. |
 | Fluidd and feature recovery regression | **PASS (Linux root synthetic):** focused Fluidd process/procd/lifecycle/recovery tests pass after generalizing the profile. Mainsail routing regression passes. | This checkpoint's first run on a non-root session failed environment ownership preconditions; the clean supported run was under root in Ubuntu WSL. |
 | Physical Mainsail acceptance | **NOT TESTED / LOCKED:** option 04 remains unavailable pending separate physical acceptance. | No printer contact, target deployment, browser UI, reboot, or hardware operation occurred in this assignment. |
 
-### NEXT ASSIGNMENT - Mainsail implementation regression results
+### Historical Mainsail implementation regression results
 
 Targeted Linux WSL suite on Python 3.14.4 ran as root from Ubuntu WSL, using
 synthetic fixtures: Mainsail server/lifecycle tests **9/9 PASS**; focused
@@ -661,6 +661,18 @@ safe-directory guard. No source or printer change resulted from those
 environment-limited attempts.
 
 Python 3.9.25 was unavailable in the active environment and was not installed.
-Python 3.9 grammar parsing passed for all seven changed Python implementation
+Python 3.9 grammar parsing previously passed for the seven Mainsail implementation
 and test files, but runtime behavior on the printer's Python 3.9 runtime remains
 unverified.
+
+## TEST 01.11A — Permanent frontend ports and Mainsail correction
+
+| Check | Result and provenance | Limits |
+|---|---|---|
+| Required allocation | **RECORDED (project-owner requirement):** Full Fluidd 4408; Full Mainsail 4409; native Creality Fluidd 8090; native Moonraker 7125. These are desired assignments, not evidence that the current target has been routed. | The existing Full Fluidd profile remains on its previously accepted port 8088; native Fluidd's historical live route was 4408. |
+| Mainsail port correction | **PASS (offline implementation):** service profile, standalone server default, core-update health check, and Revert lifecycle journal default now use 4409. The original implementation's 8090 test entry above is preserved as historical; the root README's earlier Mainsail port reference also says 4409. | No printer service was installed, restarted, or contacted. Target listener availability on 4409 is not live-verified. |
+| Native listener/camera conflict | **BLOCKED (historical read-only source evidence):** the recorded native nginx configuration serves native Fluidd and camera routes on 4408. Full Fluidd cannot directly bind that same address/port without displacing or changing the native listener. | Current live ports were not queried. No independent route has been demonstrated that preserves native routes and Creality Print without modifying protected native configuration/network behavior. |
+| Distinct port values and conflict handling | **PASS (offline synthetic):** requested ports 4408, 4409, 8090, and 7125 are numerically distinct; Fluidd and Mainsail lifecycle fixtures refuse occupied listener ports; Mainsail health uses 4409; exact S96/K11 boot resources are generated and recovery uses 4409. | Boot-resource generation is offline evidence, not physical reboot acceptance. It does not resolve the 4408 native listener collision. |
+| Mainsail and Fluidd regression suite | **PASS (offline Linux WSL, Python 3.14.4, root-owned scratch):** Mainsail server/lifecycle 11/11; Fluidd service/recovery 34/34; full suite 275 total, 273 passed, 2 skipped. | No physical port, browser, boot, camera, or native route test. |
+| Windows Python 3.15.2 subset | **PASS on rerun: 8 passed, 2 skipped** for Mainsail server/Fluidd auth bridge. A first combined run had one transient `ConnectionAbortedError` in the Fluidd POST-rejection fixture; that test passed in isolation and on the complete repeat subset. | Two Mainsail secure-root static-tree fixtures skip on Windows. The Linux suite is authoritative for POSIX ownership semantics. |
+| Python 3.9 compatibility | **PARTIAL:** Python 3.9 grammar parsing passed for the changed implementation/test files. | Python 3.9.25 was unavailable and not installed, so runtime tests on the target's Python generation remain unverified. |

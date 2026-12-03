@@ -34,7 +34,9 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
     def test_exact_service_identity_and_resources(self):
         self.assertEqual(service.FEATURE_ID, "mainsail")
         self.assertEqual(service.FEATURE_VERSION, "2.19.0")
-        self.assertEqual(service.RUNTIME_PORT, 8090)
+        self.assertEqual(service.RUNTIME_PORT, 4409)
+        self.assertEqual(service.FEATURE_PROFILES["mainsail"]["port"], 4409)
+        self.assertEqual(service.FEATURE_PROFILES["fluidd"]["port"], 8088)
         self.assertEqual(service.procd_resource_paths(True), (
             "/etc/init.d/stock-first-mainsail",
             "/etc/rc.d/S96stock-first-mainsail",
@@ -47,7 +49,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         service.configure_feature("fluidd")
         with service.feature_profile("mainsail"):
             self.assertEqual(service.FEATURE_ID, "mainsail")
-            self.assertEqual(service.RUNTIME_PORT, 8090)
+            self.assertEqual(service.RUNTIME_PORT, 4409)
         self.assertEqual(service.FEATURE_ID, "fluidd")
         self.assertEqual(service.RUNTIME_PORT, 8088)
 
@@ -162,7 +164,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-            probe.close()
+            probe.listen(1)
             children = []
 
             def launch(*args, **kwargs):
@@ -170,6 +172,12 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 children.append(process)
                 return process
 
+            with self.assertRaisesRegex(service.FeatureError, "already in use"):
+                service.start_process(
+                    str(app_root), port=port, diagnostics_root=str(diagnostics),
+                    popen=launch, timeout=5.0)
+            self.assertEqual(children, [])
+            probe.close()
             runtime = service.start_process(
                 str(app_root), port=port, diagnostics_root=str(diagnostics),
                 popen=launch, timeout=5.0)
@@ -181,6 +189,49 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 children[0].wait(timeout=3.0)
             with self.assertRaises(service.FeatureError):
                 service.health(runtime, str(app_root))
+
+    def test_core_update_verifies_mainsail_on_port_4409(self):
+        with tempfile.TemporaryDirectory(prefix="mainsail-core-health-") as temporary:
+            install_root = pathlib.Path(temporary)
+            feature_root = install_root / "features" / "mainsail"
+            feature_root.mkdir(parents=True)
+            manifest = {"version": "2.19.0", "package_sha256":
+                        service.EXPECTED_PACKAGE_SHA256}
+            (feature_root / "manifest.json").write_text(
+                json.dumps(manifest), encoding="ascii")
+            resource = {"path": "/etc/init.d/stock-first-mainsail",
+                        "type": "file", "sha256": "a" * 64}
+            registry = {"features": {"mainsail": {
+                "transaction_state": "active", "service_resources": [resource]}}}
+            response_payload = {"status": "ok", "feature": "mainsail",
+                                **manifest}
+
+            class Response:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_args):
+                    return None
+
+                def read(self, _limit):
+                    return json.dumps(response_payload).encode("ascii")
+
+            urls = []
+
+            def open_url(url, timeout):
+                urls.append((url, timeout))
+                return Response()
+
+            calls = []
+            with mock.patch.object(bootstrap.urllib.request, "urlopen", open_url):
+                bootstrap.manage_registered_addon_services(
+                    registry, "start", install_root=str(install_root),
+                    runner=lambda argv, **_kwargs: calls.append(argv) or
+                    type("Result", (), {"returncode": 0})())
+            self.assertEqual(calls, [["/etc/init.d/stock-first-mainsail", "start"]])
+            self.assertEqual(urls, [("http://127.0.0.1:4409/healthz", 1.0)])
 
 
 if __name__ == "__main__":

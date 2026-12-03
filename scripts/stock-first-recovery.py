@@ -35,6 +35,18 @@ SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
 CORE_FEATURE = "stock-first-core"
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
+FRONTEND_DEFAULT_PORTS = {"fluidd": 8088, "mainsail": 4409}
+
+
+def frontend_recovery_port(feature_id, feature):
+    default = FRONTEND_DEFAULT_PORTS.get(feature_id)
+    if default is None:
+        raise RecoveryError("No recovery port is registered for this frontend")
+    runtime = feature.get("runtime")
+    port = runtime.get("port") if isinstance(runtime, dict) else None
+    if type(port) is int and 1 <= port <= 65535:
+        return port
+    return default
 
 
 def _stop_owned_frontend(feature_id, feature, app_root):
@@ -481,7 +493,7 @@ class RecoveryManager:
                     "prior_registry_digest": self.bootstrap.registry_digest(registry),
                     "prior_feature": json.loads(json.dumps(feature)),
                     "runtime": feature.get("runtime"),
-                    "port": feature.get("runtime", {}).get("port", 8088),
+                    "port": frontend_recovery_port(feature_id, feature),
                     "package_sha256": feature.get("runtime", {}).get(
                         "package_sha256", "0" * 64),
                 }

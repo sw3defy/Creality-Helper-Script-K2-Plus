@@ -1,7 +1,7 @@
 # Mainsail v2.19.0 offline implementation operation manifest
 
-**Status:** offline implementation complete for NEXT ASSIGNMENT - IMPLEMENT
-MAINSAIL. No Mainsail package was installed on the printer, no native service
+**Status:** Mainsail v2.19.0 implementation and TEST 01.11A port correction
+are complete offline. No Mainsail package was installed on the printer, no native service
 or printer state was changed, and option 04 remains locked pending separately
 authorized physical acceptance.
 
@@ -14,9 +14,10 @@ authorized physical acceptance.
   `docs/native-frontend-acceptance-0107.md`, and
   `docs/native-frontend-acceptance-0109.md`. Do not repeat their accepted
   browser/camera checks.
-- Current feature runtime and procd manager are Fluidd-specific
-  (`features/fluidd/server.py`, `scripts/stock-first-feature-service.py`).
-  The current checkout contains no `features/mainsail/` implementation.
+- At the original implementation checkpoint, the feature runtime and procd
+  manager were Fluidd-specific (`features/fluidd/server.py`,
+  `scripts/stock-first-feature-service.py`) and no Mainsail implementation was
+  present. The current service profile now includes Mainsail.
 - Historical `mainsail.sh` edits native web-serving configuration and is not
   eligible for restoration. Historical Mainsail transaction code is a
   disposable test fixture, not production lifecycle code.
@@ -26,7 +27,7 @@ authorized physical acceptance.
 | Operation | Path | Purpose and boundary |
 |---|---|---|
 | Add | `features/mainsail/server.py` | Serve official Mainsail distribution files with Mainsail-specific manifest/health identity and the same narrow native-auth browser bridge as Fluidd. HTTP mutation methods remain rejected. |
-| Modify | `scripts/stock-first-feature-service.py` | Add exact pinned frontend profiles, Mainsail port 8090, separate procd identity/resources, the shared transaction lifecycle, service health, startup wait, and feature-specific recovery selection. The Fluidd default profile remains unchanged. |
+| Modify | `scripts/stock-first-feature-service.py` | Add exact pinned frontend profiles, Mainsail port 4409, separate procd identity/resources, the shared transaction lifecycle, service health, startup wait, and feature-specific recovery selection. The existing Fluidd listener remains unchanged pending a safe route to required port 4408. |
 | Modify | `scripts/stock-first-bootstrap.py` | Package the retained Mainsail server payload, exact Mainsail procd resource allowlist, and health check for active owned frontends. |
 | Modify | `scripts/stock-first-recovery.py` | Route Mainsail through exact registered service shutdown and allow its owned resource removal through existing static feature transactions. |
 | Modify | `scripts/integrity/stock-integrity-check.py` | Recognize only the three exact Mainsail procd resources and verify enabled/disabled resource sets. |
@@ -52,7 +53,7 @@ already verified identical archive.
    matching the previously recorded official release API digest. Its 200-file
    archive is handled in memory; the archive remains outside Git.
 2. **PASS (offline implementation):** Mainsail uses the independent `mainsail`
-   registry identity, port 8090, and exact `/etc/init.d/stock-first-mainsail`,
+   registry identity, port 4409, and exact `/etc/init.d/stock-first-mainsail`,
    `S96` and `K11` resources. It uses existing install/update/disable/remove
    transactions and the independent recovery entry point. Fluidd remains on
    its existing profile and its targeted regressions pass.
@@ -63,19 +64,32 @@ already verified identical archive.
    identity and listener to exact ownership records and independent recovery.
 5. Verify no operation proxies to Klipper directly or dispatches machine
    commands. Native Moonraker remains the sole command path.
-6. **PASS (targeted offline):** Mainsail server/lifecycle tests pass 9/9 and
-   focused Fluidd process/procd/lifecycle/recovery regressions pass 33/33.
-   Full Linux WSL suite ran 272 tests: 270 passed, 2 skipped; the Python 3.15.2
-   Windows subset passes 6, with 3 secure-root POSIX fixtures skipped. No
+6. **PASS (targeted offline):** after the TEST 01.11A port correction,
+   Mainsail server/lifecycle tests pass 11/11 and focused Fluidd
+   process/procd/lifecycle/recovery regressions pass 34/34. The full Linux WSL
+   suite ran 275 tests: 273 passed, 2 skipped. The Python 3.15.2 Windows
+   subset passed 8/10, with 2 secure-root POSIX fixtures skipped. No
    browser, printer, physical service, or production activation test was done.
 7. Physical installation, browser acceptance, reboot, and option 04 unlock
    remain separate owner-authorized gates.
 
 Python 3.9.25 was not installed in this session, so execution on the printer's
 Python 3.9 runtime remains unverified. Python 3.9 grammar parsing passed for all
-seven changed Python implementation/test files. No runtime was installed to
-close this gap.
+changed implementation and test files.
 
 This manifest is not permission to install or activate Mainsail. Physical
 installation, reboot, hardware-control, and option-unlock acceptance remain
 separate gates.
+
+## TEST 01.11A — Port correction and routing blocker
+
+The initial Mainsail implementation used port 8090. The active Mainsail server
+default, feature profile, bootstrap health endpoint, recovery journal default,
+and synthetic expectations have been corrected to port 4409. Historical
+read-only evidence records native nginx serving native Fluidd and camera routes
+on port 4408, so the required direct Full Fluidd listener on 4408 conflicts
+with the protected native listener. This offline assignment does not alter
+native nginx or networking. Full Fluidd stays at its previously accepted
+legacy service port 8088 until a separately reviewed, reversible design can
+deliver the required 4408/8090 split while preserving camera, Creality Print,
+CFS, Moonraker, and recovery. No such router has yet passed analysis or testing.

@@ -1181,7 +1181,8 @@ rendering failed in the tested UI.
   reliable comparison between the failed first invocation and successful
   retry. The exact incident cause remains UNKNOWN; no speculative correction
   is justified.
-- **NEXT ASSIGNMENT - offline source result:** official Mainsail v2.19.0
+- **Historical Mainsail offline implementation result (initial port 8090, now
+  superseded):** official Mainsail v2.19.0
   release archive hash `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`
   and 3,137,812-byte size match the previously verified official release API
   result. Offline implementation adds its own static server and manifest,
@@ -1194,3 +1195,12 @@ rendering failed in the tested UI.
   constraints, and profile isolation from Fluidd.
   Physical Mainsail UI/service/reboot/native-parity acceptance is outstanding;
   option 04 remains locked. No production service was installed or activated.
+
+## TEST 01.11A — Mainsail listener port correction
+
+The active Mainsail v2.19.0 service profile and server default now select port
+4409, with bootstrap health checks and recovery journals using the same port.
+The initial offline implementation's 8090 assignment is superseded; its prior
+test-register row remains as an accurate historical result. No native service
+port was changed. Full Fluidd's 4408 assignment remains blocked because
+historical read-only evidence places native nginx and camera routes on 4408.

@@ -26,8 +26,9 @@ fluidd = load("fluidd_server_parity_test", ROOT / "features/fluidd/server.py")
 
 
 class MainsailServerTests(unittest.TestCase):
-    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
-                         "secure static-tree fixture requires root metadata")
+    def test_default_port_is_the_permanent_mainsail_assignment(self):
+        self.assertEqual(mainsail.DEFAULT_PORT, 4409)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="stock-first-mainsail-")
         self.addCleanup(self.temporary.cleanup)
@@ -57,6 +58,8 @@ class MainsailServerTests(unittest.TestCase):
         self.assertEqual(mainsail.AUTH_BRIDGE_PATH,
                          "/__stock_first__/moonraker-http-auth-bridge.js")
 
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "secure static-tree fixture requires root metadata")
     def test_health_static_spa_auth_bridge_and_write_rejection(self):
         root, manifest, files = mainsail.load_distribution(str(self.feature_root))
         server = ThreadingHTTPServer(("127.0.0.1", 0),

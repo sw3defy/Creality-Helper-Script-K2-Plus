@@ -243,21 +243,40 @@ integrity do not establish physical behavioral parity. Any unexpected motion
 or native safety fault blocks further physical motion acceptance pending
 resolution under Creality guidance.
 
-## NEXT ASSIGNMENT - Independent Mainsail service
+## Historical baseline — independent Mainsail service
 
-Official Mainsail v2.19.0 is a separately owned optional feature, not a
+At initial implementation, official Mainsail v2.19.0 was added as a separately owned optional feature, not a
 dependency on the separately removable Fluidd feature. Its static server,
-manifest, port (8090), process identity, procd init definition, boot links,
+manifest, initial port (8090), process identity, procd init definition, boot links,
 registry paths, and recovery routing use the existing exact ownership and
 transaction architecture. Each Mainsail lifecycle call scopes and restores
 its profile so using both frontends cannot cross-route ownership or ports. It
 reuses the established native-auth bridge
 behavior while leaving both official frontend distributions unmodified on
-disk. Native Moonraker remains the sole machine API. Option 04 stays locked
-until a separately authorized physical acceptance verifies actual Mainsail
-behavior and native parity.
+disk. Native Moonraker remains the sole machine API. The initial port 8090 is
+superseded by the TEST 01.11A correction to 4409. Option 04 stays locked until
+a separately authorized physical acceptance verifies actual Mainsail behavior
+and native parity.
 
 TEST 01.10B found no confirmed Helper Script defect. The bridge's exact-once
 and correlation boundary is covered by a synthetic offline fixture; no
 production correction is warranted without a traced defect. See the [native
 behavioral parity matrix](../test-0110b-native-behavioral-parity.md).
+
+## TEST 01.11A — Permanent frontend/native port allocation
+
+The required allocation is Full Fluidd 4408, Full Mainsail 4409, native
+Creality Fluidd 8090, and native Moonraker 7125. These are desired architectural
+ports and must not be reported as physically active without target verification.
+The first offline Mainsail implementation used 8090; TEST 01.11A corrects its
+independent service profile to 4409. Historical read-only evidence records
+native Creality nginx owning port 4408 for native Fluidd and its webcam routes.
+A direct Full Fluidd listener at 4408 conflicts with native nginx in that
+recorded state; the current live listener was not checked in TEST 01.11A.
+The previously tested Full Fluidd service port 8088 remains a legacy deployed
+state until a compliant routing solution is accepted; this does not meet the
+new required allocation. No native nginx, service, network setting, or printer
+state may be changed to force the new ports. Routing remains blocked until an
+independently owned, reversible design preserves native Fluidd access, camera
+routes, Creality Print, CFS, Moonraker, and recovery without a protected stock
+change.

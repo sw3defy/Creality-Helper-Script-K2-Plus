@@ -8,14 +8,16 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Current checkpoint: `c075ab6ed7fec8591c6faff1a18baa1d0ed2d760` on
+- Current checkpoint: `8ecb5eee74f228bfd0e7d7dd48500a75b4c76202` on
   `development/stock-first`, verified on `origin/development/stock-first`;
-  worktree was clean before this assignment.
-- Current task: NEXT ASSIGNMENT — IMPLEMENT MAINSAIL, offline. Mainsail v2.19.0
-  server, independent feature profile, procd resources, lifecycle/recovery
-  routing, and synthetic regression coverage are implemented in the worktree.
-  Do not contact or operate the printer. Option 04 remains locked until separate
-  physical acceptance. The native motion incident remains under safety hold.
+  worktree was clean before TEST 01.11A.
+- Current task: TEST 01.11A port correction is implemented offline. The
+  permanent allocation is Full Fluidd 4408, Full Mainsail 4409, native
+  Creality Fluidd 8090, and native Moonraker 7125. Mainsail was corrected from
+  the initial 8090 implementation to 4409. Full Fluidd 4408 routing remains
+  blocked: historical evidence records stock nginx and native camera routes
+  on 4408. No compliant independent router is established. No printer contact
+  or physical operation occurred.
 - The target has core `0.3.7-dev`, retained recovery v8, and Full Fluidd
   v1.38.1 installed, enabled, and automatically supervised. This assignment
   used read-only printer access only.
@@ -74,18 +76,17 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-NEXT ASSIGNMENT — IMPLEMENT MAINSAIL is complete offline and committed/pushed
-as `a17b1b0ae1cafb4290780acd5fab69cadf468c7b` on
-`development/stock-first`; `origin/development/stock-first` was verified at
-the same SHA and the worktree is clean. The full Linux WSL suite ran 272 tests
-(270 passed, 2 skipped); focused Mainsail tests passed 9/9, focused Fluidd
-service/recovery tests passed 33/33, and the Python 3.15.2 subset passed 6 with
-3 secure-root fixtures skipped. Python 3.9 grammar parsing passed, but no 3.9
-runtime is installed here, so target-runtime execution remains unverified. The
-private release archive is verified at SHA-256
-`c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`; it remains
-outside Git. Option 04 stays locked for separately authorized physical
-acceptance. No printer access or native change was performed. HFR cadence
-remains 0/3 after HFR-002. Next action: await the next assignment or separate
-physical Mainsail acceptance authorization; do not unlock option 04 from these
-offline results.
+Codex owns the writer slot for TEST 01.11A. Baseline is
+`8ecb5eee74f228bfd0e7d7dd48500a75b4c76202`; changes are ready for commit/push.
+Mainsail's service default/profile, core-update health check, and recovery
+default use 4409. No other active service port changed. Offline Linux WSL
+Python 3.14.4 tests: Mainsail 11/11, Fluidd service/recovery 34/34, full suite
+275 total, 273 passed and 2 skipped. Windows Python 3.15.2 subset: 8 passed,
+2 root-metadata skips; one initial transient Fluidd socket-abort failure
+passed isolation and the repeat run. Python 3.9 syntax grammar passed across
+10 files; no 3.9 runtime was installed. Full Fluidd remains on the accepted
+legacy 8088 because its required 4408 port conflicts with the historical native
+nginx/camera listener; native Fluidd 8090 and route preservation are unverified.
+Do not edit native nginx/network settings. No printer contact. Option 04 stays
+locked. HFR cadence is 0/3 after HFR-002. Next action: commit/push and verify
+the remote branch, then report the 4408 route blocker.

@@ -97,6 +97,14 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
+    def test_frontend_recovery_uses_assigned_default_and_preserves_runtime_port(self):
+        self.assertEqual(recovery.frontend_recovery_port("fluidd", {}), 8088)
+        self.assertEqual(recovery.frontend_recovery_port("mainsail", {}), 4409)
+        self.assertEqual(recovery.frontend_recovery_port(
+            "mainsail", {"runtime": {"port": 4410}}), 4410)
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.frontend_recovery_port("unknown", {})
+
     def test_procd_resume_loads_retained_history_before_recovery(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

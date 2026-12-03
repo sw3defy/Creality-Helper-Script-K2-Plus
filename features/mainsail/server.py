@@ -18,6 +18,7 @@ MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 64 * 1024 * 1024
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
+DEFAULT_PORT = 4409
 
 # Creality Moonraker exposes these authorization methods over HTTP only.
 # This browser-side bridge invokes the same native endpoints from the original
@@ -361,7 +362,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--feature-root", required=True)
     parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8090)
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     args = parser.parse_args(argv)
     if args.host not in ("0.0.0.0", "127.0.0.1") or not 1 <= args.port <= 65535:
         raise SystemExit("Unsafe listener address or port")

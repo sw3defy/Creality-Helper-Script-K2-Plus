@@ -382,7 +382,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         for feature_id, _init_path in active:
             if feature_id not in ("fluidd", "mainsail"):
                 continue
-            port = 8088 if feature_id == "fluidd" else 8090
+            port = 8088 if feature_id == "fluidd" else 4409
             manifest_path = os.path.join(install_root, "features", feature_id, "manifest.json")
             manifest = load_json_unique(manifest_path)
             expected = {"status": "ok", "feature": feature_id,

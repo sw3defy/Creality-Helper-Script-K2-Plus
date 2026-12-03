@@ -71,6 +71,36 @@ to or import this file; they must not copy or override its policies.
 absolute priority. These requirements cannot be relaxed, bypassed, or temporarily
 suspended and apply to all 32 menu options, dependencies, and future updates.
 
+## Permanent frontend and native service ports
+
+The required allocation is:
+
+| Service | Required port |
+|---|---:|
+| Full Fluidd | 4408 |
+| Full Mainsail | 4409 |
+| Native Creality Fluidd | 8090 |
+| Native Moonraker | 7125 |
+
+These are architectural requirements, not proof that the current target has
+already been routed to them. Historical read-only evidence records native
+Creality nginx serving native Fluidd and camera routes on port 4408, so Full
+Fluidd cannot bind that port directly on the recorded target state. The earlier
+independently owned Full Fluidd listener at 8088 is a legacy state; do not
+silently treat it as satisfying the required 4408 allocation. Keep native
+Moonraker on 7125 and never change established native service ports to resolve
+an add-on conflict.
+
+Any port-routing design must be separately owned, reversible, transactional,
+and exactly represented in ownership/integrity/recovery records. It must keep
+native Fluidd reachable on 8090, retain Moonraker on 7125, and preserve native
+camera, Creality Print, CFS, and other native behavior. Fail closed on occupied
+ports. Do not edit native nginx configuration, native service definitions,
+startup files, or network settings to force the allocation. If no independent
+solution can preserve these requirements, record the conflict and leave the
+route blocked; do not weaken Stock First or claim the requested allocation is
+implemented.
+
 - Preserve original Creality firmware, scripts, macros, configuration, calibration,
   startup scripts, service definitions, `rc.local`, movement, homing, CFS, fan
   selection, motor protection, and Creality Print connectivity.

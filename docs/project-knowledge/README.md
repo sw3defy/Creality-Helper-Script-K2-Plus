@@ -47,6 +47,16 @@ not complete until its provenance and outcome are in `test-register.md`.
 - **Unknown / not established:** evidence is unavailable, incomplete, or does
   not support a conclusion. Absence of a record is not a failure or a pass.
 
+## Permanent service port architecture
+
+Full Fluidd must use port 4408, Full Mainsail 4409, native Creality Fluidd
+8090, and native Moonraker 7125. See the [architecture decision](architecture-decisions.md)
+and [test register](test-register.md) for the correction and evidence. These
+requirements are not yet fully implemented: historical native nginx evidence
+places native Fluidd and camera routes on 4408, which conflicts with a direct
+Full Fluidd listener. No native configuration change is authorized by the
+offline assignment.
+
 ## Consolidation baseline
 
 TEST 01.08 adds the read-only native Moonraker assessment and documents why
