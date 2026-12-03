@@ -8,8 +8,9 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Current checkpoint: `16a6c01` on `development/stock-first`; the handover
-  checkpoint update is pending and will be pushed with this documentation.
+- Current checkpoint: `1e37adb42eefc23cfdaf4cb45a0c0aeea203a46d` on
+  `development/stock-first`, verified on `origin/development/stock-first` with
+  a clean worktree before this handover refresh.
 - Current task: continue TEST 01.10B as read-only native motor-control incident
   analysis, prepare a sanitized Creality incident report, and make independent
   offline progress on Mainsail. Do not contact or move the printer. Motion
@@ -72,12 +73,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex owns the writer slot for this assignment. Current code/documentation
-checkpoint is `16a6c01` (the handover checkpoint commit follows). The worktree
-was clean at assignment start. The report, Mainsail manifest, and project
-knowledge updates are committed. `git diff --check` passed. No regression suite
-was run because no executable code changed. No printer contact, movement,
-service operation, install/removal, or native-file modification occurred.
+Codex owns the writer slot for this assignment. The incident report, Mainsail
+manifest, and knowledge update are committed in `16a6c013ff310b331e6d35f76c59993f34901de8`;
+the handover-only follow-up is the sole pending change, based on remote
+checkpoint `1e37adb42eefc23cfdaf4cb45a0c0aeea203a46d`. No regression suite was
+run because no executable code changed. No printer contact, movement, service
+operation, install/removal, or native-file modification occurred.
 
 The first visible Home-Z axis-homing leg is logical Y-negative toward the
 front. The explicit failed-G28 path calls `motor_off()`, clears Klipper's
@@ -93,7 +94,7 @@ are not production candidates. The new operation manifest records exact
 proposed paths and gates; option 04 remains locked and no Mainsail package is
 installed or activated. HFR cadence remains 0/3 after HFR-002.
 
-Next action: push and verify the documentation/handover commits. Keep physical
-motion on hold. A future Mainsail implementation assignment can start from its
-operation manifest; the motion cause requires Creality's per-motor/encoder and
-initialization evidence.
+Next action: commit and push this handover refresh, then leave physical motion
+on hold. Future Mainsail implementation can start from its operation manifest;
+the motion cause requires Creality's per-motor/encoder and initialization
+evidence.
