@@ -11,9 +11,10 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Policy commits: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f` and
   `661525abe5251e1dbc9d20696bd03ee157eb03de`; both are pushed to the remote
   development branch.
-- Resuming agent: Codex owns the single-writer slot for this TEST 01.10A
-  checkpoint update. No other agent may modify the repository or printer until
-  this checkpoint is pushed and the slot is released.
+- TEST 01.10A checkpoint commit `828bc24c25149ca563c04825f7df8695b4ff34ad`
+  is pushed to the remote development branch. Codex has released the repository
+  writer slot while waiting for the owner's manual browser step. No agent should
+  write repository or printer state until a new handover checkpoint is recorded.
 - TEST 01.10A remains **in progress**, not accepted as complete. The installed
   target state recorded in the knowledge register is core `0.3.7-dev`, retained
   recovery v8, Fluidd v1.38.1 enabled and automatically managed. Its approved
@@ -44,7 +45,8 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   `661525abe5251e1dbc9d20696bd03ee157eb03de`; no tests, processes, or
   transactions were in progress. This checkpoint adds only this note and the
   corresponding project-knowledge status correction; it does not change
-  production code or printer state.
+  production code or printer state. The resulting branch is clean at the
+  checkpoint commit above.
 
 ## Provider instruction verification
 
@@ -67,9 +69,8 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-After this checkpoint update is pushed and verified, release the writer slot.
-The next development action remains TEST 01.10A: have the owner perform the
-one harmless upload-only selection in the already-open Fluidd UI, verify
+The writer slot is released. The next development action remains TEST 01.10A:
+have the owner perform the one harmless upload-only selection in the already-open Fluidd UI, verify
 upload/notification/metadata/thumbnail outcomes, and only then continue through
 its separately approved physical acceptance gates. Do not start a later TEST
 assignment or activate another feature from this handover.
