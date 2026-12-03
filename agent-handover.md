@@ -10,7 +10,9 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Branch: `development/stock-first`
 - The post-reboot documentation checkpoint is pushed to
   `origin/development/stock-first`; verify the exact `HEAD` before continuing.
-- Current task: TEST 01.10B Sections 9–16 investigation completed. Starting
+- Current task: TEST 01.10B targeted log/native-command investigation is
+  continuing read-only; the current configuration-path/timestamp follow-up is
+  documented below. Starting
   commit: `26e3554b4852d3f604e07c5336e45394f759c1a9`. Evidence, test, policy,
   and project-knowledge commit: `7ba326bfd1ef1a7a975ee1e6f582036c90414b90`.
   The handover was finalized in a subsequent commit. Verify the actual local
@@ -74,14 +76,27 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 The current writer is Codex. Commit `7ba326b` added the mandatory Native
 Behavioral Parity rule, stock-versus-Full-Fluidd matrix, HFR-002 record, and a
-synthetic exactly-once/correlation test. Six target config hashes were checked
-read-only against the device ROM: five matched and `printer.cfg` differed.
-Sanitized counts from the supplied log found frequent Serial_485 messages,
-including before and around the incident, with no causal evidence. No confirmed
-Helper Script production defect was found. The targeted test passed 6/6 on
-Windows Python 3.15.2 with Node; WSL Python 3.14.4 passed 4 and skipped its
-two Node-only tests. Before the next writer starts, verify the exact local and
-remote branch heads and confirm the worktree is clean.
+synthetic exactly-once/correlation test. A focused read-only target follow-up
+verified Moonraker's config root and Klippy's actual config/include graph:
+both resolve to `/mnt/UDISK/printer_data/config/`. The five support files
+served to Fluidd are exactly those included by Klippy. Their hashes and
+2026-06-23 05:52:34 +0300 mtimes match the selected F008 ROM template; the UTC
+timestamp exactly matches the ROM BusyBox build timestamp. The live
+`printer.cfg` mtime aligns with the native SAVE_CONFIG log and named backup;
+its main body matches the approved working snapshot/backup and no homing,
+movement, or motor-protection setting changes were found. Current clock, log,
+uptime, and running NTP are consistent, but full historical clock accuracy is
+not provable. These findings are recorded in verified findings and the test
+register; the known-failure note, unresolved questions, behavioral matrix, and
+handover were updated. No target file was modified. Earlier sanitized log
+counts found frequent Serial_485 records, including before and around the
+incident, without causal evidence. No confirmed Helper Script production
+defect was found. Targeted tests passed 6/6 on Windows Python 3.15.2 with Node;
+WSL Python 3.14.4 passed 4 and skipped two Node-only tests. The current docs
+changes are uncommitted; verify the diff and branch status before a later
+commit. Continue only the unresolved read-only source/log analysis; do not
+perform physical motion, printing, service changes, reboot, installation, or
+removal. Before another writer starts, verify local and remote branch heads.
 
 After this documentation/source-only commit, do no printer motion, printing,
 service restart, reboot, installation, removal, or stock modification. The

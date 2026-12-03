@@ -296,18 +296,30 @@ implementation or synthetic fixture exists.
 
 - What exact native touchscreen request, axis state, coordinate/homing state,
   and command ordering preceded the December 3 Home-Z motion fault? No UI/API
-  request trace was captured, and physical reproduction is blocked.
+  request trace or event-time `homed_axes` snapshot was captured, and physical
+  reproduction is blocked. Native source now establishes a Y-then-X-then-Z
+  full-home branch when a Z-only request sees either X or Y as unhomed; whether
+  that branch was selected in this incident remains unknown. The current
+  `printer.cfg` ROM delta is native SAVE_CONFIG content with no detected
+  homing, movement, or motor-protection setting change, but event-time runtime
+  values and logical coordinates were not captured.
 - What runtime state did the Klipper host, MCU, sensorless subsystem, motor
   protection logic, and Serial_485 link have at the event? Log excerpts and
   file hashes do not answer this.
-- What explains the active `printer.cfg` ROM delta, and is it entirely within
-  accepted native calibration/runtime allowances? The approved checker passed
-  after reboot, but this assignment did not classify every delta or compare
-  live runtime state.
-- Do Serial_485 buffer/parser messages indicate routine empty-buffer polling,
-  malformed responses, transient transport faults, or another condition? The
-  owner-supplied log contains frequent messages and incident overlap but no
-  comparable historical frequency set, parsed frame capture, or causal trace.
+- Was the system clock accurate during every earlier printer operation? The
+  current clock, captured log/uptime chronology, and running `ntpd` are
+  consistent, and the June support-file timestamps match ROM image metadata;
+  there are no historical synchronization records covering every prior event.
+- Do Serial_485 IDs 7, 9, and 17 and the proprietary zero/incomplete-buffer
+  callback logs represent routine polling, unsupported replies, or transport
+  faults? The host maps those IDs to unknown; proprietary parser source and a
+  decoded wire trace are unavailable. The owner-supplied log shows frequent
+  records without a unique incident-minute spike or causal trace.
+- Did any proprietary stock process attempt to use Moonraker's optional
+  `/mnt/UDISK/printer_data/comms/moonraker.sock` Agent/extension API? Moonraker
+  failed to bind it because its parent was absent, then served HTTP and Klippy
+  normally. No stock dependency appeared in reviewed source, but a complete
+  call trace for proprietary binaries is unavailable.
 - Is mechanical resistance present? No physical inspection or intervention was
   performed; the owner report and native warning establish a safety concern,
   not its mechanical source.

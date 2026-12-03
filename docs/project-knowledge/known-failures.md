@@ -286,13 +286,24 @@ Creality service guidance. No corrective changes were made.
 The owner-reported Home-Z action from the native touchscreen caused rearward
 head motion with grinding and an X-axis resistance warning. The supplied
 Klipper log corroborates an X position-tracking error and Y homing no-trigger
-error. A read-only ROM comparison found five relevant configuration files
-byte-identical and `printer.cfg` different; the post-reboot approved integrity
-check passed, but the live `printer.cfg` delta and event-time runtime state
-were not classified. Serial_485 messages are frequent across the log and
-overlap the incident minute without a unique count spike. Source audit found
-no motion path in the Full Fluidd auth bridge or Fluidd procd server. There is
-no evidence establishing frontend, bridge, service, runtime, Serial_485, or
-mechanical causation. Leave the cause UNKNOWN and keep physical motion
-acceptance on hold. The [behavioral matrix](../test-0110b-native-behavioral-parity.md)
-records the evidence and limits.
+error. Read-only comparison established that the five support configuration
+files loaded by Klippy are the same files served by Moonraker and are
+byte-identical to the matching F008 ROM template. The live `printer.cfg`
+differs from ROM through native SAVE_CONFIG serialization, but its main body
+matches the approved working snapshot and the SAVE_CONFIG backup; no homing,
+movement, or motor-protection setting change was detected. Its timestamp
+matches the logged native SAVE_CONFIG operation. The June timestamps on the
+five support files match ROM and its BusyBox build timestamp, so they do not
+indicate a June Fluidd edit or establish a wrong system clock. Serial_485
+messages are frequent across the log and overlap the incident minute without
+a unique count spike. Source audit found no motion path in the Full Fluidd auth
+bridge or Fluidd procd server. The ROM-identical native homing override shows
+that `G28 Z` deliberately homes Y, then X, then Z if the reported homed-axis
+state does not already contain both X and Y. This makes a Y-first move
+consistent with stock behavior under that state; it does not prove which
+request or state occurred at the incident. The log's Y no-trigger error is
+consistent with failure in that initial Y leg. There is no evidence
+establishing frontend, bridge, service, runtime, Serial_485, or mechanical
+causation. Leave the cause UNKNOWN and keep physical motion acceptance on hold. The
+[behavioral matrix](../test-0110b-native-behavioral-parity.md) records the
+evidence and limits.

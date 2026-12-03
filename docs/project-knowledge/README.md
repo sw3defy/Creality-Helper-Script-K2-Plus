@@ -103,11 +103,15 @@ Cause is unknown, and physical acceptance is paused until the native motion
 fault is resolved. Production Fluidd removal/reinstall remain unperformed, and
 this assignment remains in progress.
 
-TEST 01.10B has completed its offline/source and strictly read-only target
-investigation. The native Home-Z incident is corroborated by the supplied
-Klipper log, but its command origin and root cause remain unknown. Relevant ROM
-configuration comparisons and sanitized Serial_485 counts are in
-`verified-findings.md`; physical movement remains blocked. The
+TEST 01.10B offline/source and strictly read-only target investigation has a
+targeted follow-up in progress. Native source shows that a Z-only request can
+take the stock Y-then-X-then-Z homing branch when either X or Y is unhomed, but
+the event-time touchscreen request and homed-axis state are unavailable. The
+five Fluidd-listed support files are the Klippy-loaded files and match the
+selected ROM template, including its firmware-build timestamp. The incident is
+corroborated by Klipper logs, but its cause remains unknown; physical movement
+remains blocked. Configuration, socket, Serial_485, and bridge evidence is in
+`verified-findings.md`; the
 [stock-versus-Full-Fluidd behavioral matrix](../test-0110b-native-behavioral-parity.md)
 states which frontend behavior is evidenced and which remains UNKNOWN. HFR-002
 was recorded and the shared counter starts at 0/3 after that review.

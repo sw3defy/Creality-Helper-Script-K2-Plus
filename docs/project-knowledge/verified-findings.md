@@ -754,6 +754,84 @@ rendering failed in the tested UI.
 
 ### TEST 01.10B — Read-only native configuration and source audit
 
+- **PASS (read-only target paths and metadata):** Moonraker's `root=config`
+  file-list API exposed the five support files as config-root entries;
+  Moonraker's data path resolves that root to
+  `/mnt/UDISK/printer_data/config/`. Klippy's live process command line names
+  `/mnt/UDISK//printer_data/config/printer.cfg` (canonical path
+  `/mnt/UDISK/printer_data/config/printer.cfg`), and that file includes
+  `sensorless.cfg`, `gcode_macro.cfg`, `printer_params.cfg`, `box.cfg`, and
+  `motor_control.cfg` from the same directory. Thus the five files shown by
+  Full Fluidd are the exact support files loaded by Klippy, not parallel copies.
+  The API's five `modified` epochs correspond to 2026-06-23 05:52:34 +0300.
+- **PASS (ROM hash and timestamp provenance):** the five support files have
+  the same SHA-256 as their counterparts in
+  `/rom/usr/share/klipper/config/F008_CR0CN240319C13/`. Their active and ROM
+  mtimes are all 2026-06-23 05:52:34 +0300 (2026-06-23 02:52:34 UTC). That UTC
+  instant exactly matches the embedded build timestamp printed by the ROM's
+  BusyBox 1.33.2 binary. This strongly identifies the June time as preserved
+  firmware-image/build metadata, not a June edit performed through Fluidd.
+  The active config directory contains one current copy of each support file,
+  `printer.cfg`, and six timestamped `printer-*.cfg` backups. Those backups
+  are Moonraker-visible but are not named by Klippy's process or the current
+  include graph. The ROM has multiple model/template alternatives with the
+  same basenames; the active set matches the F008 template above. These are
+  stock alternatives, not extra active copies.
+- **PASS (active `printer.cfg` write chronology):** active `printer.cfg` has
+  mtime 2026-12-03 11:46:48 +0200, whereas its ROM template has the June image
+  timestamp. The Klippy log records native `SAVE_CONFIG` at 11:46:48 and names
+  `printer-20261203_114648.cfg` as its backup. The active main configuration
+  body matches the approved working snapshot and that backup; its ROM delta is
+  confined to documented native `SAVE_CONFIG` serialization, with no detected
+  homing, movement, or motor-protection setting change. The previously passing
+  approved integrity check remains supporting evidence, not proof of runtime
+  state. The live clock observed on Dec 3 agreed with the host date, printer
+  uptime/log chronology, and a running `ntpd`; available evidence does not show
+  that the clock was wrong during prior operations. Historical clock accuracy
+  outside the captured log/uptime interval cannot be independently established.
+- **PASS (native Home-Z sequence source; event cause still unknown):** the
+  loaded, ROM-identical `sensorless.cfg` defines Creality's `[homing_override]`.
+  For a Home-Z-only request, it chooses a full-home path unless Klipper's
+  `printer.toolhead.homed_axes` reports both X and Y homed. In that full-home
+  path the stock macro explicitly calls `_HOME_Y` first, then `_HOME_X`, then
+  `_HOME_Z`; the Y home coordinate is configured as
+  `position_endstop: -6.2`.
+  Therefore a Y-axis move before X and Z is an intended branch of the native
+  homing logic when either X or Y is not reported homed. The supplied incident
+  log records `No trigger on y after full movement`, consistent with failure
+  during that initial Y leg. This source evidence does not prove which command
+  the touchscreen sent, what `homed_axes` or coordinates were at the time, or
+  how the configured logical Y end maps to the observed physical rearward
+  direction. The owner recalls prior Home-Z operations as X/Y before Z, but no
+  comparable successful event trace is available. The incident cannot be
+  attributed to a wrong touchscreen command from current evidence. Native
+  `gcode_macro.cfg` defines `ACCURATE_G28` as a call to `ACCURATE_HOME_Z`, but
+  the latter handler is supplied by a proprietary compiled PRTouch component;
+  available source/logs do not show whether the touchscreen button invokes
+  that route or sends `G28 Z` directly.
+- **PASS (targeted socket and error correlation):** Klippy's 11:51:27.580
+  `EAGAIN` originates in `_respond_raw` while writing a response/event to
+  `/tmp/klippy_uds`; the same-time Moonraker log has no matching error and
+  reports a connected/ready Klippy. This supports a response/event write
+  failure, not a demonstrated loss or replay of an inbound command. It cannot
+  prove whether all command-side effects had completed before the response
+  failed. Moonraker separately logged failure to bind its configured optional
+  extension UDS because `/mnt/UDISK/printer_data/comms/` did not exist, then
+  continued to serve HTTP and connect to Klippy. Source identifies that socket
+  as Moonraker's external Agent/extension API; no stock component dependency
+  was found in the reviewed source. Do not create the directory or infer that
+  this optional socket caused the motion event.
+- **UNRESOLVED (proprietary Serial_485 implementation):** host Klipper maps
+  IDs 7, 9, and 17 to `#unknown` because they are not registered in its message
+  parser. Its stream parser can return “need more data” for incomplete frames;
+  that alone does not establish a transport fault. The Creality
+  `Serial_485_Wrapper` is a proprietary compiled extension with no matching
+  parser source on the target. Its callback logs zero/incomplete buffers at
+  ERROR and the decoded unregistered messages at WARNING. Their paired timing
+  suggests related parser-path records; available evidence cannot determine
+  whether these IDs are routine polling responses, unsupported replies, or
+  actual communication faults. Frequency around the incident did not show a
+  unique spike or establish causation.
 - **PASS (read-only target comparison):** one read-only SSH script compared
   SHA-256 values for six active Klipper config files against the target's ROM
   directory. `gcode_macro.cfg`, `sensorless.cfg`, `motor_control.cfg`,
