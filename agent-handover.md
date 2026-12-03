@@ -8,13 +8,10 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Baseline checkpoint: `85be0aabd5a83bdc4dc13541470243e6d20a277f` on
-  `development/stock-first`, verified on `origin/development/stock-first`.
-  Current branch/HEAD still match this baseline; the port-authority,
-  architecture, test-register, known-failure, unresolved-question, handover,
-  verified-findings documentation changes, routing manifest, and isolated
-  bind-mount helper/test are uncommitted. Python cache directories created by
-  local test runs remain as disposable untracked artifacts.
+- Original task baseline: `85be0aabd5a83bdc4dc13541470243e6d20a277f`.
+  Latest commit `d82882830dcfcd42516b257e6a553b71c7b3ba83` is on
+  `development/stock-first` and verified on `origin/development/stock-first`;
+  the worktree is clean.
 - Current task: MASTER ASSIGNMENT — FLUIDD AND MAINSAIL. It supersedes the
   TEST 01.11A requirement for native Fluidd on a separate port. Permanent
   ports are Full Fluidd 4408, Full Mainsail 4409, native Moonraker 7125; native
@@ -82,7 +79,8 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 Codex owns the writer slot for MASTER ASSIGNMENT — FLUIDD AND MAINSAIL.
 Baseline `85be0aabd5a83bdc4dc13541470243e6d20a277f` on
-`development/stock-first` was clean and verified on origin. The port
+`development/stock-first` was clean and verified on origin. Commits
+`cb2e3f4` and `d828828` are pushed and verified remotely. The port
 requirement is reconciled in AGENTS.md and project knowledge: Full Fluidd
 4408 through native nginx, Full Mainsail 4409, native Moonraker 7125, and no
 separate native Fluidd port. The candidate exact resource manifest is
