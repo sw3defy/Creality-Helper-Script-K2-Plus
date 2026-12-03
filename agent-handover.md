@@ -13,7 +13,8 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Current task: TEST 01.10B Sections 9–16 investigation completed. Starting
   commit: `26e3554b4852d3f604e07c5336e45394f759c1a9`. Evidence, test, policy,
   and project-knowledge commit: `7ba326bfd1ef1a7a975ee1e6f582036c90414b90`.
-  Only this final handover update remains to commit/push and verify.
+  The handover was finalized in a subsequent commit. Verify the actual local
+  and remote `HEAD` before any next work.
 - The target has core `0.3.7-dev`, retained recovery v8, and Full Fluidd
   v1.38.1 installed, enabled, and automatically supervised. This assignment
   used read-only printer access only.
@@ -79,8 +80,8 @@ Sanitized counts from the supplied log found frequent Serial_485 messages,
 including before and around the incident, with no causal evidence. No confirmed
 Helper Script production defect was found. The targeted test passed 6/6 on
 Windows Python 3.15.2 with Node; WSL Python 3.14.4 passed 4 and skipped its
-two Node-only tests. The remaining action is to commit this handover update,
-push both commits to `development/stock-first`, and verify remote HEAD.
+two Node-only tests. Before the next writer starts, verify the exact local and
+remote branch heads and confirm the worktree is clean.
 
 After this documentation/source-only commit, do no printer motion, printing,
 service restart, reboot, installation, removal, or stock modification. The
