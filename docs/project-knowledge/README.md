@@ -108,13 +108,22 @@ targeted follow-up in progress. Native touchscreen logs show Home-Z dispatched
 `G28 Z`, then resent the same request after the first error. The successful
 homing path reaches a native `BOX_GO_TO_EXTRUDE_POS` configured at Y=378 and
 nozzle-clean positions around Y=374, so it can include a rearward pre-Z leg
-after XY home. That does not explain the owner's separately reported initial
-rearward move before the motor error. Klippy/master-server/display logs now
+after XY home. The installed native original-G28 handler also has a conditional
+pre-homing path: when the box flushing-sign guard is true it calls
+`LEAVE_FLUSH_AREA`, whose stock macro forces Y +100 toward the rear before
+axis homing. That is a plausible explanation for the owner's initial extra
+rearward move, but the retained incident log lacks the handler's expected
+execution marker and event-time guard state is unavailable. The same-ID G28
+retry also appears in older native master-server logs, but its cause and the
+older retry's success are not established. Klippy/master-server/display logs
 confirm `key789` maps to the touchscreen's CM2789-X display; the earlier
-CM2728-X recollection is not present in the incident logs. The retry trigger
-and initial rearward movement cause remain unknown, and physical motion remains
-blocked. The stock Y-then-X-then-Z branch alone does not explain the owner's
-pre-fault observation.
+CM2728-X recollection is not present in the incident logs. Physical motion
+remains blocked pending a verified cause and later authorized acceptance.
+Native homing source also suppresses a missing-endstop error when compiled
+PRTouch reports detection suspended; because that status is opaque, successful
+XY-before-positioning cannot be proven for every native branch from source
+alone. The incident's first Y failure did take the explicit no-trigger error
+path.
 The five Fluidd-listed support files are the Klippy-loaded files and match the
 selected ROM template, including its firmware-build timestamp. Configuration,
 homing direction, socket, Serial_485, and bridge evidence is in

@@ -295,31 +295,52 @@ implementation or synthetic fixture exists.
 ## TEST 01.10B native motion incident
 
 - What caused the owner's initial rearward movement before the first motor
-  error? Native logs show touchscreen Home-Z sent `G28 Z`; the first homing
-  attempt failed, and the same touchscreen request ID/script was dispatched
-  again after the error. The visible override's `BOX_GO_TO_EXTRUDE_POS` target
-  is rearward (Y=378), but it is called only after Y and X homing succeed, so
-  it may explain a later pre-Z rearward leg, not the pre-fault motion described
-  by the owner. Why the first failed Y move went rearward despite the configured
-  negative Y home direction remains unknown. No movement reproduction is
-  permitted; event-time positions/runtime motor state are not available.
+  error? The installed native `homing.py` has a conditional preamble on every
+  original G28: if `box.has_flushing_sign()` is true, it calls
+  `LEAVE_FLUSH_AREA` before axis parsing or homing; that macro forces Y +100
+  toward the rear. The Home-Z override's nested `G28 Y` can reach this path
+  before XY homing. However, the expected `run_gcmd:LEAVE_FLUSH_AREA` marker is
+  absent from the retained incident log, and the event-time flag value is not
+  available. This is a plausible native mechanism, not a confirmed cause.
+  `BOX_GO_TO_EXTRUDE_POS` remains after the sequential Y and X G28 calls in
+  the visible override. The native no-trigger error is suppressed if compiled
+  PRTouch reports detection suspended, and the validity of that branch is
+  unknown. No movement reproduction is permitted.
 - What caused the native master-server to resend the same `G28 Z` request ID
-  after the first error? Logs establish that it dispatched the retry, but not
-  whether this was timeout recovery, homing retry policy, or another UI state
-  transition. PRTouch strings mention retry diagnostics but do not prove that
-  PRTouch generated this resend. The current `ACCURATE_G28` macro still refers
-  to `ACCURATE_HOME_Z`, absent from read-only G-code help; the incident log
-  proves the touchscreen sent `G28 Z`, not that this alternate macro ran.
-- Did any proprietary routine call `SET_KINEMATIC_POSITION` or issue a
-  preliminary G1/FORCE_MOVE before the logged Y homing? No active macro or
-  matching command log shows this, but PRTouch v3 is compiled and its
-  `SAFE_MOVE_Z` help references `SET_KINEMATIC_POSITION` as a prerequisite.
+  after the first error? A retained earlier native log also has a repeated
+  same-ID `G28 X Y` dispatch about 10.55 seconds apart, showing repeated-G28
+  dispatch predates this incident. Neither log nor available app source
+  identifies whether the trigger is an error response, timeout, or UI retry
+  policy. Klippy's EAGAIN occurred 1.6 seconds before the incident resend and
+  could have impaired response delivery, but the timing is not proof; Moonraker
+  stayed connected/ready and no matching Moonraker failure was logged. Fluidd
+  connections could add Moonraker event/load pressure, but they do not connect
+  directly to Klippy's UDS and no incident-time client-count, queue-depth, or
+  CPU evidence attributes the EAGAIN to Fluidd. PRTouch strings mentioning
+  retry are not proof it generated this resend. The incident log proves the
+  touchscreen/master-server resent `G28 Z`, not why.
+- Did the `box.has_flushing_sign()` guard evaluate true on the incident's first
+  nested `G28 Y`? The source would log `run_gcmd:LEAVE_FLUSH_AREA` before the
+  +100 Y forced move, but no such event marker was found. The historical flag
+  value and a complete runtime trace are unavailable. Did any proprietary
+  routine separately call `SET_KINEMATIC_POSITION` or issue a preliminary
+  move? No active macro or matching log shows it, but compiled PRTouch v3 help
+  references `SET_KINEMATIC_POSITION` as a `SAFE_MOVE_Z` prerequisite.
+- Can compiled PRTouch legitimately report `suspended_det_status=True` during
+  XY homing, and what condition makes that status valid? Native `HomingMove`
+  suppresses the no-trigger error when this flag is true, so a call can proceed
+  without a recorded trigger. The incident's first Y home did raise the
+  no-trigger error, but source-only evidence cannot establish all runtime
+  branches or whether the suppressed-trigger path is an intentional native
+  acceptance condition.
 - What exact command sequence/interpolation and homing guards are implemented
   inside the compiled `BOX_GO_TO_EXTRUDE_POS` and `BOX_NOZZLE_CLEAN` extensions?
   Configuration specifies their rear-zone target/wipe coordinates, but no
   source or complete command trace exposes the travel path or E-axis behavior.
-  The native Home-Z override calls them after successful XY homing; the
-  touchscreen log does not show a separate pre-XY BOX dispatch.
+  The native Home-Z override calls them after the Y/X G28 calls return; the
+  touchscreen log does not show a separate pre-XY BOX dispatch. A suppressed
+  no-trigger result from compiled PRTouch may weaken the meaning of “return
+  successfully”; that status cannot be interpreted from available source.
 - Why does Creality Print show an extruder/blockage explanation for CM2789?
   Native logs prove `key789` maps to CM2789-X and the touchscreen log displays
   CM2789-X; no CM2728 event was found in the incident record. The official

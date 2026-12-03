@@ -821,14 +821,63 @@ rendering failed in the tested UI.
   `_HOME_Y` runs `G28 Y`, then—only after success—moves `Y10` away from the
   front endstop before `_HOME_X` begins. That normal retreat could explain a
   rearward move after a successful Y home, but the first logged Y attempt
-  failed and therefore should not reach this line. The native
-  `LEAVE_FLUSH_AREA` macro
-  can `FORCE_MOVE` Y by +100, but no current configuration caller was found
-  and the incident log has no such force-move record. It is not evidence for
-  the observed initial movement. No `SET_KINEMATIC_POSITION` invocation is
-  present in the available incident log or active macros. The compiled
-  PRTouch v3 binary contains `SAFE_MOVE_Z` prerequisite text referencing
-  `SET_KINEMATIC_POSITION`, so an opaque internal call cannot be ruled out.
+  failed and should not reach this line.
+- **New native source finding — conditional pre-homing rearward move:** the
+  installed `homing_override.py` delegates recursive G28 calls to the original
+  G28 handler. The installed `homing.py` checks `box.has_flushing_sign()` at
+  the very start of that original handler, before axis parsing, before its
+  homing `try` block, and before any endstop homing; when true it calls
+  `LEAVE_FLUSH_AREA`. The ROM-identical macro in `sensorless.cfg` executes
+  `FORCE_MOVE STEPPER=stepper_y DISTANCE=100 VELOCITY=50`. Since native Y homes
+  toward the front at negative Y, this forced +100 move is rearward and is not
+  guarded by successful XY homing. During touchscreen Home-Z with X/Y unhomed,
+  the override calls `_HOME_Y`, whose recursive `G28 Y` can reach this native
+  preamble before Y has homed. This is a credible source-code mechanism for a
+  preliminary rearward move, separate from `BOX_GO_TO_EXTRUDE_POS`. The
+  installed `homing.py`, `homing_override.py`, `gcode_macro.py`, `gcode.py`,
+  `toolhead.py`, `cartesian.py`, and `stepper_enable.py` are byte-identical to
+  their read-only `/rom` copies, confirming this path is present in the stock
+  firmware source.
+- The source's `run_gcmd()` logs `run_gcmd:LEAVE_FLUSH_AREA` before execution.
+  No such marker was found in the retained incident Klippy log interval. The
+  event-time flushing-sign value is unavailable; the current flag file was
+  absent during read-only inspection and cannot establish its past value.
+  Accordingly this path is **possible but not confirmed as the incident
+  cause**; the missing expected log marker is contrary evidence. No
+  `SET_KINEMATIC_POSITION` invocation is present in the available incident
+  log or active macros. Compiled PRTouch v3 help strings reference that
+  command as a `SAFE_MOVE_Z` prerequisite, so an opaque internal operation
+  cannot be ruled out.
+- **Failure and homing-state semantics:** the native `home_rails()` calls
+  `toolhead.set_position(..., homing_axes=...)` before movement, but a failed
+  Y home propagates through native `G28`; its error handler calls
+  `stepper_enable.motor_off()` and re-raises. The installed Cartesian
+  kinematics motor-off handler clears all three homed-axis limits. The
+  G-code macro runner re-raises command errors when running a nested script,
+  so the incident's logged Y no-trigger error cannot continue to `_HOME_Y`'s
+  `y_ready=1` assignment or Y10 retreat, and the outer override cannot proceed
+  to `_HOME_X` or its BOX/PRES block on that failed invocation. The same-ID
+  resend is a new execution; the failed first invocation does not establish a
+  successful XY state for it.
+- **Native homing exception requiring clarification:** in `HomingMove`, the
+  no-trigger error is created only when `get_suspended_det_status()` is not
+  `True`. If PRTouch returns `True`, the code does not raise the no-trigger
+  error; the homing call can proceed through `home_rails_end()` and return to
+  the macro as successful even without a recorded endstop trigger (subject to
+  any later branch-specific checks). Since `home_rails()` sets the requested
+  axes' kinematic ranges before the move, that branch can leave an axis
+  reported as homed without a recorded endstop trigger. The status producer
+  is inside the compiled PRTouch wrapper, so its semantics and valid-use
+  conditions cannot be established from available source. This is a potential
+  native homed-state acceptance gap, not proof of a defect. The incident's
+  first Y attempt did log the no-trigger error, so it did not take this
+  suppression branch.
+- **Historical retry evidence:** retained native `master-server` logs also
+  contain the same `G28 X Y` request ID twice, at 2026-11-30 16:55:58.947 and
+  2026-11-30 16:56:09.501, about 10.55 seconds apart. This proves native
+  repeated-G28 dispatch predates the incident. Available records do not
+  securely join that specific retry to a successful homing result, so it is
+  not counted as a verified successful retry.
 - Read-only `printer/gcode/help` lists `ACCURATE_G28` and `SAFE_MOVE_Z` but
   not `ACCURATE_HOME_Z`; the ROM-identical `ACCURATE_G28` macro calls that
   currently unregistered name. The touchscreen log identifies the Home-Z
@@ -836,8 +885,9 @@ rendering failed in the tested UI.
   exact retry trigger is unknown. PRTouch v3 binary
   strings include a “G28 XYZ FAIL, Need to Retry G28” diagnostic, consistent
   with—but not proof of—the second immediate homing invocation being a native
-  retry. Static source does not explain why the first observed movement went
-  rearward instead of toward the configured Y home direction.
+  retry. Static source supplies the conditional flushing-sign preamble above,
+  but the missing invocation marker and unavailable event-time flag prevent
+  attributing the first observed rearward movement to it.
 - **Historical, limited:** supervisor-supplied MR54.01 reports native homing
   9/9 PASS, but the raw sequence logs are unavailable, so no successful event
   trace can be compared. A separate 2026-11-24 operator report says the then
@@ -858,8 +908,12 @@ rendering failed in the tested UI.
   extension UDS because `/mnt/UDISK/printer_data/comms/` did not exist, then
   continued to serve HTTP and connect to Klippy. Source identifies that socket
   as Moonraker's external Agent/extension API; no stock component dependency
-  was found in the reviewed source. Do not create the directory or infer that
-  this optional socket caused the motion event.
+  was found in the reviewed source. Fluidd clients communicate through
+  Moonraker rather than connecting directly to Klippy's UDS, so any Fluidd
+  contribution would be indirect through Moonraker load. No incident-time
+  client count, queue-depth, or CPU evidence attributes the EAGAIN to Fluidd.
+  Do not create the directory or infer that this optional socket caused the
+  motion event.
 - **UNRESOLVED (proprietary Serial_485 implementation):** host Klipper maps
   IDs 7, 9, and 17 to `#unknown` because they are not registered in its message
   parser. Its stream parser can return “need more data” for incomplete frames;
@@ -891,9 +945,12 @@ rendering failed in the tested UI.
   the separate post-purge sweep fields are X=135..160 at Y=378. Exact travel
   interpolation and E-axis behavior are inside compiled native extensions.
   The homing override calls `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK RUN=1`,
-  `BOX_NOZZLE_CLEAN`, and `PRES_CHECK RUN=0` only after Y and X homing calls
-  succeed. The first Y attempt failed; this block cannot explain its
-  pre-error movement through the visible macro path.
+  `BOX_NOZZLE_CLEAN`, and `PRES_CHECK RUN=0` only after the sequential Y and X
+  G28 calls return without an error. The first Y attempt raised a logged
+  no-trigger error, so this block cannot explain its pre-error movement
+  through the visible macro path. Native source suppresses a no-trigger error
+  if compiled PRTouch reports detection suspended; whether that is a valid
+  homing completion condition is unresolved.
 - The touchscreen dispatch log contains `G28 Z` for Home-Z and its same-ID
   resend after the first error; it contains no separate pre-homing `BOX_*` or
   `PRES_CHECK` script dispatch. Klippy logs the later `PRES_CHECK`

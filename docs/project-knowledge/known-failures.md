@@ -309,12 +309,30 @@ reported initial rearward movement. The supplied log records one failed
 initial homing attempt (Y no-trigger and X position tracking) followed 110 ms
 after the final error response by a second homing-override invocation. Later
 XY/Z homing is owner-reported and consistent with Klipper's subsequent
-probe/homing callbacks. A
-queued native retry is plausible, but its source and exact G-code arguments
-are not logged. No active config invokes the candidate Y+100 flush-area
-FORCE_MOVE, and its log entry is absent. `_HOME_Y` also has a normal Y10
-retreat after successful Y homing, but the first failed attempt should not
-reach it. `SET_KINEMATIC_POSITION` is absent from active macros and logs, while
+probe/homing callbacks. Historical native logs also show the same `G28 X Y`
+request ID dispatched twice about 10.55 seconds apart; the outcome of that
+specific historical retry is unavailable. The exact native retry trigger
+remains unknown. A source review found that ROM-matching `homing.py` checks
+`box.has_flushing_sign()` before axis parsing/homing and calls
+`LEAVE_FLUSH_AREA` when true; the ROM-matching macro forces Y +100 toward the
+rear. Thus stock code has a conditional pre-homing rearward path accessible
+through the nested `G28 Y`, unlike the later `BOX_GO_TO_EXTRUDE_POS` block,
+which follows the Y/X G28 calls in the visible override. However,
+`run_gcmd()` would log `run_gcmd:LEAVE_FLUSH_AREA` before the forced move, and
+that marker is absent from the retained incident interval; the event-time
+guard value is unavailable. This candidate is not confirmed as the cause.
+`_HOME_Y` also has a normal Y10 retreat after successful Y homing, but the
+first failed attempt should not reach it. The logged no-trigger error is
+re-raised after `motor_off()`, which clears Cartesian homed limits, so that
+specific failed first attempt cannot flow into the visible BOX/PRES block.
+However, native `HomingMove` suppresses a missing-trigger error if compiled
+PRTouch reports `suspended_det_status=True`; in that branch the G28 call may
+return through `home_rails_end()` without a recorded trigger and allow the
+macro to continue while the requested kinematic homing limits set at move
+start remain active. PRTouch status semantics are opaque, and the incident's
+first Y attempt logged the no-trigger error, so this branch is a potential
+native safety gap rather than an identified incident cause. No
+`SET_KINEMATIC_POSITION` invocation is present in active macros/logs, while
 the proprietary PRTouch binary references it in SAFE_MOVE_Z help text; opaque
 internal behavior remains unverified. There is no evidence establishing
 frontend, bridge, service, runtime, Serial_485, or mechanical causation. Leave
@@ -334,8 +352,8 @@ motor-release entry. Klippy's log is not a full command trace, and the native
 `BOX_*` implementations are compiled, so it is not proven that no extension
 internally requested E motion.
 
-The native `G28 Z` override can call `BOX_GO_TO_EXTRUDE_POS` and
-`BOX_NOZZLE_CLEAN`, but only after its Y and X homing calls return successfully.
+The native `G28 Z` override calls `BOX_GO_TO_EXTRUDE_POS` and
+`BOX_NOZZLE_CLEAN` only after its Y and X G28 calls return without an error.
 The first logged Y homing attempt failed; it should not reach those later
 pre-Z calls. Whether the opaque `BOX_*` commands use E during a later
 successful retry is unknown. The reported initial rearward move occurred
@@ -359,8 +377,8 @@ settings use X=135..160 at Y=378. Exact compiled movement paths and whether
 they use E remain unknown. The native touchscreen log shows Home-Z sends
 `G28 Z` and resends the same request after the first error; it does not show a
 separate pre-XY `BOX_*`/`PRES_CHECK` dispatch. The visible homing override calls
-the box/nozzle routines only after successful XY homing. The first attempt's
-Y-home failure precedes those calls; the successful retry later reaches
+the box/nozzle routines after its Y/X G28 calls return. The first attempt's
+logged Y-home failure precedes those calls; the successful retry later reaches
 `PRES_CHECK` and records sensor-detection success, with telemetry showing rear
 Y=345 before Z is homed. This identifies a rearward destination in the later
 routine path but does not explain the owner's earlier pre-fault rearward

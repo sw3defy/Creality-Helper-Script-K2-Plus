@@ -137,10 +137,21 @@ authorizes any physical acceptance.
 - **Home-Z dispatch and call order:** the native touchscreen logged a single
   `gcode/script` request `G28 Z`, followed by the same request ID/script again
   after the first error. No separate pre-XY `BOX_*` or `PRES_CHECK` dispatch is
-  logged. With X/Y unhomed, the visible native override homes Y and X first;
-  only after both succeed does it call `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK`,
+  logged. With X/Y unhomed, the visible native override calls Y and X homing
+  in order before it calls `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK`,
   `BOX_NOZZLE_CLEAN`, and reset `PRES_CHECK`. The first Y attempt failed and
-  cannot reach this block.
+  cannot reach this block. A newly inspected native `homing.py` preamble is a
+  separate conditional exception: a nested original `G28 Y` calls
+  `LEAVE_FLUSH_AREA` before homing if the native flushing-sign guard is true;
+  that routine forces Y +100. This source route is not shown to have run in
+  the incident because its expected log marker is absent and event-time guard
+  state is unavailable. The touchscreen's logged `G28 Z` is not evidence that
+  it sent a wrong command; this conditional path belongs to the stock native
+  G28 implementation reached by the nested Y-home request. Native
+  `HomingMove` also suppresses its missing-endstop error when the compiled
+  PRTouch status reports detection suspended; the status semantics are opaque,
+  so universal trigger-before-positioning behavior remains unverified. The
+  incident's first Y attempt did log the no-trigger error.
 - **Configured rearward targets:** ROM-matching `box.cfg` gives
   `extrude_pos_x=133`, `extrude_pos_y=378`; Y spans -6.2 at the front home to
   400 at the rear. The target is therefore a rearward destination from a
@@ -160,4 +171,8 @@ demonstrate that the display caused incorrect motor control. `BOX_GO` is
 configured to move toward the rear, but the first failed homing attempt cannot
 reach it through the visible override. The origin of the pre-fault movement,
 the native retry policy, and opaque extension details remain unresolved;
-physical motion acceptance remains blocked.
+physical motion acceptance remains blocked. The original G28 handler also
+contains the conditional `LEAVE_FLUSH_AREA` +100 Y preamble described above,
+which can move rearward before homing when its guard is active. The incident
+log lacks its expected execution marker, so the origin of the pre-fault
+movement and the native retry trigger remain unresolved.
