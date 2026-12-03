@@ -10,7 +10,8 @@ Windows full UI test run also showed platform-only failures in color/TTY
 assertions and root-owned logging (`os.chown` unavailable); these are not
 attributed to the Mainsail correction. The complete file passed 20/20 under
 root-owned Ubuntu WSL Python 3.9.25; the Windows limitations are not Mainsail
-defects.
+defects. The pushed correction then passed the complete 293-test regression
+suite on both Python 3.9.25 and 3.15.2 in Actions run 47186300940.
 No printer operation occurred.
 
 Updated 2026-12-02. “Known” includes resolved historical defects so they are not

@@ -12,8 +12,10 @@ core package is versioned `0.3.8-dev` to distinguish it from the previously
 installed `0.3.7-dev` target package. The focused UI file passed 20/20 under
 root-owned Ubuntu WSL Python 3.9.25, including status and dispatch regressions.
 Windows Python 3.15.2 ran the same file but exposed platform-only TTY/color and
-root-ownership limitations; the new focused tests themselves passed. Full
-development-branch CI remains to be verified. This is an offline source result,
+root-ownership limitations; the new focused tests themselves passed. Actions
+run 47186300940 on source commit
+`50ecb786515ed5976c28965dbae75fd75fb9b473` then passed the full 293-test suite
+on both Python 3.9.25 and 3.15.2 with no skips. This is offline CI evidence,
 not printer acceptance.
 
 The current source expects retained recovery store v9. The last physical
