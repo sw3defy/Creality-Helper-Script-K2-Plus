@@ -14,17 +14,19 @@ permissions:
 jobs:
   regression:
     name: Python ${{ matrix.python-version }} offline regression
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04's toolcache does not currently contain Python 3.9.25.
+    # Pin a maintained runner image that supports both required interpreters.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.9.25", "3.15.2"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       - name: Run complete offline regression suite with POSIX ownership semantics
