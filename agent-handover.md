@@ -74,11 +74,18 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex owns the writer slot for NEXT ASSIGNMENT — IMPLEMENT MAINSAIL. Starting
-commit `c075ab6ed7fec8591c6faff1a18baa1d0ed2d760` is the current HEAD on
-`development/stock-first`. The implementation is complete offline and pending
-final diff/line-ending review, commit, push, and remote-SHA verification. The
+NEXT ASSIGNMENT — IMPLEMENT MAINSAIL is complete offline and committed/pushed
+as `a17b1b0ae1cafb4290780acd5fab69cadf468c7b` on
+`development/stock-first`; `origin/development/stock-first` was verified at
+the same SHA and the worktree is clean. The full Linux WSL suite ran 272 tests
+(270 passed, 2 skipped); focused Mainsail tests passed 9/9, focused Fluidd
+service/recovery tests passed 33/33, and the Python 3.15.2 subset passed 6 with
+3 secure-root fixtures skipped. Python 3.9 grammar parsing passed, but no 3.9
+runtime is installed here, so target-runtime execution remains unverified. The
 private release archive is verified at SHA-256
 `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`; it remains
-outside Git. Option 04 stays locked. No printer access or native change was
-performed. HFR cadence remains 0/3 after HFR-002.
+outside Git. Option 04 stays locked for separately authorized physical
+acceptance. No printer access or native change was performed. HFR cadence
+remains 0/3 after HFR-002. Next action: await the next assignment or separate
+physical Mainsail acceptance authorization; do not unlock option 04 from these
+offline results.
