@@ -8,8 +8,8 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Last pushed baseline before the current documentation changes:
-  `a99a4ee4876a04bc098bde512a3790d2050ad6a4`.
+- The post-reboot documentation checkpoint is pushed to
+  `origin/development/stock-first`; verify the exact `HEAD` before continuing.
 - Current task: TEST 01.10A, still in progress. The target has core
   `0.3.7-dev`, retained recovery v8, and Full Fluidd v1.38.1 installed,
   enabled, and automatically supervised.
@@ -40,10 +40,10 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   test skipped. Do not rerun without a code change affecting them.
 - HFR-001 is recorded. TEST 01.10A is not complete; the shared cadence remains
   0/3 subsequent completed test assignments.
-- Current documentation changes record the reboot evidence in the test
+- The pushed documentation checkpoint records reboot evidence in the test
   register, verified findings, known failures, unresolved questions, README,
-  TEST 01.10A operation manifest, and this handover. They have not yet been
-  committed or pushed. No production code change is included.
+  TEST 01.10A operation manifest, and this handover. No production code change
+  is included.
 
 ## Provider instruction verification
 
