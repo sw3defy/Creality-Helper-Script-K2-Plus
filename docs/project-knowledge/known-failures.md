@@ -458,6 +458,4 @@ serves native Fluidd and camera endpoints on 4408, so a second direct listener
 cannot bind there. The current requirement keeps native nginx and presents the
 Full Fluidd document root through that existing listener; native Fluidd must
 return on 4408 after disable/removal. This historical collision remains true,
-but it is not itself a blocker to the new design. The mount-aware ownership,
-stock-integrity, transaction, and recovery implementation is still incomplete;
-do not claim the new route is implemented or target-accepted.
+but it is not itself a blocker to the new design. Later master-assignment work implemented the mount-aware ownership, stock-integrity, transaction, and recovery path offline. The route remains unverified on target nginx/OpenWrt and is not physically accepted; see the current test-register entry for the evidence boundary.

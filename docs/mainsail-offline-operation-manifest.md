@@ -27,7 +27,7 @@ authorized physical acceptance.
 | Operation | Path | Purpose and boundary |
 |---|---|---|
 | Add | `features/mainsail/server.py` | Serve official Mainsail distribution files with Mainsail-specific manifest/health identity and the same narrow native-auth browser bridge as Fluidd. HTTP mutation methods remain rejected. |
-| Modify | `scripts/stock-first-feature-service.py` | Add exact pinned frontend profiles, Mainsail port 4409, separate procd identity/resources, the shared transaction lifecycle, service health, startup wait, and feature-specific recovery selection. The existing Fluidd listener remains unchanged pending a safe route to required port 4408. |
+| Modify | `scripts/stock-first-feature-service.py` | Add exact pinned frontend profiles, Mainsail port 4409, separate procd identity/resources, shared transaction lifecycle, service health, dependency wait, and feature-specific recovery selection. Full Fluidd presentation on 4408 now uses the independently owned reversible route integrated with the same transaction architecture; disable/removal restores native Fluidd on 4408. Target nginx, OpenWrt mount and reboot behavior remain unverified. |
 | Modify | `scripts/stock-first-bootstrap.py` | Package the retained Mainsail server payload, exact Mainsail procd resource allowlist, and health check for active owned frontends. |
 | Modify | `scripts/stock-first-recovery.py` | Route Mainsail through exact registered service shutdown and allow its owned resource removal through existing static feature transactions. |
 | Modify | `scripts/integrity/stock-integrity-check.py` | Recognize only the three exact Mainsail procd resources and verify enabled/disabled resource sets. |
@@ -73,9 +73,11 @@ already verified identical archive.
 7. Physical installation, browser acceptance, reboot, and option 04 unlock
    remain separate owner-authorized gates.
 
-Python 3.9.25 was not installed in this session, so execution on the printer's
-Python 3.9 runtime remains unverified. Python 3.9 grammar parsing passed for all
-changed implementation and test files.
+Historical note: Python 3.9.25 was unavailable during the original Mainsail
+implementation session. Later development-branch GitHub Actions runs execute
+the full current offline suite on Python 3.9.25 and 3.15.2 with Node.js. The
+printer's native Python 3.9.12 service runtime and target ARMv7 dependencies
+remain unverified for the current Mainsail service.
 
 This manifest is not permission to install or activate Mainsail. Physical
 installation, reboot, hardware-control, and option-unlock acceptance remain
@@ -83,13 +85,13 @@ separate gates.
 
 ## TEST 01.11A — Port correction and routing blocker
 
-The initial Mainsail implementation used port 8090. The active Mainsail server
-default, feature profile, bootstrap health endpoint, recovery journal default,
-and synthetic expectations have been corrected to port 4409. Historical
-read-only evidence records native nginx serving native Fluidd and camera routes
-on port 4408, so the required direct Full Fluidd listener on 4408 conflicts
-with the protected native listener. This offline assignment does not alter
-native nginx or networking. Full Fluidd stays at its previously accepted
-legacy service port 8088 until a separately reviewed, reversible design can
-deliver the required 4408/8090 split while preserving camera, Creality Print,
-CFS, Moonraker, and recovery. No such router has yet passed analysis or testing.
+This paragraph preserves the original TEST 01.11A checkpoint: the first
+Mainsail profile selected 8090, then was corrected to 4409; at that time the
+Full Fluidd 4408 route had not been designed, and native nginx collision was an
+open blocker. That blocker was later addressed in the master assignment by the
+independently owned reversible Full Fluidd presentation transaction and
+supervisor. Offline tests now verify its lifecycle, native-route restoration,
+and simultaneous synthetic listeners on 4408/4409 alongside Moonraker 7125.
+This does not validate target nginx or mount behavior, physical boot, official
+frontend UI parity, or printer behavior. Do not use the historical 8088/8090
+port plan or modify native nginx as a workaround.

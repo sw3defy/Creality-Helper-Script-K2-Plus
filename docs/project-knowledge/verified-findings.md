@@ -1205,8 +1205,7 @@ test-register row remains as an accurate historical result. No native service
 port was changed. The master assignment requires Full Fluidd to be presented
 through native nginx on 4408, with native Fluidd restored at that same route
 after disable/removal; native Fluidd no longer has a separate port assignment.
-This is a project requirement, not a verified implementation result. The
-current ownership/integrity/recovery code still lacks mount-aware semantics.
+This was a project requirement at that checkpoint. Later master-assignment work implemented the mount-aware ownership, stock-integrity, transaction, and recovery path offline. The route remains unverified on target nginx/OpenWrt and is not physically accepted; see the later Fluidd 4408 presentation lifecycle and test-register entries.
 
 ## Fluidd 4408 presentation lifecycle — offline evidence (3 December 2026)
 
