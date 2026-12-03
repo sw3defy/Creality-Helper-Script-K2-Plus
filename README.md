@@ -16,9 +16,9 @@ These are architectural requirements, not a declaration of physical feature acce
 
 ### Current development evidence
 
-The Full Fluidd 4408 presentation lifecycle has been implemented and tested offline using synthetic references, private Linux bind mounts, ownership fixtures, and recovery scenarios. The focused route/lifecycle suite passed 154/154. Local WSL full suites ran 291 tests on Linux Python 3.9.25 and 3.15.2 (289 passed, two Node-dependent skips because Node is absent in WSL). GitHub Actions run 47176621643 passed all 291 tests on both Python versions with Node.js 26.13.1; two synthetic port/coexistence tests passed 2/2. These checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
+The next development core package is `0.3.8-dev`; it fixes the Option 04 Mainsail menu dispatch so it reaches the existing independently owned Mainsail v2.19.0 lifecycle on port 4409. This code has not been installed on the printer. GitHub Actions run [47186300940](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47186300940) passed all 293 tests on Python 3.9.25 and 3.15.2 with Node.js and no skips. Earlier focused Fluidd route/lifecycle evidence remains 154/154. These offline checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
 
-Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Full Fluidd target acceptance, current Mainsail service acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
+Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Mainsail target preflight/install is pending explicit owner approval; Full Fluidd target acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
 
 ### History and links
 
