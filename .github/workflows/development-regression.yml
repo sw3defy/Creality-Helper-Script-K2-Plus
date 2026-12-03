@@ -33,5 +33,11 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scratch="$(mktemp -d /tmp/k2-stock-first.XXXXXX)"
+          sudo cp -a "$GITHUB_WORKSPACE/." "$scratch/"
+          sudo chown -R root:root "$scratch"
+          sudo find "$scratch" -type d -exec chmod 700 {} +
+          sudo find "$scratch" -type f -exec chmod u+rw,go-rwx {} +
+          sudo git config --global --add safe.directory "$scratch"
+          cd "$scratch"
           sudo -E "$(command -v python)" -m unittest discover -s tests -v
