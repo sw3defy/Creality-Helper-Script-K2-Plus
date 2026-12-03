@@ -90,8 +90,15 @@
   93-record history chain validated. Fluidd's owned service reported exactly
   one instance, isolated HTTP returned 200, and the official browser
   reconnected without manual refresh. Creality Print remained connected and
-  displayed live camera video. Owner confirmation of touchscreen responsiveness
-  and displayed CFS state is pending.
+  displayed live camera video.
+- The owner confirmed the touchscreen responded and a CFS self-test ran. A
+  subsequent native touchscreen Home-Z interaction caused rearward head travel
+  with grinding and `[CM2728-x]` abnormal X-axis resistance / motor released.
+  The attached Klipper log records X position-tracking (`key789`) and Y
+  no-trigger (`key22`) homing errors near the reported event. Cause and current
+  mechanical safety are unknown; this is a physical safety hold, not a
+  Helper-Script defect finding. No further movement was tested.
 - Production Fluidd removal and reinstall have not occurred and require their
-  own later confirmations. Fluidd remains installed, enabled, and automatically
-  managed. No uploaded G-code or other printer file was changed or removed.
+  own later confirmations; they are paused until the native motion fault is
+  resolved. Fluidd remains installed, enabled, and automatically managed. No
+  uploaded G-code or other printer file was changed or removed.

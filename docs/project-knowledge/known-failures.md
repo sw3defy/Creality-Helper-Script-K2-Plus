@@ -263,3 +263,20 @@ Settings persistence across refresh, existing-session reconnection, and the
 focused macro-parameter display passed. One controlled reboot subsequently
 passed automatic Fluidd startup and reconnect checks; production removal and
 reinstall remain unperformed.
+
+### TEST 01.10A — Owner-reported native homing fault
+
+After the reboot, the owner verified the touchscreen responded and the CFS
+self-test ran. While checking touchscreen operation, the owner selected its
+native Home-Z control. The head moved toward the rear with motor grinding and
+the printer reported `[CM2728-x]` abnormal X-axis resistance / motor released;
+the owner reports X-Y and then Z homing followed. The user-provided Klipper
+log independently contains an X position-tracking error (`key789`) at
+11:51:26.888, then Y homing no-trigger errors (`key22`) in the `G28` path at
+11:51:29.060. This corroborates an axis/motion fault but does not identify its
+cause or prove the later motion was safe. The log also contains frequent
+Serial_485 buffer/parser errors around the same interval; their relationship
+is unknown. Do not attribute this event to the Helper Script or native
+firmware without further evidence. Stop physical acceptance and do not repeat
+homing or printing until the owner resolves the native motion fault through
+Creality service guidance. No corrective changes were made.

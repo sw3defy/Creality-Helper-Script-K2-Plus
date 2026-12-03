@@ -737,9 +737,17 @@ private history validated with 93 records. The owned Fluidd procd query
 reported one instance and its HTTP endpoint returned 200. The official
 Fluidd v1.38.1 browser reconnected without manual refresh, returned to Home
 and `READY`, and showed live values and 89 visible macros. Creality Print 7.3
-remained connected and displayed a live camera image. The owner has not yet
-confirmed post-reboot touchscreen responsiveness/CFS display. Production
-Fluidd removal and reinstall remain unperformed. These results do not
-establish raw notification protocol behavior. Upload and metadata passed at
-observed application level; embedded thumbnail rendering failed in the tested
-UI.
+remained connected and displayed a live camera image. The owner then confirmed
+the touchscreen responded and the native CFS self-test ran. During the owner's
+touchscreen Home-Z check, the head moved toward the far rear with grinding and
+`[CM2728-x]` abnormal X-axis resistance / motor released; the owner reports
+subsequent X-Y then Z homing. Review of the user-provided Klipper log found
+`key789` (X position-tracking error too large) at 11:51:26.888 and `key22`
+(Y did not trigger after full movement) during `G28` at 11:51:29.060. Repeated
+Serial_485 buffer/parser errors also occur around the interval; relation to
+the axis fault is unknown. The exact hardware cause and post-event mechanical
+safety are not established. No further motion test, Fluidd removal, or
+reinstall was performed; physical acceptance is on hold pending native fault
+resolution. These results do not establish raw notification protocol behavior.
+Upload and metadata passed at observed application level; embedded thumbnail
+rendering failed in the tested UI.

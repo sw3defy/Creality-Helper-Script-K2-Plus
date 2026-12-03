@@ -277,13 +277,16 @@ implementation or synthetic fixture exists.
   macro's parameter defaults passed. Existing accepted macro parity (89/94/5)
   remains the baseline; no inventory is needed.
 - The upload and metadata browser checks pass at application level; thumbnail
-  rendering fails with valid existing data. The thumbnail issue is independent
-  of startup acceptance. One owner-approved controlled reboot has now passed
-  native service, recovery/integrity, Fluidd automatic-start, browser
-  reconnect, and Creality Print live-camera checks. Post-reboot touchscreen
-  responsiveness and displayed CFS status still need owner observation.
-  Production Fluidd removal and reinstall require separate confirmation; leave
-  Fluidd enabled and automatically supervised until then.
+  rendering fails with valid existing data. The reboot passed native service,
+  recovery/integrity, Fluidd automatic-start/reconnect, and Creality Print
+  live-camera checks. The owner confirmed touchscreen response and a native
+  CFS self-test, but a Home-Z check then triggered grinding and `[CM2728-x]`
+  abnormal X-axis resistance. The attached Klipper log records matching X
+  position-tracking and Y no-trigger errors; root cause and current mechanical
+  safety remain unknown. No further movement or printing tests, nor Fluidd
+  removal/reinstall, may proceed until the owner resolves the native motion
+  fault using Creality service guidance. Keep Fluidd installed and
+  automatically supervised meanwhile.
 - Existing target login-account availability was not inventoried because it
   is not necessary to develop the bridge and user details must remain private.
   If the browser requires a login account, use native authorized account

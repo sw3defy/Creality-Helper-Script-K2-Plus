@@ -95,10 +95,13 @@ embedded thumbnails in four other existing G-code files, but Full Fluidd did
 not render the bitmap in Jobs or Preview; root cause remains unresolved. Raw
 notification/bridge protocol capture remains unverified. One owner-approved
 controlled reboot then passed the native service, stock integrity/recovery,
-Fluidd auto-start/reconnect, and Creality Print live-camera checks. The
-post-reboot touchscreen observation is pending; production Fluidd removal and
-reinstall remain separate, not-yet-approved steps. This assignment remains
-in progress.
+Fluidd auto-start/reconnect, and Creality Print live-camera checks. The owner
+confirmed the touchscreen responded and CFS self-test ran. The owner's native
+Home-Z check then produced grinding and abnormal X-axis resistance; the
+attached Klipper log corroborates X tracking and Y homing no-trigger errors.
+Cause is unknown, and physical acceptance is paused until the native motion
+fault is resolved. Production Fluidd removal/reinstall remain unperformed, and
+this assignment remains in progress.
 
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 

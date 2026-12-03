@@ -556,14 +556,32 @@ superseded by this verified update.
   selected in Creality Print 7.3, and its camera panel showed a live printer
   image. This is a visual live-frame observation; no camera transport or
   performance metrics were collected in this reboot check.
-- **PENDING OWNER OBSERVATION:** post-reboot touchscreen responsiveness and
-  displayed CFS status require the owner's physical observation. The remote
-  CFS object being available does not establish touchscreen state or unchanged
-  CFS mechanics.
-- **NOT RUN:** production Fluidd removal and reinstall. Fluidd remains
-  installed, enabled, and automatically managed; these steps require their
-  separately specified confirmation. No printer files, including uploaded
-  G-code, were deleted or altered.
+- **PASS (owner-reported physical observation):** after reboot, the touchscreen
+  responded and the native CFS self-test ran. This confirms those observations
+  only; it does not establish safe motion or unchanged CFS mechanics.
+- **FAIL / SAFETY HOLD (owner-reported physical event):** while checking the
+  touchscreen, the owner tapped its native Home-Z control. The head moved toward
+  the far rear with motor grinding, and the printer displayed `[CM2728-x]`
+  abnormal X-axis resistance / motor released. The owner reports it then
+  homed X-Y followed by Z. No agent issued that hardware command. Cause and
+  current mechanical safety are not established; no software attribution is
+  made.
+- **CORROBORATED (user-provided Klipper log, read-only review):** at
+  2026-12-03 11:51:26.888, Klipper logged Creality error `key789`, translated
+  in the message as X position-tracking error too large. Immediately before,
+  it logged Y homing with no trigger after full movement; at 11:51:29.060 the
+  `G28` path logged the same Y no-trigger error repeatedly. Homing callbacks
+  continued through 11:51:40.120, consistent with the owner's reported later
+  X-Y/Z homing, but not proof that the motion was safe. The same log contains
+  numerous Serial_485 buffer/parser errors around that interval; their
+  relationship to the axis fault is unresolved. The log does not establish a
+  root cause.
+- **BLOCKED:** stop physical acceptance after this unexpected movement fault.
+  Do not repeat homing or printing until the owner has resolved the native
+  motion fault using Creality's service guidance. No printer changes were
+  made in response. Production Fluidd removal and reinstall remain unperformed
+  and paused; Fluidd remains installed and automatically managed. No printer
+  files, including uploaded G-code, were deleted or altered.
 - **PASS (offline regression):** on a root-owned Ubuntu WSL ext4 clone with
   Git metadata, the targeted bridge suite ran first on Python 3.15.2: 4 passed,
   one Node-only test skipped. Complete `unittest` discovery then passed
@@ -575,6 +593,6 @@ superseded by this verified update.
   regression result. The corrected Git clone results above are authoritative.
 
 The historical findings review remains recorded as HFR-001. TEST 01.10A
-remains in progress pending the owner-observed post-reboot touchscreen check
-and separately confirmed Fluidd removal/reinstall acceptance; cadence remains
+remains in progress and physically blocked by the unresolved motion fault and
+the separately confirmed Fluidd removal/reinstall acceptance; cadence remains
 0/3 until the assignment is complete.

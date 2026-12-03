@@ -22,8 +22,13 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   HTTP endpoint returned 200. The real Fluidd browser reconnected without a
   manual refresh and returned to Home/`READY`, with live status, temperatures,
   and 89 visible native macros. Creality Print 7.3 remained connected and its
-  camera panel showed a live image. The owner's post-reboot touchscreen
-  responsiveness and displayed CFS status confirmation is pending.
+  camera panel showed a live image. The owner reported touchscreen response and
+  the native CFS self-test. Their touchscreen Home-Z check triggered rearward
+  head motion with grinding and `[CM2728-x]` abnormal X-axis resistance / motor
+  released. The supplied Klipper log corroborates X position-tracking
+  (`key789`) and Y homing no-trigger (`key22`) errors. Root cause and current
+  mechanical safety are unknown. Stop further physical testing; do not repeat
+  homing or printing.
 - Earlier TEST 01.10A scope remains recorded: the owner uploaded an STL then a
   G-code file through installed Full Fluidd. The G-code's file listing,
   metadata, and toolpath preview passed at observed UI level. Existing valid
@@ -62,13 +67,14 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-The current writer is Codex. First incorporate the pending owner observation of
-the physical touchscreen and displayed CFS state. Then request the separately
-required confirmation for production Fluidd removal and reinstall; do not
-remove until granted. If accepted, complete those operations using the
-existing production lifecycle and verify the feature is left installed,
-enabled, and automatically supervised. Preserve the unresolved thumbnail
-failure and all existing user files.
+The current writer is Codex. The post-reboot touchscreen observation exposed
+an unresolved native motion fault, now corroborated by the supplied Klipper
+log. Pause printer-side acceptance, including Fluidd removal/reinstall, until
+the owner resolves the motion fault under Creality service guidance. Do not
+repeat homing, print, or other hardware operations. The exact cause and any
+relationship of frequent Serial_485 buffer/parser log errors to the axis fault
+remain unknown. Preserve the thumbnail finding, all user files, and installed
+Fluidd state.
 
 Before a provider switch, commit, or further physical mutation, verify the
 working tree and exact `HEAD`, then update this handover with the resulting
