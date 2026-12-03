@@ -808,12 +808,13 @@ rendering failed in the tested UI.
   Homing callbacks began at 11:51:20.916 and again at 11:51:23.920; Y then
   failed to trigger after full movement at 11:51:25.847. The X position-tracking
   error was logged at 11:51:26.888, followed by the Y no-trigger error at
-  11:51:29.060. A second override invocation logged `x_axes is NULL` at
-  11:51:29.186, 110 ms after the final error response; its homing rail cycles
-  completed at 11:51:40.120, followed later by the owner-reported normal XY/Z
-  sequence. This supports a distinct failed initial Y/homing attempt followed
-  by a queued or automatic full-home retry, but does not identify its caller or
-  prove the exact G-code arguments. Moonraker logs contain no request payload.
+  11:51:29.060. Native `master-server` records show the touchscreen selected
+  return-home `Z` at 11:51:20.647 and sent `gcode/script` `G28 Z` at
+  11:51:20.744. It dispatched the same `G28 Z` again at 11:51:29.180 with the
+  same request ID, followed by the second override at 11:51:29.186. This
+  identifies the native touchscreen/master-server dispatch as the source of
+  the second invocation; the retry trigger/reason remains unknown. The second
+  homing rail sequence completed by 11:51:40.120.
 - The loaded, ROM-identical `sensorless.cfg` sets `xyz_ready` flags to zero at
   startup. `_IF_HOME_Z` has its candidate `G1`/`FORCE_MOVE` operations
   commented out; on an unhomed axis it only updates the bookkeeping flag.
@@ -830,8 +831,9 @@ rendering failed in the tested UI.
   `SET_KINEMATIC_POSITION`, so an opaque internal call cannot be ruled out.
 - Read-only `printer/gcode/help` lists `ACCURATE_G28` and `SAFE_MOVE_Z` but
   not `ACCURATE_HOME_Z`; the ROM-identical `ACCURATE_G28` macro calls that
-  currently unregistered name. The touchscreen request path is not logged, so
-  this macro cannot be confirmed as the source of the event. PRTouch v3 binary
+  currently unregistered name. The touchscreen log identifies the Home-Z
+  request as `G28 Z` and records its same-ID resend after the first error; the
+  exact retry trigger is unknown. PRTouch v3 binary
   strings include a “G28 XYZ FAIL, Need to Retry G28” diagnostic, consistent
   with—but not proof of—the second immediate homing invocation being a native
   retry. Static source does not explain why the first observed movement went
@@ -869,35 +871,56 @@ rendering failed in the tested UI.
   whether these IDs are routine polling responses, unsupported replies, or
   actual communication faults. Frequency around the incident did not show a
   unique spike or establish causation.
-- **PASS (targeted native fault-label and Home-Z call-path review; mapping
-  remains partial):** the incident log reports Creality `key789` with
-  `values:["x"]` and the Chinese message for “position tracking error too
-  large” at 11:51:26.888. The contemporaneous native motor-status requests use
-  addresses `0x81`/`0x82`, the X/Y motor controllers, and the fault is labeled
-  X; no E-axis fault or extruder motor-release record appears in the reviewed
-  incident interval. Creality's official [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
-  describes generic abnormal resistance in the movement direction, not an
-  extruder-specific fault. The owner separately observed the touchscreen
-  display `[CM2728-x]` and Creality Print describe `CM2789` as an extruder
-  anomaly/possible blockage. Available native source does not establish a
-  direct `key789` → `CM2789` or `key789` → `CM2728-x` translation; the timed
-  X-axis correlation is strong, but an exact UI mapping is **UNKNOWN**. The
-  Creality Print extruder wording is not supported by the generic official
-  CM2789 description and is inconsistent with the logged X axis, but the
-  translation defect itself is not independently proven.
-- The ROM-identical native homing override for an unhomed `G28 Z` homes Y and
-  X first. Only after successful XY homing does it call native
-  `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK`, and `BOX_NOZZLE_CLEAN` before `_HOME_Z`.
-  Therefore Home-Z can invoke these native nozzle/box operations, but their
-  implementations are in proprietary compiled Klipper extensions; the call
-  sites alone do not prove whether they actuate the E axis. The first logged
-  Y homing attempt failed, so that failed attempt should not advance to these
-  later calls. The supplied incident interval contains no explicit `G1 E`,
-  `G92 E`, or named extruder movement/fault record. Klippy does not provide a
-  complete raw command trace here, so absence of those log strings does not
-  exclude opaque extension-internal E motion during the later successful retry.
-  The owner confirms no filament was loaded and Home-Z was the only manual
-  command requested. No printer files, services, or hardware were changed.
+- **PASS (targeted native fault-label and Home-Z call-path review):** the
+  incident log reports Creality `key789` with `values:["x"]` and a native
+  position-tracking-error message at 11:51:26.888. `master-server` maps
+  `key789` to numeric code 2789; the display log records title `CM2789`,
+  subtype `CM2789-x`, and “Abnormal resistance in the x-axis movement
+  direction, motor released.” This confirms the native `key789` to CM2789-X
+  mapping. The owner's earlier `[CM2728-x]` recollection conflicts with the
+  captured display log; no CM2728 event appears in the reviewed incident
+  records. Creality's official [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
+  describes generic movement-direction resistance, not an extruder-specific
+  fault. The owner's Creality Print extruder/blockage wording is inconsistent
+  with the official entry and native X-specific display record; its exact UI
+  translation source is unavailable.
+- Active ROM-matching `box.cfg` sets `extrude_pos_x=133`,
+  `extrude_pos_y=378`; Y spans -6.2 (front home) to 400 (rear). Thus
+  `BOX_GO_TO_EXTRUDE_POS` targets a point near the rear and moves rearward when
+  starting from a smaller Y. The nozzle-wipe fields are X=160..170 at Y=374;
+  the separate post-purge sweep fields are X=135..160 at Y=378. Exact travel
+  interpolation and E-axis behavior are inside compiled native extensions.
+  The homing override calls `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK RUN=1`,
+  `BOX_NOZZLE_CLEAN`, and `PRES_CHECK RUN=0` only after Y and X homing calls
+  succeed. The first Y attempt failed; this block cannot explain its
+  pre-error movement through the visible macro path.
+- The touchscreen dispatch log contains `G28 Z` for Home-Z and its same-ID
+  resend after the first error; it contains no separate pre-homing `BOX_*` or
+  `PRES_CHECK` script dispatch. Klippy logs the later `PRES_CHECK`
+  strain-gauge success at 11:51:53.970. Native app telemetry records Y=3.79
+  after XY homing, then Y=345 at 11:51:47/53, and XY=175/175 when Z is homed at
+  11:51:59. This supports rearward travel during the successful retry's
+  pre-Z routine sequence, but does not log the exact `BOX_*` command execution
+  or a Y=378 waypoint. No explicit E-axis G-code, extruder tracking error, or
+  extruder motor-release entry occurs in the incident interval. The compiled
+  extension and incomplete command trace mean internal E motion cannot be
+  excluded. The owner confirms no filament was loaded and Home-Z was the only
+  manual request. No printer files, services, or hardware were changed.
+- Identifiable active callers from ROM-identical configuration are:
+  `BOX_GO_TO_EXTRUDE_POS` from `LOAD_MATERIAL_HEATING`,
+  `QUIT_MATERIAL_HEATING`, `START_PRINT`, `PAUSE_EXTERNAL`,
+  `RESUME_EXTERNAL`, `EXTRUDE_TEST`, and the four BOX load/quit heating or
+  retrude macros in `box.cfg`; it is also called by `[homing_override]`.
+  `BOX_NOZZLE_CLEAN` is called by `START_PRINT`, `PAUSE_EXTERNAL`,
+  `RESUME_EXTERNAL`, `EXTRUDE_TEST`, the homing override, and native Python
+  `load_ai.py`'s `cmd_LOAD_AI_T_CMD_TEST` (the AI waste-management call is
+  commented out). `PRES_CHECK` is called by the homing override and registered
+  by the compiled PRTouch v3 wrapper. Native `load_ai.py` also invokes the
+  position operation from `execute_toolhead_ai_waste_management` and its test
+  command. Static `master-server` strings identify a separate
+  `FlushAndCleanNozzle` UI routine that contains BOX commands, but do not reveal
+  its complete call graph or connect it to the Home-Z handler. The recorded
+  Home-Z dispatch itself is only `G28 Z` and its same-ID resend.
 - **PASS (read-only target comparison):** one read-only SSH script compared
   SHA-256 values for six active Klipper config files against the target's ROM
   directory. `gcode_macro.cfg`, `sensorless.cfg`, `motor_control.cfg`,

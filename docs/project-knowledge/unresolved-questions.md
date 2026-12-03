@@ -294,29 +294,37 @@ implementation or synthetic fixture exists.
 
 ## TEST 01.10B native motion incident
 
-- What exact native touchscreen request, axis state, coordinate/homing state,
-  and command ordering preceded the December 3 Home-Z motion fault? No UI/API
-  request trace or event-time position/homing snapshot was captured. The owner
-  confirms the initial rearward move was an extra wrong-way movement before
-  the later normal XY/Z sequence, not normal Y-first homing. The log shows a
-  failed initial homing-override invocation followed by a second invocation
-  110 ms after the final error response. Was the first call a touchscreen
-  preliminary `G28 Y`, a full-home attempt, or a compiled native retry path?
-  Why did its physical travel go rearward when Y's inferred home direction is
-  negative and the owner's normal Y homing is toward the front? No movement
-  reproduction is permitted. The current `printer.cfg` ROM delta is native
-  SAVE_CONFIG content with no detected homing, movement, or motor-protection
-  setting change, but event-time coordinates and motor runtime state were not
-  captured.
-- Which component issued the second homing-override invocation: queued
-  touchscreen commands, native PRTouch retry logic, or another native client?
-  Moonraker and Klippy logs do not preserve the client request payload. The
-  current `ACCURATE_G28` macro refers to `ACCURATE_HOME_Z`, which is absent from
-  read-only G-code help; this does not establish which button path was used.
+- What caused the owner's initial rearward movement before the first motor
+  error? Native logs show touchscreen Home-Z sent `G28 Z`; the first homing
+  attempt failed, and the same touchscreen request ID/script was dispatched
+  again after the error. The visible override's `BOX_GO_TO_EXTRUDE_POS` target
+  is rearward (Y=378), but it is called only after Y and X homing succeed, so
+  it may explain a later pre-Z rearward leg, not the pre-fault motion described
+  by the owner. Why the first failed Y move went rearward despite the configured
+  negative Y home direction remains unknown. No movement reproduction is
+  permitted; event-time positions/runtime motor state are not available.
+- What caused the native master-server to resend the same `G28 Z` request ID
+  after the first error? Logs establish that it dispatched the retry, but not
+  whether this was timeout recovery, homing retry policy, or another UI state
+  transition. PRTouch strings mention retry diagnostics but do not prove that
+  PRTouch generated this resend. The current `ACCURATE_G28` macro still refers
+  to `ACCURATE_HOME_Z`, absent from read-only G-code help; the incident log
+  proves the touchscreen sent `G28 Z`, not that this alternate macro ran.
 - Did any proprietary routine call `SET_KINEMATIC_POSITION` or issue a
   preliminary G1/FORCE_MOVE before the logged Y homing? No active macro or
   matching command log shows this, but PRTouch v3 is compiled and its
   `SAFE_MOVE_Z` help references `SET_KINEMATIC_POSITION` as a prerequisite.
+- What exact command sequence/interpolation and homing guards are implemented
+  inside the compiled `BOX_GO_TO_EXTRUDE_POS` and `BOX_NOZZLE_CLEAN` extensions?
+  Configuration specifies their rear-zone target/wipe coordinates, but no
+  source or complete command trace exposes the travel path or E-axis behavior.
+  The native Home-Z override calls them after successful XY homing; the
+  touchscreen log does not show a separate pre-XY BOX dispatch.
+- Why does Creality Print show an extruder/blockage explanation for CM2789?
+  Native logs prove `key789` maps to CM2789-X and the touchscreen log displays
+  CM2789-X; no CM2728 event was found in the incident record. The official
+  CM2789 description is generic movement resistance, and the Creality Print
+  text translation source remains unavailable.
 - What runtime state did the Klipper host, MCU, sensorless subsystem, motor
   protection logic, and Serial_485 link have at the event? Log excerpts and
   file hashes do not answer this.

@@ -104,12 +104,17 @@ fault is resolved. Production Fluidd removal/reinstall remain unperformed, and
 this assignment remains in progress.
 
 TEST 01.10B offline/source and strictly read-only target investigation has a
-targeted follow-up in progress. The owner confirms the rearward move was an
-extra wrong-way movement before the later normal XY/Z sequence, with all axes
-unhomed and Home-Z as the first manual move. Klipper logs show a failed initial
-homing invocation followed 110 ms after its final error response by a second
-invocation; the caller and reason for the rearward direction remain unknown.
-The stock Y-then-X-then-Z branch alone does not explain the owner's observation.
+targeted follow-up in progress. Native touchscreen logs show Home-Z dispatched
+`G28 Z`, then resent the same request after the first error. The successful
+homing path reaches a native `BOX_GO_TO_EXTRUDE_POS` configured at Y=378 and
+nozzle-clean positions around Y=374, so it can include a rearward pre-Z leg
+after XY home. That does not explain the owner's separately reported initial
+rearward move before the motor error. Klippy/master-server/display logs now
+confirm `key789` maps to the touchscreen's CM2789-X display; the earlier
+CM2728-X recollection is not present in the incident logs. The retry trigger
+and initial rearward movement cause remain unknown, and physical motion remains
+blocked. The stock Y-then-X-then-Z branch alone does not explain the owner's
+pre-fault observation.
 The five Fluidd-listed support files are the Klippy-loaded files and match the
 selected ROM template, including its firmware-build timestamp. Configuration,
 homing direction, socket, Serial_485, and bridge evidence is in

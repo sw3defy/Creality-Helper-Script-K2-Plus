@@ -25,8 +25,8 @@ the service manager.
 | Native macro discovery and visible names | **PASS (accepted baseline)** | **PASS (accepted target observation)** | The visible list matched at 89 names; the native inventory remains 94 definitions with five hidden. This establishes names/visibility for the tested device, not motion outcomes. |
 | Macro parameter/default details | **PARTIAL** | **PARTIAL/PASS for focused inspected macro** | Existing acceptance includes one focused parameter/default display; full description/default parity for every macro was not retested in this incident assignment. No macro was executed. |
 | Full macro definitions, grouping, and semantics | **UNKNOWN in this incident review** | **UNKNOWN in this incident review** | Existing name parity does not prove complete definition, grouping, caller, or side-effect parity. Original native definitions remain authoritative and unchanged. |
-| Motion command dispatch path | **Native frontend behavior, no incident trace available** | **Source-reviewed forwarding only** | The bridge intercepts only `access.*` authorization methods. Other WebSocket JSON-RPC is passed to the original socket `send` exactly once; a new synthetic fixture tests simulated motion/print requests and concurrent auth response IDs. This is not a physical motion test or proof of client UI ordering. |
-| Home-Z / unexpected preliminary movement | **Owner-reported abnormal rearward move; normal sequence followed** | **UNKNOWN** | Owner confirms all axes were unhomed and Home-Z was the first manual movement. The rearward move was an extra wrong-way move before the later normal XY/Z sequence; do not classify it as normal Y-first homing. Native config matches approved reference/ROM; Klipper infers X-positive and Y-negative homing. Log shows a failed initial homing attempt, X tracking and Y no-trigger errors, then a second override invocation 110 ms after the final error response. Exact first/second command source and event-time positions remain unknown. Physical motion remains blocked. |
+| Motion command dispatch path | **Native touchscreen request traced for incident** | **Source-reviewed forwarding only** | Native touchscreen/master-server logged `G28 Z` and the same-ID resend after its first error. Full Fluidd/bridge motion behavior was not involved in that touchscreen dispatch; offline exactly-once tests do not establish physical homing parity. |
+| Home-Z / unexpected preliminary movement | **Owner-reported abnormal rearward move; later normal sequence followed** | **PARTIAL (native request trace now available)** | `master-server` records touchscreen Home-Z as `G28 Z` and resends the same script/request ID after the first error; the Klipper override then retries homing. Rearward `BOX_*` targets occur later in the successful override after XY homing. This explains a post-XY rearward leg, not the owner's earlier pre-fault movement. The retry trigger and first movement's cause remain unknown; physical motion is blocked. |
 | Homing when axes are unhomed, partly homed, fully homed, released, or faulted | **UNKNOWN** | **UNKNOWN** | No state-by-state frontend comparison was performed. Keep physical motion acceptance blocked until the native fault is resolved and a later controlled test is authorized. |
 | Motor protection and native fault propagation | **Native Klipper reports fault; command origin unresolved** | **UNKNOWN parity** | Supplied log contains native X position-tracking and Y no-trigger errors. The bridge preserves native HTTP auth errors; it does not mediate hardware RPC. No evidence shows any layer weakened motor protection. Runtime protection behavior has not been independently re-tested. |
 | CFS startup and native readiness | **PASS (owner report after reboot)** | **PASS only for coexisting read-only status/reconnect** | Owner reports native CFS self-test completed. This is not CFS mechanical acceptance and does not establish parity for filament operations. No CFS motion command was issued by the agent. |
@@ -98,7 +98,7 @@ or packet failure.
 | Authorization bridge defect | The bridge is an additional client-side code path and has not been protocol-traced during the event. | It intercepts only explicit `access.*` requests; motion RPC is passed to native WebSocket unchanged, with no retry path. The synthetic fixture now checks this boundary. | **No motion-path defect found in source; incident causation unproven.** |
 | Add-on service interference | An independently owned service was running; no incident-time performance sample exists. | Its source serves static assets/HTTP only and does not contact Klippy or alter native configuration/service order. | **Not indicated by code; resource-mediated effects not measured.** |
 | Runtime inconsistency | Native Klipper logged axis errors; hash equality alone cannot establish runtime state. | No direct runtime-state diff or trace around the command is available. The approved stock checker passed post-reboot; target was otherwise reported ready. | **Unresolved.** |
-| Native homing/protection fault | Owner observed unexpected rearward motion/grinding and CM2728-x; Klipper logged X tracking error and Y homing no-trigger. | Exact command, homing sequence, coordinates, sensorless state, motor parameters at event, and current mechanical condition are unknown. | **A native motion fault is established; its underlying cause is not.** |
+| Native homing/protection fault | Owner observed unexpected rearward motion/grinding; Klippy logged X tracking `key789` and Y no-trigger, while native touchscreen logs show CM2789-X. | The earlier CM2728-X recollection is not present in the event logs. Initial move's exact command/coordinate and runtime motor state remain unknown. | **A native motion fault is established; its underlying cause is not.** |
 | Serial_485 communication fault | Many Serial_485 buffer/parser messages overlap the broader log window and event minute. | Similar messages are frequent across the 12-hour attachment; event minute is not the highest observed and no packet/MCU attribution or causal trace exists. | **Possible contributing signal only; causation not established.** |
 | Mechanical resistance | Owner reports motor grinding and the printer's X-axis resistance warning. | No physical inspection or isolated mechanical measurement was performed; none is safe under this assignment. | **Plausible but unverified.** |
 
@@ -120,30 +120,44 @@ authorizes any physical acceptance.
   error too large.” The nearby motor status exchange is for X/Y controller
   addresses `0x81`/`0x82`. This is positive evidence of an X-axis tracking
   fault, not evidence of an E-axis fault.
-- **Official code meaning:** Creality's [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
-  describes generic abnormal resistance in the movement direction. It does not
-  define CM2789 as an extruder clog. The owner observed Creality Print show an
-  extruder/blockage explanation for CM2789 and the touchscreen show
-  `[CM2728-x]`. No native mapping source was found that proves the direct
-  `key789` → `CM2789` or `key789` → `CM2728-x` conversion. The X-axis/time
-  correlation is strong; exact UI mapping remains UNKNOWN.
+- **Native mapping and official code meaning:** `master-server` maps `key789`
+  to numeric code 2789; the touchscreen log records `CM2789-x` with the X-axis
+  resistance message. This confirms `key789` → CM2789-X. It conflicts with the
+  owner's earlier `[CM2728-x]` recollection; no CM2728 event appears in the
+  reviewed logs. Creality's [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
+  defines generic movement-direction resistance, not an extruder clog. The
+  reported Creality Print extruder/blockage description is inconsistent with
+  that definition and the native X-specific display record; its UI source is
+  unknown.
 - **E-axis evidence:** no explicit `G1 E`, `G92 E`, extruder position-tracking
   error, or extruder motor-release message occurs in the reviewed incident
   interval. The owner confirms no filament was loaded and Home-Z was the only
   manual request. The Klippy log does not record every native command, so this
   is not proof that no compiled extension internally requested E movement.
-- **Home-Z call order:** with X/Y unhomed, native `G28 Z` first invokes Y and
-  X homing. After both succeed, the override calls `BOX_GO_TO_EXTRUDE_POS`,
-  `PRES_CHECK`, and `BOX_NOZZLE_CLEAN` before `_HOME_Z`. The BOX implementations
-  are proprietary compiled extensions. The first logged Y homing attempt
-  failed and should not reach those calls; any later successful retry could.
-  These post-XY operations therefore do not explain the initial rearward move
-  before the reported normal XY/Z sequence from the visible configuration
-  ordering. Whether the compiled operations use E remains unresolved.
+- **Home-Z dispatch and call order:** the native touchscreen logged a single
+  `gcode/script` request `G28 Z`, followed by the same request ID/script again
+  after the first error. No separate pre-XY `BOX_*` or `PRES_CHECK` dispatch is
+  logged. With X/Y unhomed, the visible native override homes Y and X first;
+  only after both succeed does it call `BOX_GO_TO_EXTRUDE_POS`, `PRES_CHECK`,
+  `BOX_NOZZLE_CLEAN`, and reset `PRES_CHECK`. The first Y attempt failed and
+  cannot reach this block.
+- **Configured rearward targets:** ROM-matching `box.cfg` gives
+  `extrude_pos_x=133`, `extrude_pos_y=378`; Y spans -6.2 at the front home to
+  400 at the rear. The target is therefore a rearward destination from a
+  smaller Y. The silicone-wiper fields specify X=160..170,Y=374; the separate
+  purge sweep uses X=135..160,Y=378. Klippy logs `PRES_CHECK` success, and
+  touchscreen telemetry reaches Y=345 during the successful retry before
+  later reporting XY=175/175 at Z home. This supports a rearward pre-Z routine
+  leg after XY homing, but not the reported initial rearward move before the
+  first motor error. Exact BOX interpolation and E-axis behavior remain
+  unknown because implementations are compiled extensions.
 
 This evidence distinguishes a **fault-label discrepancy** from **motor
-control**. Creality Print's extruder wording is inconsistent with the logged X
-axis and the official generic CM2789 wording, but does not demonstrate that
-the display caused incorrect motor control. The unexpected rearward movement,
-the UI translation path, and any opaque extension behavior remain unresolved;
+control**. The native touchscreen actually logged CM2789-X; the earlier
+CM2728-X recollection is not supported by that incident log. Creality Print's
+extruder wording is inconsistent with native X-axis evidence, but does not
+demonstrate that the display caused incorrect motor control. `BOX_GO` is
+configured to move toward the rear, but the first failed homing attempt cannot
+reach it through the visible override. The origin of the pre-fault movement,
+the native retry policy, and opaque extension details remain unresolved;
 physical motion acceptance remains blocked.

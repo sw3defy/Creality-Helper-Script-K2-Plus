@@ -342,13 +342,27 @@ successful retry is unknown. The reported initial rearward move occurred
 before the later normal XY/Z sequence, so these post-XY calls do not explain
 that initial motion from the visible configuration ordering.
 
-Creality's official [CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
+Native `master-server` logs map `key789` to numeric code 2789; the touchscreen
+log records `CM2789-x` and the X-axis movement-resistance message. This
+conflicts with the owner's earlier `[CM2728-x]` recollection; no CM2728 event
+is recorded in the reviewed incident logs. Creality's official
+[CM2789 entry](https://wiki.creality.com/en/printers-general-documents/CM2789)
 describes generic movement-direction resistance, not an extruder blockage.
-The owner reports Creality Print displayed an extruder/blockage explanation
-for CM2789 and the touchscreen displayed `[CM2728-x]`. No native mapping source
-was found that directly equates `key789` with either displayed code. The
-X-axis value and timestamps support correlation with the X fault; they do not
-prove either UI's translation path. Treat Creality Print's extruder wording as
-unsubstantiated/inconsistent with the available X-axis evidence, not proof of
-an extruder motor event. The physical movement root cause and any UI mapping
-defect remain unresolved. Motion remains suspended.
+The owner's Creality Print extruder/blockage wording conflicts with the native
+X-specific display evidence and official generic definition; its translation
+source is unavailable.
+
+The approved active `box.cfg` places `extrude_pos` at X=133, Y=378, near the
+rear of the Y range (-6.2 to 400); a call from a smaller Y moves rearward.
+Nozzle-wipe settings target X=160..170 at Y=374, while post-purge sweep
+settings use X=135..160 at Y=378. Exact compiled movement paths and whether
+they use E remain unknown. The native touchscreen log shows Home-Z sends
+`G28 Z` and resends the same request after the first error; it does not show a
+separate pre-XY `BOX_*`/`PRES_CHECK` dispatch. The visible homing override calls
+the box/nozzle routines only after successful XY homing. The first attempt's
+Y-home failure precedes those calls; the successful retry later reaches
+`PRES_CHECK` and records sensor-detection success, with telemetry showing rear
+Y=345 before Z is homed. This identifies a rearward destination in the later
+routine path but does not explain the owner's earlier pre-fault rearward
+movement. That movement's origin and the code-display discrepancy remain
+unresolved; motion remains suspended.
