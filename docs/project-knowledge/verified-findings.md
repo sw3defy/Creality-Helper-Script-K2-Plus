@@ -1217,3 +1217,8 @@ Offline verification: 154/154 focused route/lifecycle/bootstrap/recovery tests p
 ## Option 04 frontend coexistence — synthetic offline evidence (3 December 2026)
 
 A Linux WSL integration test bound the independently served synthetic Fluidd and Mainsail distributions on 127.0.0.1:4408 and :4409 while a synthetic native Moonraker API was listening on :7125. Parallel requests retrieved both SPA entry documents, assets, bridge scripts, and Moonraker /server/info. Result: 1/1 PASS for simultaneous listener operation; a second 1/1 test confirms the Fluidd helper has no default port. This proves only simultaneous local listener and HTTP behavior with synthetic assets; it is not official frontend UI acceptance, Creality Print/native-client coexistence, or physical target evidence.
+## Development-branch regression workflow permission correction (3 December 2026)
+
+GitHub Actions run 47174532445 on commit 57f54d7 failed both Python matrix jobs before any tests. The workflow correctly changed its scratch tree to root:root with mode 0700, but then attempted `cd` from the unprivileged runner shell. The correction runs directory entry and regression execution inside a root shell, passes the configured Python executable and scratch path explicitly, and prepends the setup-node tool directory to PATH. It preserves POSIX ownership semantics; no integrity checker or production code was changed.
+
+Verified follow-up: run 47176621643 on `bd4ed72dd608536b2715593acd12f72396cf3022` passed all 291 tests under both Python 3.9.25 and 3.15.2. Node.js v26.13.1 was available in both jobs; each ran 291 tests with no skips. The result is CI evidence for the current offline suite only.
