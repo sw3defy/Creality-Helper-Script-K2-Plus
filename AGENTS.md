@@ -23,6 +23,48 @@
 
 These requirements apply to every agent and future assignment in this repository.
 
+## Shared multi-agent development and handover
+
+OpenAI Codex, Anthropic Claude Code, and Google Antigravity share this checkout,
+the `development/stock-first` branch, Git history, all six project-knowledge
+documents, and the root `agent-handover.md`. This file remains the single
+authoritative source of project rules. Provider-specific files may only point
+to or import this file; they must not copy or override its policies.
+
+- Codex and Antigravity use the root `AGENTS.md`. Claude Code uses the thin root
+  `CLAUDE.md` import of `AGENTS.md`. Before relying on provider discovery, verify
+  the file appears in that provider's loaded instruction/context view.
+- Before any assignment, read all six documents in `docs/project-knowledge/`
+  and `agent-handover.md`. Confirm this repository path, branch, HEAD, worktree
+  state, current assignment, active writer, pending owner approvals, and HFR
+  counter. A provider's private memory is never a substitute for these records.
+- All providers use this same local checkout. Do not create a second clone,
+  worktree, or branch to work around the shared-writer rule. Only one named
+  agent may modify repository files or the physical printer at a time. Read-only
+  inspection is allowed, but no second agent may start a mutation while the
+  writer owns the handover slot.
+- Claim the writer slot in `agent-handover.md` before the first mutation. Before
+  handing off, record the exact branch and commit, worktree/staged/untracked
+  state, changed paths, tests/processes/transactions in progress, printer state
+  when relevant, completed and pending approvals, and the single next action.
+  Release the slot only after changes are verified and the handover is updated.
+  The receiving agent must read and acknowledge that exact state before writing.
+- The Historical Findings Review (HFR) cadence is project-wide and stored in
+  `docs/project-knowledge/test-register.md`; switching providers, sessions,
+  branches of conversation, or machines never resets it. Advance it only when
+  a test assignment is completed, not for policy/documentation-only work or an
+  interrupted assignment. Perform HFR at each third completed test assignment.
+- Preserve accepted evidence, architecture, safety requirements, and pending
+  owner approvals across handoffs. Do not repeat accepted tests without a
+  documented technical reason. A handoff does not grant printer access or
+  approve a physical operation.
+- Use existing provider subscription allowances only. Do not configure or call
+  separately billed APIs, add paid credits, or move credentials between
+  providers. If a provider workflow requires separate billing, do not use it.
+- Provider-specific instruction support does not change Stock First: preserve
+  native Creality functionality, independent recovery, ownership boundaries,
+  and all other safeguards in this file.
+
 ## Stock First
 
 **STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has

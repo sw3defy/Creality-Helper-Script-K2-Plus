@@ -1,8 +1,27 @@
 # Verified findings
 
-Updated 2026-12-02. This document distinguishes historical physical reports,
+Updated 2026-12-03. This document distinguishes historical physical reports,
 source review, offline evidence, and direct read-only inspection. Printer access
 remains limited to the project owner's current explicit assignment.
+
+## Shared agent instruction discovery (2026-12-03)
+
+- **PASS (Codex session):** root `AGENTS.md` was supplied to the current Codex
+  session and its Stock First and handover requirements were followed.
+- **PASS (documented configuration):** the root `CLAUDE.md` uses Claude Code's
+  documented `@AGENTS.md` import. Anthropic documents this as the shared-file
+  approach when a `CLAUDE.md` is present or direct AGENTS loading is unavailable
+  ([Claude Code memory and instruction files](https://code.claude.com/docs/en/memory)).
+- **PASS (documented discovery):** Antigravity's official rules documentation
+  lists workspace `AGENTS.md` as an always-on instruction source
+  ([Antigravity Rules](https://antigravity.google/docs/rules/)); no duplicate
+  `GEMINI.md` project policy was added.
+- **BLOCKED (runtime acknowledgement):** Claude Code and Antigravity were
+  running locally, but their minimized windows could not be inspected with the
+  available documented app interface and neither provider command was
+  available in PATH. Their actual loaded-instruction views and comprehension
+  were therefore not observed. The receiving session must verify these in each
+  provider before it takes the writer slot; see `agent-handover.md`.
 
 ## Native Moonraker and Creality integration
 

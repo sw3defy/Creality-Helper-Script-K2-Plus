@@ -1,7 +1,17 @@
 # Test and validation register
 
-Updated 2026-12-02. Results below retain their original provenance. Do not treat
+Updated 2026-12-03. Results below retain their original provenance. Do not treat
 historical or supervisor-supplied results as re-run in a later assignment.
+
+## Cross-provider HFR and handover policy (policy change; not a test assignment)
+
+Codex, Claude Code, and Google Antigravity share the same local checkout and
+HFR counter. Provider/session switching does not reset the cadence. HFR-001
+remains recorded; counter remains **0/3 subsequent completed test assignments**
+because TEST 01.10A is still in progress. This policy-only documentation change
+does not advance the count. The provider discovery configuration is present,
+but actual loaded-instruction acknowledgement by Claude Code and Antigravity
+remains pending; see root `agent-handover.md`.
 
 ## Historical printer and UI reports
 

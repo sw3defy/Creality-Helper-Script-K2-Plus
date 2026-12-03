@@ -76,6 +76,15 @@ prior HFR-001 was completed. The cadence counter is initialized here at 0/3
 subsequent test assignments. Record one increment per completed test assignment
 and perform the next HFR at 3/3. Keep the counter in `test-register.md`.
 
+## Shared agent workflow
+
+Codex, Claude Code, and Antigravity use one checkout and the root
+[`agent-handover.md`](../../agent-handover.md). Root `AGENTS.md` is authoritative;
+the provider-specific Claude shim imports it, while Codex and Antigravity load
+it directly. Only one agent may write at a time. HFR cadence is project-wide;
+changing providers does not reset the counter. Record exact handoff state and
+the next action before switching providers.
+
 TEST 01.10A's current physical checkpoint is recorded in the test register:
 core 0.3.7-dev/recovery v8, Fluidd ready after refresh, settings and focused
 macro-detail checks passed, but local-file upload selection was blocked by the

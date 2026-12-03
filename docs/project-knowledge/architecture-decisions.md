@@ -1,6 +1,25 @@
 # Architecture decisions
 
-Updated 2026-12-02. These decisions implement the permanent Stock First policy.
+## Shared three-agent development and handover
+
+Codex, Claude Code, and Google Antigravity share one local checkout, branch,
+project-knowledge repository, and root `agent-handover.md`. `AGENTS.md` remains
+the sole authoritative policy. Claude's root `CLAUDE.md` only imports it;
+Antigravity and Codex use `AGENTS.md` directly. A single-writer slot recorded in
+the handover prevents concurrent repository or printer mutations. Each switch
+records exact source state, active work, approvals, and next action. HFR cadence
+is global across agents and is maintained in the test register, not per-agent
+memory. Only existing subscription allowances may be used; separately billed
+APIs and credits are prohibited.
+
+Provider-specific discovery is documented, but runtime acknowledgement must be
+verified inside each provider's loaded-instructions view. At the policy update,
+Codex had the root rules; Claude's shim and Antigravity's direct AGENTS
+discovery were configured, while their runtime acknowledgements remained
+unverified. Do not claim all three runtimes have understood the policy until
+each has explicitly confirmed it.
+
+Updated 2026-12-03. These decisions implement the permanent Stock First policy.
 
 | Decision | Basis | Consequence |
 |---|---|---|

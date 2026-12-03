@@ -1,5 +1,16 @@
 # Unresolved questions
 
+## Three-agent instruction runtime acknowledgement
+
+- **BLOCKED / not yet observed:** Claude Code must open this shared checkout and
+  confirm `CLAUDE.md` / imported `AGENTS.md` appears in its loaded memory/context.
+- **BLOCKED / not yet observed:** Antigravity must open this shared checkout and
+  confirm root `AGENTS.md` is loaded in its workspace instructions.
+- Codex received and followed the root `AGENTS.md` during the policy update.
+- Do not use paid APIs or credits to obtain these confirmations. The next agent
+  using each runtime must acknowledge the single-writer and cross-provider HFR
+  requirements before modifying files or the printer.
+
 Updated 2026-12-02. These items remain open unless evidence is linked and the
 test register is updated.
 
