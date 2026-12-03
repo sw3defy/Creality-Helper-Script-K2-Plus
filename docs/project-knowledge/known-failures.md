@@ -240,8 +240,12 @@ candidate performs those HTTP calls in the browser directly to native
 Moonraker, leaving the client's source address and all other WebSocket traffic
 unchanged. Its full real-browser behavior has not yet been accepted.
 
-The earlier actual Fluidd upload failure remains **FAIL** until a browser test
-through the current bridge completes upload-only, verifies one notification,
-metadata and thumbnails, and confirms that no print starts. Settings,
-authenticated reconnection, detailed macro presentation, controlled reboot,
-production removal and reinstall are also not yet accepted.
+The earlier actual Fluidd upload failure occurred before the browser bridge was
+installed and is evidence of the native WebSocket transport gap. After bridge
+installation, the current UI session reached the `Upload Files` menu, but the
+available browser-control interface did not expose its native file chooser.
+No file was selected, so the bridged upload path has **not been tested**; do
+not classify this as either a pass or a new product failure. Notification,
+metadata and thumbnail workflows remain pending with it. Settings persistence
+across refresh, existing-session reconnection, and the focused macro-parameter
+display passed; controlled reboot, removal and reinstall remain unperformed.

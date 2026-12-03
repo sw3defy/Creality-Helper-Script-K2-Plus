@@ -655,3 +655,34 @@ authorization, source-IP trust, and token binding remain authoritative.
 Only the actual installed browser can validate the bridge under the device's
 real CORS, upload, and reconnect behavior; those physical workflows remain
 unverified.
+
+### TEST 01.10A physical acceptance update (2026-12-03)
+
+The approved 0.3.7-dev package with retained recovery v8 is installed. On the
+target, the existing independent stock checker and recovery verification
+passed; the permanent history chain validated; the registered Fluidd service
+was healthy with one owned process and three exact startup resources; no
+transaction remained. The approved stock baseline SHA-256 remained
+`717391f41c077f9ac58df4c839eca865d9a13ddef0df56579c099ce0e34120b3`, and the
+reference manifest digest remained
+`5beae24bdb0352fb4a809ef76d30c4bed1c3aa1e4213ed8034f39b72f07e8e73`.
+
+The real installed Fluidd v1.38.1 browser showed native `READY`, live
+temperature/state data, and 89 visible native macros. A macro detail expansion
+showed `A_G28_TEST` parameter defaults `G28_COUNT=3000` and `COUNT=1000`; no
+macro was run. A reversible local Dark mode setting survived refresh and was
+restored to its original state. Refresh restored the existing authenticated
+session and native readiness. The browser-control surface could open the
+upload menu but did not expose its file chooser, so no file was selected and
+no upload or print request was made. File-change notification, metadata, and
+thumbnail workflows therefore remain unverified. This limitation belongs to
+the available browser-control interface; it does not establish that the
+installed bridge or Fluidd upload path fails.
+
+The offline targeted bridge suite passed four Python cases on Linux Python
+3.15.2; its Node-only case was skipped in WSL. Full regression discovery passed
+261 tests on Linux Python 3.15.2 and 261 on Python 3.9.25, each with the same
+Node-only skip. The standalone JavaScript mapping test had previously passed
+with Node 26.13.1. Physical reboot, production removal, and reinstall have not
+been performed. These results do not establish reboot acceptance or full
+upload, notification, metadata, and thumbnail compatibility.

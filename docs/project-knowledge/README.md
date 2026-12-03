@@ -76,6 +76,12 @@ prior HFR-001 was completed. The cadence counter is initialized here at 0/3
 subsequent test assignments. Record one increment per completed test assignment
 and perform the next HFR at 3/3. Keep the counter in `test-register.md`.
 
+TEST 01.10A's current physical checkpoint is recorded in the test register:
+core 0.3.7-dev/recovery v8, Fluidd ready after refresh, settings and focused
+macro-detail checks passed, but local-file upload selection was blocked by the
+available browser-control interface. Reboot, removal and reinstall are not
+complete.
+
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 
 TEST SR.02 extends the offline device-specific Stock Reference Library scope

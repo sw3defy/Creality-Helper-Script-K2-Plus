@@ -440,11 +440,9 @@ before running further physical checks.
   the on-disk fixture bytes and manifest digest remain unchanged. The separate
   malformed-document test confirms startup fails closed instead of serving an
   unbridged Fluidd page.
-- **BLOCKED (target browser):** the bridge has not been installed. Upload-only,
-  notification, metadata, thumbnails, settings, auth reconnect, detailed macro
-  parameters, controlled reboot, production removal and reinstall are pending
-  separate confirmation and live acceptance. Fluidd remains installed,
-  enabled, and healthy at the previously verified checkpoint.
+- **Earlier checkpoint (before package approval):** the bridge had not yet been
+  installed; browser workflows and lifecycle acceptance were pending. The
+  current physical checkpoint below supersedes that status.
 - **PASS (direct target, read-only preflight):** installed core 0.3.6-dev and
   recovery v7 verified; the active Fluidd registry owns 257 paths. The
   installed stock checker exited 0, the retained recovery bundle passed its
@@ -462,3 +460,57 @@ from the available project knowledge and direct read-only source evidence; it
 does not establish that an earlier HFR-001 was completed. Counter: **0/3
 subsequent test assignments**. Increment it on each completed assignment and
 perform the next HFR at 3/3.
+
+### TEST 01.10A current physical checkpoint (2026-12-03)
+
+The previously pending approved package was installed and verified on the
+target. The installed core is 0.3.7-dev with retained recovery v8; Fluidd
+v1.38.1 remains enabled. The registered service has three exact startup
+resources and one healthy owned process. The stock checker and independent
+recovery verification passed, history validated, and there is no pending
+transaction. The approved stock baseline SHA-256 remains
+`717391f41c077f9ac58df4c839eca865d9a13ddef0df56579c099ce0e34120b3`; the
+reference manifest remains
+`5beae24bdb0352fb4a809ef76d30c4bed1c3aa1e4213ed8034f39b72f07e8e73`.
+The earlier core 0.3.6-dev/recovery v7 preflight above is historical and was
+superseded by this verified update.
+
+- **PASS (physical browser):** the installed official UI reports
+  `© 2026 fluidd: v1.38.1-8823798`; its home view returned to native `READY`
+  after refresh and showed live state/temperatures and 89 visible native
+  macros. The previously accepted macro-name parity and 94-definition/five-
+  hidden inventory were not repeated.
+- **PASS (physical browser):** expanding the native `A_G28_TEST` macro exposed
+  its two parameter fields and defaults (`G28_COUNT=3000`, `COUNT=1000`). No
+  macro was executed. This is a focused UI parameter check, not a repeat of
+  the macro inventory or a test of every macro description.
+- **PASS (physical browser):** Fluidd's local Dark mode preference was changed
+  temporarily, survived a browser refresh, then was restored to its original
+  value and survived a second refresh. No printer configuration was changed.
+- **PASS (physical browser):** after refresh the existing authenticated
+  browser session reconnected and native readiness returned. This verifies
+  the current session's reconnect path; it does not test a newly created user
+  account or expired/revoked credentials.
+- **BLOCKED (physical browser upload):** the UI's `Upload Files` menu was
+  opened, but this browser-control interface does not expose its native file
+  chooser. No file was selected or sent, no upload POST was observed, and no
+  print action was selected. Upload-only, notification, metadata and
+  thumbnail acceptance therefore remain pending; this is a tooling boundary,
+  not a pass or evidence of a bridge defect.
+- **NOT RUN:** one controlled reboot, production Fluidd removal, and reinstall.
+  Their required preceding upload workflow has not passed and each operation
+  requires its own owner confirmation. Fluidd remains installed, enabled and
+  automatically managed. No native service, file, macro, configuration,
+  database, or hardware state was changed in this browser session.
+- **PASS (offline regression):** on a root-owned Ubuntu WSL ext4 clone with
+  Git metadata, the targeted bridge suite ran first on Python 3.15.2: 4 passed,
+  one Node-only test skipped. Complete `unittest` discovery then passed
+  261/261 on Python 3.15.2 and 261/261 on Python 3.9.25, each with that same
+  Node-only skip. The standalone Node mapping fixture had previously passed
+  with Node 26.13.1. An initial run from `git archive` was invalid because it
+  omitted `.git`, which several existing bootstrap tests inspect; it failed
+  7 tests and errored 15 for that harness reason and is not counted as a
+  regression result. The corrected Git clone results above are authoritative.
+
+The historical findings review remains recorded as HFR-001. The TEST 01.10A
+assignment is not complete, so the subsequent-assignment cadence remains 0/3.

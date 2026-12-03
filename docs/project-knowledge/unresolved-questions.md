@@ -240,20 +240,28 @@ implementation or synthetic fixture exists.
 
 ## TEST 01.10A — Live authentication and application acceptance
 
-- The browser-side bridge is implemented offline but has not been installed.
-  Confirm actual frontend CORS/fetch behavior against native Moonraker, then
-  verify native identity, user login where configured, unauthorized and
-  expired-session rejection, and one-shot upload behavior without starting a
-  print. Do not use a printer-side reverse proxy: loopback is not a trusted
-  client and no trusted-proxy entry is configured.
-- After bridge installation, complete real Fluidd upload-only, file-change
-  notification, metadata, thumbnail, settings, authorized reconnect, and
-  detailed macro parameter/visibility checks. Macro-name parity (89 visible,
-  94 definitions, 5 hidden) is already accepted and need not be repeated.
-- Only after those browser checks pass, request separate approval for one
-  controlled reboot, then production removal/reinstall acceptance. Keep Fluidd
-  installed, enabled, and automatically supervised throughout unless the
-  owner-approved lifecycle sequence is reached.
+- The approved bridge is now installed with core 0.3.7-dev/recovery v8.
+  Offline regressions covered native 401/error preservation and bridge
+  dispatch. The live browser recovered its existing authenticated session after
+  refresh, but a newly created account and expired/revoked credential behavior
+  have not been tested through a real browser session.
+- The actual `Upload Files` menu was opened; the computer-control interface
+  could not select a local file because it does not expose the native file
+  chooser. No upload request was sent. The owner must either provide a browser
+  control path with file-chooser support or perform the one-time harmless
+  upload-only selection in the already-open Fluidd UI. Then verify one native
+  upload, one file-change notification, metadata and the embedded thumbnail,
+  without selecting print. Do not mistake this tooling limitation for product
+  failure or success.
+- Settings persistence across refresh, restoration of the original local
+  theme value, native `READY` after refresh, 89 visible macro count and one
+  macro's parameter defaults passed. Existing accepted macro parity (89/94/5)
+  remains the baseline; no inventory is needed.
+- Only after the outstanding upload workflow passes, request separate
+  confirmation for one controlled reboot, verify automatic startup, and then
+  request separate confirmation for Fluidd removal and reinstall. Leave
+  Fluidd enabled and automatically supervised. No reboot, removal, or
+  reinstall has yet occurred.
 - Existing target login-account availability was not inventoried because it
   is not necessary to develop the bridge and user details must remain private.
   If the browser requires a login account, use native authorized account

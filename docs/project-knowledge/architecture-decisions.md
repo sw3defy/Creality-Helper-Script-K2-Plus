@@ -199,3 +199,14 @@ not an additional service. Because that source is included in retained
 recovery support, its core package advances to 0.3.7-dev and its retained
 recovery store advances from v7 to v8. Existing recovery bundles remain
 immutable.
+
+TEST 01.10A target verification confirms core 0.3.7-dev/recovery v8 and the
+existing native Moonraker remain active; the bridge is part of the current
+Fluidd-owned server source, not a competing Moonraker or additional service.
+The installed official Fluidd release reported v1.38.1-8823798. Existing
+authenticated reconnect, `READY`, local preference persistence, and focused
+macro parameter display passed in the browser. Actual upload acceptance is
+still unverified because the available browser-control interface cannot
+select a local file. Do not change the bridge's transport design based solely
+on this UI-tooling limitation. Reboot/removal/reinstall remain separate
+physical acceptance steps.

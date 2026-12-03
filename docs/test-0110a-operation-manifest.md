@@ -51,3 +51,27 @@
   support payload before any physical update.
 - Targeted and complete offline regression results are separate from physical
   acceptance. Offline tests alone do not satisfy physical acceptance.
+
+## Execution record — 2026-12-03
+
+- Installed the approved core 0.3.7-dev and retained recovery v8 package, then
+  updated the already-installed Fluidd feature through its production option.
+- Verified the approved baseline SHA-256
+  `717391f41c077f9ac58df4c839eca865d9a13ddef0df56579c099ce0e34120b3`, the
+  reference manifest digest
+  `5beae24bdb0352fb4a809ef76d30c4bed1c3aa1e4213ed8034f39b72f07e8e73`, the
+  ownership registry, recovery, history, stock integrity and one healthy
+  registered Fluidd process with its three startup resources.
+- Real Fluidd browser checks passed for readiness, existing-session reconnect
+  after refresh, reversible local setting persistence, and `A_G28_TEST`
+  parameters/defaults. No hardware control was invoked.
+- The upload menu opened, but the available browser-control interface could
+  not select its native local-file chooser. No file was uploaded and no print
+  started. Notification, metadata and thumbnail tests remain blocked on a
+  supported file-selection path.
+- The targeted bridge regression passed four cases on Linux Python 3.15.2;
+  one Node-only test skipped in WSL. Full regression passed 261/261 on Linux
+  Python 3.15.2 and 3.9.25, each with the same Node-only skip.
+- No reboot, Fluidd removal, or reinstall has occurred. These remain pending
+  the preceding upload test and separate owner confirmation. Fluidd is left
+  installed, enabled and automatically managed.
