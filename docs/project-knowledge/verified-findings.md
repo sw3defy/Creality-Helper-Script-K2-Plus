@@ -822,22 +822,25 @@ rendering failed in the tested UI.
   front endstop before `_HOME_X` begins. That normal retreat could explain a
   rearward move after a successful Y home, but the first logged Y attempt
   failed and should not reach this line.
-- **New native source finding — conditional pre-homing rearward move:** the
+- **Native source finding — conditional pre-homing individual-stepper move:** the
   installed `homing_override.py` delegates recursive G28 calls to the original
   G28 handler. The installed `homing.py` checks `box.has_flushing_sign()` at
   the very start of that original handler, before axis parsing, before its
   homing `try` block, and before any endstop homing; when true it calls
   `LEAVE_FLUSH_AREA`. The ROM-identical macro in `sensorless.cfg` executes
-  `FORCE_MOVE STEPPER=stepper_y DISTANCE=100 VELOCITY=50`. Since native Y homes
-  toward the front at negative Y, this forced +100 move is rearward and is not
-  guarded by successful XY homing. During touchscreen Home-Z with X/Y unhomed,
-  the override calls `_HOME_Y`, whose recursive `G28 Y` can reach this native
-  preamble before Y has homed. This is a credible source-code mechanism for a
-  preliminary rearward move, separate from `BOX_GO_TO_EXTRUDE_POS`. The
-  installed `homing.py`, `homing_override.py`, `gcode_macro.py`, `gcode.py`,
-  `toolhead.py`, `cartesian.py`, and `stepper_enable.py` are byte-identical to
-  their read-only `/rom` copies, confirming this path is present in the stock
-  firmware source.
+  `FORCE_MOVE STEPPER=stepper_y DISTANCE=100 VELOCITY=50`. This is a positive
+  movement of one CoreXY motor, not a +100 logical Y move. Active `corexy.py`
+  is byte-identical to its ROM copy; its rails are ordered `stepper_x`,
+  `stepper_y`, and `calc_position()` maps motor coordinates to
+  `X=(stepper_x+stepper_y)/2`, `Y=(stepper_x-stepper_y)/2`. Under that
+  configured transform, `stepper_y` +100 corresponds to logical X +50 and Y
+  -50 (frontward), assuming the motors follow their commands. It is not a
+  source-supported rearward logical-Y explanation for the owner's observed
+  rearward move. The macro remains unguarded by successful XY homing and is
+  reachable during Home-Z with X/Y unhomed: `_HOME_Y` invokes recursive
+  `G28 Y`, which can reach this preamble before Y has homed. The installed
+  `homing.py`, `homing_override.py`, `gcode.py`, `corexy.py`, and `force_move.py`
+  match their ROM copies, confirming the path is present in stock firmware.
 - The source's `run_gcmd()` emits an INFO log `run_gcmd:LEAVE_FLUSH_AREA`
   before executing the macro. No such marker was found in the retained
   incident interval, which contains other INFO records. This weighs against
@@ -868,15 +871,26 @@ rendering failed in the tested UI.
   call order or prove whether CFS initialization sets, clears, or leaves the
   marker unchanged. It is unknown whether a failed CFS/flush operation or
   interrupted motion can leave a stale indication.
-- The native `homing.py` comment labels the preamble “leave flush area”; its
-  only visible condition is the stored flag, not a current position or homed
-  axis check. Klipper's ROM-matching `force_move.py` implements `FORCE_MOVE`
-  as an individual-stepper manual move, temporarily replacing that stepper's
-  Cartesian kinematics/trap queue; its help says it invalidates kinematics.
-  `DISTANCE=100` is relative stepper travel in positive Y, not an absolute Y
-  coordinate assignment. This bypasses normal Cartesian homing/range checks
-  and does not establish a logical Y coordinate. The macro has no visible
-  flag reset after moving.
+- The native `homing.py` comment labels the preamble “leave flush area”; the
+  visible Python gate is `has_flushing_sign()` and it has no current-position,
+  homed-axis, or sensor check. `FORCE_MOVE STEPPER=stepper_y DISTANCE=100`
+  addresses one motor coordinate. ROM-matching `corexy.py` orders rails X,Y
+  and maps stepper coordinates to `X=(Xmotor+Ymotor)/2`,
+  `Y=(Xmotor-Ymotor)/2`; therefore `stepper_y` +100 maps to X +50/Y -50
+  (front-right) if the motors follow commands. ROM-matching `force_move.py`
+  temporarily replaces that motor's CoreXY kinematics/trap queue with a direct
+  stepper move, bypassing Cartesian homing/range checks and invalidating
+  kinematics. It does not set a logical Y coordinate. The macro does not
+  visibly reset the flag or verify physical clearance after moving.
+- **Purpose and clearance limit:** Creality's public K2 `homing.py` repeats the
+  comment `# leave flush area`, checks `has_flushing_sign()` before parsing G28
+  axes, and calls `run_gcmd('LEAVE_FLUSH_AREA')` if true. This establishes the
+  intended purpose at the code-comment level: a conditional pre-home move
+  associated with a flushing-area state. It does not document what physical
+  condition the flag means, why this particular motor direction/distance is
+  required, or where the head is expected to start. Neither the Python path nor
+  the macro independently verifies area clearance. The physical-area meaning
+  and operational necessity of the +100 motor move remain unknown.
 - Before the nested `G28 Y`, the ROM-matching homing override issues
   `MOTOR_STALL_MODE DATA=1` and `MOTOR_SYS_PARAM ... ID=70 ... 300`. Active
   `motor_control.switch` is 1, and `FORCE_MOVE` checks the native controller's
@@ -1119,16 +1133,16 @@ rendering failed in the tested UI.
   unverified community workaround and must not be copied or treated as a
   safe fix; it also does not isolate a firmware defect from hardware,
   configuration, or setup differences.
-- **Interpretation boundary:** a command to increase Y by +100 (rearward in
-  this machine's coordinate convention) is distinct from a motor executing
-  the opposite direction from the command. The source establishes that stock
-  Klipper can issue the rearward `LEAVE_FLUSH_AREA` command if the opaque
-  flushing-sign predicate is true. Its execution during this incident remains
-  unconfirmed: the expected INFO marker is absent and event-time flag state is
-  unknown. The reported motion alone cannot distinguish this commanded move
-  from an incorrect physical motor response. No incident-time step/dir or
-  encoder trace is available to compare commanded direction with actual
-  direction.
+- **Interpretation boundary:** `FORCE_MOVE STEPPER=stepper_y DISTANCE=100` is
+  a positive individual-motor move, not a +100 logical Y command. The stock
+  CoreXY transform predicts X +50/Y -50 for this motor-coordinate delta,
+  assuming correct physical response. Thus this macro does not, by itself,
+  command rearward logical-Y motion. It runs before homing if the opaque flag
+  predicate is true, but execution during the incident remains unconfirmed:
+  the expected INFO marker is absent and event-time flag state is unknown.
+  The reported rearward motion alone cannot distinguish an unobserved native
+  command from a motor direction/response fault. No incident-time motor
+  command/encoder trace is available.
 - No authoritative evidence located in these sources identifies the affected
   retail firmware range or an official fixed release for the direction bug.
   Preserve that question as unresolved; do not infer a fix from a beta

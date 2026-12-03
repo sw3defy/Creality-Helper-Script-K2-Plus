@@ -143,9 +143,11 @@ authorizes any physical acceptance.
   cannot reach this block. A newly inspected native `homing.py` preamble is a
   separate conditional exception: a nested original `G28 Y` calls
   `LEAVE_FLUSH_AREA` before homing if the native flushing-sign guard is true;
-  that routine forces Y +100. This source route is not shown to have run in
-  the incident because its expected log marker is absent and event-time guard
-  state is unavailable. The touchscreen's logged `G28 Z` is not evidence that
+  that routine forces `stepper_y` +100. The ROM-matching CoreXY transform maps
+  this to logical X +50/Y -50, front-right if motors follow commands; it is
+  not logical Y +100 or a source-supported rearward explanation. This source
+  route is not shown to have run in the incident because its expected log
+  marker is absent and event-time guard state is unavailable. The touchscreen's logged `G28 Z` is not evidence that
   it sent a wrong command; this conditional path belongs to the stock native
   G28 implementation reached by the nested Y-home request. Native
   `HomingMove` also suppresses its missing-endstop error when the compiled
@@ -176,15 +178,17 @@ configured to move toward the rear, but the first failed homing attempt cannot
 reach it through the visible override. The origin of the pre-fault movement,
 the native retry policy, and opaque extension details remain unresolved;
 physical motion acceptance remains blocked. The original G28 handler also
-contains the conditional `LEAVE_FLUSH_AREA` +100 Y preamble described above,
-which can move rearward before homing when its guard is active. The incident
-log lacks its expected execution marker, so the origin of the pre-fault
-movement and the native retry trigger remain unresolved.
+contains the conditional `LEAVE_FLUSH_AREA` preamble described above, which
+can move one CoreXY motor before homing when its guard is active. Its configured
+projection is frontward/rightward, not rearward. The incident log lacks its
+expected execution marker, so the origin of the pre-fault movement and the
+native retry trigger remain unresolved.
 
 ## External firmware and direction-report review (read-only)
 
 The third-party [F008 configuration reference](https://usegnu.net/2026/05/25/creality-k2-plus/)
-publishes the same `LEAVE_FLUSH_AREA` relative Y +100 `FORCE_MOVE` and shows
+publishes the same `LEAVE_FLUSH_AREA` `FORCE_MOVE STEPPER=stepper_y DISTANCE=100`
+and shows
 the visible Z-home override sequencing Y and X homing before the later BOX/PRES
 calls. This is corroboration of a published F008 configuration transcription,
 not an independently verified historical image or evidence that the route ran
@@ -194,7 +198,7 @@ resetter, or persistent-flag behavior.
 The [versioned extracted-firmware project](https://github.com/Guilouz/Creality-K2Plus-Extracted-Firmwares)
 advertises source/filesystem diffs through 1.1.4.8, but the reviewed 1.1.0.65
 change set does not include the homing implementation needed to establish when
-the rearward preamble or flag lifecycle changed. The [official Creality K2
+the stepper_y pre-home move or flag lifecycle changed. The [official Creality K2
 Klipper source](https://github.com/CrealityOfficial/K2_Series_Klipper)
 describes Creality-specific changes to Klipper; the public releases page
 exposed V1.1.3.13 with generic update notes and no named motor-direction fix.
@@ -217,12 +221,36 @@ describes a user's X/Y motor-pin swap workaround. None provides controlled
 cross-version evidence or an authoritative fix; the workaround is not
 approved and must not be copied.
 
-**Commanded displacement and motor response are distinct.** The stock macro
-can command a rearward Y displacement when the opaque flush flag is true, but
-the expected INFO marker was absent in the retained incident interval and the
-historical flag is unknown. Conversely, an owner-observed rearward movement
-does not prove the motor moved opposite to its command. No synchronized
-command/step/encoder evidence is available to decide between those cases.
+**Commanded motor displacement and carriage response are distinct.** The
+stock macro can command positive travel on one CoreXY motor when the opaque
+flush flag is true; configured kinematics project this as X +50/Y -50. The
+expected INFO marker was absent in the retained incident interval and the
+historical flag is unknown. An owner-observed rearward movement is not
+explained by that command under the configured transform. No synchronized
+command/step/encoder evidence establishes whether another rearward command was
+sent or a motor physically responded in the wrong direction.
 Firmware-version attribution, flag lifecycle across releases, the beta build
 identity, and any official fix remain UNKNOWN. Physical movement remains on
 safety hold.
+
+## `has_flushing_sign()` purpose and verification boundary
+
+The installed `box_wrapper.cpython-39.so` contains the method names
+`set_flushing_sign`, `reset_flushing_sign`, and `has_flushing_sign`, plus the
+path `creality/userdata/config/flushing_sign`. The configured path was absent
+in the read-only inspection; the exposed Moonraker `box` status has no flag
+field. These strings and the UDISK path strongly suggest a stored marker, but
+the compiled implementation was not available to prove it is file-backed or
+to show exact set/reset callers. The actual physical condition it represents,
+whether a sensor contributes to it, and whether CFS startup validates or clears
+it remain UNKNOWN. If it is stored at that UDISK path and not cleared, it can
+survive power loss; that conditional persistence is an inference, not a
+verified lifecycle.
+
+Creality's public K2 `homing.py` labels the guard's action `# leave flush
+area`; it does not define the physical area or explain why +100 is required.
+The active/ROM macro has no start-position, endstop, or area-clearance check.
+Its direct motor move is not an independent physical clearance verification.
+No CFS startup/clear event appears in the retained logs, which do not expose
+the compiled method's internal operations. The path's current absence only
+establishes its current filesystem state, not the historical flag value.

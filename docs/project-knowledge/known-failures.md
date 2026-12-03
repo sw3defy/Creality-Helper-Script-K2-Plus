@@ -314,9 +314,13 @@ request ID dispatched twice about 10.55 seconds apart; the outcome of that
 specific historical retry is unavailable. The exact native retry trigger
 remains unknown. A source review found that ROM-matching `homing.py` checks
 `box.has_flushing_sign()` before axis parsing/homing and calls
-`LEAVE_FLUSH_AREA` when true; the ROM-matching macro forces Y +100 toward the
-rear. Thus stock code has a conditional pre-homing rearward path accessible
-through the nested `G28 Y`, unlike the later `BOX_GO_TO_EXTRUDE_POS` block,
+`LEAVE_FLUSH_AREA` when true; the ROM-matching macro forces `stepper_y` +100.
+This is not logical Y +100. The active/ROM CoreXY transform maps that
+individual motor-coordinate change to logical X +50/Y -50, a front-right
+move if the motor follows its command. Thus stock code has an unguarded
+pre-homing individual-stepper path accessible through the nested `G28 Y`, but
+it does not explain the reported rearward movement under the configured
+kinematics. This differs from the later `BOX_GO_TO_EXTRUDE_POS` block,
 which follows the Y/X G28 calls in the visible override. However,
 `run_gcmd()` emits an INFO `run_gcmd:LEAVE_FLUSH_AREA` record before the forced
 move. That marker is absent from the retained incident interval; this weighs
@@ -411,10 +415,13 @@ must not be applied. No authoritative release note or official source located
 in this review names a retail build that introduced or fixed the reported
 direction behavior.
 
-The source-confirmed `LEAVE_FLUSH_AREA` command is rearward by design
-(`FORCE_MOVE` Y +100). This is a commanded rearward displacement if reached,
-not evidence that the motors moved opposite to their commands. For the
-incident, execution is unconfirmed: the expected pre-execution log marker was
-not found, and the historical flag value is unavailable. The owner-observed
-rearward displacement cannot by itself identify command direction or motor
-response. No adequate step/dir-plus-encoder record exists to compare the two.
+The source-confirmed `LEAVE_FLUSH_AREA` command is `FORCE_MOVE` on the
+`stepper_y` motor coordinate +100. Native CoreXY maps that to X +50/Y -50,
+front-right, assuming correct motor response. Its comment says “leave flush
+area”, but the physical region, intended start point, and clearance check are
+not exposed. For the incident, execution is unconfirmed: the expected
+pre-execution log marker was not found, and the historical flag value is
+unavailable. The owner's rearward observation is not explained by this
+command under the configured transform; there is no adequate incident-time
+command/step/encoder trace to distinguish a different rearward request from
+incorrect physical motor response.

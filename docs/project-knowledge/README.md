@@ -110,12 +110,14 @@ homing path reaches a native `BOX_GO_TO_EXTRUDE_POS` configured at Y=378 and
 nozzle-clean positions around Y=374, so it can include a rearward pre-Z leg
 after XY home. The installed native original-G28 handler also has a conditional
 pre-homing path: when the box flushing-sign guard is true it calls
-`LEAVE_FLUSH_AREA`, whose stock macro forces Y +100 toward the rear before
-axis homing. That is a plausible explanation for the owner's initial extra
-rearward move, but the retained incident log lacks the handler's expected
-execution marker. Because the source logs INFO before the forced move, absence
-weighs against execution, but log completeness and logging configuration are
-not proven, so it is not definitive. The compiled box wrapper contains
+`LEAVE_FLUSH_AREA`, whose stock macro forces `stepper_y` +100 before axis
+homing. This is a CoreXY motor-coordinate move, not logical Y +100: the
+ROM-matching transform predicts X +50/Y -50, toward the front, if the motor
+follows its command. It therefore does not explain the owner's observed
+rearward move under correct response. The retained incident log lacks the
+handler's expected execution marker. Because the source logs INFO before the
+forced move, absence weighs against execution, but log completeness and
+logging configuration are not proven, so it is not definitive. The compiled box wrapper contains
 set/reset/has APIs and a marker path under UDISK; that path is absent now, but
 startup/CFS reset behavior and event-time state are unavailable. `FORCE_MOVE`
 is relative raw stepper travel and bypasses Cartesian homing/range checks;

@@ -297,11 +297,15 @@ implementation or synthetic fixture exists.
 - What caused the owner's initial rearward movement before the first motor
   error? The installed native `homing.py` has a conditional preamble on every
   original G28: if `box.has_flushing_sign()` is true, it calls
-  `LEAVE_FLUSH_AREA` before axis parsing or homing; that macro forces Y +100
-  toward the rear. The Home-Z override's nested `G28 Y` can reach this path
-  before XY homing. However, the expected `run_gcmd:LEAVE_FLUSH_AREA` marker is
+  `LEAVE_FLUSH_AREA` before axis parsing or homing; that macro forces
+  `stepper_y` +100. The ROM-matching CoreXY transform maps that motor delta to
+  logical X +50/Y -50, toward the front, if the motor follows its command.
+  The Home-Z override's nested `G28 Y` can reach this path before XY homing,
+  but the macro is not a source-supported rearward logical-Y explanation for
+  the owner observation. The expected `run_gcmd:LEAVE_FLUSH_AREA` marker is
   absent from the retained incident log, and the event-time flag value is not
-  available. This is a plausible native mechanism, not a confirmed cause.
+  available. The conditional pre-home move itself remains possible, but does
+  not explain the reported rearward direction under the configured kinematics.
   The marker path under `/mnt/UDISK` is absent now and Moonraker's read-only
   `box` object does not expose the flag. Absence of the expected INFO marker
   weighs against execution but is not definitive without a complete log and
@@ -317,6 +321,13 @@ implementation or synthetic fixture exists.
   recovery sets or clears the marker, and whether it is deliberately cleared
   at reboot. A stale marker could request the +100 Y move while the head is
   elsewhere.
+- What physical region is `LEAVE_FLUSH_AREA` intended to clear, and why is
+  positive `stepper_y` the required motor direction? Active/ROM `corexy.py`
+  maps its +100 motor-coordinate move to logical X +50/Y -50, a front-right
+  displacement if the motors follow commands. The macro has no visible
+  start-position or sensor check, and no independent physical-clearance
+  verification. The compiled flag's meaning and intended starting point are
+  unknown.
 - What motor protections are enforced during `LEAVE_FLUSH_AREA`? The visible
   sequence selects `MOTOR_STALL_MODE DATA=1` and changes motor parameter ID 70
   before the nested G28. `FORCE_MOVE` checks motor-controller readiness when
@@ -399,9 +410,11 @@ implementation or synthetic fixture exists.
   the needed homing source in the inspected change set. The flag lifecycle
   across historical builds and the firmware/build used in that anecdote are
   also unknown.
-- During the incident, did the printer receive a native rearward Y command
-  such as the conditional `LEAVE_FLUSH_AREA` +100, or did the motor physically
-  respond in the wrong direction to another command? No synchronized command,
+- During the incident, did the printer receive a native rearward logical-Y
+  command, or did the motor physically respond in the wrong direction to
+  another command? `LEAVE_FLUSH_AREA` is a conditional pre-homing `stepper_y`
+  motor move whose configured CoreXY projection is frontward/rightward, not
+  rearward. No synchronized command,
   step/dir, and encoder trace is available. The expected LEAVE log marker is
   absent, but log completeness and historical `flushing_sign` state are
   unverified. Keep physical movement suspended.
