@@ -8,10 +8,10 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Current checkpoint: `8ecb5eee74f228bfd0e7d7dd48500a75b4c76202` on
+- Current checkpoint: `e49cd85c6486f9969ca1b65c0d80cec649eca929` on
   `development/stock-first`, verified on `origin/development/stock-first`;
-  worktree was clean before TEST 01.11A.
-- Current task: TEST 01.11A port correction is implemented offline. The
+  worktree is clean.
+- Current task: TEST 01.11A Mainsail port correction is complete offline. The
   permanent allocation is Full Fluidd 4408, Full Mainsail 4409, native
   Creality Fluidd 8090, and native Moonraker 7125. Mainsail was corrected from
   the initial 8090 implementation to 4409. Full Fluidd 4408 routing remains
@@ -76,17 +76,18 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex owns the writer slot for TEST 01.11A. Baseline is
-`8ecb5eee74f228bfd0e7d7dd48500a75b4c76202`; changes are ready for commit/push.
-Mainsail's service default/profile, core-update health check, and recovery
-default use 4409. No other active service port changed. Offline Linux WSL
-Python 3.14.4 tests: Mainsail 11/11, Fluidd service/recovery 34/34, full suite
-275 total, 273 passed and 2 skipped. Windows Python 3.15.2 subset: 8 passed,
-2 root-metadata skips; one initial transient Fluidd socket-abort failure
-passed isolation and the repeat run. Python 3.9 syntax grammar passed across
-10 files; no 3.9 runtime was installed. Full Fluidd remains on the accepted
-legacy 8088 because its required 4408 port conflicts with the historical native
-nginx/camera listener; native Fluidd 8090 and route preservation are unverified.
-Do not edit native nginx/network settings. No printer contact. Option 04 stays
-locked. HFR cadence is 0/3 after HFR-002. Next action: commit/push and verify
-the remote branch, then report the 4408 route blocker.
+TEST 01.11A implementation and handover are committed on
+`development/stock-first`. Mainsail's service default/profile, core-update
+health check, and recovery default use 4409. No other active service port
+changed. Offline Linux WSL Python 3.14.4 tests: Mainsail 11/11, Fluidd
+service/recovery 34/34, full suite 275 total, 273 passed and 2 skipped.
+Windows Python 3.15.2 subset: 8 passed, 2 root-metadata skips; one initial
+transient Fluidd socket-abort failure passed isolation and the repeat run.
+Python 3.9 syntax grammar passed across 10 files; no 3.9 runtime was installed.
+Full Fluidd remains on legacy 8088 because required 4408 conflicts with the
+historical native nginx/camera listener. Native Fluidd 8090 and a compliant
+route remain unverified. No native nginx/network settings changed, no printer
+contact occurred, and option 04 stays locked. HFR cadence is 0/3 after HFR-002.
+Writer slot is released. Next action: a future assignment must resolve the
+Full Fluidd 4408/native listener collision using a Stock First-compliant route
+or leave the requirement blocked; do not modify native nginx/network settings.
