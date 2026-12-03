@@ -1202,5 +1202,8 @@ The active Mainsail v2.19.0 service profile and server default now select port
 4409, with bootstrap health checks and recovery journals using the same port.
 The initial offline implementation's 8090 assignment is superseded; its prior
 test-register row remains as an accurate historical result. No native service
-port was changed. Full Fluidd's 4408 assignment remains blocked because
-historical read-only evidence places native nginx and camera routes on 4408.
+port was changed. The master assignment requires Full Fluidd to be presented
+through native nginx on 4408, with native Fluidd restored at that same route
+after disable/removal; native Fluidd no longer has a separate port assignment.
+This is a project requirement, not a verified implementation result. The
+current ownership/integrity/recovery code still lacks mount-aware semantics.

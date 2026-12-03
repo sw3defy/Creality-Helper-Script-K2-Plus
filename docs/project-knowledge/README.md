@@ -27,6 +27,8 @@ not complete until its provenance and outcome are in `test-register.md`.
 | [TEST 01.09 frontend acceptance](../native-frontend-acceptance-0109.md) | Exact native macro preservation, procd evidence, official Fluidd asset, automatic service requirements, and lifecycle acceptance |
 | [TEST 01.09 operation manifest](../test-0109-operation-manifest.md) | Planned paths, offline checks, and physical deployment boundaries |
 | [TEST 01.09A operation manifest](../test-0109a-operation-manifest.md) | Active Fluidd lifecycle implementation, offline results, and physical staging boundary |
+| [Full Fluidd 4408 routing manifest](../fluidd-4408-routing-operation-manifest.md) | Candidate reversible document-root presentation, exact resources, and implementation gates |
+| [Full Fluidd 4408 routing manifest](../fluidd-4408-routing-operation-manifest.md) | Candidate reversible document-root presentation, exact resources, and implementation gates |
 | [Development menu specification](../menu-specification.md) | Approved option 01–05 sequence and current locked/read-only capabilities |
 | [This index](README.md) | Scope and evidence-handling rules |
 
@@ -49,13 +51,13 @@ not complete until its provenance and outcome are in `test-register.md`.
 
 ## Permanent service port architecture
 
-Full Fluidd must use port 4408, Full Mainsail 4409, native Creality Fluidd
-8090, and native Moonraker 7125. See the [architecture decision](architecture-decisions.md)
-and [test register](test-register.md) for the correction and evidence. These
-requirements are not yet fully implemented: historical native nginx evidence
-places native Fluidd and camera routes on 4408, which conflicts with a direct
-Full Fluidd listener. No native configuration change is authorized by the
-offline assignment.
+Full Fluidd must be presented through the existing native nginx listener on
+port 4408 using a reversible, independently owned mechanism; Full Mainsail uses
+4409 and native Moonraker remains on 7125. Native Fluidd is restored on 4408
+when Full Fluidd is disabled or removed and has no separate port allocation.
+Earlier 8088/8090 Full Fluidd and 8090 native Fluidd assignments are superseded.
+See the [architecture decision](architecture-decisions.md) for implementation
+constraints and verification status.
 
 ## Consolidation baseline
 

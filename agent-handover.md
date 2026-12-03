@@ -8,16 +8,20 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Current checkpoint: `e49cd85c6486f9969ca1b65c0d80cec649eca929` on
-  `development/stock-first`, verified on `origin/development/stock-first`;
-  worktree is clean.
-- Current task: TEST 01.11A Mainsail port correction is complete offline. The
-  permanent allocation is Full Fluidd 4408, Full Mainsail 4409, native
-  Creality Fluidd 8090, and native Moonraker 7125. Mainsail was corrected from
-  the initial 8090 implementation to 4409. Full Fluidd 4408 routing remains
-  blocked: historical evidence records stock nginx and native camera routes
-  on 4408. No compliant independent router is established. No printer contact
-  or physical operation occurred.
+- Baseline checkpoint: `85be0aabd5a83bdc4dc13541470243e6d20a277f` on
+  `development/stock-first`, verified on `origin/development/stock-first`.
+  Current branch/HEAD still match this baseline; the port-authority,
+  architecture, test-register, known-failure, unresolved-question, handover,
+  verified-findings documentation changes, routing manifest, and isolated
+  bind-mount helper/test are uncommitted. Python cache directories created by
+  local test runs remain as disposable untracked artifacts.
+- Current task: MASTER ASSIGNMENT — FLUIDD AND MAINSAIL. It supersedes the
+  TEST 01.11A requirement for native Fluidd on a separate port. Permanent
+  ports are Full Fluidd 4408, Full Mainsail 4409, native Moonraker 7125; native
+  Fluidd is preserved for automatic restoration without a separate port.
+  Implement a reversible independently owned mechanism that presents Full
+  Fluidd through the existing native nginx listener without changing stock
+  files/configuration. No printer contact or physical operation is authorized.
 - The target has core `0.3.7-dev`, retained recovery v8, and Full Fluidd
   v1.38.1 installed, enabled, and automatically supervised. This assignment
   used read-only printer access only.
@@ -76,18 +80,23 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-TEST 01.11A implementation and handover are committed on
-`development/stock-first`. Mainsail's service default/profile, core-update
-health check, and recovery default use 4409. No other active service port
-changed. Offline Linux WSL Python 3.14.4 tests: Mainsail 11/11, Fluidd
-service/recovery 34/34, full suite 275 total, 273 passed and 2 skipped.
-Windows Python 3.15.2 subset: 8 passed, 2 root-metadata skips; one initial
-transient Fluidd socket-abort failure passed isolation and the repeat run.
-Python 3.9 syntax grammar passed across 10 files; no 3.9 runtime was installed.
-Full Fluidd remains on legacy 8088 because required 4408 conflicts with the
-historical native nginx/camera listener. Native Fluidd 8090 and a compliant
-route remain unverified. No native nginx/network settings changed, no printer
-contact occurred, and option 04 stays locked. HFR cadence is 0/3 after HFR-002.
-Writer slot is released. Next action: a future assignment must resolve the
-Full Fluidd 4408/native listener collision using a Stock First-compliant route
-or leave the requirement blocked; do not modify native nginx/network settings.
+Codex owns the writer slot for MASTER ASSIGNMENT — FLUIDD AND MAINSAIL.
+Baseline `85be0aabd5a83bdc4dc13541470243e6d20a277f` on
+`development/stock-first` was clean and verified on origin. The port
+requirement is reconciled in AGENTS.md and project knowledge: Full Fluidd
+4408 through native nginx, Full Mainsail 4409, native Moonraker 7125, and no
+separate native Fluidd port. The candidate exact resource manifest is
+`docs/fluidd-4408-routing-operation-manifest.md`.
+
+Current code gap: registry/integrity/recovery support exact files and procd
+resources but not mount identity, preservation of a verification view of the
+covered native document tree, or mount-aware independent recovery. The static
+Fluidd server still expects a private standalone listener. An isolated exact
+bind-mount helper exists in `scripts/stock-first-mounts.py`, with synthetic
+tests in `tests/test_stock_first_mounts.py`; it is not wired into production
+lifecycle/recovery. The seven focused Linux tests passed; the Linux full suite
+passed 280/282 with two Node.js-dependent skips. Continue mount-aware registry,
+integrity, lifecycle, and recovery work; do not claim the route is implemented.
+No printer contact or physical operation is authorized; the motion incident
+safety hold remains active. Update Wiki/live Wiki only at a verified
+milestone. HFR cadence remains 0/3 after HFR-002.

@@ -265,18 +265,21 @@ behavioral parity matrix](../test-0110b-native-behavioral-parity.md).
 
 ## TEST 01.11A — Permanent frontend/native port allocation
 
-The required allocation is Full Fluidd 4408, Full Mainsail 4409, native
-Creality Fluidd 8090, and native Moonraker 7125. These are desired architectural
-ports and must not be reported as physically active without target verification.
-The first offline Mainsail implementation used 8090; TEST 01.11A corrects its
-independent service profile to 4409. Historical read-only evidence records
-native Creality nginx owning port 4408 for native Fluidd and its webcam routes.
-A direct Full Fluidd listener at 4408 conflicts with native nginx in that
-recorded state; the current live listener was not checked in TEST 01.11A.
-The previously tested Full Fluidd service port 8088 remains a legacy deployed
-state until a compliant routing solution is accepted; this does not meet the
-new required allocation. No native nginx, service, network setting, or printer
-state may be changed to force the new ports. Routing remains blocked until an
-independently owned, reversible design preserves native Fluidd access, camera
-routes, Creality Print, CFS, Moonraker, and recovery without a protected stock
-change.
+The initial TEST 01.11A requirement assigned Full Fluidd 4408, Full Mainsail
+4409, native Fluidd 8090, and Moonraker 7125. Its historical result correctly
+identified that native nginx owns 4408. **Superseding master assignment:** Full
+Fluidd remains on 4408 through a reversible, independently owned presentation
+mechanism using the existing native nginx listener; native Fluidd must be
+restored on 4408 after disable/removal and receives no separate port. Full
+Mainsail remains 4409 and Moonraker remains 7125. Full Fluidd 8088/8090 and
+native Fluidd 8090 are superseded allocations, not fallback options.
+
+No native nginx configuration, service, startup file, network setting, or
+original native document file may be modified. The route must preserve the
+native HTTP/WebSocket API proxy and camera paths while Full Fluidd is served.
+The existing ownership, integrity, transaction, and independent recovery
+schemas do not yet represent a live document-root mount. Therefore the design
+is **not implemented or accepted** until exact mount ownership, active-stock
+integrity verification through the covered native tree, crash/interruption
+recovery, and offline lifecycle tests are added. Physical validation remains
+separately restricted by the motion-incident safety hold.

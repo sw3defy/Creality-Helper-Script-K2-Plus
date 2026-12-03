@@ -79,26 +79,25 @@ The required allocation is:
 |---|---:|
 | Full Fluidd | 4408 |
 | Full Mainsail | 4409 |
-| Native Creality Fluidd | 8090 |
 | Native Moonraker | 7125 |
 
 These are architectural requirements, not proof that the current target has
-already been routed to them. Historical read-only evidence records native
-Creality nginx serving native Fluidd and camera routes on port 4408, so Full
-Fluidd cannot bind that port directly on the recorded target state. The earlier
-independently owned Full Fluidd listener at 8088 is a legacy state; do not
-silently treat it as satisfying the required 4408 allocation. Keep native
-Moonraker on 7125 and never change established native service ports to resolve
-an add-on conflict.
+already been routed to them. Native Creality nginx continues to own port 4408;
+Full Fluidd must be presented through that listener by an independently owned,
+reversible mechanism. Preserve the native document tree beneath the add-on
+presentation so disabling/removing Full Fluidd restores native Fluidd on 4408
+automatically. Do not assign native Fluidd a separate port. The previously
+used Full Fluidd ports 8088 and 8090 are superseded and must not be used as
+workarounds. Keep Mainsail on 4409 and Moonraker on 7125.
 
 Any port-routing design must be separately owned, reversible, transactional,
-and exactly represented in ownership/integrity/recovery records. It must keep
-native Fluidd reachable on 8090, retain Moonraker on 7125, and preserve native
-camera, Creality Print, CFS, and other native behavior. Fail closed on occupied
-ports. Do not edit native nginx configuration, native service definitions,
-startup files, or network settings to force the allocation. If no independent
-solution can preserve these requirements, record the conflict and leave the
-route blocked; do not weaken Stock First or claim the requested allocation is
+and exactly represented in ownership/integrity/recovery records. It must
+preserve native nginx API/WebSocket proxying and camera routes, Creality Print,
+CFS, and other native behavior. Fail closed on occupied or unexpected routes.
+Do not edit native nginx configuration, native service definitions, startup
+files, or network settings to force the allocation. If no independent solution
+can preserve these requirements, record the conflict and leave the route
+blocked; do not weaken Stock First or claim the requested allocation is
 implemented.
 
 - Preserve original Creality firmware, scripts, macros, configuration, calibration,

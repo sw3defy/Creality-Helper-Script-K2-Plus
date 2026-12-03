@@ -451,12 +451,13 @@ macro parity, and native behavioral parity remain unverified. Keep option 04
 locked until those gates are separately accepted. Historical Mainsail
 publication logic remains ineligible for restoration.
 
-## TEST 01.11A — Full Fluidd port collision
+## TEST 01.11A — Full Fluidd port collision (superseded requirement)
 
-**BLOCKED (architecture/source evidence):** the required Full Fluidd port is
-4408, but the verified historical native nginx route serves native Fluidd and
-camera endpoints on 4408. A direct Full Fluidd listener cannot bind the same
-address/port while native nginx remains untouched. Moving or editing native
-nginx would violate Stock First. No routing workaround has been accepted or
-tested against the target; retain existing behavior and do not claim the new
-port allocation is active.
+**HISTORICAL BLOCKER, superseded by the master assignment:** native nginx
+serves native Fluidd and camera endpoints on 4408, so a second direct listener
+cannot bind there. The current requirement keeps native nginx and presents the
+Full Fluidd document root through that existing listener; native Fluidd must
+return on 4408 after disable/removal. This historical collision remains true,
+but it is not itself a blocker to the new design. The mount-aware ownership,
+stock-integrity, transaction, and recovery implementation is still incomplete;
+do not claim the new route is implemented or target-accepted.
