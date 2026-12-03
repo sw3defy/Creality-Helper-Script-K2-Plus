@@ -73,3 +73,6 @@ Unknown mounts and modified unowned content fail closed.
 - **Complete suite: 289 tests, 287 passed, 2 skipped** on Ubuntu WSL Python 3.9.25 and 3.15.2; both interpreters produced the same result. The two skips are Node-dependent fixtures because Node is not installed inside that WSL distribution. They are unrelated to the route implementation; prior Windows bridge tests passed separately.
 - Tests ran in a disposable root-owned Linux scratch copy. The working checkout was not normalized or otherwise altered for POSIX permissions.
 - **Target/physical status remains pending or blocked:** this does not verify ARMv7, BusyBox, OpenWrt, K2 nginx, procd, native behavior, reboot persistence, or physical frontend parity. No printer was contacted.
+- Option 04 coexistence regressions: **2/2 passed** on Linux WSL Python 3.15.2. It bound synthetic Fluidd on 4408, Mainsail on 4409 and native Moonraker on 7125 simultaneously and exercised parallel HTTP asset/API requests. It uses synthetic distributions and does not establish full official frontend UI behavior or physical compatibility.
+
+- The Fluidd static-server helper now requires an explicit port and no longer silently selects the superseded 8088 listener; production Fluidd remains served through native nginx on 4408.

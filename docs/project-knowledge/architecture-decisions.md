@@ -344,4 +344,7 @@ changes may reach `main`; unfinished executable code may not. After Web Wiki
 publication, verify the live pages and deployment result.
 
 
-Final regression rerun on 3 December 2026 supersedes the earlier totals in this history: focused route/lifecycle selection 154/154 passed on Python 3.15.2; full suite 289 tests, 287 passed and 2 Node-dependent skips on Python 3.9.25 and 3.15.2. The tests ran in root-owned Ubuntu WSL scratch only and do not establish target compatibility.
+Final regression rerun on 3 December 2026 supersedes the earlier totals in this history: focused route/lifecycle selection 154/154 passed on Python 3.15.2; full suite 291 tests, 289 passed and 2 Node-dependent skips on Python 3.9.25 and 3.15.2. The tests ran in root-owned Ubuntu WSL scratch only and do not establish target compatibility.
+
+
+Option 04 offline coexistence evidence (3 December): two offline tests validated the port posture: one loopback integration test successfully bound synthetic Fluidd 4408, Mainsail 4409 and native Moonraker 7125 simultaneously. Full official frontend UI, native client coexistence and physical service acceptance remain pending.

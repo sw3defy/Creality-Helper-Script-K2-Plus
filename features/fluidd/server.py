@@ -364,7 +364,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--feature-root", required=True)
     parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8088)
+    parser.add_argument(
+        "--port", type=int, required=True,
+        help="Explicit isolated test port; production Fluidd is served by native nginx on 4408.")
     args = parser.parse_args(argv)
     if args.host not in ("0.0.0.0", "127.0.0.1") or not 1 <= args.port <= 65535:
         raise SystemExit("Unsafe listener address or port")

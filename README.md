@@ -27,10 +27,10 @@ physical acceptance.
 
 ## Verification on 3 December
 
-- Full offline regression suite: **289 tests: 287 passed, 2 skipped** on Linux Python
+- Full offline regression suite: **291 tests: 289 passed, 2 skipped** on Linux Python
   3.9.25 and 3.15.2.
 - Focused Fluidd/Mainsail route and lifecycle suite: **154/154 passed** on Python
-  3.15.2, including actual bind mounts in a private Linux mount namespace.
+  3.15.2, including actual bind mounts in a private Linux mount namespace. Two new Linux integration tests verified simultaneous synthetic Fluidd 4408, Mainsail 4409 and Moonraker 7125 listeners, and that the isolated Fluidd helper requires an explicit test port.
 - The two WSL skips require Node.js; the six-test Fluidd authentication bridge
   suite passed on Windows Python 3.15.2 with Node.js 26.13.1.
 - These are offline results. They do not prove target compatibility, native

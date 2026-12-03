@@ -23,4 +23,8 @@ installation remain disabled.
   the current port requirements. Historical native Fluidd 8090 and legacy
   Full Fluidd 8088 instructions are superseded.
 
-- Final rerun: 154/154 focused tests passed; the full suite ran 289 tests with 287 passed and 2 Node-dependent skips on both Linux Python 3.9.25 and 3.15.2.
+- Final rerun: 154/154 focused tests passed; the full suite ran 291 tests with 289 passed and 2 Node-dependent skips on both Linux Python 3.9.25 and 3.15.2.
+
+- Added and passed two synthetic port regressions, including a concurrent-listener integration check for Fluidd 4408, Mainsail 4409 and Moonraker 7125.
+
+- Removed the Fluidd helper's implicit 8088 default; it now requires an explicit isolated listener port.

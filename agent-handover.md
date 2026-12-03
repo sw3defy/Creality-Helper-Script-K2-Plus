@@ -4,7 +4,7 @@
 >
 > Route behavior now implemented offline: reference-bound presentation metadata is atomically published with the Fluidd feature transaction; procd supervisor waits for native Moonraker/nginx readiness and checks exact service identity/route health; disable/update/remove/core-update/recovery restore and verify native Fluidd; integrity rejects a disabled feature that remains mounted. Recent fixes include deterministic tree digest sorting, explicit `urllib.request`, and route-aware health checks.
 >
-> Final regression rerun: focused lifecycle/mount/bootstrap/recovery selection **154/154 PASS** on Ubuntu WSL Python 3.15.2; full suite **289 tests, 287 passed, 2 Node-dependent skips** on both Python 3.9.25 and 3.15.2. Tests ran in a disposable root-owned Linux scratch copy; the shared Windows checkout was not normalized or modified for POSIX ownership.
+> Final regression rerun: focused lifecycle/mount/bootstrap/recovery selection **154/154 PASS** on Ubuntu WSL Python 3.15.2; full suite **291 tests, 289 passed, 2 Node-dependent skips** on both Python 3.9.25 and 3.15.2. Two added Option 04 regressions passed, including simultaneous localhost ports 4408/4409/7125. Tests ran in a disposable root-owned Linux scratch copy; the shared Windows checkout was not normalized or modified for POSIX ownership.
 >
 > Public documentation synchronization is active: separate main-only README worktree, MkDocs Web Wiki clone, and the newly initialized GitHub Wiki. Update/push only verified docs to main; push verified code and docs to `development/stock-first`. Do not merge executable work, enable installer, or publish a release. Verify Actions result on the pushed SHA, Pages deployment/live pages, and remote commit.
 >
