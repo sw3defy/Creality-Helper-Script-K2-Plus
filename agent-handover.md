@@ -8,14 +8,14 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Current checkpoint: `1e37adb42eefc23cfdaf4cb45a0c0aeea203a46d` on
-  `development/stock-first`, verified on `origin/development/stock-first` with
-  a clean worktree before this handover refresh.
-- Current task: continue TEST 01.10B as read-only native motor-control incident
-  analysis, prepare a sanitized Creality incident report, and make independent
-  offline progress on Mainsail. Do not contact or move the printer. Motion
-  acceptance remains blocked. Reuse the incident log/source conclusions in the
-  TEST 01.10B knowledge records; do not repeat broad scans.
+- Current checkpoint: `c075ab6ed7fec8591c6faff1a18baa1d0ed2d760` on
+  `development/stock-first`, verified on `origin/development/stock-first`;
+  worktree was clean before this assignment.
+- Current task: NEXT ASSIGNMENT — IMPLEMENT MAINSAIL, offline. Mainsail v2.19.0
+  server, independent feature profile, procd resources, lifecycle/recovery
+  routing, and synthetic regression coverage are implemented in the worktree.
+  Do not contact or operate the printer. Option 04 remains locked until separate
+  physical acceptance. The native motion incident remains under safety hold.
 - The target has core `0.3.7-dev`, retained recovery v8, and Full Fluidd
   v1.38.1 installed, enabled, and automatically supervised. This assignment
   used read-only printer access only.
@@ -46,11 +46,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   their separate required owner confirmation before those mutations. Do not
   repeat accepted upload, macro inventory, reference capture, core update, or
   unrelated tests.
-- TEST 01.10B targeted bridge regression after the synthetic fixture addition:
-  Windows Python 3.15.2 + Node passed 6/6; Ubuntu WSL Python 3.14.4 passed 4
-  and skipped 2 Node-only fixtures because Node is unavailable in WSL. No full
-  suite was rerun because production code did not change; prior full-suite
-  results remain as recorded in `test-register.md`.
+- Latest Mainsail verification: full Ubuntu WSL Python 3.14.4 suite ran 272
+  tests, 270 passed and 2 skipped; the focused Mainsail/Fluidd feature set ran
+  147 tests, 145 passed and 2 skipped. The focused Mainsail server/lifecycle
+  tests passed 9/9. An initial scratch run failed because the copied source tree
+  retained Windows-user ownership; after fixing ownership in the isolated
+  scratch copy, the suite passed. No printer operation occurred.
 - HFR-001 and HFR-002 are recorded. The cadence is 0/3 after HFR-002.
 - TEST 01.10A remains physically incomplete because its removal/reinstall
   checks are paused after the native motion incident. TEST 01.10B investigation
@@ -73,28 +74,11 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex owns the writer slot for this assignment. The incident report, Mainsail
-manifest, and knowledge update are committed in `16a6c013ff310b331e6d35f76c59993f34901de8`;
-the handover-only follow-up is the sole pending change, based on remote
-checkpoint `1e37adb42eefc23cfdaf4cb45a0c0aeea203a46d`. No regression suite was
-run because no executable code changed. No printer contact, movement, service
-operation, install/removal, or native-file modification occurred.
-
-The first visible Home-Z axis-homing leg is logical Y-negative toward the
-front. The explicit failed-G28 path calls `motor_off()`, clears Klipper's
-homed-axis tracking, and raises before the later same-ID retry. No per-motor
-step/dir, encoder, or driver-readiness trace is available; cause of the earlier
-rearward movement remains UNKNOWN and physical movement remains on hold.
-Historical MR54.01 reports 9/9 successful homing checks without raw traces.
-
-Mainsail v2.19.0 historical UI findings were reused without repeating tests.
-The current checkout has no `features/mainsail/`; the active procd manager is
-Fluidd-specific. The old installer and historical transaction test fixture
-are not production candidates. The new operation manifest records exact
-proposed paths and gates; option 04 remains locked and no Mainsail package is
-installed or activated. HFR cadence remains 0/3 after HFR-002.
-
-Next action: commit and push this handover refresh, then leave physical motion
-on hold. Future Mainsail implementation can start from its operation manifest;
-the motion cause requires Creality's per-motor/encoder and initialization
-evidence.
+Codex owns the writer slot for NEXT ASSIGNMENT — IMPLEMENT MAINSAIL. Starting
+commit `c075ab6ed7fec8591c6faff1a18baa1d0ed2d760` is the current HEAD on
+`development/stock-first`. The implementation is complete offline and pending
+final diff/line-ending review, commit, push, and remote-SHA verification. The
+private release archive is verified at SHA-256
+`c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`; it remains
+outside Git. Option 04 stays locked. No printer access or native change was
+performed. HFR cadence remains 0/3 after HFR-002.

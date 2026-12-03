@@ -23,6 +23,7 @@ import zipfile
 sys.dont_write_bytecode = True
 
 FEATURE_ID = "fluidd"
+FEATURE_LABEL = "Fluidd"
 FEATURE_VERSION = "1.38.1"
 FEATURE_REL = "features/fluidd"
 SERVER_REL = FEATURE_REL + "/server.py"
@@ -39,6 +40,16 @@ PROCD_START_LINK = "/etc/rc.d/S95stock-first-fluidd"
 PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
 PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
 PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
+FEATURE_PROFILES = {
+    "fluidd": {
+        "label": "Fluidd", "version": "1.38.1", "port": 8088,
+        "package_sha256": "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6",
+    },
+    "mainsail": {
+        "label": "Mainsail", "version": "2.19.0", "port": 8090,
+        "package_sha256": "c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a",
+    },
+}
 MOONRAKER_INFO_URL = "http://127.0.0.1:7125/server/info"
 MAX_ARCHIVE_FILES = 400
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
@@ -56,6 +67,75 @@ class FeatureError(RuntimeError):
     pass
 
 
+def configure_feature(feature_id):
+    """Select one exact, independently owned frontend service profile."""
+    global FEATURE_ID, FEATURE_LABEL, FEATURE_VERSION, FEATURE_REL
+    global SERVER_REL, MANIFEST_REL, RECOVERY_SERVER_REL, RUNTIME_PORT
+    global EXPECTED_PACKAGE_SHA256, PROCD_INIT, PROCD_START_LINK
+    global PROCD_STOP_LINK, PROCD_LINK_TARGET, PROCD_RESOURCES
+    profile = FEATURE_PROFILES.get(feature_id)
+    if profile is None:
+        raise FeatureError("The requested feature service profile is not allowlisted")
+    FEATURE_ID = feature_id
+    FEATURE_LABEL = profile["label"]
+    FEATURE_VERSION = profile["version"]
+    FEATURE_REL = "features/" + feature_id
+    SERVER_REL = FEATURE_REL + "/server.py"
+    MANIFEST_REL = FEATURE_REL + "/manifest.json"
+    RECOVERY_SERVER_REL = "scripts/stock-first-feature-payload/{}-server.py".format(feature_id)
+    RUNTIME_PORT = profile["port"]
+    EXPECTED_PACKAGE_SHA256 = profile["package_sha256"]
+    PROCD_INIT = "/etc/init.d/stock-first-" + feature_id
+    if feature_id == "fluidd":
+        PROCD_START_LINK = "/etc/rc.d/S95stock-first-fluidd"
+        PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
+    else:
+        PROCD_START_LINK = "/etc/rc.d/S96stock-first-mainsail"
+        PROCD_STOP_LINK = "/etc/rc.d/K11stock-first-mainsail"
+    PROCD_LINK_TARGET = "../init.d/stock-first-" + feature_id
+    PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
+
+
+@contextlib.contextmanager
+def feature_profile(feature_id):
+    names = ("FEATURE_ID", "FEATURE_LABEL", "FEATURE_VERSION", "FEATURE_REL",
+             "SERVER_REL", "MANIFEST_REL", "RECOVERY_SERVER_REL", "RUNTIME_PORT",
+             "EXPECTED_PACKAGE_SHA256", "PROCD_INIT", "PROCD_START_LINK",
+             "PROCD_STOP_LINK", "PROCD_LINK_TARGET", "PROCD_RESOURCES")
+    previous = {name: globals()[name] for name in names}
+    configure_feature(feature_id)
+    try:
+        yield
+    finally:
+        globals().update(previous)
+
+
+def configure_from_service_resources(resources, bootstrap):
+    paths = {item.get("path") for item in resources if isinstance(item, dict)}
+    if not paths:
+        # Older transaction journals predate feature IDs; only Fluidd could
+        # own a procd service at that schema version.
+        configure_feature("fluidd")
+        return
+    matches = []
+    allowed_resources = getattr(bootstrap, "PROCD_FEATURE_RESOURCES", {
+        "fluidd": {
+            "/etc/init.d/stock-first-fluidd": ("file", 0o755, None),
+            "/etc/rc.d/S95stock-first-fluidd": ("symlink", 0o777,
+                                                  "../init.d/stock-first-fluidd"),
+            "/etc/rc.d/K10stock-first-fluidd": ("symlink", 0o777,
+                                                  "../init.d/stock-first-fluidd"),
+        },
+    })
+    for feature_id, allowed in allowed_resources.items():
+        expected = {"/etc/init.d/stock-first-" + feature_id}
+        if paths == expected or paths == set(allowed):
+            matches.append(feature_id)
+    if len(matches) != 1:
+        raise FeatureError("The registered service resources do not identify one exact feature")
+    configure_feature(matches[0])
+
+
 def procd_init_bytes(app_root=INSTALL_ROOT):
     """Return the exact native procd init definition for the pinned install."""
     if os.path.normpath(app_root) != INSTALL_ROOT:
@@ -68,13 +148,14 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
             "    [ ! -e /mnt/UDISK/.stock-first-procd-transaction.json ] || return 0\n"
             "    [ ! -e /mnt/UDISK/.stock-first-feature-lifecycle.json ] || return 0\n"
             "    procd_open_instance\n"
-            "    procd_set_param command /bin/sh -c 'while [ ! -r {root}/scripts/stock-first-feature-service.py ]; do sleep 2; done; exec /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --supervise-fluidd'\n"
+            "    procd_set_param command /bin/sh -c 'while [ ! -r {root}/scripts/stock-first-feature-service.py ]; do sleep 2; done; exec /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --supervise-{feature}'\n"
             "    procd_set_param respawn 3600 5 5\n"
             "    procd_set_param term_timeout 10\n"
             "    procd_set_param stdout 1\n"
             "    procd_set_param stderr 1\n"
             "    procd_close_instance\n"
-            "}\n").replace("{root}", INSTALL_ROOT).encode("ascii")
+            "}\n").replace("{root}", INSTALL_ROOT).replace(
+                "{feature}", FEATURE_ID).encode("ascii")
 
 
 def procd_resource_paths(enabled):
@@ -110,7 +191,8 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
                 raise FeatureError("A core transaction is in progress")
             _read_registry(_load_bootstrap_module(app_root), app_root)
             feature_root = os.path.join(app_root, FEATURE_REL)
-            load_distribution = _import(source, "stock_first_procd_fluidd_server").load_distribution
+            load_distribution = _import(
+                source, "stock_first_procd_{}_server".format(FEATURE_ID)).load_distribution
             load_distribution(feature_root)
             return True
         except (OSError, ValueError, FeatureError, RuntimeError):
@@ -186,16 +268,17 @@ def _safe_zip_name(name):
             not (len(parts[0]) >= 2 and parts[0][1] == ":"))
 
 
-def prepare_fluidd_files(archive_path, expected_sha256=EXPECTED_PACKAGE_SHA256,
+def prepare_fluidd_files(archive_path, expected_sha256=None,
                          server_source=None):
-    """Return exact root-owned package bytes without altering the release ZIP."""
+    """Return exact frontend package bytes without altering the release ZIP."""
+    expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
     if not SHA_RE.fullmatch(expected_sha256):
         raise FeatureError("The expected Fluidd package digest is invalid")
     if sha256_file(archive_path) != expected_sha256:
         raise FeatureError("The Fluidd package digest does not match the official release")
     server_source = server_source or os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "features", "fluidd", "server.py")
+        *FEATURE_REL.split("/"), "server.py")
     with open(server_source, "rb") as stream:
         server_bytes = stream.read(MAX_FILE_BYTES + 1)
     if len(server_bytes) > MAX_FILE_BYTES:
@@ -433,7 +516,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         except Exception as error:
             raise FeatureError("Native printer state is unavailable; Fluidd activation is blocked") from error
         recovery = _import(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
-                           "stock_first_procd_fluidd_printer_state")
+                           "stock_first_procd_{}_printer_state".format(FEATURE_ID))
         safe, reason = recovery.evaluate_static_uninstall_status(printer_state)
         if not safe:
             raise FeatureError("Native printer must be idle before Fluidd activation: " + reason)
@@ -441,9 +524,9 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         if not healthy:
             raise FeatureError("Native services are not verified: " + reason)
         moonraker = _import(os.path.join(app_root, "scripts", "stock-moonraker.py"),
-                            "stock_first_procd_fluidd_moonraker")
+                            "stock_first_procd_{}_moonraker".format(FEATURE_ID))
         if moonraker.inspect_installed(app_root).get("classification") != moonraker.STOCK:
-            raise FeatureError("Fluidd requires healthy, verified stock Moonraker")
+            raise FeatureError("{} requires healthy, verified stock Moonraker".format(FEATURE_LABEL))
         if recovery_manager.reference_module is None:
             recovery_manager._load_reference_module(os.path.join(
                 app_root, "scripts", "stock-first-reference.py"))
@@ -451,17 +534,19 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             raise FeatureError("The approved device history is unavailable")
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
-            raise FeatureError("Fluidd must be installed before activation")
+            raise FeatureError("{} must be installed before activation".format(FEATURE_LABEL))
         if feature["transaction_state"] == "active":
-            raise FeatureError("Fluidd is already enabled or has stale service state")
+            raise FeatureError("{} is already enabled or has stale service state".format(FEATURE_LABEL))
         if feature["transaction_state"] != "disabled":
-            raise FeatureError("Fluidd ownership state is not activatable")
+            raise FeatureError("{} ownership state is not activatable".format(FEATURE_LABEL))
         if not (confirm or recovery_manager.ui.confirm)(
-                "Enable and start official Fluidd v1.38.1 under native procd?"):
+                "Enable and start official {} v{} under native procd?".format(
+                    FEATURE_LABEL, FEATURE_VERSION)):
             return False
         prior = list(feature.get("service_resources", []))
         journal = {
-            "schema": 1, "transaction": secrets.token_hex(16),
+            "schema": 1, "feature": FEATURE_ID,
+            "transaction": secrets.token_hex(16),
             "operation": "enable", "phase": "prepared",
             "prior_registry_digest": core.registry_digest(registry),
             "prior_feature": json.loads(json.dumps(feature)),
@@ -538,7 +623,8 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
         for item in resources:
             _verify_procd_entry(item)
         journal_path = _write_procd_journal(core, udisk_root, {
-            "schema": 1, "transaction": secrets.token_hex(16),
+            "schema": 1, "feature": FEATURE_ID,
+            "transaction": secrets.token_hex(16),
             "operation": "disable", "phase": "prepared",
             "prior_registry_digest": core.registry_digest(registry),
             "prior_feature": json.loads(json.dumps(feature)),
@@ -578,9 +664,11 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
         return False
     bootstrap.secure_file(journal_path)
     journal = bootstrap.load_json_unique(journal_path)
-    if (not isinstance(journal, dict) or set(journal) != {
+    if (not isinstance(journal, dict) or set(journal) not in ({
             "schema", "transaction", "operation", "phase",
-            "prior_registry_digest", "prior_feature"} or
+            "prior_registry_digest", "prior_feature"}, {
+            "schema", "feature", "transaction", "operation", "phase",
+            "prior_registry_digest", "prior_feature"}) or
             journal["schema"] != 1 or journal["operation"] not in ("enable", "disable", "remove") or
             journal["phase"] not in ("prepared", "registry-enabled", "registry-disabled") or
             not re.fullmatch(r"[0-9a-f]{32}", str(journal["transaction"])) or
@@ -595,6 +683,19 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
     registry = bootstrap.load_json_unique(registry_path)
     bootstrap.validate_registry_data(registry, app_root, verify_files=False)
     bootstrap.validate_install_layout(app_root, registry)
+    if "feature" in journal and journal["feature"] not in FEATURE_PROFILES:
+        raise FeatureError("The interrupted service journal names an unknown feature")
+    if journal.get("feature") in FEATURE_PROFILES:
+        configure_feature(journal["feature"])
+    else:
+        matches = [feature_id for feature_id, feature in registry["features"].items()
+                   if feature_id in FEATURE_PROFILES and
+                   feature.get("version") == prior.get("version") and
+                   feature.get("owned_paths") == prior.get("owned_paths")]
+        if len(matches) != 1:
+            raise FeatureError("The interrupted service journal does not identify one exact feature")
+        if matches[0] != FEATURE_ID:
+            configure_feature(matches[0])
     for registered_feature in registry["features"].values():
         for item in registered_feature["owned_paths"]:
             path = os.path.join(app_root, *item["path"].split("/"))
@@ -916,7 +1017,7 @@ def probe_health(port, package_sha256, timeout=1.0, opener=None):
             return False
         payload = response.read(4096)
         result = json.loads(payload.decode("ascii"))
-        return (result == {"status": "ok", "feature": "fluidd",
+        return (result == {"status": "ok", "feature": FEATURE_ID,
                            "version": FEATURE_VERSION,
                            "package_sha256": package_sha256})
     except (OSError, ValueError, UnicodeError, http.client.HTTPException):
@@ -1019,7 +1120,7 @@ def start_process(app_root, *, port=RUNTIME_PORT, popen=None,
     if popen is None:
         popen = subprocess.Popen
     diagnostics_root = diagnostics_root or os.path.join(
-        os.path.dirname(app_root), "stock-first-helper-diagnostics", "fluidd")
+        os.path.dirname(app_root), "stock-first-helper-diagnostics", FEATURE_ID)
     if not os.path.exists(diagnostics_root):
         os.makedirs(diagnostics_root, mode=0o700)
         os.chown(diagnostics_root, 0, 0)
@@ -1296,7 +1397,7 @@ def recover_lifecycle_journal(independent_root, app_root, *, proc_root="/proc",
                 "prior_registry_digest", "prior_feature", "runtime", "port",
                 "package_sha256"}
     if (not isinstance(journal, dict) or set(journal) != required or
-            journal["schema"] != 1 or journal["feature"] != FEATURE_ID or
+            journal["schema"] != 1 or journal["feature"] not in FEATURE_PROFILES or
             journal["operation"] not in ("activate", "disable") or
             journal["phase"] not in ("prepared", "process-ready", "process-stopped",
                                      "registry-active", "registry-disabled") or
@@ -1305,6 +1406,8 @@ def recover_lifecycle_journal(independent_root, app_root, *, proc_root="/proc",
             not SHA_RE.fullmatch(str(journal["package_sha256"])) or
             type(journal["port"]) is not int):
         raise FeatureError("The interrupted feature lifecycle journal is invalid")
+    configure_feature(journal["feature"])
+    service.configure_feature(journal["feature"])
     if journal["prior_feature"].get("service_resources"):
         recovered = service.recover_procd_lifecycle_journal(
             independent_root, app_root, journal)
@@ -1315,7 +1418,7 @@ def recover_lifecycle_journal(independent_root, app_root, *, proc_root="/proc",
         return True
     retained_server = os.path.join(
         independent_root, "scripts", "stock-first-feature-payload",
-        "fluidd-server.py")
+        os.path.basename(RECOVERY_SERVER_REL))
     runtime = journal["runtime"]
     if runtime is not None:
         runtime = service._load_runtime_runtime(runtime)
@@ -1387,17 +1490,19 @@ def recover_lifecycle_journal(independent_root, app_root, *, proc_root="/proc",
 
 
 class FluiddLifecycle:
-    """Option 03 feature lifecycle that composes with the accepted file exchange."""
+    """Pinned frontend lifecycle over the accepted feature transaction manager."""
 
     def __init__(self, app_root, recovery_manager):
         self.app_root = os.path.abspath(app_root)
         self.recovery = recovery_manager
         self.bootstrap = recovery_manager.bootstrap
 
-    def install_and_activate(self, archive_path, *, expected_sha256=EXPECTED_PACKAGE_SHA256,
+    def install_and_activate(self, archive_path, *, expected_sha256=None,
                              confirm=None, fault_hook=None):
+        expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
         if expected_sha256 != EXPECTED_PACKAGE_SHA256:
-            raise FeatureError("Only the pinned official Fluidd v1.38.1 package is accepted")
+            raise FeatureError("Only the pinned official {} v{} package is accepted".format(
+                FEATURE_LABEL, FEATURE_VERSION))
         registry_path, registry = _read_registry(self.bootstrap, self.app_root)
         if FEATURE_ID in registry["features"]:
             raise FeatureError("Fluidd is already installed; use its verified update flow")
@@ -1406,7 +1511,8 @@ class FluiddLifecycle:
         files = prepare_fluidd_files(
             archive_path, expected_sha256, server_source=server_source)
         if not (confirm or self.recovery.ui.confirm)(
-                "Install and activate official Fluidd v1.38.1 with native Moonraker?"):
+                "Install and activate official {} v{} with native Moonraker?".format(
+                    FEATURE_LABEL, FEATURE_VERSION)):
             return False
         installed = self.recovery.transact_static_feature(
             "install", FEATURE_ID, version=FEATURE_VERSION, files=files,
@@ -1427,16 +1533,19 @@ class FluiddLifecycle:
     def disable(self, *, confirm=None, **kwargs):
         return disable_procd(self.app_root, self.recovery, confirm=confirm, **kwargs)
 
-    def update(self, archive_path, *, expected_sha256=EXPECTED_PACKAGE_SHA256,
+    def update(self, archive_path, *, expected_sha256=None,
                confirm=None, fault_hook=None):
+        expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
         if expected_sha256 != EXPECTED_PACKAGE_SHA256:
-            raise FeatureError("Only the pinned official Fluidd v1.38.1 package is accepted")
+            raise FeatureError("Only the pinned official {} v{} package is accepted".format(
+                FEATURE_LABEL, FEATURE_VERSION))
         _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Fluidd is not installed")
         if not (confirm or self.recovery.ui.confirm)(
-                "Update the independently owned Fluidd files, preserving native Creality services?"):
+                "Update the independently owned {} files, preserving native Creality services?".format(
+                    FEATURE_LABEL)):
             return False
         was_active = feature.get("transaction_state") == "active"
         if was_active:
@@ -1463,7 +1572,8 @@ class FluiddLifecycle:
         if not feature:
             return True
         if not (confirm or self.recovery.ui.confirm)(
-                "Remove the independently owned Fluidd files and stop only their verified process?"):
+                "Remove the independently owned {} files and stop only their verified process?".format(
+                    FEATURE_LABEL)):
             return False
         was_active = feature.get("transaction_state") == "active"
         if was_active and not self.disable(confirm=lambda _message: True):
@@ -1476,7 +1586,8 @@ class FluiddLifecycle:
             raise FeatureError("Fluidd boot links remain enabled after disable")
         udisk_root = os.path.dirname(self.app_root)
         journal_path = _write_procd_journal(self.bootstrap, udisk_root, {
-            "schema": 1, "transaction": secrets.token_hex(16),
+            "schema": 1, "feature": FEATURE_ID,
+            "transaction": secrets.token_hex(16),
             "operation": "remove", "phase": "prepared",
             "prior_registry_digest": self.bootstrap.registry_digest(registry),
             "prior_feature": json.loads(json.dumps(feature)),
@@ -1500,19 +1611,52 @@ class FluiddLifecycle:
         return removed
 
 
+class MainsailLifecycle(FluiddLifecycle):
+    """Independent Mainsail profile using the same proven transaction engine."""
+
+    def _profile_call(self, method, *args, **kwargs):
+        with feature_profile("mainsail"):
+            return getattr(super(MainsailLifecycle, self), method)(*args, **kwargs)
+
+    def install_and_activate(self, *args, **kwargs):
+        return self._profile_call("install_and_activate", *args, **kwargs)
+
+    def health(self, *args, **kwargs):
+        return self._profile_call("health", *args, **kwargs)
+
+    def activate(self, *args, **kwargs):
+        return self._profile_call("activate", *args, **kwargs)
+
+    def disable(self, *args, **kwargs):
+        return self._profile_call("disable", *args, **kwargs)
+
+    def update(self, *args, **kwargs):
+        return self._profile_call("update", *args, **kwargs)
+
+    def remove(self, *args, **kwargs):
+        return self._profile_call("remove", *args, **kwargs)
+
+
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--check-fluidd-enabled", action="store_true")
     modes.add_argument("--supervise-fluidd", action="store_true")
+    modes.add_argument("--check-mainsail-enabled", action="store_true")
+    modes.add_argument("--supervise-mainsail", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.check_mainsail_enabled or args.supervise_mainsail:
+            configure_feature("mainsail")
         if args.check_fluidd_enabled:
+            return 0 if _fluidd_service_enabled() else 1
+        if args.check_mainsail_enabled:
             return 0 if _fluidd_service_enabled() else 1
         return run_procd_fluidd()
     except Exception as error:
-        print("Stock First Fluidd service is not ready: " + str(error),
+        print("Stock First {} service is not ready: {}".format(
+            FEATURE_LABEL, error),
               file=sys.stderr)
         return 1
 

@@ -37,15 +37,17 @@ LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
 
 
-def _stop_fluidd(feature_id, feature, app_root):
-    if feature_id != "fluidd":
+def _stop_owned_frontend(feature_id, feature, app_root):
+    if feature_id not in ("fluidd", "mainsail"):
         return False
     path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
-    module = importlib.util.spec_from_file_location("stock_first_fluidd_recovery", path)
+    module = importlib.util.spec_from_file_location(
+        "stock_first_{}_recovery".format(feature_id), path)
     if module is None or module.loader is None:
         return False
     service = importlib.util.module_from_spec(module)
     module.loader.exec_module(service)
+    service.configure_feature(feature_id)
     if feature.get("service_resources"):
         service.stop_procd_feature_resources(feature)
     else:
@@ -53,7 +55,9 @@ def _stop_fluidd(feature_id, feature, app_root):
     return True
 
 
-RECOVERY_HANDLERS = {"fluidd": _stop_fluidd}
+RECOVERY_HANDLERS = {"fluidd": _stop_owned_frontend,
+                     "mainsail": _stop_owned_frontend}
+_stop_fluidd = _stop_owned_frontend  # historical internal name retained for regression callers
 
 REVERT_CONFIRMATION = (
     "This will revert your printer to Stock Creality operation.\n"
@@ -594,7 +598,8 @@ class RecoveryManager:
             payloads.append((relative, data, mode))
         with core.operation_lock(self.udisk_root):
             self._require_no_owned_exchange(
-                allow_procd_removal=(action == "remove" and feature_id == "fluidd"))
+                allow_procd_removal=(action == "remove" and
+                                     feature_id in ("fluidd", "mainsail")))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
             registry = self._verify_static_uninstall_preconditions()
@@ -999,6 +1004,16 @@ class RecoveryManager:
             raise RecoveryError("Independent procd recovery support is unavailable.")
         module = importlib.util.module_from_spec(service)
         service.loader.exec_module(module)
+        procd_journal_path = os.path.join(
+            os.path.dirname(self.app_root), PROCD_JOURNAL)
+        self.bootstrap.secure_file(procd_journal_path)
+        procd_journal = self.bootstrap.load_json_unique(procd_journal_path)
+        if procd_journal.get("feature") in ("fluidd", "mainsail"):
+            module.configure_feature(procd_journal["feature"])
+        else:
+            module.configure_from_service_resources(
+                procd_journal["prior_feature"].get("service_resources", []),
+                self.bootstrap)
         try:
             recovered = module.recover_procd_transaction(
                 independent_root, self.app_root)
@@ -1015,7 +1030,7 @@ class RecoveryManager:
         if not self._verify_library_history():
             raise RecoveryError("The device-specific operation history failed verification.")
         if not self._record_library_event("feature_recovery", {
-                "feature": "fluidd", "result": "prior-service-state-verified"}):
+                "feature": module.FEATURE_ID, "result": "prior-service-state-verified"}):
             raise RecoveryError("The verified procd recovery could not be recorded.")
         self.ui.final_result("Service recovery verified",
                              "The prior exact procd service state and stock integrity were restored.",
@@ -1042,6 +1057,12 @@ class RecoveryManager:
             raise RecoveryError("Independent feature recovery support is unavailable.")
         service_module = importlib.util.module_from_spec(service)
         service.loader.exec_module(service_module)
+        lifecycle_journal_path = os.path.join(
+            os.path.dirname(self.app_root), LIFECYCLE_JOURNAL)
+        self.bootstrap.secure_file(lifecycle_journal_path)
+        lifecycle_journal = self.bootstrap.load_json_unique(lifecycle_journal_path)
+        if lifecycle_journal.get("feature") in ("fluidd", "mainsail"):
+            service_module.configure_feature(lifecycle_journal["feature"])
         try:
             recovered = service_module.recover_lifecycle_journal(
                 independent_root, self.app_root)
@@ -1051,7 +1072,8 @@ class RecoveryManager:
         if not recovered:
             raise RecoveryError("The pending feature lifecycle was not recovered.")
         self._record_library_event("feature_recovery", {
-            "feature": "fluidd", "result": "verified-disabled"})
+            "feature": lifecycle_journal.get("feature", "fluidd"),
+            "result": "verified-disabled"})
         if self._run_checker_bundle(independent_root) != 0:
             raise RecoveryError("Approved stock integrity failed after lifecycle recovery.")
         if not self._verify_library_history():

@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""Serve official Mainsail assets with a narrow native-auth browser bridge."""
+
+import argparse
+import hashlib
+import http.server
+import json
+import os
+import posixpath
+import re
+import stat
+import sys
+import urllib.parse
+import mimetypes
+
+
+MAX_MANIFEST_BYTES = 2 * 1024 * 1024
+MAX_ASSET_BYTES = 64 * 1024 * 1024
+MAX_INDEX_BYTES = 2 * 1024 * 1024
+AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
+
+# Creality Moonraker exposes these authorization methods over HTTP only.
+# This browser-side bridge invokes the same native endpoints from the original
+# client, preserving Moonraker's real client IP, login, and one-shot token
+# binding. All other WebSocket JSON-RPC remains untouched.
+AUTH_BRIDGE_JS = r'''(() => {
+"use strict";
+if (window.__stockFirstMoonrakerAuthBridge) return;
+const NativeWebSocket = window.WebSocket;
+if (!NativeWebSocket || !NativeWebSocket.prototype) return;
+const nativeSend = NativeWebSocket.prototype.send;
+const sessions = new WeakMap();
+const routes = {
+  "access.info": ["GET", "access/info"],
+  "access.get_user": ["GET", "access/user"],
+  "access.users.list": ["GET", "access/users/list"],
+  "access.oneshot_token": ["GET", "access/oneshot_token"],
+  "access.get_api_key": ["GET", "access/api_key"],
+  "access.login": ["POST", "access/login"],
+  "access.logout": ["POST", "access/logout"],
+  "access.refresh_jwt": ["POST", "access/refresh_jwt"],
+  "access.post_user": ["POST", "access/user"],
+  "access.delete_user": ["DELETE", "access/user"],
+  "access.user.password": ["POST", "access/user/password"],
+  "access.post_api_key": ["POST", "access/api_key"]
+};
+function nativeBase(socket) {
+  const url = new URL(socket.url, window.location.href);
+  if (url.protocol === "ws:") url.protocol = "http:";
+  else if (url.protocol === "wss:") url.protocol = "https:";
+  else return null;
+  if (!url.pathname.endsWith("/websocket")) return null;
+  url.pathname = url.pathname.slice(0, -"websocket".length);
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  url.search = "";
+  url.hash = "";
+  return url;
+}
+function deliver(socket, request, payload) {
+  if (request.id === undefined || request.id === null ||
+      socket.readyState !== NativeWebSocket.OPEN) return;
+  const response = {jsonrpc: "2.0", id: request.id};
+  if (payload.error) response.error = payload.error;
+  else response.result = payload.result;
+  socket.dispatchEvent(new MessageEvent("message", {
+    data: JSON.stringify(response)
+  }));
+}
+function nativeError(payload, status) {
+  if (payload && payload.error && Number.isInteger(payload.error.code)) {
+    return payload.error;
+  }
+  return {code: status || 502,
+          message: "Native Moonraker authorization request was rejected"};
+}
+function bridgeRequest(socket, request, route) {
+  const base = nativeBase(socket);
+  if (!base) return false;
+  const [method, path] = route;
+  const url = new URL(path, base);
+  const headers = {"Accept": "application/json"};
+  const session = sessions.get(socket) || {};
+  if (session.accessToken) headers.Authorization = "Bearer " + session.accessToken;
+  else if (session.apiKey) headers["X-Api-Key"] = session.apiKey;
+  const options = {method, headers, mode: "cors", credentials: "omit",
+                   cache: "no-store", redirect: "error"};
+  if (method !== "GET") {
+    headers["Content-Type"] = "application/json";
+    const body = Object.assign({}, request.params || {});
+    if (request.method === "access.login") body.action = "user_logged_in";
+    options.body = JSON.stringify(body);
+  }
+  fetch(url.href, options).then(async response => {
+    let payload;
+    try { payload = await response.json(); }
+    catch (_error) { payload = null; }
+    if (!payload || !response.ok || payload.error ||
+        !Object.prototype.hasOwnProperty.call(payload, "result")) {
+      deliver(socket, request, {error: nativeError(payload, response.status)});
+      return;
+    }
+    const result = payload.result;
+    const current = sessions.get(socket) || {};
+    if ((request.method === "access.login" ||
+         request.method === "access.refresh_jwt") && result &&
+        typeof result.token === "string") {
+      current.accessToken = result.token;
+      current.apiKey = null;
+    } else if (request.method === "access.logout") {
+      current.accessToken = null;
+      current.apiKey = null;
+    } else if (request.method === "access.post_api_key" &&
+               typeof result === "string") {
+      current.apiKey = result;
+    }
+    sessions.set(socket, current);
+    deliver(socket, request, {result});
+  }).catch(() => {
+    deliver(socket, request, {error: {
+      code: 502, message: "Native Moonraker authorization endpoint is unavailable"
+    }});
+  });
+  return true;
+}
+NativeWebSocket.prototype.send = function(data) {
+  if (this.readyState !== NativeWebSocket.OPEN || typeof data !== "string") {
+    return nativeSend.call(this, data);
+  }
+  let request;
+  try { request = JSON.parse(data); }
+  catch (_error) { return nativeSend.call(this, data); }
+  if (request && request.method === "server.connection.identify" &&
+      request.params && typeof request.params === "object") {
+    const params = request.params;
+    const token = params.access_token;
+    const apiKey = params.api_key;
+    sessions.set(this, {
+      accessToken: typeof token === "string" && token.length <= 8192 &&
+        !/[\r\n]/.test(token) ? token : null,
+      apiKey: typeof apiKey === "string" && apiKey.length <= 256 &&
+        !/[\r\n]/.test(apiKey) ? apiKey : null
+    });
+  }
+  const route = request && routes[request.method];
+  if (route && bridgeRequest(this, request, route)) return;
+  return nativeSend.call(this, data);
+};
+window.__stockFirstMoonrakerAuthBridge = true;
+})();
+'''
+
+
+class MainsailError(RuntimeError):
+    pass
+
+
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise MainsailError("Mainsail manifest contains duplicate JSON keys")
+        result[key] = value
+    return result
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        while True:
+            chunk = stream.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _safe_regular(path):
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) & 0o022 or info.st_nlink != 1):
+        raise MainsailError("Mainsail asset metadata is unsafe")
+    return info
+
+
+def load_distribution(feature_root):
+    feature_root = os.path.abspath(feature_root)
+    if os.path.islink(feature_root) or not os.path.isdir(feature_root):
+        raise MainsailError("Mainsail feature root is unavailable")
+    info = os.lstat(feature_root)
+    if info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700:
+        raise MainsailError("Mainsail feature root permissions are unsafe")
+    manifest_path = os.path.join(feature_root, "manifest.json")
+    manifest_info = _safe_regular(manifest_path)
+    if manifest_info.st_size > MAX_MANIFEST_BYTES:
+        raise MainsailError("Mainsail manifest is too large")
+    with open(manifest_path, "r", encoding="utf-8") as stream:
+        manifest = json.load(stream, object_pairs_hook=_unique_pairs)
+    if (not isinstance(manifest, dict) or set(manifest) != {
+            "schema", "version", "package_sha256", "files"} or
+            manifest["schema"] != 1 or manifest["version"] != "2.19.0" or
+            not isinstance(manifest["package_sha256"], str) or
+            len(manifest["package_sha256"]) != 64 or
+            any(ch not in "0123456789abcdef" for ch in manifest["package_sha256"]) or
+            not isinstance(manifest["files"], dict) or "index.html" not in manifest["files"]):
+        raise MainsailError("Mainsail manifest structure is invalid")
+    root = os.path.join(feature_root, "www")
+    root_info = os.lstat(root)
+    if (not stat.S_ISDIR(root_info.st_mode) or root_info.st_uid != 0 or
+            root_info.st_gid != 0 or stat.S_IMODE(root_info.st_mode) != 0o700):
+        raise MainsailError("Mainsail web root metadata is unsafe")
+    files = {}
+    total = 0
+    for relative, expected in manifest["files"].items():
+        if (not isinstance(relative, str) or not relative or relative.startswith("/") or
+                "\\" in relative or posixpath.normpath(relative) != relative or
+                relative in (".", "..") or relative.startswith("../") or
+                not isinstance(expected, str) or len(expected) != 64 or
+                any(ch not in "0123456789abcdef" for ch in expected)):
+            raise MainsailError("Mainsail asset manifest entry is invalid")
+        target = os.path.abspath(os.path.join(root, *relative.split("/")))
+        if os.path.commonpath((root, target)) != root:
+            raise MainsailError("Mainsail asset path escaped its web root")
+        current = root
+        for component in relative.split("/"):
+            current = os.path.join(current, component)
+            if os.path.islink(current):
+                raise MainsailError("Symbolic links are not allowed in Mainsail assets")
+        asset_info = _safe_regular(target)
+        total += asset_info.st_size
+        if total > MAX_ASSET_BYTES:
+            raise MainsailError("Mainsail distribution exceeds the asset size limit")
+        if _sha256_file(target) != expected:
+            raise MainsailError("A Mainsail asset does not match its manifest")
+        files[relative] = target
+    return root, manifest, files
+
+
+def make_handler(root, manifest, files):
+    package_digest = manifest["package_sha256"]
+    version = manifest["version"]
+
+    class MainsailHandler(http.server.BaseHTTPRequestHandler):
+        server_version = "StockFirstMainsail/1"
+        sys_version = ""
+
+        def log_message(self, _format, *args):
+            return None
+
+        def do_POST(self):
+            self.send_error(405)
+
+        do_PUT = do_POST
+        do_DELETE = do_POST
+        do_PATCH = do_POST
+
+        def do_HEAD(self):
+            self._serve(head_only=True)
+
+        def do_GET(self):
+            self._serve(head_only=False)
+
+        def _serve(self, head_only):
+            parsed = urllib.parse.urlsplit(self.path)
+            try:
+                decoded = urllib.parse.unquote(parsed.path, errors="strict")
+            except (UnicodeError, ValueError):
+                self.send_error(400)
+                return
+            if decoded == "/healthz":
+                payload = json.dumps({
+                    "status": "ok", "feature": "mainsail", "version": version,
+                    "package_sha256": package_digest,
+                }, sort_keys=True, separators=(",", ":")).encode("ascii")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if not head_only:
+                    self.wfile.write(payload)
+                return
+            if decoded == AUTH_BRIDGE_PATH:
+                payload = AUTH_BRIDGE_JS.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                if not head_only:
+                    self.wfile.write(payload)
+                return
+            if ("\\" in decoded or "\x00" in decoded or
+                    any(part == ".." for part in decoded.split("/"))):
+                self.send_error(404)
+                return
+            relative = posixpath.normpath(decoded.lstrip("/"))
+            if relative in ("", "."):
+                relative = "index.html"
+            if relative not in files:
+                if posixpath.splitext(relative)[1]:
+                    self.send_error(404)
+                    return
+                relative = "index.html"
+            target = files[relative]
+            if os.path.commonpath((root, target)) != root:
+                self.send_error(404)
+                return
+            try:
+                info = _safe_regular(target)
+                page = None
+                if relative == "index.html":
+                    if info.st_size > MAX_INDEX_BYTES:
+                        raise MainsailError("Mainsail entry document exceeds its limit")
+                    with open(target, "rb") as stream:
+                        page = stream.read(MAX_INDEX_BYTES + 1)
+                    if len(page) > MAX_INDEX_BYTES:
+                        raise MainsailError("Mainsail entry document exceeds its limit")
+                    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
+                    if match is None:
+                        raise MainsailError("Mainsail entry document has no head close tag")
+                    tag = ("<script src=\"{}\"></script>".format(
+                        AUTH_BRIDGE_PATH)).encode("ascii")
+                    page = page[:match.start()] + tag + page[match.start():]
+                self.send_response(200)
+                self.send_header("Content-Type", mimetypes.guess_type(target)[0] or
+                                 "application/octet-stream")
+                self.send_header("Content-Length", str(len(page) if page is not None
+                                                         else info.st_size))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-cache" if relative == "index.html"
+                                 else "public, max-age=31536000, immutable")
+                self.end_headers()
+                if head_only:
+                    return
+                if page is not None:
+                    self.wfile.write(page)
+                    return
+                with open(target, "rb") as stream:
+                    while True:
+                        chunk = stream.read(64 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (OSError, MainsailError):
+                if not self.wfile.closed:
+                    self.send_error(503)
+
+    return MainsailHandler
+
+
+def serve(feature_root, host, port):
+    root, manifest, files = load_distribution(feature_root)
+    handler = make_handler(root, manifest, files)
+    server = http.server.ThreadingHTTPServer((host, port), handler)
+    server.daemon_threads = True
+    server.serve_forever(poll_interval=0.25)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--feature-root", required=True)
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=8090)
+    args = parser.parse_args(argv)
+    if args.host not in ("0.0.0.0", "127.0.0.1") or not 1 <= args.port <= 65535:
+        raise SystemExit("Unsafe listener address or port")
+    try:
+        serve(args.feature_root, args.host, args.port)
+    except (OSError, ValueError, MainsailError) as error:
+        print("Mainsail static server failed: {}".format(error), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

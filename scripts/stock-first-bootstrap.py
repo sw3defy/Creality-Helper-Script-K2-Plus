@@ -48,6 +48,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
     "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
+    "features/mainsail/server.py": "scripts/stock-first-feature-payload/mainsail-server.py",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
     "moonraker-candidate/moonraker-v0.11.0-source-manifest.json":
@@ -69,6 +70,13 @@ PROCD_FEATURE_RESOURCES = {
                                               "../init.d/stock-first-fluidd"),
         "/etc/rc.d/K10stock-first-fluidd": ("symlink", 0o777,
                                               "../init.d/stock-first-fluidd"),
+    },
+    "mainsail": {
+        "/etc/init.d/stock-first-mainsail": ("file", 0o755, None),
+        "/etc/rc.d/S96stock-first-mainsail": ("symlink", 0o777,
+                                                "../init.d/stock-first-mainsail"),
+        "/etc/rc.d/K11stock-first-mainsail": ("symlink", 0o777,
+                                                "../init.d/stock-first-mainsail"),
     },
 }
 CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
@@ -224,13 +232,13 @@ def validate_registry_data(registry, app_root, verify_files=True):
             raise RuntimeError("Ownership registry feature is invalid")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
-            service_active = (feature_id == "fluidd" and
+            service_active = (feature_id in PROCD_FEATURE_RESOURCES and
                               isinstance(feature.get("service_resources"), list) and
                               bool(feature.get("service_resources")) and
                               "runtime" not in feature)
             if service_active:
                 pass
-            elif (feature_id != "fluidd" or not isinstance(runtime, dict) or
+            elif (feature_id not in PROCD_FEATURE_RESOURCES or not isinstance(runtime, dict) or
                     set(runtime) != {
                         "pid", "start_ticks", "boot_id", "executable",
                         "executable_sha256", "argv_sha256", "server_sha256",
@@ -336,10 +344,9 @@ def validate_registry_data(registry, app_root, verify_files=True):
                       hashlib.sha256(item["target"].encode("utf-8")).hexdigest() != item["sha256"]):
                     raise RuntimeError("Service boot link differs from registry")
         if resources:
-            expected_paths = {"/etc/init.d/stock-first-fluidd"}
+            expected_paths = {"/etc/init.d/stock-first-" + feature_id}
             if feature["transaction_state"] == "active":
-                expected_paths.update(("/etc/rc.d/S95stock-first-fluidd",
-                                       "/etc/rc.d/K10stock-first-fluidd"))
+                expected_paths = set(allowed_resources)
             if resource_paths != expected_paths:
                 raise RuntimeError("Service resources do not match enabled state")
     return True
@@ -373,18 +380,19 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                 feature_id, action))
     if action == "start":
         for feature_id, _init_path in active:
-            if feature_id != "fluidd":
+            if feature_id not in ("fluidd", "mainsail"):
                 continue
-            manifest_path = os.path.join(install_root, "features", "fluidd", "manifest.json")
+            port = 8088 if feature_id == "fluidd" else 8090
+            manifest_path = os.path.join(install_root, "features", feature_id, "manifest.json")
             manifest = load_json_unique(manifest_path)
-            expected = {"status": "ok", "feature": "fluidd",
+            expected = {"status": "ok", "feature": feature_id,
                         "version": manifest.get("version"),
                         "package_sha256": manifest.get("package_sha256")}
             deadline = time.monotonic() + 15.0
             while time.monotonic() < deadline:
                 try:
                     with urllib.request.urlopen(
-                            "http://127.0.0.1:8088/healthz", timeout=1.0) as response:
+                            "http://127.0.0.1:{}/healthz".format(port), timeout=1.0) as response:
                         value = json.loads(response.read(4096).decode("ascii"))
                     if response.status == 200 and value == expected:
                         break
@@ -392,7 +400,8 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                     pass
                 time.sleep(0.1)
             else:
-                raise RuntimeError("Fluidd did not recover after the core update")
+                raise RuntimeError("{} did not recover after the core update".format(
+                    feature_id.capitalize()))
 
 
 def registered_active_addon_services(registry):
@@ -936,6 +945,7 @@ RECOVERY_SUPPORT = (
     "scripts/integrity/stock-integrity-check.py",
     "scripts/stock-first-feature-service.py",
     "scripts/stock-first-feature-payload/fluidd-server.py",
+    "scripts/stock-first-feature-payload/mainsail-server.py",
 )
 
 

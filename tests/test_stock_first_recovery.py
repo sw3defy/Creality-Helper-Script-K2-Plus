@@ -61,6 +61,8 @@ class FakeBootstrap:
     REGISTRY_NAME = "ownership-registry.json"
     LEGACY_BYTECODE_PATHS = ("scripts/integrity/example.pyc",)
     _sync_directory = staticmethod(lambda _path: None)
+    secure_file = staticmethod(lambda _path: None)
+    secure_file = staticmethod(lambda _path: None)
     feature_directories = staticmethod(lambda registry: set(registry.get("fixture_feature_dirs", ())))
 
     @contextlib.contextmanager
@@ -91,6 +93,8 @@ class FakeBootstrap:
     def run_checker(_root, print_output=False):
         return 0
 
+    load_json_unique = staticmethod(lambda path: json.loads(pathlib.Path(path).read_text()))
+
 
 class StockFirstRecoveryTests(unittest.TestCase):
     def test_procd_resume_loads_retained_history_before_recovery(self):
@@ -99,7 +103,12 @@ class StockFirstRecoveryTests(unittest.TestCase):
             scripts = root / "scripts"
             scripts.mkdir()
             (scripts / "stock-first-feature-service.py").write_text(
+                "FEATURE_ID = 'fluidd'\n"
+                "def configure_feature(value):\n    global FEATURE_ID\n    FEATURE_ID = value\n"
                 "def recover_procd_transaction(*args):\n    return True\n",
+                encoding="utf-8")
+            (root / recovery.PROCD_JOURNAL).write_text(json.dumps({
+                "feature": "fluidd", "prior_feature": {"service_resources": []}}),
                 encoding="utf-8")
             ui = FakeUI()
             manager = recovery.RecoveryManager(
@@ -121,6 +130,7 @@ class StockFirstRecoveryTests(unittest.TestCase):
     def test_revert_routes_active_fluidd_through_exact_procd_cleanup(self):
         calls = []
         fake_service = type("Service", (), {
+            "configure_feature": staticmethod(lambda _feature_id: None),
             "stop_procd_feature_resources": staticmethod(
                 lambda feature: calls.append(("procd", feature))),
             "stop_feature_process": staticmethod(
@@ -137,6 +147,28 @@ class StockFirstRecoveryTests(unittest.TestCase):
                 "/synthetic/helper"))
         self.assertEqual(calls, [("procd", {"service_resources": [
             {"path": "/etc/init.d/stock-first-fluidd"}]})])
+
+    def test_revert_routes_active_mainsail_through_exact_procd_cleanup(self):
+        calls = []
+        fake_service = type("Service", (), {
+            "configure_feature": staticmethod(
+                lambda feature_id: calls.append(("profile", feature_id))),
+            "stop_procd_feature_resources": staticmethod(
+                lambda feature: calls.append(("procd", feature))),
+            "stop_feature_process": staticmethod(
+                lambda *_args: calls.append(("legacy", None))),
+        })
+        fake_spec = type("Spec", (), {"loader": type("Loader", (), {
+            "exec_module": staticmethod(lambda _module: None)})()})()
+        feature = {"service_resources": [{
+            "path": "/etc/init.d/stock-first-mainsail"}]}
+        with mock.patch.object(recovery.importlib.util,
+                               "spec_from_file_location", return_value=fake_spec), \
+                mock.patch.object(recovery.importlib.util,
+                                  "module_from_spec", return_value=fake_service):
+            self.assertTrue(recovery._stop_owned_frontend(
+                "mainsail", feature, "/synthetic/helper"))
+        self.assertEqual(calls, [("profile", "mainsail"), ("procd", feature)])
 
     def test_menu_option_31_invokes_revert_and_returns_to_menu(self):
         with tempfile.TemporaryDirectory() as directory:

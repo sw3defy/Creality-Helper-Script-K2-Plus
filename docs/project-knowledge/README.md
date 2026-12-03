@@ -212,3 +212,16 @@ Post-update menu showed options 02–30 locked. Moonraker was ready, Fluidd HTTP
 bytecode artifact was removed from the exact Helper Script path and the final
 verification was rerun with bytecode generation disabled. No native Creality
 component was changed or activated.
+
+## NEXT ASSIGNMENT - Mainsail offline implementation
+
+Official Mainsail v2.19.0 now has an independent static server, feature
+manifest, ownership profile, procd identity/resources, transaction lifecycle,
+and independent recovery routing in the development source. The Mainsail auth
+bridge reuses the already-tested Fluidd bridge. Synthetic tests cover package
+layout, static HTTP behavior, process health/shutdown, exact service paths,
+and registry constraints; no production files/services were installed or
+activated. Option 04 remains locked for separately authorized physical UI,
+automatic startup/reboot, and native behavioral parity acceptance. See the
+[operation manifest](../mainsail-offline-operation-manifest.md) and current
+test-register entry for scope and limits.

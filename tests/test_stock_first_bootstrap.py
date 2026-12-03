@@ -52,16 +52,20 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.install_first()
         registry_path = self.install / bootstrap.REGISTRY_NAME
         registry = bootstrap.validate_registry(str(registry_path), str(self.install))
-        old_payload = "scripts/stock-first-feature-payload/fluidd-server.py"
-        payload_path = self.install / pathlib.Path(old_payload)
-        payload_dir = payload_path.parent
-        payload_path.unlink()
-        payload_dir.rmdir()
+        payload_dir = self.install / "scripts/stock-first-feature-payload"
+        old_payloads = {"scripts/stock-first-feature-payload/fluidd-server.py",
+                        "scripts/stock-first-feature-payload/mainsail-server.py"}
+        for old_payload in old_payloads:
+            payload_path = self.install / pathlib.Path(old_payload)
+            if payload_path.exists():
+                payload_path.unlink()
+        if payload_dir.exists():
+            payload_dir.rmdir()
         core_feature = registry["features"][bootstrap.CORE_FEATURE_ID]
         core_feature["version"] = "0.3.2-dev"
         core_feature["owned_paths"] = [
             item for item in core_feature["owned_paths"]
-            if item["path"] != old_payload
+            if item["path"] not in old_payloads
         ]
         registry_path.write_text(json.dumps(registry, sort_keys=True, indent=2) + "\n")
         os.chmod(registry_path, 0o600)

@@ -243,6 +243,20 @@ integrity do not establish physical behavioral parity. Any unexpected motion
 or native safety fault blocks further physical motion acceptance pending
 resolution under Creality guidance.
 
+## NEXT ASSIGNMENT - Independent Mainsail service
+
+Official Mainsail v2.19.0 is a separately owned optional feature, not a
+dependency on the separately removable Fluidd feature. Its static server,
+manifest, port (8090), process identity, procd init definition, boot links,
+registry paths, and recovery routing use the existing exact ownership and
+transaction architecture. Each Mainsail lifecycle call scopes and restores
+its profile so using both frontends cannot cross-route ownership or ports. It
+reuses the established native-auth bridge
+behavior while leaving both official frontend distributions unmodified on
+disk. Native Moonraker remains the sole machine API. Option 04 stays locked
+until a separately authorized physical acceptance verifies actual Mainsail
+behavior and native parity.
+
 TEST 01.10B found no confirmed Helper Script defect. The bridge's exact-once
 and correlation boundary is covered by a synthetic offline fixture; no
 production correction is warranted without a traced defect. See the [native

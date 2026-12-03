@@ -29,8 +29,8 @@ see root `agent-handover.md`.
 | Evidence | Provenance and result | Boundaries |
 |---|---|---|
 | K2-MR-007 | Historical operator report: native Moonraker configuration was adjusted to enable object processing; Moonraker restarted and health/effective setting were checked. | This was a live configuration change in the historical project, not authorized by TEST 01.02 and not repeated. The Stock First policy now prefers no stock/native configuration change. |
-| K2-MR-008–017 | Historical operator report: Moonraker health, file upload, metadata processing and EXCLUDE_OBJECT command correction passed; K2-MR-017 reports 0 queued/started jobs and standby state. | One firmware environment and selected synthetic slicer input; not full frontend or print acceptance. The old preprocessor correction is not copied unless independently shown compatible. |
-| K2-MR-020–033 | Historical UI report: Fluidd 1.38.1 staging succeeded but live promotion failed with cross-device `EXDEV`; Mainsail 2.19.0 promotion succeeded. User observed camera, macro list, console and Timelapse panel. | Macro execution, printing, installed-UI rollback and power-loss recovery were not tested. No version-wide compatibility claim. |
+| K2-MR-008â€“017 | Historical operator report: Moonraker health, file upload, metadata processing and EXCLUDE_OBJECT command correction passed; K2-MR-017 reports 0 queued/started jobs and standby state. | One firmware environment and selected synthetic slicer input; not full frontend or print acceptance. The old preprocessor correction is not copied unless independently shown compatible. |
+| K2-MR-020â€“033 | Historical UI report: Fluidd 1.38.1 staging succeeded but live promotion failed with cross-device `EXDEV`; Mainsail 2.19.0 promotion succeeded. User observed camera, macro list, console and Timelapse panel. | Macro execution, printing, installed-UI rollback and power-loss recovery were not tested. No version-wide compatibility claim. |
 | Duplicate-process recovery, 2026-11-24 | Existing report records three Moonraker processes, duplicate address-in-use errors, restoration of the canonical procd-managed instance and a normal reboot with one healthy instance. | A single identified printer/build. The former Helper Script had modified stock startup. Do not reproduce that approach or infer general firmware behavior. |
 | Hardware baseline, 2026-11-24 | Existing operator report: one canonical Moonraker process, ready Klipper, no failed components/warnings, and an include from stock Moonraker configuration to UDISK configuration. | Historical read-only observation. Component presence did not establish stream delivery. |
 | Timelapse investigation, 2026-11-24 | Existing read-only report covers stored G-code calls, current (not historical-print) settings and macro path. | Clogging cause remains unproven; do not repeat prints or attribute cause to Timelapse without controlled evidence. |
@@ -94,7 +94,7 @@ Physical checks remain out of scope.
 | Full regression after recovery changes, Python 3.15.2 and 3.9.25 | **PASS 176/176 on each** in a Linux ext4 working copy with root-owned fixtures. | Offline project suite; no printer runtime or hardware behavior claimed. |
 | TEST 01.03 direct Klipper status and CFS operation-idle investigation | **PASS (read-only query/source review); RECOVERY BLOCKED:** Klipper returned ready/standby status and the native box object exposed connectivity/slot metadata. The compiled CFS wrapper contains operation methods, but no independently verified mechanical-busy/idle field or state pattern was found. The recovery gate therefore keeps CFS activity UNKNOWN. | No identifiers or raw CFS payload retained. No recovery consent, printer file change, G-code, or hardware command occurred. Do not equate standby/connected with mechanically idle. |
 
-## TEST SR.01 — Device-specific Stock Reference & Recovery Library
+## TEST SR.01 â€” Device-specific Stock Reference & Recovery Library
 
 | Check | Result and provenance | Boundaries |
 |---|---|---|
@@ -108,7 +108,7 @@ Physical checks remain out of scope.
 | Macro-count explanation | **Source/inventory inference:** private ROM inventory contains 94 definitions and five underscore-prefixed names; official Fluidd docs hide underscore-prefixed macros, yielding 89 visible entries. | No frontend test was repeated. This explains the reported count difference but does not establish Mainsail grouping/parameters. |
 | Manifest process ordering | **PASS:** `docs/stock-reference-operation-manifest-sr02.md` was created before SR.02 implementation source changes. | It is a planned target operation manifest, not evidence that target capture/recovery was run. |
 
-## TEST SR.02 — Stock Reference Library completion and target readiness
+## TEST SR.02 â€” Stock Reference Library completion and target readiness
 
 | Check | Result and provenance | Boundaries |
 |---|---|---|
@@ -134,7 +134,7 @@ Physical checks remain out of scope.
 - Never include credentials, serial/UUID/RFID values, raw `box` payloads, or
   private archive contents.
 
-## TEST SR.03 — Initial physical acceptance attempt and correction
+## TEST SR.03 â€” Initial physical acceptance attempt and correction
 
 | Check | Result and provenance | Boundaries |
 |---|---|---|
@@ -155,11 +155,11 @@ Physical checks remain out of scope.
 | Physical device-specific reference capture | **PASS:** the production capture completed on the physically confirmed idle printer. Independent target validation passed its committed manifest and content checks: 11,885 ROM entries, 11,728 working entries, one native LMDB archive, two runtime socket exclusions, two allowlisted volatile changes, and 386 scoped ROM/active differences. Reference occupied 839,428 KiB; UDISK retained over 26 GB free. | Native data was read/copied only. The changing CFS JSON pair was individually captured and hashed but is not guaranteed to be a transactionally consistent pair. No native files, DB, services or hardware were modified. |
 | Post-capture native status | **PASS (read-only):** Moonraker reports Klippy `ready`, print state `standby`; native Fluidd returns HTTP 200. The independent integrity/reference validation and automatic preflight passed. | No print, filament, movement, calibration, CFS operation, service restart or runtime activation was performed. |
 | Existing Helper Script update precheck | **PASS (read-only):** installed core `0.2.0-dev`, 15 positively registered owned paths, exact install layout and ownership registry verified. The accepted update package is `0.3.0-dev` from commit `680f61a`. | Update followed only after separate owner confirmation. |
-| Physical transactional core update | **PASS:** the approved update transaction installed core `0.3.0-dev`, validated live stock with the incoming checker, published atomically, and reported preservation of the approved baseline. Final registry/layout checks pass with 18 owned paths; all 11 source components match the exact accepted package. The read-only menu shows feature options 02–30 locked. | No optional feature was activated. The first auxiliary post-update verifier created one unregistered `.pyc`; that exact artifact was removed, and final verification passed with bytecode disabled. No native Creality file or service was changed. |
+| Physical transactional core update | **PASS:** the approved update transaction installed core `0.3.0-dev`, validated live stock with the incoming checker, published atomically, and reported preservation of the approved baseline. Final registry/layout checks pass with 18 owned paths; all 11 source components match the exact accepted package. The read-only menu shows feature options 02â€“30 locked. | No optional feature was activated. The first auxiliary post-update verifier created one unregistered `.pyc`; that exact artifact was removed, and final verification passed with bytecode disabled. No native Creality file or service was changed. |
 | Reference reuse after update | **PASS:** the installed production reference path returned `created=false`; it validated and reused the committed reference, appended one valid `reference_reuse` history event, and the chained history validated. The read-only menu independently reported one valid device-specific reference. | This verifies reuse and integrity on this device only; the captured CFS JSON pair is not an atomic transactional snapshot. |
 | Final installed runtime and native status | **PASS:** installed stock checker reports firmware/configuration/Helper Script integrity verified; Moonraker reports Klippy `ready`; native Fluidd returns HTTP 200; printer API reports `standby`; menu reports firmware `1.1.8.0` and CFS connected/4-slot capacity. | Read-only checks only. No CFS motion, printing, calibration, hardware operation, service restart or runtime switching was performed. |
 
-## TEST SR.04 — Physical Complete Uninstall and reinstall
+## TEST SR.04 â€” Physical Complete Uninstall and reinstall
 
 | Check | Result and provenance | Boundaries |
 |---|---|---|
@@ -170,7 +170,7 @@ Physical checks remain out of scope.
 | Physical uninstall and reinstall | **BLOCKED before mutation.** Option 32 was not executed. The existing installation and approved references remained in place. | No reinstall duration or SR.04 reuse result was measured. |
 | First-capture progress | **PASS (offline):** 28 reference tests and 205 full regression tests passed on each of Linux Python 3.9.25 and 3.15.2. The reference regression checks ordered capture messages and their absence on reuse. Archived shell syntax and source line endings passed. | This progress change was not installed on the printer. |
 
-## TEST SR.04A — Recovery independence
+## TEST SR.04A â€” Recovery independence
 
 | Check | Result and provenance |
 |---|---|
@@ -184,9 +184,9 @@ Physical checks remain out of scope.
 | Retained reference and native status after uninstall | **PASS (physical, read-only):** the independent entry point executed with the install absent and passed the stock integrity checker. Original approval file digests, the committed capture manifest digest and inventoried native configuration file hashes matched preflight. The private history validated with a completed uninstall event. Moonraker reported Klippy ready, native Fluidd returned HTTP 200, and CFS connectivity and capacity matched preflight. |
 | Native client checks with the core absent | **PASS (owner observed):** native touchscreen, Creality Print connectivity, and native camera preview all reported OK while the core was uninstalled. |
 | Production reinstall with the original approval | **PASS (physical):** with separate owner consent, the production bootstrap reinstalled `0.3.1-dev` from the exact `99983cd` package. Bootstrap reported 165.12 seconds, including 4.46 seconds for staged integrity validation. The complete SSH install command took 168.21 seconds. The original approved files matched their preflight digests. The history recorded reference reuse and core installation with no additional capture. The committed snapshot manifest digest remained unchanged. |
-| Final installed and native state | **PASS (physical, read-only):** all 11 installed package components and the full ownership registry and layout verified. The menu started and exited cleanly, with option 01 read only, optional actions 02–23 and 30 locked, and 31/32 displayed. The independent stock checker and static uninstall checks passed. Native configuration hashes and CFS connectivity and capacity matched preflight. Moonraker reported Klippy ready and native Fluidd returned HTTP 200. |
+| Final installed and native state | **PASS (physical, read-only):** all 11 installed package components and the full ownership registry and layout verified. The menu started and exited cleanly, with option 01 read only, optional actions 02â€“23 and 30 locked, and 31/32 displayed. The independent stock checker and static uninstall checks passed. Native configuration hashes and CFS connectivity and capacity matched preflight. Moonraker reported Klippy ready and native Fluidd returned HTTP 200. |
 
-## TEST 01.03B — Option 02 Moonraker target readiness
+## TEST 01.03B â€” Option 02 Moonraker target readiness
 
 | Check | Result and boundary |
 |---|---|
@@ -197,7 +197,7 @@ Physical checks remain out of scope.
 | Post-probe stock verification | **PASS (physical):** the incomplete extraction was removed from the owned diagnostic stage. The successful probe remains private. Core ownership, stock integrity and reference history validated. Approved files and committed capture manifest matched SR.04A. Native Klippy ready, Fluidd HTTP 200 and CFS connectivity and capacity verified. |
 | ARMv7 service dependencies and activation | **BLOCKED:** six of 33 locked packages lack compatible packaged wheels at the target glibc ceiling, and the emulated ARMv7 Debian entry point returned `exec format error`. No verified CFS idle interlock, candidate Creality Print parity, or integrated feature lifecycle exists. Menu option 02 stays locked. |
 
-## TEST 01.04 — Native Moonraker compatibility
+## TEST 01.04 â€” Native Moonraker compatibility
 
 | Check | Result and boundary |
 |---|---|
@@ -210,7 +210,7 @@ Physical checks remain out of scope.
 | Post-test native verification | **PASS (target reads):** installed ownership, original approval, capture manifest and history validated, and the retained independent checker exited zero. Native Fluidd and Moonraker responded, Klipper stayed ready, and the native CFS status object remained readable. |
 | Production acceptance | **BLOCKED:** production authentication, ownership/recovery, unresolved frontend behavior, and camera coexistence and sustained load remain open. No target deployment, native restart, or mechanical validation was performed. |
 
-## TEST 01.05 — Native frontend and camera integration
+## TEST 01.05 â€” Native frontend and camera integration
 
 | Check | Result and boundary |
 |---|---|
@@ -223,7 +223,7 @@ Physical checks remain out of scope.
 | Final cleanup and stock state | **PASS (workstation and target reads):** temporary listeners and run configuration removed. Installed ownership, reference history, retained approval and independent stock checker passed. Native Moonraker and Fluidd responded, Klipper was ready, and CFS status was readable. |
 | Production acceptance | **BLOCKED:** owner observations during simultaneous playback, automatic reconnect, authenticated app workflows and feature lifecycle are unverified. Optional options remain locked. |
 
-## TEST 01.06 — Production frontend and camera readiness
+## TEST 01.06 â€” Production frontend and camera readiness
 
 | Check | Result and boundary |
 |---|---|
@@ -240,14 +240,14 @@ Physical checks remain out of scope.
 See the [readiness report](../native-frontend-readiness-0106.md) for the
 remaining production gates and native Moonraker limitations.
 
-## TEST 01.07 — Stable camera and native frontend acceptance
+## TEST 01.07 â€” Stable camera and native frontend acceptance
 
 | Check | Result and boundary |
 |---|---|
 | Old WebRTC failure | **FAIL (traced on target):** replacement peers stayed in ICE checking with zero RTP, while the native source and control browser kept advancing. Relay consumers grew to five. TCP-only did not establish initial video. |
 | Revised WebRTC | **PASS (bounded target viewing):** signaling-only loss kept the original media advancing. Selective replacement, dual replacement, and an isolated browser offline/online scenario recovered automatically without refreshing the official pages. |
 | Owner window | **PASS:** both clients advanced 1080p video throughout the window, displayed snapshots and resumed on refresh and browser restart. Owner verified Creality Print live preview and confirmed the stock touchscreen offers no preview option. |
-| Native overhead and cleanup | **PASS (bounded sample):** one producer, two consumers, one `webrtc_local` at 10.12–15.62% of a core and 13,776–15,832 KiB RSS. Native readiness and independent stock checks passed and temporary listeners were removed. |
+| Native overhead and cleanup | **PASS (bounded sample):** one producer, two consumers, one `webrtc_local` at 10.12â€“15.62% of a core and 13,776â€“15,832 KiB RSS. Native readiness and independent stock checks passed and temporary listeners were removed. |
 | Official application fixture | **PASS (offline):** each real client uploaded once without print, displayed the file, and dispatched the parameterized synthetic console command once. Fluidd requested metadata. **Unverified:** thumbnails in both views, settings persistence, native authentication, and native write flows. |
 | Dormant optional transactions | **PASS (offline):** interrupted install, update and removal recovered through the independent entry point with the original approval and capture intact. Unknown files blocked removal. Core interruption regression passed. |
 | Regression and disposition | **PASS (offline):** 211 tests on both supported Python versions, 11 Node tests and BusyBox parsing. **BLOCKED (production):** active feature disablement, retained-bundle migration, deployment and full native application acceptance. |
@@ -255,7 +255,7 @@ remaining production gates and native Moonraker limitations.
 See the [acceptance report](../native-frontend-acceptance-0107.md) for exact
 test boundaries.
 
-## TEST 01.08 — Stock Moonraker restoration, frontend deployment and recovery
+## TEST 01.08 â€” Stock Moonraker restoration, frontend deployment and recovery
 
 | Check | Result and provenance | Boundary |
 |---|---|---|
@@ -269,11 +269,11 @@ test boundaries.
 | Menu regressions | **PASS (offline):** 16 tests under Python 3.9.25 and 3.15.2 in the root-owned Linux test environment. | Initial unprivileged WSL run could not chown its test log directory; rerunning the affected module in the required root-owned test environment passed. |
 | Restoration safety and runtime restore | **BLOCKED:** the CFS mechanical-idle interlock and restoration/database/configuration transaction are not qualified. | No native stock mutation was performed. Option 02 restoration remains locked. |
 | Target core/recovery update | **PASS (direct target):** 0.3.1-dev updated to 0.3.2-dev; independent v2 recovery and stock integrity verified. | Exact operation, source and verification details are recorded above. |
-| Frontend/camera deployment | **BLOCKED:** the active feature lifecycle and persistent independently owned startup/recovery are not implemented. | Options 03–05 remain locked; no frontend deployment or camera activation occurred. |
+| Frontend/camera deployment | **BLOCKED:** the active feature lifecycle and persistent independently owned startup/recovery are not implemented. | Options 03â€“05 remain locked; no frontend deployment or camera activation occurred. |
 | Complete offline regression | **PASS 226/226** on Linux Python 3.9.25 and **PASS 226/226** on Linux Python 3.15.2. | Root-owned disposable ext4 working copy. A first run on the Windows-mounted checkout failed expected root-ownership preconditions; the complete suites then passed in the documented Linux test environment. |
 | Python and BusyBox syntax | **PASS:** Python sources compile under both tested runtimes; all checked shell launchers pass BusyBox `ash -n`. | Offline source validation only. |
 
-## TEST 01.09 — Independent add-on services and Fluidd readiness
+## TEST 01.09 â€” Independent add-on services and Fluidd readiness
 
 | Check | Result and provenance | Boundary |
 |---|---|---|
@@ -283,15 +283,15 @@ test boundaries.
 | Macro behavior | **REUSED (historical/source evidence):** the accepted K2 inventory has 94 native definitions, of which 89 are visible and five underscore-prefixed entries remain hidden. | No macro was executed and no browser inventory test repeated in this assignment. Full per-definition/dynamic regression remains a deployment acceptance requirement. |
 | Complete offline regression | **PASS 227/227** on Linux Python 3.9.25 and **PASS 227/227** on Linux Python 3.15.2. | Root-owned Linux-local clone of the accepted source commit; no production code changed in TEST 01.09. The existing suite does not cover active procd lifecycle because that implementation is absent. |
 | Active add-on lifecycle | **BLOCKED (source review):** current core installs dormant files only; registry is app-root-only; recovery has no active process handler; integrity roots treat `/etc/init.d` and `/etc/rc.d` as protected. | No production lifecycle code or physical install was completed. Fluidd/Mainsail/camera remain locked. |
-| Full Fluidd workflow | **NOT TESTED:** no authenticated browser session, upload, notification, thumbnail, settings persistence, or reconnect workflow was executed in TEST 01.09. | Prior TEST 01.04–01.07 findings remain historical and are not restated as new passes. |
+| Full Fluidd workflow | **NOT TESTED:** no authenticated browser session, upload, notification, thumbnail, settings persistence, or reconnect workflow was executed in TEST 01.09. | Prior TEST 01.04â€“01.07 findings remain historical and are not restated as new passes. |
 | Physical feature installation/service activation | **NOT AUTHORIZED IN THIS ASSIGNMENT:** no Fluidd files, procd service, enablement link, or runtime were installed or activated. | Requires a separately approved exact operation after offline lifecycle and recovery work passes. |
 
-## TEST 01.09A — Active feature lifecycle and Fluidd preparation
+## TEST 01.09A â€” Active feature lifecycle and Fluidd preparation
 
 | Check | Result | Evidence / boundary |
 |---|---|---|
 | Targeted service lifecycle tests | **PASS (offline):** 11 process/recovery and package-binding tests passed on Linux Python 3.9.25. The two new source-binding tests also passed on Windows Python 3.15.2. | Harmless local HTTP process and synthetic recovery fixtures only. The Windows run covered the two new tests only because POSIX permission/process identity tests require Linux. |
-| Official Fluidd asset | **PASS (offline):** 4,425,434-byte release ZIP SHA-256 matched the pinned `eea2…57bc6`; package preparation yielded 257 registered paths totaling 13,045,499 bytes on Python 3.9.25 and 3.15.2. | ZIP remains outside Git; no target installation or activation. |
+| Official Fluidd asset | **PASS (offline):** 4,425,434-byte release ZIP SHA-256 matched the pinned `eea2â€¦57bc6`; package preparation yielded 257 registered paths totaling 13,045,499 bytes on Python 3.9.25 and 3.15.2. | ZIP remains outside Git; no target installation or activation. |
 | Recovery/core-update regression | **PASS (offline):** recovery v4 publication retained v1/v2/v3 fixture bytes and approved reference bytes; same-version reuse refuses changed recovery-support hashes. | Isolated Linux fixtures. Physical v4 publication is pending; not evidence of physical add-on recovery acceptance. |
 | Complete regression after source-binding correction | **PASS 242/242** on Linux Python 3.9.25. | The Linux Python 3.15.2 full suite has not been rerun after these changes. The two new tests pass on Windows Python 3.15.2. |
 | Physical core update/recovery migration | **PASS (direct target):** corrected package installed 0.3.3-dev and published recovery v3 while retaining v1/v2. | All 15 components and ownership verified; stock integrity passed; approved reference digest unchanged; history valid; native services remained available. |
@@ -303,7 +303,7 @@ test boundaries.
 | Post-update/post-failure target checks | **PASS (direct target, read-only):** core 0.3.3-dev, valid ownership, no optional features after failed preflight, no lifecycle journals, unchanged approved reference, valid history, recovery v3 and stock integrity. Native service health passed. | The previously accepted stock-Moonraker classification was reused; no full source scan or unrelated test was repeated. |
 | Browser/target acceptance (earlier TEST 01.09A checkpoint) | **SUPERSEDED / NOT RUN:** the previously authorized manual-start retry was superseded by the project owner's mandatory automatic-service correction before feature installation. | No current approval to install/activate production Fluidd or reboot. Authenticated browser workflows and reboot persistence remain unverified. |
 
-## TEST 01.09A correction — automatic service management
+## TEST 01.09A correction â€” automatic service management
 
 | Check | Result and provenance | Boundary |
 |---|---|---|
@@ -333,7 +333,7 @@ script before invoking Python. The runner defers while any core, feature,
 recovery, lifecycle, or procd journal is present. Synthetic coverage verifies
 procd-journal delay and the Revert-to-Stock handler's exact procd cleanup path.
 
-## TEST 01.10 — Physical Fluidd acceptance preflight
+## TEST 01.10 â€” Physical Fluidd acceptance preflight
 
 Use the [historical reconciliation and minimum acceptance scope](../test-0110-historical-reconciliation.md)
 before running further physical checks.
@@ -354,7 +354,7 @@ before running further physical checks.
   `558f254`. All 15 installed components matched the staged package, the four
   approved baseline files and library manifest were byte-identical, and the
   private history validated at 52 entries. Independent recovery v5 verified
-  stock integrity and v1–v4 remained present.
+  stock integrity and v1â€“v4 remained present.
 - **PASS (direct target, read-only):** the Fluidd ZIP remained pinned and
   private, required native processes and the idle gate passed, and the three
   startup paths and port 8088 were available. No lifecycle journal was present.
@@ -376,7 +376,7 @@ before running further physical checks.
   ownership record and all 257 file hashes were preserved. The installed
   bootstrap import, unchanged baseline and library manifest, validated
   61-entry history chain, and independent v6 stock check all passed. Recovery
-  v1–v5 remained present.
+  v1â€“v5 remained present.
 - **PASS (direct target):** production Option 03 activated the existing
   official distribution through native procd. The ownership registry verified
   257 files and three service resources. Exactly one process matched the
@@ -409,7 +409,7 @@ before running further physical checks.
   The full suite passed 256/256 on Linux Python 3.9.25 and 3.15.2.
 - **PASS (direct target):** approved production update to 0.3.6-dev from
   `a5d8342` installed 15 verified core components and recovery v7 alongside
-  v1–v6. It preserved the exact active Fluidd ownership record, all 257 file
+  v1â€“v6. It preserved the exact active Fluidd ownership record, all 257 file
   hashes and all three startup resources. The update automatically restarted
   one healthy Fluidd process. The approved stock baseline and library
   manifest were byte-identical. Independent v7 stock verification, the
@@ -427,7 +427,7 @@ before running further physical checks.
   acceptance. Production removal and reinstall are pending. Fluidd is enabled
   at the verified checkpoint.
 
-## TEST 01.10A — Fluidd authentication and final acceptance
+## TEST 01.10A â€” Fluidd authentication and final acceptance
 
 - **PASS (source review):** pinned Fluidd v1.38.1 invokes
   `access.get_user`, `access.users.list`, and `access.oneshot_token` over
@@ -498,7 +498,7 @@ The earlier core 0.3.6-dev/recovery v7 preflight above is historical and was
 superseded by this verified update.
 
 - **PASS (physical browser):** the installed official UI reports
-  `© 2026 fluidd: v1.38.1-8823798`; its home view returned to native `READY`
+  `Â© 2026 fluidd: v1.38.1-8823798`; its home view returned to native `READY`
   after refresh and showed live state/temperatures and 89 visible native
   macros. The previously accepted macro-name parity and 94-definition/five-
   hidden inventory were not repeated.
@@ -515,7 +515,7 @@ superseded by this verified update.
   account or expired/revoked credentials.
 - **PASS (owner-assisted physical browser upload, 2026-12-03):** the owner
   reported and Fluidd's file list showed two uploads through installed Full
-  Fluidd v1.38.1 (`© 2026 fluidd: v1.38.1-8823798`, port 8088). The first
+  Fluidd v1.38.1 (`Â© 2026 fluidd: v1.38.1-8823798`, port 8088). The first
   upload was an STL; the second was a G-code file. The G-code appeared in the
   visible file list without an agent-issued page reload. This confirms the
   authenticated browser upload path and visible file-list update for the
@@ -607,38 +607,60 @@ HFR-001 and HFR-002 remain recorded. TEST 01.10A remains in progress and
 physically blocked by the unresolved motion fault and the separately confirmed
 Fluidd removal/reinstall acceptance. HFR cadence is 0/3 after HFR-002.
 
-## TEST 01.10B — Motion incident investigation and native behavioral parity
+## TEST 01.10B â€” Motion incident investigation and native behavioral parity
 
 | Check | Result and provenance | Limits |
 |---|---|---|
-| HFR-002 historical review | **PASS (records/source review):** reviewed available project knowledge, current and relevant legacy repository histories, the recorded TEST 01.03–01.10A findings, native Fluidd comparison, and legacy Helper Script source. Named TEST02.14/15/30, TEST03.06/08, MR46H/MR46L raw records were not present in the accessible local material; historical summaries remain explicitly labeled as such. | No missing report was reconstructed or treated as fact. This review was triggered by the critical incident; cadence is 0/3 after HFR-002. |
+| HFR-002 historical review | **PASS (records/source review):** reviewed available project knowledge, current and relevant legacy repository histories, the recorded TEST 01.03â€“01.10A findings, native Fluidd comparison, and legacy Helper Script source. Named TEST02.14/15/30, TEST03.06/08, MR46H/MR46L raw records were not present in the accessible local material; historical summaries remain explicitly labeled as such. | No missing report was reconstructed or treated as fact. This review was triggered by the critical incident; cadence is 0/3 after HFR-002. |
 | Moonraker-served versus Klippy-loaded configuration | **PASS (read-only target):** Moonraker's config root resolves to `/mnt/UDISK/printer_data/config/`; live Klippy starts from that directory's `printer.cfg`, whose five relative includes load the same five support files served to Fluidd. | Six timestamped printer backups are served/listed in the config directory but are not in the live Klippy include graph. No files were changed. |
 | Five support-file timestamps and ROM identity | **PASS (read-only target):** all five support files are SHA-256-identical to `/rom/usr/share/klipper/config/F008_CR0CN240319C13/` and share the ROM mtime `2026-06-23 05:52:34 +0300`; that UTC instant matches the ROM BusyBox build timestamp. | The ROM contains other model/template alternatives with repeated basenames; the active set matches the F008 template. No public hashes or private firmware contents were recorded. |
 | Active `printer.cfg` chronology and delta | **PASS (read-only target/log comparison):** the 2026-12-03 11:46:48 +0200 mtime aligns with Klippy's native `SAVE_CONFIG` log and `printer-20261203_114648.cfg` backup. The active main body matches the approved working snapshot/backup; differences from ROM are in native SAVE_CONFIG serialization, without detected homing, movement, or motor-protection changes. | Current clock/log/uptime and running `ntpd` are consistent; this does not prove historical clock accuracy outside available records. File comparison does not prove runtime state. |
 | Native homing directions and configuration | **PASS (read-only active/reference/ROM comparison):** X endstop 352.5 equals its max; Y endstop -6.2 equals its min; neither sets `homing_positive_dir`. Native Klipper therefore infers X-positive and Y-negative. Active stepper, homing macro, and PRTouch speed/mesh settings match the approved snapshot and selected ROM. | Owner confirms normal physical XY homing is toward the front; the reported initial rearward move contradicts that behavior and is not explained by static config. |
 | Extra movement and following homing sequence | **PARTIAL (owner report + read-only Klipper/master-server/display/app logs):** touchscreen logged `G28 Z` at 11:51:20.744 and resent the same script with the same request ID at 11:51:29.180 after the first error; Klippy began the second override at 11:51:29.186. Retained native logs also show a prior same-ID `G28 X Y` dispatch at 11/30 16:55:58.947 and 16:56:09.501. | Native repeated-G28 behavior predates the incident, but the earlier request's success is not proven. The incident resend trigger and first pre-fault physical path remain unknown. |
 | Pre-homing positioning and homed-state branches | **PARTIAL (read-only native source/config/log review):** the native original `G28` handler conditionally calls `LEAVE_FLUSH_AREA` before axis parsing/homing when `box.has_flushing_sign()` is true. Its `FORCE_MOVE` targets one motor: `stepper_y` +100, not logical Y +100. Active/ROM CoreXY transforms this to X +50/Y -50, front-right if motors follow commands; the direct stepper path bypasses Cartesian homing/range checks. A nested `G28 Y` from Home-Z can reach it before XY homing. The expected INFO marker is absent in the retained incident interval; this weighs against execution but is not definitive because log completeness/config are unproven. Event-time flag state is unavailable. | The no-trigger error is suppressed when compiled PRTouch reports `suspended_det_status=True`; without its source semantics, source review cannot guarantee every branch requires a recorded endstop trigger before later positioning. The incident's first Y failure logged the no-trigger error. `_IF_HOME_Z` has no active preliminary move. The macro does not explain the reported rearward movement under configured kinematics. No stock file or parameter was changed. |
-| Flushing-sign lifecycle and current state | **PARTIAL (read-only native binary/source/filesystem/API review):** wrapper strings expose set/reset/has APIs and a marker path under persistent UDISK. The path is absent now; Moonraker's read-only `box` status does not expose the flag. The official public `homing.py` consumer only documents “leave flush area”; no official setter/resetter implementation or call site was located. | A file-backed marker is a strong inference from the path and API names, not verified wrapper behavior. If stored there and not cleared, it can survive power loss; current absence does not prove startup clearing. CFS startup validation, actual physical meaning, setter/reset callers, and event-time state remain unknown. No macro/mutation was run. |
+| Flushing-sign lifecycle and current state | **PARTIAL (read-only native binary/source/filesystem/API review):** wrapper strings expose set/reset/has APIs and a marker path under persistent UDISK. The path is absent now; Moonraker's read-only `box` status does not expose the flag. The official public `homing.py` consumer only documents â€œleave flush areaâ€; no official setter/resetter implementation or call site was located. | A file-backed marker is a strong inference from the path and API names, not verified wrapper behavior. If stored there and not cleared, it can survive power loss; current absence does not prove startup clearing. CFS startup validation, actual physical meaning, setter/reset callers, and event-time state remain unknown. No macro/mutation was run. |
 | Flushing-area clearance and motor-coordinate mapping | **SOURCE VERIFIED (read-only active/ROM):** macro sends `stepper_y` +100 via FORCE_MOVE before homing if the flag predicate is true. CoreXY transform maps this to X +50/Y -50, front-right if motors follow commands. | The name/comment gives intended purpose only. No starting-position check, sensor confirmation, or independent clearance verification is visible. The reason for this exact direction/distance and the physical flag semantics are unknown. |
 | LEAVE motor protection ordering | **PARTIAL (read-only native source/config):** the override selects `MOTOR_STALL_MODE DATA=1` and issues motor parameter ID 70 before nested G28; active `motor_control.switch=1`, and `FORCE_MOVE` checks the controller ready state. | Compiled motor-control semantics are unavailable; source does not prove which protection functions remain active during direct stepper travel. No motor command was executed. |
 | Historical homing comparison | **PARTIAL:** supervisor-supplied MR54.01 reports native homing 9/9 PASS; the raw traces are unavailable. A Nov 24 operator report records a then-active `ACCURATE_G28` edit, while current active/approved/ROM macro hashes match. | The old report is not evidence of code running in the December incident, and its change/reversal provenance is unknown. Physical motion stays blocked. |
 | Klippy EAGAIN and Moonraker socket | **PASS (targeted log/source correlation):** one EAGAIN was a Klippy response/event write to `/tmp/klippy_uds`; Moonraker logged no matching failure and remained connected/ready. The separate configured optional Agent/extension socket failed because `/mnt/UDISK/printer_data/comms/` was absent; Moonraker HTTP/Klippy operation continued. | Response delivery could be affected; evidence does not establish command-side effects. No stock dependency was found in reviewed source, but opaque binary call traces are unavailable. No directory/config was changed. |
-| Serial_485 ID and buffer warning classification | **PARTIAL / unresolved:** host parser treats IDs 7, 9, and 17 as unregistered `#unknown`; incomplete stream data can be a parser “need more data” condition. Error and warning records are frequently paired. | The target's proprietary wrapper parser source is unavailable. Whether these are routine polling responses, unsupported IDs, or genuine link faults remains unknown; no causal association with the motion event is established. |
-| Serial_485 attachment frequency | **PASS (offline sanitized count):** 32,910 `Serial_485` marker occurrences over 12h03m; 61 in the 11:51 incident minute versus 43–52 in nearby minutes and 103 in an earlier minute. The attachment also includes buffer/parser patterns and 18 `Socket Closed` occurrences. | Counts are log text occurrences, not packet-loss or fault counts. No comparable prior-session counts, target transport trace, or causal direction are available. |
+| Serial_485 ID and buffer warning classification | **PARTIAL / unresolved:** host parser treats IDs 7, 9, and 17 as unregistered `#unknown`; incomplete stream data can be a parser â€œneed more dataâ€ condition. Error and warning records are frequently paired. | The target's proprietary wrapper parser source is unavailable. Whether these are routine polling responses, unsupported IDs, or genuine link faults remains unknown; no causal association with the motion event is established. |
+| Serial_485 attachment frequency | **PASS (offline sanitized count):** 32,910 `Serial_485` marker occurrences over 12h03m; 61 in the 11:51 incident minute versus 43â€“52 in nearby minutes and 103 in an earlier minute. The attachment also includes buffer/parser patterns and 18 `Socket Closed` occurrences. | Counts are log text occurrences, not packet-loss or fault counts. No comparable prior-session counts, target transport trace, or causal direction are available. |
 | Bridge exactly-once and correlation | **PASS (synthetic offline):** simulated motion/print JSON-RPC is forwarded once unchanged; two concurrent synthetic authorization responses retain their original IDs when completion order reverses. Targeted suite on Windows Python 3.15.2 + Node: 6/6 PASS. | Linux WSL Python 3.14.4 targeted run: 4 PASS, 2 Node-dependent tests SKIPPED because Node is unavailable in that WSL distribution. |
 | Native behavioral parity matrix | **COMPLETE (evidence bounded):** [stock versus Full Fluidd matrix](../test-0110b-native-behavioral-parity.md) distinguishes established UI/service evidence from unknown motion/homing parity. | Native and full frontend motion sequencing across homing/fault states remains UNKNOWN/BLOCKED. No physical motion test was performed. |
 | Helper Script defect/correction assessment | **No confirmed defect; no production correction justified.** The added source-only test is synthetic. | Root cause, current mechanics, event command origin, runtime consistency, and resource/load effects remain unresolved. |
 | Physical motion acceptance | **BLOCKED / SAFETY HOLD.** | Do not home, move, print, restart services, reboot, install/remove, or alter stock under this assignment. |
 
-### TEST 01.10B addendum — Error labels and E-axis evidence
+### TEST 01.10B addendum â€” Error labels and E-axis evidence
 
 | Check | Result and provenance | Limits |
 |---|---|---|
 | Native fault code and axis | **CORROBORATED (incident/master-server/display logs):** Klippy reports X-axis `key789`; master-server maps it to code 2789, and the display log records `CM2789-x` with the X movement-resistance text. | This conflicts with the earlier owner recollection of `CM2728-x`; no CM2728 event appears in the reviewed incident logs. Creality Print's reported extruder/blockage explanation is not in the native display record. |
-| Official CM2789 description | **PASS (official Creality reference):** its general error-code entry says “Abnormal resistance in the movement direction,” with no extruder-specific meaning. | The owner's Creality Print extruder/blockage wording was not found in an authoritative translation source. |
+| Official CM2789 description | **PASS (official Creality reference):** its general error-code entry says â€œAbnormal resistance in the movement direction,â€ with no extruder-specific meaning. | The owner's Creality Print extruder/blockage wording was not found in an authoritative translation source. |
 | Native BOX/PRES destinations and order | **PASS (read-only config/log):** `extrude_pos` is X=133,Y=378 (rearward Y); nozzle wipe settings are X=160..170,Y=374; purge sweep settings X=135..160,Y=378. `G28 Z` override reaches these commands after the sequential Y/X G28 calls return. The successful retry logged `PRES_CHECK` strain-gauge success and telemetry reached Y=345 before Z homed. | Compiled code hides exact movement interpolation and whether BOX commands move E; compiled PRTouch can suppress missing-trigger errors for a status whose semantics are unknown. Logs do not capture exact Y=378 waypoint or prove the BOX call's command trace. They cannot explain the initial pre-fault movement because the first Y attempt logged a no-trigger error and aborted. |
 | Touchscreen direct pre-home routine dispatch | **PASS (read-only native app log):** Home-Z dispatched `G28 Z`, then the same request ID/script again after the first error. No separate `BOX_*` or `PRES_CHECK` G-code request was logged before XY homing. | The exact retry policy is unknown. Static strings show separate flush/clean functions in the native app, but do not link those functions to Home-Z. |
-| E-axis event evidence | **PARTIAL:** no explicit E-axis G-code, extruder tracking error, or extruder motor-release record appears in the 11:51:20–11:52:29 incident interval. | Klippy does not record every native extension call; proprietary compiled BOX internals mean E motion cannot be excluded. |
+| E-axis event evidence | **PARTIAL:** no explicit E-axis G-code, extruder tracking error, or extruder motor-release record appears in the 11:51:20â€“11:52:29 incident interval. | Klippy does not record every native extension call; proprietary compiled BOX internals mean E motion cannot be excluded. |
 | First failed G28 Z motor-control trace | **PARTIAL (reuse of retained log and ROM-matching source):** the visible override starts `_HOME_Y`/`G28 Y`; configured Y-min homing means logical Y-negative toward the front. Under the CoreXY transform, constant-X travel requires opposite `stepper_x`/`stepper_y` coordinate changes. Native G28's explicit failure path calls `motor_off()`, clears homed-axis tracking, and raises before the later touchscreen/master-server retry. | No synchronized motor step/direction, encoder, or per-driver readiness trace exists. Host Klipper `ready` is not proof of motor-controller initialization. The X tracking alert does not prove physical reversal or explain prior rearward motion. Cause remains UNKNOWN. |
 | Successful homing comparison | **PARTIAL (historical summaries):** MR54.01 reports 9/9 successful homing checks; the same-incident subsequent retry completed the logged homing sequence. | MR54.01 raw traces and per-motor data are unavailable; the later retry lacks a trace detailed enough to compare controller initialization/encoder state to the failed first request. |
-| Offline Mainsail implementation inventory | **PARTIAL (repository/history review):** official Mainsail v2.19.0 source/UI findings remain reusable. The current checkout has no `features/mainsail/`; the active procd feature manager is Fluidd-specific. Historical transaction code is a disposable test fixture, and the old installer is not an accepted implementation. | No Mainsail package or service was installed/activated. Option 04 remains locked pending an independently owned package, lifecycle, recovery, and acceptance implementation. No prior UI or camera tests were repeated. Proposed tracked file operations are recorded in `docs/mainsail-offline-operation-manifest.md`; it is a preparation manifest, not an implementation. |
+| Mainsail v2.19.0 archive identity | **PASS (offline artifact):** private official release asset is 3,137,812 bytes with SHA-256 `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`, matching the previously recorded official GitHub release API digest. | Private package cache only; archive not added to Git and no target transfer occurred. |
+| Mainsail v2.19.0 server and auth bridge | **PASS (offline synthetic):** separate manifest/health identity and static SPA server on profile port 8090; bridge JS matches Fluidd byte-for-byte; path escape and modified assets reject; HTTP mutation requests return 405. | Does not establish real browser authentication or Mainsail UI behavior. |
+| Mainsail package and owned lifecycle | **PASS (offline synthetic):** exact Mainsail feature package paths and digest manifest; independent `mainsail` service profile, process health/shutdown, port, procd init command, exact S96/K11 boot resources, registry allowlist, and recovery-handler routing. Existing transaction and independent recovery paths are reused. | No service, file, boot resource, or registry was installed on the printer. Procd/reboot acceptance remains open. |
+| Fluidd and feature recovery regression | **PASS (Linux root synthetic):** focused Fluidd process/procd/lifecycle/recovery tests pass after generalizing the profile. Mainsail routing regression passes. | This checkpoint's first run on a non-root session failed environment ownership preconditions; the clean supported run was under root in Ubuntu WSL. |
+| Physical Mainsail acceptance | **NOT TESTED / LOCKED:** option 04 remains unavailable pending separate physical acceptance. | No printer contact, target deployment, browser UI, reboot, or hardware operation occurred in this assignment. |
+
+### NEXT ASSIGNMENT - Mainsail implementation regression results
+
+Targeted Linux WSL suite on Python 3.14.4 ran as root from Ubuntu WSL, using
+synthetic fixtures: Mainsail server/lifecycle tests **9/9 PASS**; focused
+Fluidd process/procd/lifecycle/recovery tests **33/33 PASS**. Complete Linux
+WSL suite: **272 tests, 270 PASS, 2 skipped**. Python 3.15.2 Windows subset:
+**9 tests, 6 PASS, 3 skipped**; skipped cases require secure-root POSIX
+metadata. The full POSIX ownership/recovery suite was not run on Windows.
+Earlier attempts from non-root/mounted-Windows contexts were not counted:
+they failed required root ownership/mode conditions or hit Git's
+safe-directory guard. No source or printer change resulted from those
+environment-limited attempts.
+
+Python 3.9.25 was unavailable in the active environment and was not installed.
+Python 3.9 grammar parsing passed for all seven changed Python implementation
+and test files, but runtime behavior on the printer's Python 3.9 runtime remains
+unverified.

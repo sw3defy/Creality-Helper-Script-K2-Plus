@@ -445,7 +445,8 @@ parameter, motor, firmware, or configuration change is supported by this
 evidence. A sanitized question list for Creality is in
 [`creality-native-motion-incident-report-draft.md`](../creality-native-motion-incident-report-draft.md).
 
-The current branch also lacks an independently owned Mainsail feature package
-and lifecycle; prior transaction prototype code is a disposable test fixture.
-Do not treat historical UI observations as deployment readiness or restore the
-legacy installer.
+Mainsail's offline package/service/lifecycle is now implemented and covered by
+synthetic tests. Physical UI behavior, automatic startup/reboot acceptance,
+macro parity, and native behavioral parity remain unverified. Keep option 04
+locked until those gates are separately accepted. Historical Mainsail
+publication logic remains ineligible for restoration.

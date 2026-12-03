@@ -1,7 +1,9 @@
 # Mainsail v2.19.0 offline implementation operation manifest
 
-**Status:** preparation only. No Mainsail package, runtime, native service, or
-printer state was changed in TEST 01.10B. Option 04 remains locked.
+**Status:** offline implementation complete for NEXT ASSIGNMENT - IMPLEMENT
+MAINSAIL. No Mainsail package was installed on the printer, no native service
+or printer state was changed, and option 04 remains locked pending separately
+authorized physical acceptance.
 
 ## Accepted evidence to reuse
 
@@ -19,19 +21,19 @@ printer state was changed in TEST 01.10B. Option 04 remains locked.
   eligible for restoration. Historical Mainsail transaction code is a
   disposable test fixture, not production lifecycle code.
 
-## Proposed tracked file operations
+## Implemented tracked file operations
 
 | Operation | Path | Purpose and boundary |
 |---|---|---|
-| Add | `features/shared/static_frontend.py` | Own common manifest validation, immutable asset serving, SPA fallback, and narrowly scoped native-auth bridge injection; no Moonraker proxy or machine-operation dispatch. |
-| Add | `features/mainsail/server.py` | Bind the shared server to the Mainsail manifest, identity, release version, and isolated listener. Keep official Mainsail distribution bytes unmodified; serve any approved compatibility script separately. |
-| Modify | `features/fluidd/server.py` | Move only shared transport helpers into the shared module while retaining Fluidd v1.38.1 response, routes, bridge behavior, and manifest compatibility. Require existing Fluidd regression parity. |
-| Modify | `scripts/stock-first-feature-service.py` | Add a distinct Mainsail service identity, port, process identity, dependency checks, and exact procd resources without allowing a Fluidd process or registry record to stand in for Mainsail. Preserve existing Fluidd behavior. |
-| Modify | `scripts/stock-first-bootstrap.py` | Include only exact, independently owned Mainsail runtime payload paths in the development package. Preserve approved baselines and existing registered features. |
-| Modify if required | `scripts/stock-first-recovery.py` | Add only exact Mainsail service-resource handling if current generic recovery cannot already validate, disable, and remove it. Never broaden accepted paths. |
-| Add | `tests/test_mainsail_server.py` | Synthetic tests for package manifest integrity, path/symlink rejection, HTTP/SPA behavior, no write methods, authentication bridge identity/error preservation, and duplicate/ambiguous request behavior. |
-| Modify | `tests/test_stock_first_feature_service.py` | Add isolated Mainsail start/stop, dependency wait, duplicate-instance, port-collision, update, disable, and recovery cases; rerun Fluidd regressions. |
-| Modify | `docs/project-knowledge/test-register.md` and relevant architecture/failure records | Record implementation and test provenance. Keep option 04 locked until separate physical acceptance. |
+| Add | `features/mainsail/server.py` | Serve official Mainsail distribution files with Mainsail-specific manifest/health identity and the same narrow native-auth browser bridge as Fluidd. HTTP mutation methods remain rejected. |
+| Modify | `scripts/stock-first-feature-service.py` | Add exact pinned frontend profiles, Mainsail port 8090, separate procd identity/resources, the shared transaction lifecycle, service health, startup wait, and feature-specific recovery selection. The Fluidd default profile remains unchanged. |
+| Modify | `scripts/stock-first-bootstrap.py` | Package the retained Mainsail server payload, exact Mainsail procd resource allowlist, and health check for active owned frontends. |
+| Modify | `scripts/stock-first-recovery.py` | Route Mainsail through exact registered service shutdown and allow its owned resource removal through existing static feature transactions. |
+| Modify | `scripts/integrity/stock-integrity-check.py` | Recognize only the three exact Mainsail procd resources and verify enabled/disabled resource sets. |
+| Add | `tests/test_mainsail_server.py` | Synthetic secure-root tests for manifest integrity, path escape rejection, health identity, SPA bridge insertion, and HTTP write rejection. |
+| Add | `tests/test_mainsail_lifecycle.py` | Synthetic tests for package layout, Mainsail service identity/resources, process health/shutdown, and registry allowlists. |
+| Modify | `tests/test_stock_first_feature_service.py` and `tests/test_stock_first_recovery.py` | Add exact Mainsail recovery routing and retain Fluidd regression coverage. |
+| Modify | Project knowledge and handover documents | Record offline implementation scope, test evidence, locked physical gates, and next acceptance steps. |
 
 ## External package handling
 
@@ -42,19 +44,37 @@ or independently recorded digest, file inventory, and archive path safety.
 Do not treat the tag commit alone as the archive digest. Do not re-download an
 already verified identical archive.
 
-## Required implementation gates
+## Implementation and remaining acceptance gates
 
-1. Establish the exact official archive identity and Mainsail static layout
-   from existing records or the local verified package cache.
-2. Reuse existing HTTP/WebSocket authentication compatibility findings; never
+1. **PASS (offline artifact):** the private official Mainsail v2.19.0 archive
+   is 3,137,812 bytes and SHA-256
+   `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`,
+   matching the previously recorded official release API digest. Its 200-file
+   archive is handled in memory; the archive remains outside Git.
+2. **PASS (offline implementation):** Mainsail uses the independent `mainsail`
+   registry identity, port 8090, and exact `/etc/init.d/stock-first-mainsail`,
+   `S96` and `K11` resources. It uses existing install/update/disable/remove
+   transactions and the independent recovery entry point. Fluidd remains on
+   its existing profile and its targeted regressions pass.
+3. Reuse existing HTTP/WebSocket authentication compatibility findings; never
    fabricate identities, tokens, authorization, successful responses, or
    native readiness.
-3. Keep frontend settings separate from native printer settings. Bind service
+4. Keep frontend settings separate from native printer settings. Bind service
    identity and listener to exact ownership records and independent recovery.
-4. Verify no operation proxies to Klipper directly or dispatches machine
+5. Verify no operation proxies to Klipper directly or dispatches machine
    commands. Native Moonraker remains the sole command path.
-5. Run isolated offline regressions before any browser test. No production
-   activation or target access is part of this manifest.
+6. **PASS (targeted offline):** Mainsail server/lifecycle tests pass 9/9 and
+   focused Fluidd process/procd/lifecycle/recovery regressions pass 33/33.
+   Full Linux WSL suite ran 272 tests: 270 passed, 2 skipped; the Python 3.15.2
+   Windows subset passes 6, with 3 secure-root POSIX fixtures skipped. No
+   browser, printer, physical service, or production activation test was done.
+7. Physical installation, browser acceptance, reboot, and option 04 unlock
+   remain separate owner-authorized gates.
+
+Python 3.9.25 was not installed in this session, so execution on the printer's
+Python 3.9 runtime remains unverified. Python 3.9 grammar parsing passed for all
+seven changed Python implementation/test files. No runtime was installed to
+close this gap.
 
 This manifest is not permission to install or activate Mainsail. Physical
 installation, reboot, hardware-control, and option-unlock acceptance remain

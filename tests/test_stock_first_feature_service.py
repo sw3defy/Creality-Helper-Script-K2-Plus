@@ -483,6 +483,7 @@ class IndependentLifecycleRecoveryTests(unittest.TestCase):
             return True
 
         fake_service = type("Service", (), {
+            "configure_feature": staticmethod(lambda _feature_id: None),
             "_load_runtime_runtime": staticmethod(lambda value: value),
             "_identity_is_live": staticmethod(lambda *_args, **_kwargs: live),
             "stop_exact": staticmethod(fake_stop),

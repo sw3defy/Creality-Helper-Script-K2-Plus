@@ -1181,9 +1181,16 @@ rendering failed in the tested UI.
   reliable comparison between the failed first invocation and successful
   retry. The exact incident cause remains UNKNOWN; no speculative correction
   is justified.
-- Mainsail v2.19.0's earlier release/UI findings remain reusable historical
-  evidence. The current checkout has no `features/mainsail/` implementation;
-  active procd lifecycle code is Fluidd-specific. Historical Mainsail
-  publication logic in Git history is either an older native installer or a
-  disposable test-only transaction fixture, not an accepted production
-  feature. Do not restore the old installer or unlock option 04 on that basis.
+- **NEXT ASSIGNMENT - offline source result:** official Mainsail v2.19.0
+  release archive hash `c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a`
+  and 3,137,812-byte size match the previously verified official release API
+  result. Offline implementation adds its own static server and manifest,
+  authenticated browser bridge, port 8090, exact procd resources, ownership
+  allowlist, recovery routing, and transaction lifecycle. The authentication
+  bridge source matches Fluidd's verified bridge exactly. No official frontend
+  release files are rewritten on disk, no native service is replaced, and
+  Moonraker remains the command path. Synthetic Linux tests verify server,
+  process identity/shutdown, package layout, registry/integrity-checker
+  constraints, and profile isolation from Fluidd.
+  Physical Mainsail UI/service/reboot/native-parity acceptance is outstanding;
+  option 04 remains locked. No production service was installed or activated.

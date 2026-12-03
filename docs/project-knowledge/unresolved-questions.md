@@ -428,7 +428,8 @@ implementation or synthetic fixture exists.
   encoder state before the later successful retry? Source confirms the failed
   G28 calls `motor_off()`, clears homed-axis tracking, and raises; no retained
   per-driver state or initialization trace confirms what happened next.
-- What exact native Mainsail package/service implementation should be resumed?
-  The current checkout has no `features/mainsail/`; the active service manager
-  supports Fluidd only. Historical UI results and a test-only transaction
-  fixture exist, but no accepted production Mainsail package lifecycle exists.
+- Does the offline Mainsail v2.19.0 service pass physical installation,
+  authentication, settings persistence, file workflows, macro parity,
+  supervised restart, controlled reboot, and native behavioral parity on the
+  target? These remain untested physical acceptance criteria; option 04 stays
+  locked until a separate authorized assignment completes them.
