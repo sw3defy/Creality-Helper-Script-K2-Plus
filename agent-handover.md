@@ -8,17 +8,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- Baseline before this policy change: `a3da7ad55adfd3a2098e6d7d2d9bd00324ebd2b4`
-- Policy commit: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f`.
-- Final handover commit: the commit containing this version of `agent-handover.md`;
-  its parent is the policy commit above. Verify the exact current commit with
-  `git rev-parse HEAD` and the clean state with `git status --short --branch`.
-- Policy change set: `AGENTS.md`, `CLAUDE.md`, `agent-handover.md`, and the six
-  `docs/project-knowledge/` documents. No production code, printer files, or
-  private printer data changed. No tests or background transactions were run.
-- Writer: Codex's single-writer slot is released after this handover commit is
-  pushed and its remote commit is verified. Until then, no other agent may
-  modify the repository or printer.
+- Policy commits: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f` and
+  `661525abe5251e1dbc9d20696bd03ee157eb03de`; both are pushed to the remote
+  development branch.
+- Resuming agent: Codex owns the single-writer slot for this TEST 01.10A
+  checkpoint update. No other agent may modify the repository or printer until
+  this checkpoint is pushed and the slot is released.
 - TEST 01.10A remains **in progress**, not accepted as complete. The installed
   target state recorded in the knowledge register is core `0.3.7-dev`, retained
   recovery v8, Fluidd v1.38.1 enabled and automatically managed. Its approved
@@ -35,12 +30,21 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   `FC3927E91F56B10690660CA21142327A1D5A15B0C14B23E8BABEABAD0E34349C`). It is
   not a printer command file. The owner should select **Upload Files** only and
   must not select Upload & Print, print, or execute a macro.
+- **Fresh read-only check:** Fluidd file search for the exact fixture name
+  returned “No files found”. The local fixture remains present with the
+  previously recorded digest. No upload request or printer write was made.
 - No TEST 01.10A controlled reboot, production Fluidd removal, or reinstall has
   occurred. These remain gated on completion of the upload workflow and
   separate owner approval. Do not imply those steps were approved by a prior
   confirmation to continue.
-- HFR-001 is recorded. Cross-provider cadence is **0/3 subsequent completed
-  test assignments**. This policy task does not increment the counter.
+- HFR-001 is recorded. TEST 01.10A remains incomplete, so the cross-provider
+  cadence remains **0/3 subsequent completed test assignments**.
+
+- At resumption the branch was clean at
+  `661525abe5251e1dbc9d20696bd03ee157eb03de`; no tests, processes, or
+  transactions were in progress. This checkpoint adds only this note and the
+  corresponding project-knowledge status correction; it does not change
+  production code or printer state.
 
 ## Provider instruction verification
 
@@ -63,10 +67,9 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex's only mutation in this handoff is the policy/documentation change. After
-the final handover commit is pushed and verified, the writer slot is released.
-The next development action remains TEST 01.10A: have the owner perform
-the one harmless upload-only selection in the already-open Fluidd UI, verify
+After this checkpoint update is pushed and verified, release the writer slot.
+The next development action remains TEST 01.10A: have the owner perform the
+one harmless upload-only selection in the already-open Fluidd UI, verify
 upload/notification/metadata/thumbnail outcomes, and only then continue through
 its separately approved physical acceptance gates. Do not start a later TEST
 assignment or activate another feature from this handover.

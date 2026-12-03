@@ -465,10 +465,11 @@ before running further physical checks.
 ## Historical Findings Review cadence
 
 No prior HFR-001 record or counter was found in the baseline checkout or
-reachable repository history. TEST 01.10A completes and records HFR-001 now
-from the available project knowledge and direct read-only source evidence; it
-does not establish that an earlier HFR-001 was completed. Counter: **0/3
-subsequent test assignments**. Increment it on each completed assignment and
+reachable repository history. HFR-001 was recorded during TEST 01.10A's
+historical findings review from the available project knowledge and direct
+read-only source evidence; it does not establish that an earlier HFR-001 was
+completed and does not mean TEST 01.10A is complete. Counter: **0/3 subsequent
+completed test assignments**. Increment once on each completed assignment and
 perform the next HFR at 3/3.
 
 ### TEST 01.10A current physical checkpoint (2026-12-03)
@@ -507,6 +508,12 @@ superseded by this verified update.
   print action was selected. Upload-only, notification, metadata and
   thumbnail acceptance therefore remain pending; this is a tooling boundary,
   not a pass or evidence of a bridge defect.
+- **NOT COMPLETED (read-only resumed checkpoint, 2026-12-03):** Fluidd's file
+  search for `TEST-01.10A-upload-only.gcode` returned “No files found”. The
+  local 359-byte comment/metadata-only fixture still matches the previously
+  recorded SHA-256. No upload or printer write was attempted. The next required
+  step is the owner's upload-only selection in the open UI; do not select
+  Upload & Print or execute any macro.
 - **NOT RUN:** one controlled reboot, production Fluidd removal, and reinstall.
   Their required preceding upload workflow has not passed and each operation
   requires its own owner confirmation. Fluidd remains installed, enabled and

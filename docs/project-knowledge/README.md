@@ -70,11 +70,12 @@ unavailable raw logs were recovered.
 ## Historical Findings Review cadence
 
 The baseline checkout and reachable Git history contained no record or counter
-for HFR-001. TEST 01.10A completes and records HFR-001 from the available
-project knowledge and read-only native-source evidence; this does not prove a
-prior HFR-001 was completed. The cadence counter is initialized here at 0/3
-subsequent test assignments. Record one increment per completed test assignment
-and perform the next HFR at 3/3. Keep the counter in `test-register.md`.
+for HFR-001. HFR-001 was recorded during TEST 01.10A's historical findings
+review from available project knowledge and read-only native-source evidence;
+this does not prove a prior HFR-001 was completed and does not mean TEST 01.10A
+is complete. The cadence counter remains at 0/3 subsequent completed test
+assignments. Increment once per completed test assignment and perform the next
+HFR at 3/3. Keep the counter in `test-register.md`.
 
 ## Shared agent workflow
 
