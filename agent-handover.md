@@ -9,7 +9,7 @@
 >
 > No printer contact or movement is allowed; physical motion testing remains suspended after the unresolved Home-Z incident. Full Fluidd route target acceptance, current Mainsail physical service, Camera Option 05, and native behavioral parity remain pending/blocked.
 >
-> Next steps: (1) record regression counts and review full diff/line endings; (2) finish Wiki pages, main README, MkDocs docs; (3) push scoped changes and verify CI/Pages/live content; (4) update relevant GitHub issue/PR status without merging; (5) report what could not be published and continue the active offline master queue.
+> Public status sync is complete: development branch, docs-only main README PR #17, GitHub Wiki, and MkDocs site are pushed; Pages run 47178422203 succeeded and live pages were checked. Latest source-branch CI run 47178420461 passed both 291-test matrices. Next: continue the active master queue in order with offline Mainsail acceptance and Option 05 work; physical printer access remains prohibited by the unresolved motion hold.
 # Agent handover
 
 This document is the shared work-in-progress record for Codex, Claude Code, and
