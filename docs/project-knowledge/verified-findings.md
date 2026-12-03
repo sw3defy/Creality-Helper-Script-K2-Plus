@@ -708,13 +708,28 @@ thumbnail rendered. No print, hardware command, rename, or deletion occurred.
 
 The unavailable local chooser blocked only the earlier synthetic fixture
 attempt. It is superseded by the owner's successful real-file upload for the
-upload and metadata checks; it does not prove the unverified embedded
-thumbnail path.
+upload and metadata checks. A subsequent read-only scan of the active
+Moonraker G-code directory found four other existing G-code files with two
+valid PNG thumbnail blocks each; the uploaded G-code had no thumbnail block.
+For all eight thumbnails, the declared marker size matched the encoded
+base64 character count, decoded bytes formed a PNG whose IHDR dimensions
+matched the marker, every PNG chunk CRC passed, and a valid IEND ended the
+image.
+
+One of the existing thumbnail-bearing files was opened in the actual Full
+Fluidd v1.38.1 Jobs and G-code Preview views. The Jobs table showed a generic
+file icon rather than a thumbnail; Preview rendered parsed toolpaths, not the
+embedded bitmap. This is a physical UI thumbnail-rendering **FAIL** with a
+valid fixture, and a real acceptance gap rather than missing test data. The
+root cause (client behavior, native Moonraker thumbnail endpoint, or bridge
+compatibility) remains undetermined. This independent thumbnail failure does
+not prevent a separately approved reboot test. No files were altered.
 
 The offline targeted bridge suite passed four Python cases on Linux Python
 3.15.2; its Node-only case was skipped in WSL. Full regression discovery passed
 261 tests on Linux Python 3.15.2 and 261 on Python 3.9.25, each with the same
 Node-only skip. The standalone JavaScript mapping test had previously passed
 with Node 26.13.1. Physical reboot, production removal, and reinstall have not
-been performed. These results do not establish reboot acceptance or full
-upload, notification, metadata, and thumbnail compatibility.
+been performed. These results do not establish reboot acceptance or raw
+notification protocol behavior. Upload and metadata have passed at observed
+application level; embedded thumbnail rendering has failed in the tested UI.

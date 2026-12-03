@@ -90,9 +90,12 @@ TEST 01.10A's current physical checkpoint is recorded in the test register:
 core 0.3.7-dev/recovery v8, Fluidd ready after refresh, settings and focused
 macro-detail checks passed. The owner uploaded an STL followed by a G-code file
 through Full Fluidd v1.38.1; the G-code appeared in the file list and its
-metadata and toolpath preview rendered. Embedded bitmap thumbnail rendering
-and raw notification/bridge protocol capture remain unverified. Reboot,
-removal and reinstall are not complete.
+metadata and toolpath preview rendered. Read-only inspection found valid
+embedded thumbnails in four other existing G-code files, but Full Fluidd did
+not render the bitmap in Jobs or Preview; root cause remains unresolved. Raw
+notification/bridge protocol capture remains unverified. This thumbnail
+failure does not block the separately approved reboot gate. Reboot, removal
+and reinstall are not complete.
 
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 

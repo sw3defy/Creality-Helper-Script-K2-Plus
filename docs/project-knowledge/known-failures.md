@@ -248,7 +248,15 @@ second was G-code; that G-code appeared in the installed Full Fluidd v1.38.1
 file list, and its metadata and toolpath preview rendered. The current
 authenticated UI upload path therefore passes at application level. No
 protocol trace of the bridge RPCs or raw file-change notification was
-captured. Embedded bitmap thumbnail rendering remains unverified; toolpath
-preview must not be used as substitute evidence. Settings persistence across
-refresh, existing-session reconnection, and the focused macro-parameter
-display passed; controlled reboot, removal and reinstall remain unperformed.
+captured. Thumbnail rendering was then directly tested with valid existing
+data: four G-code files in Moonraker's active G-code directory each contained
+two base64-encoded PNGs whose decoded dimensions, PNG CRCs, IEND markers, and
+encoded lengths were internally consistent. Fluidd v1.38.1's Jobs table still
+showed a generic file icon, and its G-code Preview view rendered toolpaths
+rather than the embedded bitmap. This is a confirmed physical UI failure with
+valid test data. The cause is unresolved; compare the native thumbnail API
+response with the frontend's request before changing any implementation.
+This finding does not block the separate controlled reboot acceptance.
+Settings persistence across refresh, existing-session reconnection, and the
+focused macro-parameter display passed; controlled reboot, removal and
+reinstall remain unperformed.

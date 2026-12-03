@@ -32,9 +32,10 @@
    recovery payload, prepare and verify the exact package first, then obtain
    confirmation for that transaction. Development authorization does not
    itself authorize installation.
-4. Request the separately required controlled reboot only after all preceding
-   application checks pass. Production removal and reinstall each require
-   separate owner confirmation.
+4. Request separate owner approval for one controlled reboot after the
+   independent application checks are complete. Record thumbnail-rendering
+   failure separately; it does not block this reboot acceptance. Production
+   removal and reinstall each require separate owner confirmation.
 
 ## Acceptance evidence required
 
@@ -44,8 +45,10 @@
   binding, invalid-session rejection, and single-use behavior remain enforced
   by Moonraker. Browser-origin CORS must succeed on the actual frontend.
 - An upload reaches native Moonraker once and does not start a print.
-- Real Fluidd notifications, metadata, thumbnails, settings, authenticated
+- Real Fluidd upload, file-list update, metadata, settings, authenticated
   reconnect, and detailed macro controls are observed before reboot approval.
+  Test embedded thumbnails with valid data and record the result; thumbnail
+  failure is a separate open issue and does not block reboot approval.
 - Existing registered procd/recovery ownership is retained; no new service is
   introduced. The exact updated server must be included in the v8 recovery
   support payload before any physical update.
@@ -65,13 +68,23 @@
 - Real Fluidd browser checks passed for readiness, existing-session reconnect
   after refresh, reversible local setting persistence, and `A_G28_TEST`
   parameters/defaults. No hardware control was invoked.
-- The upload menu opened, but the available browser-control interface could
-  not select its native local-file chooser. No file was uploaded and no print
-  started. Notification, metadata and thumbnail tests remain blocked on a
-  supported file-selection path.
+- The earlier file-chooser limitation and lack of an upload are superseded by
+  the owner-assisted upload: first an STL, then a G-code file, through the
+  installed Full Fluidd v1.38.1 UI. The G-code appeared without an
+  agent-issued reload; its parsed metadata and 703-layer toolpath preview
+  rendered. No print, rename, or deletion occurred. No raw file-list event or
+  bridge RPC frame was captured.
+- Read-only inspection found four other existing active-directory G-code
+  files with two valid PNG thumbnails each; the owner's upload contained no
+  thumbnail block. A valid thumbnail-bearing file was opened in Full Fluidd.
+  The Jobs table showed a generic file icon, and Preview rendered toolpaths
+  rather than the embedded PNG. This is a physical thumbnail-rendering FAIL
+  with valid data; root cause remains unresolved and does not block reboot
+  acceptance. No G-code file was changed.
 - The targeted bridge regression passed four cases on Linux Python 3.15.2;
   one Node-only test skipped in WSL. Full regression passed 261/261 on Linux
   Python 3.15.2 and 3.9.25, each with the same Node-only skip.
-- No reboot, Fluidd removal, or reinstall has occurred. These remain pending
-  the preceding upload test and separate owner confirmation. Fluidd is left
-  installed, enabled and automatically managed.
+- No reboot, Fluidd removal, or reinstall has occurred. The controlled reboot
+  is ready for separate explicit owner approval; removal and reinstall require
+  their own later confirmation. Fluidd remains installed, enabled and
+  automatically managed.

@@ -11,10 +11,11 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Policy commits: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f` and
   `661525abe5251e1dbc9d20696bd03ee157eb03de`; both are pushed to the remote
   development branch.
-- TEST 01.10A prior checkpoint commit
-  `51ed58b2aa44c2ef78e59fa57b0278b740a91d9c` is the current code baseline;
-  this handover records the resumed owner-assisted browser verification. The
-  repository writer slot is active for this documentation update only.
+- Prior pushed TEST 01.10A documentation checkpoint:
+  `e7b5619379f972b0263406b9a0242874ccbcb708`. This documentation-only handover
+  records the subsequent read-only target thumbnail inspection and browser
+  verification. After this checkpoint is pushed, release the writer slot
+  while awaiting reboot approval.
 - TEST 01.10A remains **in progress**, not accepted as complete. The installed
   target state recorded in the knowledge register is core `0.3.7-dev`, retained
   recovery v8, Fluidd v1.38.1 enabled and automatically managed. Its approved
@@ -29,10 +30,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - The upload and metadata path passes at application level for the current
   authenticated browser session. The file list updated without an agent-issued
   reload, consistent with a live update, but no raw notification frame or
-  bridge RPC trace was captured. No embedded bitmap thumbnail was visibly
-  confirmed; toolpath preview is not thumbnail evidence. The earlier synthetic
-  fixture and missing-file-chooser checkpoint are superseded for upload and
-  metadata, not for embedded thumbnails.
+  bridge RPC trace was captured. Read-only target inspection found four other
+  existing G-code files with two valid PNG thumbnails each; the owner's upload
+  had none. Full Fluidd v1.38.1 showed a generic file icon and its G-code
+  Preview rendered toolpaths instead of the embedded thumbnail. This is a
+  physical UI failure with valid test data; root cause remains unresolved.
+  It does not block the separate reboot test. No files were modified.
 - No controlled reboot, production Fluidd removal, or reinstall has occurred.
   A reboot requires separate explicit owner approval. Removal and reinstall
   require their own later approval. Fluidd remains enabled and automatically
@@ -40,9 +43,9 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - HFR-001 is recorded. TEST 01.10A remains incomplete, so the cross-provider
   cadence remains **0/3 subsequent completed test assignments**.
 
-- This resumed checkpoint changes documentation only; there are no production
-  code changes or printer-side mutations. Reuse the previously recorded
-  regression results; do not rerun them for this documentation correction.
+- This checkpoint changes documentation only; there are no production code
+  changes or printer-side mutations. Reuse the previously recorded regression
+  results; do not rerun them for this documentation correction.
 
 ## Provider instruction verification
 
@@ -65,13 +68,13 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-The next TEST 01.10A action is to decide whether embedded-thumbnail behavior
-can be verified with the already uploaded G-code, then request the owner's
-explicit confirmation for one controlled reboot when the browser acceptance
-gate is ready. Do not print, delete, rename, or upload another file without a
-technical need. After reboot acceptance, request separate approval before
-production Fluidd removal/reinstall. Do not start a later TEST assignment or
-activate another feature from this handover.
+The next TEST 01.10A action is to request the owner's explicit confirmation
+for one controlled reboot. Thumbnail rendering failed with suitable existing
+data and remains a separate unresolved issue; it does not block the reboot
+acceptance. Do not print, delete, rename, or upload another file. After reboot
+acceptance, request separate approval before production Fluidd
+removal/reinstall. Do not start a later TEST assignment or activate another
+feature from this handover.
 
 Before acting after this handover, verify `git status --short --branch` and
 `git rev-parse HEAD`; the commit containing this handover is its exact shared

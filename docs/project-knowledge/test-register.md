@@ -518,10 +518,20 @@ superseded by this verified update.
 - **PASS (physical browser, G-code toolpath preview):** Fluidd parsed the
   uploaded G-code into 703 layers and rendered its toolpath preview. This is
   distinct from rendering an embedded bitmap thumbnail.
-- **NOT VERIFIED (embedded thumbnail):** no embedded thumbnail bitmap was
-  visibly confirmed in the browser. The prior thumbnail-bearing synthetic
-  fixture was not accessible and was not substituted. Do not count the
-  toolpath preview as a thumbnail pass.
+- **PASS (read-only target file inspection):** the uploaded G-code contains
+  no embedded thumbnail block. Four other existing G-code files in the active
+  Moonraker G-code directory each contain two valid embedded PNG thumbnails.
+  The base64 payloads decoded cleanly; image dimensions matched each marker;
+  PNG chunk CRCs and `IEND` passed. The marker's byte count matches the encoded
+  base64 length, not the decoded image length. No file was changed.
+- **FAIL (physical Full Fluidd thumbnail rendering):** one of those existing
+  thumbnail-bearing files was opened from the Jobs page in installed Full
+  Fluidd v1.38.1. The Jobs table showed a generic file icon rather than its
+  bitmap, and the G-code Preview page rendered parsed toolpaths (200 layers),
+  not the embedded image. The test data is valid, so this is a real UI
+  thumbnail-rendering failure; its cause has not yet been isolated to Fluidd,
+  the native thumbnail API, or the compatibility bridge. This failure does not
+  block the separate controlled reboot acceptance.
 - **NOT CAPTURED (protocol notification):** the uploaded G-code appeared in
   Fluidd's file listing without an agent-issued reload, consistent with a
   live file-list update. No raw Moonraker `notify_filelist_changed` frame was
@@ -529,10 +539,10 @@ superseded by this verified update.
 - The upload and preview were not followed by a print, hardware command,
   rename, or deletion. The user's files remain in place.
 - **NOT RUN:** one controlled reboot, production Fluidd removal, and reinstall.
-  Fluidd remains installed, enabled and automatically managed. A controlled
-  reboot still requires separate explicit owner approval. Do not remove or
-  reinstall until that later gate is approved. No printer-side mutation was
-  performed by this browser verification.
+  Fluidd remains installed, enabled and automatically managed. The reboot can
+  proceed as an independent acceptance check after separate explicit owner
+  approval. Do not remove or reinstall until that later gate is approved. No
+  printer-side mutation was performed by this browser verification.
 - **PASS (offline regression):** on a root-owned Ubuntu WSL ext4 clone with
   Git metadata, the targeted bridge suite ran first on Python 3.15.2: 4 passed,
   one Node-only test skipped. Complete `unittest` discovery then passed

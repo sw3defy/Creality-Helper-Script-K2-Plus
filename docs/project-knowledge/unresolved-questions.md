@@ -261,19 +261,27 @@ implementation or synthetic fixture exists.
   appeared in the file list, parsed metadata, and rendered its toolpath preview.
   The earlier native file-chooser limitation only prevented the synthetic
   fixture attempt and is superseded for those workflows.
-- **Still unresolved:** no embedded bitmap thumbnail was visibly confirmed;
-  the G-code toolpath preview is a separate feature. No raw Moonraker file-list
-  notification frame or bridge RPC trace was recorded. Do not claim either
-  protocol-level behavior from the UI observations alone.
+- **Thumbnail data and UI:** read-only inspection found four existing G-code
+  files with two structurally valid embedded PNG thumbnails each; the owner's
+  uploaded G-code had no thumbnail block. Full Fluidd v1.38.1 showed a generic
+  file icon and rendered toolpaths instead of the embedded thumbnail. This is
+  a physical UI failure with valid test data. Isolate whether the gap is the
+  native thumbnail API, frontend request/response expectation, or bridge. No
+  file change is authorized by this finding. The failure does not block the
+  independent reboot acceptance.
+- No raw Moonraker file-list notification frame or bridge RPC trace was
+  recorded. Do not claim either protocol-level behavior from UI observations
+  alone.
 - Settings persistence across refresh, restoration of the original local
   theme value, native `READY` after refresh, 89 visible macro count and one
   macro's parameter defaults passed. Existing accepted macro parity (89/94/5)
   remains the baseline; no inventory is needed.
-- The upload and metadata browser checks have passed at application level;
-  embedded thumbnail remains unverified. A controlled reboot is still a
-  separate owner-confirmation gate before any reboot. If reboot acceptance
-  proceeds, request a further separate confirmation before Fluidd removal and
-  reinstall. Leave Fluidd enabled and automatically supervised.
+- The upload and metadata browser checks pass at application level; thumbnail
+  rendering fails with valid existing data. The thumbnail issue is independent
+  and does not block reboot testing. Request separate explicit owner approval
+  for one controlled reboot. If reboot acceptance proceeds, request a further
+  separate confirmation before Fluidd removal and reinstall. Leave Fluidd
+  enabled and automatically supervised.
 - Existing target login-account availability was not inventoried because it
   is not necessary to develop the bridge and user details must remain private.
   If the browser requires a login account, use native authorized account
