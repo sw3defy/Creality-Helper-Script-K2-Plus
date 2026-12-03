@@ -141,6 +141,20 @@ homing direction, socket, Serial_485, and bridge evidence is in
 states which frontend behavior is evidenced and which remains UNKNOWN. HFR-002
 was recorded and the shared counter starts at 0/3 after that review.
 
+TEST 01.10B's targeted motor-control follow-up reuses the retained first-fault
+trace and ROM-matching homing/CoreXY source. The first intended homing movement
+is logical Y-negative toward the front; the explicit G28 failure path then
+turns motors off and clears Klipper's homed-axis tracking before the later
+same-ID retry. No per-motor step/dir, encoder, or driver-readiness trace is
+available, so the physical cause remains UNKNOWN. The owner-facing
+[Creality incident report draft](../creality-native-motion-incident-report-draft.md)
+summarizes the evidence and questions without claiming a root cause. Mainsail
+v2.19.0 historical browser results are retained, but this checkout has no
+owned Mainsail feature implementation; its production lifecycle remains
+separate offline work and option 04 stays locked. Its proposed tracked
+operation boundaries are in the
+[Mainsail offline operation manifest](../mainsail-offline-operation-manifest.md).
+
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 
 TEST SR.02 extends the offline device-specific Stock Reference Library scope

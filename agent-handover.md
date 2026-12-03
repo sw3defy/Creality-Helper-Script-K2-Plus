@@ -8,16 +8,14 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- The prior documentation checkpoint `50bdf129c21dab6867b83a01a60569bc2e1b5146`
-  is pushed to `origin/development/stock-first`; verify exact `HEAD` before
-  continuing.
-- Current task: TEST 01.10B owner-corrected unexpected pre-home motion
-  investigation is continuing read-only; do not treat the rearward movement as
-  normal Y-first homing. Motion acceptance remains blocked. Starting
-  commit: `26e3554b4852d3f604e07c5336e45394f759c1a9`. Evidence, test, policy,
-  and project-knowledge commit: `7ba326bfd1ef1a7a975ee1e6f582036c90414b90`.
-  The handover was finalized in a subsequent commit. Verify the actual local
-  and remote `HEAD` before any next work.
+- Current checkpoint: `34fe06e467825220f291ea6af2c287352553e047` on
+  `development/stock-first`, pushed to `origin/development/stock-first`; the
+  worktree was clean when this assignment began.
+- Current task: continue TEST 01.10B as read-only native motor-control incident
+  analysis, prepare a sanitized Creality incident report, and make independent
+  offline progress on Mainsail. Do not contact or move the printer. Motion
+  acceptance remains blocked. Reuse the incident log/source conclusions in the
+  TEST 01.10B knowledge records; do not repeat broad scans.
 - The target has core `0.3.7-dev`, retained recovery v8, and Full Fluidd
   v1.38.1 installed, enabled, and automatically supervised. This assignment
   used read-only printer access only.
@@ -75,50 +73,29 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-The current writer is Codex. Commit `7ba326b` added the mandatory Native
-Behavioral Parity rule, stock-versus-Full-Fluidd matrix, HFR-002 record, and a
-synthetic exactly-once/correlation test. A focused read-only target follow-up
-verified Moonraker's config root and Klippy's actual config/include graph:
-both resolve to `/mnt/UDISK/printer_data/config/`. The five support files
-served to Fluidd are exactly those included by Klippy. Their hashes and
-2026-06-23 05:52:34 +0300 mtimes match the selected F008 ROM template; the UTC
-timestamp exactly matches the ROM BusyBox build timestamp. The live
-`printer.cfg` mtime aligns with the native SAVE_CONFIG log and named backup;
-its main body matches the approved working snapshot/backup and no homing,
-movement, or motor-protection setting changes were found. Current clock, log,
-uptime, and running NTP are consistent, but full historical clock accuracy is
-not provable. The read-only findings are recorded in verified findings and
-the test register; the known-failure note, unresolved questions, README,
-behavioral matrix, and handover were updated in commit `4fcac26`, pushed to
-origin, and verified against the remote ref. No target file was modified.
-Earlier sanitized log
-counts found frequent Serial_485 records, including before and around the
-incident, without causal evidence. No confirmed Helper Script production
-defect was found. Targeted tests passed 6/6 on Windows Python 3.15.2 with Node;
-WSL Python 3.14.4 passed 4 and skipped two Node-only tests. The follow-up
-documentation is committed and pushed. Remaining evidence needed to determine
-the motion incident's cause includes the touchscreen's exact request and
-event-time homed axes/coordinates, plus Creality's interpretation of the native
-fault. Do not perform physical motion, printing, service changes, reboot,
-installation, or removal. Before another writer starts, verify local and remote
-branch heads.
+Codex owns the writer slot for this assignment. Starting checkpoint is
+`34fe06e467825220f291ea6af2c287352553e047`; the worktree was clean. The
+current pending changes are documentation only: a sanitized Creality incident
+report draft, a Mainsail offline operation manifest, and updated project
+knowledge/test records. `git diff --check` passed. No regression suite was run
+because no executable code changed. No printer contact, movement, service
+operation, install/removal, or native-file modification occurred.
 
-After this documentation/source-only commit, do no printer motion, printing,
-service restart, reboot, installation, removal, or stock modification. The
-owner-reported native Home-Z fault and Klipper X/Y errors remain unresolved;
-physical motion acceptance must await Creality-guided resolution and a new
-explicitly scoped assignment. The owner clarified all axes were unhomed and
-the rearward move was an extra wrong-way movement before the later normal XY/Z
-sequence. Read-only logs show a first failed homing invocation followed 110 ms
-after its final error response by a second override invocation. The approved
-snapshot/ROM homing values infer Y-negative (usual frontward home); static
-configuration does not explain the extra rearward move. No `SET_KINEMATIC_POSITION`
-or Y+100 FORCE_MOVE was logged, but compiled PRTouch caller logic and the exact
-touchscreen request are unavailable. Do not equate this with the normal
-Y-first path or test motion. Findings are being updated in the permanent
-knowledge docs. Fluidd remains installed and enabled. Keep the thumbnail
-failure, uploaded user files, and existing stock/reference state.
+The first visible Home-Z axis-homing leg is logical Y-negative toward the
+front. The explicit failed-G28 path calls `motor_off()`, clears Klipper's
+homed-axis tracking, and raises before the later same-ID retry. No per-motor
+step/dir, encoder, or driver-readiness trace is available; cause of the earlier
+rearward movement remains UNKNOWN and physical movement remains on hold.
+Historical MR54.01 reports 9/9 successful homing checks without raw traces.
 
-Before a provider switch, commit, or further physical mutation, verify the
-working tree and exact `HEAD`, then update this handover with the resulting
-checkpoint and next action. Do not start a later TEST assignment.
+Mainsail v2.19.0 historical UI findings were reused without repeating tests.
+The current checkout has no `features/mainsail/`; the active procd manager is
+Fluidd-specific. The old installer and historical transaction test fixture
+are not production candidates. The new operation manifest records exact
+proposed paths and gates; option 04 remains locked and no Mainsail package is
+installed or activated. HFR cadence remains 0/3 after HFR-002.
+
+Next action: review the completed documentation diff, commit and push verified
+records, then update this handover to the resulting exact checkpoint. A future
+Mainsail implementation assignment can start from its operation manifest; the
+motion cause requires Creality's per-motor/encoder and initialization evidence.

@@ -425,3 +425,27 @@ unavailable. The owner's rearward observation is not explained by this
 command under the configured transform; there is no adequate incident-time
 command/step/encoder trace to distinguish a different rearward request from
 incorrect physical motor response.
+
+## First G28 Z motor-control incident: cause unresolved
+
+The visible native Home-Z override begins with `_HOME_Y`/`G28 Y`, which is
+intended to home logical Y-negative toward the front. Under the recorded
+CoreXY transform, constant-X travel requires opposite stepper-coordinate
+changes; no incident trace records those per-motor commands or encoder
+feedback. The first G28's logged Y no-trigger error and X tracking alert
+preceded the same-ID retry. Native error handling calls `motor_off()`, clears
+homed-axis tracking, and re-raises, so the first failed request changed
+Klipper's software/motor-enable state before the next G28. It is not known
+whether the driver or encoder state was reinitialized. Host `ready` after
+reboot does not prove motor readiness. Historical MR54.01 reports 9/9 homing
+passes but lacks raw traces; the same-incident retry completed without enough
+per-motor detail to compare it to the first attempt. The rearward motion's
+command origin and actual motor response remain unknown. No corrective
+parameter, motor, firmware, or configuration change is supported by this
+evidence. A sanitized question list for Creality is in
+[`creality-native-motion-incident-report-draft.md`](../creality-native-motion-incident-report-draft.md).
+
+The current branch also lacks an independently owned Mainsail feature package
+and lifecycle; prior transaction prototype code is a disposable test fixture.
+Do not treat historical UI observations as deployment readiness or restore the
+legacy installer.

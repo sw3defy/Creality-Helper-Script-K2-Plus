@@ -1148,3 +1148,42 @@ rendering failed in the tested UI.
   Preserve that question as unresolved; do not infer a fix from a beta
   anecdote, release chronology, later build number, or unrelated motor
   firmware update.
+
+## TEST 01.10B continuation — first homing command and motor-state evidence
+
+- The visible Z-home override calls `_HOME_Y` first; `_HOME_Y` dispatches
+  `G28 Y`. The active and approved-reference Y endstop is at its minimum, so
+  the intended logical homing direction is Y-negative toward the printer
+  front. Under the ROM-matching CoreXY transform
+  `X=(stepper_x+stepper_y)/2`, `Y=(stepper_x-stepper_y)/2`, a pure Y-negative
+  move at constant X requires opposite motor-coordinate deltas:
+  `stepper_x` negative and `stepper_y` positive. This derives the kinematic
+  command expectation only; it does not establish electrical direction or
+  physical motor response.
+- The incident log begins with X unhomed and later records the first Y
+  no-trigger failure and an X position-tracking (`key789`) error. On the
+  explicit homing-error path, native G28 calls `motor_off()` and propagates the
+  error; the Cartesian motor-off handler clears homed-axis tracking before the
+  touchscreen/master-server's same-ID G28 Z retry. Therefore the first failed
+  request changes Klipper's motor-enable and homed-state tracking. Available
+  records do not show controller/encoder reset, synchronization, or the
+  physical state left by those operations.
+- Klipper reaching host-side `ready` after reboot is not proof of per-motor
+  driver readiness or encoder synchronization. The inspected `FORCE_MOVE`
+  readiness guard applies to its direct-stepper command path and is not
+  evidence of the standard G28 motor-initialization state. No synchronized
+  step/dir, encoder, or per-motor readiness trace was retained. The later X
+  tracking error reports an X position discrepancy but cannot prove a motor
+  physically reversed or identify the cause of the earlier rearward movement.
+- Historical supervisor-supplied MR54.01 reports 9/9 successful homing checks,
+  but its raw traces are unavailable. The same-incident retry completed the
+  logged subsequent homing sequence, but no detailed per-motor trace permits a
+  reliable comparison between the failed first invocation and successful
+  retry. The exact incident cause remains UNKNOWN; no speculative correction
+  is justified.
+- Mainsail v2.19.0's earlier release/UI findings remain reusable historical
+  evidence. The current checkout has no `features/mainsail/` implementation;
+  active procd lifecycle code is Fluidd-specific. Historical Mainsail
+  publication logic in Git history is either an older native installer or a
+  disposable test-only transaction fixture, not an accepted production
+  feature. Do not restore the old installer or unlock option 04 on that basis.

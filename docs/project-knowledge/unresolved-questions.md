@@ -418,3 +418,17 @@ implementation or synthetic fixture exists.
   step/dir, and encoder trace is available. The expected LEAVE log marker is
   absent, but log completeness and historical `flushing_sign` state are
   unverified. Keep physical movement suspended.
+- What did the X/Y motor controllers actually receive during the first failed
+  Home-Z request, and what encoder/position feedback did they report before
+  and after the X tracking error? The expected first logical homing motion is
+  Y-negative toward the front, but retained traces lack per-motor step/dir,
+  encoder samples, and driver-readiness state. Host-side Klipper `ready` does
+  not establish motor initialization.
+- Did the native failure path reinitialize the motor controllers or resync
+  encoder state before the later successful retry? Source confirms the failed
+  G28 calls `motor_off()`, clears homed-axis tracking, and raises; no retained
+  per-driver state or initialization trace confirms what happened next.
+- What exact native Mainsail package/service implementation should be resumed?
+  The current checkout has no `features/mainsail/`; the active service manager
+  supports Fluidd only. Historical UI results and a test-only transaction
+  fixture exist, but no accepted production Mainsail package lifecycle exists.
