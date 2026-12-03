@@ -9,7 +9,7 @@
 >
 > No printer contact or movement is allowed; physical motion testing remains suspended after the unresolved Home-Z incident. Full Fluidd route target acceptance, current Mainsail physical service, Camera Option 05, and native behavioral parity remain pending/blocked.
 >
-> Public status sync is complete: development branch, docs-only main README PR #17, GitHub Wiki, and MkDocs site are pushed; Pages run 47178422203 succeeded and live pages were checked. Latest source-branch CI run 47178420461 passed both 291-test matrices. Next: continue the active master queue in order with offline Mainsail acceptance and Option 05 work; physical printer access remains prohibited by the unresolved motion hold.
+> Public status sync is complete: development branch, docs-only main README PR #17, GitHub Wiki, and MkDocs site are pushed; Pages run 47178422203 succeeded and live pages were checked. Latest source-branch CI run 47179438644 passed both 291-test matrices. Next: finish offline Mainsail readiness and the combined reversible frontend acceptance procedure, then proceed to Option 05 in order; physical printer access remains prohibited by the unresolved motion hold.
 # Agent handover
 
 This document is the shared work-in-progress record for Codex, Claude Code, and
@@ -89,24 +89,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-Codex owns the writer slot for MASTER ASSIGNMENT — FLUIDD AND MAINSAIL.
-Baseline `85be0aabd5a83bdc4dc13541470243e6d20a277f` on
-`development/stock-first` was clean and verified on origin. Commits
-`cb2e3f4` and `d828828` are pushed and verified remotely. The port
-requirement is reconciled in AGENTS.md and project knowledge: Full Fluidd
-4408 through native nginx, Full Mainsail 4409, native Moonraker 7125, and no
-separate native Fluidd port. The candidate exact resource manifest is
-`docs/fluidd-4408-routing-operation-manifest.md`.
+Codex owns the writer slot for the active MASTER ASSIGNMENT — FLUIDD AND MAINSAIL. The current development branch is `development/stock-first`; source commit `9cec66f9981c7cba39055bdab50d6763833d4511` is pushed and its regression workflow 47179438644 passed both Python 3.9.25 and 3.15.2 jobs (291/291 with Node.js 26.13.1).
 
-Current code gap: registry/integrity/recovery support exact files and procd
-resources but not mount identity, preservation of a verification view of the
-covered native document tree, or mount-aware independent recovery. The static
-Fluidd server still expects a private standalone listener. An isolated exact
-bind-mount helper exists in `scripts/stock-first-mounts.py`, with synthetic
-tests in `tests/test_stock_first_mounts.py`; it is not wired into production
-lifecycle/recovery. The seven focused Linux tests passed; the Linux full suite
-passed 280/282 with two Node.js-dependent skips. Continue mount-aware registry,
-integrity, lifecycle, and recovery work; do not claim the route is implemented.
-No printer contact or physical operation is authorized; the motion incident
-safety hold remains active. Update Wiki/live Wiki only at a verified
-milestone. HFR cadence remains 0/3 after HFR-002.
+Full Fluidd 4408 presentation lifecycle, ownership, integrity, transaction integration, supervisor and recovery are implemented and offline tested. Physical target acceptance remains blocked by the unresolved Home-Z motion incident. Mainsail v2.19.0 has its independent server, authentication bridge, port 4409, owned service resources and recovery integration; physical UI/service/reboot acceptance remains pending. Synthetic simultaneous 4408/4409/7125 integration passed 2/2 but is not official frontend or target acceptance.
+
+The documentation-only main README PR #17 is merged at `e82a89873965a538d4c6bf6b310a8a00e376ebba`. GitHub Wiki head is `a2e3f6c`; MkDocs source head is `7056f34`; Pages run 47178422203 succeeded and live homepage, changelog, Helper Script overview, Stock Reference Library and Recovery pages returned HTTP 200. The deployment failure at 1b38106 was artifact metadata discovery; a fresh run succeeded. Permanent after-push workflow monitoring is recorded in AGENTS.md and project knowledge.
+
+No printer contact, movement, installation, service restart or reboot is authorized. Motion testing remains suspended. Keep native Creality files/services untouched and all physical acceptance gates pending.
+
+Combined reversible Fluidd/Mainsail physical acceptance procedure is prepared at `docs/frontend-physical-acceptance-03-04.md`; it contains no authorization to deploy and preserves the motion-incident stop. Offline Option 03/04 work is at its current limit without target access. Next: continue Option 05 offline in the assigned order, reusing historical camera findings and leaving activation locked. Preserve historical test evidence and the HFR cadence (0/3 after HFR-002).

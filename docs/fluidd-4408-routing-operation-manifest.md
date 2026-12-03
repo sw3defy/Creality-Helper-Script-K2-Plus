@@ -1,7 +1,6 @@
 # Full Fluidd 4408 routing operation manifest
 
-Status: **offline implementation in progress; not physically installed or
-accepted.** No printer access or native-file change occurred in this work.
+Status: **offline implementation complete; not physically installed or accepted.** No printer access or native-file change occurred in this work.
 
 ## Permanent port allocation
 
@@ -38,7 +37,7 @@ verifies both mountpoints are clear, native content matches its approved tree,
 and the owned public staging tree is gone before unregistering the service.
 Unknown mounts and modified unowned content fail closed.
 
-## Offline verification on 3 December 2026
+## Initial offline verification checkpoint (historical)
 
 - **54/54 targeted** route, service, Fluidd/Mainsail lifecycle and recovery
   tests passed on Linux Python 3.15.2. The tests performed real bind mounts in
@@ -70,9 +69,9 @@ Unknown mounts and modified unowned content fail closed.
 ## Final regression rerun — 3 December 2026
 
 - **Focused route/lifecycle selection: 154/154 passed** on Ubuntu WSL Python 3.15.2. The selection covered Mainsail lifecycle profiles, bootstrap/update and recovery, feature service, mount management, and stock recovery.
-- **Complete suite: 289 tests, 287 passed, 2 skipped** on Ubuntu WSL Python 3.9.25 and 3.15.2; both interpreters produced the same result. The two skips are Node-dependent fixtures because Node is not installed inside that WSL distribution. They are unrelated to the route implementation; prior Windows bridge tests passed separately.
+- **Complete suite at this historical checkpoint: 289 tests, 287 passed, 2 skipped** on Ubuntu WSL Python 3.9.25 and 3.15.2; Node-dependent fixtures were skipped because Node was absent in WSL. Later runs expanded the suite to 291 tests.
 - Tests ran in a disposable root-owned Linux scratch copy. The working checkout was not normalized or otherwise altered for POSIX permissions.
 - **Target/physical status remains pending or blocked:** this does not verify ARMv7, BusyBox, OpenWrt, K2 nginx, procd, native behavior, reboot persistence, or physical frontend parity. No printer was contacted.
-- Option 04 coexistence regressions: **2/2 passed** on Linux WSL Python 3.15.2. It bound synthetic Fluidd on 4408, Mainsail on 4409 and native Moonraker on 7125 simultaneously and exercised parallel HTTP asset/API requests. It uses synthetic distributions and does not establish full official frontend UI behavior or physical compatibility.
+- Current GitHub Actions run 47179438644 passed all **291/291 tests with no skips** on Python 3.9.25 and 3.15.2 with Node.js 26.13.1. The preceding local WSL runs had two Node-dependent skips. Option 04 coexistence regressions: **2/2 passed** on Linux WSL Python 3.15.2. It bound synthetic Fluidd on 4408, Mainsail on 4409 and native Moonraker on 7125 simultaneously and exercised parallel HTTP asset/API requests. It uses synthetic distributions and does not establish full official frontend UI behavior or physical compatibility.
 
 - The Fluidd static-server helper now requires an explicit port and no longer silently selects the superseded 8088 listener; production Fluidd remains served through native nginx on 4408.

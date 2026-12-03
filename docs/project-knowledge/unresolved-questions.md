@@ -433,15 +433,6 @@ implementation or synthetic fixture exists.
   supervised restart, controlled reboot, and native behavioral parity on the
   target? These remain untested physical acceptance criteria; option 04 stays
   locked until a separate authorized assignment completes them.
-- Can an independently owned document-root mount present Full Fluidd through
-  native nginx on 4408 while keeping its API/WebSocket and camera routes, then
-  reliably uncover the unchanged native Fluidd tree on disable/removal? The
-  master assignment supersedes native Fluidd port 8090 and Full Fluidd 8088.
-  The current ownership/integrity/recovery formats do not yet record a mount or
-  verify the covered native tree. Offline implementation and synthetic
-  transaction recovery remain required; physical activation is separately
-  blocked by the motion-incident hold.
-- Earlier integration question — **resolved offline 3 December 2026**: route metadata, transaction lifecycle, service supervision, integrity checks, restoration and independent recovery are now connected in development source and pass offline regressions. Target behavior remains unverified.
 - What exact native nginx worker identity and target filesystem/overlay
   behavior govern reads from the temporary public Full Fluidd tree on the K2?
   The disposable nginx container and WSL private mount namespace were separate
