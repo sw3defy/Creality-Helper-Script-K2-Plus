@@ -39,5 +39,10 @@ jobs:
           sudo find "$scratch" -type d -exec chmod 700 {} +
           sudo find "$scratch" -type f -exec chmod u+rw,go-rwx {} +
           sudo git config --global --add safe.directory "$scratch"
-          cd "$scratch"
-          sudo -E "$(command -v python)" -m unittest discover -s tests -v
+          python_bin="$(command -v python)"
+          node_bin="$(command -v node)"
+          sudo env \
+            "PATH=$(dirname "$node_bin"):$PATH" \
+            "SCRATCH=$scratch" \
+            "PYTHON_BIN=$python_bin" \
+            bash -c 'cd "$SCRATCH" && node --version && exec "$PYTHON_BIN" -m unittest discover -s tests -v'
