@@ -1,5 +1,28 @@
 # Verified findings
 
+## Practical frontend installation preparation — Option 04 menu correction (3 December 2026)
+
+Source review found that menu option 04 was rendered as “Install / Update Full
+Mainsail,” but `scripts/stock-first-menu.py` handled only option 03 (Fluidd)
+and options 24–29. Option 04 therefore fell through to the generic locked
+message even though the Mainsail lifecycle was present. The development source
+now routes option 04 to `MainsailLifecycle`, checks Mainsail's registered
+service health on 4409, and uses the shared native-stock preflight. The next
+core package is versioned `0.3.8-dev` to distinguish it from the previously
+installed `0.3.7-dev` target package. The focused UI file passed 20/20 under
+root-owned Ubuntu WSL Python 3.9.25, including status and dispatch regressions.
+Windows Python 3.15.2 ran the same file but exposed platform-only TTY/color and
+root-ownership limitations; the new focused tests themselves passed. Full
+development-branch CI remains to be verified. This is an offline source result,
+not printer acceptance.
+
+The current source expects retained recovery store v9. The last physical
+report records target core `0.3.7-dev` and recovery v8. Those are historical
+values until read-only preflight confirms them. A required migration is a
+separate safety/approval gate. The private verified Mainsail archive remains
+identified by the recorded SHA-256 and must be found in target staging and
+revalidated before installation.
+
 Updated 2026-12-03. This document distinguishes historical physical reports,
 source review, offline evidence, and direct read-only inspection. Printer access
 remains limited to the project owner's current explicit assignment.

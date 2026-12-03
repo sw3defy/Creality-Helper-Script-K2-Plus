@@ -1,5 +1,18 @@
 # Known failures and recovery findings
 
+## Option 04 displayed but not dispatched — corrected in development source (3 December 2026)
+
+Menu option 04 was present in the UI and Mainsail's lifecycle/service code was
+implemented, but `stock-first-menu.py` had no option-04 branch. Selecting it
+fell through to the generic locked-feature message. The dispatcher now calls
+the Mainsail lifecycle, and a focused regression covers the dispatch. The
+Windows full UI test run also showed platform-only failures in color/TTY
+assertions and root-owned logging (`os.chown` unavailable); these are not
+attributed to the Mainsail correction. The complete file passed 20/20 under
+root-owned Ubuntu WSL Python 3.9.25; the Windows limitations are not Mainsail
+defects.
+No printer operation occurred.
+
 Updated 2026-12-02. “Known” includes resolved historical defects so they are not
 reintroduced. A resolved defect is not evidence that the broader feature is
 accepted.

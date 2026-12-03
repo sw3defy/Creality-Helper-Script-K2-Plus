@@ -19,11 +19,19 @@
 - Camera Support is a separate Option 05. Required architecture does not equal
   completed physical acceptance.
 
+The next development core package is 0.3.8-dev and corrects the missing Option
+04 Mainsail menu dispatch. Full Mainsail v2.19.0 is prepared for the first
+practical installation on port 4409, subject to owner approval and live
+preflight. The target's recorded core/recovery state predates the current
+recovery-store v9 source and must be checked before installation. No printer
+contact or installation has occurred in this step.
+
 The Full Fluidd 4408 route now has independently owned read-only mount,
 registry, integrity, service, and recovery code with offline regressions. It is
 not physically installed or accepted. Target mount/overlay behavior and native
-nginx access remain unverified. Mainsail remains locked pending its own
-physical acceptance.
+nginx access remain unverified. Mainsail's Option 04 menu wiring is implemented
+in the next core package; target installation and physical acceptance remain
+pending owner approval, live preflight, and any required recovery migration.
 
 ## Verification on 3 December
 

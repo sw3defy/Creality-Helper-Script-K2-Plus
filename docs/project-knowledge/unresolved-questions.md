@@ -1,5 +1,20 @@
 # Unresolved questions
 
+## Practical Mainsail installation approval and target preflight
+
+- The latest physical report says the installed core is 0.3.7-dev/recovery v8,
+  while current local source is 0.3.8-dev and expects retained recovery v9.
+  Confirm live versions, package identity, reference manifest/history, stock
+  integrity, native service health, and port 4409 only after the owner approves
+  the bounded Mainsail-first procedure. Stop and seek separate approval before
+  any required core/recovery migration.
+- Verify that the previously digest-verified private Mainsail v2.19.0 archive
+  exists at the target staging path and still matches its SHA-256 before
+  installation. No archive transfer or target check has occurred in this step.
+- Full Mainsail browser/authentication, service supervision, and native client
+  coexistence remain physically unaccepted. Home-Z/movement remains suspended
+  under the unresolved native motion incident.
+
 ## Three-agent instruction runtime acknowledgement
 
 - **BLOCKED / not yet observed:** Claude Code must open this shared checkout and

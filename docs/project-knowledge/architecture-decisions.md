@@ -1,5 +1,16 @@
 # Architecture decisions
 
+## Practical frontend installation sequence (3 December 2026)
+
+The immediate practical sequence is Option 04 Full Mainsail v2.19.0 on port
+4409 first, followed by Option 03 Full Fluidd on 4408 only after Mainsail's
+passive acceptance. The first step must leave the current 4408 presentation,
+native nginx, native Moonraker 7125, and existing Full Fluidd state untouched.
+Any required core/recovery migration, Full Fluidd route change, removal, or
+reboot requires separate explicit approval. The menu routes Option 04 to the
+existing Mainsail lifecycle; this changes no native behavior and does not
+constitute physical acceptance.
+
 ## Shared three-agent development and handover
 
 Codex, Claude Code, and Google Antigravity share one local checkout, branch,

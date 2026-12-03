@@ -6,6 +6,19 @@ installation remain disabled.
 
 ## 2026-12-03
 
+- Corrected the production menu dispatcher so Option 04 invokes the existing
+  Mainsail v2.19.0 lifecycle, reports installed/healthy status from its exact
+  4409 service profile, and uses the existing native-stock preflight and
+  recovery transaction. Advanced the next core package to 0.3.8-dev so it is
+  distinct from the already installed 0.3.7-dev package. Target deployment
+  remains pending owner approval; no printer was contacted.
+- Revised the physical acceptance procedure to install Mainsail first on 4409
+  while leaving the current 4408 presentation untouched. Any required
+  core/recovery migration, Fluidd route mutation, removal, or reboot needs
+  separate approval. Current source uses retained recovery store v9; the last
+  recorded target state was v8 and requires a live read-only check after the
+  owner approves printer contact.
+
 - Implemented offline integration of the reversible Full Fluidd presentation
   on the existing native nginx listener at port 4408. The feature transaction
   publishes a reference-bound native/public tree descriptor; the owned service

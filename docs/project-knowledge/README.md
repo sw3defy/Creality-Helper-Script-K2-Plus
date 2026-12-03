@@ -233,18 +233,21 @@ bytecode artifact was removed from the exact Helper Script path and the final
 verification was rerun with bytecode generation disabled. No native Creality
 component was changed or activated.
 
-## NEXT ASSIGNMENT - Mainsail offline implementation
+## Current assignment — practical Mainsail-first installation preparation
 
-Official Mainsail v2.19.0 now has an independent static server, feature
-manifest, ownership profile, procd identity/resources, transaction lifecycle,
-and independent recovery routing in the development source. The Mainsail auth
-bridge reuses the already-tested Fluidd bridge. Synthetic tests cover package
-layout, static HTTP behavior, process health/shutdown, exact service paths,
-and registry constraints; no production files/services were installed or
-activated. Option 04 remains locked for separately authorized physical UI,
-automatic startup/reboot, and native behavioral parity acceptance. See the
-[operation manifest](../mainsail-offline-operation-manifest.md) and current
-test-register entry for scope and limits.
+Option 04 was visibly listed but had no menu dispatcher and therefore could
+not invoke the existing Mainsail transaction. That source defect is corrected
+in the next core package, `0.3.8-dev`; its focused UI tests passed 20/20 under
+root-owned Ubuntu WSL Python 3.9.25. The concrete physical procedure now starts
+with Mainsail v2.19.0 on port 4409, leaving current port 4408 routing untouched.
+Owner approval is required before printer contact. Target package/recovery
+identity, reference manifest/history, stock integrity, native health, port
+availability, and staged package must be checked live before installation.
+Local source uses recovery store v9, while the last reported target was v8; any
+required migration needs separate approval. No current Mainsail physical
+acceptance is claimed. See the
+[procedure](../frontend-physical-acceptance-03-04.md) and latest test-register
+entry.
 ## Permanent GitHub Actions and publication follow-through
 
 After every push to either public project repository, record and inspect all triggered workflows, wait for completion, inspect any failed logs, correct confirmed failures without weakening tests or integrity checks, push the correction, and verify subsequent workflows. Routine failures do not require owner intervention. For MkDocs changes, confirm successful Pages deployment and inspect the actual published homepage, announcement, changelog, and affected pages. Do not equate a push with delivery. Avoid rerunning a Pages deploy when the run already contains a duplicate artifact; create a fresh run and verify the resulting publication.

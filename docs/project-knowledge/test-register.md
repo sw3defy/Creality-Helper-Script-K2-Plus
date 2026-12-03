@@ -700,3 +700,13 @@ unverified.
 | Physical route and native parity acceptance | **BLOCKED/PENDING:** target nginx, OpenWrt mount semantics, procd, reboot persistence, native runtime behavior and frontend parity have not been verified for this implementation. | Physical motion test hold remains active; no printer contact in this documentation assignment. |
 | Option 04 offline coexistence | **PASS: 2/2 Linux WSL integration tests** on Python 3.15.2. Synthetic distribution servers bound localhost ports 4408 and 4409 concurrently with a synthetic Moonraker API on 7125; parallel HTTP asset, bridge and `/server/info` requests succeeded. | Listener/HTTP integration only. Synthetic assets do not prove official frontend behavior, target procd, Creality Print, native services, or physical acceptance. |
 | Fluidd helper listener default | **CORRECTED / PASS:** static-server CLI requires an explicit port; it no longer allocates the retired 8088 default. The native-nginx presentation remains Full Fluidd 4408. | Offline parser regression only; standalone server is not part of the production route. |
+
+## Practical frontend installation preparation — Option 04 menu correction (3 December 2026)
+
+| Check | Result and provenance | Limits |
+|---|---|---|
+| Option 04 menu path | **PASS (source review + focused regression):** the UI exposed Option 04, but the menu dispatcher had no branch and reported it as locked. Added explicit dispatch to the existing `MainsailLifecycle`, Mainsail status through its exact 4409 profile, and the shared stock/native preflight. | No printer contact or feature transaction was performed. |
+| Existing lifecycle reuse | **PASS (source review):** uses the pinned official Mainsail v2.19.0 digest, existing install/activate/update/disable/remove transaction, registered procd resources, and independent recovery. | Target archive staging, service ownership, and recovery must be verified live before install. |
+| Core/recovery identity | **PASS (source review):** next package is `0.3.8-dev`; current source uses retained recovery store v9. The last physical report says target `0.3.7-dev`/recovery v8. | Target values are historical until read-only preflight; any required migration needs separate approval. |
+| Focused UI regression | **PASS (Ubuntu WSL root, Python 3.9.25):** 20/20 tests passed, including Option 04 dispatch and Mainsail state. | Windows Python 3.15.2 full-file attempt had POSIX/TTY environment failures; the new focused tests themselves passed. Full CI will exercise both supported matrix versions after push. |
+| Physical preflight/installation | **PENDING OWNER APPROVAL:** Mainsail-first bounded procedure is in `docs/frontend-physical-acceptance-03-04.md`. | No printer contact, target preflight, or mutation occurred. |

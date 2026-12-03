@@ -40,11 +40,23 @@ class StockFirstUITests(unittest.TestCase):
             "features": {"fluidd": {"transaction_state": "disabled"}},
         }), "INSTALLED")
 
+    def test_mainsail_option_is_available_only_when_not_installed(self):
+        self.assertEqual(menu_module._mainsail_status("/unused", None,
+                                                     {"features": {}}), "AVAILABLE")
+        self.assertEqual(menu_module._mainsail_status("/unused", None, {
+            "features": {"mainsail": {"transaction_state": "disabled"}},
+        }), "INSTALLED")
+
+    def test_menu_option_04_dispatches_to_mainsail_lifecycle(self):
+        with mock.patch.object(menu_module, "_mainsail_action") as action:
+            menu_module._dispatch_frontend_action(4, "ui", "/app", "bootstrap")
+        action.assert_called_once_with("ui", "/app", "bootstrap")
+
     def test_fluidd_action_selector_reprompts_on_invalid_choice(self):
         ui, output = self.make_ui(("unknown", "disable"))
         self.assertEqual(menu_module._read_feature_action(ui, ("disable", "update")),
                          "disable")
-        self.assertIn("Choose one of the listed Fluidd actions.", output.getvalue())
+        self.assertIn("Choose one of the listed frontend actions.", output.getvalue())
 
     def test_yes_variants_and_whitespace(self):
         for answer in ("y", "yes", "Y", "YES", "YeS", "  yes  "):

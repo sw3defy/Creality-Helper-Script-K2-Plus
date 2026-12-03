@@ -46,6 +46,7 @@ def run(app_root, already_verified=False):
         "VERIFIED" if startup_error is None else "UNKNOWN", verified_identity)
     statuses = ui_module.safe_status_from_registry(registry)
     statuses[3] = _fluidd_status(app_root, bootstrap, registry)
+    statuses[4] = _mainsail_status(app_root, bootstrap, registry)
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
@@ -90,7 +91,9 @@ def run(app_root, already_verified=False):
         elif choice == 2:
             _stock_moonraker(ui, app_root)
         elif choice == 3:
-            _fluidd_action(ui, app_root, bootstrap)
+            _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+        elif choice == 4:
+            _dispatch_frontend_action(choice, ui, app_root, bootstrap)
         elif choice == 24:
             _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 25:
@@ -132,6 +135,41 @@ def _fluidd_status(app_root, bootstrap, registry):
         return "NEEDS REPAIR"
     except Exception:
         return "UNKNOWN"
+
+
+def _mainsail_status(app_root, bootstrap, registry):
+    feature = registry.get("features", {}).get("mainsail")
+    if feature is None:
+        return "AVAILABLE"
+    if feature.get("transaction_state") == "disabled":
+        return "INSTALLED"
+    if feature.get("transaction_state") != "active":
+        return "UNKNOWN"
+    try:
+        service = load(os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
+                       "stock_first_menu_mainsail_service")
+        service.configure_feature("mainsail")
+        recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
+                        "stock_first_menu_mainsail_recovery")
+        manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
+        moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
+                         "stock_first_menu_mainsail_moonraker")
+        assessment = moonraker.inspect_installed(app_root)
+        native_healthy, _reason = manager.native_check()
+        if (service.procd_health(app_root, bootstrap) and native_healthy and
+                assessment.get("classification") == moonraker.STOCK):
+            return "HEALTHY"
+        return "NEEDS REPAIR"
+    except Exception:
+        return "UNKNOWN"
+
+
+def _dispatch_frontend_action(choice, ui, app_root, bootstrap):
+    if choice == 3:
+        return _fluidd_action(ui, app_root, bootstrap)
+    if choice == 4:
+        return _mainsail_action(ui, app_root, bootstrap)
+    raise ValueError("Not a supported frontend menu option")
 
 
 def _fluidd_action(ui, app_root, bootstrap):
@@ -190,6 +228,62 @@ def _fluidd_action(ui, app_root, bootstrap):
         ui.status("WARN", str(error))
 
 
+def _mainsail_action(ui, app_root, bootstrap):
+    service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
+    recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    try:
+        service = load(service_path, "stock_first_mainsail_lifecycle")
+        recovery = load(recovery_path, "stock_first_mainsail_lifecycle_recovery")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        lifecycle = service.MainsailLifecycle(app_root, manager)
+        registry = bootstrap.validate_registry(
+            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        feature = registry["features"].get("mainsail")
+        state = feature.get("transaction_state") if feature else "absent"
+        if state not in ("absent", "disabled", "active"):
+            raise RuntimeError("Mainsail ownership state is not safe to manage.")
+        if state == "active":
+            ui.line("Mainsail actions: health, disable, update, remove, cancel")
+            action = _read_feature_action(ui, ("health", "disable", "update", "remove"))
+        elif state == "disabled":
+            ui.line("Mainsail actions: activate, update, remove, cancel")
+            action = _read_feature_action(ui, ("activate", "update", "remove"))
+        else:
+            action = "install"
+
+        if action in (None, "cancel"):
+            return
+        if action == "health":
+            healthy = lifecycle.health()
+            ui.status("OK" if healthy else "FAIL",
+                      "Mainsail process identity and health check passed." if healthy
+                      else "Mainsail is not healthy.")
+            return
+        if action in ("install", "activate"):
+            _native_feature_preflight(ui, app_root, bootstrap, manager)
+            archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
+            if action == "install":
+                result = lifecycle.install_and_activate(archive)
+            else:
+                result = lifecycle.activate()
+        elif action == "update":
+            if state == "active":
+                _native_feature_preflight(ui, app_root, bootstrap, manager)
+            archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
+            result = lifecycle.update(archive)
+        elif action == "disable":
+            result = lifecycle.disable()
+        else:
+            result = lifecycle.remove()
+        if result is False:
+            ui.status("WARN", "Mainsail operation was cancelled; no success was reported.")
+        else:
+            ui.status("OK", "Mainsail operation completed and its ownership state was verified.")
+    except Exception as error:
+        ui.status("FAIL", "Mainsail operation failed; verify recovery before retrying.")
+        ui.status("WARN", str(error))
+
+
 def _read_feature_action(ui, choices):
     while True:
         ui._write("Choose an action (" + "/".join(choices) + "/cancel): ")
@@ -202,18 +296,22 @@ def _read_feature_action(ui, choices):
         answer = str(answer).strip().casefold()
         if answer in choices or answer == "cancel":
             return answer
-        ui.status("WARN", "Choose one of the listed Fluidd actions.")
+        ui.status("WARN", "Choose one of the listed frontend actions.")
 
 
 def _fluidd_native_preflight(ui, app_root, bootstrap, manager):
+    return _native_feature_preflight(ui, app_root, bootstrap, manager)
+
+
+def _native_feature_preflight(ui, app_root, bootstrap, manager):
     if bootstrap.run_checker(app_root, print_output=False) != 0:
-        raise RuntimeError("Native stock integrity failed; Fluidd was not changed.")
+        raise RuntimeError("Native stock integrity failed; the frontend was not changed.")
     status = manager.state_probe()
     recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
                     "stock_first_fluidd_preflight_recovery")
     safe, reason = recovery.evaluate_static_uninstall_status(status)
     if not safe:
-        raise RuntimeError("Printer must be idle before Fluidd activation: " + reason)
+        raise RuntimeError("Printer must be idle before frontend activation: " + reason)
     native_healthy, reason = manager.native_check()
     if not native_healthy:
         raise RuntimeError("Native services are not verified: " + reason)
@@ -221,7 +319,7 @@ def _fluidd_native_preflight(ui, app_root, bootstrap, manager):
                      "stock_first_fluidd_preflight_moonraker")
     assessment = moonraker.inspect_installed(app_root)
     if assessment.get("classification") != moonraker.STOCK:
-        raise RuntimeError("Fluidd requires healthy, verified stock Moonraker.")
+        raise RuntimeError("The frontend requires healthy, verified stock Moonraker.")
 
 
 def _tail(ui, path, title):
