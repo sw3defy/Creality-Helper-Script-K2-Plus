@@ -452,6 +452,15 @@ implemented.
 - Applicable regression workflows must run on `development/stock-first` and
   report the exact tested commit. Reuse the repository's existing suite and
   avoid duplicate workflows or release triggers.
-- After publishing MkDocs documentation, verify the Pages deployment and the
-  rendered live homepage, banner, changelog, and affected pages. A local change
-  or Git commit alone is not proof of publication.
+- After every push to either `sw3defy/Creality-Helper-Script-K2-Plus` or
+  `sw3defy/Creality-Helper-Script-Wiki-K2-Plus`, identify every triggered
+  GitHub Actions workflow, wait for completion, inspect failed-job logs, fix
+  confirmed causes, commit and push the correction, and monitor the resulting
+  workflows until they pass or a genuine external blocker is established. Do
+  not ask the owner to report routine failures. Do not disable tests or weaken
+  integrity/safety checks to obtain a green run.
+- After publishing MkDocs documentation, verify the Pages workflow succeeds and
+  inspect the rendered live homepage, banner, changelog, and affected pages. A
+  local change or Git commit alone is not proof of publication. A retry that
+  causes duplicate artifacts must be replaced with a fresh workflow run; inspect
+  artifact logs before retrying deployment.

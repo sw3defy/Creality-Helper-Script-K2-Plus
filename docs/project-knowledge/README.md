@@ -245,3 +245,6 @@ activated. Option 04 remains locked for separately authorized physical UI,
 automatic startup/reboot, and native behavioral parity acceptance. See the
 [operation manifest](../mainsail-offline-operation-manifest.md) and current
 test-register entry for scope and limits.
+## Permanent GitHub Actions and publication follow-through
+
+After every push to either public project repository, record and inspect all triggered workflows, wait for completion, inspect any failed logs, correct confirmed failures without weakening tests or integrity checks, push the correction, and verify subsequent workflows. Routine failures do not require owner intervention. For MkDocs changes, confirm successful Pages deployment and inspect the actual published homepage, announcement, changelog, and affected pages. Do not equate a push with delivery. Avoid rerunning a Pages deploy when the run already contains a duplicate artifact; create a fresh run and verify the resulting publication.

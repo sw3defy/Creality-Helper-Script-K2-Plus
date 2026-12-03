@@ -348,3 +348,6 @@ Final regression rerun on 3 December 2026 supersedes the earlier totals in this 
 
 
 Option 04 offline coexistence evidence (3 December): two offline tests validated the port posture: one loopback integration test successfully bound synthetic Fluidd 4408, Mainsail 4409 and native Moonraker 7125 simultaneously. Full official frontend UI, native client coexistence and physical service acceptance remain pending.
+## Repository push and workflow acceptance (3 December 2026)
+
+Every push to either public repository is followed through GitHub Actions to completion. Failed job logs must be investigated and corrected without suppressing tests or weakening safety checks. MkDocs publication is accepted only after a successful Pages workflow and live content checks. This policy applies across agents and assignments; do not make the owner report routine failures.
