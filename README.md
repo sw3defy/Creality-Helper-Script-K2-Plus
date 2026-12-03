@@ -16,7 +16,7 @@ These are architectural requirements, not a declaration of physical feature acce
 
 ### Current development evidence
 
-The Full Fluidd 4408 presentation lifecycle has been implemented and tested offline using synthetic references, private Linux bind mounts, ownership fixtures, and recovery scenarios. The final focused suite passed 154/154; the full suite ran 289 tests with 287 passed and two Node-dependent skips on Linux Python 3.9.25 and 3.15.2. This does not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical reboot startup.
+The Full Fluidd 4408 presentation lifecycle has been implemented and tested offline using synthetic references, private Linux bind mounts, ownership fixtures, and recovery scenarios. The focused route/lifecycle suite passed 154/154. Local WSL full suites ran 291 tests on Linux Python 3.9.25 and 3.15.2 (289 passed, two Node-dependent skips because Node is absent in WSL). GitHub Actions run 47176621643 passed all 291 tests on both Python versions with Node.js 26.13.1; two synthetic port/coexistence tests passed 2/2. These checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
 
 Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Full Fluidd target acceptance, current Mainsail service acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
 
