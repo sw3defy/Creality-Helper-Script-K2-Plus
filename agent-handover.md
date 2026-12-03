@@ -8,11 +8,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- The post-reboot documentation checkpoint is pushed to
-  `origin/development/stock-first`; verify the exact `HEAD` before continuing.
-- Current task: TEST 01.10B targeted log/native-command investigation is
-  continuing read-only; the current configuration-path/timestamp follow-up is
-  documented below. Starting
+- The latest documentation checkpoint `4fcac26d736d784945218ef681cf93e38290578b`
+  is pushed to `origin/development/stock-first`; verify exact `HEAD` before
+  continuing.
+- Current task: TEST 01.10B targeted log/native-command investigation has
+  completed the assigned read-only evidence review; motion acceptance remains
+  blocked. Starting
   commit: `26e3554b4852d3f604e07c5336e45394f759c1a9`. Evidence, test, policy,
   and project-knowledge commit: `7ba326bfd1ef1a7a975ee1e6f582036c90414b90`.
   The handover was finalized in a subsequent commit. Verify the actual local
@@ -86,17 +87,21 @@ timestamp exactly matches the ROM BusyBox build timestamp. The live
 its main body matches the approved working snapshot/backup and no homing,
 movement, or motor-protection setting changes were found. Current clock, log,
 uptime, and running NTP are consistent, but full historical clock accuracy is
-not provable. These findings are recorded in verified findings and the test
-register; the known-failure note, unresolved questions, behavioral matrix, and
-handover were updated. No target file was modified. Earlier sanitized log
+not provable. The read-only findings are recorded in verified findings and
+the test register; the known-failure note, unresolved questions, README,
+behavioral matrix, and handover were updated in commit `4fcac26`, pushed to
+origin, and verified against the remote ref. No target file was modified.
+Earlier sanitized log
 counts found frequent Serial_485 records, including before and around the
 incident, without causal evidence. No confirmed Helper Script production
 defect was found. Targeted tests passed 6/6 on Windows Python 3.15.2 with Node;
-WSL Python 3.14.4 passed 4 and skipped two Node-only tests. The current docs
-changes are uncommitted; verify the diff and branch status before a later
-commit. Continue only the unresolved read-only source/log analysis; do not
-perform physical motion, printing, service changes, reboot, installation, or
-removal. Before another writer starts, verify local and remote branch heads.
+WSL Python 3.14.4 passed 4 and skipped two Node-only tests. The follow-up
+documentation is committed and pushed. Remaining evidence needed to determine
+the motion incident's cause includes the touchscreen's exact request and
+event-time homed axes/coordinates, plus Creality's interpretation of the native
+fault. Do not perform physical motion, printing, service changes, reboot,
+installation, or removal. Before another writer starts, verify local and remote
+branch heads.
 
 After this documentation/source-only commit, do no printer motion, printing,
 service restart, reboot, installation, removal, or stock modification. The
