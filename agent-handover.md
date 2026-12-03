@@ -10,9 +10,13 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Branch: `development/stock-first`
 - The post-reboot documentation checkpoint is pushed to
   `origin/development/stock-first`; verify the exact `HEAD` before continuing.
-- Current task: TEST 01.10A, still in progress. The target has core
-  `0.3.7-dev`, retained recovery v8, and Full Fluidd v1.38.1 installed,
-  enabled, and automatically supervised.
+- Current task: TEST 01.10B Sections 9–16 investigation completed. Starting
+  commit: `26e3554b4852d3f604e07c5336e45394f759c1a9`. Evidence, test, policy,
+  and project-knowledge commit: `7ba326bfd1ef1a7a975ee1e6f582036c90414b90`.
+  Only this final handover update remains to commit/push and verify.
+- The target has core `0.3.7-dev`, retained recovery v8, and Full Fluidd
+  v1.38.1 installed, enabled, and automatically supervised. This assignment
+  used read-only printer access only.
 - One controlled reboot was performed after explicit owner approval. After
   boot, Moonraker responded, Klipper was `ready`, print state was `standby`,
   idle timeout was `Ready`, and the read-only CFS object was available. The
@@ -40,15 +44,15 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
   their separate required owner confirmation before those mutations. Do not
   repeat accepted upload, macro inventory, reference capture, core update, or
   unrelated tests.
-- Existing targeted/full offline results remain 4 targeted Python cases and
-  261/261 full tests on Python 3.15.2 and 3.9.25, each with the same Node-only
-  test skipped. Do not rerun without a code change affecting them.
-- HFR-001 is recorded. TEST 01.10A is not complete; the shared cadence remains
-  0/3 subsequent completed test assignments.
-- The pushed documentation checkpoint records reboot evidence in the test
-  register, verified findings, known failures, unresolved questions, README,
-  TEST 01.10A operation manifest, and this handover. No production code change
-  is included.
+- TEST 01.10B targeted bridge regression after the synthetic fixture addition:
+  Windows Python 3.15.2 + Node passed 6/6; Ubuntu WSL Python 3.14.4 passed 4
+  and skipped 2 Node-only fixtures because Node is unavailable in WSL. No full
+  suite was rerun because production code did not change; prior full-suite
+  results remain as recorded in `test-register.md`.
+- HFR-001 and HFR-002 are recorded. The cadence is 0/3 after HFR-002.
+- TEST 01.10A remains physically incomplete because its removal/reinstall
+  checks are paused after the native motion incident. TEST 01.10B investigation
+  is complete, but motion parity and cause remain UNKNOWN/BLOCKED.
 
 ## Provider instruction verification
 
@@ -67,14 +71,23 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-The current writer is Codex. The post-reboot touchscreen observation exposed
-an unresolved native motion fault, now corroborated by the supplied Klipper
-log. Pause printer-side acceptance, including Fluidd removal/reinstall, until
-the owner resolves the motion fault under Creality service guidance. Do not
-repeat homing, print, or other hardware operations. The exact cause and any
-relationship of frequent Serial_485 buffer/parser log errors to the axis fault
-remain unknown. Preserve the thumbnail finding, all user files, and installed
-Fluidd state.
+The current writer is Codex. Commit `7ba326b` added the mandatory Native
+Behavioral Parity rule, stock-versus-Full-Fluidd matrix, HFR-002 record, and a
+synthetic exactly-once/correlation test. Six target config hashes were checked
+read-only against the device ROM: five matched and `printer.cfg` differed.
+Sanitized counts from the supplied log found frequent Serial_485 messages,
+including before and around the incident, with no causal evidence. No confirmed
+Helper Script production defect was found. The targeted test passed 6/6 on
+Windows Python 3.15.2 with Node; WSL Python 3.14.4 passed 4 and skipped its
+two Node-only tests. The remaining action is to commit this handover update,
+push both commits to `development/stock-first`, and verify remote HEAD.
+
+After this documentation/source-only commit, do no printer motion, printing,
+service restart, reboot, installation, removal, or stock modification. The
+owner-reported native Home-Z fault and Klipper X/Y errors remain unresolved;
+physical motion acceptance must await Creality-guided resolution and a new
+explicitly scoped assignment. Fluidd remains installed and enabled. Keep the
+thumbnail failure, uploaded user files, and existing stock/reference state.
 
 Before a provider switch, commit, or further physical mutation, verify the
 working tree and exact `HEAD`, then update this handover with the resulting
