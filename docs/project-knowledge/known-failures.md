@@ -318,9 +318,21 @@ remains unknown. A source review found that ROM-matching `homing.py` checks
 rear. Thus stock code has a conditional pre-homing rearward path accessible
 through the nested `G28 Y`, unlike the later `BOX_GO_TO_EXTRUDE_POS` block,
 which follows the Y/X G28 calls in the visible override. However,
-`run_gcmd()` would log `run_gcmd:LEAVE_FLUSH_AREA` before the forced move, and
-that marker is absent from the retained incident interval; the event-time
-guard value is unavailable. This candidate is not confirmed as the cause.
+`run_gcmd()` emits an INFO `run_gcmd:LEAVE_FLUSH_AREA` record before the forced
+move. That marker is absent from the retained incident interval; this weighs
+against execution but does not definitively exclude it because log completeness
+and effective logging configuration are not proven. The event-time guard value
+is unavailable. The compiled box wrapper also contains set/reset/has APIs and
+stores a marker under `/mnt/UDISK/creality/userdata/config/flushing_sign`; the
+path is absent now and Moonraker's read-only box object does not expose it.
+No editable caller reveals initialization, CFS set/reset behavior, or boot
+clearing. The UDISK location could persist across reboot if the compiled code
+does not clear it, so a stale marker remains plausible, but unproven.
+`FORCE_MOVE` uses a relative stepper-only move and bypasses Cartesian homing/range
+checks; it does not assign an absolute logical Y coordinate. The override sets
+`MOTOR_STALL_MODE DATA=1` and parameter ID 70 before the nested G28, and
+`FORCE_MOVE` gates on motor-control readiness when enabled. The exact
+protection behavior of those proprietary values remains unknown.
 `_HOME_Y` also has a normal Y10 retreat after successful Y homing, but the
 first failed attempt should not reach it. The logged no-trigger error is
 re-raised after `motor_off()`, which clears Cartesian homed limits, so that
@@ -384,3 +396,25 @@ Y=345 before Z is homed. This identifies a rearward destination in the later
 routine path but does not explain the owner's earlier pre-fault rearward
 movement. That movement's origin and the code-display discrepancy remain
 unresolved; motion remains suspended.
+
+### External reports of direction faults (unverified reports)
+
+Community posts include K2 Plus users reporting hard homing/side impacts and
+one user attributing wrong-way homing to an unspecified, not-yet-official beta
+firmware. That user says the beta reduced but did not eliminate thrashing. A
+separate K2 Pro owner reports Y tracking/homing failures on 1.1.7.0, while
+listing hardware and firmware as possible causes. Another K2 Plus owner says
+they swapped X/Y motor pins on 1.1.4.11 to restore printing. These are
+first-person claims, not controlled firmware comparisons or verified fixes.
+The pin-swap and stall-sensitivity suggestions are not approved remedies and
+must not be applied. No authoritative release note or official source located
+in this review names a retail build that introduced or fixed the reported
+direction behavior.
+
+The source-confirmed `LEAVE_FLUSH_AREA` command is rearward by design
+(`FORCE_MOVE` Y +100). This is a commanded rearward displacement if reached,
+not evidence that the motors moved opposite to their commands. For the
+incident, execution is unconfirmed: the expected pre-execution log marker was
+not found, and the historical flag value is unavailable. The owner-observed
+rearward displacement cannot by itself identify command direction or motor
+response. No adequate step/dir-plus-encoder record exists to compare the two.

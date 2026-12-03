@@ -113,7 +113,14 @@ pre-homing path: when the box flushing-sign guard is true it calls
 `LEAVE_FLUSH_AREA`, whose stock macro forces Y +100 toward the rear before
 axis homing. That is a plausible explanation for the owner's initial extra
 rearward move, but the retained incident log lacks the handler's expected
-execution marker and event-time guard state is unavailable. The same-ID G28
+execution marker. Because the source logs INFO before the forced move, absence
+weighs against execution, but log completeness and logging configuration are
+not proven, so it is not definitive. The compiled box wrapper contains
+set/reset/has APIs and a marker path under UDISK; that path is absent now, but
+startup/CFS reset behavior and event-time state are unavailable. `FORCE_MOVE`
+is relative raw stepper travel and bypasses Cartesian homing/range checks;
+motor-control readiness is checked, while the protection meaning of the
+preceding proprietary mode/parameter commands is unknown. The same-ID G28
 retry also appears in older native master-server logs, but its cause and the
 older retry's success are not established. Klippy/master-server/display logs
 confirm `key789` maps to the touchscreen's CM2789-X display; the earlier

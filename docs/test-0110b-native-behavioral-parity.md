@@ -151,7 +151,11 @@ authorizes any physical acceptance.
   `HomingMove` also suppresses its missing-endstop error when the compiled
   PRTouch status reports detection suspended; the status semantics are opaque,
   so universal trigger-before-positioning behavior remains unverified. The
-  incident's first Y attempt did log the no-trigger error.
+  incident's first Y attempt did log the no-trigger error. The box wrapper's
+  compiled set/reset/has APIs reference a marker path under UDISK; its current
+  path is absent, but CFS/startup initialization and reboot clearing are
+  unknown. `FORCE_MOVE` bypasses normal homing/range checks, and exact
+  motor-protection semantics during that forced move are not established.
 - **Configured rearward targets:** ROM-matching `box.cfg` gives
   `extrude_pos_x=133`, `extrude_pos_y=378`; Y spans -6.2 at the front home to
   400 at the rear. The target is therefore a rearward destination from a
@@ -176,3 +180,49 @@ contains the conditional `LEAVE_FLUSH_AREA` +100 Y preamble described above,
 which can move rearward before homing when its guard is active. The incident
 log lacks its expected execution marker, so the origin of the pre-fault
 movement and the native retry trigger remain unresolved.
+
+## External firmware and direction-report review (read-only)
+
+The third-party [F008 configuration reference](https://usegnu.net/2026/05/25/creality-k2-plus/)
+publishes the same `LEAVE_FLUSH_AREA` relative Y +100 `FORCE_MOVE` and shows
+the visible Z-home override sequencing Y and X homing before the later BOX/PRES
+calls. This is corroboration of a published F008 configuration transcription,
+not an independently verified historical image or evidence that the route ran
+during this incident. The page does not disclose the `flushing_sign` setter,
+resetter, or persistent-flag behavior.
+
+The [versioned extracted-firmware project](https://github.com/Guilouz/Creality-K2Plus-Extracted-Firmwares)
+advertises source/filesystem diffs through 1.1.4.8, but the reviewed 1.1.0.65
+change set does not include the homing implementation needed to establish when
+the rearward preamble or flag lifecycle changed. The [official Creality K2
+Klipper source](https://github.com/CrealityOfficial/K2_Series_Klipper)
+describes Creality-specific changes to Klipper; the public releases page
+exposed V1.1.3.13 with generic update notes and no named motor-direction fix.
+The official [K2 Plus download page](https://www.creality.com/download/creality-k2-plus-cfs-combo)
+displayed V1.1.4.11 when reviewed. These records do not specify which retail
+versions have the alleged direction bug or an official fixed release.
+
+The independent [K2-OpenKlipper project](https://github.com/grant0013/K2-OpenKlipper)
+describes an open K2 Klipper stack and related motor/CFS work; it is not the
+stock implementation and does not establish a stock firmware fix.
+
+The [K2 Plus thrashing forum report](https://forum.creality.com/t/creality-k2-plus-thrashing/45217)
+contains one owner's account of wrong-way homing more often when the toolhead
+started in the rear half and reduced, but continuing, thrashing on an
+unspecified beta that the poster said was not officially released. A separate
+[K2 Pro 1.1.7.0 report](https://forum.creality.com/t/k2-pro-cy2577-y-axis-failure-y-movement-motor-tracking-error-firmware-1-1-7-0/54592)
+describes Y tracking/home failures while treating firmware and hardware as
+possible causes. A [K2 Plus 1.1.4.11 report](https://forum.creality.com/t/k2plus-issues-since-last-firmeware-upgrade/48424)
+describes a user's X/Y motor-pin swap workaround. None provides controlled
+cross-version evidence or an authoritative fix; the workaround is not
+approved and must not be copied.
+
+**Commanded displacement and motor response are distinct.** The stock macro
+can command a rearward Y displacement when the opaque flush flag is true, but
+the expected INFO marker was absent in the retained incident interval and the
+historical flag is unknown. Conversely, an owner-observed rearward movement
+does not prove the motor moved opposite to its command. No synchronized
+command/step/encoder evidence is available to decide between those cases.
+Firmware-version attribution, flag lifecycle across releases, the beta build
+identity, and any official fix remain UNKNOWN. Physical movement remains on
+safety hold.

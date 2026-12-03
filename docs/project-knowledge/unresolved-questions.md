@@ -302,10 +302,27 @@ implementation or synthetic fixture exists.
   before XY homing. However, the expected `run_gcmd:LEAVE_FLUSH_AREA` marker is
   absent from the retained incident log, and the event-time flag value is not
   available. This is a plausible native mechanism, not a confirmed cause.
+  The marker path under `/mnt/UDISK` is absent now and Moonraker's read-only
+  `box` object does not expose the flag. Absence of the expected INFO marker
+  weighs against execution but is not definitive without a complete log and
+  confirmed logging configuration.
   `BOX_GO_TO_EXTRUDE_POS` remains after the sequential Y and X G28 calls in
   the visible override. The native no-trigger error is suppressed if compiled
   PRTouch reports detection suspended, and the validity of that branch is
   unknown. No movement reproduction is permitted.
+- Where do compiled `set_flushing_sign()` and `reset_flushing_sign()` get
+  called? The extension contains these APIs and a marker path under persistent
+  UDISK storage, but no editable-source call sites were found. It is unknown
+  whether Klipper startup, CFS initialization, normal flushing, or failure
+  recovery sets or clears the marker, and whether it is deliberately cleared
+  at reboot. A stale marker could request the +100 Y move while the head is
+  elsewhere.
+- What motor protections are enforced during `LEAVE_FLUSH_AREA`? The visible
+  sequence selects `MOTOR_STALL_MODE DATA=1` and changes motor parameter ID 70
+  before the nested G28. `FORCE_MOVE` checks motor-controller readiness when
+  the switch is enabled and does not visibly disable the controller, but the
+  exact protection meaning of these values is implemented in a compiled
+  wrapper and cannot be established from available source.
 - What caused the native master-server to resend the same `G28 Z` request ID
   after the first error? A retained earlier native log also has a repeated
   same-ID `G28 X Y` dispatch about 10.55 seconds apart, showing repeated-G28
@@ -321,8 +338,10 @@ implementation or synthetic fixture exists.
   touchscreen/master-server resent `G28 Z`, not why.
 - Did the `box.has_flushing_sign()` guard evaluate true on the incident's first
   nested `G28 Y`? The source would log `run_gcmd:LEAVE_FLUSH_AREA` before the
-  +100 Y forced move, but no such event marker was found. The historical flag
-  value and a complete runtime trace are unavailable. Did any proprietary
+  +100 Y forced move. No such event marker was found in the retained interval;
+  because log completeness and effective logging settings are not proven, its
+  absence weighs against but does not definitively exclude execution. The
+  historical flag value and a complete runtime trace are unavailable. Did any proprietary
   routine separately call `SET_KINEMATIC_POSITION` or issue a preliminary
   move? No active macro or matching log shows it, but compiled PRTouch v3 help
   references `SET_KINEMATIC_POSITION` as a `SAFE_MOVE_Z` prerequisite.
@@ -373,3 +392,16 @@ implementation or synthetic fixture exists.
   parity UNKNOWN. Do not clear the block or repeat motion until the native
   fault is resolved under Creality guidance and a separate controlled test is
   explicitly authorized.
+- Which retail firmware builds, if any, introduced or fixed the reported
+  wrong-way homing behavior? A forum owner describes an unspecified
+  not-official beta; reviewed official release notes do not identify a
+  direction fix. Available versioned extracted firmware diffs do not expose
+  the needed homing source in the inspected change set. The flag lifecycle
+  across historical builds and the firmware/build used in that anecdote are
+  also unknown.
+- During the incident, did the printer receive a native rearward Y command
+  such as the conditional `LEAVE_FLUSH_AREA` +100, or did the motor physically
+  respond in the wrong direction to another command? No synchronized command,
+  step/dir, and encoder trace is available. The expected LEAVE log marker is
+  absent, but log completeness and historical `flushing_sign` state are
+  unverified. Keep physical movement suspended.

@@ -838,16 +838,60 @@ rendering failed in the tested UI.
   `toolhead.py`, `cartesian.py`, and `stepper_enable.py` are byte-identical to
   their read-only `/rom` copies, confirming this path is present in the stock
   firmware source.
-- The source's `run_gcmd()` logs `run_gcmd:LEAVE_FLUSH_AREA` before execution.
-  No such marker was found in the retained incident Klippy log interval. The
-  event-time flushing-sign value is unavailable; the current flag file was
-  absent during read-only inspection and cannot establish its past value.
+- The source's `run_gcmd()` emits an INFO log `run_gcmd:LEAVE_FLUSH_AREA`
+  before executing the macro. No such marker was found in the retained
+  incident interval, which contains other INFO records. This weighs against
+  execution, but does not definitively exclude it because completeness and
+  effective logging configuration for the whole interval are not established.
+  The event-time flushing-sign value is unavailable; the current marker path
+  was absent during read-only inspection and cannot establish its past value.
   Accordingly this path is **possible but not confirmed as the incident
-  cause**; the missing expected log marker is contrary evidence. No
+  cause**. No
   `SET_KINEMATIC_POSITION` invocation is present in the available incident
   log or active macros. Compiled PRTouch v3 help strings reference that
   command as a `SAFE_MOVE_Z` prerequisite, so an opaque internal operation
   cannot be ruled out.
+- **Flushing-sign lifecycle and current state:** the installed
+  `box_wrapper.cpython-39.so` string table contains the relative storage path
+  `creality/userdata/config/flushing_sign` and the compiled APIs
+  `set_flushing_sign`, `reset_flushing_sign`, and `has_flushing_sign`. The
+  active Python `box.py` only loads the compiled wrapper; no editable Klipper
+  source or configuration call site for set/reset was found. The read-only
+  Moonraker `box` status object does not expose a `flushing_sign` field, and
+  the configured marker path under `/mnt/UDISK` was absent at inspection. The
+  current stored marker is therefore absent; the runtime method's boolean
+  cannot be independently read through the exposed object query.
+- The marker path is on the persistent `/mnt/UDISK` userdata area. If the
+  compiled setter writes that path and startup does not reset it, the marker
+  can persist across reboot and become stale. The compiled extension contains
+  both CFS initialization and flag APIs, but available strings do not show
+  call order or prove whether CFS initialization sets, clears, or leaves the
+  marker unchanged. It is unknown whether a failed CFS/flush operation or
+  interrupted motion can leave a stale indication.
+- The native `homing.py` comment labels the preamble “leave flush area”; its
+  only visible condition is the stored flag, not a current position or homed
+  axis check. Klipper's ROM-matching `force_move.py` implements `FORCE_MOVE`
+  as an individual-stepper manual move, temporarily replacing that stepper's
+  Cartesian kinematics/trap queue; its help says it invalidates kinematics.
+  `DISTANCE=100` is relative stepper travel in positive Y, not an absolute Y
+  coordinate assignment. This bypasses normal Cartesian homing/range checks
+  and does not establish a logical Y coordinate. The macro has no visible
+  flag reset after moving.
+- Before the nested `G28 Y`, the ROM-matching homing override issues
+  `MOTOR_STALL_MODE DATA=1` and `MOTOR_SYS_PARAM ... ID=70 ... 300`. Active
+  `motor_control.switch` is 1, and `FORCE_MOVE` checks the native controller's
+  `is_ready` state before moving; it does not visibly disable the controller.
+  The stall-mode value and ID 70 parameter semantics are in the compiled
+  motor-control wrapper, so the exact motor-protection guarantees during this
+  forced move cannot be established. The incident's later X CM2789 event
+  confirms a protection error was reported on X, not which protections were
+  active on Y during any earlier move.
+- **Historical comparison limit:** accepted supervisor-supplied MR54.01
+  records 9/9 homing passes, but raw startup/homing traces are unavailable.
+  Retained master-server history includes repeated G28 dispatches but no flag
+  value or successful-homing result tied to a flag transition. Available
+  startup/homing records therefore do not establish whether the marker is
+  initialized, set, or cleared during a known-good cycle.
 - **Failure and homing-state semantics:** the native `home_rails()` calls
   `toolhead.set_position(..., homing_axes=...)` before movement, but a failed
   Y home propagates through native `G28`; its error handler calls
@@ -1027,3 +1071,66 @@ rendering failed in the tested UI.
   communication integrity, mechanical condition, and root cause remain
   unknown. No production code change was justified. Physical motion tests
   remain blocked.
+
+## TEST 01.10B external firmware and homing research (read-only)
+
+- The third-party F008 configuration transcription at [usegnu.net's K2 Plus
+  reference](https://usegnu.net/2026/05/25/creality-k2-plus/) states that its
+  files came from firmware identifying as F008 and warns that headers/builds
+  must be matched. Its published `sensorless.cfg` includes the same
+  `LEAVE_FLUSH_AREA` macro as the independently inspected active/ROM source:
+  `FORCE_MOVE STEPPER=stepper_y DISTANCE=100 VELOCITY=50`. Its visible
+  homing override calls the native Y and X homing helpers before the BOX/PRES
+  sequence on the Z path. The page contains no `flushing_sign` lifecycle
+  implementation; it cannot establish when the compiled flag is set, cleared,
+  or persisted. It is a secondary transcription, not a versioned firmware
+  archive or independent evidence of the December incident.
+- The archived [Guilouz extracted-firmware repository](https://github.com/Guilouz/Creality-K2Plus-Extracted-Firmwares)
+  advertises version-to-version extraction diffs from 1.1.0.57 through 1.1.4.8
+  and is explicitly archived. The inspected 1.1.0.65 diff does not expose
+  `sensorless.cfg`, `homing.py`, `LEAVE_FLUSH_AREA`, or `flushing_sign`; it
+  therefore does not establish historical presence/absence or lifecycle
+  changes for this path. No code-level firmware-version comparison can be
+  claimed from that artifact alone.
+- The [official Creality K2 Klipper source repository](https://github.com/CrealityOfficial/K2_Series_Klipper)
+  describes itself as a Klipper clone with K2-relevant changes. Its visible
+  releases page currently exposes V1.1.3.13 with broad, non-specific update
+  notes; these do not identify a motor-direction fix. The official K2 Plus
+  download page displayed V1.1.4.11 when checked. Neither source identifies
+  the beta build mentioned in the 2025 community thread or establishes which
+  retail firmware versions contain or fix the reported direction issue.
+- The [K2-OpenKlipper project](https://github.com/grant0013/K2-OpenKlipper)
+  is an independent open-source K2 stack, not Creality's stock firmware. Its
+  repository describes work on open Klipper, motor/CFS and related systems;
+  it may inform future independent research but cannot prove stock-version
+  behavior or an official fix.
+- Community reports are evidence of user-reported symptoms only. In the
+  [2025 K2 Plus thrashing thread](https://forum.creality.com/t/creality-k2-plus-thrashing/45217),
+  one owner reported a not-yet-official beta said to address an axis motor
+  direction bug; the owner described wrong-way homing more often when the
+  toolhead began in the rear half, and reduced—but not eliminated—thrashing
+  on that unspecified beta. In the [K2 Pro 1.1.7.0 thread](https://forum.creality.com/t/k2-pro-cy2577-y-axis-failure-y-movement-motor-tracking-error-firmware-1-1-7-0/54592),
+  a different owner reports Y tracking/homing faults, but discusses hardware
+  and firmware only as possibilities. Neither report supplies verified
+  firmware binaries, controlled comparisons, or an official fix notice.
+- A separate [K2 Plus 1.1.4.11 forum report](https://forum.creality.com/t/k2plus-issues-since-last-firmeware-upgrade/48424)
+  describes normal printing only after the user swapped X/Y motor pins in
+  `motor_control.cfg` and mentions reducing stall sensitivity. This is an
+  unverified community workaround and must not be copied or treated as a
+  safe fix; it also does not isolate a firmware defect from hardware,
+  configuration, or setup differences.
+- **Interpretation boundary:** a command to increase Y by +100 (rearward in
+  this machine's coordinate convention) is distinct from a motor executing
+  the opposite direction from the command. The source establishes that stock
+  Klipper can issue the rearward `LEAVE_FLUSH_AREA` command if the opaque
+  flushing-sign predicate is true. Its execution during this incident remains
+  unconfirmed: the expected INFO marker is absent and event-time flag state is
+  unknown. The reported motion alone cannot distinguish this commanded move
+  from an incorrect physical motor response. No incident-time step/dir or
+  encoder trace is available to compare commanded direction with actual
+  direction.
+- No authoritative evidence located in these sources identifies the affected
+  retail firmware range or an official fixed release for the direction bug.
+  Preserve that question as unresolved; do not infer a fix from a beta
+  anecdote, release chronology, later build number, or unrelated motor
+  firmware update.
