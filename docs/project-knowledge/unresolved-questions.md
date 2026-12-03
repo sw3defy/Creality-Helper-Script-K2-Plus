@@ -256,23 +256,24 @@ implementation or synthetic fixture exists.
   dispatch. The live browser recovered its existing authenticated session after
   refresh, but a newly created account and expired/revoked credential behavior
   have not been tested through a real browser session.
-- The actual `Upload Files` menu was opened; the computer-control interface
-  could not select a local file because it does not expose the native file
-  chooser. No upload request was sent. The owner must either provide a browser
-  control path with file-chooser support or perform the one-time harmless
-  upload-only selection in the already-open Fluidd UI. Then verify one native
-  upload, one file-change notification, metadata and the embedded thumbnail,
-  without selecting print. Do not mistake this tooling limitation for product
-  failure or success.
+- **Resolved for upload and metadata:** the owner uploaded an STL first and a
+  G-code file second in the installed Full Fluidd v1.38.1 UI. The G-code
+  appeared in the file list, parsed metadata, and rendered its toolpath preview.
+  The earlier native file-chooser limitation only prevented the synthetic
+  fixture attempt and is superseded for those workflows.
+- **Still unresolved:** no embedded bitmap thumbnail was visibly confirmed;
+  the G-code toolpath preview is a separate feature. No raw Moonraker file-list
+  notification frame or bridge RPC trace was recorded. Do not claim either
+  protocol-level behavior from the UI observations alone.
 - Settings persistence across refresh, restoration of the original local
   theme value, native `READY` after refresh, 89 visible macro count and one
   macro's parameter defaults passed. Existing accepted macro parity (89/94/5)
   remains the baseline; no inventory is needed.
-- Only after the outstanding upload workflow passes, request separate
-  confirmation for one controlled reboot, verify automatic startup, and then
-  request separate confirmation for Fluidd removal and reinstall. Leave
-  Fluidd enabled and automatically supervised. No reboot, removal, or
-  reinstall has yet occurred.
+- The upload and metadata browser checks have passed at application level;
+  embedded thumbnail remains unverified. A controlled reboot is still a
+  separate owner-confirmation gate before any reboot. If reboot acceptance
+  proceeds, request a further separate confirmation before Fluidd removal and
+  reinstall. Leave Fluidd enabled and automatically supervised.
 - Existing target login-account availability was not inventoried because it
   is not necessary to develop the bridge and user details must remain private.
   If the browser requires a login account, use native authorized account

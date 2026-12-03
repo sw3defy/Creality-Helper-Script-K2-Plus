@@ -502,23 +502,37 @@ superseded by this verified update.
   browser session reconnected and native readiness returned. This verifies
   the current session's reconnect path; it does not test a newly created user
   account or expired/revoked credentials.
-- **BLOCKED (physical browser upload):** the UI's `Upload Files` menu was
-  opened, but this browser-control interface does not expose its native file
-  chooser. No file was selected or sent, no upload POST was observed, and no
-  print action was selected. Upload-only, notification, metadata and
-  thumbnail acceptance therefore remain pending; this is a tooling boundary,
-  not a pass or evidence of a bridge defect.
-- **NOT COMPLETED (read-only resumed checkpoint, 2026-12-03):** Fluidd's file
-  search for `TEST-01.10A-upload-only.gcode` returned “No files found”. The
-  local 359-byte comment/metadata-only fixture still matches the previously
-  recorded SHA-256. No upload or printer write was attempted. The next required
-  step is the owner's upload-only selection in the open UI; do not select
-  Upload & Print or execute any macro.
+- **PASS (owner-assisted physical browser upload, 2026-12-03):** the owner
+  reported and Fluidd's file list showed two uploads through installed Full
+  Fluidd v1.38.1 (`© 2026 fluidd: v1.38.1-8823798`, port 8088). The first
+  upload was an STL; the second was a G-code file. The G-code appeared in the
+  visible file list without an agent-issued page reload. This confirms the
+  authenticated browser upload path and visible file-list update for the
+  current session. No upload request was captured at protocol level, so the
+  bridge's individual RPC exchange is not independently traced here.
+- **PASS (physical browser, G-code metadata):** Fluidd displayed parsed
+  metadata for the second upload, including Cura as slicer, 0.2 mm layer
+  height, 14.1 cm height, 40.64 m filament, and a 16 h 19 m 2 s estimate.
+  Several optional fields were blank. No file contents or identifying file
+  name are recorded here.
+- **PASS (physical browser, G-code toolpath preview):** Fluidd parsed the
+  uploaded G-code into 703 layers and rendered its toolpath preview. This is
+  distinct from rendering an embedded bitmap thumbnail.
+- **NOT VERIFIED (embedded thumbnail):** no embedded thumbnail bitmap was
+  visibly confirmed in the browser. The prior thumbnail-bearing synthetic
+  fixture was not accessible and was not substituted. Do not count the
+  toolpath preview as a thumbnail pass.
+- **NOT CAPTURED (protocol notification):** the uploaded G-code appeared in
+  Fluidd's file listing without an agent-issued reload, consistent with a
+  live file-list update. No raw Moonraker `notify_filelist_changed` frame was
+  captured, and the generic notification drawer is not evidence either way.
+- The upload and preview were not followed by a print, hardware command,
+  rename, or deletion. The user's files remain in place.
 - **NOT RUN:** one controlled reboot, production Fluidd removal, and reinstall.
-  Their required preceding upload workflow has not passed and each operation
-  requires its own owner confirmation. Fluidd remains installed, enabled and
-  automatically managed. No native service, file, macro, configuration,
-  database, or hardware state was changed in this browser session.
+  Fluidd remains installed, enabled and automatically managed. A controlled
+  reboot still requires separate explicit owner approval. Do not remove or
+  reinstall until that later gate is approved. No printer-side mutation was
+  performed by this browser verification.
 - **PASS (offline regression):** on a root-owned Ubuntu WSL ext4 clone with
   Git metadata, the targeted bridge suite ran first on Python 3.15.2: 4 passed,
   one Node-only test skipped. Complete `unittest` discovery then passed

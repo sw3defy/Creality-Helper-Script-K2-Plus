@@ -691,12 +691,25 @@ temperature/state data, and 89 visible native macros. A macro detail expansion
 showed `A_G28_TEST` parameter defaults `G28_COUNT=3000` and `COUNT=1000`; no
 macro was run. A reversible local Dark mode setting survived refresh and was
 restored to its original state. Refresh restored the existing authenticated
-session and native readiness. The browser-control surface could open the
-upload menu but did not expose its file chooser, so no file was selected and
-no upload or print request was made. File-change notification, metadata, and
-thumbnail workflows therefore remain unverified. This limitation belongs to
-the available browser-control interface; it does not establish that the
-installed bridge or Fluidd upload path fails.
+session and native readiness.
+
+**Owner-assisted upload evidence, 2026-12-03:** the first uploaded file was an
+STL. The second was a G-code file uploaded through the installed Full Fluidd
+v1.38.1 UI (`© 2026 fluidd: v1.38.1-8823798`, port 8088). The G-code appeared
+in the visible file list without an agent-issued page reload. Fluidd parsed
+and displayed Cura metadata (0.2 mm layer height, 14.1 cm height, 40.64 m
+filament, estimated time 16 h 19 m 2 s; some optional fields were blank) and
+rendered a 703-layer toolpath preview. This verifies the current authenticated
+upload path at application level; browser protocol frames were not captured,
+so this is not a trace of each bridge RPC. The live file-list update is
+consistent with event-driven refresh, but no raw Moonraker notification frame
+was recorded. The toolpath preview does not prove that an embedded bitmap
+thumbnail rendered. No print, hardware command, rename, or deletion occurred.
+
+The unavailable local chooser blocked only the earlier synthetic fixture
+attempt. It is superseded by the owner's successful real-file upload for the
+upload and metadata checks; it does not prove the unverified embedded
+thumbnail path.
 
 The offline targeted bridge suite passed four Python cases on Linux Python
 3.15.2; its Node-only case was skipped in WSL. Full regression discovery passed

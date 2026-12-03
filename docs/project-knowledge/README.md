@@ -88,9 +88,11 @@ the next action before switching providers.
 
 TEST 01.10A's current physical checkpoint is recorded in the test register:
 core 0.3.7-dev/recovery v8, Fluidd ready after refresh, settings and focused
-macro-detail checks passed, but local-file upload selection was blocked by the
-available browser-control interface. Reboot, removal and reinstall are not
-complete.
+macro-detail checks passed. The owner uploaded an STL followed by a G-code file
+through Full Fluidd v1.38.1; the G-code appeared in the file list and its
+metadata and toolpath preview rendered. Embedded bitmap thumbnail rendering
+and raw notification/bridge protocol capture remain unverified. Reboot,
+removal and reinstall are not complete.
 
 TEST 01.10A detailed implementation manifest: [operation manifest](../test-0110a-operation-manifest.md).
 

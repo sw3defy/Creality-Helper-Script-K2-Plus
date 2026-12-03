@@ -11,42 +11,38 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 - Policy commits: `5dc1d647cfbf567fe1652cfb52cbbca61c45976f` and
   `661525abe5251e1dbc9d20696bd03ee157eb03de`; both are pushed to the remote
   development branch.
-- TEST 01.10A checkpoint commit `828bc24c25149ca563c04825f7df8695b4ff34ad`
-  is pushed to the remote development branch. Codex has released the repository
-  writer slot while waiting for the owner's manual browser step. No agent should
-  write repository or printer state until a new handover checkpoint is recorded.
+- TEST 01.10A prior checkpoint commit
+  `51ed58b2aa44c2ef78e59fa57b0278b740a91d9c` is the current code baseline;
+  this handover records the resumed owner-assisted browser verification. The
+  repository writer slot is active for this documentation update only.
 - TEST 01.10A remains **in progress**, not accepted as complete. The installed
   target state recorded in the knowledge register is core `0.3.7-dev`, retained
   recovery v8, Fluidd v1.38.1 enabled and automatically managed. Its approved
   stock baseline and reference manifest were verified unchanged in that
   checkpoint. Do not repeat that verification without a relevant change.
-- Already recorded TEST 01.10A checks include read-only target integrity and
-  recovery checks, browser readiness/reconnect, settings persistence, and one
-  macro's parameters. The exact browser upload-only workflow remains blocked:
-  Codex's browser control could open Fluidd's upload menu but cannot select its
-  native file chooser. No upload request or print action occurred.
-- Harmless synthetic upload fixture, if needed for the owner-assisted browser
-  step: `C:\Users\Yimmy\AppData\Local\Temp\TEST-01.10A-upload-only.gcode`
-  (359 bytes, comments/metadata only; SHA-256
-  `FC3927E91F56B10690660CA21142327A1D5A15B0C14B23E8BABEABAD0E34349C`). It is
-  not a printer command file. The owner should select **Upload Files** only and
-  must not select Upload & Print, print, or execute a macro.
-- **Fresh read-only check:** Fluidd file search for the exact fixture name
-  returned “No files found”. The local fixture remains present with the
-  previously recorded digest. No upload request or printer write was made.
-- No TEST 01.10A controlled reboot, production Fluidd removal, or reinstall has
-  occurred. These remain gated on completion of the upload workflow and
-  separate owner approval. Do not imply those steps were approved by a prior
-  confirmation to continue.
+- Previously recorded checks include read-only target integrity/recovery,
+  browser readiness/reconnect, settings persistence, and one macro's
+  parameters. The owner has now confirmed two uploads through installed Full
+  Fluidd v1.38.1: first an STL, then a G-code file. The G-code is visible in
+  the installed app's file list; Fluidd displayed parsed metadata and rendered
+  a 703-layer toolpath preview. It was not printed, renamed, or deleted.
+- The upload and metadata path passes at application level for the current
+  authenticated browser session. The file list updated without an agent-issued
+  reload, consistent with a live update, but no raw notification frame or
+  bridge RPC trace was captured. No embedded bitmap thumbnail was visibly
+  confirmed; toolpath preview is not thumbnail evidence. The earlier synthetic
+  fixture and missing-file-chooser checkpoint are superseded for upload and
+  metadata, not for embedded thumbnails.
+- No controlled reboot, production Fluidd removal, or reinstall has occurred.
+  A reboot requires separate explicit owner approval. Removal and reinstall
+  require their own later approval. Fluidd remains enabled and automatically
+  supervised.
 - HFR-001 is recorded. TEST 01.10A remains incomplete, so the cross-provider
   cadence remains **0/3 subsequent completed test assignments**.
 
-- At resumption the branch was clean at
-  `661525abe5251e1dbc9d20696bd03ee157eb03de`; no tests, processes, or
-  transactions were in progress. This checkpoint adds only this note and the
-  corresponding project-knowledge status correction; it does not change
-  production code or printer state. The resulting branch is clean at the
-  checkpoint commit above.
+- This resumed checkpoint changes documentation only; there are no production
+  code changes or printer-side mutations. Reuse the previously recorded
+  regression results; do not rerun them for this documentation correction.
 
 ## Provider instruction verification
 
@@ -69,11 +65,13 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Writer slot and next action
 
-The writer slot is released. The next development action remains TEST 01.10A:
-have the owner perform the one harmless upload-only selection in the already-open Fluidd UI, verify
-upload/notification/metadata/thumbnail outcomes, and only then continue through
-its separately approved physical acceptance gates. Do not start a later TEST
-assignment or activate another feature from this handover.
+The next TEST 01.10A action is to decide whether embedded-thumbnail behavior
+can be verified with the already uploaded G-code, then request the owner's
+explicit confirmation for one controlled reboot when the browser acceptance
+gate is ready. Do not print, delete, rename, or upload another file without a
+technical need. After reboot acceptance, request separate approval before
+production Fluidd removal/reinstall. Do not start a later TEST assignment or
+activate another feature from this handover.
 
 Before acting after this handover, verify `git status --short --branch` and
 `git rev-parse HEAD`; the commit containing this handover is its exact shared

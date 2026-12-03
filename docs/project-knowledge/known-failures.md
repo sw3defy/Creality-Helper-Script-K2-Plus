@@ -241,11 +241,14 @@ Moonraker, leaving the client's source address and all other WebSocket traffic
 unchanged. Its full real-browser behavior has not yet been accepted.
 
 The earlier actual Fluidd upload failure occurred before the browser bridge was
-installed and is evidence of the native WebSocket transport gap. After bridge
-installation, the current UI session reached the `Upload Files` menu, but the
-available browser-control interface did not expose its native file chooser.
-No file was selected, so the bridged upload path has **not been tested**; do
-not classify this as either a pass or a new product failure. Notification,
-metadata and thumbnail workflows remain pending with it. Settings persistence
-across refresh, existing-session reconnection, and the focused macro-parameter
+installed and is evidence of the native WebSocket transport gap. The later
+owner-assisted browser check supersedes the earlier missing-file-chooser
+checkpoint for upload behavior: the first owner upload was an STL and the
+second was G-code; that G-code appeared in the installed Full Fluidd v1.38.1
+file list, and its metadata and toolpath preview rendered. The current
+authenticated UI upload path therefore passes at application level. No
+protocol trace of the bridge RPCs or raw file-change notification was
+captured. Embedded bitmap thumbnail rendering remains unverified; toolpath
+preview must not be used as substitute evidence. Settings persistence across
+refresh, existing-session reconnection, and the focused macro-parameter
 display passed; controlled reboot, removal and reinstall remain unperformed.
