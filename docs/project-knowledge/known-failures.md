@@ -298,12 +298,26 @@ indicate a June Fluidd edit or establish a wrong system clock. Serial_485
 messages are frequent across the log and overlap the incident minute without
 a unique count spike. Source audit found no motion path in the Full Fluidd auth
 bridge or Fluidd procd server. The ROM-identical native homing override shows
-that `G28 Z` deliberately homes Y, then X, then Z if the reported homed-axis
-state does not already contain both X and Y. This makes a Y-first move
-consistent with stock behavior under that state; it does not prove which
-request or state occurred at the incident. The log's Y no-trigger error is
-consistent with failure in that initial Y leg. There is no evidence
-establishing frontend, bridge, service, runtime, Serial_485, or mechanical
-causation. Leave the cause UNKNOWN and keep physical motion acceptance on hold. The
+that `G28 Z` can home Y, then X, then Z if either X or Y is unhomed, but the
+owner clarifies the observed rearward motion was an additional wrong-way move
+before the later normal XY/Z sequence. It must not be dismissed as the normal
+Y-first leg. Active X/Y endstop values match the approved snapshot and ROM;
+native Klipper infers positive X and negative Y homing directions. The
+owner's usual frontward homing is consistent with the normal physical Y
+direction, but the X spatial mapping is distinct; neither explains the
+reported initial rearward movement. The supplied log records one failed
+initial homing attempt (Y no-trigger and X position tracking) followed 110 ms
+after the final error response by a second homing-override invocation. Later
+XY/Z homing is owner-reported and consistent with Klipper's subsequent
+probe/homing callbacks. A
+queued native retry is plausible, but its source and exact G-code arguments
+are not logged. No active config invokes the candidate Y+100 flush-area
+FORCE_MOVE, and its log entry is absent. `_HOME_Y` also has a normal Y10
+retreat after successful Y homing, but the first failed attempt should not
+reach it. `SET_KINEMATIC_POSITION` is absent from active macros and logs, while
+the proprietary PRTouch binary references it in SAFE_MOVE_Z help text; opaque
+internal behavior remains unverified. There is no evidence establishing
+frontend, bridge, service, runtime, Serial_485, or mechanical causation. Leave
+the cause UNKNOWN and keep physical motion acceptance on hold. The
 [behavioral matrix](../test-0110b-native-behavioral-parity.md) records the
 evidence and limits.

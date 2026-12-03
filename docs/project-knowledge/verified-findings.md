@@ -789,26 +789,63 @@ rendering failed in the tested UI.
   uptime/log chronology, and a running `ntpd`; available evidence does not show
   that the clock was wrong during prior operations. Historical clock accuracy
   outside the captured log/uptime interval cannot be independently established.
-- **PASS (native Home-Z sequence source; event cause still unknown):** the
-  loaded, ROM-identical `sensorless.cfg` defines Creality's `[homing_override]`.
-  For a Home-Z-only request, it chooses a full-home path unless Klipper's
-  `printer.toolhead.homed_axes` reports both X and Y homed. In that full-home
-  path the stock macro explicitly calls `_HOME_Y` first, then `_HOME_X`, then
-  `_HOME_Z`; the Y home coordinate is configured as
-  `position_endstop: -6.2`.
-  Therefore a Y-axis move before X and Z is an intended branch of the native
-  homing logic when either X or Y is not reported homed. The supplied incident
-  log records `No trigger on y after full movement`, consistent with failure
-  during that initial Y leg. This source evidence does not prove which command
-  the touchscreen sent, what `homed_axes` or coordinates were at the time, or
-  how the configured logical Y end maps to the observed physical rearward
-  direction. The owner recalls prior Home-Z operations as X/Y before Z, but no
-  comparable successful event trace is available. The incident cannot be
-  attributed to a wrong touchscreen command from current evidence. Native
-  `gcode_macro.cfg` defines `ACCURATE_G28` as a call to `ACCURATE_HOME_Z`, but
-  the latter handler is supplied by a proprietary compiled PRTouch component;
-  available source/logs do not show whether the touchscreen button invokes
-  that route or sends `G28 Z` directly.
+- **PASS (targeted native homing-source and log review; cause unresolved):**
+  the owner clarifies that all axes were unhomed after reboot, Home-Z was the
+  first manual movement request, and the rearward movement was an additional
+  wrong-way movement before the subsequent normal XY/Z sequence. Do not
+  classify it as the normal Y-first homing move. Read-only comparison shows
+  active `stepper_x` and `stepper_y` values match both the approved snapshot
+  and ROM. Neither section sets `homing_positive_dir`: native Klipper infers
+  X positive (endstop 352.5 equals its max) and Y negative (endstop -6.2
+  equals its min). The owner confirms the normal physical XY homing direction
+  is toward the printer front; the reported rearward movement contradicts
+  that expected behavior. The active `[prtouch_v3] speed: 5` and
+  `[bed_mesh] mesh_min: 5,5` also match the approved snapshot and ROM; the
+  November report of speed 300 and mesh minimum 20,20 describes an older
+  configuration state, not the current captured settings.
+- Klipper logged `x_axes is NULL` at 11:51:20.755, confirming an unhomed state
+  at the beginning of the first observed native homing-override invocation.
+  Homing callbacks began at 11:51:20.916 and again at 11:51:23.920; Y then
+  failed to trigger after full movement at 11:51:25.847. The X position-tracking
+  error was logged at 11:51:26.888, followed by the Y no-trigger error at
+  11:51:29.060. A second override invocation logged `x_axes is NULL` at
+  11:51:29.186, 110 ms after the final error response; its homing rail cycles
+  completed at 11:51:40.120, followed later by the owner-reported normal XY/Z
+  sequence. This supports a distinct failed initial Y/homing attempt followed
+  by a queued or automatic full-home retry, but does not identify its caller or
+  prove the exact G-code arguments. Moonraker logs contain no request payload.
+- The loaded, ROM-identical `sensorless.cfg` sets `xyz_ready` flags to zero at
+  startup. `_IF_HOME_Z` has its candidate `G1`/`FORCE_MOVE` operations
+  commented out; on an unhomed axis it only updates the bookkeeping flag.
+  `_HOME_Y` runs `G28 Y`, then—only after success—moves `Y10` away from the
+  front endstop before `_HOME_X` begins. That normal retreat could explain a
+  rearward move after a successful Y home, but the first logged Y attempt
+  failed and therefore should not reach this line. The native
+  `LEAVE_FLUSH_AREA` macro
+  can `FORCE_MOVE` Y by +100, but no current configuration caller was found
+  and the incident log has no such force-move record. It is not evidence for
+  the observed initial movement. No `SET_KINEMATIC_POSITION` invocation is
+  present in the available incident log or active macros. The compiled
+  PRTouch v3 binary contains `SAFE_MOVE_Z` prerequisite text referencing
+  `SET_KINEMATIC_POSITION`, so an opaque internal call cannot be ruled out.
+- Read-only `printer/gcode/help` lists `ACCURATE_G28` and `SAFE_MOVE_Z` but
+  not `ACCURATE_HOME_Z`; the ROM-identical `ACCURATE_G28` macro calls that
+  currently unregistered name. The touchscreen request path is not logged, so
+  this macro cannot be confirmed as the source of the event. PRTouch v3 binary
+  strings include a “G28 XYZ FAIL, Need to Retry G28” diagnostic, consistent
+  with—but not proof of—the second immediate homing invocation being a native
+  retry. Static source does not explain why the first observed movement went
+  rearward instead of toward the configured Y home direction.
+- **Historical, limited:** supervisor-supplied MR54.01 reports native homing
+  9/9 PASS, but the raw sequence logs are unavailable, so no successful event
+  trace can be compared. A separate 2026-11-24 operator report says the then
+  active `ACCURATE_G28` had been changed to `NEXT_HOMEZ_NACCU` then `G28 Z`.
+  The current active `gcode_macro.cfg` matches the approved snapshot and ROM;
+  the November report is a different historical state and does not establish
+  which code ran in the December incident or how that earlier change was
+  reversed. The unexplained rearward movement and the reason for the immediate
+  second invocation remain unresolved; no native file or parameter was
+  modified.
 - **PASS (targeted socket and error correlation):** Klippy's 11:51:27.580
   `EAGAIN` originates in `_respond_raw` while writing a response/event to
   `/tmp/klippy_uds`; the same-time Moonraker log has no matching error and

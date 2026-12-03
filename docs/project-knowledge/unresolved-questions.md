@@ -296,13 +296,27 @@ implementation or synthetic fixture exists.
 
 - What exact native touchscreen request, axis state, coordinate/homing state,
   and command ordering preceded the December 3 Home-Z motion fault? No UI/API
-  request trace or event-time `homed_axes` snapshot was captured, and physical
-  reproduction is blocked. Native source now establishes a Y-then-X-then-Z
-  full-home branch when a Z-only request sees either X or Y as unhomed; whether
-  that branch was selected in this incident remains unknown. The current
-  `printer.cfg` ROM delta is native SAVE_CONFIG content with no detected
-  homing, movement, or motor-protection setting change, but event-time runtime
-  values and logical coordinates were not captured.
+  request trace or event-time position/homing snapshot was captured. The owner
+  confirms the initial rearward move was an extra wrong-way movement before
+  the later normal XY/Z sequence, not normal Y-first homing. The log shows a
+  failed initial homing-override invocation followed by a second invocation
+  110 ms after the final error response. Was the first call a touchscreen
+  preliminary `G28 Y`, a full-home attempt, or a compiled native retry path?
+  Why did its physical travel go rearward when Y's inferred home direction is
+  negative and the owner's normal Y homing is toward the front? No movement
+  reproduction is permitted. The current `printer.cfg` ROM delta is native
+  SAVE_CONFIG content with no detected homing, movement, or motor-protection
+  setting change, but event-time coordinates and motor runtime state were not
+  captured.
+- Which component issued the second homing-override invocation: queued
+  touchscreen commands, native PRTouch retry logic, or another native client?
+  Moonraker and Klippy logs do not preserve the client request payload. The
+  current `ACCURATE_G28` macro refers to `ACCURATE_HOME_Z`, which is absent from
+  read-only G-code help; this does not establish which button path was used.
+- Did any proprietary routine call `SET_KINEMATIC_POSITION` or issue a
+  preliminary G1/FORCE_MOVE before the logged Y homing? No active macro or
+  matching command log shows this, but PRTouch v3 is compiled and its
+  `SAFE_MOVE_Z` help references `SET_KINEMATIC_POSITION` as a prerequisite.
 - What runtime state did the Klipper host, MCU, sensorless subsystem, motor
   protection logic, and Serial_485 link have at the event? Log excerpts and
   file hashes do not answer this.

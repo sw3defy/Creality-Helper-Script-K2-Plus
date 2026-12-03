@@ -8,12 +8,12 @@ before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
-- The latest documentation checkpoint `4fcac26d736d784945218ef681cf93e38290578b`
+- The prior documentation checkpoint `50bdf129c21dab6867b83a01a60569bc2e1b5146`
   is pushed to `origin/development/stock-first`; verify exact `HEAD` before
   continuing.
-- Current task: TEST 01.10B targeted log/native-command investigation has
-  completed the assigned read-only evidence review; motion acceptance remains
-  blocked. Starting
+- Current task: TEST 01.10B owner-corrected unexpected pre-home motion
+  investigation is continuing read-only; do not treat the rearward movement as
+  normal Y-first homing. Motion acceptance remains blocked. Starting
   commit: `26e3554b4852d3f604e07c5336e45394f759c1a9`. Evidence, test, policy,
   and project-knowledge commit: `7ba326bfd1ef1a7a975ee1e6f582036c90414b90`.
   The handover was finalized in a subsequent commit. Verify the actual local
@@ -107,8 +107,17 @@ After this documentation/source-only commit, do no printer motion, printing,
 service restart, reboot, installation, removal, or stock modification. The
 owner-reported native Home-Z fault and Klipper X/Y errors remain unresolved;
 physical motion acceptance must await Creality-guided resolution and a new
-explicitly scoped assignment. Fluidd remains installed and enabled. Keep the
-thumbnail failure, uploaded user files, and existing stock/reference state.
+explicitly scoped assignment. The owner clarified all axes were unhomed and
+the rearward move was an extra wrong-way movement before the later normal XY/Z
+sequence. Read-only logs show a first failed homing invocation followed 110 ms
+after its final error response by a second override invocation. The approved
+snapshot/ROM homing values infer Y-negative (usual frontward home); static
+configuration does not explain the extra rearward move. No `SET_KINEMATIC_POSITION`
+or Y+100 FORCE_MOVE was logged, but compiled PRTouch caller logic and the exact
+touchscreen request are unavailable. Do not equate this with the normal
+Y-first path or test motion. Findings are being updated in the permanent
+knowledge docs. Fluidd remains installed and enabled. Keep the thumbnail
+failure, uploaded user files, and existing stock/reference state.
 
 Before a provider switch, commit, or further physical mutation, verify the
 working tree and exact `HEAD`, then update this handover with the resulting
