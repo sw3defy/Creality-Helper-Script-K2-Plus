@@ -527,6 +527,7 @@ the new helper selected the camera profile through module globals and did not
 restore the prior Fluidd profile. Later existing Fluidd tests then read camera
 paths/ports. The helper now executes within the existing `feature_profile`
 save/restore context, and its regression asserts profile restoration. The
-focused Windows Python 3.15.2 set passes 16/16 after the correction; the
-corrective push's full CI result is pending. This was an actual test-isolation
-defect in the new helper and is corrected at source.
+focused Windows Python 3.15.2 set passes 16/16 after the correction.
+Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` passed Actions run
+47367800928: 334/334 tests on both Python 3.15.2 and Python 3.9.25. This was an
+actual test-isolation defect in the new helper and is corrected at source.

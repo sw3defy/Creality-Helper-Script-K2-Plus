@@ -152,3 +152,5 @@ The revised Mainsail-first procedure is at `docs/frontend-physical-acceptance-03
 
 - Commit `f50bde4b7f733d8d4b38f92bf223c149ac85ee45` is on the remote, but Actions run 47367082010 failed both Python jobs. Root cause: camera recovery helper leaked the global feature profile into later Fluidd tests. Corrected by scoping profile changes in `feature_profile`; the focused 16-test Python 3.15.2 set now passes, including a profile-restoration assertion.
 - Next immediate action: commit/push this narrow correction and monitor its full Python 3.15.2/3.9.25 workflow. Do not request physical authorization until corrected CI passes.
+
+Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` is pushed and matches the remote branch. Actions run [47367800928](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47367800928) completed successfully: 334/334 tests passed on Python 3.15.2 and 334/334 on Python 3.9.25, zero skips. Next is explicit owner authorization for the bounded Option 05 installation procedure; no physical access has occurred.

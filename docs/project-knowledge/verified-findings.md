@@ -1434,4 +1434,5 @@ triggered Actions run 47367082010 and failed both Python 3.15.2 and 3.9.25.
 Failure logs traced later Fluidd test failures to camera service-profile globals
 left selected by the new recovery helper. The helper now scopes camera profile
 selection with the shared save/restore context; the focused 16-test Windows
-Python 3.15.2 set passes after that change. Full corrective CI is pending.
+Python 3.15.2 set passes after that change. Corrective Actions run 47367800928
+passed 334 tests on Python 3.15.2 and 334 on Python 3.9.25, with zero skips.

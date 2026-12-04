@@ -776,7 +776,7 @@ HFR cadence remains 0/3 after HFR-002. The earlier conclusion that no durable jo
 
 HFR cadence remains 0/3 after HFR-002. This assignment checkpoint does not count as a numbered test. Prior entries describing cross-store journaling as unimplemented are historical and superseded by this offline implementation; physical acceptance remains pending.
 
-| Push workflow regression | **FAIL then corrected/pending CI:** Actions run 47367082010 failed both Python jobs because the newly introduced camera recovery helper left module-level service-profile state on Camera, causing subsequent Fluidd tests to inspect camera paths/ports. The helper now scopes profile selection with `feature_profile`; the focused 16-test Python 3.15.2 set passes and asserts profile restoration. | Corrective full Actions run has not yet completed. No target access. |
+| Push workflow regression | **FAIL then PASS after correction:** Actions run 47367082010 failed both jobs because the new camera recovery helper left module-level service-profile state on Camera, causing later Fluidd tests to inspect camera paths/ports. Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` scopes profile selection with `feature_profile`; run 47367800928 passed 334/334 tests on Python 3.15.2 and 334/334 on Python 3.9.25, zero skips. | Focused local test also asserts profile restoration. No target access. |
 ## Post-push regression correction (4 December 2026)
 
 - GitHub Actions run 47333215841 failed on Python 3.9.25 and 3.15.2 at the same existing Mainsail core-update test. The synthetic health-service module omitted `RUNTIME_PORT`, while the production check requires the configured integer port. The failure was a stale fixture, not an incorrect service port or production regression.
