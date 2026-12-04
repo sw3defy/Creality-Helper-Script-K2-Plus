@@ -219,7 +219,7 @@ update preflight and stop if any additional mismatch appears.
   SHA-256 `cabcc2b93d495d35af685bb4964b006458c76467e15657809af902396eb2e76c`.
   The archive digest detects transfer/content changes; the verified commit
   supplies source identity, not a publisher signature.
-- The approved archive has been copied to `/mnt/UDISK/.stock-first-update-package-99117fe/`
+- The approved archive has been copied to `/mnt/UDISK/.stock-first-package-99117fe/`
   and its digest verified. The extracted source is root-accessible only.
   Invocation of the existing development bootstrap with `--update` was
   attempted and safely stopped at the installed ownership guard. Do not run any
