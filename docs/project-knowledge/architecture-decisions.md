@@ -477,3 +477,20 @@ mutation when the installed ownership guard found an unregistered stale
 `bin/stock-first-bootstrap.pyc`. Do not bypass the guard or install Option 05
 until the artifact's disposition is resolved, the core update is retried, and
 independent v15 recovery is verified.
+
+## Full Fluidd route bridge identity is feature-pinned — 4 December 2026
+
+An authorized 0.3.9-dev update showed that a core recovery-bundle update can
+change the embedded browser authentication bridge while the installed Fluidd
+presentation registry continues to pin the digest generated with its previous
+bridge. Route startup must therefore use the exact integrity-verified
+feature-owned Fluidd server/bridge associated with that feature's registered
+presentation. A core update must not substitute a different bridge without a
+transactional feature migration that updates and verifies the presentation
+identity. Independent route recovery must also work when the temporary public
+tree is absent and no Full Fluidd target mount exists; it must still preserve
+the native route and reject unknown or stacked mounts.
+
+This decision follows the verified failure of core 0.3.9-dev/recovery v15.
+Offline corrections are implemented and focused tests pass on Python 3.15.2
+and 3.9.25, but no corrected package has been installed or physically accepted.

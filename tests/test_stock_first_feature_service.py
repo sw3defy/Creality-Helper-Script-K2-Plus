@@ -8,6 +8,7 @@ import os
 import pathlib
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -311,6 +312,62 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.assertEqual(self.recovery.transact_static_feature.call_args.kwargs[
             "feature_metadata"], {"presentation": {"fixture": True}})
         metadata.assert_called_once()
+
+    def test_fluidd_route_reuses_exact_registered_feature_bridge(self):
+        feature_root = self.app_root / pathlib.Path(service.FEATURE_REL)
+        feature_root.mkdir(parents=True, mode=0o700)
+        server_path = feature_root / "server.py"
+        server_bytes = b"registered Fluidd bridge source"
+        server_path.write_bytes(server_bytes)
+        os.chmod(server_path, 0o600)
+        server_info = os.lstat(server_path)
+        asset_path = feature_root / "www" / "index.html"
+        asset_path.parent.mkdir(mode=0o700)
+        asset_path.write_bytes(b"<html><head></head></html>")
+        expected_tree = "a" * 64
+        presentation = {
+            "public_source": "/tmp/stock-first-fluidd-" + "b" * 64,
+            "public_tree_sha256": expected_tree,
+            "native_root": str(self.app_root / "native"),
+            "native_view": str(self.app_root / "native-view"),
+            "target": str(self.app_root / "target"),
+            "native_tree_sha256": "c" * 64,
+        }
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "presentation": presentation,
+            "owned_paths": [{
+                "path": service.SERVER_REL,
+                "uid": getattr(server_info, "st_uid", 0),
+                "gid": getattr(server_info, "st_gid", 0),
+                "mode": stat.S_IMODE(server_info.st_mode),
+                "sha256": service.sha256_bytes(server_bytes),
+            }],
+        }}}
+        server = mock.Mock()
+        server.load_distribution.return_value = (
+            str(feature_root), {}, {"index.html": str(asset_path)})
+        server.AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
+        server.AUTH_BRIDGE_JS = "preserved feature bridge"
+        mounts = mock.Mock()
+        mounts.publish_public_tree.return_value = expected_tree
+
+        with mock.patch.object(service, "_import", return_value=server) as imported, \
+                mock.patch.object(service, "_load_fluidd_mounts", return_value=mounts):
+            service._activate_fluidd_route(str(self.app_root), registry, presentation)
+
+        imported.assert_called_once_with(str(server_path),
+                                         "stock_first_fluidd_route_server")
+        mounts.publish_public_tree.assert_called_once_with(
+            {"index.html": b"<html><head></head></html>"},
+            presentation["public_source"],
+            "__stock_first__/moonraker-http-auth-bridge.js",
+            b"preserved feature bridge", expected_digest=expected_tree,
+            uid=0, gid=0)
+        mounts.activate_fluidd.assert_called_once_with(
+            presentation["native_root"], presentation["native_view"],
+            presentation["public_source"], presentation["target"],
+            presentation["native_tree_sha256"], expected_tree)
 
 
 class ProcdServiceContractTests(unittest.TestCase):

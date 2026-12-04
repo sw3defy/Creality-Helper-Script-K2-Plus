@@ -328,7 +328,7 @@ def _activate_fluidd_route(app_root, registry, presentation):
     if (feature.get("transaction_state") != "active" or
             feature.get("presentation") != presentation):
         raise FeatureError("Fluidd route ownership is not active in the verified registry")
-    server_source = _core_owned_source(registry, app_root, RECOVERY_SERVER_REL)
+    server_source = _feature_owned_source(registry, app_root, "fluidd", SERVER_REL)
     server = _import(server_source, "stock_first_fluidd_route_server")
     root, manifest, indexed_files = server.load_distribution(
         os.path.join(app_root, FEATURE_REL))
@@ -350,6 +350,29 @@ def _activate_fluidd_route(app_root, registry, presentation):
         presentation["native_root"], presentation["native_view"],
         presentation["public_source"], presentation["target"],
         presentation["native_tree_sha256"], presentation["public_tree_sha256"])
+
+
+def _feature_owned_source(registry, app_root, feature_id, relative):
+    """Return one exact, registry-verified source owned by an installed feature."""
+    feature = registry.get("features", {}).get(feature_id)
+    entries = ([item for item in feature.get("owned_paths", ())
+                if isinstance(item, dict) and item.get("path") == relative]
+               if isinstance(feature, dict) else [])
+    if len(entries) != 1:
+        raise FeatureError("The registered {} source is unavailable".format(feature_id))
+    entry = entries[0]
+    path = os.path.join(app_root, *relative.split("/"))
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        raise FeatureError("The registered {} source is unavailable".format(feature_id)) from error
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+            info.st_uid != entry.get("uid") or info.st_gid != entry.get("gid") or
+            stat.S_IMODE(info.st_mode) != entry.get("mode") or
+            sha256_file(path) != entry.get("sha256")):
+        raise FeatureError("The registered {} source failed ownership verification".format(
+            feature_id))
+    return path
 
 
 def restore_registered_fluidd_route(app_root=INSTALL_ROOT, *, registry=None,

@@ -506,7 +506,7 @@ def restore_fluidd(native_root, native_view, full_source, target,
                     runner=subprocess.run, mountinfo_reader=_read_mountinfo,
                     stat_fn=os.stat):
     """Restore native Fluidd only after both exact owned mount checks pass."""
-    for path in (native_root, full_source, target):
+    for path in (native_root, target):
         _validate_path(path)
     view_records = mount_targets(mountinfo_reader(), native_view)
     target_records = mount_targets(mountinfo_reader(), target)
@@ -517,6 +517,7 @@ def restore_fluidd(native_root, native_view, full_source, target,
     if target_records:
         if not view_records:
             raise MountError("A foreign or stale Full Fluidd mount blocks restoration")
+        _validate_path(full_source)
         verify_bind(full_source, target, mountinfo_reader=mountinfo_reader,
                     stat_fn=stat_fn, read_only=True)
         # A digest failure must not keep native Fluidd hidden when the live

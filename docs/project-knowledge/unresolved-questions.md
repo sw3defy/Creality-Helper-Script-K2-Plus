@@ -547,3 +547,18 @@ and a concrete bounded installation procedure receives separate owner approval.
   development printer IP? Moonraker's documented relative URL semantics do not
   route to a separate camera port, so this needs an explicit, verified address
   strategy.
+
+## Current Full Fluidd and camera deployment blocker — 4 December 2026
+
+- The approved 0.3.9-dev/recovery-v15 update published but Full Fluidd failed
+  service recovery. Root cause is confirmed: the new recovery bridge bytes do
+  not match the bridge digest recorded by the installed Fluidd presentation.
+- The old route recovery helper also failed on an absent temporary source even
+  though no Full Fluidd target mount existed. Both source defects have focused
+  offline corrections; they are not yet in a verified target package.
+- Do not install Option 05 until a corrected core/recovery package is separately
+  authorized, Full Fluidd automatically recovers, and target registry/recovery/
+  stock checks pass.
+- A separate `mainsail-fix-v1` bootstrap process remains on the printer while
+  reading approved reference files; it holds no transaction lock. Its exact
+  terminal/prompt state is not available here. Do not send it approval input.

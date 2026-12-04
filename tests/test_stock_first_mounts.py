@@ -152,6 +152,16 @@ class BindMountTests(unittest.TestCase):
         self.assertFalse(restored)
         self.assertFalse(view.exists())
 
+    def test_native_fluidd_recovery_does_not_require_missing_temporary_source(self):
+        native_digest = mounts.tree_digest(str(self.source))
+        shutil.rmtree(self.full)
+        restored = mounts.restore_fluidd(
+            str(self.source), str(self.root / "missing-view"), str(self.full),
+            str(self.target), native_digest, hashlib.sha256(b"full-fluidd").hexdigest(),
+            mountinfo_reader=lambda: "")
+        self.assertFalse(restored)
+        self.assertFalse(self.full.exists())
+
     def test_interrupted_fluidd_recovery_preserves_unknown_view_content(self):
         view = self.root / "native-view"
         digest = hashlib.sha256(b"full-fluidd").hexdigest()

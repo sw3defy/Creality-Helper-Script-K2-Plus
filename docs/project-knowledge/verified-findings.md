@@ -1466,3 +1466,38 @@ left selected by the new recovery helper. The helper now scopes camera profile
 selection with the shared save/restore context; the focused 16-test Windows
 Python 3.15.2 set passes after that change. Corrective Actions run 47367800928
 passed 334 tests on Python 3.15.2 and 334 on Python 3.9.25, with zero skips.
+
+## Physical Fluidd recovery-v15 failure evidence — 4 December 2026
+
+The registered Full Fluidd public-tree digest equals the output computed with
+recovery v14's embedded bridge and differs from the output computed with
+recovery v15's bridge. The exact bridge hashes are `bb9ddbdc…f02f3ae8` (v14)
+and `1c90d684…da452a3` (v15). The installed feature-owned
+`features/fluidd/server.py` contains the bridge matching the recorded digest.
+This directly explains the service's reported staged-tree mismatch.
+
+The updater then failed recovery with `MountError('A bind path component is
+unavailable')`. The Full Fluidd target had no bind mount, native
+`/usr/share/fluidd` was present, and the temporary `/tmp/stock-first-fluidd-*`
+source was absent. The old recovery helper required that temporary source even
+when no Full Fluidd mount remained. Independent recovery v15 `--verify` passed;
+native Moonraker `/server/info` and Mainsail `/healthz` returned HTTP 200; stock
+integrity passed. Full Fluidd's supervisor was absent. This separates bundle
+integrity from active optional-feature health.
+
+Offline corrections make route activation use the exact registered
+feature-owned server/bridge and make native-route recovery independent of an
+absent temporary source. Mount tests (16, one existing skip) and Fluidd package
+binding tests (4) passed on Python 3.15.2 and 3.9.25. No corrected package has
+been installed or physically accepted.
+
+## Recovery v16 migration fixture — 4 December 2026
+
+After the production v15 update failure, the development core version is
+advanced to `0.3.10-dev` and the retained recovery store to v16. The targeted
+`test_recovery_version_migration_preserves_prior_bundles_and_approved_bytes`
+passes under Python 3.15.2 and Python 3.9.25 as root in WSL. It uses synthetic
+v14 and v15 recovery bundles with distinct bytes, injects interruption before
+and after atomic publication, verifies both older bundles remain unchanged,
+and confirms the approved reference bytes remain identical. This is offline
+fixture evidence; the v16 package is not deployed.

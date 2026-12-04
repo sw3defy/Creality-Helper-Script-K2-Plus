@@ -547,3 +547,31 @@ the installed source; provenance is unresolved. It was preserved, not adopted
 or deleted. Do not bypass the guard. The v15 migration source was committed in
 `99117fed8b3f37a6845b5349d4ddb6ea9027e8b5`; Actions run 47373689477 passed
 all 334 tests on Python 3.15.2 and all 334 on Python 3.9.25, with zero skips.
+
+## Fluidd recovery-v15 update failure — 4 December 2026
+
+The owner-authorized core 0.3.9-dev update published recovery v15 and passed
+post-publication stock integrity, but Full Fluidd did not recover. Installed
+logs report `The staged public Fluidd tree differs from its manifest`. Read-only
+digest reconstruction confirmed the registry's Full Fluidd tree hash matches
+recovery v14's embedded bridge exactly and does not match recovery v15's changed
+bridge. The current core recovery bundle therefore changed generated public
+content without migrating the registered presentation digest. The installed
+feature-owned Fluidd server retains the bridge matching the recorded digest.
+
+The updater's secondary rollback failure was `MountError: A bind path component
+is unavailable`. The route was already unmounted and the native Fluidd tree was
+present, but `restore_fluidd` validated the now-absent temporary Full Fluidd
+source before checking whether it needed to unmount anything. Offline source
+corrections now use the exact registered feature-owned bridge for route
+activation and validate the temporary source only when an exact Full Fluidd
+mount is recorded. Focused Python 3.15.2 and 3.9.25 tests pass. These source
+changes are not installed on the printer.
+
+Current read-only target checks: core registry says 0.3.9-dev; independent
+recovery v15 `--verify` passes; native Moonraker 7125 `/server/info` returns
+HTTP 200; native Fluidd answers on 4408; Mainsail 4409 `/healthz` returns HTTP
+200. Full Fluidd's supervisor is absent, so the feature is not healthy or
+accepted. Camera Support remains uninstalled. Do not retry the update or
+activate the camera until a corrected package is prepared, separately
+authorized, and its target route health is verified.

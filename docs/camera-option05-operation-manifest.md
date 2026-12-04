@@ -239,3 +239,59 @@ update preflight and stop if any additional mismatch appears.
   failure, require automatic rollback and independent recovery verification.
   No reboot, movement, heating, homing, calibration, printing, CFS actuation,
   native file/configuration/service change, or camera activation is included.
+
+## 0.3.9-dev update result and corrected blocker — 4 December 2026
+
+The owner-authorized exact bytecode disposition was completed. The unregistered
+bytecode was copied to root-only review storage with its recorded SHA-256, and
+only the original extra file was removed. The approved package archive remained
+at the verified SHA-256 and its extracted source permissions were normalized
+without changing archive contents.
+
+The authorized 0.3.9-dev update then published core/recovery v15 and passed the
+post-publication stock integrity check, but exited **FAIL** because Full Fluidd
+did not return healthy. Read-only diagnosis established that recovery v15's
+embedded browser bridge differs from the v14 bridge used to create the active
+Fluidd registry digest. The exact feature-owned bridge still matches the
+registered tree; v15's regenerated tree does not. On failed recovery, the
+rollback helper also required a temporary `/tmp` source that no longer existed,
+so the updater could not verify rollback. The current core remains 0.3.9-dev;
+this is not a successful or rolled-back core update.
+
+Independent v15 `--verify` passed after the failed update, and the approved
+native integrity scan passed. Native Moonraker 7125 and Mainsail 4409 health
+responded successfully. Native Fluidd content is present on the 4408 path, but
+the Full Fluidd supervisor is absent; Full Fluidd must be treated as **not
+operational**. No printer reboot, movement, heating, homing, calibration,
+printing, CFS actuation, native service/configuration change, camera installation
+or Moonraker webcam mutation occurred.
+
+Confirmed offline corrections are present in the working tree:
+
+- Activation uses the exact registry-verified `features/fluidd/server.py`
+  bridge associated with the registered tree digest.
+- Native-route recovery validates the temporary public source only when an
+  exact Full Fluidd target mount exists.
+- Two focused regression tests cover bridge preservation and recovery with a
+  missing temporary source.
+
+`test_stock_first_mounts` passed 16 tests (1 pre-existing skip) and
+`FluiddPackageBindingTests` passed 4 tests on both Python 3.15.2 and 3.9.25.
+These are offline results only. The recovery-v16 migration regression also
+passed on both versions. The full feature-service test file was attempted from
+`/mnt/c`; POSIX permission-sensitive fixtures failed because the Windows-mounted
+worktree does not expose the expected Linux metadata. The new bridge test also
+initially had an assertion missing the destination argument; the test was
+corrected and its class passed. That broad attempt is not counted as a pass.
+The printer has not received these source corrections.
+
+**Option 05 remains blocked.** A corrected core `0.3.10-dev` package with
+recovery v16 must contain these fixes, pass focused regression and ownership
+checks, and receive separate owner approval before another target update. Do
+not install go2rtc or alter Moonraker webcam
+records while Full Fluidd is unhealthy. A separate interactive bootstrap
+process from the staged `mainsail-fix-v1` source was observed on another TTY,
+reading approved reference files and without holding the transaction lock. It
+was not given approval input. An interrupt signal did not stop it; its exact
+prompt/scan state remains unknown. Resolve its state before another printer
+mutation. Retain the unrelated untracked worktree path.

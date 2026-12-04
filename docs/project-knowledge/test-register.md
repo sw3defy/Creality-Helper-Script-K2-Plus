@@ -798,3 +798,23 @@ HFR cadence remains 0/3 after HFR-002. This assignment checkpoint does not count
 - Commit `841a1701278b5dc0c15c6bfa5882079b4a742f53` fixed the stale Mainsail health fixture described above.
 - GitHub Actions run [47333616774](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47333616774) passed: 333 tests on Python 3.9.25 and 333 tests on Python 3.15.2, zero skips.
 - The earlier run 47333215841 remains a failed historical run; it is superseded by the passing corrected run, not erased. Camera Support remains partial and locked for its separately documented production gaps.
+
+## Authorized 0.3.9-dev / recovery v15 physical update attempt — 4 December 2026
+
+| Check | Result | Provenance / limitation |
+|---|---|---|
+| Unowned bootstrap bytecode disposition | **PASS (exact owner-authorized quarantine):** preserved `/mnt/UDISK/stock-first-helper/bin/stock-first-bootstrap.pyc` as a root-only review copy with the expected SHA-256, then removed only that exact unregistered path. | The original is absent; the review copy remains mode 0600. No other unknown path was touched. |
+| Core 0.3.9-dev / recovery v15 publication | **FAIL (frontend recovery):** the update published core 0.3.9-dev and recovery v15, and post-publication stock integrity passed, but the active Full Fluidd service failed health recovery. The updater reported failure and could not verify its automatic recovery. | No native service/configuration or hardware operation occurred. Independent recovery v15 `--verify` subsequently passed. |
+| Root cause: Full Fluidd bridge identity | **FAIL (confirmed source mismatch):** Fluidd's registered presentation digest matches recovery v14 bridge bytes (`bb9ddbdc…f02f3ae8`); recovery v15 uses changed bridge bytes (`1c90d684…da452a3`). Startup regenerated the temporary frontend with v15, producing a different tree digest and refusing activation. | Read-only computation from installed registered feature assets and both approved recovery payloads. The feature's owned `server.py` preserves the previously registered bridge. |
+| Secondary recovery defect | **FAIL (confirmed source defect):** native-route rollback unconditionally validated the temporary Full Fluidd source under `/tmp` even when no Full Fluidd mount existed. Once the service had removed that temporary tree, recovery raised `MountError: A bind path component is unavailable`. | Corrected offline so the temporary source is required only when the exact registered target mount is present. |
+| Target runtime after failed update | **PARTIAL:** core registry reports 0.3.9-dev; native Moonraker `/server/info` and native UI endpoint returned HTTP 200; Mainsail 4409 `/healthz` returned HTTP 200. Native Fluidd occupies the 4408 presentation path; the Full Fluidd supervisor is absent. | Read-only physical checks. Full Fluidd is not operational and must not be reported accepted. |
+| Recovery/stock verification | **PASS:** independent recovery v15 `--verify` reported “Independent recovery and approved stock integrity verified.” | Read-only verifier; no recovery mutation. |
+| Focused corrections | **PASS (offline):** full `test_stock_first_mounts` (16 tests, 1 pre-existing skip) and `FluiddPackageBindingTests` (4 tests) passed on Python 3.15.2 and 3.9.25. | No full regression suite or physical feature test was repeated. A broader WSL run from `/mnt/c` exposed existing POSIX-mode fixture errors because NTFS paths do not preserve Linux ownership/modes; this is not a passing full-file result. |
+| Recovery v16 publication regression | **PASS (offline):** `test_recovery_version_migration_preserves_prior_bundles_and_approved_bytes` passed on Python 3.15.2 and 3.9.25. | Root-run synthetic migration preserves recovery v15 and approved reference bytes while exercising the current v16 store. No physical update. |
+
+The physical camera installation is blocked until a corrected owner-controlled
+core package restores Full Fluidd automatically and the targeted recovery test
+passes. No camera files, go2rtc binary, or Moonraker webcam records were
+installed or changed. The earlier stale-bytecode blocker and “update stopped
+before publication” statements are superseded by this entry; retain them as
+historical chronology. HFR cadence remains 0/3 after HFR-002.

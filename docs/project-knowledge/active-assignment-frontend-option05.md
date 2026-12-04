@@ -17,6 +17,27 @@
 
 STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND. ALWAYS REVERSIBLE.
 
+## Live checkpoint — 4 December 2026
+
+The exact owner-approved bytecode quarantine was completed, and core 0.3.9-dev
+with recovery v15 was published. The updater then failed because active Full
+Fluidd did not recover. Recovery v15 changed the embedded authentication bridge
+used to build the route while the installed registry still pins the v14 tree
+digest. Its rollback also failed when it required an absent temporary public
+source despite no Full Fluidd mount being present. Independent recovery v15
+verification and stock integrity passed; native Moonraker and Mainsail remain
+available. Full Fluidd is currently absent as an active service, although
+native Fluidd content answers on 4408. Camera installation has not occurred.
+
+Offline corrections now bind route generation to the registry-verified
+feature-owned Fluidd server and allow native-route recovery when the temporary
+source is absent. Focused mount and Fluidd binding tests pass on Python 3.15.2
+and 3.9.25. These changes are not installed on the target. Corrected core
+`0.3.10-dev`/recovery v16 package preparation and separate owner approval are
+required before another target update. A
+separate staged Mainsail bootstrap remains active during a stock scan; do not
+start another printer mutation until its state is resolved.
+
 ## Offline transaction checkpoint — 4 December 2026
 
 The cross-store transaction gap is now implemented and covered by focused
