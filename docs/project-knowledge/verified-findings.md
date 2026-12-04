@@ -1405,3 +1405,6 @@ git diff --check passed. These tests are synthetic and do not qualify target
 ARMv7 execution, Moonraker authorization/write behavior, browser video or
 snapshot, reconnect, target load, or native-camera coexistence. No target access
 or mutation occurred during this checkpoint. Keep Option 05 locked.
+### CI fixture correction after camera integration push (4 December 2026)
+
+The first post-push regression run, 47333215841, failed in both Python jobs at `test_core_update_verifies_mainsail_on_port_4409`. The test's fake service module did not expose `RUNTIME_PORT`; production setup calls `configure_feature` before validating the port, but the fixture stub did not configure a profile. Added the expected `RUNTIME_PORT=4409` to the fake module. The focused test passed on WSL Python 3.9.25. Await the full post-correction CI result before treating the push as fully verified.

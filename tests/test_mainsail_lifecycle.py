@@ -535,6 +535,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
 
             health_service = type("MainsailHealthService", (), {
                 "PROCD_HEALTH_TIMEOUT": 20.0,
+                "RUNTIME_PORT": 4409,
                 "configure_feature": staticmethod(lambda _feature: None),
             })
 

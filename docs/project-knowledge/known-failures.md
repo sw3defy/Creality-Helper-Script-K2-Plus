@@ -503,3 +503,7 @@ capture is only a viewer-local action. Target ARMv7 execution, target auth/API
 write behavior, real WebRTC frames, reconnection, exact recovery after database
 availability loss, simultaneous load, and CPU/RSS remain unverified. Keep
 Option 05 locked.
+
+## Post-push Mainsail fixture failure (4 December 2026)
+
+GitHub Actions 47333215841 failed both Python jobs because a synthetic service module in `test_core_update_verifies_mainsail_on_port_4409` lacked the `RUNTIME_PORT` attribute expected by the production health check. The fixture stubbed `configure_feature` without reproducing its profile assignment. The fixture now supplies the required 4409 value; targeted WSL Python 3.9.25 test passed. Full CI rerun is pending. No production service port was changed.

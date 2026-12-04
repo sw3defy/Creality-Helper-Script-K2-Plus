@@ -764,3 +764,8 @@ not count as a completed numbered test.
 | Target state | **NOT TESTED:** no printer connection, API write, installation, service operation, file transfer, reboot or hardware action occurred in this checkpoint. | Existing accepted historical tests remain separate evidence. |
 
 HFR cadence remains 0/3 after HFR-002. Option 05 remains locked pending durable cross-store recovery journaling, target ARMv7/API/browser/performance verification and separate bounded physical-install approval.
+## Post-push regression correction (4 December 2026)
+
+- GitHub Actions run 47333215841 failed on Python 3.9.25 and 3.15.2 at the same existing Mainsail core-update test. The synthetic health-service module omitted `RUNTIME_PORT`, while the production check requires the configured integer port. The failure was a stale fixture, not an incorrect service port or production regression.
+- Added `RUNTIME_PORT=4409` to that mock profile. Targeted `test_core_update_verifies_mainsail_on_port_4409` passed on Ubuntu WSL Python 3.9.25. Full regression rerun is pending the correction commit.
+- A direct Windows Python attempt could not import the POSIX-only `fcntl` module; it did not execute the test. The WSL targeted pass is the applicable result.
