@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.13-dev"
+APP_VERSION = "0.3.14-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"

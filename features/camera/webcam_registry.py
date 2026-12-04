@@ -2,9 +2,9 @@
 """Manage exactly one Stock First camera entry through native Moonraker APIs.
 
 This module never opens Moonraker's database files. It relies on the native
-authorization decision for the loopback client and fails closed unless
-``/access/info`` reports ``trusted: true``. All other webcam entries remain
-untouched.
+authorization decision for the loopback client and fails closed unless the
+native ``/access/user`` route confirms the reserved trusted-system identity.
+All other webcam entries remain untouched.
 """
 
 import json

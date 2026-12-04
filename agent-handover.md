@@ -59,6 +59,39 @@
 > The local change commits modify menu/bootstrap code, UI tests, the bounded frontend acceptance procedure, README/changelog, relevant project knowledge, and this handover. Stock/native files and public release state are untouched. HFR cadence is 0/3 after HFR-002.
 # Agent handover
 
+## Active checkpoint — Option 05 camera integration (5 December 2026)
+
+- Current branch `development/stock-first` has pushed commit
+  `5330e01a0b45989a6434548608f7bc03e08469c8`. GitHub Actions run
+  `47442740354` passed for Python 3.9.25 and 3.15.2. Local focused tests passed
+  camera registry 16/16, lifecycle ordering 2/2, and the 4 newly added menu
+  checks; the menu changes below still need commit/CI.
+- Root SSH works only when the enrolled identity is selected explicitly:
+  `%USERPROFILE%\.ssh\k2plus_codex_TEST01.03_ed25519` with host checking on.
+  Current read-only target observations: core 0.3.12-dev; Fluidd and Mainsail
+  services report running; Moonraker `/access/user` confirms `_TRUSTED_USER_`;
+  native webcam list empty; Klipper ready. Do not output raw printer API data.
+- Authorization root cause is corrected: the Creality `/access/info` omits
+  `trusted`; local `/access/user` is the authoritative trusted-system identity.
+  No API key/JWT, browser credential, network trust change, or native edit is
+  needed. The preflight remains before camera files are published.
+- Source review found Option 05 had no production menu dispatcher. An offline
+  follow-up now connects the menu to the existing `CameraLifecycle` install,
+  activate, update/repair, disable, remove, and health methods, with status
+  refresh. It advances the not-yet-installed package to 0.3.14-dev and retains
+  recovery-v19. Focused UI tests pass 3/3; registry and lifecycle tests pass as
+  above. Review the diff, commit/push, and monitor Actions before package build.
+- The official v1.9.15 ARM release is now in private Windows temp storage; its
+  pinned SHA-256 matched, and ELF32 little-endian ARM (`e_machine=40`) with no
+  `PT_INTERP` was verified. This is not target execution. Stage only after exact
+  package review. Option 05 has not
+  been installed; no camera service, webcam row, native config, or target file
+  changed. User approval for bounded Option 05 installation persists; obtain a
+  separate confirmation for the new exact core/recovery package before updating.
+- Existing motion incident hold persists: no movement, homing, heating,
+  calibration, printing, CFS actuation, or reboot. Preserve the unrelated
+  untracked `\357\201\234/` directory.
+
 This document is the shared work-in-progress record for Codex, Claude Code, and
 Antigravity. Read it with `AGENTS.md` and all six project-knowledge documents
 before acting. `AGENTS.md` controls if any handover note conflicts with policy.

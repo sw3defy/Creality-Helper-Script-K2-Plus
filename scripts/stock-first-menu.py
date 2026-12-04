@@ -47,6 +47,7 @@ def run(app_root, already_verified=False):
     statuses = ui_module.safe_status_from_registry(registry)
     statuses[3] = _fluidd_status(app_root, bootstrap, registry)
     statuses[4] = _mainsail_status(app_root, bootstrap, registry)
+    statuses[5] = _camera_status(app_root, bootstrap, registry)
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
@@ -98,6 +99,10 @@ def run(app_root, already_verified=False):
             _dispatch_frontend_action(choice, ui, app_root, bootstrap)
             registry, statuses = _refresh_frontend_statuses(
                 ui_module, app_root, bootstrap, registry, statuses)
+        elif choice == 5:
+            _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+            registry, statuses = _refresh_frontend_statuses(
+                ui_module, app_root, bootstrap, registry, statuses)
         elif choice == 24:
             _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 25:
@@ -123,6 +128,7 @@ def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuse
         statuses = ui_module.safe_status_from_registry(registry)
         statuses[3] = _fluidd_status(app_root, bootstrap, registry)
         statuses[4] = _mainsail_status(app_root, bootstrap, registry)
+        statuses[5] = _camera_status(app_root, bootstrap, registry)
     except Exception:
         statuses = dict(statuses)
         statuses[3] = "UNKNOWN"
@@ -183,12 +189,103 @@ def _mainsail_status(app_root, bootstrap, registry):
         return "UNKNOWN"
 
 
+def _camera_status(app_root, bootstrap, registry):
+    feature = registry.get("features", {}).get("camera")
+    if feature is None:
+        return "AVAILABLE"
+    if feature.get("transaction_state") == "disabled":
+        return "INSTALLED"
+    if feature.get("transaction_state") != "active":
+        return "UNKNOWN"
+    try:
+        service = load(os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
+                       "stock_first_menu_camera_service")
+        service.configure_feature("camera")
+        recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
+                        "stock_first_menu_camera_recovery")
+        manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
+        lifecycle = service.CameraLifecycle(app_root, manager)
+        native_healthy, _reason = manager.native_check()
+        if (service.procd_health(app_root, bootstrap) and native_healthy and
+                lifecycle.health()):
+            return "HEALTHY"
+        return "NEEDS REPAIR"
+    except Exception:
+        return "UNKNOWN"
+
+
 def _dispatch_frontend_action(choice, ui, app_root, bootstrap):
     if choice == 3:
         return _fluidd_action(ui, app_root, bootstrap)
     if choice == 4:
         return _mainsail_action(ui, app_root, bootstrap)
+    if choice == 5:
+        return _camera_action(ui, app_root, bootstrap)
     raise ValueError("Not a supported frontend menu option")
+
+
+def _camera_action(ui, app_root, bootstrap):
+    service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
+    recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    try:
+        service = load(service_path, "stock_first_camera_lifecycle")
+        recovery = load(recovery_path, "stock_first_camera_lifecycle_recovery")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        lifecycle = service.CameraLifecycle(app_root, manager)
+        registry = bootstrap.validate_registry(
+            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        feature = registry["features"].get("camera")
+        state = feature.get("transaction_state") if feature else "absent"
+        if state not in ("absent", "disabled", "active"):
+            raise RuntimeError("Camera ownership state is not safe to manage.")
+        if state == "active":
+            ui.line("Camera actions: health, disable, update/repair, remove, cancel")
+            action = _read_feature_action(ui, ("health", "disable", "repair", "remove"))
+        elif state == "disabled":
+            ui.line("Camera actions: activate, update/repair, remove, cancel")
+            action = _read_feature_action(ui, ("activate", "repair", "remove"))
+        else:
+            action = "install"
+        if action in (None, "cancel"):
+            return
+        if action == "health":
+            healthy = lifecycle.health()
+            ui.status("OK" if healthy else "FAIL",
+                      "Camera process and native webcam ownership passed health checks."
+                      if healthy else "Camera Support is not healthy.")
+            return
+        if action in ("install", "activate"):
+            _native_feature_preflight(ui, app_root, bootstrap, manager)
+            printer_host = bootstrap.detect_ip_address()
+            if not printer_host or printer_host == "UNKNOWN":
+                raise RuntimeError("The printer network address could not be verified.")
+            if action == "install":
+                binary = "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm"
+                result = lifecycle.install_and_activate(binary, printer_host=printer_host)
+            else:
+                result = lifecycle.activate()
+        elif action in ("repair",):
+            _native_feature_preflight(ui, app_root, bootstrap, manager)
+            printer_host = bootstrap.detect_ip_address()
+            if not printer_host or printer_host == "UNKNOWN":
+                raise RuntimeError("The printer network address could not be verified.")
+            binary = "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm"
+            result = lifecycle.update(binary, printer_host=printer_host)
+        elif action == "disable":
+            result = lifecycle.disable()
+        else:
+            result = lifecycle.remove()
+        if result is False:
+            ui.status("WARN", "Camera Support operation was cancelled; no success was reported.")
+        elif ((action in ("install", "activate") or
+               (action == "repair" and state == "active")) and
+              not lifecycle.health()):
+            raise RuntimeError("Camera Support failed its post-operation health check.")
+        else:
+            ui.status("OK", "Camera Support operation completed and its ownership state was verified.")
+    except Exception as error:
+        ui.status("FAIL", "Camera Support operation failed; verify recovery before retrying.")
+        ui.status("WARN", str(error))
 
 
 def _fluidd_action(ui, app_root, bootstrap):

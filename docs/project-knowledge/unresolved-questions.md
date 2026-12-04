@@ -613,3 +613,19 @@ digest error; the post-rollback procd digest messages belong to the restored
 component. Next: verify 0.3.12-dev/recovery-v18 on target, capture the exact
 error if it recurs, and keep camera activation blocked until Full Fluidd health
 and automatic recovery pass.
+
+### Option 05 final deployment gates — 5 December 2026
+
+- The native authorization finding is resolved: the installed Moonraker omits
+  `/access/info.trusted`, while local `/access/user` confirms the native trusted
+  system identity. No credentials or trust-network changes are needed.
+- Option 05 remains uninstalled until the focused production-menu follow-up is
+  committed, its Actions run passes, the exact 0.3.14-dev/recovery-v19 package
+  is built and reviewed, and the required owner confirmation is obtained.
+- The official go2rtc v1.9.15 ARM binary was downloaded to private Windows
+  temp storage and matched its recorded SHA-256; ELF32 little-endian ARM and no
+  `PT_INTERP` were verified. It is not staged on the printer and target execution
+  remains unverified.
+- Target-side ARMv7 process execution, camera media in both browsers, snapshots,
+  reconnect, sustained resource use, and coexistence remain unverified. Keep the
+  motion, heat, homing, calibration, print, CFS actuation, and reboot hold.

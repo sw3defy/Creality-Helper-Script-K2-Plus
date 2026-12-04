@@ -47,6 +47,13 @@ class StockFirstUITests(unittest.TestCase):
             "features": {"mainsail": {"transaction_state": "disabled"}},
         }), "INSTALLED")
 
+    def test_camera_option_is_available_only_when_not_installed(self):
+        self.assertEqual(menu_module._camera_status("/unused", None,
+                                                    {"features": {}}), "AVAILABLE")
+        self.assertEqual(menu_module._camera_status("/unused", None, {
+            "features": {"camera": {"transaction_state": "disabled"}},
+        }), "INSTALLED")
+
     def test_active_mainsail_status_requires_owned_service_and_native_health(self):
         test_case = self
 
@@ -138,20 +145,75 @@ class StockFirstUITests(unittest.TestCase):
                 return {"features": {"mainsail": {"transaction_state": "active"}}}
 
         with mock.patch.object(menu_module, "_fluidd_status", return_value="HEALTHY") as fluidd, \
-                mock.patch.object(menu_module, "_mainsail_status", return_value="HEALTHY") as mainsail:
+                mock.patch.object(menu_module, "_mainsail_status", return_value="HEALTHY") as mainsail, \
+                mock.patch.object(menu_module, "_camera_status", return_value="AVAILABLE") as camera:
             registry, statuses = menu_module._refresh_frontend_statuses(
                 ui_module, "/app", Bootstrap, {"features": {}},
-                {3: "AVAILABLE", 4: "AVAILABLE"})
+                {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
         self.assertEqual(statuses[3], "HEALTHY")
         self.assertEqual(statuses[4], "HEALTHY")
+        self.assertEqual(statuses[5], "AVAILABLE")
         self.assertIn("mainsail", registry["features"])
         fluidd.assert_called_once()
         mainsail.assert_called_once()
+        camera.assert_called_once()
 
     def test_menu_option_04_dispatches_to_mainsail_lifecycle(self):
         with mock.patch.object(menu_module, "_mainsail_action") as action:
             menu_module._dispatch_frontend_action(4, "ui", "/app", "bootstrap")
         action.assert_called_once_with("ui", "/app", "bootstrap")
+
+    def test_menu_option_05_dispatches_to_camera_lifecycle(self):
+        with mock.patch.object(menu_module, "_camera_action") as action:
+            menu_module._dispatch_frontend_action(5, "ui", "/app", "bootstrap")
+        action.assert_called_once_with("ui", "/app", "bootstrap")
+
+    def test_disabled_camera_repair_preserves_disabled_state(self):
+        calls = []
+
+        class Bootstrap:
+            REGISTRY_NAME = "ownership-registry.json"
+
+            @staticmethod
+            def validate_registry(_path, _root):
+                return {"features": {"camera": {"transaction_state": "disabled"}}}
+
+            @staticmethod
+            def detect_ip_address():
+                return "192.0.2.10"
+
+        class Recovery:
+            class RecoveryManager:
+                def __init__(self, _root, _ui, bootstrap_module=None):
+                    self.bootstrap_module = bootstrap_module
+
+        class Lifecycle:
+            def __init__(self, _root, _manager):
+                pass
+
+            def update(self, binary, *, printer_host):
+                calls.append((binary, printer_host))
+                return True
+
+        class Service:
+            CameraLifecycle = Lifecycle
+
+        modules = {
+            "stock_first_camera_lifecycle": Service,
+            "stock_first_camera_lifecycle_recovery": Recovery,
+        }
+        ui = mock.Mock()
+        with mock.patch.object(menu_module, "load",
+                               side_effect=lambda _path, name: modules[name]), \
+                mock.patch.object(menu_module, "_native_feature_preflight"), \
+                mock.patch.object(menu_module, "_read_feature_action",
+                                  return_value="repair"):
+            menu_module._camera_action(ui, "/app", Bootstrap)
+        self.assertEqual(calls, [(
+            "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm",
+            "192.0.2.10")])
+        ui.status.assert_called_once()
+        self.assertEqual(ui.status.call_args.args[0], "OK")
 
     def test_fluidd_action_selector_reprompts_on_invalid_choice(self):
         ui, output = self.make_ui(("unknown", "disable"))

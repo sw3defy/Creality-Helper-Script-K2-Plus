@@ -433,3 +433,25 @@ is included in independent recovery. Focused Windows Python 3.15.2 tests passed
 by GitHub Actions. Core 0.3.12-dev/recovery-v18 remains installed; no target
 camera file, service, webcam row, or native configuration was changed. Exact
 new-package authorization remains pending after CI and package verification.
+
+## Menu integration and latest read-only target check — 5 December 2026
+
+The 0.3.13-dev/recovery-v19 source passed GitHub Actions run `47442740354` on
+both Python versions. Read-only root SSH reconfirmed target core `0.3.12-dev`,
+the Fluidd and Mainsail owned service scripts reporting `running`, local native
+Moonraker `/access/user` trusted identity, an empty webcam list, and Klipper
+`ready`. No printer mutation occurred.
+
+Source review found that the camera lifecycle had no production menu dispatcher.
+The current focused correction adds Option 05 install, activation, update/repair,
+disable, remove, health, and status refresh paths while delegating mutations to
+the existing transactional `CameraLifecycle`. The package version is now
+`0.3.14-dev` with recovery-v19. This source is not yet committed or deployed;
+its targeted tests and push-triggered Actions run are pending. The official
+go2rtc v1.9.15 ARM binary was downloaded from the official GitHub release to
+private Windows temp storage and matched the recorded SHA-256
+`cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028` (5,092,480
+bytes). Its ELF header is 32-bit, little-endian, `e_machine=40` (ARM); no
+`PT_INTERP` segment is present. This verifies artifact identity and static ELF
+layout only, not execution on the printer. The asset has not been transferred
+to the target. No native file or service changes are proposed.

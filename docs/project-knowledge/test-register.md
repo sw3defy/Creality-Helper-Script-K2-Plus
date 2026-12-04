@@ -908,3 +908,26 @@ Option 05 remains **NOT INSTALLED / PENDING** until the reviewed
 `0.3.13-dev`/recovery-v19 package is approved and installed. No camera binary or
 webcam row was transferred/installed. Do not broaden trusted clients. Keep the
 Home-Z/motion hold.
+
+## Option 05 menu and native authorization integration — 5 December 2026
+
+The exact pushed authorization correction commit `5330e01a0b45989a6434548608f7bc03e08469c8`
+passed GitHub Actions run `47442740354` on Python 3.9.25 and 3.15.2. The
+targeted camera registry suite passed 16/16 and camera lifecycle ordering passed
+2/2 on local Python 3.15.2. Read-only target SSH confirmed core 0.3.12-dev,
+Fluidd and Mainsail service status `running`, local native `/access/user`
+trusted identity, an empty webcam list, and Klipper `ready`.
+
+Inspection found the camera lifecycle implementation had no production menu
+entry point. A focused source correction now adds Option 05 install, activate,
+update/repair, disable, remove, and health actions and status refresh; it reuses
+the existing transaction, idle/native preflight, exact ownership, and recovery
+paths. Option 05 remains not installed. The precise new core package has not
+been built, transferred, approved, or installed. No printer files, webcam rows,
+services, native configuration, or hardware state were changed.
+
+The pinned official go2rtc v1.9.15 asset was independently downloaded from the
+official release and verified at 5,092,480 bytes with SHA-256
+`cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`. ELF
+inspection found 32-bit little-endian ARM (`e_machine=40`) and no `PT_INTERP`.
+This is artifact validation only; it has not been run on the target.

@@ -1623,6 +1623,23 @@ results: camera registry 16/16 and camera lifecycle ordering 2/2. The recovery
 migration test needs Linux; Windows Python cannot import `fcntl`, and WSL bash
 is unavailable in this session. No target camera write/install has occurred.
 
+### Option 05 production-menu entry — 5 December 2026
+
+Read-only SSH independently reconfirmed the installed core at 0.3.12-dev, the
+registered Fluidd and Mainsail services running, native Moonraker returning the
+reserved `_TRUSTED_USER_` identity on local `/access/user`, an empty webcam
+list, and Klipper ready. The authorization correction has a passing Linux
+Actions run `47442740354` for Python 3.9.25 and 3.15.2.
+
+Source review then found Option 05 was displayed but not dispatched by the
+installed production menu, despite a complete `CameraLifecycle` implementation.
+The focused follow-up adds the menu dispatcher and status refresh for install,
+activate, update/repair, disable, remove, and health. It preserves the native
+Moonraker trust gate, idle/native checks, ownership transaction, and rollback.
+The prior unauthorized `/access/info.trusted` assumption was also corrected in
+the helper documentation. These source changes have not yet been packaged or
+installed. No target camera write or native change occurred.
+
 Target update and camera installation remain pending package review, Linux CI,
 and exact package approval. Keep the existing motion hold. No native config,
 service, database, or hardware state was changed.
