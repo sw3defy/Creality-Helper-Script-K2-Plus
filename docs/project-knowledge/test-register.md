@@ -769,3 +769,8 @@ HFR cadence remains 0/3 after HFR-002. Option 05 remains locked pending durable 
 - GitHub Actions run 47333215841 failed on Python 3.9.25 and 3.15.2 at the same existing Mainsail core-update test. The synthetic health-service module omitted `RUNTIME_PORT`, while the production check requires the configured integer port. The failure was a stale fixture, not an incorrect service port or production regression.
 - Added `RUNTIME_PORT=4409` to that mock profile. Targeted `test_core_update_verifies_mainsail_on_port_4409` passed on Ubuntu WSL Python 3.9.25. Full regression rerun is pending the correction commit.
 - A direct Windows Python attempt could not import the POSIX-only `fcntl` module; it did not execute the test. The WSL targeted pass is the applicable result.
+### Corrected post-push regression result (4 December 2026)
+
+- Commit `841a1701278b5dc0c15c6bfa5882079b4a742f53` fixed the stale Mainsail health fixture described above.
+- GitHub Actions run [47333616774](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47333616774) passed: 333 tests on Python 3.9.25 and 333 tests on Python 3.15.2, zero skips.
+- The earlier run 47333215841 remains a failed historical run; it is superseded by the passing corrected run, not erased. Camera Support remains partial and locked for its separately documented production gaps.

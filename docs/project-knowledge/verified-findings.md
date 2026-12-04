@@ -1408,3 +1408,6 @@ or mutation occurred during this checkpoint. Keep Option 05 locked.
 ### CI fixture correction after camera integration push (4 December 2026)
 
 The first post-push regression run, 47333215841, failed in both Python jobs at `test_core_update_verifies_mainsail_on_port_4409`. The test's fake service module did not expose `RUNTIME_PORT`; production setup calls `configure_feature` before validating the port, but the fixture stub did not configure a profile. Added the expected `RUNTIME_PORT=4409` to the fake module. The focused test passed on WSL Python 3.9.25. Await the full post-correction CI result before treating the push as fully verified.
+### Corrected camera-integration regression CI
+
+Commit `841a1701278b5dc0c15c6bfa5882079b4a742f53` supplies the Mainsail fake service's configured 4409 port. GitHub Actions run 47333616774 passed all 333 tests on Python 3.9.25 and all 333 on Python 3.15.2 with zero skips. Earlier run 47333215841 failed on the stale fixture and remains recorded historically.
