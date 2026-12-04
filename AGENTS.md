@@ -23,6 +23,31 @@
 
 These requirements apply to every agent and future assignment in this repository.
 
+## Permanent accelerated development strategy
+
+Use the ordered cycle **PROTECT -> INSTALL -> TEST -> VERIFY -> CONTINUE** for
+every feature and maintenance assignment:
+
+1. **PROTECT:** identify protected stock and user state, verify the approved
+   reference and ownership boundary, and prepare a tested independent recovery
+   route before any mutation.
+2. **INSTALL:** stage and publish only independently owned changes, within the
+   exact authorized scope, using a serialized transaction. This sequence never
+   supplies physical-operation approval or overrides any safety gate.
+3. **TEST:** run only the focused regression, integration, or physical checks
+   required by the change; reuse accepted evidence and do not repeat tests
+   without a documented technical reason.
+4. **VERIFY:** verify postconditions, native behavior, integrity, recovery,
+   ownership, and remote CI where applicable before reporting success.
+5. **CONTINUE:** proceed to the next authorized task or menu option in numerical
+   order without pausing for routine progress confirmations. Stop only for
+   required owner authorization, manual intervention, or a genuine
+   safety-critical blocker; keep independent safe work moving.
+
+This strategy accelerates execution but cannot relax Stock First, native
+behavioral parity, transaction safety, approval boundaries, or physical
+hardware restrictions.
+
 ## Shared multi-agent development and handover
 
 OpenAI Codex, Anthropic Claude Code, and Google Antigravity share this checkout,

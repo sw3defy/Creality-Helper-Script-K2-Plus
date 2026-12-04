@@ -35,6 +35,7 @@ SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
 CORE_FEATURE = "stock-first-core"
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
+CAMERA_WEBCAM_JOURNAL = ".stock-first-camera-webcam-transaction.json"
 FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410}
 
 
@@ -613,7 +614,8 @@ class RecoveryManager:
     def _require_no_owned_exchange(self, allow_procd_removal=False):
         names = (".stock-first-core-update-transaction.json",
                  ".stock-first-feature-transaction.json",
-                 LIFECYCLE_JOURNAL, PROCD_JOURNAL)
+                 LIFECYCLE_JOURNAL, PROCD_JOURNAL,
+                 CAMERA_WEBCAM_JOURNAL)
         pending = [name for name in names
                    if os.path.lexists(os.path.join(self.udisk_root, name))]
         if allow_procd_removal and pending == [PROCD_JOURNAL]:
@@ -1087,6 +1089,11 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        camera_webcam_path = os.path.join(self.udisk_root, CAMERA_WEBCAM_JOURNAL)
+        if os.path.lexists(camera_webcam_path):
+            if independent_root is None:
+                raise RecoveryError("Resume the pending camera registry transaction from independent recovery.")
+            return self._resume_camera_webcam_journal(independent_root)
         procd_path = os.path.join(self.udisk_root, PROCD_JOURNAL)
         if os.path.lexists(procd_path):
             if independent_root is None:
@@ -1130,6 +1137,52 @@ class RecoveryManager:
                 return self._resume_uninstall(journal)
         if independent_root is not None:
             raise RecoveryError("There is no Complete Uninstall journal to resume.")
+
+    def _resume_camera_webcam_journal(self, independent_root):
+        self._load_reference_module(os.path.join(
+            independent_root, "scripts", "stock-first-reference.py"))
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history failed verification.")
+        service_path = os.path.join(
+            independent_root, "scripts", "stock-first-feature-service.py")
+        service = importlib.util.spec_from_file_location(
+            "stock_first_independent_camera_webcam_recovery", service_path)
+        if service is None or service.loader is None:
+            raise RecoveryError("Independent camera transaction recovery is unavailable.")
+        module = importlib.util.module_from_spec(service)
+        service.loader.exec_module(module)
+        if self._run_checker_bundle(independent_root) != 0:
+            raise RecoveryError("Approved stock integrity failed before camera transaction recovery.")
+        try:
+            with self.bootstrap.operation_lock(self.udisk_root):
+                recovered = module.recover_camera_webcam_journal(
+                    independent_root, self.app_root)
+        except Exception as error:
+            raise RecoveryError("The native camera record could not be reconciled: " +
+                                str(error)) from error
+        if not recovered:
+            raise RecoveryError("The pending camera registry transaction was not recovered.")
+        registry = self._validate_installation()
+        camera = registry["features"].get("camera")
+        if camera and camera.get("transaction_state") == "active":
+            module.configure_feature("camera")
+            if not module.disable_procd(
+                    self.app_root, self, confirm=lambda _message: True):
+                raise RecoveryError("The camera service could not be disabled after transaction rollback.")
+        if self._run_checker_bundle(independent_root) != 0:
+            raise RecoveryError("Approved stock integrity failed after camera transaction recovery.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError("Native services could not be verified after camera recovery: " + reason)
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history failed verification.")
+        if not self._record_library_event("feature_recovery", {
+                "feature": "camera", "result": "webcam-registry-disabled-or-removed"}):
+            raise RecoveryError("The camera transaction recovery could not be recorded.")
+        self.ui.final_result("Camera transaction recovery verified",
+                             "The exact owned webcam row is reconciled and interrupted camera service is disabled.",
+                             success=True)
+        return True
 
     def _resume_procd_lifecycle(self, independent_root):
         self._load_reference_module(os.path.join(independent_root, "scripts",

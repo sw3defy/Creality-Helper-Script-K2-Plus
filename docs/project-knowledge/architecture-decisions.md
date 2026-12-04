@@ -449,3 +449,17 @@ and fault-injection recovery spanning Moonraker's database and Helper Script
 ownership registry have not yet been implemented/verified. Target ARMv7, native
 API authorization, browser streaming/snapshots, reconnect and resource use also
 remain unverified. No physical deployment is authorized by this offline work.
+
+### Option 05 cross-store journal — 4 December 2026
+
+Every owned Moonraker webcam database mutation must be paired with the local
+ownership-registry publication by a root-only journal at
+`/mnt/UDISK/.stock-first-camera-webcam-transaction.json`. The normal service
+and bootstrap fail closed while it exists. Independent recovery verifies the
+approved checker/reference/history, then reconciles only the journal's exact
+owner ID and printer host through the native webcam API. Interrupted ensure or
+activation operations are forced to disabled; interrupted removal is completed
+idempotently. Unknown webcam rows are preserved. No direct Moonraker database
+editing is allowed. This closes the offline journal gap; target API behavior,
+installed recovery-bundle compatibility, and target recovery execution remain
+unverified. Camera Support stays locked until bounded physical acceptance.

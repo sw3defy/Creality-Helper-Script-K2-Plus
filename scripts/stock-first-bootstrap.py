@@ -2262,6 +2262,9 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     install = os.path.join(udisk_root, APP_NAME)
     if os.path.lexists(os.path.join(udisk_root, FEATURE_UPDATE_JOURNAL)):
         raise RuntimeError("Resume the pending optional feature transaction from independent recovery first.")
+    if os.path.lexists(os.path.join(
+            udisk_root, ".stock-first-camera-webcam-transaction.json")):
+        raise RuntimeError("Resume the pending camera registry transaction from independent recovery first.")
     if os.path.lexists(os.path.join(udisk_root, ".stock-first-recovery.json")):
         raise RuntimeError("Resume the pending Complete Uninstall from independent recovery first.")
     started = time.perf_counter()

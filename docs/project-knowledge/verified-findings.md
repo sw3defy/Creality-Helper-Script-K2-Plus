@@ -1411,3 +1411,20 @@ The first post-push regression run, 47333215841, failed in both Python jobs at `
 ### Corrected camera-integration regression CI
 
 Commit `841a1701278b5dc0c15c6bfa5882079b4a742f53` supplies the Mainsail fake service's configured 4409 port. GitHub Actions run 47333616774 passed all 333 tests on Python 3.9.25 and all 333 on Python 3.15.2 with zero skips. Earlier run 47333215841 failed on the stale fixture and remains recorded historically.
+
+### Option 05 cross-store recovery protection — offline source finding (4 December 2026)
+
+The interruption window between Moonraker's webcam database and the Helper
+Script ownership registry now has an exact root-only transaction journal.
+Webcam ensure/enable/disable/remove changes serialize under the shared
+operation lock, refuse overlapping core/feature/lifecycle/procd/recovery
+transactions, and leave the journal for independent recovery after interruption.
+Recovery verifies the approved checker, reference and history; it uses only the
+independent recovery payload and native webcam API, rolls ensure/activation
+back to disabled, finishes exact removal, and preserves unrelated rows. Review
+also removed two journal bypasses: missing-row disable cleanup and a lifecycle
+exception. Focused Python 3.15.2 tests cover interrupted enable and remove
+reconciliation plus registry semantics (16 passed, 0 skipped); AST parsing and
+`git diff --check` pass. This is offline synthetic evidence only. Python 3.9 CI,
+actual target API writes/recovery, ARMv7 execution and browser/resource tests
+remain pending. No printer contact or mutation occurred.

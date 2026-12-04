@@ -1,7 +1,7 @@
 # Option 05 Camera Support — offline operation manifest
 
-**Status:** partial offline lifecycle integration; Option 05 remains locked. No target operation is authorized by this document.
-**Branch baseline:** `development/stock-first` at checkpoint `eea17c61758491e3a79953e8065b1c62da0faeaa`; pre-existing dirty changes listed in `agent-handover.md` are preserved.
+**Status:** cross-store transaction/recovery source is prepared offline; Option 05 remains locked pending owner authorization and read-only physical preflight. This document proposes a bounded procedure and is not authorization.
+**Branch baseline:** `development/stock-first` at commit `5a09e1d2801da2ea83ae15a37d5ba43c3561eef4`; preserve this checkpoint's unrelated untracked directory.
 
 ## Evidence and design constraints
 
@@ -51,10 +51,15 @@ Do not change unrelated dirty files or the untracked `/` tree.
   registration, ownership checks, lifecycle hooks, native webcam API
   registration and independent cleanup hooks. The row is created disabled,
   then enabled only after the owned service activation path reports healthy.
-  This is partial offline integration, not an accepted or target-installable
-  feature. Durable recovery across interruption between Moonraker's database
-  and the Helper Script ownership registry remains unverified. Keep Option 05
-  unavailable.
+  A root-only cross-store journal now spans each native webcam API mutation and
+  ownership-registry publication. The independent recovery payload verifies
+  stock/history, reconciles only the exact owner-marked record through Moonraker's
+  API, and preserves unrelated webcam records. Offline fault injection covers
+  interruption after native mutation and after registry publication. This is
+  source/synthetic evidence: installed recovery-bundle compatibility, target API
+  writes, power-loss recovery, ARMv7 execution and live browser operation remain
+  unverified. Keep Option 05 unavailable pending owner authorization and
+  physical acceptance.
 
 ## Planned target resources (not created here)
 
@@ -70,7 +75,7 @@ Do not change unrelated dirty files or the untracked `/` tree.
 2. Download only the pinned official go2rtc v1.9.15 `go2rtc_linux_arm` asset to root-only staging; verify the publisher digest and ELF architecture before execution. Use only a fixed native WebRTC source; reject RTSP URLs and all user-supplied sources. Do not run downloaded code during staging.
 3. Prepare service, config and frontend bridge. Validate syntax, content hashes, permissions, service graph, package identity and exact intended webcam entry. Ensure the independent recovery payload can stop/remove only positively owned paths and remove only its exact camera UID.
 4. On separately authorized physical installation only, verify printer idle and required consent, publish code/resources transactionally, add/verify the exact webcam row disabled, start and health-check the owned service, then enable and verify that row. Any known failure reverts exact owned files and the row; preserve ambiguous cross-store state for review.
-5. Disable: stop the owned service, set only its exact webcam row disabled, and keep installed files disabled. Enable: ensure that row is disabled, start and health-check the owned service, then enable it. Update: quiesce only the owned camera service, publish the verified package, preserve/verify the webcam UID, then restart. Remove: stop, delete the exact row, then remove only registered owned files/resources after post-checks. Complete Uninstall uses independent recovery and removes only positively owned camera assets and the exact row.
+5. Disable: stop the owned service, then journal and set only its exact webcam row disabled; keep installed files disabled. Enable: journal an ensure-disabled change, start and health-check the owned service, then journal enabling that row. Update: quiesce only the owned camera service, publish the verified package, preserve/verify the webcam UID, then restart. Remove: stop, journal deletion of the exact row, then remove only registered owned files/resources after post-checks. Complete Uninstall uses independent recovery and removes only positively owned camera assets and the exact row. Any pending journal blocks normal startup/bootstrap until independent recovery reconciles it.
 6. Verify native camera/Creality Print, Fluidd/Mainsail, Moonraker, Klipper, CFS status, ownership and stock integrity before/after. No motion, print, heat, calibration, CFS actuation, native restart or reboot is in scope.
 
 ## Offline verification required before physical approval
@@ -100,5 +105,52 @@ No printer connection, file transfer, service start/stop, database write, instal
 - Focused Windows Python 3.15.2 regressions: 35 tests, 2 platform-specific skips; Ubuntu WSL Python 3.9.25 regressions: 193 tests, 3 skips in a root-owned ext4 scratch checkout. BusyBox `ash -n` and `node --check` passed. No target operation was performed.
 ode --check passed. No target operation was performed.
 - Camera gateway settings identity, exact webcam registration, install/activation ordering, and the Windows synthetic HTTP error-body fixture received focused fixes and tests.
-- **Production blocker:** no durable journal currently reconciles Moonraker's webcam database and the Helper Script ownership registry across every interruption boundary. Target ARMv7 runtime, native API behavior, actual browser streaming/snapshot/reconnect, resource consumption and separate bounded installation approval also remain outstanding.
+- **Offline blocker resolved:** a durable cross-store journal and injected interruption recovery now cover the implementation path. Target ARMv7 runtime, native API behavior, actual browser streaming/snapshot/reconnect, resource consumption and separate bounded installation approval remain outstanding.
 - Camera viewer snapshot_url is empty; canvas JPEG download is only an offline browser-source feature and does not provide the official frontend's configured webcam snapshot action.
+
+## Proposed bounded physical installation procedure — requires explicit owner approval
+
+The requested approval must authorize only Option 05 Camera Support installation
+and passive camera verification. After approval, first perform read-only
+preflight and stop before mutation if any predicate fails:
+
+1. Confirm printer idle and no active print, pause, manual operation,
+   calibration, CFS operation, or hardware activity. The existing motion hold
+   remains: no movement, homing, heat, calibration, printing, CFS actuation or
+   reboot at any point in this procedure.
+2. Verify installed core and independent recovery versions, recovery payload
+   hashes/permissions, transaction journals absent, ownership registry,
+   approved schema-3 stock reference/digest, permanent reference history and
+   current stock-integrity result. Verify native Moonraker/Klipper and both
+   frontend dependencies are healthy without restarting them.
+3. Verify model/firmware/ARMv7 identity from approved native sources; check
+   storage, native camera availability, current webcam rows and the exact native
+   Moonraker API trust/auth path. Check TCP/UDP conflicts on 4410, 1984, and
+   8555. Unknown, contradictory or occupied prerequisites block installation.
+4. Stage the official go2rtc v1.9.15 ARM asset in root-only temporary storage;
+   verify pinned SHA-256
+   `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`, ELF
+   architecture and package inputs before executing it. No arbitrary source or
+   RTSP configuration is accepted.
+5. Install only the registered camera package/config/viewer/gateway files and
+   exact owned procd definition/boot links transactionally. Add exactly one
+   owner-marked Moonraker webcam row via its supported API, with that database
+   mutation journaled against ownership-registry publication. No Moonraker DB
+   file editing, native service/config/script/nginx changes, frontend asset
+   changes, package installation, or unrelated dependency repair.
+6. Verify owned process identity, service health, exact registry/webcam record,
+   official Fluidd on 4408 and Mainsail on 4409, live advancing video in both,
+   refresh/reconnect behavior, the candidate viewer's JPEG snapshot action,
+   and native Creality Print camera coexistence. Observe CPU/RSS/process/network
+   use during a bounded simultaneous-view session. Stop camera viewing and
+   rollback if native services or clients degrade. Do not claim touchscreen
+   camera support; this printer has no separate touchscreen camera preview.
+7. Verify stock integrity, native service health, CFS read-only status,
+   ownership/resource hashes, history chain, and absence of pending journals.
+   On failure, stop/disable only the owned camera service, remove only the exact
+   owner-marked webcam row through the API, and rollback only positively
+   registered camera paths. If any identity or API result is ambiguous, preserve
+   the recovery journal and stop; never broaden cleanup or touch native state.
+
+No printer reboot or native service restart is part of this bounded procedure.
+Only after this procedure is separately approved may it be executed.

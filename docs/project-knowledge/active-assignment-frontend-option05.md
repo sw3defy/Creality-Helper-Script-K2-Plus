@@ -7,6 +7,24 @@
 
 STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND. ALWAYS REVERSIBLE.
 
+## Offline transaction checkpoint — 4 December 2026
+
+The cross-store transaction gap is now implemented and covered by focused
+offline interruption fixtures: every exact Moonraker webcam API change and
+ownership-registry publication is journaled; normal startup/bootstrap fails
+closed with a pending journal; independent recovery verifies the approved
+reference/history and reconciles only the exact owned record. The current
+Python 3.15.2 focused set passes 16/16 with zero skips. WSL is not available in
+this session, so current Python 3.9 coverage is delegated to push CI. This does
+not establish target ARMv7, native API authorization, actual streaming,
+snapshot/reconnect or resource behavior.
+
+Option 05 remains locked. The bounded installation/preflight and rollback
+procedure is in `docs/camera-option05-operation-manifest.md`; wait for explicit
+owner authorization before printer contact or mutation. Retain the unresolved
+motion hold and do not move, home, heat, calibrate, print, actuate CFS, restart
+native services, or reboot. HFR cadence remains 0/3 after HFR-002.
+
 Continue autonomously through this entire assignment. Do not stop after each completed task to request permission to continue.
 
 Prioritize actual installation, practical functionality and real-world verification over extensive synthetic testing. Perform focused regression tests when correcting defects and maintain passing GitHub Actions.

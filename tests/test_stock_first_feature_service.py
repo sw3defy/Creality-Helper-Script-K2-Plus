@@ -61,9 +61,138 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
                 confirm=lambda _message: True, fault_hook=None)
         self.assertTrue(result)
         self.assertEqual(events, [
-            "webcam-disabled", "ownership-published-false",
-            "owned-service-healthy", "webcam-enabled",
-            "ownership-published-true"])
+            "webcam-disabled", "owned-service-healthy", "webcam-enabled"])
+
+
+class CameraWebcamJournalTests(unittest.TestCase):
+    def test_interrupted_enable_is_reconciled_disabled_before_registry_recovery(self):
+        temporary = tempfile.TemporaryDirectory(prefix="camera-webcam-journal-")
+        self.addCleanup(temporary.cleanup)
+        root = pathlib.Path(temporary.name)
+        app_root = root / "stock-first-helper"
+        camera_dir = app_root / "features" / "camera"
+        camera_dir.mkdir(parents=True)
+        owner_id = "12345678-1234-4234-8234-123456789abc"
+        identity = {"schema": 1, "owner_id": owner_id,
+                    "printer_host": "printer.local"}
+        (camera_dir / "camera.json").write_text(json.dumps(identity), encoding="ascii")
+        payload_path = app_root / "scripts" / "stock-first-feature-payload" / "camera-webcam-registry.py"
+        payload_path.parent.mkdir(parents=True)
+        payload_path.write_text("owned", encoding="ascii")
+        registry_path = app_root / "ownership-registry.json"
+        registry = {"features": {
+            "stock-first-core": {"owned_paths": [{
+                "path": "scripts/stock-first-feature-payload/camera-webcam-registry.py"}]},
+            "camera": {"transaction_state": "active", "webcam": None},
+        }}
+        registry_path.write_text(json.dumps(registry), encoding="ascii")
+        udisk_root = root
+        independent = root / "independent"
+        (independent / "bin").mkdir(parents=True)
+        retained_payload = independent / "scripts" / "stock-first-feature-payload"
+        retained_payload.mkdir(parents=True)
+        (retained_payload / "camera-webcam-registry.py").write_text("recovery", encoding="ascii")
+        saved_enabled = {"uid": "camera-1", "entry": {"enabled": True}}
+        saved_disabled = {"uid": "camera-1", "entry": {"enabled": False}}
+        calls = []
+
+        class Client:
+            def ensure_present(self, _owner, _host, *, enabled=True):
+                calls.append(("ensure", enabled))
+                return saved_enabled if enabled else saved_disabled
+
+            def remove_by_owner(self, *_args):
+                calls.append(("remove",))
+
+            def remove_owned(self, _owner, _saved):
+                calls.append(("remove-owned",))
+
+        camera_module = type("CameraRegistry", (), {
+            "MoonrakerWebcamRegistry": Client,
+        })
+
+        class Bootstrap:
+            REGISTRY_NAME = "ownership-registry.json"
+
+            @staticmethod
+            def operation_lock(_path):
+                return contextlib.nullcontext()
+
+            @staticmethod
+            def canonical(value):
+                return json.dumps(value, sort_keys=True).encode("ascii")
+
+            @staticmethod
+            def write_exclusive(path, content, mode):
+                pathlib.Path(path).write_bytes(content)
+                os.chmod(path, mode)
+
+            @staticmethod
+            def _sync_directory(_path):
+                return None
+
+            @staticmethod
+            def registry_digest(value):
+                return "a" * 64
+
+            @staticmethod
+            def atomic_registry_update(_path, _app_root, value, _digest):
+                registry.clear()
+                registry.update(value)
+                registry_path.write_text(json.dumps(registry), encoding="ascii")
+
+            @staticmethod
+            def secure_file(_path):
+                return None
+
+            @staticmethod
+            def load_json_unique(path):
+                return json.loads(pathlib.Path(path).read_text(encoding="ascii"))
+
+            @staticmethod
+            def validate_registry(_path, _app_root):
+                return registry
+
+        bootstrap = Bootstrap()
+        def fake_import(_path, name):
+            if name in ("stock_first_camera_record_state",
+                        "stock_first_independent_camera_webcam_recovery"):
+                return camera_module
+            return bootstrap
+
+        with mock.patch.object(service, "INSTALL_ROOT", str(app_root)), \
+                mock.patch.object(service, "_load_bootstrap_module", return_value=bootstrap), \
+                mock.patch.object(service, "_read_registry",
+                                  return_value=(str(registry_path), registry)), \
+                mock.patch.object(service, "_core_owned_source",
+                                  return_value=str(payload_path)), \
+                mock.patch.object(service, "_import", side_effect=fake_import):
+            with self.assertRaisesRegex(RuntimeError, "cut after native write"):
+                service._camera_webcam_transaction(
+                    str(app_root), "ensure", enabled=True,
+                    fault_hook=lambda phase: (_ for _ in ()).throw(
+                        RuntimeError("cut after native write"))
+                        if phase == "native-updated" else None)
+            journal_path = root / service.CAMERA_WEBCAM_JOURNAL
+            self.assertTrue(journal_path.exists())
+            self.assertEqual(calls, [("ensure", True)])
+            self.assertTrue(service.recover_camera_webcam_journal(
+                str(independent), str(app_root)))
+
+            with self.assertRaisesRegex(RuntimeError, "cut after registry publish"):
+                service._camera_webcam_transaction(
+                    str(app_root), "remove",
+                    fault_hook=lambda phase: (_ for _ in ()).throw(
+                        RuntimeError("cut after registry publish"))
+                        if phase == "registry-published" else None)
+            self.assertTrue(journal_path.exists())
+            self.assertTrue(service.recover_camera_webcam_journal(
+                str(independent), str(app_root)))
+
+        self.assertEqual(calls, [("ensure", True), ("ensure", False),
+                                 ("remove-owned",), ("remove",)])
+        self.assertIsNone(registry["features"]["camera"]["webcam"])
+        self.assertFalse((root / service.CAMERA_WEBCAM_JOURNAL).exists())
 
 
 class FluiddPackageBindingTests(unittest.TestCase):

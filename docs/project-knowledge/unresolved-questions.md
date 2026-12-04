@@ -509,13 +509,13 @@ and a concrete bounded installation procedure receives separate owner approval.
   read-only list and upstream API documentation are established; the offline
   registry helper requires a reported trusted loopback and has not performed a
   target write.
-- Does an interrupted camera install/enable/disable/update/remove reliably
-  reconcile the exact Moonraker webcam row with the Helper Script registry
-  after each possible power-loss point? Existing hooks fail closed and Complete
-  Uninstall attempts exact API cleanup before deleting owned files, but no
-  durable cross-store journal or fault-injection suite proves all transitions.
-  Moonraker API unavailability must preserve owned files and report recovery
-  incomplete; direct database editing is prohibited.
+- Can the exact K2 Plus Moonraker 1.0.5 webcam API and currently installed
+  independent recovery bundle execute the new cross-store journal recovery on
+  target? Offline journal/recovery fixtures now cover injected interruption
+  after API mutation and after ownership publication, but target API writes,
+  API-unavailable behavior, ARMv7 operation and power-loss recovery remain
+  unverified. Recovery must preserve owned files and report incomplete if the
+  API is unavailable; direct database editing remains prohibited.
 - Does the target Moonraker 1.0.5 accept the production gateway's Bearer JWT
   and API-key validation request at `/access/user` from a local independently
   owned service exactly as the upstream handler does? A focused offline

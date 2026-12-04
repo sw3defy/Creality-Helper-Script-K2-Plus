@@ -763,7 +763,18 @@ not count as a completed numbered test.
 | Viewer/source checks | **PASS:** Node syntax, Python AST parsing and git diff --check. | Offline syntax only. |
 | Target state | **NOT TESTED:** no printer connection, API write, installation, service operation, file transfer, reboot or hardware action occurred in this checkpoint. | Existing accepted historical tests remain separate evidence. |
 
-HFR cadence remains 0/3 after HFR-002. Option 05 remains locked pending durable cross-store recovery journaling, target ARMv7/API/browser/performance verification and separate bounded physical-install approval.
+HFR cadence remains 0/3 after HFR-002. The earlier conclusion that no durable journal existed is superseded by the continuation entry below; Option 05 remains locked pending target ARMv7/API/browser/performance verification and separate bounded physical-install approval.
+
+## Option 05 cross-store journal continuation — 4 December 2026
+
+| Check | Result | Provenance / limitation |
+|---|---|---|
+| Moonraker webcam ↔ ownership registry interruption handling | **PASS (offline focused fixtures):** journal survives injected interruption after native mutation and after registry publication; independent recovery forces an interrupted ensure to disabled and completes exact removal. All webcam record mutations require the shared transaction lock and refuse overlapping journals. | Python 3.15.2: 16 focused tests passed, zero skipped. Synthetic native API and files only; target Moonraker API write/recovery, ARMv7 and installed independent recovery bundle are unverified. |
+| Camera lifecycle journal bypass review | **PASS (source correction):** disabled-feature cleanup with no local webcam row now uses journaled exact removal; removed the lifecycle exception that allowed an unjournaled native mutation. | Source review plus focused regression; no printer interaction. |
+| Changed-source syntax and whitespace | **PASS:** modified Python files parse; `git diff --check` passes. | Windows Python 3.15.2. |
+| Option 05 installation readiness | **BLOCKED / owner authorization pending:** exact bounded procedure is prepared in `docs/camera-option05-operation-manifest.md`. Motion, heat, homing, calibration, print, CFS actuation, reboot, and native service/config modification are excluded. | No printer contact or target changes in this checkpoint. Stock integrity, current recovery bundle, target compatibility and ports must be verified read-only after authorization and before mutation. |
+
+HFR cadence remains 0/3 after HFR-002. This assignment checkpoint does not count as a numbered test. Prior entries describing cross-store journaling as unimplemented are historical and superseded by this offline implementation; physical acceptance remains pending.
 ## Post-push regression correction (4 December 2026)
 
 - GitHub Actions run 47333215841 failed on Python 3.9.25 and 3.15.2 at the same existing Mainsail core-update test. The synthetic health-service module omitted `RUNTIME_PORT`, while the production check requires the configured integer port. The failure was a stale fixture, not an incorrect service port or production regression.
