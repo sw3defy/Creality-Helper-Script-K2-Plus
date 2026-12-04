@@ -1,8 +1,9 @@
 ## Current corrective-action checkpoint — Fluidd recovery (4 December 2026)
 
-- Branch `development/stock-first` is at local commit `17d8082`, three commits
-  ahead of origin before the current pending changes. Preserve unrelated
-  untracked `/` and all existing staging/recovery artifacts.
+- Branch `development/stock-first` is at pushed commit `397147c`; the remote
+  SHA matches. Actions run `47425802230` passes 339/339 tests on each of Python
+  3.15.2 and 3.9.25. Preserve unrelated untracked `/` and all existing
+  staging/recovery artifacts.
 - Target remains core `0.3.9-dev` with registry committed; recovery v17
   verification passed. Full Fluidd ownership is active but its exact owned
   procd service is stopped as crash-loop containment. Native Moonraker 7125 and
@@ -20,9 +21,11 @@
   bootstrap suite passed 102/102 on ext4 scratch. This verifies restoration of
   registered add-on bytes and registry metadata in a synthetic core rollback,
   not target route/service restoration.
-- Next: review the pending documentation/test diff, commit and push the verified
-  work as requested, monitor triggered CI, then prepare a fresh package identity
-  from the final commit. Before a physical update, obtain exact approval of that
+- A draft archive was generated from `47e681c` before the CI fixture correction;
+  do not use it as the candidate package. Rebuild and verify an archive from the
+  final approved source commit.
+- Next: commit and push the updated CI evidence, monitor triggered CI, then
+  prepare a fresh package identity from the final commit. Before a physical update, obtain exact approval of that
   package and use the enhanced path diagnostic. Do not start Option 05 until
   Full Fluidd, Mainsail, core/recovery and native integrity are healthy.
 - Motion/Home-Z hold remains: no movement, homing, heat, calibration, print,

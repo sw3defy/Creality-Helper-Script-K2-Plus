@@ -22,6 +22,14 @@ and registry-state restoration after a synthetic failed core publication;
 the entire bootstrap module passed 102/102 in Linux ext4 scratch. Neither
 result establishes the target's missing Fluidd bind path or service health.
 
+GitHub Actions initially exposed one stale synthetic migration fixture at
+commit `47e681c`; it omitted the feature-owned bridge resolver introduced by
+the registered-source migration. The fixture was corrected to provide the
+owned bridge and verify that the exact source is supplied to digest generation.
+Actions run `47425802230` for commit `397147c` then passed 339/339 tests on each
+of Python 3.15.2 and 3.9.25. This resolves the CI regression only, not the
+printer's Fluidd recovery blocker.
+
 ## Practical frontend installation preparation — Option 04 menu correction (3 December 2026)
 
 Source review found that menu option 04 was rendered as “Install / Update Full

@@ -6,7 +6,8 @@
 |---|---|---|
 | Add-on state rollback after failed core publication | **PASS (offline):** focused regression verifies restoration of a complete active Mainsail feature record, including owned file digest/mode, runtime identity and file bytes. | Linux synthetic transaction only; it does not verify physical procd health or Fluidd route mounts. |
 | Bootstrap regression module | **PASS (offline):** 102 tests passed from a Linux ext4 scratch checkout. | Focused module, not the full project suite. A first run from `/mnt/c` was invalid due to Windows-mounted ownership and mode semantics and is not counted. |
-| Actions run 47425406968, commit `47e681c` | **FAIL, fixture defect corrected locally:** both Python 3.9.25 and 3.15.2 jobs found `test_core_update_prepares_verified_legacy_fluidd_presentation` mocked a bridge without the now-required registered-source resolver. | The fixture now provides the owned bridge and asserts it is passed to digest generation. Targeted migration test and 102-test bootstrap module pass locally; CI rerun awaits the correction commit. |
+| Actions run 47425406968, commit `47e681c` | **FAIL, fixture defect:** both Python jobs found the legacy Fluidd migration fixture mocked a bridge without the registered-source resolver. | Corrected in `397147c`; this failed run is retained as historical evidence. |
+| Actions run 47425802230, commit `397147c` | **PASS:** 339/339 tests on Python 3.15.2 and 339/339 on Python 3.9.25. | Offline regression only; it does not establish target Fluidd route recovery. |
 | Fluidd bind-path recovery on printer | **BLOCKED:** the prior update failed with an unavailable bind-path component; the old error omitted its path. New recovery v18 source includes the exact component in the diagnostic. | Core 0.3.12-dev has not been installed; no second target update was attempted. Full Fluidd remains unavailable. |
 
 The new policy clarification was recorded in AGENTS.md. HFR cadence remains
