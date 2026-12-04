@@ -775,6 +775,8 @@ HFR cadence remains 0/3 after HFR-002. The earlier conclusion that no durable jo
 | Option 05 installation readiness | **BLOCKED / owner authorization pending:** exact bounded procedure is prepared in `docs/camera-option05-operation-manifest.md`. Motion, heat, homing, calibration, print, CFS actuation, reboot, and native service/config modification are excluded. | No printer contact or target changes in this checkpoint. Stock integrity, current recovery bundle, target compatibility and ports must be verified read-only after authorization and before mutation. |
 
 HFR cadence remains 0/3 after HFR-002. This assignment checkpoint does not count as a numbered test. Prior entries describing cross-store journaling as unimplemented are historical and superseded by this offline implementation; physical acceptance remains pending.
+
+| Push workflow regression | **FAIL then corrected/pending CI:** Actions run 47367082010 failed both Python jobs because the newly introduced camera recovery helper left module-level service-profile state on Camera, causing subsequent Fluidd tests to inspect camera paths/ports. The helper now scopes profile selection with `feature_profile`; the focused 16-test Python 3.15.2 set passes and asserts profile restoration. | Corrective full Actions run has not yet completed. No target access. |
 ## Post-push regression correction (4 December 2026)
 
 - GitHub Actions run 47333215841 failed on Python 3.9.25 and 3.15.2 at the same existing Mainsail core-update test. The synthetic health-service module omitted `RUNTIME_PORT`, while the production check requires the configured integer port. The failure was a stale fixture, not an incorrect service port or production regression.

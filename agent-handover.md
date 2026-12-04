@@ -147,3 +147,8 @@ The revised Mainsail-first procedure is at `docs/frontend-physical-acceptance-03
 - Updated the bounded install manifest with explicit read-only preflight, exact owned resources, one exact Moonraker webcam API record, go2rtc v1.9.15 digest/ELF check, post-install checks and rollback boundary. The unresolved Home-Z motion hold remains: no movement, homing, heat, calibration, print, CFS actuation, native service restart, or reboot is in scope.
 - HFR remains 0/3 after HFR-002. The unrelated untracked `/` directory remains untouched and must not be staged.
 - Next: review/commit only the listed Option 05 source, tests, AGENTS and private project-knowledge/manifest/handover changes; push development/stock-first; monitor triggered CI to completion and resolve genuine failures. Then request explicit authorization for the exact bounded Option 05 installation procedure in `docs/camera-option05-operation-manifest.md`. Do not contact the printer before that approval. After approval, complete read-only preflight before any write, stop on a failed predicate, and carry out only the authorized camera install/passive checks. Keep Option 05 locked unless target acceptance passes.
+
+### Push-CI correction checkpoint
+
+- Commit `f50bde4b7f733d8d4b38f92bf223c149ac85ee45` is on the remote, but Actions run 47367082010 failed both Python jobs. Root cause: camera recovery helper leaked the global feature profile into later Fluidd tests. Corrected by scoping profile changes in `feature_profile`; the focused 16-test Python 3.15.2 set now passes, including a profile-restoration assertion.
+- Next immediate action: commit/push this narrow correction and monitor its full Python 3.15.2/3.9.25 workflow. Do not request physical authorization until corrected CI passes.

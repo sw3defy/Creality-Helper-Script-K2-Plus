@@ -680,12 +680,20 @@ def update_camera_record_enabled(app_root, enabled):
 def _camera_webcam_transaction(app_root, operation, *, enabled=False,
                                create_if_missing=True,
                                fault_hook=None):
+    with feature_profile("camera"):
+        return _camera_webcam_transaction_profile(
+            app_root, operation, enabled=enabled,
+            create_if_missing=create_if_missing, fault_hook=fault_hook)
+
+
+def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
+                                       create_if_missing=True,
+                                       fault_hook=None):
     """Journal one exact Moonraker webcam mutation and its registry publication."""
     if operation not in ("ensure", "remove") or type(enabled) is not bool:
         raise FeatureError("Camera webcam transaction parameters are invalid")
     if os.path.normpath(app_root) != INSTALL_ROOT:
         raise FeatureError("Camera webcam transactions are restricted to the verified install path")
-    configure_feature("camera")
     bootstrap = _load_bootstrap_module(app_root)
     udisk_root = os.path.dirname(os.path.abspath(app_root))
 

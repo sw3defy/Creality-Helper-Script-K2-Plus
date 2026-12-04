@@ -66,6 +66,8 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
 
 class CameraWebcamJournalTests(unittest.TestCase):
     def test_interrupted_enable_is_reconciled_disabled_before_registry_recovery(self):
+        prior_profile = (service.FEATURE_ID, service.FEATURE_REL,
+                         service.RUNTIME_PORT)
         temporary = tempfile.TemporaryDirectory(prefix="camera-webcam-journal-")
         self.addCleanup(temporary.cleanup)
         root = pathlib.Path(temporary.name)
@@ -193,6 +195,8 @@ class CameraWebcamJournalTests(unittest.TestCase):
                                  ("remove-owned",), ("remove",)])
         self.assertIsNone(registry["features"]["camera"]["webcam"])
         self.assertFalse((root / service.CAMERA_WEBCAM_JOURNAL).exists())
+        self.assertEqual((service.FEATURE_ID, service.FEATURE_REL,
+                          service.RUNTIME_PORT), prior_profile)
 
 
 class FluiddPackageBindingTests(unittest.TestCase):

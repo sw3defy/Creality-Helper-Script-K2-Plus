@@ -519,3 +519,14 @@ with independent fail-safe recovery. Focused Windows tests cover interrupted
 ensure/enable and removal. This corrects the offline source gap; target API
 behavior and power-loss recovery are still unverified, so the feature remains
 unavailable pending physical acceptance.
+
+## CI run 47367082010 — camera profile state leak (4 December 2026)
+
+The first push of the journal implementation failed both Python jobs because
+the new helper selected the camera profile through module globals and did not
+restore the prior Fluidd profile. Later existing Fluidd tests then read camera
+paths/ports. The helper now executes within the existing `feature_profile`
+save/restore context, and its regression asserts profile restoration. The
+focused Windows Python 3.15.2 set passes 16/16 after the correction; the
+corrective push's full CI result is pending. This was an actual test-isolation
+defect in the new helper and is corrected at source.

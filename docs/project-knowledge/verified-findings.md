@@ -1428,3 +1428,10 @@ reconciliation plus registry semantics (16 passed, 0 skipped); AST parsing and
 `git diff --check` pass. This is offline synthetic evidence only. Python 3.9 CI,
 actual target API writes/recovery, ARMv7 execution and browser/resource tests
 remain pending. No printer contact or mutation occurred.
+
+The first pushed version, commit `f50bde4b7f733d8d4b38f92bf223c149ac85ee45`,
+triggered Actions run 47367082010 and failed both Python 3.15.2 and 3.9.25.
+Failure logs traced later Fluidd test failures to camera service-profile globals
+left selected by the new recovery helper. The helper now scopes camera profile
+selection with the shared save/restore context; the focused 16-test Windows
+Python 3.15.2 set passes after that change. Full corrective CI is pending.
