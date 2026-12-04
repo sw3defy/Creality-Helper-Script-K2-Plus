@@ -619,9 +619,10 @@ and automatic recovery pass.
 - The native authorization finding is resolved: the installed Moonraker omits
   `/access/info.trusted`, while local `/access/user` confirms the native trusted
   system identity. No credentials or trust-network changes are needed.
-- Option 05 remains uninstalled until the focused production-menu follow-up is
-  committed, its Actions run passes, the exact 0.3.14-dev/recovery-v19 package
-  is built and reviewed, and the required owner confirmation is obtained.
+- Option 05 remains uninstalled. The focused production-menu follow-up is
+  committed and its two Actions jobs pass. The exact 0.3.14-dev/recovery-v19
+  package and pinned go2rtc artifact are locally verified; package-specific
+  owner confirmation is required before target core update and transfer.
 - The official go2rtc v1.9.15 ARM binary was downloaded to private Windows
   temp storage and matched its recorded SHA-256; ELF32 little-endian ARM and no
   `PT_INTERP` were verified. It is not staged on the printer and target execution

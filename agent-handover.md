@@ -1,4 +1,38 @@
-## Current corrective-action checkpoint — Fluidd recovery (4 December 2026)
+## Active checkpoint — Option 05 camera integration (5 December 2026)
+
+- `development/stock-first` is pushed through source commit
+  `702215508dc501aa8580073c68cbab9312b8e72c`. Actions run `47445374087` passed
+  Python 3.15.2 and 3.9.25. Earlier native-auth correction commit
+  `5330e01a0b45989a6434548608f7bc03e08469c8` passed run `47442740354` on both.
+- Option 05 is now connected to production menu install, activate, update/repair,
+  disable, remove, health and state refresh paths. Local targeted tests passed:
+  menu 4/4, webcam registry 16/16, lifecycle ordering 2/2. Core source version
+  is 0.3.14-dev with recovery-v19.
+- Exact source archive from `702215508dc501aa8580073c68cbab9312b8e72c`:
+  `%TEMP%\stock-first-helper-0.3.14-dev-7022155.tar`, 675,840 bytes, 24 source
+  files, 7 directory entries, no unsafe members, SHA-256
+  `79bf84af62b8296e6b242dd028b5b77814c9eee29466b4c90078856283e989e1`.
+  Exact archive is prepared locally; no target transfer or update approval yet.
+- Official go2rtc v1.9.15 ARM asset is privately staged in Windows temp,
+  5,092,480 bytes, pinned SHA-256 matched; ELF32 little-endian ARM with
+  `e_machine=40`, no `PT_INTERP`. This is not target execution.
+- Current read-only target state: core 0.3.12-dev; Full Fluidd and Mainsail
+  services report running; native Moonraker `/access/user` confirms the trusted
+  identity; webcam list empty; Klipper ready. Root SSH requires explicit key
+  `%USERPROFILE%\.ssh\k2plus_codex_TEST01.03_ed25519` and strict host checking.
+- The `/access/info.trusted` issue was a compatibility guard error: the installed
+  Creality route omits the field. The registry now validates the native trusted
+  system identity over `/access/user`; no credentials, trust-network change,
+  native config change, or native service change is required.
+- Next: obtain exact owner confirmation for core 0.3.14-dev/recovery-v19; run
+  the target updater's built-in stock, reference, ownership and recovery gates;
+  verify rollback readiness; then use Option 05 for bounded install. Camera
+  remains uninstalled, with no transfer or webcam mutation. Keep the existing
+  motion, heat, homing, calibration, print, CFS actuation and reboot hold.
+- Preserve unrelated untracked `\357\201\234/`. Do not modify native Fluidd,
+  Moonraker, Creality config, services, or the approved stock reference.
+
+## Historical checkpoint — Fluidd recovery (4 December 2026)
 
 - Branch `development/stock-first` is at pushed commit `ef53947`; the remote
   SHA matches. Actions run `47428504457` passed 340/340 tests on each of Python
@@ -61,11 +95,10 @@
 
 ## Active checkpoint — Option 05 camera integration (5 December 2026)
 
-- Current branch `development/stock-first` has pushed commit
-  `5330e01a0b45989a6434548608f7bc03e08469c8`. GitHub Actions run
-  `47442740354` passed for Python 3.9.25 and 3.15.2. Local focused tests passed
-  camera registry 16/16, lifecycle ordering 2/2, and the 4 newly added menu
-  checks; the menu changes below still need commit/CI.
+- Historical auth correction commit `5330e01a0b45989a6434548608f7bc03e08469c8`
+  passed Actions run `47442740354` on Python 3.9.25 and 3.15.2. The current
+  production-menu follow-up is commit `702215508dc501aa8580073c68cbab9312b8e72c`;
+  Actions run `47445374087` passed both jobs.
 - Root SSH works only when the enrolled identity is selected explicitly:
   `%USERPROFILE%\.ssh\k2plus_codex_TEST01.03_ed25519` with host checking on.
   Current read-only target observations: core 0.3.12-dev; Fluidd and Mainsail
@@ -79,8 +112,9 @@
   follow-up now connects the menu to the existing `CameraLifecycle` install,
   activate, update/repair, disable, remove, and health methods, with status
   refresh. It advances the not-yet-installed package to 0.3.14-dev and retains
-  recovery-v19. Focused UI tests pass 3/3; registry and lifecycle tests pass as
-  above. Review the diff, commit/push, and monitor Actions before package build.
+  recovery-v19. Focused menu tests pass 4/4; registry and lifecycle tests pass
+  16/16 and 2/2. The exact source archive is prepared and recorded in the
+  current checkpoint at the top of this document.
 - The official v1.9.15 ARM release is now in private Windows temp storage; its
   pinned SHA-256 matched, and ELF32 little-endian ARM (`e_machine=40`) with no
   `PT_INTERP` was verified. This is not target execution. Stage only after exact

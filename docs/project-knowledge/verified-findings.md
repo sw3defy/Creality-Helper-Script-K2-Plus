@@ -1637,8 +1637,11 @@ The focused follow-up adds the menu dispatcher and status refresh for install,
 activate, update/repair, disable, remove, and health. It preserves the native
 Moonraker trust gate, idle/native checks, ownership transaction, and rollback.
 The prior unauthorized `/access/info.trusted` assumption was also corrected in
-the helper documentation. These source changes have not yet been packaged or
-installed. No target camera write or native change occurred.
+the helper documentation. Core 0.3.14-dev/recovery-v19 is packaged from the
+pushed commit with a locally verified fixed set of 24 source members; Actions
+run `47445374087` passed both regression jobs. The official go2rtc ARM binary
+matches its official v1.9.15 digest and ARM ELF header. Neither asset has been
+transferred or installed. No target camera write or native change occurred.
 
 Target update and camera installation remain pending package review, Linux CI,
 and exact package approval. Keep the existing motion hold. No native config,

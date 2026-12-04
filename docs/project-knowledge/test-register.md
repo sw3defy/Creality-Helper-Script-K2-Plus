@@ -922,9 +922,13 @@ Inspection found the camera lifecycle implementation had no production menu
 entry point. A focused source correction now adds Option 05 install, activate,
 update/repair, disable, remove, and health actions and status refresh; it reuses
 the existing transaction, idle/native preflight, exact ownership, and recovery
-paths. Option 05 remains not installed. The precise new core package has not
-been built, transferred, approved, or installed. No printer files, webcam rows,
-services, native configuration, or hardware state were changed.
+paths. Option 05 remains not installed. No package or camera binary was
+transferred or installed and no printer state changed. The 0.3.14-dev/recovery-v19
+archive was built from commit `702215508dc501aa8580073c68cbab9312b8e72c`; it has
+24 source files, 7 directory entries, zero unsafe members, size 675,840 bytes,
+and SHA-256 `79bf84af62b8296e6b242dd028b5b77814c9eee29466b4c90078856283e989e1`.
+GitHub Actions run `47445374087` passed both Python regression jobs. No target
+transfer or install approval has been given for this exact package.
 
 The pinned official go2rtc v1.9.15 asset was independently downloaded from the
 official release and verified at 5,092,480 bytes with SHA-256

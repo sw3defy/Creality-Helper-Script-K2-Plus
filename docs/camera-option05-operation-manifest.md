@@ -446,12 +446,16 @@ Source review found that the camera lifecycle had no production menu dispatcher.
 The current focused correction adds Option 05 install, activation, update/repair,
 disable, remove, health, and status refresh paths while delegating mutations to
 the existing transactional `CameraLifecycle`. The package version is now
-`0.3.14-dev` with recovery-v19. This source is not yet committed or deployed;
-its targeted tests and push-triggered Actions run are pending. The official
+`0.3.14-dev` with recovery-v19. Commit `702215508dc501aa8580073c68cbab9312b8e72c`
+is pushed; GitHub Actions run `47445374087` passed both Python jobs. The exact
+24-source archive is 675,840 bytes with SHA-256
+`79bf84af62b8296e6b242dd028b5b77814c9eee29466b4c90078856283e989e1`; it has no
+unsafe members. The official
 go2rtc v1.9.15 ARM binary was downloaded from the official GitHub release to
 private Windows temp storage and matched the recorded SHA-256
 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028` (5,092,480
 bytes). Its ELF header is 32-bit, little-endian, `e_machine=40` (ARM); no
 `PT_INTERP` segment is present. This verifies artifact identity and static ELF
-layout only, not execution on the printer. The asset has not been transferred
-to the target. No native file or service changes are proposed.
+layout only, not execution on the printer. Neither package nor binary has been
+transferred to the target. Exact package-specific approval is pending before
+the core update. No native file or service changes are proposed.
