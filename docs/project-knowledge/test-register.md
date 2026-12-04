@@ -840,3 +840,19 @@ for both v15 and v16 exited 0, each including approved stock integrity. The
 installed core remains 0.3.9-dev and its Helper Script Fluidd service remains
 stopped for crash-loop containment. The owner has authorized the corrected
 package and further task work; update and browser acceptance remain pending.
+
+## 0.3.11-dev target update and mount-diagnostic follow-up — 4 December 2026
+
+| Check | Result and provenance | Limits |
+|---|---|---|
+| Package checks and incoming live/staged stock checks | **PASS:** exact archive SHA verified on target; incoming package metadata/syntax passed after correcting only private staging permissions; incoming stock checker passed live and staged checks; v17 retained recovery integrity passed during the update. | Does not establish successful publication. |
+| Core update | **FAIL:** publication/service recovery failed with `MountError("A bind path component is unavailable")`; registry returned to core 0.3.9-dev, no update journal remains, and recovery v17 `--verify` subsequently passed. | Exact missing path was not logged; do not claim a resolved root cause. |
+| Fluidd containment | **PASS:** exact ownership-registered Fluidd init definition verified and stopped after the service entered a crash loop. | Fluidd remains unavailable; registry state active and boot links remain. |
+| Path-diagnostic regression | **PASS:** 17 mount tests and one recovery migration test each passed on Linux Python 3.9.25 and 3.15.2. The new path test is skipped on Windows because this helper requires POSIX path semantics. | Focused tests only; target package/update pending. |
+
+The initial .3.11 archive required the private extracted staging tree to have
+group/other write bits removed because git archive carried 0664/0775 modes.
+The archive bytes remained unchanged and its SHA was verified on target. A
+diagnostic-only source update now advances the core to 0.3.12-dev and recovery
+v18; it records the unavailable path component without changing mount
+behavior. HFR remains 0/3 after HFR-002.

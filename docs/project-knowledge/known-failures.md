@@ -599,3 +599,18 @@ each --verify exited 0 with “Independent recovery and approved stock
 integrity verified.” This supersedes any implication that v16 was absent or
 unverified. The current package correction uses the exact registry-verified
 feature server to generate the route digest that activation later checks.
+
+### 0.3.11-dev publication failure — missing Fluidd bind-path component
+
+The 0.3.11-dev update passed its incoming and staged stock checks but failed
+during publication/recovery with `MountError("A bind path component is
+unavailable")`. Target registry is back at 0.3.9-dev, no core-update journal
+remains, and retained recovery v17 passed its independent verifier. Full
+Fluidd was stopped again after its owned procd service crash-looped.
+
+The precise missing component was not recorded. Rollback removed transient
+source/view paths, so the path cannot be inferred from their current absence.
+The older digest-mismatch procd lines occurred under the restored 0.3.9
+implementation and are not proof of the 0.3.11 failure cause. The next package
+adds the exact component to the fail-closed diagnostic; until a healthy route
+is verified, Full Fluidd and Option 05 remain blocked.

@@ -213,3 +213,26 @@ transaction. No reboot or hardware action is authorized. Continue to Option 05
 only after all core/recovery/native/frontend gates pass; camera installation
 is separately authorized from the prior task. No public GitHub work or push.
 Preserve unrelated untracked / and all existing staging artifacts.
+
+### Latest continuation checkpoint — 4 December 2026
+
+The 0.3.11-dev/recovery-v17 update failed during Fluidd publication/recovery.
+It passed package checks and incoming/staged stock checks, but the final error
+was `MountError("A bind path component is unavailable")`; no path was logged.
+The core registry is back at 0.3.9-dev, no update journal remains, and recovery
+v17 passed independent verification. The owned Fluidd service was verified and
+stopped again to contain its crash loop. Native files/configuration and
+hardware remain untouched. Don't repeat this attempt before using the exact
+path diagnostic now in the working tree.
+
+Current offline change: MountError now includes its missing component; a
+POSIX regression verifies it. Core source is 0.3.12-dev/recovery v18 to include
+the mount-helper change in retained recovery. 17 mount tests plus the recovery
+migration test pass on Linux CPython 3.9.25 and 3.15.2. Next: review/commit
+the narrow code and record, package from that commit, verify transfer digest,
+then make one already-authorized update attempt. Keep the failed update's
+staging artifacts. If it succeeds, verify Fluidd auto-recovery and complete
+target health checks before proceeding with the already-authorized camera
+operation. If the missing path appears, record it and correct that exact
+lifecycle defect before another physical retry. No reboot or hardware command.
+No GitHub push.

@@ -1530,3 +1530,16 @@ Subsequent read-only verification confirmed both retained independent recovery
 v15 and v16 return exit 0 and report approved stock integrity verified. This
 confirms a valid v16 fallback is present despite the 0.3.10 core update
 failure; it does not mean the core update or Full Fluidd is healthy.
+
+## 0.3.11-dev update failure and follow-up diagnostics — 4 December 2026
+
+Target package/preflight checks and staged live-stock checks passed, and the
+0.3.11 update reached publication. Fluidd service recovery then failed with
+`MountError("A bind path component is unavailable")`; rollback returned the
+core registry to 0.3.9-dev. The exact path was not included in the old error.
+Retained recovery v17 independently verified successfully after the failure,
+including approved stock integrity. The exact owned Fluidd procd service was
+stopped after its crash loop. No native service/configuration or hardware
+operation occurred. 17 mount tests and one recovery migration test pass under
+Linux CPython 3.9.25 and 3.15.2 with a diagnostic-only component path addition.
+The root cause of the target bind failure remains unconfirmed.

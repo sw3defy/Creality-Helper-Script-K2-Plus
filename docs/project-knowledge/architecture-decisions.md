@@ -504,3 +504,14 @@ keeps feature package identity authoritative and prevents an update from
 silently substituting a bridge that the active feature did not register.
 Recovery store v17 carries this correction. The target attempt failed and the
 corrected source remains offline until packaged and verified.
+
+## Fluidd bind failure diagnostics and recovery v18 — 4 December 2026
+
+After the 0.3.11-dev target update rolled back with an unavailable bind-path
+component, the originating path could not be recovered from logs. The mount
+validator now includes the exact failed component in its exception text without
+changing path validation, mount order, retry behavior, or rollback. The helper is
+part of retained recovery support, so the core advances to 0.3.12-dev and the
+retained bundle to v18. This is diagnostic observability, not a claim that the
+target route failure is fixed; a successful target update and Full Fluidd
+recovery are still required.

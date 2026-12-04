@@ -85,7 +85,8 @@ def _validate_path(path):
         try:
             info = os.lstat(current)
         except OSError as error:
-            raise MountError("A bind path component is unavailable") from error
+            raise MountError(
+                "A bind path component is unavailable: {}".format(current)) from error
         if os.path.islink(current):
             raise MountError("Symlink components are not accepted in bind paths")
         if current != path and not os.path.isdir(current):

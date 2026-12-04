@@ -61,6 +61,13 @@ class BindMountTests(unittest.TestCase):
         self.assertEqual(records[0]["target"], "/tmp/a b")
 
     @unittest.skipUnless(os.name == "posix", "bind path semantics require POSIX")
+    def test_unavailable_bind_path_error_identifies_exact_component(self):
+        missing = self.root / "missing-component"
+        with self.assertRaises(mounts.MountError) as raised:
+            mounts._validate_path(str(missing))
+        self.assertIn(str(missing), str(raised.exception))
+
+    @unittest.skipUnless(os.name == "posix", "bind path semantics require POSIX")
     def test_ensure_creates_and_verifies_exact_bind(self):
         record = mounts.ensure_bind(
             str(self.source), str(self.target), runner=self.runner,

@@ -354,3 +354,40 @@ ownership, baseline, reference, history, independent recovery, native stock,
 Moonraker 7125, Fluidd 4408, and Mainsail 4409 before resuming the separately
 authorized Option 05 camera installation. Do not manually enable Fluidd or
 activate the camera outside the transaction.
+
+## 0.3.11-dev update failure and follow-up diagnostics — 4 December 2026
+
+The corrected 0.3.11-dev/recovery-v17 package was transferred over the verified
+SSH channel and checked against local archive SHA-256
+cff347c0ca422dab15965366c69d1306b96a7a5b3bbaedda56a87a4ff4d27e46. Its package
+directories/files were normalized only in the private staging tree to remove
+group/other write bits; the updater then passed package checks, preflight live
+stock checks, staged stock checks, and retained-recovery verification. The
+update failed during publication/service recovery with
+MountError("A bind path component is unavailable"). The target core rolled
+back to 0.3.9-dev, no core-update journal remains, and independent recovery v17
+--verify passed, including approved stock integrity.
+
+Full Fluidd again entered a procd crash loop; its init resource was reverified
+against the ownership registry and stopped. The registry still records Fluidd
+active and boot resources intact. Native Moonraker 7125 and Mainsail 4409
+remained separate; no native service/configuration or hardware was operated.
+Old procd messages saying the staged tree digest differs were emitted after
+rollback by the restored 0.3.9 implementation. They do not prove that the
+0.3.11 activation failed for the same digest cause. The actual missing bind
+path component cannot be reconstructed: the rollback removed the transient
+paths, and the 0.3.11 diagnostic omitted the component name.
+
+A minimal diagnostic correction now includes the exact missing component in
+MountError while preserving fail-closed behavior, with a POSIX regression test.
+Core source advances to 0.3.12-dev and recovery v18 because the mount helper is
+retained recovery support. Focused offline mount and recovery-migration tests
+pass on Linux CPython 3.9.25 and 3.15.2 (17/17 mount tests plus the targeted
+migration test on each). These tests do not resolve target route recovery.
+
+Next: package/verify 0.3.12-dev and repeat the already-authorized core update
+only after preserving the current stopped-service safety state. The updated
+diagnostic must reveal the missing path if it recurs. Keep camera activation
+blocked until Full Fluidd automatically recovers, the route is verified, and
+core/recovery/reference/history/native checks pass. No reboot, motion, heating,
+homing, calibration, printing, CFS actuation, or native service/config changes.

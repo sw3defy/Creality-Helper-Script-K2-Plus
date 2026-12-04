@@ -589,3 +589,15 @@ automatic Full Fluidd recovery/browser acceptance, and Option 05 installation
 remain genuinely unfinished. Physical motion, heating, homing, calibration,
 printing, CFS actuation, reboot, and native service/configuration changes
 remain prohibited.
+
+### Fluidd route recovery after 0.3.11 update — 4 December 2026
+
+Unresolved: which exact path component was missing during the 0.3.11 Fluidd
+activation/recovery that raised `MountError("A bind path component is
+unavailable")`. Existing logs did not include that path, and rollback removed
+the transient directories. Do not infer this was the previous public-tree
+digest error; the post-rollback procd digest messages belong to the restored
+0.3.9 code. The committed diagnostic follow-up will include the failed
+component. Next: verify 0.3.12-dev/recovery-v18 on target, capture the exact
+error if it recurs, and keep camera activation blocked until Full Fluidd health
+and automatic recovery pass.
