@@ -556,3 +556,19 @@ part of retained recovery support, so the core advances to 0.3.12-dev and the
 retained bundle to v18. This is diagnostic observability, not a claim that the
 target route failure is fixed; a successful target update and Full Fluidd
 recovery are still required.
+
+## Camera registration reuses native local authorization — 4 December 2026
+
+Use the installed Creality Moonraker's existing local trusted-client identity
+for webcam registration. Its `/access/info` differs from the upstream version
+and omits the optional `trusted` boolean; this absence must not be interpreted
+as denial. The actual native `/access/user` endpoint from the printer-local
+client returned the reserved trusted-system user. Check that identity directly
+without retrieving or persisting an API key/JWT, extracting browser credentials,
+changing trusted-client ranges, or modifying native config. Keep the read-only
+authorization/list preflight before static camera file publication, and use the
+same independently bundled helper for rollback/recovery.
+
+This finding justifies core 0.3.13-dev and recovery-v19 source updates. Physical
+camera installation remains pending the exact package update and live API,
+browser, and resource acceptance.

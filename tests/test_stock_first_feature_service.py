@@ -30,6 +30,30 @@ SERVER_SPEC.loader.exec_module(fluidd_server)
 
 
 class CameraLifecycleOrderingTests(unittest.TestCase):
+    def test_untrusted_moonraker_stops_before_camera_file_publication(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        registry = {"features": {}}
+        client = mock.Mock()
+        client.preflight_install.side_effect = service.FeatureError(
+            "Native Moonraker does not authorize this local client")
+        lifecycle._webcam_client = mock.Mock(return_value=client)
+
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry",
+                                  return_value=("registry", registry)), \
+                mock.patch.object(service, "prepare_camera_files") as prepare:
+            with self.assertRaises(service.FeatureError):
+                lifecycle._install_camera(
+                    "pinned-go2rtc", printer_host="printer.local",
+                    expected_sha256=service.FEATURE_PROFILES["camera"]["package_sha256"],
+                    confirm=lambda _message: True, fault_hook=None)
+
+        prepare.assert_not_called()
+        lifecycle.recovery.transact_static_feature.assert_not_called()
+
     def test_native_webcam_row_is_enabled_only_after_service_activation(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"
@@ -37,6 +61,10 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         lifecycle.bootstrap = mock.Mock()
         lifecycle._camera_sources = mock.Mock(return_value={})
         events = []
+        native_client = mock.Mock()
+        native_client.preflight_install.side_effect = lambda: events.append(
+            "native-api-preflight")
+        lifecycle._webcam_client = mock.Mock(return_value=native_client)
 
         def ensure_row(*, enabled=True):
             events.append("webcam-enabled" if enabled else "webcam-disabled")
@@ -62,7 +90,8 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
                 confirm=lambda _message: True, fault_hook=None)
         self.assertTrue(result)
         self.assertEqual(events, [
-            "webcam-disabled", "owned-service-healthy", "webcam-enabled"])
+            "native-api-preflight", "webcam-disabled",
+            "owned-service-healthy", "webcam-enabled"])
 
 
 class CameraWebcamJournalTests(unittest.TestCase):

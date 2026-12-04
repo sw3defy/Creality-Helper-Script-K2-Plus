@@ -2227,6 +2227,9 @@ class CameraLifecycle(FluiddLifecycle):
         _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
         if FEATURE_ID in registry["features"]:
             raise FeatureError("Camera Support is already installed; use its update flow")
+        # Fail before publishing any files if native Moonraker does not
+        # authorize this service's exact webcam API path.
+        self._webcam_client(registry).preflight_install()
         files = prepare_camera_files(
             binary_path, printer_host, expected_sha256=expected_sha256,
             source_files=self._camera_sources(registry))

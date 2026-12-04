@@ -274,3 +274,94 @@ target health checks before proceeding with the already-authorized camera
 operation. If the missing path appears, record it and correct that exact
 lifecycle defect before another physical retry. No reboot or hardware command.
 No GitHub push.
+
+## Current checkpoint — core recovery and frontend health (4 December 2026)
+
+- The owner approved the exact `0.3.12-dev` package from commit
+  `342888fb8837234cade55cc6798d0653b3cc0f81` (archive SHA-256
+  `310A997B2617A785EFECE3058AA1C125376C07CDA3657973366A6BBAEB2580ED`).
+  The transactional update completed successfully and reported that the
+  approved stock reference was preserved.
+- Independent recovery v18 `--verify` passed, including approved stock
+  integrity. The read-only installed-state diagnostic reports core
+  `0.3.12-dev`, active Full Fluidd 1.38.1 (257 owned paths), active Mainsail
+  2.19.0 (195 owned paths), and one Fluidd supervisor. Camera is not installed.
+  The registered Full Fluidd presentation/mount check returned active.
+- Read-only HTTP checks returned 200 for Full Fluidd 4408, Full Mainsail 4409,
+  native Moonraker 7125, and Klipper `/printer/info`; Klipper reported ready.
+  Direct WebSocket handshakes and read-only `server.info` queries succeeded
+  through Mainsail and native Moonraker. Fluidd-origin CORS preflight and
+  WebSocket handshake checks also succeeded.
+- In the actual separate Codex browser, Mainsail initially retained a stale
+  connection error after the core update; selecting its Retry control restored
+  the dashboard. Subsequent browser snapshots showed the Mainsail dashboard
+  with live temperature values and Fluidd Home with live temperature values.
+  This verifies current dashboard connectivity after a UI retry, not automatic
+  reconnect after a service restart. No hardware controls were activated.
+- GitHub Actions run `47428770594` passed for both Python 3.15.2 and 3.9.25.
+  Local branch remains `development/stock-first` at the package commit;
+  unrelated untracked `/` is preserved.
+- Next: update the Option 05 operation record with this completed prerequisite,
+  then run only camera-specific read-only gates (idle/activity state, model and
+  ARM identity, port availability, native camera/API state, webcam records,
+  and transaction/recovery preconditions). Continue with the already-authorized
+  bounded camera installation only if every required predicate is verified.
+  Any unknown activity, ownership, or API state blocks mutation. Do not repeat
+  the core update or full regression. Keep the Home-Z/motion hold: no movement,
+  homing, heat, calibration, print, CFS actuation, reboot, or native
+  service/configuration change.
+
+## Latest continuation — Option 05 blocked before mutation (4 December 2026)
+
+- Core recovery remains complete and verified: installed core 0.3.12-dev,
+  independent recovery v18 and approved stock integrity passed; Full Fluidd and
+  Mainsail are active on 4408/4409, native Moonraker on 7125. Actual browser
+  dashboards display live temperatures; Mainsail needed one Retry action after
+  the core update. Automatic reconnect after restart remains unverified.
+- Fresh read-only camera gates: printer API reports print standby, Klipper
+  ready, native `box` state connected, webcam list valid and empty, and no
+  observed listeners/processes on 4410, 1984, or 8555. No camera installation
+  was attempted. The exact local Moonraker `/access/info` result is
+  `trusted=false`, so the native webcam registry writer is not authorized.
+- Source review found the previous lifecycle reached this gate only after
+  static camera file publication. A fail-closed read-only `preflight_install`
+  now runs before file preparation/publication and rejects the reserved-name
+  collision. Focused Python 3.15.2 tests passed: camera registry 16/16 and
+  camera lifecycle ordering 2/2. An attempted whole feature-service module
+  run on Windows was not a valid pass because POSIX ownership/`fcntl` fixtures
+  fail on that host; the stale camera-ordering mock was corrected and its
+  focused tests pass. WSL `bash` did not launch, so Linux rerun is unavailable.
+- No Moonraker database, native configuration, service, camera file, or
+  physical hardware state was modified. Do not add loopback to native trusted
+  clients or weaken authentication. No camera binary was transferred; the
+  official v1.9.15 ARM asset was downloaded locally and its pinned SHA-256 and
+  ELF32 little-endian ARM machine field verified, but it remains outside Git
+  and outside the printer.
+- Local worktree has pending source, test, and private knowledge/documentation
+  edits on `development/stock-first` at base commit `342888f`; nothing has been
+  pushed. Preserve unrelated untracked `/` and every pre-existing staging or
+  recovery artifact. Current changed paths: `agent-handover.md`, the Option 05
+  manifest, active assignment, project knowledge `known-failures.md`,
+  `test-register.md`, `verified-findings.md`, `features/camera/webcam_registry.py`,
+  `scripts/stock-first-feature-service.py`, and the two focused camera test
+  files.
+- Next genuine requirement: design a native-authorized webcam registration
+  flow that uses a valid user session/API authorization without storing or
+  logging credentials. Do not run physical camera installation until the
+  native authorization preflight can pass. If this requires a native change,
+  prepare the exact smallest change, security risk, metadata preservation,
+  transaction, verification, and rollback for explicit owner approval. Keep the
+  Home-Z/motion hold: no motion, heat, homing, calibration, print, CFS actuation,
+  reboot, or native service/configuration change.
+
+### Erratum — native camera authorization interpretation (4 December 2026)
+
+The prior handover's statement that `/access/info` returned `trusted=false` was
+incorrect: the installed response omits that field. Local `/access/user`
+returned the native trusted-system identity, and the native authorization
+source uses that identity for an already-authorized local client. The camera
+registry helper now checks `/access/user`; it does not read/store browser
+credentials or change native trust settings. Core source is now 0.3.13-dev,
+recovery-v19. Focused Windows tests pass (16 registry, 2 lifecycle-ordering).
+The supported Linux recovery migration test remains assigned to GitHub Actions.
+No physical camera mutation has occurred.

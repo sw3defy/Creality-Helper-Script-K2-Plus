@@ -95,8 +95,11 @@ class MoonrakerWebcamRegistry:
         return result
 
     def _require_native_loopback_trust(self):
-        result = self._request("GET", "/access/info")
-        if result.get("trusted") is not True:
+        # Creality's installed Moonraker predates the upstream `trusted`
+        # boolean in /access/info. Its native /access/user route still returns
+        # the reserved trusted-system identity for an authorized local client.
+        result = self._request("GET", "/access/user")
+        if result.get("username") != "_TRUSTED_USER_":
             raise WebcamRegistryError(
                 "Native Moonraker does not authorize this local client")
 
@@ -107,6 +110,20 @@ class MoonrakerWebcamRegistry:
                                                 for item in records):
             raise WebcamRegistryError("Native Moonraker webcam list is invalid")
         return records
+
+    def preflight_install(self):
+        """Verify native authorization and the reserved name before file publication.
+
+        This is deliberately read-only. Installation must not publish camera
+        files until the same native authorization path required for the later
+        webcam-record transaction is known to work.
+        """
+        self._require_native_loopback_trust()
+        records = self._list()
+        if any(item.get("name") == OWNER_NAME for item in records):
+            raise WebcamRegistryError(
+                "A camera already uses the reserved name; preserving it for review")
+        return len(records)
 
     @staticmethod
     def _owner_matches(record, owner_id):

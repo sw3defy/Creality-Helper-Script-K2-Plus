@@ -874,3 +874,37 @@ The archive bytes remained unchanged and its SHA was verified on target. A
 diagnostic-only source update now advances the core to 0.3.12-dev and recovery
 v18; it records the unavailable path component without changing mount
 behavior. HFR remains 0/3 after HFR-002.
+
+## Core 0.3.12-dev update and frontend recovery — 4 December 2026
+
+| Check | Result | Provenance / limit |
+|---|---|---|
+| Approved package identity | **PASS:** core 0.3.12-dev package from commit `342888fb8837234cade55cc6798d0653b3cc0f81`; archive SHA-256 `310A997B2617A785EFECE3058AA1C125376C07CDA3657973366A6BBAEB2580ED`; target transfer digest matched. | Owner-approved exact package. |
+| Transactional core update | **PASS:** bootstrap reported update successful and approved stock reference preserved. | Physical target update; did not operate native hardware. |
+| Independent recovery and stock integrity | **PASS:** recovery v18 `--verify` exited 0 and reported approved stock integrity verified. | Physical read-only verification after update. |
+| Full Fluidd route | **PASS:** read-only installed-state check found active registered route/mount and one owned Fluidd supervisor; port 4408 returned HTTP 200. | HTTP 200 alone is insufficient; paired with service identity and route check. |
+| Mainsail / native API | **PASS:** Mainsail 4409, native Moonraker 7125, and Klipper `/printer/info` returned successfully; direct WebSocket handshake and read-only `server.info` worked. | No write/hardware RPCs. |
+| Actual browser dashboard | **PASS WITH LIMIT:** after the core update, Mainsail initially showed a stale connection error. Clicking its Retry control restored the dashboard. Later browser snapshots showed live temperature values on both Mainsail and Fluidd. | Actual separate Codex browser. Automatic reconnect after restart is not established; no hardware controls were used. |
+| Option 05 camera | **NOT INSTALLED / PENDING GATES:** no camera package or webcam row was installed. Continue only after fresh exact read-only camera gates pass. | Existing camera authorization remains bounded; any unknown safety/ownership/API predicate blocks mutation. |
+| CI | **PASS:** GitHub Actions run `47428770594`, Python 3.15.2 and 3.9.25 jobs. | No source change after the verified package commit. |
+
+## Option 05 native authorization correction — 4 December 2026
+
+The approved 0.3.12-dev/recovery-v18 installation, independent recovery, and
+stock verification remain accepted. The prior camera authorization “blocker”
+was a guard mismatch: installed Creality `/access/info` omits `trusted`, rather
+than returning false. A read-only local `/access/user` request returned the
+native `_TRUSTED_USER_` identity. No credentials were extracted, stored, or
+logged, and no native configuration changed.
+
+The registry preflight now uses that native endpoint and still runs before any
+camera file publication. It validates authorization and list/collision state
+without changing Moonraker. Focused Windows Python 3.15.2 tests passed: camera
+registry 16/16 and camera lifecycle ordering 2/2. The targeted recovery-version
+migration test could not run on Windows because this host lacks `fcntl`; the
+full test is assigned to Linux Actions after push. WSL bash was unavailable.
+
+Option 05 remains **NOT INSTALLED / PENDING** until the reviewed
+`0.3.13-dev`/recovery-v19 package is approved and installed. No camera binary or
+webcam row was transferred/installed. Do not broaden trusted clients. Keep the
+Home-Z/motion hold.

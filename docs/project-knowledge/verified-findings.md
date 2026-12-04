@@ -1582,3 +1582,47 @@ stopped after its crash loop. No native service/configuration or hardware
 operation occurred. 17 mount tests and one recovery migration test pass under
 Linux CPython 3.9.25 and 3.15.2 with a diagnostic-only component path addition.
 The root cause of the target bind failure remains unconfirmed.
+
+## Core 0.3.12-dev recovery and current frontend check — 4 December 2026
+
+The owner-approved package from commit `342888fb8837234cade55cc6798d0653b3cc0f81`
+(archive SHA-256
+`310A997B2617A785EFECE3058AA1C125376C07CDA3657973366A6BBAEB2580ED`)
+completed its target transaction. The update reported preservation of the
+approved stock reference. Independent recovery v18 verification then passed,
+including approved stock integrity. A read-only installed-state check reported
+core 0.3.12-dev, active owned Full Fluidd and Mainsail services, one Fluidd
+supervisor, and no camera installation. The Full Fluidd registered presentation
+mount was active.
+
+Read-only HTTP/API and WebSocket checks succeeded for Full Fluidd on 4408,
+Mainsail on 4409, and native Moonraker on 7125. Klipper `/printer/info` was
+available and reported ready. In the actual separate Codex browser, Mainsail
+first displayed a stale connection failure after the update; its Retry control
+restored the dashboard. Later browser snapshots showed both Mainsail and
+Fluidd dashboards with live temperature values. This does not establish
+automatic reconnection without UI interaction. No hardware control was
+activated, and native files/services/configuration were not changed.
+
+## Native authorization finding and recovery-v19 correction — 4 December 2026
+
+The installed Creality Moonraker `/access/info` result exposes only its
+available sources and default source; it does not include upstream's `trusted`
+boolean. The prior check incorrectly treated the absent field as false. A
+read-only request from the printer to `/access/user` returned the reserved
+native `_TRUSTED_USER_` identity. Installed authorization source confirms
+native trusted-IP checks are active, so the existing local service authorization
+can be reused without API-key/JWT handling, credential extraction, or trust
+network changes.
+
+The webcam registry now verifies that exact identity before listing or writing,
+and the install preflight still runs before camera file publication. Recovery
+support includes the same registry helper, so the source advances from core
+0.3.12-dev/recovery-v18 to 0.3.13-dev/recovery-v19. Focused Python 3.15.2
+results: camera registry 16/16 and camera lifecycle ordering 2/2. The recovery
+migration test needs Linux; Windows Python cannot import `fcntl`, and WSL bash
+is unavailable in this session. No target camera write/install has occurred.
+
+Target update and camera installation remain pending package review, Linux CI,
+and exact package approval. Keep the existing motion hold. No native config,
+service, database, or hardware state was changed.

@@ -182,8 +182,11 @@ class StockFirstBootstrapTests(unittest.TestCase):
         prior_v17 = library / "approved-recovery-v17" / key
         prior_v17.parent.mkdir(mode=0o700)
         shutil.copytree(current, prior_v17)
-        # Give the synthetic v14-v17 bundles distinct recovery support while
-        # keeping each digest manifest valid. The v18 migration must
+        prior_v18 = library / "approved-recovery-v18" / key
+        prior_v18.parent.mkdir(mode=0o700)
+        shutil.copytree(current, prior_v18)
+        # Give the synthetic v14-v18 bundles distinct recovery support while
+        # keeping each digest manifest valid. The v19 migration must
         # preserve all previously accepted bundles byte-for-byte.
         old_support = prior_v14 / "scripts/stock-first-recovery.py"
         with old_support.open("ab") as stream:
@@ -221,6 +224,15 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap.sha256_file(str(prior_v17_support))
         prior_v17_manifest_path.write_bytes(bootstrap.canonical(prior_v17_manifest))
         bootstrap.verify_retained_recovery(str(prior_v17), key, build)
+        prior_v18_support = prior_v18 / "scripts/stock-first-recovery.py"
+        with prior_v18_support.open("ab") as stream:
+            stream.write(b"\n# synthetic recovery-v18 support\n")
+        prior_v18_manifest_path = prior_v18 / "manifest.json"
+        prior_v18_manifest = json.loads(prior_v18_manifest_path.read_text())
+        prior_v18_manifest["files"]["scripts/stock-first-recovery.py"] = \
+            bootstrap.sha256_file(str(prior_v18_support))
+        prior_v18_manifest_path.write_bytes(bootstrap.canonical(prior_v18_manifest))
+        bootstrap.verify_retained_recovery(str(prior_v18), key, build)
         old_bytes = {path.relative_to(old).as_posix(): path.read_bytes()
                      for path in old.rglob("*") if path.is_file()}
         prior_v2_bytes = {path.relative_to(prior_v2).as_posix(): path.read_bytes()
@@ -235,6 +247,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                            for path in prior_v16.rglob("*") if path.is_file()}
         prior_v17_bytes = {path.relative_to(prior_v17).as_posix(): path.read_bytes()
                            for path in prior_v17.rglob("*") if path.is_file()}
+        prior_v18_bytes = {path.relative_to(prior_v18).as_posix(): path.read_bytes()
+                           for path in prior_v18.rglob("*") if path.is_file()}
         approved_before = {name: (old / name).read_bytes()
                            for name in bootstrap._retained_paths()}
         reference_manifest = (library / key / "manifest.json").read_bytes()
@@ -297,6 +311,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(prior_v17_bytes, {
             path.relative_to(prior_v17).as_posix(): path.read_bytes()
             for path in prior_v17.rglob("*") if path.is_file()})
+        self.assertEqual(prior_v18_bytes, {
+            path.relative_to(prior_v18).as_posix(): path.read_bytes()
+            for path in prior_v18.rglob("*") if path.is_file()})
         self.assertEqual(bootstrap._publish_retained_recovery(*args, rename), migrated)
 
     def test_existing_recovery_bundle_rejects_changed_recovery_support(self):

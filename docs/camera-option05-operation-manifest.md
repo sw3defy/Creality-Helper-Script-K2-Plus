@@ -391,3 +391,45 @@ diagnostic must reveal the missing path if it recurs. Keep camera activation
 blocked until Full Fluidd automatically recovers, the route is verified, and
 core/recovery/reference/history/native checks pass. No reboot, motion, heating,
 homing, calibration, printing, CFS actuation, or native service/config changes.
+
+## Current Option 05 status — native authorization gate (4 December 2026)
+
+The core/Fluidd recovery issue is resolved and verified. Core 0.3.12-dev with
+recovery v18 is installed; independent verification and approved stock
+integrity passed. Full Fluidd 1.38.1 is active on 4408 and Full Mainsail 2.19.0
+on 4409. Both actual browser dashboards display live temperatures after a
+Mainsail Retry control was used once following the core update. Automatic
+reconnect after update/restart remains unverified.
+
+The camera installation preflight is **BLOCKED** because local native Moonraker
+`/access/info` reports `trusted=false`. The native webcam list is valid and
+empty, the printer reports standby/ready and the native box object is connected.
+Ports 4410, 1984, and 8555 have no observed listeners. No camera files, service,
+webcam row, or native configuration were modified. The new read-only
+preflight guard rejects this state before camera file publication; its focused
+Windows Python 3.15.2 regressions pass (16 registry tests, 2 lifecycle-ordering
+unit tests). WSL was not available for a Linux rerun.
+
+Do not broaden native trusted clients. Resume Option 05 only after implementing
+and verifying a secure native-authenticated webcam-registration flow, or after
+the project owner explicitly approves a narrowly scoped native change with its
+exact path, diff, risk, metadata preservation, transaction, verification, and
+rollback. The Home-Z/motion safety hold remains; no motion, heat, calibration,
+printing, CFS actuation, reboot, or native service/configuration change is
+allowed.
+
+## Latest authorization correction — 4 December 2026
+
+The prior `/access/info trusted=false` blocker was a misread: installed Creality
+Moonraker omits that field. A read-only request to local `/access/user` returned
+the native trusted-system identity. Reuse this native authorization path; do
+not retrieve API keys, JWTs, or browser-session credentials, and do not change
+trusted-client configuration. The registry helper now validates the native
+identity and keeps its preflight before owned file publication.
+
+The correction is in core 0.3.13-dev and recovery-v19 source because the helper
+is included in independent recovery. Focused Windows Python 3.15.2 tests passed
+(16 registry, 2 lifecycle ordering); Linux recovery migration will be exercised
+by GitHub Actions. Core 0.3.12-dev/recovery-v18 remains installed; no target
+camera file, service, webcam row, or native configuration was changed. Exact
+new-package authorization remains pending after CI and package verification.

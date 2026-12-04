@@ -628,3 +628,20 @@ The older digest-mismatch procd lines occurred under the restored 0.3.9
 implementation and are not proof of the 0.3.11 failure cause. The next package
 adds the exact component to the fail-closed diagnostic; until a healthy route
 is verified, Full Fluidd and Option 05 remain blocked.
+
+## Camera authorization preflight correction — 4 December 2026
+
+The earlier report that native Moonraker returned `trusted=false` was
+incorrect. Creality's installed `/access/info` response contains
+`available_sources` and `default_source`, but omits the upstream `trusted`
+field. The previous registry guard treated that missing field as denial.
+Read-only local `GET /access/user` returned Moonraker's reserved
+`_TRUSTED_USER_` identity (the result was evaluated without logging the user
+record). Installed authorization source confirms the route checks trusted
+client IPs and provides native API-key/JWT authentication as alternatives.
+
+The registry guard now checks the native trusted identity through
+`/access/user`; it does not retrieve or store a key/token, inspect browser
+sessions, or change trusted-client configuration. The fail-closed preflight
+still validates the webcam list and reserved name before feature files are
+published. Target webcam API writes have not yet been attempted.

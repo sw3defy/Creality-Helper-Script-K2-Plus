@@ -1,23 +1,14 @@
 # MASTER ASSIGNMENT — Frontend Acceptance and Option 05 Camera Support
 
-> **Current corrective-action checkpoint — 4 December 2026:** this status
-> supersedes the older live checkpoints below where they conflict. The target
-> remains on core 0.3.9-dev/recovery v17; Full Fluidd ownership is active, but
-> its Helper Script service is stopped after a failed route recovery. Mainsail
-> and native Moonraker were responsive at the last read-only checkpoint. The
-> unregistered `.pyc` artifact is already absent. Core 0.3.12-dev/recovery v18
-> has not been installed. Read-only inspection confirmed the registered
-> temporary Full Fluidd source path `/tmp/stock-first-fluidd-<registered package digest>` is absent, while the native Fluidd root exists and no Fluidd route mounts remain. The installed recovery-v17 helper validates that absent source before mount-state inspection, causing update pre-stop and rollback failure. The local update now uses validated incoming route recovery for pre-stop. Focused route and add-on rollback tests pass, with 102 bootstrap tests and 17 Mainsail lifecycle tests. The correction is not yet installed; exact package approval and physical health verification remain. Do not start Option 05 until core and both frontends are healthy. Motion/Home-Z hold remains active.
-
-> **Live checkpoint update — 4 December 2026:** the camera operation itself
-> was authorized and read-only preflight completed. The target is core
-> 0.3.8-dev/recovery v14; both pass the approved stock check, but lack the
-> camera cross-store journal recovery now required by the implementation.
-> The owner approved core 0.3.9-dev/recovery v15, but the update safely stopped
-> before mutation on an unregistered stale `bin/stock-first-bootstrap.pyc`.
-> Camera installation is blocked until the artifact receives a verified
-> disposition and recovery v15 is installed and verified. See the manifest and
-> agent handover for the complete current state. The motion safety hold remains.
+> **Historical checkpoint note — 4 December 2026:** the older live-state
+> paragraphs later in this file are historical. The latest status is in the
+> final section, “Latest live checkpoint — core recovery and frontend health.”
+> Core 0.3.12-dev/recovery-v18 is now installed and independently verified;
+> both Full Fluidd and Full Mainsail are active. The previous camera preflight
+> misread a missing `/access/info.trusted` field as denial; local `/access/user`
+> returned the native trusted-system identity. The corrected helper is pending
+> commit, CI, and package-specific update approval. The Home-Z/motion hold
+> remains active.
 
 **Date:** 4 December 2026
 **Branch:** `development/stock-first`
@@ -459,3 +450,78 @@ The objective is a fully functional, reliable and reversible Helper Script that 
 Confirm that sections 1–16 are now available in full. Preserve the complete assignment in the local project task records to prevent context loss. Continue executing the assignment immediately without requesting further general confirmation.
 
 STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND. ALWAYS REVERSIBLE.
+
+## Latest live checkpoint — core recovery and frontend health (4 December 2026)
+
+The exact owner-approved core `0.3.12-dev` / recovery-v18 package from commit
+`342888fb8837234cade55cc6798d0653b3cc0f81` was installed transactionally
+(archive SHA-256
+`310A997B2617A785EFECE3058AA1C125376C07CDA3657973366A6BBAEB2580ED`). The
+update reported preservation of the approved stock reference. Independent
+recovery-v18 verification and approved stock integrity passed. The installed
+state reports Full Fluidd 1.38.1 active on 4408, Full Mainsail 2.19.0 active on
+4409, native Moonraker on 7125, and exactly one Fluidd supervisor. The
+registered Full Fluidd route/mount is active; camera is not installed.
+
+Read-only HTTP, WebSocket and API checks passed for the frontends and native
+Moonraker; Klipper reported ready. In the separate Codex browser, both actual
+dashboards showed live temperatures. Mainsail required its Retry control once
+after the update, so automatic reconnect after service restart remains
+unverified. No hardware controls or native changes were made.
+
+Next: continue the existing Option 05 assignment with only its remaining
+read-only installation gates. If any safety/activity, identity, port,
+ownership, native camera/API, or transaction-recovery predicate is unknown or
+fails, do not install. Otherwise continue the already-authorized bounded
+camera installation and passive viewing checks. Keep the Home-Z/motion hold:
+no movement, homing, heating, calibration, printing, CFS actuation, reboot, or
+native service/configuration change. Preserve unrelated untracked `/` and
+all pre-existing staging/recovery artifacts.
+
+### Option 05 authorization handoff — 4 December 2026
+
+The owner-approved 0.3.12-dev/recovery-v18 update and independent stock/recovery
+verification passed. Both official frontends are live; Mainsail needed one
+Retry action after the update. Current API state: print standby, Klipper ready,
+native box connected, webcam registry empty, candidate camera ports free. The
+native Moonraker loopback `/access/info` returned `trusted=false`; no camera
+mutation was attempted. The just-added camera install preflight rejects this
+before file publication. Focused Windows Python 3.15.2 results: 16 registry
+and 2 lifecycle-ordering tests passed. WSL was unavailable; whole lifecycle
+suite under Windows had POSIX-only failures and is not reported as passing.
+
+Worktree contains the 2 source files, 2 test files, and 6 knowledge/manifest/
+handover files listed in the latest checkpoint above; branch remains at base
+`342888f` with these changes uncommitted and unpushed. Preserve the unrelated
+`/` directory and all staging/recovery artifacts. No camera binary has been
+transferred to the target, and no native config/service/database change has
+occurred. Continue with a secure native-authenticated registration design;
+installation remains blocked until its exact API authorization gate passes.
+
+## Latest live correction — native camera authorization verified (4 December 2026)
+
+The earlier `/access/info trusted=false` interpretation was wrong: Creality's
+installed endpoint omits `trusted`. A read-only local `/access/user` request
+returned the reserved native trusted identity. Existing Moonraker local
+authorization is sufficient; no user credential, API key/JWT, browser-session
+token, trust-range change, or native configuration modification is needed.
+
+The registry helper now uses that native endpoint and retains a fail-closed
+preflight before publishing camera files. Because this helper is included in
+the independent recovery payload, source advances to core 0.3.13-dev/recovery
+v19. Focused Windows Python 3.15.2 tests passed: camera registry 16/16 and
+lifecycle ordering 2/2. The targeted recovery migration test did not run on
+Windows (`fcntl` unavailable); WSL bash did not launch, so Linux Actions after
+push is required.
+
+The accepted core 0.3.12-dev/recovery-v18 remains installed on target, Full
+Fluidd 4408 and Mainsail 4409 remain active, and native Moonraker remains on
+7125. Automatic Mainsail reconnect after core update remains outstanding; no
+extra core update was made for it. No camera file/service/webcam-row or native
+config was changed. The verified go2rtc v1.9.15 binary is local only. Changed
+worktree now additionally includes `scripts/stock-first-bootstrap.py` and
+`tests/test_stock_first_bootstrap.py`; preserve all prior edits and untracked
+`/`. Next: focused checks/diff review, commit and push for CI, then prepare the
+exact 0.3.13-dev/recovery-v19 package and seek explicit package-update approval
+before physical deployment. Do not modify native configuration or bypass the
+Home-Z/motion hold.

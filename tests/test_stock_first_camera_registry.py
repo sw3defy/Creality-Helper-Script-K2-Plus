@@ -23,8 +23,8 @@ class FixtureRegistry(registry_module.MoonrakerWebcamRegistry):
 
     def _request(self, method, path, body=None):
         self.calls.append((method, path, body))
-        if path == "/access/info":
-            return {"trusted": self.trusted}
+        if path == "/access/user":
+            return {"username": "_TRUSTED_USER_" if self.trusted else "fixture-user"}
         if path == "/server/webcams/list":
             return {"webcams": [dict(item) for item in self.records]}
         if path == "/server/webcams/item":
@@ -63,7 +63,21 @@ class CameraRegistryTests(unittest.TestCase):
         registry = FixtureRegistry(trusted=False)
         with self.assertRaises(registry_module.WebcamRegistryError):
             registry.ensure_present(OWNER_ID, "192.0.2.10")
-        self.assertEqual([call[0] for call in registry.calls], ["GET"])
+        self.assertEqual(registry.calls, [("GET", "/access/user", None)])
+
+    def test_install_preflight_fails_closed_before_any_native_write(self):
+        registry = FixtureRegistry(trusted=False)
+        with self.assertRaises(registry_module.WebcamRegistryError):
+            registry.preflight_install()
+        self.assertEqual(registry.calls, [("GET", "/access/user", None)])
+
+    def test_install_preflight_rejects_reserved_name_without_mutation(self):
+        registry = FixtureRegistry(records=({"name": registry_module.OWNER_NAME},))
+        with self.assertRaises(registry_module.WebcamRegistryError):
+            registry.preflight_install()
+        self.assertEqual(registry.calls, [
+            ("GET", "/access/user", None),
+            ("GET", "/server/webcams/list", None)])
 
     def test_creates_one_exact_entry_and_reuses_it(self):
         existing = {"name": "owner camera", "uid": "untouched"}
