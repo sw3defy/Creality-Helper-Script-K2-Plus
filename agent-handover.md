@@ -1,8 +1,8 @@
 ## Current corrective-action checkpoint — Fluidd recovery (4 December 2026)
 
-- Branch `development/stock-first` is at pushed commit `4154441`; the remote
-  SHA matches. The latest Actions run for this checkpoint is passing, with
-  339/339 tests on each of Python 3.15.2 and 3.9.25. Preserve unrelated
+- Branch `development/stock-first` is at pushed commit `5877cc4`; the remote
+  SHA matches. Actions run `47428259689` passed 340/340 tests on each of Python
+  3.15.2 and 3.9.25. Preserve unrelated
   untracked `/` and all existing staging/recovery artifacts.
 - Target remains core `0.3.9-dev`; recovery-v17 verification passed. Full
   Fluidd ownership is active but its exact owned procd service is stopped as
@@ -19,16 +19,15 @@
   validates the missing source before checking mount state, so update pre-stop
   and rollback fail while the route is already native. No native file/service
   was modified.
-- Local update now loads the validated incoming route service/helper for the
-  pre-stop route check. It can accept a native route when there is no Full
-  Fluidd mount but still fails closed if a Full Fluidd mount needs an absent
-  source. This code is not yet committed or installed.
+- The incoming-helper correction is committed and pushed. During core update,
+  it loads validated incoming route recovery for the pre-stop check. It accepts
+  a native route when no Full Fluidd mount exists, but fails closed if a mount
+  needs an absent source. It is not yet installed on the printer.
 - Source audit and active-add-on rollback regression pass; Linux bootstrap
   suite 102/102, Mainsail lifecycle suite 17/17, and targeted route tests pass
   on ext4 scratch. This verifies offline registry/file recovery and safe
   missing-source handling, not target Fluidd service restoration.
-- Next: commit and push the source correction and current findings, monitor
-  triggered CI, then prepare a fresh package identity from that commit. Before
+- Next: prepare a fresh package identity from the final source commit. Before
   physical update, obtain exact approval of that package. Do not start Option 05
   until Full Fluidd, Mainsail, core/recovery and native integrity are healthy.
 - Motion/Home-Z hold remains: no movement, homing, heat, calibration, print,
