@@ -1,17 +1,18 @@
 # Known failures and recovery findings
 
-## Full Fluidd route recovery — current blocker (4 December 2026)
+## Full Fluidd route recovery — source correction prepared (4 December 2026)
 
-The most recent target update failed while restoring or verifying a Full
-Fluidd bind route. The error was `A bind path component is unavailable`, but
-the deployed recovery code did not report which component. Do not claim the
-root cause is fixed: the local 0.3.12-dev/recovery-v18 change only adds the
-missing path to future diagnostics. The earlier failed attempt rolled the core
-registry back to 0.3.9-dev but did not restore Full Fluidd health; this is a
-service/route recovery failure even though the prior core state remained
-verifiable. Preserve that distinction. A new physical package attempt requires
-the exact package to be reviewed/authorized and must report the path before
-any further correction. Do not alter native Creality files as a workaround.
+Read-only inspection confirmed that the ownership registry pins the temporary
+Full Fluidd public tree `/tmp/stock-first-fluidd-<registered package digest>`, but this path no longer exists. `/usr/share/fluidd` exists; the registered native-view mountpoint is absent; the mount table has no entry for the Fluidd target/view/source. The installed `fluidd-mounts.py` validates `full_source` unconditionally before checking mount state. Thus the missing temporary source is the confirmed bind-path component that breaks old route restoration when the route is already native. The updater used this installed helper in its pre-stop path, before publishing the new core; rollback then attempted service recovery through the same old route logic.
+
+Development core `0.3.12-dev`/recovery v18 now supplies the validated incoming
+mount helper for the update pre-stop route check. The existing helper accepts
+native-route recovery if no Full Fluidd mount exists and still rejects a
+missing source when an actual Full Fluidd mount must be verified. Focused
+offline tests pass; the correction is not installed. The target remains on
+0.3.9-dev and Full Fluidd remains unavailable. Do not claim target recovery
+until the exact package is approved, installed, and Full Fluidd health is
+verified. No native file or service was changed.
 
 ## Option 04 displayed but not dispatched — corrected in development source (3 December 2026)
 

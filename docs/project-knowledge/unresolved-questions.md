@@ -1,17 +1,16 @@
 # Unresolved questions
 
-## Fluidd route recovery path — 4 December 2026
+## Fluidd physical recovery acceptance — 4 December 2026
 
-- Which exact absolute path component is absent or inaccessible during the
-  target Fluidd route restore/verification path?
-- Does that component reflect a wrong path assumption, an absent native
-  mountpoint, an unavailable Full Fluidd source, or another target state?
-- After the exact path is observed, can an independently owned route correction
-  restore Full Fluidd without changing native files, nginx, or services?
+- Does the corrected update complete using the incoming route helper and
+  restore healthy Full Fluidd on 4408 without touching native files/services?
+- If a later failure occurs after publication, does rollback restore the prior
+  feature tree/registry and a healthy prior frontend service?
 
-The 0.3.12-dev diagnostic names the failing component, but that code has not
-been installed. No offline fixture can determine the printer's live mount
-layout; do not infer the path from the previous generic error.
+The root cause is confirmed: the vanished registered temporary public tree was
+validated unconditionally by the installed recovery-v17 helper even though no
+Full Fluidd mount remained. The incoming helper corrects this branch offline;
+physical acceptance remains pending exact package authorization.
 
 ## Historical: practical Mainsail installation approval and target preflight
 

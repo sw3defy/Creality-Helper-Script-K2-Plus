@@ -6,12 +6,8 @@
 > its Helper Script service is stopped after a failed route recovery. Mainsail
 > and native Moonraker were responsive at the last read-only checkpoint. The
 > unregistered `.pyc` artifact is already absent. Core 0.3.12-dev/recovery v18
-> has not been installed; its only relevant change is a diagnostic that reports
-> the exact missing bind-path component if the route failure recurs. The actual
-> component and target root cause remain unknown. Offline rollback now verifies
-> preservation of active add-on file bytes and registry metadata (focused test
-> plus 102 bootstrap tests on ext4). Do not start Option 05 until Full Fluidd and
-> the core/frontends are verified healthy. Motion/Home-Z hold remains active.
+> has not been installed. Read-only inspection confirmed the registered
+> temporary Full Fluidd source path `/tmp/stock-first-fluidd-<registered package digest>` is absent, while the native Fluidd root exists and no Fluidd route mounts remain. The installed recovery-v17 helper validates that absent source before mount-state inspection, causing update pre-stop and rollback failure. The local update now uses validated incoming route recovery for pre-stop. Focused route and add-on rollback tests pass, with 102 bootstrap tests and 17 Mainsail lifecycle tests. The correction is not yet installed; exact package approval and physical health verification remain. Do not start Option 05 until core and both frontends are healthy. Motion/Home-Z hold remains active.
 
 > **Live checkpoint update — 4 December 2026:** the camera operation itself
 > was authorized and read-only preflight completed. The target is core

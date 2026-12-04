@@ -26,6 +26,21 @@ ownership entry, version, runtime identity and registry state after injected
 post-publication failure. This does not prove target route/mount restoration or
 native service behavior; those remain physical acceptance requirements.
 
+## Use incoming route recovery during core-update pre-stop — 4 December 2026
+
+Read-only target evidence confirmed that the registered temporary Full Fluidd
+source under `/tmp/stock-first-fluidd-<package digest>` had disappeared, while
+the native Fluidd root remained and neither the native-view nor public-source
+mount was present. The installed recovery-v17 helper validated the missing
+public source before checking mount state. Core update pre-stop calls that old
+helper, so it failed before publication; rollback service recovery then reused
+the same failing route path. During an update only, the validated incoming
+service and mount helper are now used for the pre-stop route check. The helper
+can accept an already-native route when no Full Fluidd mount exists, but still
+fails closed if a Full Fluidd mount is present and its source is missing. This
+is implemented and offline-tested; target update and Full Fluidd health remain
+pending exact-package authorization and physical verification.
+
 ## Practical frontend installation sequence (3 December 2026)
 
 The immediate practical sequence is Option 04 Full Mainsail v2.19.0 on port

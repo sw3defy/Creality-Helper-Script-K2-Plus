@@ -22,6 +22,15 @@ and registry-state restoration after a synthetic failed core publication;
 the entire bootstrap module passed 102/102 in Linux ext4 scratch. Neither
 result establishes the target's missing Fluidd bind path or service health.
 
+The missing path is now identified from read-only target evidence. The active
+registry points to `/tmp/stock-first-fluidd-<registered package digest>`, which is absent. The native root `/usr/share/fluidd` exists; the registered native view is absent; mountinfo shows no route mount. The target's installed recovery-v17 `fluidd-mounts.py` runs `_validate_path(full_source)` before testing whether target/view mounts exist. This conclusively explains the observed unavailable-component failure during route restoration when no Full Fluidd mount exists. Update pre-stop was using that installed legacy helper before publication; rollback reused it. The offline source correction loads the validated incoming Fluidd route service and mount helper for pre-stop only. Physical update/recovery has not yet been attempted with this correction.
+
+Read-only evidence collection queried only the ownership-registry presentation
+path fields, checked the fixed native/view/feature/temp paths with `ls -ldn`,
+filtered `/proc/self/mountinfo` for the Fluidd route, and read the installed
+mount-helper SHA-256 plus `restore_fluidd` source lines. No files, services,
+databases, permissions, or ownership were changed.
+
 GitHub Actions initially exposed one stale synthetic migration fixture at
 commit `47e681c`; it omitted the feature-owned bridge resolver introduced by
 the registered-source migration. The fixture was corrected to provide the

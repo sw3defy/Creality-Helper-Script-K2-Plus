@@ -463,7 +463,8 @@ def validate_registry_data(registry, app_root, verify_files=True):
 
 
 def manage_registered_addon_services(registry, action, *, install_root=None,
-                                     runner=subprocess.run, timeout=20):
+                                     runner=subprocess.run, timeout=20,
+                                     fluidd_route_restorer=None):
     """Stop/start only exact registered add-on procd definitions."""
     if action not in ("start", "stop"):
         raise RuntimeError("Invalid managed service action")
@@ -489,20 +490,23 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             raise RuntimeError("Registered add-on service {} failed to {}".format(
                 feature_id, action))
         if action == "stop" and feature_id == "fluidd":
-            service_path = os.path.join(
-                install_root, "scripts", "stock-first-feature-service.py")
-            spec = importlib.util.spec_from_file_location(
-                "stock_first_bootstrap_fluidd_route_restore", service_path)
-            if spec is None or spec.loader is None:
-                raise RuntimeError("Fluidd route recovery support is unavailable")
-            service = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(service)
-            configure = getattr(service, "configure_feature", None)
-            if configure is not None:
-                configure("fluidd")
-            restore = getattr(service, "restore_registered_fluidd_route", None)
-            if restore is not None:
-                restore(install_root)
+            if fluidd_route_restorer is not None:
+                fluidd_route_restorer(install_root, registry)
+            else:
+                service_path = os.path.join(
+                    install_root, "scripts", "stock-first-feature-service.py")
+                spec = importlib.util.spec_from_file_location(
+                    "stock_first_bootstrap_fluidd_route_restore", service_path)
+                if spec is None or spec.loader is None:
+                    raise RuntimeError("Fluidd route recovery support is unavailable")
+                service = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(service)
+                configure = getattr(service, "configure_feature", None)
+                if configure is not None:
+                    configure("fluidd")
+                restore = getattr(service, "restore_registered_fluidd_route", None)
+                if restore is not None:
+                    restore(install_root)
     if action == "start":
         for feature_id, _init_path in active:
             if feature_id not in ("fluidd", "mainsail", "camera"):
@@ -604,6 +608,25 @@ def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
             presentation["presentation"].get("schema") != 1):
         raise RuntimeError("Incoming Fluidd presentation metadata is invalid")
     return presentation["presentation"]
+
+
+def _incoming_fluidd_route_restorer(source_root):
+    """Use validated incoming recovery code for route cleanup before exchange."""
+    service_path = os.path.join(source_root, "scripts",
+                                "stock-first-feature-service.py")
+    mounts_path = os.path.join(source_root, "scripts", "stock-first-mounts.py")
+    service = _import_module(service_path, "stock_first_incoming_fluidd_route_service")
+    mounts = _import_module(mounts_path, "stock_first_incoming_fluidd_route_mounts")
+    configure = getattr(service, "configure_feature", None)
+    restore = getattr(service, "restore_registered_fluidd_route", None)
+    if configure is None or restore is None:
+        raise RuntimeError("Incoming Fluidd route recovery support is unavailable")
+    configure("fluidd")
+
+    def restore_route(install_root, registry):
+        return restore(install_root, registry=registry, recovery_helper=mounts)
+
+    return restore_route
 
 
 def registered_active_addon_services(registry):
@@ -2047,7 +2070,14 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             for feature_id, feature in previous_registry.get("features", {}).items()
             if feature_id != CORE_FEATURE_ID)
         if addon_services_stopped:
-            manage_registered_addon_services(previous_registry, "stop")
+            fluidd = previous_registry.get("features", {}).get("fluidd", {})
+            route_restorer = (
+                _incoming_fluidd_route_restorer(source_root)
+                if (fluidd.get("transaction_state") == "active" and
+                    isinstance(fluidd.get("presentation"), dict)) else None)
+            manage_registered_addon_services(
+                previous_registry, "stop", install_root=install,
+                fluidd_route_restorer=route_restorer)
         _rename_exchange(install, stage)
         exchanged = True
         _sync_directory(udisk_root)

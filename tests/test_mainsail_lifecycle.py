@@ -11,6 +11,7 @@ import socketserver
 import subprocess
 import tempfile
 import threading
+import types
 import unittest
 import zipfile
 import http.server
@@ -657,6 +658,48 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         self.assertEqual(actions, [
             ("service", "stop"), ("profile", "fluidd"),
             ("restore", "/tmp/fluidd-route-restore"),
+        ])
+
+    def test_core_update_uses_incoming_mount_recovery_before_replacing_core(self):
+        calls = []
+        service_module = types.ModuleType("incoming_fluidd_service_fixture")
+        mounts_module = types.ModuleType("incoming_fluidd_mounts_fixture")
+
+        class Loader:
+            def __init__(self, module):
+                self.module = module
+
+            def create_module(self, _spec):
+                return self.module
+
+            def exec_module(self, _module):
+                return None
+
+        service_module.configure_feature = lambda feature: calls.append(
+            ("profile", feature))
+        service_module.restore_registered_fluidd_route = (
+            lambda root, registry=None, recovery_helper=None: calls.append(
+                ("restore", root, registry, recovery_helper)))
+        specs = [
+            importlib.machinery.ModuleSpec("incoming_service", Loader(service_module)),
+            importlib.machinery.ModuleSpec("incoming_mounts", Loader(mounts_module)),
+        ]
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+        }}}
+        restorer = None
+        with mock.patch.object(bootstrap.importlib.util,
+                               "spec_from_file_location", side_effect=specs):
+            restorer = bootstrap._incoming_fluidd_route_restorer("/verified/package")
+        bootstrap.manage_registered_addon_services(
+            registry, "stop", install_root="/tmp/previous-install",
+            runner=lambda _argv, **_kwargs:
+            type("Result", (), {"returncode": 0})(),
+            fluidd_route_restorer=restorer)
+        self.assertEqual(calls, [
+            ("profile", "fluidd"),
+            ("restore", "/tmp/previous-install", registry, mounts_module),
         ])
 
     def test_core_update_prepares_verified_legacy_fluidd_presentation(self):
