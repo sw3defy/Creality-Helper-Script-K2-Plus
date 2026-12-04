@@ -179,3 +179,31 @@ Obtain separate approval for that exact update, verify its successful physical
 transaction and independent recovery v15, then resume this already-authorized
 camera procedure without recapturing the stock reference. Keep Option 05 locked
 until then.
+
+### Prepared core/recovery update package and bounded operation
+
+- Owner-controlled source commit: `99117fed8b3f37a6845b5349d4ddb6ea9027e8b5`
+  (`development/stock-first`; verified on the GitHub remote).
+- Prepared archive: `stock-first-helper-0.3.9-dev` from that exact Git commit;
+  SHA-256 `cabcc2b93d495d35af685bb4964b006458c76467e15657809af902396eb2e76c`.
+  The archive digest detects transfer/content changes; the verified commit
+  supplies source identity, not a publisher signature.
+- After separate approval, copy the archive to a root-only temporary UDISK
+  staging directory, verify its digest and extracted source, then invoke the
+  existing development bootstrap with `--update`. Do not run any camera install
+  or activation command during this operation.
+- The core transaction atomically exchanges only the Helper Script-owned
+  installation tree. It preserves approved reference/inventory bytes, private
+  history, registered Fluidd/Mainsail packages and ownership records, and
+  existing recovery v14. It publishes the versioned independent recovery v15
+  bundle without overwriting v14. Registered active Helper Script-owned
+  frontend services may be stopped briefly by the existing updater and are
+  automatically restarted and health-checked; no native Creality service is
+  stopped or restarted.
+- Before reporting success, verify core `0.3.9-dev`, complete ownership and
+  source hashes, byte-identical approved reference/inventory, unchanged
+  recovery v14, valid recovery v15, native stock integrity, native Moonraker
+  and Klipper health, and Fluidd 4408/Mainsail 4409 health. On transaction
+  failure, require automatic rollback and independent recovery verification.
+  No reboot, movement, heating, homing, calibration, printing, CFS actuation,
+  native file/configuration/service change, or camera activation is included.
