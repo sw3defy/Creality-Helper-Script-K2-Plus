@@ -575,3 +575,27 @@ HTTP 200; native Fluidd answers on 4408; Mainsail 4409 `/healthz` returns HTTP
 accepted. Camera Support remains uninstalled. Do not retry the update or
 activate the camera until a corrected package is prepared, separately
 authorized, and its target route health is verified.
+
+### Second Fluidd update failure — 4 December 2026
+
+The authorized 0.3.10-dev/recovery-v16 retry still failed: procd repeatedly
+reported that the staged public Fluidd tree differed from its manifest. The
+first correction changed only activation; legacy presentation generation
+continued to calculate the manifest with the core recovery bridge. The
+confirmed source correction now uses the exact registry-verified Fluidd
+feature bridge in both generation and activation. Offline focused regressions
+pass on Python 3.15.2 and 3.9.25. The 0.3.10 physical update did not succeed;
+independent v15 recovery/stock verification passed afterward.
+
+To contain the add-on crash loop, the exact owned Fluidd procd init service was
+stopped after its registered definition and boot links verified against the
+ownership registry. The registry remains `active`; its boot links were not
+removed. Native 4408, Moonraker 7125, and Mainsail 4409 health checks passed.
+No native service/configuration or hardware action occurred. Keep Full Fluidd
+and Option 05 unaccepted until a new core package passes target route recovery.
+
+Both retained recovery v15 and v16 were subsequently verified on the target;
+each --verify exited 0 with “Independent recovery and approved stock
+integrity verified.” This supersedes any implication that v16 was absent or
+unverified. The current package correction uses the exact registry-verified
+feature server to generate the route digest that activation later checks.

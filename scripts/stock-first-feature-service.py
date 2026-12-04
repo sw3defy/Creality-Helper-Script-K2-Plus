@@ -584,7 +584,7 @@ def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
 
 
 def fluidd_presentation_metadata(files, app_root, *, system_root="/",
-                                 mounts_module=None):
+                                 mounts_module=None, server_source=None):
     """Bind a Fluidd package to the verified native ROM/reference and route."""
     if FEATURE_ID != "fluidd":
         raise FeatureError("Only the Full Fluidd profile owns the native route")
@@ -635,7 +635,11 @@ def fluidd_presentation_metadata(files, app_root, *, system_root="/",
             assets[relative] = data
     if not assets or "index.html" not in assets:
         raise FeatureError("The staged official Fluidd assets are incomplete")
-    server_path = _core_owned_source(registry, app_root, RECOVERY_SERVER_REL)
+    # A migrated/installed Fluidd presentation must be derived from the exact
+    # server bridge owned by that Fluidd package. The core recovery bridge may
+    # be newer and therefore produce a different public-tree digest.
+    server_path = (server_source or
+                   _core_owned_source(registry, app_root, RECOVERY_SERVER_REL))
     server = _import(server_path, "stock_first_fluidd_presentation_server")
     package_manifest = json.loads(files[MANIFEST_REL][0].decode("ascii"))
     package_sha = package_manifest.get("package_sha256")

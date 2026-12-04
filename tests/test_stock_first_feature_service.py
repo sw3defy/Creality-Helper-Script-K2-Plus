@@ -258,11 +258,12 @@ class FluiddPackageBindingTests(unittest.TestCase):
                 mock.patch.object(service, "_core_owned_source",
                                   return_value="core-source"), \
                 mock.patch.object(service, "_import",
-                                  side_effect=[reference, server]), \
+                                  side_effect=[reference, server]) as import_module, \
                 mock.patch.object(service, "_load_fluidd_mounts",
                                   return_value=mounts):
             metadata = service.fluidd_presentation_metadata(
-                files, str(self.app_root))
+                files, str(self.app_root),
+                server_source="registered-feature-fluidd-server")
         record = metadata["presentation"]
         self.assertEqual(record["reference_identity_sha256"], identity)
         self.assertEqual(record["reference_manifest_sha256"], manifest_digest)
@@ -273,6 +274,9 @@ class FluiddPackageBindingTests(unittest.TestCase):
         mounts.public_tree_digest.assert_called_once_with(
             {"index.html": b"<html><head></head></html>"},
             "__stock_first__/bridge.js", b"bridge fixture", uid=0, gid=0)
+        self.assertIn(mock.call("registered-feature-fluidd-server",
+                                "stock_first_fluidd_presentation_server"),
+                      import_module.call_args_list)
 
     def test_initial_install_uses_core_owned_recovery_server_source(self):
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)

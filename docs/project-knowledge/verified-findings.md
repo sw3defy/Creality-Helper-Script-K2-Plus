@@ -1501,3 +1501,32 @@ v14 and v15 recovery bundles with distinct bytes, injects interruption before
 and after atomic publication, verifies both older bundles remain unchanged,
 and confirms the approved reference bytes remain identical. This is offline
 fixture evidence; the v16 package is not deployed.
+
+## Full Fluidd bridge-manifest failure — direct target and source finding
+
+The owner-authorized 0.3.10-dev/recovery-v16 update failed to restore Full
+Fluidd. Its procd log recorded repeated “The staged public Fluidd tree differs
+from its manifest” errors. Source review confirmed an incomplete first fix:
+route activation selected the hash-verified `features/fluidd/server.py`, while
+legacy presentation generation still selected the core recovery server at
+`RECOVERY_SERVER_REL`. Because those bridges can differ, the generated
+`public_tree_sha256` could not match the bridge used to create the public tree.
+
+The confirmed offline correction passes the exact registry-verified
+feature-owned server path into `fluidd_presentation_metadata` during legacy
+migration. Initial Fluidd installation retains its core-owned recovery-server
+default. Focused source-selection and recovery-v17 migration tests pass under
+Python 3.15.2 and 3.9.25. These are offline tests, not target acceptance.
+
+After the failed update, core registry remained 0.3.9-dev, no core transaction
+journal remained, independent recovery v15 verification passed, and read-only
+HTTP checks returned 200 for native Moonraker 7125, port 4408, and Mainsail
+4409. The exact registered Helper Script Fluidd procd service was stopped to
+contain its crash loop; its registry remains active and boot links remain
+registered. Native services/configuration and physical hardware were not
+operated. Full Fluidd is unavailable; camera installation remains blocked.
+
+Subsequent read-only verification confirmed both retained independent recovery
+v15 and v16 return exit 0 and report approved stock integrity verified. This
+confirms a valid v16 fallback is present despite the 0.3.10 core update
+failure; it does not mean the core update or Full Fluidd is healthy.

@@ -295,3 +295,62 @@ reading approved reference files and without holding the transaction lock. It
 was not given approval input. An interrupt signal did not stop it; its exact
 prompt/scan state remains unknown. Resolve its state before another printer
 mutation. Retain the unrelated untracked worktree path.
+
+## Prepared corrected core package — awaiting separate owner approval
+
+- Local development commit: `11927149d0131cdb489807bb2957a7053e8f04b9`
+  (`development/stock-first`). It has not been pushed; public GitHub work is
+  assigned elsewhere.
+- Tracked-source archive: `stock-first-helper-0.3.10-dev-1192714.tar`;
+  SHA-256 `600a28efef70039999f7f284a7b15d9b1a514b5906ae3572b136af812b06c2d8`.
+  It contains only the committed source tree and declares core 0.3.10-dev with
+  recovery store v16.
+- The package adds the exact registered Fluidd-bridge fix, missing-temporary-
+  source recovery fix, and v16 migration coverage preserving the approved
+  reference plus distinct v14/v15 recovery bundles. Focused affected tests pass
+  on Python 3.15.2 and 3.9.25.
+- Another target update is a new transaction and is **not authorized** by the
+  previous 0.3.9-dev approval. It would only migrate the independently owned
+  Helper Script core/recovery, preserving reference/history, Fluidd/Mainsail
+  files and native Creality services; it includes no camera install, native
+  service restart, reboot, movement, heating, homing, calibration, printing or
+  CFS actuation. It will stop/restart only registered Helper Script Fluidd and
+  Mainsail services and then require stock/recovery/4408/4409/7125 checks.
+- The separate process `mainsail-fix-v1` is still scanning the reference on an
+  inaccessible SSH TTY and has no transaction lock. Do not stage or run the new
+  package on the target until that process ends or its owner-approved scope is
+  established.
+
+### Checkpoint correction — 4 December 2026
+
+A read-only SSH query using the existing enrolled key confirmed that the exact
+`mainsail-fix-v1` bootstrap process (PID 5547) has exited. The process blocker
+is resolved. The corrected 0.3.10-dev/recovery-v16 package remains unapplied
+and requires separate owner authorization before a new target update.
+
+## Current corrective checkpoint — 4 December 2026
+
+The owner has since authorized all work necessary to finish the task; the
+earlier request for separate approval of the corrected package is superseded.
+The second update failure has a confirmed root cause: legacy Fluidd route
+metadata was hashed with the core recovery bridge while route activation used
+the exact registered feature bridge. The 0.3.11-dev/recovery-v17 source now
+uses the registry-verified feature bridge for both steps. Four focused tests
+pass on CPython 3.15.2 and 3.9.25.
+
+After the failed 0.3.10-dev attempt, independent recovery v15 and retained
+recovery v16 both completed --verify successfully, including approved native
+stock integrity. The installed core remains 0.3.9-dev. The owned Fluidd
+supervisor was stopped to contain its crash loop; its registry entry and
+registered boot links remain. Native Moonraker 7125 and Mainsail 4409 were
+responsive, while HTTP 200 on 4408 alone does not establish Full Fluidd health.
+No native service/configuration or printer hardware was operated.
+
+Next: locally commit and package the focused v0.3.11-dev/recovery-v17 fix,
+verify the package digest and staged contents, then perform the already
+authorized bounded core update without reboot or hardware commands. Require
+the updater to recover the registered Fluidd service and verify core,
+ownership, baseline, reference, history, independent recovery, native stock,
+Moonraker 7125, Fluidd 4408, and Mainsail 4409 before resuming the separately
+authorized Option 05 camera installation. Do not manually enable Fluidd or
+activate the camera outside the transaction.

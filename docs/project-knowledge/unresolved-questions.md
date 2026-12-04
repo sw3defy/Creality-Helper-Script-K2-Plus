@@ -562,3 +562,30 @@ and a concrete bounded installation procedure receives separate owner approval.
 - A separate `mainsail-fix-v1` bootstrap process remains on the printer while
   reading approved reference files; it holds no transaction lock. Its exact
   terminal/prompt state is not available here. Do not send it approval input.
+
+### Updated target status after 0.3.10 retry — 4 December 2026
+
+- The `mainsail-fix-v1` preflight process is confirmed exited; this supersedes
+  the preceding active-process note.
+- Core 0.3.10-dev/recovery v16 failed during Full Fluidd recovery. The target
+  remains on core 0.3.9-dev/recovery v15; independent recovery/stock checks
+  passed after the attempt.
+- Full Fluidd's registered procd service was stopped to contain its crash
+  loop; the registry still says active and its boot links remain. Do not reboot
+  until the feature is repaired and verified.
+- Source now has a corrected feature-bridge digest-generation fix and recovery
+  v17 migration coverage. Focused offline tests pass on Python 3.15.2 and
+  3.9.25. A new exact package, target update, Fluidd browser recovery, and
+  camera installation/acceptance remain pending.
+
+### Superseding authorization and recovery state — 4 December 2026
+
+The owner authorized all work necessary to finish the task; no separate
+approval for the corrected package is pending. Independent recovery v15 and
+retained v16 both passed --verify after the failed 0.3.10 update. The service
+remains stopped for containment. The 0.3.11-dev/recovery-v17 code correction
+is focused-tested but is not yet packaged or installed. Target update,
+automatic Full Fluidd recovery/browser acceptance, and Option 05 installation
+remain genuinely unfinished. Physical motion, heating, homing, calibration,
+printing, CFS actuation, reboot, and native service/configuration changes
+remain prohibited.

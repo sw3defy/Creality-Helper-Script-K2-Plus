@@ -11,6 +11,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -175,9 +176,12 @@ class StockFirstBootstrapTests(unittest.TestCase):
         prior_v15 = library / "approved-recovery-v15" / key
         prior_v15.parent.mkdir(mode=0o700)
         shutil.copytree(current, prior_v15)
-        # Give the synthetic v14 and v15 bundles distinct recovery support
-        # while keeping each digest manifest valid. The v16 migration must
-        # preserve both previously accepted bundles byte-for-byte.
+        prior_v16 = library / "approved-recovery-v16" / key
+        prior_v16.parent.mkdir(mode=0o700)
+        shutil.copytree(current, prior_v16)
+        # Give the synthetic v14, v15, and v16 bundles distinct recovery support
+        # while keeping each digest manifest valid. The v17 migration must
+        # preserve all previously accepted bundles byte-for-byte.
         old_support = prior_v14 / "scripts/stock-first-recovery.py"
         with old_support.open("ab") as stream:
             stream.write(b"\n# synthetic recovery-v14 support\n")
@@ -196,6 +200,15 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap.sha256_file(str(prior_v15_support))
         prior_v15_manifest_path.write_bytes(bootstrap.canonical(prior_v15_manifest))
         bootstrap.verify_retained_recovery(str(prior_v15), key, build)
+        prior_v16_support = prior_v16 / "scripts/stock-first-recovery.py"
+        with prior_v16_support.open("ab") as stream:
+            stream.write(b"\n# synthetic recovery-v16 support\n")
+        prior_v16_manifest_path = prior_v16 / "manifest.json"
+        prior_v16_manifest = json.loads(prior_v16_manifest_path.read_text())
+        prior_v16_manifest["files"]["scripts/stock-first-recovery.py"] = \
+            bootstrap.sha256_file(str(prior_v16_support))
+        prior_v16_manifest_path.write_bytes(bootstrap.canonical(prior_v16_manifest))
+        bootstrap.verify_retained_recovery(str(prior_v16), key, build)
         old_bytes = {path.relative_to(old).as_posix(): path.read_bytes()
                      for path in old.rglob("*") if path.is_file()}
         prior_v2_bytes = {path.relative_to(prior_v2).as_posix(): path.read_bytes()
@@ -206,12 +219,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
                            for path in prior_v14.rglob("*") if path.is_file()}
         prior_v15_bytes = {path.relative_to(prior_v15).as_posix(): path.read_bytes()
                            for path in prior_v15.rglob("*") if path.is_file()}
+        prior_v16_bytes = {path.relative_to(prior_v16).as_posix(): path.read_bytes()
+                           for path in prior_v16.rglob("*") if path.is_file()}
         approved_before = {name: (old / name).read_bytes()
                            for name in bootstrap._retained_paths()}
         reference_manifest = (library / key / "manifest.json").read_bytes()
 
         # Model the camera cross-store recovery update: the active source has
-        # new recovery support, while accepted v14 and v15 bundles stay intact.
+        # new recovery support, while accepted v14-v16 bundles stay intact.
         support = self.install / "scripts/stock-first-recovery.py"
         with support.open("ab") as stream:
             stream.write(b"\n# synthetic recovery-v16 migration fixture\n")
@@ -262,6 +277,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(prior_v15_bytes, {
             path.relative_to(prior_v15).as_posix(): path.read_bytes()
             for path in prior_v15.rglob("*") if path.is_file()})
+        self.assertEqual(prior_v16_bytes, {
+            path.relative_to(prior_v16).as_posix(): path.read_bytes()
+            for path in prior_v16.rglob("*") if path.is_file()})
         self.assertEqual(bootstrap._publish_retained_recovery(*args, rename), migrated)
 
     def test_existing_recovery_bundle_rejects_changed_recovery_support(self):
@@ -1854,6 +1872,47 @@ class StockFirstBootstrapTests(unittest.TestCase):
                          for root in protected for path in root.rglob("*") if path.is_file()}
         self.assertEqual(fixture_before, fixture_after)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_legacy_fluidd_route_digest_uses_registered_feature_server(self):
+        with tempfile.TemporaryDirectory(prefix="stock-first-fluidd-route-migration-") as temp:
+            install = pathlib.Path(temp) / "stock-first-helper"
+            feature_server = install / "features/fluidd/server.py"
+            feature_server.parent.mkdir(parents=True)
+            feature_server.write_bytes(b"registered v14 Fluidd server bridge")
+            feature_server.chmod(0o600)
+            relative = "features/fluidd/server.py"
+            registry = {"features": {"fluidd": {
+                "transaction_state": "active",
+                "owned_paths": [bootstrap._registry_entry(str(install), relative)],
+            }}}
+            service_module = types.ModuleType("stock_first_update_fluidd_service_fixture")
+            service_module.SERVER_REL = relative
+            captured = {}
+            service_module.configure_feature = lambda _feature: None
+            service_module._feature_owned_source = (
+                lambda _registry, _root, _feature, _relative: str(feature_server))
+
+            def presentation(_files, _root, **kwargs):
+                captured.update(kwargs)
+                return {"presentation": {"schema": 1}}
+
+            service_module.fluidd_presentation_metadata = presentation
+            mounts_module = types.ModuleType("stock_first_update_fluidd_mounts_fixture")
+            service_spec = types.SimpleNamespace(loader=types.SimpleNamespace(
+                exec_module=lambda _module: None))
+            mounts_spec = types.SimpleNamespace(loader=types.SimpleNamespace(
+                exec_module=lambda _module: None))
+            with mock.patch.object(bootstrap.importlib.util,
+                                   "spec_from_file_location",
+                                   side_effect=[service_spec, mounts_spec]), \
+                    mock.patch.object(bootstrap.importlib.util,
+                                      "module_from_spec",
+                                      side_effect=[service_module, mounts_module]):
+                record = bootstrap._prepare_legacy_fluidd_presentation(
+                    str(TESTS.parent), str(install), registry)
+            self.assertEqual(record["schema"], 1)
+            self.assertEqual(captured["server_source"], str(feature_server))
+            self.assertIs(captured["mounts_module"], mounts_module)
 
     def test_core_update_preserves_active_fluidd_runtime_registry_and_bytes(self):
         # The route migration must compare active Fluidd against both ROM and

@@ -494,3 +494,13 @@ the native route and reject unknown or stacked mounts.
 This decision follows the verified failure of core 0.3.9-dev/recovery v15.
 Offline corrections are implemented and focused tests pass on Python 3.15.2
 and 3.9.25, but no corrected package has been installed or physically accepted.
+
+The 0.3.10-dev attempt showed that using the feature-owned bridge only during
+activation is insufficient: migration must compute the pinned public-tree
+digest from that same exact feature-owned bridge. The migration now verifies
+the registered `features/fluidd/server.py` and passes it into digest generation;
+normal first-time installation still uses the core-owned recovery bridge. This
+keeps feature package identity authoritative and prevents an update from
+silently substituting a bridge that the active feature did not register.
+Recovery store v17 carries this correction. The target attempt failed and the
+corrected source remains offline until packaged and verified.

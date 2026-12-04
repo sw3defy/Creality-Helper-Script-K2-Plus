@@ -818,3 +818,25 @@ passes. No camera files, go2rtc binary, or Moonraker webcam records were
 installed or changed. The earlier stale-bytecode blocker and “update stopped
 before publication” statements are superseded by this entry; retain them as
 historical chronology. HFR cadence remains 0/3 after HFR-002.
+
+## Corrected core update follow-up — 4 December 2026
+
+| Check | Result and provenance | Limits |
+|---|---|---|
+| Core 0.3.10-dev / recovery v16 physical update | **FAIL:** owner-authorized update staged and published, but Full Fluidd stayed unhealthy; transaction reported recovery unverified. Independent recovery v15 `--verify` then passed. Registry remained 0.3.9-dev, no transaction journal remained, and native Moonraker 7125, 4408 HTTP, and Mainsail 4409 health returned HTTP 200. | Direct read-only observation after the failed operation. No native service/configuration or hardware command was changed. |
+| Failure cause | **FAIL (confirmed source/runtime mismatch):** procd log repeatedly said “The staged public Fluidd tree differs from its manifest.” The activation path used the registry-verified Fluidd feature bridge, but `_prepare_legacy_fluidd_presentation` computed `public_tree_sha256` through `fluidd_presentation_metadata`, which still selected the core recovery bridge. Thus the bridge/digest inconsistency remained after the first partial correction. | Private printer operation log and procd log; exact source call chain reviewed locally. |
+| Crash-loop containment | **PASS:** verified all three registered Fluidd procd resources against ownership metadata, then stopped only `/etc/init.d/stock-first-fluidd`. It reports inactive. Native Moonraker, native 4408 HTTP route, and Mainsail 4409 health remained HTTP 200. | Full Fluidd registry still says active and its boot links remain registered; no reboot. This was containment, not feature acceptance. |
+| Corrected source regression | **PASS (offline):** legacy migration passes the exact registry-verified feature server to presentation digest generation; the digest builder honors that source. The targeted migration and recovery-store migration tests pass under Python 3.15.2 and 3.9.25 as root in WSL ext4 scratch. | Focused results only. The physical corrected package is not yet prepared or deployed; do not mark Full Fluidd or Option 05 accepted. |
+
+Source now advances to core `0.3.11-dev` and retained recovery store v17. Recovery
+migration coverage preserves v14, v15, and v16 bundles. The target remains on
+core 0.3.9-dev/recovery v15 with Full Fluidd stopped and native Fluidd available
+on 4408. No camera or go2rtc files/webcam records were installed. HFR remains
+0/3 after HFR-002.
+
+Follow-up read-only target verification found that the failed 0.3.10-dev
+update had retained recovery v16 before publication. Independent --verify
+for both v15 and v16 exited 0, each including approved stock integrity. The
+installed core remains 0.3.9-dev and its Helper Script Fluidd service remains
+stopped for crash-loop containment. The owner has authorized the corrected
+package and further task work; update and browser acceptance remain pending.

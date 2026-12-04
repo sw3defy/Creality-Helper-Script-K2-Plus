@@ -179,3 +179,37 @@ Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` is pushed and match
 - Confirmed source fixes in working tree: route activation now verifies/uses the registered feature-owned Fluidd server/bridge; `restore_fluidd` only validates the temporary source if an exact Full Fluidd target mount exists. Added focused synthetic regressions. Offline: mount module 16 tests (one pre-existing skip) and Fluidd package-binding class 4 tests pass under Ubuntu WSL Python 3.15.2 and 3.9.25. Full feature-service module from `/mnt/c` had POSIX metadata fixture failures due NTFS path semantics; do not count it as a pass. Full regression was not rerun.
 - A separate interactive process remains on the printer: PID 5547, source `/mnt/UDISK/.stock-first-staging/mainsail-fix-v1/stock-first-source-mainsail-fix-v1/.../stock-first-bootstrap.py --update --menu`, TTY `/dev/pts/2`. It was given no approval input. SIGINT did not stop it; read-only `lsof` showed it reading an approved ROM package-list file, and it held no transaction lock. Do not call it canceled or start another printer mutation until its state is resolved.
 - **Next:** finish local diff review and test evidence. Prepare owner-controlled core `0.3.10-dev`/recovery v16 package and exact digest; a new physical update is a materially different package and needs separate confirmation. Do not install camera or manually start/restart features. Keep motion/heat/homing/calibration/printing/CFS/reboot and native-service restrictions in force. HFR remains 0/3 after HFR-002.
+
+## Corrective package ready for review — 4 December 2026
+
+- Local commit `11927149d0131cdb489807bb2957a7053e8f04b9` on `development/stock-first`; no push was made. This follows the owner's instruction to leave GitHub/public documentation to the other assistant. Unrelated untracked `/` remains untouched.
+- Archive `stock-first-helper-0.3.10-dev-1192714.tar`, SHA-256 `600a28efef70039999f7f284a7b15d9b1a514b5906ae3572b136af812b06c2d8`, was generated from that exact tracked commit in private temporary storage. It includes core 0.3.10-dev and recovery v16.
+- Final focused tests: `test_stock_first_mounts` 16 run, 1 pre-existing skip; `FluiddPackageBindingTests` 4/4; recovery v16 migration test 1/1. All passed under Python 3.15.2 and 3.9.25. Full regression was not rerun. `git diff --check` passed before commit.
+- Target remains on core 0.3.9-dev/recovery v15. Independent v15 verifier and stock integrity pass. Full Fluidd remains unavailable; native Fluidd returns at 4408, Mainsail health at 4409 and native Moonraker at 7125 returned HTTP 200. No camera installed and no Moonraker webcam records changed.
+- PID 5547 remains active on a separate SSH TTY running `mainsail-fix-v1 ... --update --menu`; it is still reading approved reference files and holds no lock. No approval input was sent. SIGINT did not stop it. Do not run another printer mutation while it remains active.
+- **Owner action required before physical continuation:** authorize the exact 0.3.10-dev/recovery-v16 archive above after the independent staged Mainsail preflight ends or is explicitly canceled. Then the update can be performed, verified, and the already-authorized camera operation resumed if all gates pass. No motion, heat, homing, calibration, print, CFS actuation, reboot or native service/configuration change is part of the update.
+- **Checkpoint correction, 4 December 2026:** a read-only SSH check using the existing enrolled key confirmed PID 5547 has exited. The preflight-process blocker is resolved. The 0.3.10-dev/recovery-v16 update still requires separate owner authorization because it is a corrected package distinct from the previously approved 0.3.9-dev package.
+
+### Active continuation checkpoint — 4 December 2026
+
+The owner has now explicitly approved all work necessary to finish the active
+task, superseding older statements that package approval was pending. The
+authorized 0.3.10-dev/recovery-v16 attempt failed because route migration
+computed its Fluidd digest from the core bridge while activation used the
+registry-verified feature bridge. Recovery v15 and retained recovery v16 both
+passed independent --verify after failure. The core remains 0.3.9-dev;
+Full Fluidd's owned procd service is stopped as crash-loop containment, with
+its registry and boot resources intact. Native Moonraker 7125 and Mainsail
+4409 responded; 4408 HTTP 200 is not Full Fluidd acceptance.
+
+The focused correction is in the current worktree: migration passes the exact
+registered Fluidd feature server into presentation digest generation; first
+install retains the existing core bridge. Recovery store is v17 and the core
+version is 0.3.11-dev. Four affected tests pass on Python 3.15.2 and 3.9.25.
+Next action: review and commit this code/docs checkpoint locally, build a
+tracked-source package from that commit, verify digest/contents, transfer into
+a fresh root-only target staging directory, and run the already-authorized
+transaction. No reboot or hardware action is authorized. Continue to Option 05
+only after all core/recovery/native/frontend gates pass; camera installation
+is separately authorized from the prior task. No public GitHub work or push.
+Preserve unrelated untracked / and all existing staging artifacts.
