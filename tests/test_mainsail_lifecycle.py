@@ -669,6 +669,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 "features/fluidd/manifest.json": json.dumps({
                     "version": "1.38.1", "package_sha256": "a" * 64,
                 }).encode("ascii"),
+                "features/fluidd/server.py": b"registered Fluidd bridge fixture",
                 "features/fluidd/www/index.html": b"<html>fluidd</html>",
             }
             owned = []
@@ -701,12 +702,18 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                         return
                     module.configure_feature = lambda value: captured.setdefault(
                         "profile", value)
+                    module.SERVER_REL = "features/fluidd/server.py"
+                    module._feature_owned_source = (
+                        lambda _registry, _root, _feature, relative:
+                        str(root / relative))
 
-                    def metadata(files, app_root, system_root="/", mounts_module=None):
+                    def metadata(files, app_root, system_root="/", mounts_module=None,
+                                 server_source=None):
                         captured["files"] = files
                         captured["app_root"] = app_root
                         captured["system_root"] = system_root
                         captured["passed_mounts_module"] = mounts_module
+                        captured["server_source"] = server_source
                         return expected
 
                     module.fluidd_presentation_metadata = metadata
@@ -728,6 +735,8 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             self.assertEqual(captured["profile"], "fluidd")
             self.assertEqual(captured["app_root"], str(root))
             self.assertEqual(captured["system_root"], "/target-root")
+            self.assertEqual(captured["server_source"],
+                             str(root / "features/fluidd/server.py"))
             self.assertIs(captured["passed_mounts_module"],
                           captured["mounts_module"])
             self.assertEqual(set(captured["files"]), set(assets))
