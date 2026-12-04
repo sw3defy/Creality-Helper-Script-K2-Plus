@@ -8,6 +8,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import ThreadingHTTPServer
 
 
@@ -76,6 +77,12 @@ class MainsailServerTests(unittest.TestCase):
         self.addCleanup(connection.close)
         connection.request("GET", "/healthz")
         response = connection.getresponse()
+        self.assertEqual(response.status, 503)
+        response.read()
+
+        with mock.patch.object(mainsail, "moonraker_http_ready", return_value=True):
+            connection.request("GET", "/healthz")
+            response = connection.getresponse()
         self.assertEqual(response.status, 200)
         self.assertEqual(json.loads(response.read()), {
             "status": "ok", "feature": "mainsail", "version": "2.19.0",
@@ -94,7 +101,9 @@ class MainsailServerTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(response.read(), mainsail.AUTH_BRIDGE_JS.encode("utf-8"))
         connection.request("POST", "/printer/print/start")
-        self.assertEqual(connection.getresponse().status, 405)
+        # With no native Moonraker fixture, a printer write route must fail
+        # visibly instead of falling through to the frontend SPA.
+        self.assertEqual(connection.getresponse().status, 502)
 
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
                          "secure static-tree fixture requires root metadata")

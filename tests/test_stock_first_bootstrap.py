@@ -1806,18 +1806,39 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
 
     def test_core_update_preserves_active_fluidd_runtime_registry_and_bytes(self):
+        # The route migration must compare active Fluidd against both ROM and
+        # the device-specific approved reference. Seed the synthetic native
+        # tree before first install so reference capture records that baseline.
+        native_rom = self.fx.root / "rom/usr/share/fluidd"
+        native_rom.mkdir(parents=True)
+        (native_rom / "index.html").write_bytes(b"native Fluidd fixture")
+        native_active = self.fx.root / "usr/share/fluidd"
+        native_active.mkdir(parents=True)
+        (native_active / "index.html").write_bytes(b"native Fluidd fixture")
         self.install_first()
         registry_path = self.install / bootstrap.REGISTRY_NAME
         registry = json.loads(registry_path.read_bytes())
-        relative = "features/fluidd/index.html"
+        relative = "features/fluidd/www/index.html"
         feature_file = self.install / relative
         feature_file.parent.mkdir(parents=True, mode=0o700)
-        feature_file.parent.parent.chmod(0o700)
-        feature_file.write_bytes(b"verified active frontend fixture")
+        for directory in feature_file.parents:
+            if directory == self.install:
+                break
+            directory.chmod(0o700)
+        feature_file.write_bytes(b"<html><head></head><body>Fluidd fixture</body></html>")
         feature_file.chmod(0o600)
+        manifest_relative = "features/fluidd/manifest.json"
+        manifest_file = self.install / manifest_relative
+        manifest_file.write_text(json.dumps({
+            "version": "1.38.1", "package_sha256": "d" * 64,
+        }), encoding="ascii")
+        manifest_file.chmod(0o600)
         registry["features"]["fluidd"] = {
             "version": "1.38.1", "transaction_state": "active",
-            "owned_paths": [bootstrap._registry_entry(str(self.install), relative)],
+            "owned_paths": [
+                bootstrap._registry_entry(str(self.install), relative),
+                bootstrap._registry_entry(str(self.install), manifest_relative),
+            ],
             "runtime": {
                 "pid": 9876, "start_ticks": 4321,
                 "boot_id": "12345678-1234-1234-1234-123456789abc",
@@ -1838,7 +1859,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         )
         actual = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(actual["features"]["fluidd"], expected)
-        self.assertEqual(feature_file.read_bytes(), b"verified active frontend fixture")
+        self.assertEqual(feature_file.read_bytes(),
+                         b"<html><head></head><body>Fluidd fixture</body></html>")
 
     def test_core_update_preserves_optional_files_and_rolls_back_after_exchange(self):
         self.install_first()
