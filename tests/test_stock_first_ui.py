@@ -47,6 +47,27 @@ class StockFirstUITests(unittest.TestCase):
             "features": {"mainsail": {"transaction_state": "disabled"}},
         }), "INSTALLED")
 
+    def test_frontend_menu_status_refreshes_after_install_action(self):
+        class Bootstrap:
+            REGISTRY_NAME = "ownership-registry.json"
+
+            @staticmethod
+            def validate_registry(path, root):
+                self.assertEqual(path, os.path.join("/app", "ownership-registry.json"))
+                self.assertEqual(root, "/app")
+                return {"features": {"mainsail": {"transaction_state": "active"}}}
+
+        with mock.patch.object(menu_module, "_fluidd_status", return_value="HEALTHY") as fluidd, \
+                mock.patch.object(menu_module, "_mainsail_status", return_value="HEALTHY") as mainsail:
+            registry, statuses = menu_module._refresh_frontend_statuses(
+                ui_module, "/app", Bootstrap, {"features": {}},
+                {3: "AVAILABLE", 4: "AVAILABLE"})
+        self.assertEqual(statuses[3], "HEALTHY")
+        self.assertEqual(statuses[4], "HEALTHY")
+        self.assertIn("mainsail", registry["features"])
+        fluidd.assert_called_once()
+        mainsail.assert_called_once()
+
     def test_menu_option_04_dispatches_to_mainsail_lifecycle(self):
         with mock.patch.object(menu_module, "_mainsail_action") as action:
             menu_module._dispatch_frontend_action(4, "ui", "/app", "bootstrap")

@@ -421,23 +421,50 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         if result.returncode != 0:
             raise RuntimeError("Registered add-on service {} failed to {}".format(
                 feature_id, action))
+        if action == "stop" and feature_id == "fluidd":
+            service_path = os.path.join(
+                install_root, "scripts", "stock-first-feature-service.py")
+            spec = importlib.util.spec_from_file_location(
+                "stock_first_bootstrap_fluidd_route_restore", service_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("Fluidd route recovery support is unavailable")
+            service = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(service)
+            configure = getattr(service, "configure_feature", None)
+            if configure is not None:
+                configure("fluidd")
+            restore = getattr(service, "restore_registered_fluidd_route", None)
+            if restore is not None:
+                restore(install_root)
     if action == "start":
         for feature_id, _init_path in active:
             if feature_id not in ("fluidd", "mainsail"):
                 continue
-            deadline = time.monotonic() + 15.0
+            service_path = os.path.join(
+                install_root, "scripts", "stock-first-feature-service.py")
+            spec = importlib.util.spec_from_file_location(
+                "stock_first_bootstrap_{}_health".format(feature_id), service_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("{} service health support is unavailable".format(
+                    feature_id.capitalize()))
+            service = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(service)
+            configure = getattr(service, "configure_feature", None)
+            if configure is not None:
+                configure(feature_id)
+            health_timeout = getattr(service, "PROCD_HEALTH_TIMEOUT", 15.0)
+            if (isinstance(health_timeout, bool) or
+                    not isinstance(health_timeout, (int, float)) or
+                    not 1.0 <= health_timeout <= 120.0):
+                raise RuntimeError("{} service health timeout is invalid".format(
+                    feature_id.capitalize()))
+            deadline = time.monotonic() + health_timeout
             while time.monotonic() < deadline:
                 try:
                     if feature_id == "fluidd":
-                        service_path = os.path.join(
-                            install_root, "scripts", "stock-first-feature-service.py")
-                        spec = importlib.util.spec_from_file_location(
-                            "stock_first_bootstrap_fluidd_health", service_path)
-                        if spec is None or spec.loader is None:
-                            raise RuntimeError("Fluidd route health support is unavailable")
-                        service = importlib.util.module_from_spec(spec)
-                        spec.loader.exec_module(service)
-                        service.configure_feature("fluidd")
+                        if (configure is None and
+                                getattr(service, "FEATURE_ID", None) != feature_id):
+                            raise RuntimeError("The retained Fluidd service profile is incompatible")
                         service_bootstrap = service._load_bootstrap_module(install_root)
                         healthy = service.procd_health(install_root, service_bootstrap)
                     else:
@@ -459,6 +486,50 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             else:
                 raise RuntimeError("{} did not recover after the core update".format(
                     feature_id.capitalize()))
+
+
+def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
+                                         system_root="/"):
+    """Build route metadata for an active pre-route Fluidd install."""
+    fluidd = registry.get("features", {}).get("fluidd")
+    if (not fluidd or fluidd.get("transaction_state") != "active" or
+            isinstance(fluidd.get("presentation"), dict)):
+        return None
+    service_path = os.path.join(source_root, "scripts",
+                                "stock-first-feature-service.py")
+    spec = importlib.util.spec_from_file_location(
+        "stock_first_update_fluidd_presentation", service_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Incoming Fluidd presentation migration support is unavailable")
+    service = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(service)
+    service.configure_feature("fluidd")
+    mounts_path = os.path.join(source_root, "scripts", "stock-first-mounts.py")
+    mounts_spec = importlib.util.spec_from_file_location(
+        "stock_first_update_fluidd_mounts", mounts_path)
+    if mounts_spec is None or mounts_spec.loader is None:
+        raise RuntimeError("Incoming Fluidd mount support is unavailable")
+    mounts_module = importlib.util.module_from_spec(mounts_spec)
+    mounts_spec.loader.exec_module(mounts_module)
+    files = {}
+    for item in fluidd.get("owned_paths", []):
+        relative = item.get("path", "")
+        if not relative.startswith("features/fluidd/"):
+            continue
+        path = os.path.join(install_root, *relative.split("/"))
+        data = read_bytes(path)
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != item.get("sha256"):
+            raise RuntimeError("An installed Fluidd asset changed before route migration")
+        files[relative] = (data, digest, item.get("mode"))
+    presentation = service.fluidd_presentation_metadata(
+        files, install_root, system_root=system_root,
+        mounts_module=mounts_module)
+    if (not isinstance(presentation, dict) or
+            not isinstance(presentation.get("presentation"), dict) or
+            presentation["presentation"].get("schema") != 1):
+        raise RuntimeError("Incoming Fluidd presentation metadata is invalid")
+    return presentation["presentation"]
 
 
 def registered_active_addon_services(registry):
@@ -995,7 +1066,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v9"
+RECOVERY_STORE = "approved-recovery-v14"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1778,6 +1849,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     ui.progress("Validating live stock with the incoming integrity checker...")
     if check_with_incoming(install) != 0:
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
+    fluidd_presentation = _prepare_legacy_fluidd_presentation(
+        source_root, install, previous_registry, system_root=system_root)
+    if fluidd_presentation is not None:
+        if not ui.confirm(
+                "This will migrate Full Fluidd to the reversible port-4408 "
+                "presentation. Native Fluidd files and nginx configuration "
+                "will remain unchanged."):
+            ui.final_result("Operation cancelled", "The current installation remains unchanged.")
+            if logger:
+                logger.record("fluidd_route_migration_cancelled", {
+                    "transaction_state": "not-started"})
+            return install
 
     if logger:
         logger.record("update_preflight_passed", {
@@ -1828,8 +1911,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             if read_bytes(target) != expected:
                 raise RuntimeError("Approved baseline or inventory changed during update staging.")
         registry = _registry_for_core(stage)
-        registry["features"].update(_copy_installed_features(
-            install, stage, previous_registry))
+        retained_features = _copy_installed_features(
+            install, stage, previous_registry)
+        if fluidd_presentation is not None:
+            retained_features["fluidd"] = dict(retained_features["fluidd"])
+            retained_features["fluidd"]["presentation"] = fluidd_presentation
+        registry["features"].update(retained_features)
         registry_path = os.path.join(stage, REGISTRY_NAME)
         write_exclusive(registry_path, json.dumps(
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")

@@ -463,6 +463,38 @@ class RecoveryManager:
             raise RecoveryError(reason)
         return registry
 
+    def _verify_static_feature_preconditions(self):
+        """Verify a static feature transaction without Complete Uninstall gates.
+
+        Optional features may be installed, updated, or removed while another
+        registered add-on is active. The transaction stages the complete owned
+        tree and preserves the other feature records and resources. Keep the
+        same idle, ownership, history, stock-integrity, and native-health
+        checks, but do not require all add-ons to be disabled or stripped of
+        their service resources; those two conditions belong only to Complete
+        Uninstall.
+        """
+        try:
+            status = self.state_probe()
+        except Exception as error:
+            raise RecoveryError(
+                "Native printer state is unavailable; feature transaction is blocked.") from error
+        safe, reason = evaluate_static_uninstall_status(status)
+        if not safe:
+            raise RecoveryError(reason)
+        registry = self._validate_installation()
+        reference_path = os.path.join(self.app_root, "scripts",
+                                      "stock-first-reference.py")
+        self._load_reference_module(reference_path)
+        if not self._verify_library_history():
+            raise RecoveryError("The device-specific operation history has no verified capture.")
+        if self.stock_check(self.app_root) != 0:
+            raise RecoveryError("Stock integrity is not verified; feature transaction is blocked.")
+        healthy, reason = self.native_check()
+        if not healthy:
+            raise RecoveryError(reason)
+        return registry
+
     def _active_features(self, registry):
         active = []
         for feature_id, feature in registry["features"].items():
@@ -618,7 +650,7 @@ class RecoveryManager:
                                      feature_id in ("fluidd", "mainsail")))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
-            registry = self._verify_static_uninstall_preconditions()
+            registry = self._verify_static_feature_preconditions()
             self._reject_unowned_bytecode()
             bundle, _manifest = self._retained_bundle()
             old = registry["features"].get(feature_id)
@@ -678,7 +710,7 @@ class RecoveryManager:
                 core._sync_directory(self.udisk_root)
                 if fault_hook:
                     fault_hook()
-                if (self._verify_static_uninstall_preconditions() != replacement or
+                if (self._verify_static_feature_preconditions() != replacement or
                         core._verify_install_ownership(stage) != registry or
                         self._run_checker_bundle(bundle) != 0):
                     raise RecoveryError("Optional feature publication could not be verified.")

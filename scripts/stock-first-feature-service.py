@@ -475,7 +475,8 @@ def prepare_fluidd_files(archive_path, expected_sha256=None,
     }
 
 
-def fluidd_presentation_metadata(files, app_root, *, system_root="/"):
+def fluidd_presentation_metadata(files, app_root, *, system_root="/",
+                                 mounts_module=None):
     """Bind a Fluidd package to the verified native ROM/reference and route."""
     if FEATURE_ID != "fluidd":
         raise FeatureError("Only the Full Fluidd profile owns the native route")
@@ -507,7 +508,7 @@ def fluidd_presentation_metadata(files, app_root, *, system_root="/"):
             approved.get("build_fingerprint")):
         raise FeatureError("The device reference differs from the installed approved baseline")
 
-    mounts = _load_fluidd_mounts(app_root, registry)
+    mounts = mounts_module or _load_fluidd_mounts(app_root, registry)
     native_root = os.path.join(system_root, "usr", "share", "fluidd")
     rom_root = os.path.join(system_root, "rom", "usr", "share", "fluidd")
     reference_native = os.path.join(reference_root, "original-rom", "usr", "share", "fluidd")

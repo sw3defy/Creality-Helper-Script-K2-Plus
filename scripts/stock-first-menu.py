@@ -92,8 +92,12 @@ def run(app_root, already_verified=False):
             _stock_moonraker(ui, app_root)
         elif choice == 3:
             _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+            registry, statuses = _refresh_frontend_statuses(
+                ui_module, app_root, bootstrap, registry, statuses)
         elif choice == 4:
             _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+            registry, statuses = _refresh_frontend_statuses(
+                ui_module, app_root, bootstrap, registry, statuses)
         elif choice == 24:
             _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
         elif choice == 25:
@@ -109,6 +113,21 @@ def run(app_root, already_verified=False):
         else:
             name = ui_module.FEATURES[choice]
             ui.status("WARN", name + " is locked pending individual validation.")
+
+
+def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuses):
+    """Refresh frontend menu states after an install, update, disable, or removal."""
+    try:
+        registry = bootstrap.validate_registry(
+            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        statuses = ui_module.safe_status_from_registry(registry)
+        statuses[3] = _fluidd_status(app_root, bootstrap, registry)
+        statuses[4] = _mainsail_status(app_root, bootstrap, registry)
+    except Exception:
+        statuses = dict(statuses)
+        statuses[3] = "UNKNOWN"
+        statuses[4] = "UNKNOWN"
+    return registry, statuses
 
 
 def _fluidd_status(app_root, bootstrap, registry):

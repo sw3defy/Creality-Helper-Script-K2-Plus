@@ -23,8 +23,10 @@ class BindMountTests(unittest.TestCase):
         self.root = pathlib.Path(self.temp.name)
         self.source = self.root / "source"
         self.target = self.root / "target"
+        self.full = self.root / "full"
         self.source.mkdir()
         self.target.mkdir()
+        self.full.mkdir()
         self.current = ""
         self.calls = []
 
@@ -108,6 +110,61 @@ class BindMountTests(unittest.TestCase):
         self.assertTrue(removed)
         self.assertEqual(self.calls, [["umount", str(self.target)]])
 
+    def test_fluidd_view_mountpoint_is_created_with_exact_owner_marker(self):
+        view = self.root / "native-view"
+        digest = hashlib.sha256(b"full-fluidd").hexdigest()
+        mounts._prepare_fluidd_view(str(view), digest)
+        self.assertEqual(view.stat().st_mode & 0o777, 0o700)
+        marker = view / ".stock-first-fluidd-route-owner"
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(marker.read_bytes(), mounts._fluidd_view_marker(digest))
+        self.assertTrue(mounts._remove_fluidd_view_marker(str(view), digest))
+        self.assertFalse(view.exists())
+
+    def test_fluidd_view_does_not_adopt_or_remove_unknown_mountpoint(self):
+        view = self.root / "native-view"
+        view.mkdir(mode=0o700)
+        digest = hashlib.sha256(b"full-fluidd").hexdigest()
+        with self.assertRaises(mounts.MountError):
+            mounts._prepare_fluidd_view(str(view), digest)
+        self.assertTrue(view.is_dir())
+        self.assertEqual(list(view.iterdir()), [])
+        with self.assertRaises(mounts.MountError):
+            mounts._remove_fluidd_view_marker(str(view), digest)
+
+    def test_fluidd_view_cleanup_preserves_unknown_content(self):
+        view = self.root / "native-view"
+        digest = hashlib.sha256(b"full-fluidd").hexdigest()
+        mounts._prepare_fluidd_view(str(view), digest)
+        (view / "unowned.txt").write_text("preserve")
+        with self.assertRaisesRegex(mounts.MountError, "Unknown content"):
+            mounts._remove_fluidd_view_marker(str(view), digest)
+        self.assertEqual((view / "unowned.txt").read_text(), "preserve")
+
+    def test_interrupted_fluidd_activation_recovery_removes_only_owned_view(self):
+        view = self.root / "native-view"
+        digest = hashlib.sha256(b"full-fluidd").hexdigest()
+        native_digest = mounts.tree_digest(str(self.source))
+        mounts._prepare_fluidd_view(str(view), digest)
+        restored = mounts.restore_fluidd(
+            str(self.source), str(view), str(self.full), str(self.target),
+            native_digest, digest, mountinfo_reader=lambda: "")
+        self.assertFalse(restored)
+        self.assertFalse(view.exists())
+
+    def test_interrupted_fluidd_recovery_preserves_unknown_view_content(self):
+        view = self.root / "native-view"
+        digest = hashlib.sha256(b"full-fluidd").hexdigest()
+        native_digest = mounts.tree_digest(str(self.source))
+        mounts._prepare_fluidd_view(str(view), digest)
+        unknown = view / "unowned.txt"
+        unknown.write_text("preserve")
+        with self.assertRaisesRegex(mounts.MountError, "Unknown content"):
+            mounts.restore_fluidd(
+                str(self.source), str(view), str(self.full), str(self.target),
+                native_digest, digest, mountinfo_reader=lambda: "")
+        self.assertEqual(unknown.read_text(), "preserve")
+
     @unittest.skipUnless(os.name == "posix", "symlink test requires POSIX privileges")
     def test_symlink_path_is_rejected(self):
         link = self.root / "link"
@@ -176,7 +233,7 @@ class BindMountTests(unittest.TestCase):
             view = base / "native-view"
             full = base / "full-fluidd"
             target = base / "served"
-            for path in (native, view, full, target):
+            for path in (native, full, target):
                 path.mkdir(mode=0o755)
             (native / "index.html").write_bytes(b"native-fluidd")
             (target / "index.html").write_bytes(b"native-fluidd")
@@ -220,10 +277,13 @@ class BindMountTests(unittest.TestCase):
                 assert module.restore_fluidd(*args)
                 assert pathlib.Path(target, 'index.html').read_bytes() == b'native-fluidd'
                 assert not module.mount_targets(module._read_mountinfo(), view)
+                assert not pathlib.Path(view).exists()
                 # Recovery after interruption between the two mount steps.
+                module._prepare_fluidd_view(view, full_hash)
                 module.ensure_bind(native, view)
                 assert module.restore_fluidd(*args)
                 assert pathlib.Path(target, 'index.html').read_bytes() == b'native-fluidd'
+                assert not pathlib.Path(view).exists()
                 # A pre-existing foreign mount must block activation untouched.
                 foreign = pathlib.Path(target).parent / 'foreign'
                 foreign.mkdir()

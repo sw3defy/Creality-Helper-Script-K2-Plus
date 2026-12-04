@@ -350,12 +350,101 @@ def fluidd_mount_active(native_view, full_source, target, *,
     return True
 
 
+def _fluidd_view_marker(expected_full_digest):
+    if not SHA_RE.fullmatch(str(expected_full_digest)):
+        raise MountError("The Full Fluidd mountpoint identity is invalid")
+    return ("Stock First Fluidd native view\n" + expected_full_digest + "\n").encode("ascii")
+
+
+def _prepare_fluidd_view(native_view, expected_full_digest):
+    """Create and verify the exact, empty native-view mountpoint."""
+    expected = _fluidd_view_marker(expected_full_digest)
+    marker = os.path.join(native_view, ".stock-first-fluidd-route-owner")
+    created = False
+    if not os.path.lexists(native_view):
+        _validate_path(os.path.dirname(native_view))
+        os.mkdir(native_view, 0o700)
+        created = True
+        os.chown(native_view, os.geteuid(), os.getegid())
+        os.chmod(native_view, 0o700)
+    try:
+        _validate_path(native_view)
+        directory_info = os.lstat(native_view)
+        if (directory_info.st_uid != os.geteuid() or
+                directory_info.st_gid != os.getegid() or
+                (directory_info.st_mode & 0o777) != 0o700):
+            raise MountError("The native Fluidd mountpoint ownership is not verified")
+        if created:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            fd = os.open(marker, flags, 0o600)
+            try:
+                os.fchown(fd, os.geteuid(), os.getegid())
+                os.fchmod(fd, 0o600)
+                with os.fdopen(os.dup(fd), "wb") as stream:
+                    stream.write(expected)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        elif not os.path.lexists(marker):
+            raise MountError("An unowned directory blocks the native Fluidd mountpoint")
+        marker_info = os.lstat(marker)
+        if (not os.path.isfile(marker) or os.path.islink(marker) or
+                marker_info.st_uid != os.geteuid() or marker_info.st_gid != os.getegid() or
+                (marker_info.st_mode & 0o777) != 0o600):
+            raise MountError("The native Fluidd mountpoint marker is not verified")
+        with open(marker, "rb") as stream:
+            if stream.read(len(expected) + 1) != expected:
+                raise MountError("The native Fluidd mountpoint marker identity changed")
+        if set(os.listdir(native_view)) != {os.path.basename(marker)}:
+            raise MountError("Unknown content blocks the native Fluidd mountpoint")
+    except BaseException:
+        if created:
+            try:
+                if os.path.isdir(native_view) and not os.listdir(native_view):
+                    os.rmdir(native_view)
+            except OSError:
+                pass
+        raise
+
+
+def _remove_fluidd_view_marker(native_view, expected_full_digest):
+    """Remove only the verified route marker and its now-empty mountpoint."""
+    if not os.path.lexists(native_view):
+        return False
+    _validate_path(native_view)
+    directory_info = os.lstat(native_view)
+    if (directory_info.st_uid != os.geteuid() or directory_info.st_gid != os.getegid() or
+            (directory_info.st_mode & 0o777) != 0o700):
+        raise MountError("The native Fluidd mountpoint ownership is not verified")
+    marker = os.path.join(native_view, ".stock-first-fluidd-route-owner")
+    expected = _fluidd_view_marker(expected_full_digest)
+    if not os.path.lexists(marker):
+        raise MountError("The native Fluidd mountpoint marker is not verified")
+    marker_info = os.lstat(marker)
+    if (not os.path.isfile(marker) or os.path.islink(marker) or
+            marker_info.st_uid != os.geteuid() or marker_info.st_gid != os.getegid() or
+            (marker_info.st_mode & 0o777) != 0o600):
+        raise MountError("The native Fluidd mountpoint marker is not verified")
+    with open(marker, "rb") as stream:
+        if stream.read(len(expected) + 1) != expected:
+            raise MountError("The native Fluidd mountpoint marker identity changed")
+    if set(os.listdir(native_view)) != {os.path.basename(marker)}:
+        raise MountError("Unknown content blocks native Fluidd mountpoint cleanup")
+    os.unlink(marker)
+    os.rmdir(native_view)
+    return True
+
+
 def activate_fluidd(native_root, native_view, full_source, target,
                     expected_native_digest, expected_full_digest, *,
                     runner=subprocess.run, mountinfo_reader=_read_mountinfo,
                     stat_fn=os.stat):
     """Expose Full Fluidd while retaining a read-only verified native view."""
-    for path in (native_root, native_view, full_source, target):
+    for path in (native_root, full_source, target):
         _validate_path(path)
     if len(expected_native_digest) != 64 or len(expected_full_digest) != 64:
         raise MountError("A pinned tree digest is malformed")
@@ -369,6 +458,7 @@ def activate_fluidd(native_root, native_view, full_source, target,
     if target_records:
         if not view_records:
             raise MountError("A Full Fluidd mount has no registered native verification view")
+        _validate_path(native_view)
         verify_bind(full_source, target, mountinfo_reader=mountinfo_reader,
                     stat_fn=stat_fn, read_only=True)
         if tree_digest(native_view) != expected_native_digest:
@@ -378,17 +468,20 @@ def activate_fluidd(native_root, native_view, full_source, target,
         return True
 
     if view_records:
+        _validate_path(native_view)
         if tree_digest(native_view) != expected_native_digest:
             raise MountError("An existing native verification mount is not the approved tree")
     else:
         if tree_digest(native_root) != expected_native_digest:
             raise MountError("The live native Fluidd tree differs from its approved reference")
-        ensure_bind(native_root, native_view, runner=runner,
-                    mountinfo_reader=mountinfo_reader, stat_fn=stat_fn,
-                    read_only=True)
-        if tree_digest(native_view) != expected_native_digest:
-            raise MountError("The native verification view failed its digest check")
     try:
+        if not view_records:
+            _prepare_fluidd_view(native_view, expected_full_digest)
+            ensure_bind(native_root, native_view, runner=runner,
+                        mountinfo_reader=mountinfo_reader, stat_fn=stat_fn,
+                        read_only=True)
+            if tree_digest(native_view) != expected_native_digest:
+                raise MountError("The native verification view failed its digest check")
         ensure_bind(full_source, target, runner=runner,
                     mountinfo_reader=mountinfo_reader, stat_fn=stat_fn,
                     read_only=True)
@@ -413,10 +506,12 @@ def restore_fluidd(native_root, native_view, full_source, target,
                     runner=subprocess.run, mountinfo_reader=_read_mountinfo,
                     stat_fn=os.stat):
     """Restore native Fluidd only after both exact owned mount checks pass."""
-    for path in (native_root, native_view, full_source, target):
+    for path in (native_root, full_source, target):
         _validate_path(path)
     view_records = mount_targets(mountinfo_reader(), native_view)
     target_records = mount_targets(mountinfo_reader(), target)
+    if os.path.lexists(native_view):
+        _validate_path(native_view)
     if len(view_records) > 1 or len(target_records) > 1:
         raise MountError("A Fluidd route contains stacked or ambiguous mounts")
     if target_records:
@@ -433,6 +528,7 @@ def restore_fluidd(native_root, native_view, full_source, target,
     elif not view_records:
         if tree_digest(native_root) != expected_native_digest:
             raise MountError("The unmounted native Fluidd tree differs from its reference")
+        _remove_fluidd_view_marker(native_view, expected_full_digest)
         return False
     if view_records:
         verify_bind(native_root, native_view, mountinfo_reader=mountinfo_reader,
@@ -443,4 +539,5 @@ def restore_fluidd(native_root, native_view, full_source, target,
                     mountinfo_reader=mountinfo_reader, stat_fn=stat_fn)
     if tree_digest(native_root) != expected_native_digest:
         raise MountError("Native Fluidd failed its post-restoration digest check")
+    _remove_fluidd_view_marker(native_view, expected_full_digest)
     return True

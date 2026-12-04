@@ -2,12 +2,16 @@
 """Serve official Mainsail assets with a narrow native-auth browser bridge."""
 
 import argparse
+import base64
 import hashlib
+import http.client
 import http.server
 import json
 import os
 import posixpath
 import re
+import select
+import socket
 import stat
 import sys
 import urllib.parse
@@ -19,6 +23,14 @@ MAX_ASSET_BYTES = 64 * 1024 * 1024
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
 DEFAULT_PORT = 4409
+MOONRAKER_HOST = "127.0.0.1"
+MOONRAKER_PORT = 7125
+MOONRAKER_HTTP_PREFIXES = ("/printer", "/api", "/access", "/machine", "/server")
+PROXY_HOP_HEADERS = frozenset((
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+    "te", "trailer", "transfer-encoding", "upgrade", "proxy-connection"))
+MAX_WEBSOCKET_HEADER = 65536
+PROXY_IO_TIMEOUT = 30.0
 
 # Creality Moonraker exposes these authorization methods over HTTP only.
 # This browser-side bridge invokes the same native endpoints from the original
@@ -243,22 +255,251 @@ def make_handler(root, manifest, files):
     class MainsailHandler(http.server.BaseHTTPRequestHandler):
         server_version = "StockFirstMainsail/1"
         sys_version = ""
+        protocol_version = "HTTP/1.1"
 
         def log_message(self, _format, *args):
             return None
 
-        def do_POST(self):
-            self.send_error(405)
-
-        do_PUT = do_POST
-        do_DELETE = do_POST
-        do_PATCH = do_POST
+        def do_GET(self):
+            self._dispatch(head_only=False)
 
         def do_HEAD(self):
-            self._serve(head_only=True)
+            self._dispatch(head_only=True)
 
-        def do_GET(self):
-            self._serve(head_only=False)
+        def do_POST(self):
+            self._dispatch(head_only=False)
+
+        def do_PUT(self):
+            self._dispatch(head_only=False)
+
+        def do_PATCH(self):
+            self._dispatch(head_only=False)
+
+        def do_DELETE(self):
+            self._dispatch(head_only=False)
+
+        def do_OPTIONS(self):
+            self._dispatch(head_only=False)
+
+        def _dispatch(self, head_only):
+            parsed = urllib.parse.urlsplit(self.path)
+            raw_path = parsed.path
+            if raw_path == "/websocket":
+                if self.command != "GET" or head_only:
+                    self.send_error(405)
+                    return
+                self._proxy_websocket()
+                return
+            if any(raw_path == prefix or raw_path.startswith(prefix + "/")
+                   for prefix in MOONRAKER_HTTP_PREFIXES):
+                self._proxy_http(head_only=head_only)
+                return
+            if self.command not in ("GET", "HEAD"):
+                self.send_error(404)
+                return
+            self._serve(head_only=head_only)
+
+        def _proxy_headers(self, connection):
+            connection_tokens = set(token.strip().lower() for token in
+                                    self.headers.get("Connection", "").split(","))
+            excluded = PROXY_HOP_HEADERS | connection_tokens | {
+                "host", "x-real-ip", "x-forwarded-for", "x-scheme"}
+            connection.putrequest(self.command, self.path, skip_host=True,
+                                  skip_accept_encoding=True)
+            for name, value in self.headers.items():
+                if name.lower() not in excluded:
+                    connection.putheader(name, value)
+            if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+                connection.putheader("Transfer-Encoding", "chunked")
+            host = self.headers.get("Host")
+            if host:
+                connection.putheader("Host", host)
+            client_ip = self.client_address[0]
+            connection.putheader("X-Real-IP", client_ip)
+            connection.putheader("X-Forwarded-For", client_ip)
+            connection.putheader("X-Scheme", "http")
+            connection.endheaders()
+
+        def _proxy_http(self, head_only=False):
+            connection = http.client.HTTPConnection(
+                MOONRAKER_HOST, MOONRAKER_PORT, timeout=PROXY_IO_TIMEOUT)
+            response_started = False
+            try:
+                self._proxy_headers(connection)
+                transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
+                if "chunked" in transfer_encoding:
+                    self._forward_chunked_request(connection)
+                else:
+                    length_text = self.headers.get("Content-Length")
+                    length = int(length_text) if length_text is not None else 0
+                    if length < 0:
+                        raise ValueError("negative content length")
+                    remaining = length
+                    while remaining:
+                        chunk = self.rfile.read(min(65536, remaining))
+                        if not chunk:
+                            raise OSError("incomplete request body")
+                        connection.send(chunk)
+                        remaining -= len(chunk)
+                response = connection.getresponse()
+                self.send_response(response.status, response.reason)
+                response_hop = PROXY_HOP_HEADERS | set(
+                    token.strip().lower() for token in
+                    response.getheader("Connection", "").split(","))
+                for name, value in response.getheaders():
+                    if name.lower() not in response_hop:
+                        self.send_header(name, value)
+                self.send_header("Connection", "close")
+                self.end_headers()
+                response_started = True
+                self.close_connection = True
+                if not head_only:
+                    while True:
+                        chunk = response.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (OSError, ValueError, http.client.HTTPException):
+                if not response_started and not self.wfile.closed:
+                    self.close_connection = True
+                    self.send_error(502, "Native Moonraker HTTP route is unavailable")
+                else:
+                    self.close_connection = True
+            finally:
+                connection.close()
+
+        def _forward_chunked_request(self, connection):
+            while True:
+                line = self.rfile.readline(65537)
+                if not line.endswith(b"\r\n"):
+                    raise OSError("invalid chunked request")
+                try:
+                    size = int(line.split(b";", 1)[0].strip(), 16)
+                except ValueError:
+                    raise OSError("invalid chunked request")
+                connection.send(line)
+                if size == 0:
+                    while True:
+                        trailer = self.rfile.readline(65537)
+                        if not trailer.endswith(b"\r\n"):
+                            raise OSError("invalid chunked trailer")
+                        connection.send(trailer)
+                        if trailer == b"\r\n":
+                            return
+                remaining = size
+                while remaining:
+                    chunk = self.rfile.read(min(65536, remaining))
+                    if not chunk:
+                        raise OSError("incomplete chunked request")
+                    connection.send(chunk)
+                    remaining -= len(chunk)
+                ending = self.rfile.read(2)
+                if ending != b"\r\n":
+                    raise OSError("invalid chunk ending")
+                connection.send(ending)
+
+        def _proxy_websocket(self):
+            upgrade = self.headers.get("Upgrade", "").lower()
+            connection_tokens = set(token.strip().lower() for token in
+                                    self.headers.get("Connection", "").split(","))
+            key = self.headers.get("Sec-WebSocket-Key", "")
+            if (upgrade != "websocket" or "upgrade" not in connection_tokens or
+                    self.headers.get("Sec-WebSocket-Version") != "13" or not key):
+                self.send_error(400, "Invalid WebSocket upgrade request")
+                return
+            upstream = None
+            response_started = False
+            try:
+                upstream = socket.create_connection(
+                    (MOONRAKER_HOST, MOONRAKER_PORT), timeout=PROXY_IO_TIMEOUT)
+                upstream.settimeout(PROXY_IO_TIMEOUT)
+                request = ["GET {} HTTP/1.1\r\n".format(self.path)]
+                excluded = {"host", "x-real-ip", "x-forwarded-for", "x-scheme",
+                            "proxy-connection"}
+                for name, value in self.headers.items():
+                    if name.lower() not in excluded:
+                        request.append("{}: {}\r\n".format(name, value))
+                host = self.headers.get("Host")
+                if host:
+                    request.append("Host: {}\r\n".format(host))
+                client_ip = self.client_address[0]
+                request.extend(("X-Real-IP: {}\r\n".format(client_ip),
+                                "X-Forwarded-For: {}\r\n".format(client_ip),
+                                "X-Scheme: http\r\n", "\r\n"))
+                upstream.sendall("".join(request).encode("latin-1"))
+                response_head = bytearray()
+                while not response_head.endswith(b"\r\n\r\n"):
+                    chunk = upstream.recv(1)
+                    if not chunk:
+                        raise OSError("Moonraker closed the WebSocket handshake")
+                    response_head.extend(chunk)
+                    if len(response_head) > MAX_WEBSOCKET_HEADER:
+                        raise OSError("Moonraker WebSocket headers exceed the limit")
+                lines = response_head.decode("latin-1").split("\r\n")
+                status_parts = lines[0].split(" ", 2)
+                if len(status_parts) < 2 or status_parts[1] != "101":
+                    self.connection.sendall(response_head)
+                    response_started = True
+                    self._relay_until_close(upstream)
+                    return
+                response_headers = {}
+                for line in lines[1:]:
+                    if ":" in line:
+                        name, value = line.split(":", 1)
+                        response_headers[name.strip().lower()] = value.strip()
+                expected_accept = base64.b64encode(hashlib.sha1(
+                    (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")
+                ).digest()).decode("ascii")
+                if (response_headers.get("upgrade", "").lower() != "websocket" or
+                        "upgrade" not in response_headers.get("connection", "").lower() or
+                        response_headers.get("sec-websocket-accept") != expected_accept):
+                    raise OSError("Moonraker returned an invalid WebSocket handshake")
+                self.connection.sendall(response_head)
+                response_started = True
+                self._tunnel_websocket(upstream)
+            except (OSError, ValueError, UnicodeError):
+                if not response_started and not self.wfile.closed:
+                    self.close_connection = True
+                    self.send_error(502, "Native Moonraker WebSocket route is unavailable")
+                else:
+                    self.close_connection = True
+            finally:
+                if upstream is not None:
+                    try:
+                        upstream.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    upstream.close()
+
+        def _relay_until_close(self, upstream):
+            while True:
+                chunk = upstream.recv(65536)
+                if not chunk:
+                    self.close_connection = True
+                    return
+                self.connection.sendall(chunk)
+
+        def _tunnel_websocket(self, upstream):
+            self.connection.settimeout(PROXY_IO_TIMEOUT)
+            upstream.settimeout(PROXY_IO_TIMEOUT)
+            peers = (self.connection, upstream)
+            try:
+                while True:
+                    readable, _writable, exceptional = select.select(
+                        peers, (), peers, None)
+                    if exceptional:
+                        return
+                    for source in readable:
+                        target = upstream if source is self.connection else self.connection
+                        try:
+                            data = source.recv(65536)
+                        except OSError:
+                            return
+                        if not data:
+                            return
+                        target.sendall(data)
+            finally:
+                self.close_connection = True
 
         def _serve(self, head_only):
             parsed = urllib.parse.urlsplit(self.path)
@@ -268,11 +509,12 @@ def make_handler(root, manifest, files):
                 self.send_error(400)
                 return
             if decoded == "/healthz":
+                healthy = moonraker_http_ready()
                 payload = json.dumps({
                     "status": "ok", "feature": "mainsail", "version": version,
                     "package_sha256": package_digest,
                 }, sort_keys=True, separators=(",", ":")).encode("ascii")
-                self.send_response(200)
+                self.send_response(200 if healthy else 503)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
                 self.send_header("Cache-Control", "no-store")
@@ -348,6 +590,39 @@ def make_handler(root, manifest, files):
                     self.send_error(503)
 
     return MainsailHandler
+
+
+def moonraker_http_ready():
+    """Return true only when native Moonraker and Klipper objects answer safely."""
+    try:
+        for path in ("/server/info", "/printer/info", "/printer/objects/list"):
+            connection = http.client.HTTPConnection(
+                MOONRAKER_HOST, MOONRAKER_PORT, timeout=2.0)
+            try:
+                connection.request("GET", path, headers={"Connection": "close"})
+                response = connection.getresponse()
+                if response.status != 200:
+                    return False
+                payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+            finally:
+                connection.close()
+            result = payload.get("result") if isinstance(payload, dict) else None
+            if not isinstance(result, dict):
+                return False
+            if path == "/server/info" and not result.get("klippy_connected"):
+                return False
+            if path == "/printer/info" and result.get("state") != "ready":
+                return False
+            if path == "/printer/objects/list":
+                objects = result.get("objects")
+                if not isinstance(objects, list) or not any(
+                        item.startswith("gcode_macro ") for item in objects
+                        if isinstance(item, str)):
+                    return False
+        return True
+    except (OSError, ValueError, UnicodeError, http.client.HTTPException,
+            AttributeError):
+        return False
 
 
 def serve(feature_root, host, port):

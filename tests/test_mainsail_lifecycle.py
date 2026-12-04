@@ -1,14 +1,20 @@
 import hashlib
+import base64
 import importlib.util
+import importlib.machinery
 import json
 import pathlib
 import os
 import shutil
 import socket
+import socketserver
 import subprocess
 import tempfile
+import threading
 import unittest
 import zipfile
+import http.server
+import http.client
 from unittest import mock
 
 
@@ -25,6 +31,191 @@ def load(name, path):
 service = load("mainsail_lifecycle_test", ROOT / "scripts/stock-first-feature-service.py")
 bootstrap = load("mainsail_bootstrap_test", ROOT / "scripts/stock-first-bootstrap.py")
 integrity = load("mainsail_integrity_test", ROOT / "scripts/integrity/stock-integrity-check.py")
+mainsail_server = load("mainsail_server_test", ROOT / "features/mainsail/server.py")
+
+
+class MainsailNativeProxyTests(unittest.TestCase):
+    def _start_frontend(self, upstream_port):
+        root = pathlib.Path(tempfile.mkdtemp(prefix="mainsail-proxy-fixture-"))
+        index = b"<!doctype html><html><head></head><body></body></html>"
+        (root / "index.html").write_bytes(index)
+        manifest = {"version": "2.19.0", "package_sha256": "a" * 64}
+        handler = mainsail_server.make_handler(str(root), manifest,
+                                               {"index.html": str(root / "index.html")})
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server.daemon_threads = True
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+        return root, server, server_thread
+
+    @staticmethod
+    def _close_server(server, thread):
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+
+    def test_native_http_proxy_preserves_auth_and_forwards_once(self):
+        received = []
+
+        class NativeHandler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                received.append((self.command, self.path, body,
+                                 self.headers.get("Authorization"),
+                                 self.headers.get("Origin"),
+                                 self.headers.get("X-Real-IP")))
+                payload = b'{"result":{"accepted":true}}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *_args):
+                pass
+
+        upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), NativeHandler)
+        upstream.daemon_threads = True
+        upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        upstream_thread.start()
+        root = None
+        frontend = frontend_thread = None
+        try:
+            root, frontend, frontend_thread = self._start_frontend(upstream.server_port)
+            with mock.patch.object(mainsail_server, "MOONRAKER_PORT", upstream.server_port):
+                connection = http.client.HTTPConnection("127.0.0.1", frontend.server_port,
+                                                        timeout=3)
+                body = b'{"script":"G28"}'
+                connection.request("POST", "/printer/gcode/script?source=test",
+                                   body=body, headers={
+                                       "Authorization": "Bearer synthetic-session",
+                                       "Origin": "http://printer.example:4409",
+                                       "Content-Type": "application/json"})
+                response = connection.getresponse()
+                payload = response.read()
+                connection.close()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(payload), {"result": {"accepted": True}})
+            self.assertEqual(len(received), 1)
+            method, path, forwarded_body, authorization, origin, real_ip = received[0]
+            self.assertEqual(method, "POST")
+            self.assertEqual(path, "/printer/gcode/script?source=test")
+            self.assertEqual(forwarded_body, body)
+            self.assertEqual(authorization, "Bearer synthetic-session")
+            self.assertEqual(origin, "http://printer.example:4409")
+            self.assertEqual(real_ip, "127.0.0.1")
+        finally:
+            if frontend is not None:
+                self._close_server(frontend, frontend_thread)
+            if root is not None:
+                shutil.rmtree(root)
+            self._close_server(upstream, upstream_thread)
+
+    def test_native_websocket_proxy_upgrades_and_relays_json_rpc_once(self):
+        requests = []
+
+        class NativeWebSocketHandler(socketserver.BaseRequestHandler):
+            def handle(self):
+                buffer = bytearray()
+                while not buffer.endswith(b"\r\n\r\n"):
+                    piece = self.request.recv(1)
+                    if not piece:
+                        return
+                    buffer.extend(piece)
+                header_text = buffer.decode("latin-1")
+                request_line, *header_lines = header_text.split("\r\n")
+                headers = {}
+                for line in header_lines:
+                    if ":" in line:
+                        name, value = line.split(":", 1)
+                        headers[name.lower()] = value.strip()
+                key = headers["sec-websocket-key"]
+                accept = base64.b64encode(hashlib.sha1(
+                    (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")
+                ).digest()).decode("ascii")
+                self.request.sendall((
+                    "HTTP/1.1 101 Switching Protocols\r\n"
+                    "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                    "Sec-WebSocket-Accept: {}\r\n\r\n".format(accept)
+                ).encode("ascii"))
+                frame_header = self.request.recv(2)
+                if len(frame_header) != 2:
+                    return
+                length = frame_header[1] & 0x7f
+                if length == 126:
+                    length = int.from_bytes(self.request.recv(2), "big")
+                elif length == 127:
+                    length = int.from_bytes(self.request.recv(8), "big")
+                mask = self.request.recv(4)
+                payload = bytearray()
+                while len(payload) < length:
+                    payload.extend(self.request.recv(length - len(payload)))
+                decoded = bytes(byte ^ mask[index % 4]
+                                for index, byte in enumerate(payload))
+                requests.append((request_line, headers.get("origin"), decoded))
+                reply = json.dumps({"jsonrpc": "2.0", "id": 71,
+                                    "result": {"klippy_connected": True,
+                                               "klippy_state": "ready"}}).encode("utf-8")
+                self.request.sendall(bytes((0x81, len(reply))) + reply)
+
+        upstream = socketserver.ThreadingTCPServer(("127.0.0.1", 0),
+                                                    NativeWebSocketHandler)
+        upstream.daemon_threads = True
+        upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        upstream_thread.start()
+        root = None
+        frontend = frontend_thread = None
+        client = None
+        try:
+            root, frontend, frontend_thread = self._start_frontend(upstream.server_address[1])
+            with mock.patch.object(mainsail_server, "MOONRAKER_PORT",
+                                   upstream.server_address[1]):
+                client = socket.create_connection(("127.0.0.1", frontend.server_port), 3)
+                client.settimeout(3)
+                key = base64.b64encode(b"synthetic-websocket-key").decode("ascii")
+                client.sendall((
+                    "GET /websocket?client=test HTTP/1.1\r\n"
+                    "Host: printer.example:4409\r\n"
+                    "Origin: http://printer.example:4409\r\n"
+                    "Upgrade: websocket\r\nConnection: keep-alive, Upgrade\r\n"
+                    "Sec-WebSocket-Key: {}\r\nSec-WebSocket-Version: 13\r\n"
+                    "Authorization: Bearer synthetic-session\r\n\r\n".format(key)
+                ).encode("ascii"))
+                response_head = bytearray()
+                while not response_head.endswith(b"\r\n\r\n"):
+                    response_head.extend(client.recv(1))
+                self.assertIn(b"101 Switching Protocols", response_head)
+                message = json.dumps({"jsonrpc": "2.0", "method": "server.info",
+                                      "id": 71}).encode("utf-8")
+                mask = b"abcd"
+                masked = bytes(byte ^ mask[index % 4]
+                               for index, byte in enumerate(message))
+                client.sendall(bytes((0x81, 0x80 | len(message))) + mask + masked)
+                first = client.recv(2)
+                self.assertEqual(first[0], 0x81)
+                length = first[1] & 0x7f
+                if length == 126:
+                    length = int.from_bytes(client.recv(2), "big")
+                response_payload = bytearray()
+                while len(response_payload) < length:
+                    response_payload.extend(client.recv(length - len(response_payload)))
+            response_json = json.loads(response_payload)
+            self.assertEqual(response_json["id"], 71)
+            self.assertTrue(response_json["result"]["klippy_connected"])
+            self.assertEqual(len(requests), 1)
+            self.assertEqual(requests[0][0], "GET /websocket?client=test HTTP/1.1")
+            self.assertEqual(requests[0][1], "http://printer.example:4409")
+            self.assertEqual(json.loads(requests[0][2])["method"], "server.info")
+        finally:
+            if client is not None:
+                client.close()
+            if frontend is not None:
+                self._close_server(frontend, frontend_thread)
+            if root is not None:
+                shutil.rmtree(root)
+            upstream.shutdown()
+            upstream.server_close()
+            upstream_thread.join(timeout=3)
 
 
 class MainsailLifecycleProfileTests(unittest.TestCase):
@@ -225,6 +416,34 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                          "secure service fixture requires root metadata")
     def test_exact_mainsail_process_health_and_shutdown(self):
         service.configure_feature("mainsail")
+        class NativeHealthHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                results = {
+                    "/server/info": {"klippy_connected": True, "klippy_state": "ready"},
+                    "/printer/info": {"state": "ready"},
+                    "/printer/objects/list": {"objects": ["gcode_macro fixture"]},
+                }
+                payload = json.dumps({"result": results.get(self.path)}).encode("ascii")
+                self.send_response(200 if self.path in results else 404)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *_args):
+                pass
+
+        try:
+            native = http.server.ThreadingHTTPServer(
+                ("127.0.0.1", 7125), NativeHealthHandler)
+        except OSError:
+            self.skipTest("the native Moonraker test port is already in use")
+        native.daemon_threads = True
+        native_thread = threading.Thread(target=native.serve_forever, daemon=True)
+        native_thread.start()
+        self.addCleanup(native_thread.join, 3)
+        self.addCleanup(native.server_close)
+        self.addCleanup(native.shutdown)
         with tempfile.TemporaryDirectory(prefix="mainsail-owned-service-") as temporary:
             app_root = pathlib.Path(temporary) / "stock-first-helper"
             feature_root = app_root / "features" / "mainsail"
@@ -262,17 +481,23 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                     popen=launch, timeout=5.0)
             self.assertEqual(children, [])
             probe.close()
-            runtime = service.start_process(
-                str(app_root), port=port, diagnostics_root=str(diagnostics),
-                popen=launch, timeout=5.0)
+            runtime = None
             try:
+                runtime = service.start_process(
+                    str(app_root), port=port, diagnostics_root=str(diagnostics),
+                    popen=launch, timeout=5.0)
                 self.assertEqual(runtime["port"], port)
                 self.assertTrue(service.health(runtime, str(app_root)))
             finally:
-                service.stop_exact(runtime, str(app_root), timeout=3.0)
-                children[0].wait(timeout=3.0)
-            with self.assertRaises(service.FeatureError):
-                service.health(runtime, str(app_root))
+                if runtime is not None:
+                    service.stop_exact(runtime, str(app_root), timeout=3.0)
+                for child in children:
+                    if child.poll() is None:
+                        child.terminate()
+                    child.wait(timeout=3.0)
+            if runtime is not None:
+                with self.assertRaises(service.FeatureError):
+                    service.health(runtime, str(app_root))
 
     def test_core_update_verifies_mainsail_on_port_4409(self):
         with tempfile.TemporaryDirectory(prefix="mainsail-core-health-") as temporary:
@@ -308,14 +533,205 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 urls.append((url, timeout))
                 return Response()
 
+            health_service = type("MainsailHealthService", (), {
+                "PROCD_HEALTH_TIMEOUT": 20.0,
+                "configure_feature": staticmethod(lambda _feature: None),
+            })
+
+            class Loader:
+                def create_module(self, _spec):
+                    return health_service
+
+                def exec_module(self, _module):
+                    return None
+
+            service_spec = importlib.machinery.ModuleSpec("mainsail_health", Loader())
             calls = []
-            with mock.patch.object(bootstrap.urllib.request, "urlopen", open_url):
+            with (mock.patch.object(bootstrap.urllib.request, "urlopen", open_url),
+                  mock.patch.object(bootstrap.importlib.util,
+                                    "spec_from_file_location", return_value=service_spec)):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install_root),
                     runner=lambda argv, **_kwargs: calls.append(argv) or
                     type("Result", (), {"returncode": 0})())
             self.assertEqual(calls, [["/etc/init.d/stock-first-mainsail", "start"]])
             self.assertEqual(urls, [("http://127.0.0.1:4409/healthz", 1.0)])
+
+    def test_core_update_can_verify_legacy_fluidd_rollback_profile(self):
+        legacy = type("LegacyFluiddService", (), {
+            "FEATURE_ID": "fluidd",
+            "_load_bootstrap_module": staticmethod(lambda _root: "legacy-bootstrap"),
+            "procd_health": staticmethod(lambda root, bootstrap: (
+                root == "/tmp/legacy-app" and bootstrap == "legacy-bootstrap")),
+        })
+
+        class Loader:
+            def create_module(self, _spec):
+                return legacy
+
+            def exec_module(self, _module):
+                return None
+
+        spec = importlib.machinery.ModuleSpec("legacy_fluidd_service", Loader())
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+        }}}
+        calls = []
+        with mock.patch.object(bootstrap.importlib.util,
+                               "spec_from_file_location", return_value=spec):
+            bootstrap.manage_registered_addon_services(
+                registry, "start", install_root="/tmp/legacy-app",
+                runner=lambda argv, **_kwargs: calls.append(argv) or
+                type("Result", (), {"returncode": 0})())
+        self.assertEqual(calls, [["/etc/init.d/stock-first-fluidd", "start"]])
+
+    def test_core_update_uses_bounded_fluidd_service_health_timeout(self):
+        clock = [0.0]
+        service_module = type("FluiddService", (), {
+            "FEATURE_ID": "fluidd",
+            "PROCD_HEALTH_TIMEOUT": 20.0,
+            "configure_feature": staticmethod(lambda _feature: None),
+            "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
+            "procd_health": staticmethod(lambda _root, _bootstrap: clock[0] >= 16.0),
+        })
+
+        class Loader:
+            def create_module(self, _spec):
+                return service_module
+
+            def exec_module(self, _module):
+                return None
+
+        spec = importlib.machinery.ModuleSpec("fluidd_health_timeout", Loader())
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+        }}}
+
+        def advance(_seconds):
+            clock[0] += 1.0
+
+        with (mock.patch.object(bootstrap.importlib.util,
+                                "spec_from_file_location", return_value=spec),
+              mock.patch.object(bootstrap.time, "monotonic", lambda: clock[0]),
+              mock.patch.object(bootstrap.time, "sleep", advance)):
+            bootstrap.manage_registered_addon_services(
+                registry, "start", install_root="/tmp/fluidd-health-timeout",
+                runner=lambda _argv, **_kwargs:
+                type("Result", (), {"returncode": 0})())
+        self.assertEqual(clock[0], 16.0)
+
+    def test_stopping_fluidd_restores_only_the_registered_route(self):
+        actions = []
+        service_module = type("FluiddService", (), {
+            "configure_feature": staticmethod(lambda feature: actions.append(
+                ("profile", feature))),
+            "restore_registered_fluidd_route": staticmethod(lambda root: actions.append(
+                ("restore", root))),
+        })
+
+        class Loader:
+            def create_module(self, _spec):
+                return service_module
+
+            def exec_module(self, _module):
+                return None
+
+        spec = importlib.machinery.ModuleSpec("fluidd_route_restore", Loader())
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+        }}}
+
+        def runner(argv, **_kwargs):
+            actions.append(("service", argv[1]))
+            return type("Result", (), {"returncode": 0})()
+
+        with mock.patch.object(bootstrap.importlib.util,
+                               "spec_from_file_location", return_value=spec):
+            bootstrap.manage_registered_addon_services(
+                registry, "stop", install_root="/tmp/fluidd-route-restore",
+                runner=runner)
+        self.assertEqual(actions, [
+            ("service", "stop"), ("profile", "fluidd"),
+            ("restore", "/tmp/fluidd-route-restore"),
+        ])
+
+    def test_core_update_prepares_verified_legacy_fluidd_presentation(self):
+        with tempfile.TemporaryDirectory(prefix="legacy-fluidd-route-") as temporary:
+            root = pathlib.Path(temporary)
+            feature_root = root / "features" / "fluidd"
+            www_root = feature_root / "www"
+            www_root.mkdir(parents=True)
+            assets = {
+                "features/fluidd/manifest.json": json.dumps({
+                    "version": "1.38.1", "package_sha256": "a" * 64,
+                }).encode("ascii"),
+                "features/fluidd/www/index.html": b"<html>fluidd</html>",
+            }
+            owned = []
+            for relative, data in assets.items():
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                owned.append({
+                    "path": relative, "type": "file", "mode": 0o644,
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                })
+            registry = {"features": {"fluidd": {
+                "transaction_state": "active", "owned_paths": owned,
+            }}}
+            expected = {"presentation": {
+                "schema": 1, "target": "/usr/share/fluidd",
+            }}
+            captured = {}
+
+            class Loader:
+                def __init__(self, kind):
+                    self.kind = kind
+
+                def create_module(self, _spec):
+                    return None
+
+                def exec_module(self, module):
+                    if self.kind == "mounts":
+                        captured["mounts_module"] = module
+                        return
+                    module.configure_feature = lambda value: captured.setdefault(
+                        "profile", value)
+
+                    def metadata(files, app_root, system_root="/", mounts_module=None):
+                        captured["files"] = files
+                        captured["app_root"] = app_root
+                        captured["system_root"] = system_root
+                        captured["passed_mounts_module"] = mounts_module
+                        return expected
+
+                    module.fluidd_presentation_metadata = metadata
+
+            service_spec = importlib.machinery.ModuleSpec(
+                "fake_fluidd", Loader("service"))
+            mounts_spec = importlib.machinery.ModuleSpec(
+                "fake_mounts", Loader("mounts"))
+
+            def spec_for(name, _path):
+                return (mounts_spec if name == "stock_first_update_fluidd_mounts"
+                        else service_spec)
+
+            with mock.patch.object(bootstrap.importlib.util,
+                                   "spec_from_file_location", side_effect=spec_for):
+                result = bootstrap._prepare_legacy_fluidd_presentation(
+                    str(ROOT), str(root), registry, system_root="/target-root")
+            self.assertEqual(result, expected["presentation"])
+            self.assertEqual(captured["profile"], "fluidd")
+            self.assertEqual(captured["app_root"], str(root))
+            self.assertEqual(captured["system_root"], "/target-root")
+            self.assertIs(captured["passed_mounts_module"],
+                          captured["mounts_module"])
+            self.assertEqual(set(captured["files"]), set(assets))
+            self.assertEqual(captured["files"]["features/fluidd/www/index.html"][0],
+                             assets["features/fluidd/www/index.html"])
 
 
 if __name__ == "__main__":

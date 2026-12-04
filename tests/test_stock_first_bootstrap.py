@@ -1982,6 +1982,66 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual((retained.parent.parent / retained.name / "manifest.json").read_bytes(), capture)
         self.assertEqual({name: (retained / name).read_bytes() for name in approval}, approval)
 
+    def test_static_feature_transaction_preserves_active_frontend(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        recovery = bootstrap._import_module(
+            str(self.install / "scripts/stock-first-recovery.py"),
+            "active_frontend_feature_transaction_recovery")
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(
+            io.StringIO(), io.StringIO())
+        manager = recovery.RecoveryManager(
+            str(self.install), ui, bootstrap_module=bootstrap,
+            stock_check=lambda _root: 0,
+            native_check=lambda: (True, "fixture"),
+            state_probe=lambda: {
+                "klipper_state": "ready", "print_state": "standby",
+                "idle_timeout_state": "ready", "is_paused": False,
+                "manual_probe_active": False, "cfs_activity": "unknown",
+            })
+        manager._run_checker_bundle = lambda _bundle: 0
+        approve = lambda _message: True
+
+        fluidd_relative = "features/fluidd/index.html"
+        fluidd_bytes = b"synthetic existing Fluidd distribution"
+        fluidd_digest = hashlib.sha256(fluidd_bytes).hexdigest()
+        self.assertTrue(manager.transact_static_feature(
+            "install", "fluidd", version="1.38.1",
+            files={fluidd_relative: (fluidd_bytes, fluidd_digest, 0o600)},
+            confirm=approve))
+
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = bootstrap.validate_registry(str(registry_path), str(self.install))
+        fluidd = registry["features"]["fluidd"]
+        fluidd["transaction_state"] = "active"
+        fluidd["runtime"] = {
+            "pid": 1234, "start_ticks": 1,
+            "boot_id": "00000000-0000-0000-0000-000000000001",
+            "executable": "/usr/bin/python3",
+            "executable_sha256": "a" * 64, "argv_sha256": "b" * 64,
+            "server_sha256": "c" * 64, "package_sha256": "d" * 64,
+            "port": 4408,
+        }
+        recovery._write_atomic(str(registry_path), registry)
+        bootstrap.validate_registry(str(registry_path), str(self.install))
+        active_fluidd_record = json.loads(json.dumps(fluidd))
+
+        addon_relative = "features/test-addon/config.json"
+        addon_bytes = b"synthetic independently owned add-on"
+        addon_digest = hashlib.sha256(addon_bytes).hexdigest()
+        self.assertTrue(manager.transact_static_feature(
+            "install", "test-addon", version="fixture-1",
+            files={addon_relative: (addon_bytes, addon_digest, 0o600)},
+            confirm=approve))
+
+        final_registry = bootstrap.validate_registry(
+            str(registry_path), str(self.install))
+        self.assertEqual(final_registry["features"]["fluidd"], active_fluidd_record)
+        self.assertEqual((self.install / addon_relative).read_bytes(), addon_bytes)
+        with self.assertRaisesRegex(RuntimeError, "Disable all registered add-ons"):
+            manager._verify_static_uninstall_preconditions()
+        self.assertTrue(retained.is_dir())
+
     def test_update_postcheck_failure_rolls_back_verified_previous_install(self):
         self.install_first()
         old_menu_hash = bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh"))
