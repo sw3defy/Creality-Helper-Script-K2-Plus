@@ -1,6 +1,6 @@
 # Option 05 Camera Support — offline operation manifest
 
-**Status:** camera installation procedure is owner-authorized and read-only target preflight is complete. Installation is blocked because the installed core/recovery bundle predates required cross-store journal recovery. A separate core/recovery migration approval is required before any target mutation.
+**Status:** camera installation and core/recovery migration are owner-authorized. The migration safely stopped before its transaction because the installed ownership guard found one unregistered stale bytecode file. No core or native state changed; owner disposition of that exact artifact is required before retry.
 **Branch baseline:** `development/stock-first` at commit `5a09e1d2801da2ea83ae15a37d5ba43c3561eef4`; preserve this checkpoint's unrelated untracked directory.
 
 ## Evidence and design constraints
@@ -163,22 +163,53 @@ The authorized read-only preflight verified target ARMv7, installed core
 and native integrity, no pending transaction journal, healthy native
 Moonraker/Klipper and Fluidd/Mainsail, and available camera ports. The recovery
 verifier passed. The conservative CFS activity predicate returned `UNKNOWN`;
-this is not evidence that the CFS mechanism is idle. No target files, services,
-database records, or hardware state were changed.
+this is not evidence that the CFS mechanism is idle. No installed Helper Script
+component, native file/service, database record, or hardware state was changed.
+The approved update archive was staged root-only on UDISK and its digest was
+verified.
 
 The installed core and recovery v14 do not contain the new cross-store webcam
 transaction journal/recovery implementation. Installing Option 05 now would
 leave an interruption window without the required independent recovery. The
-source package is prepared at commit
+source package was prepared at commit
 `99117fed8b3f37a6845b5349d4ddb6ea9027e8b5` as core `0.3.9-dev` with retained
 recovery v15. Actions run 47373689477 passed the complete 334-test suite on
-Python 3.15.2 and 3.9.25, with zero skips. This migration must preserve approved reference/history, existing owned
-features and the v14 recovery tree byte-for-byte. The existing camera
-installation approval does not authorize the newly identified core update.
-Obtain separate approval for that exact update, verify its successful physical
-transaction and independent recovery v15, then resume this already-authorized
-camera procedure without recapturing the stock reference. Keep Option 05 locked
-until then.
+Python 3.15.2 and 3.9.25, with zero skips. This migration must preserve
+approved reference/history, existing owned features and the v14 recovery tree
+byte-for-byte. The owner approved the core update, but it stopped before core
+transaction staging/publication on the installed ownership guard described
+below. After that exact artifact receives a safe disposition, retry the
+approved update and verify independent recovery v15, then resume the already-
+authorized camera procedure without recapturing the stock reference. Keep
+Option 05 locked until recovery v15 is verified.
+
+### Safely stopped core update — 4 December 2026
+
+The approved update reached the initial installed-layout check and stopped
+before core transaction staging or publication. The registry parsed and validated, but the
+exact layout comparison found 477 expected files and 478 actual files. There
+were no missing registered files or directories; the sole extra was
+`/mnt/UDISK/stock-first-helper/bin/stock-first-bootstrap.pyc`. It is root-owned,
+mode 0600, 83,041 bytes, and is not registered. Its Python bytecode magic and
+embedded source filename are valid, but its source timestamp/size and compiled
+code do not match the currently installed `bin/stock-first-bootstrap.py`.
+These observations identify it as stale bytecode for that source path but do
+not establish who created it or prove its contents safe to discard. It was not
+deleted, moved, adopted, or included in the registry.
+
+The core update journal is absent; the update did not reach service stop,
+directory exchange, or rollback. The printer remains on core `0.3.8-dev` and
+recovery v14. Post-checks returned HTTP 200 on native Moonraker 7125, Full
+Fluidd 4408 and Full Mainsail 4409. No native service or hardware operation was
+performed. The approved archive remains staged in a root-only temporary UDISK
+directory with its SHA-256 verified. A separate pre-existing
+`.stock-first-update-xkekmxus` directory was observed without a core-update
+journal; it was not inspected further or modified.
+
+Do not bypass the exact ownership guard, delete the bytecode, or adopt it into
+ownership automatically. Resume only after the owner reviews and authorizes a
+disposition for this exact unregistered artifact; then repeat the exact core
+update preflight and stop if any additional mismatch appears.
 
 ### Prepared core/recovery update package and bounded operation
 
@@ -188,10 +219,11 @@ until then.
   SHA-256 `cabcc2b93d495d35af685bb4964b006458c76467e15657809af902396eb2e76c`.
   The archive digest detects transfer/content changes; the verified commit
   supplies source identity, not a publisher signature.
-- After separate approval, copy the archive to a root-only temporary UDISK
-  staging directory, verify its digest and extracted source, then invoke the
-  existing development bootstrap with `--update`. Do not run any camera install
-  or activation command during this operation.
+- The approved archive has been copied to `/mnt/UDISK/.stock-first-update-package-99117fe/`
+  and its digest verified. The extracted source is root-accessible only.
+  Invocation of the existing development bootstrap with `--update` was
+  attempted and safely stopped at the installed ownership guard. Do not run any
+  camera install or activation command during this operation.
 - The core transaction atomically exchanges only the Helper Script-owned
   installation tree. It preserves approved reference/inventory bytes, private
   history, registered Fluidd/Mainsail packages and ownership records, and

@@ -472,6 +472,8 @@ but predates the new camera cross-store journal recovery. Therefore core
 `0.3.9-dev` and retained recovery v15 are a required prerequisite to camera
 installation. The migration must preserve approved reference/history, existing
 registered features and recovery v14 byte-for-byte, and publish v15 separately.
-The camera installation authorization does not authorize this distinct core
-update. Do not install Option 05 until the core update is separately approved
-and independent v15 recovery is verified.
+The owner has approved the core update. Its first attempt safely stopped before
+mutation when the installed ownership guard found an unregistered stale
+`bin/stock-first-bootstrap.pyc`. Do not bypass the guard or install Option 05
+until the artifact's disposition is resolved, the core update is retried, and
+independent v15 recovery is verified.

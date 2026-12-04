@@ -35,16 +35,19 @@ test register is updated.
   recovery v14 verification, but the installed core 0.3.8-dev/recovery v14
   lacks the newly required webcam cross-store transaction recovery. Do not
   install the camera on that pair.
-- Source core 0.3.9-dev/recovery v15 migration is in offline preparation. The
-  migration must preserve approved stock reference/history, installed owned
+- Source core 0.3.9-dev/recovery v15 migration is committed and CI-verified.
+  The migration must preserve approved stock reference/history, installed owned
   Fluidd and Mainsail features, and the previous v14 recovery bundle. Two
   focused Python 3.9.25 synthetic migration tests pass. Actions run 47373689477
   passed 334/334 tests on Python 3.15.2 and 334/334 on Python 3.9.25, zero
   skips. The migration has not been applied physically.
-- The camera operation approval does not include this separate core update.
-  Obtain exact owner approval after the package and regression results are
-  reviewable, then resume the already authorized camera procedure after
-  independent recovery v15 verifies successfully.
+- The owner has approved the exact core 0.3.9-dev/recovery v15 update, but the
+  transaction safely stopped before mutation because the installed layout
+  contains an unregistered stale `bin/stock-first-bootstrap.pyc`. Its origin
+  and safe disposition are unresolved. Do not bypass the ownership guard,
+  adopt, move, or delete it without a verified disposition. After resolution,
+  repeat preflight, apply the approved update, verify recovery v15, and resume
+  the already-authorized camera operation.
 
 ## TEST SR.01 Stock Reference & Recovery Library
 

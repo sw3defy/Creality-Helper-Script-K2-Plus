@@ -43,10 +43,11 @@ idleness.
 **BLOCKED (Option 05 dependency):** installed core 0.3.8-dev and recovery v14
 do not contain the new cross-store webcam transaction journal/recovery code.
 Camera installation on that pair would omit the required recovery guarantee.
-A separate core/recovery update to source package 0.3.9-dev/recovery v15 must
-be authorized, transactionally installed, and independently verified before
-camera installation. The existing camera approval did not authorize this
-separate update. No target mutation has been performed.
+The owner separately approved core/recovery update package 0.3.9-dev/recovery
+v15. The physical transaction safely stopped before mutation because the
+installed ownership guard found one unregistered stale bytecode artifact;
+details and the required owner disposition are in the operation manifest. No
+core or native state changed.
 
 **PASS (offline migration regression):** two focused Linux Python 3.9.25 tests
 verified versioned bundle publication/retry after interruption, unchanged

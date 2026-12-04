@@ -538,9 +538,12 @@ Read-only physical preflight found core `0.3.8-dev` and matching independent
 recovery v14. Both pass current native integrity/recovery verification, but
 neither contains the new webcam API/ownership-registry cross-store journal
 recovery. This is a genuine feature prerequisite gap, not corruption of the
-approved reference. Do not install Option 05 against this pair. Source is being
-advanced to core `0.3.9-dev`/recovery v15; apply that migration only after
-separate owner approval and verify it before resuming the already-authorized
-camera installation. The v15 migration source was committed in
+approved reference. Do not install Option 05 against this pair. Source core
+`0.3.9-dev`/recovery v15 is prepared, and the owner approved the exact update.
+The transaction stopped at the installed ownership check due an unregistered
+stale `bin/stock-first-bootstrap.pyc`. The file is root-owned, mode 0600, and
+its embedded path points to the bootstrap, but its compiled code does not match
+the installed source; provenance is unresolved. It was preserved, not adopted
+or deleted. Do not bypass the guard. The v15 migration source was committed in
 `99117fed8b3f37a6845b5349d4ddb6ea9027e8b5`; Actions run 47373689477 passed
 all 334 tests on Python 3.15.2 and all 334 on Python 3.9.25, with zero skips.

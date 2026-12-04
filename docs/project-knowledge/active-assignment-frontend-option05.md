@@ -4,8 +4,10 @@
 > was authorized and read-only preflight completed. The target is core
 > 0.3.8-dev/recovery v14; both pass the approved stock check, but lack the
 > camera cross-store journal recovery now required by the implementation.
-> Camera installation is blocked until a separate owner-approved core
-> 0.3.9-dev/recovery v15 migration is verified. See the operation manifest and
+> The owner approved core 0.3.9-dev/recovery v15, but the update safely stopped
+> before mutation on an unregistered stale `bin/stock-first-bootstrap.pyc`.
+> Camera installation is blocked until the artifact receives a verified
+> disposition and recovery v15 is installed and verified. See the manifest and
 > agent handover for the complete current state. The motion safety hold remains.
 
 **Date:** 4 December 2026
