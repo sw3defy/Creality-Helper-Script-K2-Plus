@@ -1,6 +1,6 @@
 # Option 05 Camera Support — offline operation manifest
 
-**Status:** cross-store transaction/recovery source is prepared offline; Option 05 remains locked pending owner authorization and read-only physical preflight. This document proposes a bounded procedure and is not authorization.
+**Status:** camera installation procedure is owner-authorized and read-only target preflight is complete. Installation is blocked because the installed core/recovery bundle predates required cross-store journal recovery. A separate core/recovery migration approval is required before any target mutation.
 **Branch baseline:** `development/stock-first` at commit `5a09e1d2801da2ea83ae15a37d5ba43c3561eef4`; preserve this checkpoint's unrelated untracked directory.
 
 ## Evidence and design constraints
@@ -108,11 +108,13 @@ ode --check passed. No target operation was performed.
 - **Offline blocker resolved:** a durable cross-store journal and injected interruption recovery now cover the implementation path. Target ARMv7 runtime, native API behavior, actual browser streaming/snapshot/reconnect, resource consumption and separate bounded installation approval remain outstanding.
 - Camera viewer snapshot_url is empty; canvas JPEG download is only an offline browser-source feature and does not provide the official frontend's configured webcam snapshot action.
 
-## Proposed bounded physical installation procedure — requires explicit owner approval
+## Owner-authorized bounded physical camera installation procedure
 
-The requested approval must authorize only Option 05 Camera Support installation
-and passive camera verification. After approval, first perform read-only
-preflight and stop before mutation if any predicate fails:
+The owner approved Option 05 Camera Support installation and passive camera
+verification. Read-only preflight has been completed. Do not begin mutation
+until the newly identified core/recovery prerequisite described below has been
+separately approved and successfully verified. The authorized camera operation
+still stops before mutation if any camera-specific predicate fails:
 
 1. Confirm printer idle and no active print, pause, manual operation,
    calibration, CFS operation, or hardware activity. The existing motion hold
@@ -153,4 +155,25 @@ preflight and stop before mutation if any predicate fails:
    the recovery journal and stop; never broaden cleanup or touch native state.
 
 No printer reboot or native service restart is part of this bounded procedure.
-Only after this procedure is separately approved may it be executed.
+
+## Current target result and separate migration gate — 4 December 2026
+
+The authorized read-only preflight verified target ARMv7, installed core
+`0.3.8-dev`, the matching independent recovery v14, approved reference/history
+and native integrity, no pending transaction journal, healthy native
+Moonraker/Klipper and Fluidd/Mainsail, and available camera ports. The recovery
+verifier passed. The conservative CFS activity predicate returned `UNKNOWN`;
+this is not evidence that the CFS mechanism is idle. No target files, services,
+database records, or hardware state were changed.
+
+The installed core and recovery v14 do not contain the new cross-store webcam
+transaction journal/recovery implementation. Installing Option 05 now would
+leave an interruption window without the required independent recovery. The
+source package is being prepared as core `0.3.9-dev` with retained recovery
+v15. This migration must preserve approved reference/history, existing owned
+features and the v14 recovery tree byte-for-byte. The existing camera
+installation approval does not authorize the newly identified core update.
+Obtain separate approval for that exact update, verify its successful physical
+transaction and independent recovery v15, then resume this already-authorized
+camera procedure without recapturing the stock reference. Keep Option 05 locked
+until then.

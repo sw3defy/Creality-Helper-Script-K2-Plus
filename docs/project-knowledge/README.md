@@ -255,3 +255,11 @@ After every push to either public project repository, record and inspect all tri
 
 [Option 05 camera operation manifest](../camera-option05-operation-manifest.md) — offline-only planned file/target operations and physical approval boundary.
 [Active frontend and camera assignment](active-assignment-frontend-option05.md) — full master assignment sections 1–16.
+
+Current Option 05 checkpoint (4 December 2026): authorized read-only target
+preflight passed approved stock integrity and matching recovery v14, but
+showed that installed core 0.3.8-dev/recovery v14 lack the new camera
+cross-store transaction recovery. Camera installation is blocked until a
+separately approved core 0.3.9-dev/recovery v15 migration is transactionally
+installed and independently verified. See the [camera operation manifest](../camera-option05-operation-manifest.md),
+[verified findings](verified-findings.md), and [test register](test-register.md).

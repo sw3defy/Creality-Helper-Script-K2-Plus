@@ -29,6 +29,32 @@ Updated 2026-12-03. This document distinguishes historical physical reports,
 source review, offline evidence, and direct read-only inspection. Printer access
 remains limited to the project owner's current explicit assignment.
 
+## Option 05 live preflight and recovery prerequisite — 4 December 2026
+
+**PASS (read-only target checks):** the authorized preflight observed installed
+core `0.3.8-dev`, no pending transaction journal, the approved stock reference
+and matching independent recovery v14. The integrity and recovery verifier
+passed. Native Moonraker/Klipper and Fluidd/Mainsail were healthy, the required
+camera ports were available, and target architecture was ARMv7. No writes or
+hardware-affecting actions occurred. Printer state read ready/standby; the
+conservative CFS activity predicate remained `UNKNOWN`, not proof of mechanical
+idleness.
+
+**BLOCKED (Option 05 dependency):** installed core 0.3.8-dev and recovery v14
+do not contain the new cross-store webcam transaction journal/recovery code.
+Camera installation on that pair would omit the required recovery guarantee.
+A separate core/recovery update to source package 0.3.9-dev/recovery v15 must
+be authorized, transactionally installed, and independently verified before
+camera installation. The existing camera approval did not authorize this
+separate update. No target mutation has been performed.
+
+**PASS (offline migration regression):** two focused Linux Python 3.9.25 tests
+verified versioned bundle publication/retry after interruption, unchanged
+approved-reference bytes, and byte-for-byte preservation of an existing v14
+bundle while v15 receives updated recovery support. Windows Python 3.15.2
+cannot load POSIX `fcntl`; that attempted run did not execute the tests. CI
+verification of Python 3.15.2 remains pending.
+
 ## Shared agent instruction discovery (2026-12-03)
 
 - **PASS (Codex session):** root `AGENTS.md` was supplied to the current Codex

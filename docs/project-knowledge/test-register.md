@@ -777,6 +777,16 @@ HFR cadence remains 0/3 after HFR-002. The earlier conclusion that no durable jo
 HFR cadence remains 0/3 after HFR-002. This assignment checkpoint does not count as a numbered test. Prior entries describing cross-store journaling as unimplemented are historical and superseded by this offline implementation; physical acceptance remains pending.
 
 | Push workflow regression | **FAIL then PASS after correction:** Actions run 47367082010 failed both jobs because the new camera recovery helper left module-level service-profile state on Camera, causing later Fluidd tests to inspect camera paths/ports. Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` scopes profile selection with `feature_profile`; run 47367800928 passed 334/334 tests on Python 3.15.2 and 334/334 on Python 3.9.25, zero skips. | Focused local test also asserts profile restoration. No target access. |
+
+## Option 05 current target preflight and recovery migration — 4 December 2026
+
+| Check | Result | Provenance / limitation |
+|---|---|---|
+| Core/recovery identity and native integrity | **PASS (read-only physical preflight):** installed core 0.3.8-dev; matching independent recovery v14 verified against the approved reference. No pending transaction journal. | No printer mutation. Private identity/digest details remain outside Git. |
+| Native and feature prerequisites | **PASS (read-only physical preflight):** Moonraker/Klipper and both frontend endpoints healthy; required camera ports available; ARMv7 target confirmed. Printer status was ready/standby. | CFS activity predicate returned UNKNOWN; this was not represented as proof of mechanical idle. No CFS action. |
+| Cross-store journal in installed core and independent bundle | **FAIL (capability check):** neither installed core 0.3.8-dev nor recovery v14 contains the required camera webcam transaction journal/recovery support. | Blocks camera installation until a separately approved core/recovery migration. No target change. |
+| Recovery v15 migration source | **PASS (focused offline fixture):** migration publishes current recovery support, retries after interruption, preserves the approved reference bytes, and leaves historical v1/v2/v3/v14 bundles byte-for-byte unchanged. Two focused tests passed under Linux Python 3.9.25. | Windows Python 3.15.2 cannot load POSIX fcntl. CI must verify Python 3.15.2. No physical migration has occurred. |
+| Option 05 install gate | **BLOCKED (separate dependency approval):** camera installation is already authorized, but the newly discovered core 0.3.9-dev/recovery v15 migration is a materially distinct operation and is not authorized. | Request exact core-update approval before target mutation; camera installation remains separately authorized afterward, subject to all preflight gates. |
 ## Post-push regression correction (4 December 2026)
 
 - GitHub Actions run 47333215841 failed on Python 3.9.25 and 3.15.2 at the same existing Mainsail core-update test. The synthetic health-service module omitted `RUNTIME_PORT`, while the production check requires the configured integer port. The failure was a stale fixture, not an incorrect service port or production regression.

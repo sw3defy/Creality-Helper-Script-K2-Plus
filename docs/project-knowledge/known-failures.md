@@ -531,3 +531,14 @@ focused Windows Python 3.15.2 set passes 16/16 after the correction.
 Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` passed Actions run
 47367800928: 334/334 tests on both Python 3.15.2 and Python 3.9.25. This was an
 actual test-isolation defect in the new helper and is corrected at source.
+
+## Installed recovery bundle predates camera transaction journal — 4 December 2026
+
+Read-only physical preflight found core `0.3.8-dev` and matching independent
+recovery v14. Both pass current native integrity/recovery verification, but
+neither contains the new webcam API/ownership-registry cross-store journal
+recovery. This is a genuine feature prerequisite gap, not corruption of the
+approved reference. Do not install Option 05 against this pair. Source is being
+advanced to core `0.3.9-dev`/recovery v15; apply that migration only after
+separate owner approval and verify it before resuming the already-authorized
+camera installation.

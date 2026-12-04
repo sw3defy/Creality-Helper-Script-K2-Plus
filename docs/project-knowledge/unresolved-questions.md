@@ -1,6 +1,6 @@
 # Unresolved questions
 
-## Practical Mainsail installation approval and target preflight
+## Historical: practical Mainsail installation approval and target preflight
 
 - The latest physical report says the installed core is 0.3.7-dev/recovery v8,
   while current local source is 0.3.8-dev and expects retained recovery v9.
@@ -28,6 +28,22 @@
 
 Updated 2026-12-02. These items remain open unless evidence is linked and the
 test register is updated.
+
+## Current Option 05 recovery migration gate — 4 December 2026
+
+- The authorized camera-install preflight passed native stock/reference and
+  recovery v14 verification, but the installed core 0.3.8-dev/recovery v14
+  lacks the newly required webcam cross-store transaction recovery. Do not
+  install the camera on that pair.
+- Source core 0.3.9-dev/recovery v15 migration is in offline preparation. The
+  migration must preserve approved stock reference/history, installed owned
+  Fluidd and Mainsail features, and the previous v14 recovery bundle. Two
+  focused Python 3.9.25 synthetic migration tests pass; Python 3.15.2 CI is
+  pending.
+- The camera operation approval does not include this separate core update.
+  Obtain exact owner approval after the package and regression results are
+  reviewable, then resume the already authorized camera procedure after
+  independent recovery v15 verifies successfully.
 
 ## TEST SR.01 Stock Reference & Recovery Library
 
