@@ -1,7 +1,7 @@
 ## Current corrective-action checkpoint — Fluidd recovery (4 December 2026)
 
-- Branch `development/stock-first` is at pushed commit `5877cc4`; the remote
-  SHA matches. Actions run `47428259689` passed 340/340 tests on each of Python
+- Branch `development/stock-first` is at pushed commit `ef53947`; the remote
+  SHA matches. Actions run `47428504457` passed 340/340 tests on each of Python
   3.15.2 and 3.9.25. Preserve unrelated
   untracked `/` and all existing staging/recovery artifacts.
 - Target remains core `0.3.9-dev`; recovery-v17 verification passed. Full
@@ -27,8 +27,11 @@
   suite 102/102, Mainsail lifecycle suite 17/17, and targeted route tests pass
   on ext4 scratch. This verifies offline registry/file recovery and safe
   missing-source handling, not target Fluidd service restoration.
-- Next: prepare a fresh package identity from the final source commit. Before
-  physical update, obtain exact approval of that package. Do not start Option 05
+- A draft 0.3.12-dev/recovery-v18 archive was generated from commit `ef53947` at
+  `%TEMP%\stock-first-helper-0.3.12-dev-ef53947.tar`; SHA-256 is recorded in the
+  current Codex handover response. It has not been transferred or installed.
+- Next: prepare/reverify the exact package identity for the owner, obtain
+  package-specific approval, and only then run the bounded core update. Do not start Option 05
   until Full Fluidd, Mainsail, core/recovery and native integrity are healthy.
 - Motion/Home-Z hold remains: no movement, homing, heat, calibration, print,
   CFS actuation, reboot, or native service/configuration change.
