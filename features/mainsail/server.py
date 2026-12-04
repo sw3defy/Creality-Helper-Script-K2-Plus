@@ -43,6 +43,7 @@ const NativeWebSocket = window.WebSocket;
 if (!NativeWebSocket || !NativeWebSocket.prototype) return;
 const nativeSend = NativeWebSocket.prototype.send;
 const sessions = new WeakMap();
+let activeSession = null;
 const routes = {
   "access.info": ["GET", "access/info"],
   "access.get_user": ["GET", "access/user"],
@@ -147,17 +148,43 @@ NativeWebSocket.prototype.send = function(data) {
     const params = request.params;
     const token = params.access_token;
     const apiKey = params.api_key;
-    sessions.set(this, {
+    const identified = {
       accessToken: typeof token === "string" && token.length <= 8192 &&
         !/[\r\n]/.test(token) ? token : null,
       apiKey: typeof apiKey === "string" && apiKey.length <= 256 &&
         !/[\r\n]/.test(apiKey) ? apiKey : null
-    });
+    };
+    sessions.set(this, identified);
+    activeSession = identified;
   }
   const route = request && routes[request.method];
   if (route && bridgeRequest(this, request, route)) return;
   return nativeSend.call(this, data);
 };
+window.addEventListener("message", event => {
+  const request = event.data;
+  if (!request || request.type !== "stock-first-camera-auth-request" ||
+      typeof request.nonce !== "string" || !/^[0-9a-f]{32}$/.test(request.nonce) ||
+      !activeSession || (!activeSession.accessToken && !activeSession.apiKey)) return;
+  let origin;
+  try { origin = new URL(event.origin); }
+  catch (_error) { return; }
+  if (origin.protocol !== window.location.protocol ||
+      origin.hostname !== window.location.hostname || origin.port !== "4410") return;
+  const frames = Array.from(document.querySelectorAll("iframe")).filter(frame => {
+    try {
+      const url = new URL(frame.src, window.location.href);
+      return url.protocol === origin.protocol && url.hostname === origin.hostname &&
+        url.port === "4410" && url.pathname === "/" && !url.search && !url.hash;
+    } catch (_error) { return false; }
+  });
+  if (frames.length !== 1 || frames[0].contentWindow !== event.source) return;
+  const credential = activeSession.accessToken
+    ? {kind: "bearer", value: activeSession.accessToken}
+    : {kind: "api-key", value: activeSession.apiKey};
+  event.source.postMessage({type: "stock-first-camera-auth-response",
+    nonce: request.nonce, credential}, origin.origin);
+});
 window.__stockFirstMoonrakerAuthBridge = true;
 })();
 '''

@@ -473,3 +473,33 @@ cannot bind there. The current requirement keeps native nginx and presents the
 Full Fluidd document root through that existing listener; native Fluidd must
 return on 4408 after disable/removal. This historical collision remains true,
 but it is not itself a blocker to the new design. Later master-assignment work implemented the mount-aware ownership, stock-integrity, transaction, and recovery path offline. The route remains unverified on target nginx/OpenWrt and is not physically accepted; see the current test-register entry for the evidence boundary.
+
+## Camera relay dependency risk — go2rtc RTSP parser
+
+Official-source review found that go2rtc v1.9.15 still allocates using an
+unvalidated signed RTSP `Content-Length`; a public advisory demonstrates a
+panic if a configured RTSP endpoint is malicious. Option 05 must reject RTSP
+sources, keep the API listener private, and hard-code only the verified native
+Creality WebRTC source. This does not fix upstream parser code and is not
+protection for arbitrary camera sources. The previously tested v1.9.14 has the
+same path and is not the package candidate. The fixed-source restriction and
+runtime package pin require offline tests and review before any installation.
+
+## Option 05 WHEP feature remains locked
+
+The offline gateway/viewer and authenticated native-credential handoff now have
+partial integration with the existing camera profile, procd resource registry,
+feature ownership and recovery paths. The runtime package loader originally
+rejected the owner_id field emitted by the package builder; that schema defect
+was corrected and covered with a focused offline test. The webcam entry is now
+created disabled and enabled only after the owned service activation path
+returns healthy.
+
+The feature is still not production-ready. No durable journal currently spans
+Moonraker's webcam database and the Helper Script ownership registry, so power
+loss or API failure between the two publications is not covered end to end.
+There is no native Moonraker snapshot_url in the proposed record; canvas JPEG
+capture is only a viewer-local action. Target ARMv7 execution, target auth/API
+write behavior, real WebRTC frames, reconnection, exact recovery after database
+availability loss, simultaneous load, and CPU/RSS remain unverified. Keep
+Option 05 locked.

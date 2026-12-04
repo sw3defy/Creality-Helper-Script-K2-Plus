@@ -28,6 +28,44 @@ fluidd_server = importlib.util.module_from_spec(SERVER_SPEC)
 SERVER_SPEC.loader.exec_module(fluidd_server)
 
 
+class CameraLifecycleOrderingTests(unittest.TestCase):
+    def test_native_webcam_row_is_enabled_only_after_service_activation(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        lifecycle._camera_sources = mock.Mock(return_value={})
+        events = []
+
+        def ensure_row(*, enabled=True):
+            events.append("webcam-enabled" if enabled else "webcam-disabled")
+            return {"uid": "fixture",
+                    "entry": {"enabled": enabled}}
+
+        lifecycle._ensure_webcam_record = ensure_row
+        lifecycle._save_webcam_record = lambda saved: events.append(
+            "ownership-published-" + str(saved["entry"]["enabled"]).lower())
+        registry = {"features": {}}
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry",
+                                  return_value=("registry", registry)), \
+                mock.patch.object(service, "prepare_camera_files",
+                                  return_value={"files": {}}), \
+                mock.patch.object(
+                    service, "activate_procd",
+                    side_effect=lambda *_args, **_kwargs:
+                        events.append("owned-service-healthy") or True):
+            result = lifecycle._install_camera(
+                "pinned-go2rtc", printer_host="printer.local",
+                expected_sha256=service.FEATURE_PROFILES["camera"]["package_sha256"],
+                confirm=lambda _message: True, fault_hook=None)
+        self.assertTrue(result)
+        self.assertEqual(events, [
+            "webcam-disabled", "ownership-published-false",
+            "owned-service-healthy", "webcam-enabled",
+            "ownership-published-true"])
+
+
 class FluiddPackageBindingTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="stock-first-fluidd-package-")

@@ -717,7 +717,50 @@ unverified.
 | Check | Result | Limits |
 |---|---|---|
 | Web Wiki commit `65360c2` deployment | **PASS:** Pages run [47189157476](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47189157476) completed successfully. | Publication only; no product test. |
-| Pages artifact rerun correction | **PASS:** Web Wiki commit `4e871f8646bd6d752f7e3b60144419c59998384c` uses unique artifact names per run and attempt; Pages run [47189585927](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47189585927) completed successfully. | Prevents same-name artifact collisions by configuration; no repeated-failure simulation. |
+| Pages artifact rerun correction | **PASS:** Web Wiki commit `35892a5` retains the required `github-pages` name and official archive format, replacing an existing artifact with `overwrite: true`; Pages run [47191668883](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47191668883) completed successfully. | Run 47191089902 failed because Pages found no artifact under the unsupported custom name. The first-attempt zero-match reason in run 47177686032 remains unknown. |
 | Published page checks | **PASS:** HTTP 200 and expected current markers on home/banner, changelog, Helper overview, install menu, stock reference, integrity, recovery, Moonraker, Fluidd, Mainsail, camera, and web-interface pages. | Live documentation checks do not establish printer behavior. |
 | Failed deployment root cause | **CONFIRMED:** run [47177686032](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/47177686032), source commit `1b3810665f5b386ed6876b928eab14c4cdb7164e`, built and uploaded successfully; deploy attempt 2 found two artifacts named `github-pages` and rejected ambiguity. | First attempt also reported no matching artifact. The corrected per-run/per-attempt names and later successful deployments are recorded in verified findings. |
 | Docs-only README publication | **PASS:** PR [#18](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/18) merged as `3812939c4a5bf0a315d430f3928e1d9bdd5e769c`; GitHub Actions for the development branch are unaffected by main-only documentation. | No executable code merged to `main`. |
+
+## MASTER ASSIGNMENT — Frontend acceptance and Option 05 camera (4 December 2026)
+
+| Check | Result | Provenance / limitation |
+|---|---|---|
+| Reused actual frontend acceptance | **PASS within observed scope:** Full Fluidd 1.38.1 on 4408 and Mainsail 2.19.0 on 4409 connected to native Moonraker 7125; both displayed live state/temperatures and reconnected after refresh. Mainsail history and existing file list/metadata rendered. | Reused current Codex browser evidence. Does not verify every workflow, write persistence, macro parameter parity, or physical motion. No hardware commands were issued. |
+| Native webcam registry query | **PASS (read-only query, current-session evidence):** `GET /server/webcams/list` returned HTTP 200 and an empty webcam list. | No database write. Native nginx camera routes and printer camera remain separate; empty metadata is not evidence that native camera hardware is absent. |
+| Official webcam API/source review | **PASS (official source/documentation review):** Moonraker stores shared webcam entries in its database and supports `post_item`/`delete_item`; relative `stream_url` paths resolve against the Moonraker host. Fluidd supports the `iframe` service, and Mainsail added an official iframe service in v2.17, retained by the pinned v2.19 frontend. | Upstream documentation and release notes are not proof that target API 1.0.5 accepts exact create/delete behavior or that a secure auth handoff has been implemented. |
+| Camera architecture selection | **PARTIAL:** go2rtc v1.9.14 H.264/WebRTC relay is the leading K2 Plus candidate due accepted prior simultaneous live-view and recovery results. r2rtc remains unqualified and lacks documented snapshot/auth support in its v0.1.0 release. | This is a design selection, not an installed-service result. Authentication, target runtime, exact ownership, snapshots, ports, sustained performance, and recovery are open. |
+| Option 05 install/activation | **NOT PERFORMED / PENDING:** no camera package, service, database record, or target file was installed or activated. | A separate bounded owner authorization is required after offline implementation and test readiness. Motion incident hold remains. |
+
+### Current-turn focused offline checks
+
+| Check | Result | Provenance / limitation |
+|---|---|---|
+| Camera webcam registry helper | **PASS:** 10/10 tests on Windows Python 3.15.2 and Ubuntu WSL Python 3.9.25. | Covers trust refusal, collision preservation, one marked record, idempotency, ambiguous POST reconciliation, exact UID removal, and changed/extra/foreign saved or live record preservation. Helper only; no target DB write or camera service. |
+| Active Mainsail menu status | **PASS:** 2/2 focused tests on Windows Python 3.15.2 and Ubuntu WSL Python 3.9.25. | An initial run exposed an incorrect test double (`Recovery` instead of `RecoveryManager`), not a product defect. The fixture was corrected and the targeted tests passed. |
+| Official webcam API contract | **PASS (official source review):** Moonraker stores shared webcam records in its database, supports exact `post_item` / `delete_item`, and documents relative stream URLs as relative to the Moonraker host. | See [Moonraker webcam API](https://github.com/Arksine/moonraker/blob/master/docs/external_api/webcams.md). Target API write authorization and rollback remain untested. |
+| K2-series compatibility source review | **PASS (historical-source review):** bbraeu config-derived detection and tofuliang board/helper mapping were reviewed; neither establishes universal model identity. | No K2 Base/Pro support enabled. No printer operation or repeat physical test. |
+
+HFR cadence remains 0/3 after HFR-002; this master-assignment checkpoint does
+not count as a completed numbered test.
+
+| Fixed WHEP gateway and native-auth handoff | **PASS (focused offline fixtures):** 29 selected tests passed on Windows Python 3.15.2; 2 secure-filesystem tests skipped on Windows. The same 29 tests passed on Ubuntu WSL Python 3.9.25; 5 Node-dependent tests skipped because Node is unavailable in WSL. The Windows Node fixture verified nonce/source/origin/unique-frame-bound credential transfer. | Synthetic native Moonraker/go2rtc only. No target API write, target viewer, camera frame, service lifecycle, ARMv7 execution, resource measurement, or remote session cleanup was verified. |
+| Camera gateway route/auth policy | **PASS (source review + synthetic HTTP fixture):** same-host port 4410 only; fixed `POST /webrtc` with SDP; no wildcard CORS; native `/access/user` must identify a user before one WHEP request to loopback source `k2plus`; credential is not sent to go2rtc. | Does not establish target firewall, native authorization behavior, or valid media session. |
+| Camera viewer and snapshot prototype | **PARTIAL (offline source):** local browser viewer performs a single SDP offer, delayed bounded reconnect, peer teardown and canvas JPEG download. | No real browser media run. Moonraker `snapshot_url` remains empty; Fluidd/Mainsail's separate snapshot operation is unavailable. Remote go2rtc consumer cleanup after ambiguous signaling loss is unknown. |
+| Option 05 production lifecycle | **PARTIAL / LOCKED:** camera package now has a pinned service profile, procd ownership resources, exact Moonraker webcam-row registration, install/activate/disable/update/remove hooks, health verification, and independent recovery cleanup. The row is created disabled and enabled only after owned service activation. | Offline-only source integration. Cross-store interruption recovery between Moonraker DB mutation and local registry publication remains unjournaled/unverified; actual ARMv7 target execution, browser streaming/snapshots, reconnect and resource acceptance remain pending. No target installation or DB write. Keep Option 05 locked. |
+| Current-turn file changes | **Source additions:** `features/camera/gateway.py`, `viewer.html`, `viewer.css`, `viewer.js`, `go2rtc.yaml.template`, and `tests/test_stock_first_camera_gateway.py`; modified Fluidd/Mainsail derived auth bridges and focused bridge fixture. | Project policy/knowledge docs also updated. Existing local changes remain unstaged; unrelated `/` preserved. |
+
+
+## Option 05 lifecycle continuation — offline checkpoint (4 December 2026)
+
+| Check | Result | Provenance / limitation |
+|---|---|---|
+| Camera runtime identity schema | **PASS:** fixed the actual loader/builder mismatch for camera.json owner_id; malformed schema, UUID and host inputs are rejected. | Offline helper test; ARM binary and target service were not run. |
+| Disabled-first install order | **PASS:** focused synthetic lifecycle test confirms webcam record disabled → ownership publication → owned service healthy → webcam enabled → active ownership publication. | Tests control flow only. No Moonraker write or target lifecycle. |
+| Windows focused regressions | **PASS:** 35 tests, 2 skipped, Python 3.15.2. | Feature service ordering, camera gateway/registry, Fluidd auth bridge, Mainsail server. |
+| Linux focused regressions | **PASS:** 193 tests, 3 skipped, Ubuntu WSL Python 3.9.25. | Root-owned ext4 scratch checkout; feature service, recovery, bootstrap, UI, camera, Mainsail and auth bridge. A direct /mnt/c run was invalid for ownership-sensitive tests. |
+| BusyBox service syntax | **PASS:** generated camera procd definition passed BusyBox ash -n. | Syntax check only; no procd service was started. |
+| Viewer/source checks | **PASS:** Node syntax, Python AST parsing and git diff --check. | Offline syntax only. |
+| Target state | **NOT TESTED:** no printer connection, API write, installation, service operation, file transfer, reboot or hardware action occurred in this checkpoint. | Existing accepted historical tests remain separate evidence. |
+
+HFR cadence remains 0/3 after HFR-002. Option 05 remains locked pending durable cross-store recovery journaling, target ARMv7/API/browser/performance verification and separate bounded physical-install approval.

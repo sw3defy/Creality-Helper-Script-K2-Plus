@@ -96,8 +96,56 @@ class FluiddAuthBridgeHttpTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for JavaScript bridge fixtures")
 class FluiddAuthBridgeJavaScriptTests(unittest.TestCase):
+    def test_camera_credential_reply_is_bound_to_exact_camera_frame(self):
+        setup = r'''const location = new URL("http://192.0.2.10:4408/");
+const listeners = {};
+const sent = [];
+const frameWindow = {postMessage(payload, origin) { sent.push({payload, origin}); }};
+const frame = {src: "http://192.0.2.10:4410/", contentWindow: frameWindow};
+global.window = {location,
+  addEventListener(type, callback) { listeners[type] = callback; }};
+global.document = {querySelectorAll() { return [frame]; }};
+global.MessageEvent = class { constructor(type, values) { this.type = type; this.data = values.data; } };
+class FakeWebSocket {
+  static OPEN = 1;
+  constructor(url) { this.url = url; this.readyState = 1; this.sent = []; this.events = []; }
+  send(data) { this.sent.push(data); }
+  dispatchEvent(event) { this.events.push(event); return true; }
+}
+window.WebSocket = FakeWebSocket;
+'''
+        check = r'''
+const assert = require("node:assert/strict");
+const ws = new window.WebSocket("ws://192.0.2.10:7125/websocket");
+ws.send(JSON.stringify({method:"server.connection.identify",
+                        params:{access_token:"synthetic-camera-jwt"}}));
+const request = {type:"stock-first-camera-auth-request", nonce:"0123456789abcdef0123456789abcdef"};
+listeners.message({origin:"http://192.0.2.10:4410", source:{}, data:request});
+listeners.message({origin:"http://192.0.2.10:4410", source:frameWindow, data:request});
+assert.equal(sent.length, 1);
+assert.equal(sent[0].origin, "http://192.0.2.10:4410");
+assert.equal(sent[0].payload.credential.value, "synthetic-camera-jwt");
+document.querySelectorAll = () => [frame, frame];
+listeners.message({origin:"http://192.0.2.10:4410", source:frameWindow, data:request});
+assert.equal(sent.length, 1);
+document.querySelectorAll = () => [{src:"http://evil.invalid:4410/", contentWindow:frameWindow}];
+listeners.message({origin:"http://192.0.2.10:4410", source:frameWindow, data:request});
+assert.equal(sent.length, 1);
+process.stdout.write("camera credential frame binding passed\n");
+'''
+        with tempfile.TemporaryDirectory(prefix="stock-first-camera-bridge-") as temp:
+            script = pathlib.Path(temp) / "camera-bridge-test.js"
+            with script.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(setup + fluidd.AUTH_BRIDGE_JS + check)
+            result = subprocess.run(
+                [shutil.which("node"), str(script)], capture_output=True,
+                text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("camera credential frame binding passed", result.stdout)
+
     def test_native_rpc_http_mapping_and_error_preservation(self):
-        setup = r'''global.window = {location: {href: "http://fluidd.test/"}};
+        setup = r'''global.window = {location: {href: "http://fluidd.test/"},
+  addEventListener() {}};
 global.MessageEvent = class { constructor(type, values) { this.type = type; this.data = values.data; } };
 class FakeWebSocket {
   static OPEN = 1;
@@ -178,7 +226,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
         self.assertIn("bridge JavaScript fixtures passed", result.stdout)
 
     def test_native_commands_are_single_dispatch_and_auth_responses_keep_ids(self):
-        setup = r'''global.window = {location: {href: "http://fluidd.test/"}};
+        setup = r'''global.window = {location: {href: "http://fluidd.test/"},
+  addEventListener() {}};
 global.MessageEvent = class { constructor(type, values) { this.type = type; this.data = values.data; } };
 class FakeWebSocket {
   static OPEN = 1;

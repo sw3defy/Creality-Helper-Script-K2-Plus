@@ -1,3 +1,15 @@
+## Latest checkpoint — frontend acceptance and Option 05 implementation (4 December 2026)
+
+- Codex is the sole active writer on `development/stock-first`, baseline HEAD `eea17c61758491e3a79953e8065b1c62da0faeaa`. All earlier modifications are preserved, unstaged, and have not been committed. Unrelated untracked `/` is preserved.
+- The complete master assignment, sections 1–16, is retained in `docs/project-knowledge/active-assignment-frontend-option05.md`. Full Fluidd and Mainsail passive acceptance evidence and prior uploads are reused. The owner must separately authorize Option 05 target installation after its bounded procedure and implementation are ready.
+- No printer connection or target changes occurred in this checkpoint. The prior read-only `GET /server/webcams/list` returned HTTP 200 with an empty list. No Moonraker DB write, file transfer, service start/stop, reboot, movement, heating, homing, calibration, CFS operation, printing, or live upload occurred.
+- Reused TEST 01.07 workstation relay evidence remains diagnostic only: go2rtc v1.9.14 and unchanged official Fluidd/Mainsail camera clients delivered simultaneous live video, recovery, snapshots, refresh/browser restart; owner confirmed Creality Print coexistence. This does not qualify a target-resident v1.9.15 service or its resource use.
+- New offline candidate code: fixed-source WHEP gateway, iframe viewer/CSS/JS and go2rtc configuration template; exact Moonraker webcam registry helper; nonce-bound auth handoff added to the derived Fluidd/Mainsail bridges. Gateway checks Bearer/API-key credentials through native `/access/user`, allows only same-host port 4410 and the fixed loopback `k2plus` WHEP source, and forwards each offer once. Credentials are not sent to go2rtc or placed in URLs/logs. Viewer supports delayed bounded reconnect and canvas JPEG download; `snapshot_url` remains empty.
+- Focused regression on Windows Python 3.15.2: 29 tests passed, 2 secure-filesystem tests skipped. Ubuntu WSL Python 3.9.25: 29 tests passed, 5 Node-dependent tests skipped because WSL has no Node. The Node frame-binding fixture passed on Windows. The successful cases are synthetic/offline only.
+- **Option 05 is not installable or production-ready yet.** The current code is not wired to the generic install/update/disable/remove transaction, procd service supervision, package manifest/ownership, independent recovery, menu status or removal journal. Native snapshot integration, target authorization, actual browser media, target ARMv7, sustained coexistence/resource usage and remote WHEP consumer cleanup remain open. Keep Option 05 unavailable and do not deploy this prototype.
+- Active changed/new paths include `AGENTS.md`, `agent-handover.md`, the six project knowledge docs, `docs/camera-option05-operation-manifest.md`, `docs/project-knowledge/active-assignment-frontend-option05.md`, `features/camera/*`, `features/fluidd/server.py`, `features/mainsail/server.py`, `tests/test_fluidd_auth_bridge.py`, `tests/test_stock_first_camera_gateway.py`, `tests/test_stock_first_camera_registry.py`, and `tests/test_stock_first_ui.py`. Confirm exact diffs before staging; never stage `/`.
+- HFR cadence remains 0/3 after HFR-002. The Home-Z abnormal-motion hold remains; no physical movement or hardware operation is permitted.
+- Next offline action: integrate the camera package with the existing feature install/update/enable/disable/remove, exact procd registration, core recovery and menu state without weakening native safety; implement fail-closed pending webcam cleanup. Continue focused tests and update this handover. Before any target install, prepare the exact operation manifest and request the separate bounded authorization required for Option 05. Preserve the earlier assignment history below.
 > **Active checkpoint — practical Mainsail-first preparation (3 December 2026).**
 >
 > Assignment: MASTER ASSIGNMENT — PRACTICAL FLUIDD AND MAINSAIL INSTALLATION. The owner requires Mainsail Option 04 first, Full Fluidd Option 03 second, then concurrent frontends and Option 05. The documented physical procedure is preparation only and requires explicit approval before printer contact.
@@ -14,6 +26,9 @@ Antigravity. Read it with `AGENTS.md` and all six project-knowledge documents
 before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
 ## Current shared state
+
+**Current-state note:** The older checkpoint blocks below are chronological records. The latest dated checkpoint at the end of this file supersedes any conflicting status, branch, worktree, or authorization statements.
+
 
 - Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`
 - Branch: `development/stock-first`
@@ -103,3 +118,14 @@ Documentation-only README PR #18 merged to `main` as `3812939c4a5bf0a315d430f392
 The 1b38106 Pages failure was caused by artifact metadata ambiguity on a rerun. The Web Wiki now uses a unique upload/deploy artifact name derived from `github.run_id` and `github.run_attempt`. Follow-up Pages run 47189157476 and corrected run 47189585927 both succeeded. Internal policy and permanent findings record the root cause and prevention. No printer contact occurred. Next action remains to present the exact bounded Mainsail-only physical preflight/install procedure and wait for explicit owner approval; if current target state needs core/recovery migration, stop for separate approval. Motion, native service, reboot, and other feature gates remain as assigned.
 
 The revised Mainsail-first procedure is at `docs/frontend-physical-acceptance-03-04.md`; it is not itself authorization to contact or deploy to the printer. Reuse accepted Fluidd upload, macro, camera, reference, and homing evidence. Leave movement acceptance suspended. After the owner approves, verify current package/recovery identity and preflight; stop for separate approval if migration or any scope expansion is needed. Continue to Fluidd and then Option 05 only after the assigned prerequisites and approvals. Preserve HFR cadence 0/3 after HFR-002.
+
+
+## Latest checkpoint — Option 05 offline lifecycle continuation (4 December 2026)
+
+- Branch `development/stock-first`, baseline HEAD remains `eea17c61758491e3a79953e8065b1c62da0faeaa`; current work is unstaged. Preserve unrelated `ïœ/` and all prior work. No commit/push has been made in this checkpoint.
+- Found and fixed a runtime schema mismatch: package builder wrote the camera owner UUID, while gateway loader rejected that field. Added focused schema and lifecycle-order tests.
+- Installer now publishes the exact native webcam record disabled before owned-service startup, then enables it only after service activation is reported healthy. Camera profile has partial procd/ownership/recovery hooks. The menu continues to return all optional features LOCKED.
+- Focused tests: Windows Python 3.15.2: 35 passed, 2 skipped. Ubuntu WSL Python 3.9.25 root-owned ext4 scratch: 193 passed, 3 skipped. Generated camera procd definition passed BusyBox ash -n; Node and Python syntax checks and git diff --check passed.
+- **Production blocker:** no durable cross-store journal/fault-injection proof spans Moonraker webcam API mutation and ownership-registry publication. The camera feature remains locked. Target ARMv7 execution, native API write authorization, real browser stream/snapshot/reconnect, performance/coexistence, and physical Option 05 acceptance remain pending.
+- No printer contact or target mutation in this checkpoint. The Home-Z motion hold remains; no movement, heating, homing, calibration, printing, CFS actuation, reboot or native service/configuration change.
+- Next action: complete and test the cross-store camera transaction/recovery protocol offline; reconcile all camera candidate documentation/status; review the full source diff and identify unrelated dirty files before staging. Only then prepare a bounded Option 05 physical procedure and request separate owner authorization. Do not stage/push public README, `main`, public installer or live Wiki from this task; ChatGPT owns public documentation.

@@ -159,6 +159,14 @@ implemented.
   validation. Preserve menu numbering and validate features in numerical order.
 - Preserve the established camera functionality requirements for future feature
   work; do not claim camera support until separately validated.
+- Camera Support must use an exact Helper Script-owned Moonraker webcam record
+  through the native API; never edit Moonraker's database directly. Any camera
+  gateway must validate the current native user credential with Moonraker,
+  restrict origins/routes and the camera source, keep credentials out of URLs
+  and logs, and keep a relay's general API loopback-only. Do not mark the camera
+  feature available or accepted until its transactional service lifecycle,
+  recovery, target architecture, browser streaming/snapshots, reconnect,
+  coexistence, and resource limits have passed their assigned checks.
 - Future Moonraker acceptance must verify native CFS power-on initialization,
   automatic filament-presence detection across all slots, native spool recognition
   where supported, correct touchscreen filament information, native filament
@@ -461,7 +469,8 @@ implemented.
   integrity/safety checks to obtain a green run.
 - After publishing MkDocs documentation, verify the Pages workflow succeeds and
   inspect the rendered live homepage, banner, changelog, and affected pages. A
-  local change or Git commit alone is not proof of publication. Name the Pages
-  upload and deploy artifact with both `github.run_id` and `github.run_attempt`
-  to prevent same-name collisions on reruns. If an existing run already has
-  ambiguous artifacts, use a fresh workflow run and verify the deployment.
+  local change or Git commit alone is not proof of publication. Pages artifacts
+  must retain the official name `github-pages` and archive format. To recover
+  same-run reruns, replace that artifact with `actions/upload-artifact@v4`
+  `overwrite: true`; grant only the artifact deletion permission needed by that
+  step. Do not use custom artifact names or weaken the deploy check.

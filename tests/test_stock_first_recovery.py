@@ -431,7 +431,8 @@ class StockFirstRecoveryTests(unittest.TestCase):
             journal = {"entries": entries, "cursor": 0, "transaction": "fixture",
                        "checker_bundle": bundle.name, "phase": "removing",
                        "registry_snapshot": {"fixture_feature_dirs": (
-                           "features", "features/test-camera", "features/test-camera/runtime")}}
+                           "features", "features/test-camera", "features/test-camera/runtime"),
+                           "features": {}}}
             manager = object.__new__(recovery.RecoveryManager)
             manager.app_root = str(app_root)
             manager.udisk_root = str(udisk)

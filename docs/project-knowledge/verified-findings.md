@@ -1250,4 +1250,158 @@ Verified follow-up: run 47176621643 on `bd4ed72dd608536b2715593acd12f72396cf3022
 
 Pages workflow run 47177686032 for source commit 1b3810665f5b386ed6876b928eab14c4cdb7164e completed the MkDocs build and artifact upload. The deploy step reported zero matching artifacts; the reason for that first-attempt lookup failure is not established by the available logs. Rerunning that workflow (attempt 2) found two artifacts named `github-pages` and rejected the ambiguity, consistent with reusing the default artifact name across attempts. The evidence localizes both failures to Pages artifact discovery/metadata; the MkDocs build and upload steps succeeded. A fresh push produced successful deployment 47178422203, which recovered publication but did not prevent the same-name rerun collision.
 
-Corrective verification on 3 December: the Web Wiki workflow now names both upload and deploy artifacts `github-pages-${{ github.run_id }}-${{ github.run_attempt }}`. Commit `65360c2` deployed successfully in run 47189157476; the artifact-isolation change in commit `4e871f8646bd6d752f7e3b60144419c59998384c` deployed successfully in run 47189585927. Live HTTP 200 checks confirmed the homepage, changelog, helper overview, install menu, stock reference, integrity, recovery, Moonraker, Fluidd, Mainsail, camera, and web-interface pages. This verifies publication and the corrected current configuration; it does not prove a future rerun scenario independently beyond unique naming by run and attempt.
+An intermediate change using custom names (`github-pages-${{ github.run_id }}-${{ github.run_attempt }}`) succeeded in run 47189585927 but failed in run 47191089902: upload completed, then deploy found zero artifacts under that custom name. The official `upload-pages-artifact` documentation requires the deployed artifact name `github-pages`; the custom-name approach was therefore removed.
+
+Final correction: commit `35892a5` retains the exact required name `github-pages` and the official tar archive layout, using `actions/upload-artifact@v4` with `overwrite: true` to replace the same-name artifact on reruns. The workflow adds narrowly scoped `actions: write` for that replacement and leaves deploy checks enabled. Pages run 47191668883 passed package, upload, and deploy. Live HTTP 200 checks confirmed the current homepage/banner, changelog, Helper overview, install menu, stock reference, integrity, recovery, Moonraker, Fluidd, Mainsail, camera, and web-interface pages. The initial “zero matching artifacts” on attempt 1 of 47177686032 remains unexplained; the attempt-2 duplicate-name failure and later custom-name failure are addressed by the final supported workflow.
+
+## MASTER ASSIGNMENT — camera support source findings (4 December 2026)
+
+**Source finding; no target mutation and no new camera feature test.** Reused
+TEST 01.07 evidence remains the strongest practical camera evidence: the
+workstation go2rtc relay and both unchanged official frontend iframe clients
+showed simultaneous live target video, automatic media recovery, refresh,
+browser restart and snapshot behavior. It did not qualify an ARMv7 target
+service, production authentication, or sustained add-on load.
+
+A read-only target `GET /server/webcams/list` returned HTTP 200 with an empty
+list. Moonraker's [official webcam API](https://moonraker.readthedocs.io/en/latest/external_api/webcams/)
+defines a shared webcam configuration record in its database and provides
+`server.webcams.post_item`/`delete_item`; it does not capture video. The
+record is therefore shared metadata for the supported frontends, not camera
+runtime state. Any future add-on must create/update only one exact
+Helper Script-owned record through the supported API, prove identity and
+content before removal, refuse collisions, and preserve all other records.
+The target's exact API write behavior has not been exercised; do not treat the
+upstream current documentation as target proof.
+
+The current package candidate is official go2rtc v1.9.15 with native Creality
+H.264 passthrough, informed by (but not yet target-tested at that version
+against) the prior workstation relay evidence from v1.9.14. The candidate
+selection remains provisional until target ARMv7 execution, authenticated
+signaling, media path, snapshot behavior, resource use, and transaction are
+validated. It is preferred over r2rtc v0.1.0 because the K2 Plus has actual
+bounded live/reconnect evidence with go2rtc, whereas r2rtc's cited performance
+measurement was made from another commit and its documented v0.1.0 has neither
+a snapshot endpoint nor built-in HTTP authentication. Neither is physically
+qualified as an installed add-on. The tofuliang and bbraeu installer
+modifications to native nginx, native startup/service files, Moonraker
+configuration, or official frontend files are not adopted.
+
+Official Mainsail v2.19.0 supports an iframe camera service (added upstream in
+v2.17); official Fluidd supports the same Moonraker service value. Moonraker's
+webcam API stores records in its database and accepts exact record management
+through `post_item`/`delete_item`; relative stream URLs resolve against the
+Moonraker host, not the frontend origin. See the [Moonraker webcam API](https://github.com/Arksine/moonraker/blob/master/docs/external_api/webcams.md)
+and the [Mainsail v2.19.0 release record](https://github.com/mainsail-crew/mainsail/releases/tag/v2.19.0). The target
+read-only webcam list was empty. No target database write was performed.
+
+An offline authentication prototype passes a nonce-bound current frontend
+credential only to the unique same-host `:4410/` camera iframe. The gateway
+calls native `GET /access/user` to validate the Bearer JWT/API key before it
+forwards one SDP request to the fixed loopback go2rtc source. Target API
+authorization, real browser handoff, ARMv7 service behavior and media-session
+cleanup are unverified. Exact webcam-record cleanup after interruption remains
+unimplemented: if Moonraker is unavailable, independent recovery needs a
+verifiable pending-cleanup journal and must report completion as pending/failed
+until the supported API confirms deletion. Option 05 is not production-ready.
+
+No Option 05 physical installation/activation was authorized or performed.
+The Home-Z motion safety hold remains; no motion, heat, print, calibration,
+CFS operation, reboot, or native service/configuration change occurred.
+
+### Offline gateway implementation checkpoint — 4 December 2026
+
+The repository now has a source-only camera gateway, browser viewer/style,
+fixed go2rtc configuration template, exact webhook-registry helper, and
+nonce-bound handoff added to the derived Fluidd/Mainsail auth bridges. The
+gateway is intentionally restricted to same-host port 4410 and a fixed WHEP
+source. It validates user identity with native `/access/user`; it rejects
+unauthorized or ambiguous credentials, doesn't send credentials to go2rtc,
+doesn't expose go2rtc's API, and doesn't retry an individual offer. The browser
+viewer can save a JPEG of the decoded frame and retries a failed session after
+closing its local peer with bounded backoff.
+
+Offline selected regression: Windows Python 3.15.2, 29 selected tests passed,
+2 skipped; Ubuntu WSL Python 3.9.25, 29 passed, 5 skipped because WSL lacks
+Node.js. The Node credential bridge fixture passed on Windows. The HTTP and
+upstream behaviors were synthetic. `snapshot_url` is empty, the service is not
+integrated with the production feature/procd/recovery/menu transaction, and no
+target or actual browser media execution occurred. Therefore this is an
+implementation prototype, not an available or accepted Option 05 feature.
+
+### go2rtc release security review
+
+The official go2rtc v1.9.15 release (commit `7c05066`) publishes the ARM32 Linux
+binary `go2rtc_linux_arm` with SHA-256
+`cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`.
+Version 1.9.15 updates its Go toolchain and dependencies. A public Frigate
+advisory describes a v1.9.14 RTSP negative-Content-Length panic; its stated
+attack requires a configured malicious RTSP source. Source inspection of the
+v1.9.15 parser still shows `strconv.Atoi` used directly before allocation, so
+the parser issue must be treated as unresolved for v1.9.15 too. The Stock First
+candidate will not configure or expose any RTSP input; it will allow only the
+fixed native Creality WebRTC source and keep go2rtc's API private. This reduces
+that reported attack surface but is not a general go2rtc security fix.
+
+This source finding is not target execution evidence. v1.9.14 is the version
+used in the prior accepted workstation camera relay tests; v1.9.15 remains to
+be tested for the same K2 Plus stream and automatic recovery before deployment.
+Sources: [official v1.9.15 release](https://github.com/AlexxIT/go2rtc/releases/tag/v1.9.15),
+[official tagged parser](https://github.com/AlexxIT/go2rtc/blob/v1.9.15/pkg/tcp/textproto.go),
+[Frigate advisory GHSA-4xp7-86rr-9758](https://github.com/blakeblackshear/frigate/security/advisories/GHSA-4xp7-86rr-9758).
+
+## Future K2-series compatibility research — source-only
+
+This research does not add K2 Base or K2 Pro support. The bbraeu contribution
+uses configuration-derived model detection and describes manual restoration of
+stock-specific state; tofuliang's `get_sn_mac.sh model` uses a Creality helper
+mapping from device/board identity. Both are third-party source approaches and
+neither is authoritative proof of a retail model/build identity. The reviewed
+K2 Pro reports are contributor claims and do not establish Base or K2 Plus
+compatibility. The related implementation also modifies native printer
+configuration, Moonraker webcam metadata, nginx/startup resources, and/or
+official frontend entry files; those changes are not adopted.
+
+For this project, future compatibility requires a separate verified registry
+entry for each model and build, based on native Creality model identity plus
+corroborating board/build data, that model's own approved ROM/native references,
+model-specific configuration and tested behavior. Build volume must come from
+that verified profile/native source; a shared SoC or board identifier alone is
+not sufficient. KAMP-K2 or model-specific macros are not enabled by these
+reports and must not be added without an independently verified need and a
+recovery procedure. Base and Pro remain unsupported until separate source and
+physical acceptance are complete.
+
+Historical source references: [bbraeu implementation](https://github.com/bbraeu/Creality-Helper-Script-K2),
+[tofuliang K2 Plus fork](https://github.com/tofuliang/Creality-Helper-Script-K2-Plus),
+[original project contribution](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/issues/3#issuecomment-7372685670).
+
+
+### Option 05 lifecycle integration continuation — offline only (4 December 2026)
+
+A runtime schema defect was found during source review: the camera package
+builder wrote schema 1 with owner_id and printer_host, while gateway runtime
+loading accepted only schema and printer_host. The service would have rejected
+its own package settings at startup. The loader now validates the exact
+owner_id UUID and printer host; focused synthetic tests cover valid and malformed
+identities. This is a confirmed source defect and offline correction, not target
+execution evidence.
+
+The install and activation order now keeps the shared Moonraker webcam row
+disabled until the owned camera service has reported healthy. A focused lifecycle
+fixture verified that order. The row is then enabled through the native API and
+its UID/content are published to the ownership registry. This avoids exposing a
+broken camera entry before the service starts, but no durable journal spans the
+external Moonraker database mutation and local registry publication; interruption
+between those changes remains a production blocker. Disable, removal, procd and
+independent recovery hooks are present but the cross-store interruption protocol
+is not fully fault-injection-tested.
+
+Focused offline results after these changes: Windows Python 3.15.2, 35 tests
+passed and 2 skipped; Ubuntu WSL Python 3.9.25, 193 tests passed and 3 skipped
+in a root-owned ext4 scratch checkout; the generated camera procd definition
+passed BusyBox ash -n; Node viewer syntax, modified Python AST parsing and
+git diff --check passed. These tests are synthetic and do not qualify target
+ARMv7 execution, Moonraker authorization/write behavior, browser video or
+snapshot, reconnect, target load, or native-camera coexistence. No target access
+or mutation occurred during this checkpoint. Keep Option 05 locked.

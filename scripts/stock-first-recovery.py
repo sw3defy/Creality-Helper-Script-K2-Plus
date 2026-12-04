@@ -35,7 +35,7 @@ SAFE_IDLE_TIMEOUT_STATES = frozenset(("ready", "idle"))
 CORE_FEATURE = "stock-first-core"
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
-FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409}
+FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410}
 
 
 def frontend_recovery_port(feature_id, feature):
@@ -50,7 +50,7 @@ def frontend_recovery_port(feature_id, feature):
 
 
 def _stop_owned_frontend(feature_id, feature, app_root):
-    if feature_id not in ("fluidd", "mainsail"):
+    if feature_id not in ("fluidd", "mainsail", "camera"):
         return False
     path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     module = importlib.util.spec_from_file_location(
@@ -68,7 +68,8 @@ def _stop_owned_frontend(feature_id, feature, app_root):
 
 
 RECOVERY_HANDLERS = {"fluidd": _stop_owned_frontend,
-                     "mainsail": _stop_owned_frontend}
+                     "mainsail": _stop_owned_frontend,
+                     "camera": _stop_owned_frontend}
 _stop_fluidd = _stop_owned_frontend  # historical internal name retained for regression callers
 
 REVERT_CONFIRMATION = (
@@ -534,6 +535,19 @@ class RecoveryManager:
                 if handler(feature_id, feature, self.app_root) is not True:
                     raise RecoveryError("Recovery handler did not verify feature disablement: " +
                                         feature_id)
+                if feature_id == "camera":
+                    service_path = os.path.join(
+                        self.app_root, "scripts", "stock-first-feature-service.py")
+                    service = importlib.util.spec_from_file_location(
+                        "stock_first_camera_revert_registry", service_path)
+                    if service is None or service.loader is None:
+                        raise RecoveryError("Camera webcam recovery support is unavailable")
+                    service_module = importlib.util.module_from_spec(service)
+                    service.loader.exec_module(service_module)
+                    saved = service_module.update_camera_record_enabled(
+                        self.app_root, False)
+                    if isinstance(saved, dict):
+                        feature["webcam"] = saved
                 replacement = json.loads(json.dumps(registry))
                 replacement["features"][feature_id]["transaction_state"] = "disabled"
                 replacement["features"][feature_id].pop("runtime", None)
@@ -544,6 +558,20 @@ class RecoveryManager:
                 self.bootstrap.atomic_registry_update(registry_path, self.app_root,
                                                       replacement, digest)
                 registry = replacement
+            camera = registry["features"].get("camera")
+            if camera is not None and camera.get("transaction_state") == "disabled":
+                service_path = os.path.join(
+                    self.app_root, "scripts", "stock-first-feature-service.py")
+                service = importlib.util.spec_from_file_location(
+                    "stock_first_camera_revert_disabled_registry", service_path)
+                if service is None or service.loader is None:
+                    raise RecoveryError("Camera webcam recovery support is unavailable")
+                service_module = importlib.util.module_from_spec(service)
+                service.loader.exec_module(service_module)
+                saved = service_module.update_camera_record_enabled(
+                    self.app_root, False)
+                if isinstance(saved, dict):
+                    camera["webcam"] = saved
             self._verify_postconditions()
             if not self._record_library_event("recovery", {"state": "verified",
                                                              "mode": "revert-to-stock"}):
@@ -628,9 +656,13 @@ class RecoveryManager:
                 raise RecoveryError("Removal uses the verified installed manifest.")
         elif not isinstance(files, dict) or not files or not isinstance(version, str) or not version:
             raise RecoveryError("The verified optional package is incomplete.")
-        if feature_metadata is not None and (feature_id != "fluidd" or
-                not isinstance(feature_metadata, dict) or
-                set(feature_metadata) != {"presentation"}):
+        metadata_valid = (
+            feature_metadata is None or
+            (feature_id == "fluidd" and isinstance(feature_metadata, dict) and
+             set(feature_metadata) == {"presentation"}) or
+            (feature_id == "camera" and isinstance(feature_metadata, dict) and
+             set(feature_metadata) == {"webcam"}))
+        if not metadata_valid:
             raise RecoveryError("Optional feature metadata is outside its exact allowlist.")
         payloads = []
         for relative, entry in (files or {}).items():
@@ -647,7 +679,7 @@ class RecoveryManager:
         with core.operation_lock(self.udisk_root):
             self._require_no_owned_exchange(
                 allow_procd_removal=(action == "remove" and
-                                     feature_id in ("fluidd", "mainsail")))
+                                     feature_id in ("fluidd", "mainsail", "camera")))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
             registry = self._verify_static_feature_preconditions()
@@ -688,6 +720,9 @@ class RecoveryManager:
                             json.loads(json.dumps(feature_metadata)))
                     elif old and "presentation" in old:
                         raise RecoveryError("A Fluidd update must replace its presentation manifest atomically.")
+                    elif old and "webcam" in old:
+                        replacement["features"][feature_id]["webcam"] = (
+                            json.loads(json.dumps(old["webcam"])))
                     if old and "service_resources" in old:
                         replacement["features"][feature_id]["service_resources"] = (
                             json.loads(json.dumps(old["service_resources"])))
@@ -868,6 +903,57 @@ class RecoveryManager:
         return self.bootstrap.run_checker_file(checker, reference,
                                                print_output=False)
 
+    def _remove_owned_camera_record(self, journal, bundle):
+        feature = journal["registry_snapshot"]["features"].get("camera")
+        if not isinstance(feature, dict):
+            return True
+        relative = "features/camera/camera.json"
+        entry = next((item for item in feature.get("owned_paths", [])
+                      if item.get("path") == relative), None)
+        path = os.path.join(self.app_root, *relative.split("/"))
+        if entry is None:
+            raise RecoveryError("The owned camera identity is absent from the uninstall manifest.")
+        if not os.path.lexists(path):
+            ordered_index = next((index for index, item in enumerate(journal["entries"])
+                                  if item.get("path") == relative), None)
+            if (ordered_index is not None and ordered_index < journal["cursor"]):
+                return True
+            raise RecoveryError("The owned camera identity disappeared before webcam cleanup.")
+        self.bootstrap.reject_symlink_components(path)
+        _secure_regular(path, entry)
+        try:
+            with open(path, "r", encoding="ascii") as stream:
+                identity = json.load(stream)
+        except (OSError, UnicodeError, ValueError) as error:
+            raise RecoveryError("The owned camera identity is invalid during uninstall.") from error
+        if (not isinstance(identity, dict) or set(identity) != {
+                "schema", "owner_id", "printer_host"} or identity.get("schema") != 1 or
+                not re.fullmatch(
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    str(identity.get("owner_id"))) or
+                not isinstance(identity.get("printer_host"), str)):
+            raise RecoveryError("The owned camera identity failed its strict schema check.")
+        registry_module_path = os.path.join(
+            bundle, "scripts", "stock-first-feature-payload",
+            "camera-webcam-registry.py")
+        module = importlib.util.spec_from_file_location(
+            "stock_first_independent_camera_webcam_registry", registry_module_path)
+        if module is None or module.loader is None:
+            raise RecoveryError("Independent camera webcam recovery support is unavailable.")
+        camera_registry = importlib.util.module_from_spec(module)
+        module.loader.exec_module(camera_registry)
+        client = camera_registry.MoonrakerWebcamRegistry()
+        saved = feature.get("webcam")
+        try:
+            if saved is not None:
+                client.remove_owned(identity["owner_id"], saved)
+            else:
+                client.remove_by_owner(identity["owner_id"], identity["printer_host"])
+        except Exception as error:
+            raise RecoveryError(
+                "The exact owned native webcam row could not be removed; uninstall remains pending.") from error
+        return True
+
     def _resume_uninstall(self, journal, fault_hook=None):
         bundle = self._verify_checker_bundle(journal)
         self._load_reference_module(os.path.join(bundle, "scripts",
@@ -919,6 +1005,7 @@ class RecoveryManager:
             if any(os.path.relpath(os.path.join(root, name), app_root) not in known_files
                    for name in files):
                 raise RecoveryError("An unowned installation file blocks uninstall.")
+        self._remove_owned_camera_record(journal, bundle)
         # A committed cursor is the only evidence that an earlier unlink was
         # intentional. Missing future files or reappeared prior files fail shut.
         for index, item in enumerate(ordered):
@@ -1061,7 +1148,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), PROCD_JOURNAL)
         self.bootstrap.secure_file(procd_journal_path)
         procd_journal = self.bootstrap.load_json_unique(procd_journal_path)
-        if procd_journal.get("feature") in ("fluidd", "mainsail"):
+        if procd_journal.get("feature") in ("fluidd", "mainsail", "camera"):
             module.configure_feature(procd_journal["feature"])
         else:
             module.configure_from_service_resources(
@@ -1075,6 +1162,8 @@ class RecoveryManager:
                                 str(error)) from error
         if not recovered:
             raise RecoveryError("The pending procd transaction was not recovered.")
+        if procd_journal.get("feature") == "camera":
+            module.update_camera_record_enabled(self.app_root, False)
         if self._run_checker_bundle(independent_root) != 0:
             raise RecoveryError("Approved stock integrity failed after procd recovery.")
         healthy, reason = self.native_check()
@@ -1114,7 +1203,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), LIFECYCLE_JOURNAL)
         self.bootstrap.secure_file(lifecycle_journal_path)
         lifecycle_journal = self.bootstrap.load_json_unique(lifecycle_journal_path)
-        if lifecycle_journal.get("feature") in ("fluidd", "mainsail"):
+        if lifecycle_journal.get("feature") in ("fluidd", "mainsail", "camera"):
             service_module.configure_feature(lifecycle_journal["feature"])
         try:
             recovered = service_module.recover_lifecycle_journal(
@@ -1124,6 +1213,8 @@ class RecoveryManager:
                                 str(error)) from error
         if not recovered:
             raise RecoveryError("The pending feature lifecycle was not recovered.")
+        if lifecycle_journal.get("feature") == "camera":
+            service_module.update_camera_record_enabled(self.app_root, False)
         self._record_library_event("feature_recovery", {
             "feature": lifecycle_journal.get("feature", "fluidd"),
             "result": "verified-disabled"})

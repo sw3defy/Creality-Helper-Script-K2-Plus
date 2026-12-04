@@ -363,4 +363,89 @@ Option 04 offline coexistence evidence (3 December): two offline tests validated
 
 Every push to either public repository is followed through GitHub Actions to completion. Failed job logs must be investigated and corrected without suppressing tests or weakening safety checks. MkDocs publication is accepted only after a successful Pages workflow and live content checks. This policy applies across agents and assignments; do not make the owner report routine failures.
 
-For MkDocs Pages, upload and deployment must use the same artifact name containing both `github.run_id` and `github.run_attempt`. This prevents a rerun from leaving two eligible artifacts with the same default name. A run with already ambiguous artifacts is recovered through a fresh run, not by weakening deployment checks.
+For MkDocs Pages, preserve the required `github-pages` artifact name and official archive layout. When a run is rerun, replace the previous same-name artifact with `actions/upload-artifact@v4` and `overwrite: true`; use the minimum `actions: write` workflow permission needed for that replacement. Custom artifact names are not reliable for Pages deployment. Keep deploy failure checks enabled.
+
+## MASTER ASSIGNMENT — Option 05 camera candidate (4 December 2026)
+
+Retain native Creality camera capture and use the accepted go2rtc H.264
+passthrough/WebRTC browser lifecycle as the starting candidate. Native Moonraker
+remains authoritative. The only frontend discovery mechanism confirmed by the
+official Moonraker API is a shared webcam metadata record; if implemented, it
+must be created and removed through the documented API as one exact owned
+record, leaving all other user/webcam state unchanged. This narrowly scoped
+record is distinct from native Moonraker configuration, service, source, and
+runtime changes. An offline exact-record helper is implemented, but target
+authorization and create/delete behavior remain unverified.
+
+A camera gateway must validate sessions using the official frontends' existing
+native Moonraker authorization, restrict allowed origins and routes, keep
+reusable tokens out of URLs/logs, and keep go2rtc's API off the client network.
+If this cannot be implemented without weakening authorization or changing
+stock services/configuration, abandon the design rather than allowing a public
+unauthenticated stream.
+
+An offline gateway prototype now demonstrates a constrained route: the
+derived Fluidd/Mainsail auth bridges disclose the current identified native
+credential only to the unique same-host `:4410/` camera iframe after a 128-bit
+nonce challenge. The viewer posts SDP only to its own origin; the gateway
+validates the Bearer JWT/API key with native Moonraker `GET /access/user` and
+forwards each offer exactly once to fixed loopback go2rtc source `k2plus`.
+The camera profile now has offline install/activate/disable/update/remove hooks,
+owned procd resources, ownership validation, health checks and recovery cleanup.
+Installation creates the exact webcam row disabled and enables it after the
+owned service activation path reports healthy. This is partial source
+integration, not a production feature: durable interruption recovery between
+Moonraker's database and the Helper Script registry is not yet journaled or
+fault-tested. Target API authorization, viewer behavior, session cleanup,
+performance, and ARMv7 operation remain unverified. The custom viewer can save
+a JPEG from its decoded frame; native Moonraker's `snapshot_url` remains empty,
+so Fluidd/Mainsail's separate snapshot action is not provided.
+
+r2rtc v0.1.0 remains a researched alternative, not the selected K2 Plus
+implementation: there is no K2 Plus target evidence for that binary; its
+published performance comparison names a different commit; the documented
+release has no snapshot endpoint and no native HTTP auth. Do not copy the
+community installer's stock edits. Physical Option 05 remains separately
+authorized and pending.
+
+### Camera package pin update — 4 December 2026
+
+The historical K2 Plus browser relay result used go2rtc v1.9.14. The package
+candidate is updated to official v1.9.15 (`go2rtc_linux_arm`, release digest
+`cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`) to use
+the newer toolchain/dependencies. The v1.9.15 parser still contains the
+reported negative RTSP `Content-Length` allocation path, so the feature must
+have a fixed native WebRTC source and reject RTSP/user-defined sources. This
+is attack-surface restriction, not a patched parser. Revalidate actual K2 Plus
+stream behavior on v1.9.15 before acceptance; do not claim v1.9.14 results for
+it.
+
+### Future K2 series support boundary
+
+K2 Base and K2 Pro remain unsupported. Third-party configuration-derived and
+board-ID helpers are discovery hints only; no profile is accepted from them.
+Each future model needs an authoritative native identity, its own approved ROM
+and native configuration reference, build-volume source, capability/safety
+matrix, and separate physical acceptance. Never infer compatibility from SoC
+or board family, and do not import KAMP-K2 or native-file edits from community
+installers without a separately verified requirement and recovery plan.
+
+
+### Option 05 implementation state — 4 December 2026
+
+Retain the native Creality H.264 WebRTC source and use the pinned go2rtc v1.9.15
+binary only as an independently owned, fixed-source relay candidate. Preserve
+the earlier v1.9.14 workstation-camera results as historical evidence only.
+Native Moonraker remains authoritative; official frontend camera discovery uses
+one exact Moonraker webcam record through its public API. The candidate must not
+edit Moonraker's database directly, native camera services, native nginx, or
+official frontend distributions.
+
+The source now has partial feature lifecycle integration. It prepares the
+exact owner-marked webcam record disabled, starts and checks the independently
+owned service, then enables that record. Its profile registers the exact procd
+resources and recovery payload. Option 05 stays locked because a durable journal
+and fault-injection recovery spanning Moonraker's database and Helper Script
+ownership registry have not yet been implemented/verified. Target ARMv7, native
+API authorization, browser streaming/snapshots, reconnect and resource use also
+remain unverified. No physical deployment is authorized by this offline work.

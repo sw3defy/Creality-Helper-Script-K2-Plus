@@ -250,4 +250,8 @@ acceptance is claimed. See the
 entry.
 ## Permanent GitHub Actions and publication follow-through
 
-After every push to either public project repository, record and inspect all triggered workflows, wait for completion, inspect any failed logs, correct confirmed failures without weakening tests or integrity checks, push the correction, and verify subsequent workflows. Routine failures do not require owner intervention. For MkDocs changes, confirm successful Pages deployment and inspect the actual published homepage, announcement, changelog, and affected pages. Do not equate a push with delivery. Name the Pages upload and deployment artifact with both `github.run_id` and `github.run_attempt` to prevent duplicate names on rerun; if a run already contains ambiguous artifacts, create a fresh run and verify publication.
+After every push to either public project repository, record and inspect all triggered workflows, wait for completion, inspect any failed logs, correct confirmed failures without weakening tests or integrity checks, push the correction, and verify subsequent workflows. Routine failures do not require owner intervention. For MkDocs changes, confirm successful Pages deployment and inspect the actual published homepage, announcement, changelog, and affected pages. Do not equate a push with delivery. Keep the official Pages artifact name `github-pages` and format. For reruns, replace an existing same-run artifact using the official upload-artifact action's `overwrite: true`; do not use custom names. Verify the resulting deployment.
+
+
+[Option 05 camera operation manifest](../camera-option05-operation-manifest.md) — offline-only planned file/target operations and physical approval boundary.
+[Active frontend and camera assignment](active-assignment-frontend-option05.md) — full master assignment sections 1–16.

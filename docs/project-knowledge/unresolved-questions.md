@@ -457,3 +457,73 @@ implementation or synthetic fixture exists.
   namespace; the Nginx HTTP test ran as a separate Windows-controlled
   container. This is an environment boundary, not evidence that Docker or
   Docker Desktop is unavailable overall.
+
+## MASTER ASSIGNMENT — Option 05 camera gates (4 December 2026)
+
+- Does the exact native Moonraker API 1.0.5 accept a supported, authenticated
+  webcam record create/update/delete with the current official frontend
+  authentication profile, and can it be reliably removed by exact UID plus
+  owner marker without touching other webcam records? The current read-only
+  list was empty; no write has been attempted. Verify target support from
+  approved source/reference material and then only during a separately
+  authorized installation.
+- Can the candidate same-host camera gateway bind viewer sessions to a native
+  Moonraker user without exposing tokens in URLs/logs, relying on localhost
+  trust, permitting other origins, or exposing go2rtc's API/unauthenticated
+  signaling? This is a release blocker until focused offline auth/session tests
+  pass and a bounded target test is separately authorized.
+- Does the pinned go2rtc v1.9.15 ARMv7 package run on the exact K2 Plus libc,
+  initialize the native `webrtc_local` source and serve H.264 with no re-encode?
+  Historical workstation video used v1.9.14; its result and the v1.9.15 ELF
+  digest/architecture do not establish target execution.
+- How will the feature provide snapshots under the target's existing native
+  MJPEG/snapshot routes, all of which historically returned 502? A target-side
+  decoder is not verified; do not claim snapshot parity until an implementation
+  is selected and tested.
+- What are sustained target CPU/RSS, latency, viewer-capacity, reconnect, and
+  Creality Print coexistence impacts of a target-resident relay? Existing short
+  samples measured native `webrtc_local` during workstation relay use and are
+  not add-on resource qualification.
+- Which independent target ports are available for the gateway and WebRTC UDP
+  transport? Candidate ports in the operation manifest are provisional and
+  must be checked read-only before install.
+
+Option 05 has an offline gateway/viewer with partial lifecycle integration,
+package pinning, service supervision, ownership validation and recovery hooks.
+The complete cross-store interruption protocol between Moonraker webcam state
+and the local ownership registry has not been implemented or verified. Target
+runtime, real camera/browser results, performance and physical acceptance remain
+unverified. Do not expose the install option until those offline gaps are closed
+and a concrete bounded installation procedure receives separate owner approval.
+
+- Which native, stable identity source uniquely distinguishes K2 Base, K2 Pro,
+  and K2 Plus across current retail firmware/build revisions? Community
+  `get_sn_mac.sh model` board mapping and config-derived detection are not
+  authoritative registry evidence. No Base/Pro profiles may be enabled until
+  this is answered with per-model stock references and physical tests.
+- Does each prospective model expose a verified native build-volume/model
+  capability source independent of editable config includes? No universal
+  source has been established from the reviewed contributions.
+- Does the exact K2 Plus native Moonraker authorize the local service account
+  for webcam create/delete via the documented webcam endpoints? Only the
+  read-only list and upstream API documentation are established; the offline
+  registry helper requires a reported trusted loopback and has not performed a
+  target write.
+- Does an interrupted camera install/enable/disable/update/remove reliably
+  reconcile the exact Moonraker webcam row with the Helper Script registry
+  after each possible power-loss point? Existing hooks fail closed and Complete
+  Uninstall attempts exact API cleanup before deleting owned files, but no
+  durable cross-store journal or fault-injection suite proves all transitions.
+  Moonraker API unavailability must preserve owned files and report recovery
+  incomplete; direct database editing is prohibited.
+- Does the target Moonraker 1.0.5 accept the production gateway's Bearer JWT
+  and API-key validation request at `/access/user` from a local independently
+  owned service exactly as the upstream handler does? A focused offline
+  prototype now binds the token handoff to the exact Fluidd/Mainsail camera
+  iframe and validates natively before WHEP; target authorization remains
+  unverified. No credentials enter URLs or logs.
+- How will the feature adapt the camera entry to the printer address actually
+  used by a browser, including DHCP changes, without hard-coding the
+  development printer IP? Moonraker's documented relative URL semantics do not
+  route to a separate camera port, so this needs an explicit, verified address
+  strategy.

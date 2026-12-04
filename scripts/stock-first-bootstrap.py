@@ -50,6 +50,13 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-mounts.py": "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
     "features/mainsail/server.py": "scripts/stock-first-feature-payload/mainsail-server.py",
+    "features/camera/server.py": "scripts/stock-first-feature-payload/camera-server.py",
+    "features/camera/gateway.py": "scripts/stock-first-feature-payload/camera-gateway.py",
+    "features/camera/viewer.html": "scripts/stock-first-feature-payload/camera-viewer.html",
+    "features/camera/viewer.css": "scripts/stock-first-feature-payload/camera-viewer.css",
+    "features/camera/viewer.js": "scripts/stock-first-feature-payload/camera-viewer.js",
+    "features/camera/webcam_registry.py": "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+    "features/camera/go2rtc.yaml.template": "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
     "moonraker-candidate/moonraker-v0.11.0-source-manifest.json":
@@ -68,6 +75,14 @@ FLUIDD_PRESENTATION_KEYS = frozenset((
     "schema", "native_root", "native_view", "target", "public_source",
     "native_tree_sha256", "public_tree_sha256", "package_sha256",
     "reference_identity_sha256", "reference_manifest_sha256"))
+CAMERA_WEBCAM_KEYS = frozenset((
+    "name", "location", "service", "enabled", "icon", "target_fps",
+    "target_fps_idle", "stream_url", "snapshot_url", "flip_horizontal",
+    "flip_vertical", "rotation", "aspect_ratio", "extra_data"))
+CAMERA_OWNER_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+CAMERA_HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
+CAMERA_STREAM_RE = re.compile(r"^http://([A-Za-z0-9.-]{1,253}):4410/$")
 FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
 FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
 FLUIDD_PUBLIC_PREFIX = "/tmp/stock-first-fluidd-"
@@ -85,6 +100,13 @@ PROCD_FEATURE_RESOURCES = {
                                                 "../init.d/stock-first-mainsail"),
         "/etc/rc.d/K11stock-first-mainsail": ("symlink", 0o777,
                                                 "../init.d/stock-first-mainsail"),
+    },
+    "camera": {
+        "/etc/init.d/stock-first-camera": ("file", 0o755, None),
+        "/etc/rc.d/S97stock-first-camera": ("symlink", 0o777,
+                                              "../init.d/stock-first-camera"),
+        "/etc/rc.d/K12stock-first-camera": ("symlink", 0o777,
+                                              "../init.d/stock-first-camera"),
     },
 }
 CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
@@ -238,6 +260,10 @@ def validate_registry_data(registry, app_root, verify_files=True):
             frozenset(base_feature_keys | {"runtime", "presentation"}),
             frozenset(base_feature_keys | {"service_resources", "presentation"}),
             frozenset(base_feature_keys | {"runtime", "service_resources", "presentation"}),
+            frozenset(base_feature_keys | {"webcam"}),
+            frozenset(base_feature_keys | {"runtime", "webcam"}),
+            frozenset(base_feature_keys | {"service_resources", "webcam"}),
+            frozenset(base_feature_keys | {"runtime", "service_resources", "webcam"}),
         }
         if (not isinstance(feature_id, str) or not FEATURE_ID_RE.fullmatch(feature_id) or
                 not isinstance(feature, dict) or frozenset(feature_keys) not in accepted_feature_keys or
@@ -273,6 +299,45 @@ def validate_registry_data(registry, app_root, verify_files=True):
                         manifest.get("version") != "1.38.1" or
                         manifest.get("package_sha256") != presentation["package_sha256"]):
                     raise RuntimeError("Fluidd presentation does not match the owned official package")
+        if "webcam" in feature:
+            webcam = feature["webcam"]
+            entry = webcam.get("entry") if isinstance(webcam, dict) else None
+            extra = entry.get("extra_data") if isinstance(entry, dict) else None
+            marker = extra.get("stock_first_camera") if isinstance(extra, dict) else None
+            match = CAMERA_STREAM_RE.fullmatch(
+                entry.get("stream_url", "") if isinstance(entry, dict) else "")
+            host = match.group(1) if match else ""
+            owner_id = marker.get("owner_id") if isinstance(marker, dict) else None
+            if (feature_id != "camera" or feature["version"] != "1.9.15" or
+                    not isinstance(webcam, dict) or set(webcam) != {"uid", "entry"} or
+                    not isinstance(webcam.get("uid"), str) or
+                    not CAMERA_OWNER_RE.fullmatch(webcam["uid"]) or
+                    not isinstance(entry, dict) or set(entry) != CAMERA_WEBCAM_KEYS or
+                    entry.get("name") != "Stock First Camera" or
+                    entry.get("location") != "printer" or entry.get("service") != "iframe" or
+                    type(entry.get("enabled")) is not bool or entry.get("icon") != "mdiWebcam" or
+                    type(entry.get("target_fps")) is not int or entry["target_fps"] != 15 or
+                    type(entry.get("target_fps_idle")) is not int or entry["target_fps_idle"] != 5 or
+                    not match or not CAMERA_HOST_RE.fullmatch(host) or
+                    host.startswith(".") or host.endswith(".") or ".." in host or
+                    entry.get("snapshot_url") != "" or
+                    type(entry.get("flip_horizontal")) is not bool or entry["flip_horizontal"] or
+                    type(entry.get("flip_vertical")) is not bool or entry["flip_vertical"] or
+                    type(entry.get("rotation")) is not int or entry["rotation"] != 0 or
+                    entry.get("aspect_ratio") != "16:9" or
+                    not isinstance(extra, dict) or set(extra) != {"stock_first_camera"} or
+                    not isinstance(marker, dict) or set(marker) != {"schema", "owner_id"} or
+                    type(marker.get("schema")) is not int or marker["schema"] != 1 or
+                    not isinstance(owner_id, str) or not CAMERA_OWNER_RE.fullmatch(owner_id)):
+                raise RuntimeError("Camera webcam ownership record is invalid")
+            if verify_files:
+                camera_path = os.path.join(app_root, FEATURES_DIR, "camera", "camera.json")
+                camera = load_json_unique(camera_path)
+                if (not isinstance(camera, dict) or set(camera) != {"schema", "owner_id", "printer_host"} or
+                        type(camera.get("schema")) is not int or camera["schema"] != 1 or
+                        camera.get("owner_id") != owner_id or
+                        camera.get("printer_host") != host):
+                    raise RuntimeError("Camera webcam ownership does not match its installed identity")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
@@ -298,6 +363,8 @@ def validate_registry_data(registry, app_root, verify_files=True):
                     type(runtime["port"]) is not int or
                     not 1 <= runtime["port"] <= 65535):
                 raise RuntimeError("Active feature process identity is invalid")
+            if feature_id == "camera" and "webcam" not in feature:
+                raise RuntimeError("Active Camera Support has no native webcam ownership record")
         elif "runtime" in feature:
             raise RuntimeError("Disabled feature contains stale process identity")
         if (feature_id == CORE_FEATURE_ID and
@@ -438,7 +505,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                 restore(install_root)
     if action == "start":
         for feature_id, _init_path in active:
-            if feature_id not in ("fluidd", "mainsail"):
+            if feature_id not in ("fluidd", "mainsail", "camera"):
                 continue
             service_path = os.path.join(
                 install_root, "scripts", "stock-first-feature-service.py")
@@ -474,8 +541,13 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                         expected = {"status": "ok", "feature": feature_id,
                                     "version": manifest.get("version"),
                                     "package_sha256": manifest.get("package_sha256")}
+                        port = getattr(service, "RUNTIME_PORT", None)
+                        if type(port) is not int:
+                            raise RuntimeError("{} service port is invalid".format(
+                                feature_id.capitalize()))
                         with urllib.request.urlopen(
-                                "http://127.0.0.1:4409/healthz", timeout=1.0) as response:
+                                "http://127.0.0.1:{}/healthz".format(port),
+                                timeout=1.0) as response:
                             value = json.loads(response.read(4096).decode("ascii"))
                         healthy = response.status == 200 and value == expected
                     if healthy:
@@ -1075,6 +1147,13 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-feature-payload/fluidd-server.py",
     "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "scripts/stock-first-feature-payload/mainsail-server.py",
+    "scripts/stock-first-feature-payload/camera-server.py",
+    "scripts/stock-first-feature-payload/camera-gateway.py",
+    "scripts/stock-first-feature-payload/camera-viewer.html",
+    "scripts/stock-first-feature-payload/camera-viewer.css",
+    "scripts/stock-first-feature-payload/camera-viewer.js",
+    "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+    "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
 )
 
 

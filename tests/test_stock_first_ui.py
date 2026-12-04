@@ -47,6 +47,86 @@ class StockFirstUITests(unittest.TestCase):
             "features": {"mainsail": {"transaction_state": "disabled"}},
         }), "INSTALLED")
 
+    def test_active_mainsail_status_requires_owned_service_and_native_health(self):
+        test_case = self
+
+        class Service:
+            @staticmethod
+            def configure_feature(feature_id):
+                self.assertEqual(feature_id, "mainsail")
+
+            @staticmethod
+            def procd_health(_root, _bootstrap):
+                return True
+
+        class Recovery:
+            class RecoveryManager:
+                def __init__(self, _root, _ui, bootstrap_module=None):
+                    test_case.assertIsNotNone(bootstrap_module)
+
+                @staticmethod
+                def native_check():
+                    return True, "verified"
+
+        class Moonraker:
+            STOCK = "ORIGINAL STOCK AND VERIFIED"
+
+            @staticmethod
+            def inspect_installed(_root):
+                return {"classification": "ORIGINAL STOCK AND VERIFIED"}
+
+        modules = {
+            "stock_first_menu_mainsail_service": Service,
+            "stock_first_menu_mainsail_recovery": Recovery,
+            "stock_first_menu_mainsail_moonraker": Moonraker,
+        }
+        with mock.patch.object(menu_module, "load",
+                               side_effect=lambda _path, name: modules[name]):
+            status = menu_module._mainsail_status("/app", object(), {
+                "features": {"mainsail": {"transaction_state": "active"}},
+            })
+        self.assertEqual(status, "HEALTHY")
+        self.assertNotEqual(status, "AVAILABLE")
+
+    def test_active_mainsail_with_failed_service_is_not_available(self):
+        class Service:
+            @staticmethod
+            def configure_feature(_feature_id):
+                return None
+
+            @staticmethod
+            def procd_health(_root, _bootstrap):
+                return False
+
+        class Recovery:
+            class RecoveryManager:
+                def __init__(self, _root, _ui, bootstrap_module=None):
+                    return None
+
+                @staticmethod
+                def native_check():
+                    return True, "verified"
+
+        class Moonraker:
+            STOCK = "ORIGINAL STOCK AND VERIFIED"
+
+            @staticmethod
+            def inspect_installed(_root):
+                return {"classification": "ORIGINAL STOCK AND VERIFIED"}
+
+        modules = {
+            "stock_first_menu_mainsail_service": Service,
+            "stock_first_menu_mainsail_recovery": Recovery,
+            "stock_first_menu_mainsail_moonraker": Moonraker,
+        }
+        with mock.patch.object(menu_module, "load",
+                               side_effect=lambda _path, name: modules[name]):
+            status = menu_module._mainsail_status("/app", object(), {
+                "features": {"mainsail": {"transaction_state": "active"}},
+            })
+        self.assertEqual(status, "NEEDS REPAIR")
+        self.assertNotEqual(status, "AVAILABLE")
+
     def test_frontend_menu_status_refreshes_after_install_action(self):
         class Bootstrap:
             REGISTRY_NAME = "ownership-registry.json"

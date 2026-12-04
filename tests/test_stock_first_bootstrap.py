@@ -55,7 +55,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
         payload_dir = self.install / "scripts/stock-first-feature-payload"
         old_payloads = {"scripts/stock-first-feature-payload/fluidd-server.py",
                         "scripts/stock-first-feature-payload/mainsail-server.py",
-                        "scripts/stock-first-feature-payload/fluidd-mounts.py"}
+                        "scripts/stock-first-feature-payload/fluidd-mounts.py",
+                        "scripts/stock-first-feature-payload/camera-server.py",
+                        "scripts/stock-first-feature-payload/camera-gateway.py",
+                        "scripts/stock-first-feature-payload/camera-viewer.html",
+                        "scripts/stock-first-feature-payload/camera-viewer.css",
+                        "scripts/stock-first-feature-payload/camera-viewer.js",
+                        "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+                        "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template"}
         for old_payload in old_payloads:
             payload_path = self.install / pathlib.Path(old_payload)
             if payload_path.exists():

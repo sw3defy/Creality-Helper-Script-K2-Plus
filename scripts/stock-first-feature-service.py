@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+import uuid
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -50,6 +51,10 @@ FEATURE_PROFILES = {
     "mainsail": {
         "label": "Mainsail", "version": "2.19.0", "port": 4409,
         "package_sha256": "c4d9d96f89851c6ae0709c2f20725447f3fe8c57cf193869b0083441bd93378a",
+    },
+    "camera": {
+        "label": "Camera Support", "version": "1.9.15", "port": 4410,
+        "package_sha256": "cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028",
     },
 }
 MOONRAKER_INFO_URL = "http://127.0.0.1:7125/server/info"
@@ -91,9 +96,12 @@ def configure_feature(feature_id):
     if feature_id == "fluidd":
         PROCD_START_LINK = "/etc/rc.d/S95stock-first-fluidd"
         PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
-    else:
+    elif feature_id == "mainsail":
         PROCD_START_LINK = "/etc/rc.d/S96stock-first-mainsail"
         PROCD_STOP_LINK = "/etc/rc.d/K11stock-first-mainsail"
+    else:
+        PROCD_START_LINK = "/etc/rc.d/S97stock-first-camera"
+        PROCD_STOP_LINK = "/etc/rc.d/K12stock-first-camera"
     PROCD_LINK_TARGET = "../init.d/stock-first-" + feature_id
     PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
 
@@ -142,10 +150,14 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
     """Return the exact native procd init definition for the pinned install."""
     if os.path.normpath(app_root) != INSTALL_ROOT:
         raise FeatureError("The procd definition is bound to the verified UDISK install path")
+    order = FEATURE_PROFILES[FEATURE_ID].get("start", 95 if FEATURE_ID == "fluidd" else
+                                             96 if FEATURE_ID == "mainsail" else 97)
+    stop_order = FEATURE_PROFILES[FEATURE_ID].get("stop", 10 if FEATURE_ID == "fluidd" else
+                                                  11 if FEATURE_ID == "mainsail" else 12)
     definition = ("#!/bin/sh /etc/rc.common\n"
             "# shellcheck disable=SC2034\n"
             "# /etc/rc.common reads these declarations dynamically.\n"
-            "START=95\nSTOP=10\nUSE_PROCD=1\n\n"
+            "START={start}\nSTOP={stop}\nUSE_PROCD=1\n\n"
             "start_service() {\n"
             "    [ ! -e /mnt/UDISK/.stock-first-procd-transaction.json ] || return 0\n"
             "    [ ! -e /mnt/UDISK/.stock-first-feature-lifecycle.json ] || return 0\n"
@@ -157,7 +169,8 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
             "    procd_set_param stderr 1\n"
             "    procd_close_instance\n"
             "}\n").replace("{root}", INSTALL_ROOT).replace(
-                "{feature}", FEATURE_ID)
+                "{feature}", FEATURE_ID).replace("{start}", str(order)).replace(
+                "{stop}", str(stop_order))
     if FEATURE_ID == "fluidd":
         definition += ("\nservice_stopped() {\n"
                        "    /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --restore-fluidd-route\n"
@@ -201,11 +214,12 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
             load_distribution = _import(
                 source, "stock_first_procd_{}_server".format(FEATURE_ID)).load_distribution
             load_distribution(feature_root)
-            if FEATURE_ID == "fluidd":
+            if FEATURE_ID in ("fluidd", "camera"):
                 with urllib.request.urlopen(MOONRAKER_INFO_URL, timeout=1.0) as response:
                     payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
                 if response.status != 200 or not isinstance(payload.get("result"), dict):
                     raise FeatureError("Native Moonraker is not ready")
+            if FEATURE_ID == "fluidd":
                 with urllib.request.urlopen("http://127.0.0.1:4408/", timeout=1.0) as response:
                     if response.status != 200:
                         raise FeatureError("Native nginx listener is not ready")
@@ -475,6 +489,75 @@ def prepare_fluidd_files(archive_path, expected_sha256=None,
     }
 
 
+def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
+                         source_root=None, source_files=None, owner_id=None):
+    """Prepare the pinned camera gateway and fixed-source ARM relay package."""
+    expected_sha256 = expected_sha256 or FEATURE_PROFILES["camera"]["package_sha256"]
+    if expected_sha256 != FEATURE_PROFILES["camera"]["package_sha256"]:
+        raise FeatureError("Only the pinned official go2rtc ARM release is accepted")
+    if not os.path.isfile(binary_path) or os.path.islink(binary_path):
+        raise FeatureError("The staged official go2rtc ARM binary is unavailable")
+    binary_size = os.stat(binary_path, follow_symlinks=False).st_size
+    if not 1024 <= binary_size <= MAX_FILE_BYTES:
+        raise FeatureError("The official go2rtc binary size is outside its safe limit")
+    if sha256_file(binary_path) != expected_sha256:
+        raise FeatureError("The staged go2rtc binary digest does not match the official pin")
+    binary = read_file(binary_path)
+    if (len(binary) < 20 or binary[:4] != b"\x7fELF" or binary[4] != 1 or
+            binary[5] != 1 or int.from_bytes(binary[18:20], "little") != 40):
+        raise FeatureError("The staged go2rtc release is not a little-endian ELF32 ARM binary")
+    if (not isinstance(printer_host, str) or not re.fullmatch(
+            r"[A-Za-z0-9.-]{1,253}", printer_host) or printer_host.startswith(".") or
+            printer_host.endswith(".") or ".." in printer_host):
+        raise FeatureError("The camera host is invalid")
+    owner_id = owner_id or str(uuid.uuid4())
+    if not re.fullmatch(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+            owner_id):
+        raise FeatureError("Camera ownership identity is invalid")
+    source_root = source_root or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "features", "camera")
+    source_files = source_files or {}
+    files = {}
+    for name in ("gateway.py", "server.py", "viewer.html", "viewer.css", "viewer.js"):
+        if name in source_files:
+            data = source_files[name]
+            if not isinstance(data, bytes):
+                raise FeatureError("A retained camera component is not a byte string")
+        else:
+            path = os.path.join(source_root, name)
+            if not os.path.isfile(path) or os.path.islink(path):
+                raise FeatureError("A required camera source component is unavailable")
+            data = read_file(path)
+        if len(data) > MAX_FILE_BYTES:
+            raise FeatureError("A camera source component exceeds its size limit")
+        files[name] = data
+    files["camera.json"] = (json.dumps(
+        {"schema": 1, "owner_id": owner_id,
+         "printer_host": printer_host.lower()},
+        sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+    files["go2rtc.yaml"] = ("api:\n"
+        "  listen: 127.0.0.1:1984\n"
+        "webrtc:\n"
+        "  listen: :8555\n"
+        "streams:\n"
+        "  k2plus: \"webrtc:http://{}:8000/call/webrtc_local#format=creality\"\n"
+        .format(printer_host.lower())).encode("ascii")
+    files["go2rtc_linux_arm"] = binary
+    manifest = {
+        "schema": 1, "version": FEATURE_PROFILES["camera"]["version"],
+        "package_sha256": expected_sha256, "binary_sha256": expected_sha256,
+        "files": {name: sha256_bytes(data) for name, data in sorted(files.items())},
+    }
+    files["manifest.json"] = (json.dumps(
+        manifest, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+    return {
+        FEATURE_REL + "/" + name: (data, sha256_bytes(data),
+                                    0o700 if name == "go2rtc_linux_arm" else 0o600)
+        for name, data in files.items()
+    }
+
+
 def fluidd_presentation_metadata(files, app_root, *, system_root="/",
                                  mounts_module=None):
     """Bind a Fluidd package to the verified native ROM/reference and route."""
@@ -581,6 +664,49 @@ def _write_lifecycle_journal(bootstrap, udisk_root, data):
 def _replace_registry(bootstrap, registry_path, app_root, registry):
     digest = bootstrap.registry_digest(registry)
     bootstrap.atomic_registry_update(registry_path, app_root, registry, digest)
+
+
+def update_camera_record_enabled(app_root, enabled):
+    """Reconcile the exact owned webcam row and its ownership-registry state."""
+    if type(enabled) is not bool:
+        raise FeatureError("Camera enabled state is invalid")
+    configure_feature("camera")
+    bootstrap = _load_bootstrap_module(app_root)
+    registry_path, registry = _read_registry(bootstrap, app_root)
+    feature = registry["features"].get("camera")
+    if not isinstance(feature, dict):
+        raise FeatureError("Camera Support is not installed")
+    identity_path = os.path.join(app_root, FEATURE_REL, "camera.json")
+    try:
+        identity = json.loads(read_file(identity_path).decode("ascii"))
+    except (OSError, UnicodeError, ValueError) as error:
+        raise FeatureError("The installed camera identity is unavailable") from error
+    if (not isinstance(identity, dict) or set(identity) != {
+            "schema", "owner_id", "printer_host"} or
+            type(identity.get("schema")) is not int or identity["schema"] != 1 or
+            not isinstance(identity.get("owner_id"), str) or not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                identity["owner_id"]) or
+            not isinstance(identity.get("printer_host"), str) or not re.fullmatch(
+                r"[A-Za-z0-9.-]{1,253}", identity["printer_host"])):
+        raise FeatureError("The installed camera identity is malformed")
+    source = _core_owned_source(
+        registry, app_root,
+        "scripts/stock-first-feature-payload/camera-webcam-registry.py")
+    module = _import(source, "stock_first_camera_record_state")
+    client = module.MoonrakerWebcamRegistry()
+    saved = feature.get("webcam")
+    if saved is not None:
+        saved = client.set_enabled(identity["owner_id"], saved, enabled)
+    elif enabled:
+        saved = client.ensure_present(identity["owner_id"], identity["printer_host"])
+    else:
+        client.remove_by_owner(identity["owner_id"], identity["printer_host"])
+        return True
+    replacement = json.loads(json.dumps(registry))
+    replacement["features"]["camera"]["webcam"] = saved
+    _replace_registry(bootstrap, registry_path, app_root, replacement)
+    return saved
 
 
 def _procd_entry(path):
@@ -747,6 +873,8 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             raise FeatureError("{} is already enabled or has stale service state".format(FEATURE_LABEL))
         if feature["transaction_state"] != "disabled":
             raise FeatureError("{} ownership state is not activatable".format(FEATURE_LABEL))
+        if FEATURE_ID == "camera" and not camera_ports_available():
+            raise FeatureError("A required camera TCP/UDP port is occupied")
         if not (confirm or recovery_manager.ui.confirm)(
                 "Enable and start official {} v{} under native procd?".format(
                     FEATURE_LABEL, FEATURE_VERSION)):
@@ -1218,6 +1346,20 @@ def port_is_available(port, host="0.0.0.0"):
         # followed by an immediate restart despite old TCP TIME_WAIT entries.
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind((host, port))
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
+def camera_ports_available(*, socket_factory=socket.socket):
+    """Require every exclusive camera TCP and UDP port before publication."""
+    if any(not port_is_available(port) for port in (1984, 4410, 8555)):
+        return False
+    probe = socket_factory(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.bind(("0.0.0.0", 8555))
         return True
     except OSError:
         return False
@@ -1862,6 +2004,329 @@ class MainsailLifecycle(FluiddLifecycle):
         return self._profile_call("remove", *args, **kwargs)
 
 
+class CameraLifecycle(FluiddLifecycle):
+    """Pinned native-source camera package using shared transactions/recovery."""
+
+    def _profile_call(self, callback, *args, **kwargs):
+        with feature_profile("camera"):
+            return callback(*args, **kwargs)
+
+    def _camera_sources(self, registry):
+        mapping = {
+            "gateway.py": "camera-gateway.py",
+            "server.py": "camera-server.py",
+            "viewer.html": "camera-viewer.html",
+            "viewer.css": "camera-viewer.css",
+            "viewer.js": "camera-viewer.js",
+        }
+        result = {}
+        for name, payload in mapping.items():
+            source = _core_owned_source(
+                registry, self.app_root,
+                "scripts/stock-first-feature-payload/" + payload)
+            data = read_file(source)
+            if len(data) > MAX_FILE_BYTES:
+                raise FeatureError("A retained camera component exceeds its size limit")
+            result[name] = data
+        return result
+
+    def _camera_identity(self):
+        path = os.path.join(self.app_root, FEATURE_REL, "camera.json")
+        try:
+            value = json.loads(read_file(path).decode("ascii"))
+        except (OSError, UnicodeError, ValueError) as error:
+            raise FeatureError("The installed camera identity is unavailable") from error
+        if (not isinstance(value, dict) or
+                set(value) != {"schema", "owner_id", "printer_host"} or
+                type(value.get("schema")) is not int or value["schema"] != 1 or
+                not re.fullmatch(
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    str(value.get("owner_id"))) or
+                not isinstance(value.get("printer_host"), str) or
+                not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", value["printer_host"])):
+            raise FeatureError("The installed camera identity is malformed")
+        return value
+
+    def _webcam_client(self, registry):
+        source = _core_owned_source(
+            registry, self.app_root,
+            "scripts/stock-first-feature-payload/camera-webcam-registry.py")
+        module = _import(source, "stock_first_camera_webcam_registry")
+        return module.MoonrakerWebcamRegistry()
+
+    def _camera_file_map(self, registry):
+        feature = registry["features"].get(FEATURE_ID)
+        if not isinstance(feature, dict):
+            raise FeatureError("Camera Support is not installed")
+        files = {}
+        for entry in feature["owned_paths"]:
+            relative = entry["path"]
+            path = os.path.join(self.app_root, *relative.split("/"))
+            data = read_file(path)
+            if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                raise FeatureError("An owned camera file changed during registry publication")
+            files[relative] = (data, entry["sha256"], entry["mode"])
+        if not files:
+            raise FeatureError("The installed camera package is empty")
+        return files
+
+    def _save_webcam_record(self, saved_record):
+        registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature or feature.get("transaction_state") not in ("disabled", "active"):
+            raise FeatureError("The camera webcam record cannot be published from this ownership state")
+        files = self._camera_file_map(registry)
+        if feature["transaction_state"] == "active":
+            with self.bootstrap.operation_lock(os.path.dirname(self.app_root)):
+                self.recovery._require_no_owned_exchange()
+                _path, current = _read_registry(self.bootstrap, self.app_root)
+                current_feature = current["features"].get(FEATURE_ID)
+                if (not current_feature or current_feature.get("transaction_state") != "active" or
+                        self._camera_file_map(current) != files):
+                    raise FeatureError("Camera ownership changed before webcam publication")
+                replacement = json.loads(json.dumps(current))
+                replacement["features"][FEATURE_ID]["webcam"] = saved_record
+                self.bootstrap.atomic_registry_update(
+                    registry_path, self.app_root, replacement,
+                    self.bootstrap.registry_digest(replacement))
+            return
+        if not self.recovery.transact_static_feature(
+                "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
+                confirm=lambda _message: True,
+                feature_metadata={"webcam": saved_record}):
+            raise FeatureError("The exact Moonraker webcam ownership record was not committed")
+
+    def _ensure_webcam_record(self, *, enabled=True):
+        registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        identity = self._camera_identity()
+        client = self._webcam_client(registry)
+        saved = client.ensure_present(
+            identity["owner_id"], identity["printer_host"], enabled=enabled)
+        if registry["features"][FEATURE_ID].get("webcam") != saved:
+            self._save_webcam_record(saved)
+        return saved
+
+    def install_and_activate(self, binary_path, *, printer_host,
+                             expected_sha256=None, confirm=None, fault_hook=None):
+        return self._profile_call(
+            self._install_camera, binary_path, printer_host=printer_host,
+            expected_sha256=expected_sha256, confirm=confirm,
+            fault_hook=fault_hook)
+
+    def _install_camera(self, binary_path, *, printer_host, expected_sha256,
+                        confirm, fault_hook):
+        expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
+        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        if FEATURE_ID in registry["features"]:
+            raise FeatureError("Camera Support is already installed; use its update flow")
+        files = prepare_camera_files(
+            binary_path, printer_host, expected_sha256=expected_sha256,
+            source_files=self._camera_sources(registry))
+        if not (confirm or self.recovery.ui.confirm)(
+                "Install and enable pinned go2rtc Camera Support with the native Creality camera source?"):
+            return False
+        if not self.recovery.transact_static_feature(
+                "install", FEATURE_ID, version=FEATURE_VERSION, files=files,
+                confirm=lambda _message: True, fault_hook=fault_hook):
+            raise FeatureError("Camera Support files were not transactionally installed")
+        try:
+            saved = self._ensure_webcam_record(enabled=False)
+            self._save_webcam_record(saved)
+            if not activate_procd(self.app_root, self.recovery,
+                                  confirm=lambda _message: True,
+                                  fault_hook=fault_hook):
+                raise FeatureError("The camera service did not reach its verified active state")
+            saved = self._ensure_webcam_record(enabled=True)
+            self._save_webcam_record(saved)
+            return True
+        except BaseException as error:
+            try:
+                self.recovery._require_no_owned_exchange()
+                registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+                identity = self._camera_identity()
+                client = self._webcam_client(registry)
+                saved = registry["features"][FEATURE_ID].get("webcam")
+                feature = registry["features"].get(FEATURE_ID)
+                if feature and feature.get("transaction_state") == "active":
+                    saved = update_camera_record_enabled(self.app_root, False)
+                    if not disable_procd(self.app_root, self.recovery,
+                                         confirm=lambda _message: True):
+                        raise FeatureError("The camera service could not be disabled during rollback")
+                    _path, registry = _read_registry(self.bootstrap, self.app_root)
+                    client = self._webcam_client(registry)
+                    saved = registry["features"][FEATURE_ID].get("webcam")
+                if saved is not None:
+                    if saved["entry"].get("enabled"):
+                        saved = client.set_enabled(identity["owner_id"], saved, False)
+                        self._save_webcam_record(saved)
+                    client.remove_owned(identity["owner_id"], saved)
+                else:
+                    client.remove_by_owner(identity["owner_id"], identity["printer_host"])
+                current = _read_registry(self.bootstrap, self.app_root)[1]
+                feature = current["features"].get(FEATURE_ID)
+                if feature and feature.get("transaction_state") == "disabled":
+                    self.recovery.transact_static_feature(
+                        "remove", FEATURE_ID, confirm=lambda _message: True)
+            except Exception as rollback_error:
+                raise FeatureError(
+                    "Camera installation failed and exact rollback needs recovery: {}".format(
+                        rollback_error)) from error
+            raise FeatureError("Camera installation failed; its owned record and files were rolled back") from error
+
+    def health(self, *args, **kwargs):
+        return self._profile_call(self._camera_health, *args, **kwargs)
+
+    def _camera_health(self, *args, **kwargs):
+        if not super(CameraLifecycle, self).health(*args, **kwargs):
+            return False
+        try:
+            _path, registry = _read_registry(self.bootstrap, self.app_root)
+            feature = registry["features"].get(FEATURE_ID)
+            if not isinstance(feature, dict) or not isinstance(feature.get("webcam"), dict):
+                return False
+            identity = self._camera_identity()
+            return self._webcam_client(registry).verify_owned(
+                identity["owner_id"], feature["webcam"])
+        except (FeatureError, OSError, RuntimeError, ValueError, KeyError):
+            return False
+
+    def activate(self, *args, **kwargs):
+        return self._profile_call(self._activate_camera, *args, **kwargs)
+
+    def _activate_camera(self, *, confirm=None, fault_hook=None):
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Camera Support is not installed")
+        if feature.get("transaction_state") == "active":
+            raise FeatureError("Camera Support is already enabled or has stale service state")
+        if not (confirm or self.recovery.ui.confirm)(
+                "Enable and start Camera Support with its verified native webcam record?"):
+            return False
+        saved = self._ensure_webcam_record(enabled=False)
+        self._save_webcam_record(saved)
+        try:
+            if not activate_procd(self.app_root, self.recovery,
+                                  confirm=lambda _message: True,
+                                  fault_hook=fault_hook):
+                raise FeatureError("The camera service did not reach its verified active state")
+            saved = self._ensure_webcam_record(enabled=True)
+            self._save_webcam_record(saved)
+            return True
+        except BaseException as error:
+            try:
+                self.recovery._require_no_owned_exchange()
+                update_camera_record_enabled(self.app_root, False)
+                if not disable_procd(self.app_root, self.recovery,
+                                     confirm=lambda _message: True):
+                    raise FeatureError("The camera service could not be disabled during rollback")
+            except Exception as rollback_error:
+                raise FeatureError(
+                    "Camera activation failed; the webcam record needs recovery: {}".format(
+                        rollback_error)) from error
+            raise
+
+    def disable(self, *args, **kwargs):
+        return self._profile_call(self._disable_camera, *args, **kwargs)
+
+    def _disable_camera(self, *, confirm=None, **kwargs):
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Camera Support is not installed")
+        if feature.get("transaction_state") == "active":
+            if not super(CameraLifecycle, self).disable(
+                    confirm=lambda _message: True, **kwargs):
+                return False
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"][FEATURE_ID]
+        saved = feature.get("webcam")
+        if saved is None:
+            identity = self._camera_identity()
+            self._webcam_client(registry).remove_by_owner(
+                identity["owner_id"], identity["printer_host"])
+            return True
+        identity = self._camera_identity()
+        disabled = self._webcam_client(registry).set_enabled(
+            identity["owner_id"], saved, False)
+        self._save_webcam_record(disabled)
+        return True
+
+    def update(self, binary_path, *, printer_host, expected_sha256=None,
+               confirm=None, fault_hook=None):
+        return self._profile_call(
+            self._update_camera, binary_path, printer_host=printer_host,
+            expected_sha256=expected_sha256, confirm=confirm,
+            fault_hook=fault_hook)
+
+    def _update_camera(self, binary_path, *, printer_host, expected_sha256,
+                       confirm, fault_hook):
+        expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
+        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            raise FeatureError("Camera Support is not installed")
+        if expected_sha256 != EXPECTED_PACKAGE_SHA256:
+            raise FeatureError("Only the pinned official go2rtc ARM release is accepted")
+        identity = self._camera_identity()
+        if printer_host.lower() != identity["printer_host"].lower():
+            raise FeatureError("Changing the camera host requires a separate identity migration")
+        if not (confirm or self.recovery.ui.confirm)(
+                "Update independently owned Camera Support and preserve native Creality services?"):
+            return False
+        files = prepare_camera_files(
+            binary_path, printer_host, expected_sha256=expected_sha256,
+            source_files=self._camera_sources(registry),
+            owner_id=self._camera_identity()["owner_id"])
+        was_active = feature.get("transaction_state") == "active"
+        if was_active and not self.disable(confirm=lambda _message: True):
+            return False
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"][FEATURE_ID]
+        if not isinstance(feature.get("webcam"), dict):
+            raise FeatureError("The native webcam ownership record is missing; repair it before update")
+        if not self.recovery.transact_static_feature(
+                "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
+                confirm=lambda _message: True, fault_hook=fault_hook,
+                feature_metadata={"webcam": feature["webcam"]}):
+            if was_active:
+                self.activate(confirm=lambda _message: True)
+            return False
+        if was_active:
+            return self.activate(confirm=lambda _message: True)
+        return True
+
+    def remove(self, *, confirm=None, fault_hook=None):
+        return self._profile_call(self._remove_camera, confirm=confirm,
+                                  fault_hook=fault_hook)
+
+    def _remove_camera(self, *, confirm=None, fault_hook=None):
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"].get(FEATURE_ID)
+        if not feature:
+            return True
+        if not (confirm or self.recovery.ui.confirm)(
+                "Remove Camera Support, its exact native webcam record and only its owned files?"):
+            return False
+        if feature.get("transaction_state") == "active":
+            if not self._disable_camera(confirm=lambda _message: True):
+                return False
+        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        feature = registry["features"][FEATURE_ID]
+        identity = self._camera_identity()
+        client = self._webcam_client(registry)
+        saved = feature.get("webcam")
+        if saved is not None:
+            if saved["entry"].get("enabled"):
+                saved = client.set_enabled(identity["owner_id"], saved, False)
+                self._save_webcam_record(saved)
+            client.remove_owned(identity["owner_id"], saved)
+        else:
+            client.remove_by_owner(identity["owner_id"], identity["printer_host"])
+        return super(CameraLifecycle, self).remove(
+            confirm=lambda _message: True, fault_hook=fault_hook)
+
+
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1870,18 +2335,22 @@ def main(argv=None):
     modes.add_argument("--supervise-fluidd", action="store_true")
     modes.add_argument("--check-mainsail-enabled", action="store_true")
     modes.add_argument("--supervise-mainsail", action="store_true")
+    modes.add_argument("--check-camera-enabled", action="store_true")
+    modes.add_argument("--supervise-camera", action="store_true")
     modes.add_argument("--restore-fluidd-route", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.check_mainsail_enabled or args.supervise_mainsail:
             configure_feature("mainsail")
+        if args.check_camera_enabled or args.supervise_camera:
+            configure_feature("camera")
         if args.restore_fluidd_route:
             configure_feature("fluidd")
             restore_registered_fluidd_route()
             return 0
         if args.check_fluidd_enabled:
             return 0 if _fluidd_service_enabled() else 1
-        if args.check_mainsail_enabled:
+        if args.check_mainsail_enabled or args.check_camera_enabled:
             return 0 if _fluidd_service_enabled() else 1
         return run_procd_fluidd()
     except Exception as error:
