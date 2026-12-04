@@ -253,7 +253,7 @@ entry.
 After every push to either public project repository, record and inspect all triggered workflows, wait for completion, inspect any failed logs, correct confirmed failures without weakening tests or integrity checks, push the correction, and verify subsequent workflows. Routine failures do not require owner intervention. For MkDocs changes, confirm successful Pages deployment and inspect the actual published homepage, announcement, changelog, and affected pages. Do not equate a push with delivery. Keep the official Pages artifact name `github-pages` and format. For reruns, replace an existing same-run artifact using the official upload-artifact action's `overwrite: true`; do not use custom names. Verify the resulting deployment.
 
 
-[Option 05 camera operation manifest](../camera-option05-operation-manifest.md) — offline-only planned file/target operations and physical approval boundary.
+[Option 05 camera operation manifest](../camera-option05-operation-manifest.md) — bounded camera procedure, read-only preflight results, and the separate core/recovery migration gate.
 [Active frontend and camera assignment](active-assignment-frontend-option05.md) — full master assignment sections 1–16.
 
 Current Option 05 checkpoint (4 December 2026): authorized read-only target

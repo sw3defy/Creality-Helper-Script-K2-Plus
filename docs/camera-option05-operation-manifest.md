@@ -98,14 +98,14 @@ Do not change unrelated dirty files or the untracked `/` tree.
 
 ## Explicit out-of-scope operations
 
-No printer connection, file transfer, service start/stop, database write, installation, camera activation, reboot, native file/config/service change, movement, homing, heat, CFS action, print, or live upload. The current unresolved motion incident continues to suspend all hardware-affecting actions.
+The original offline-only scope was superseded when the owner authorized this camera assignment and its read-only preflight. That preflight is complete. Still excluded are file transfer, service start/stop, database write, installation, camera activation, reboot, native file/config/service changes, movement, homing, heat, CFS action, printing, and live upload until their exact required authorization. The current unresolved motion incident continues to suspend all hardware-affecting actions.
 
 ## Current offline verification checkpoint (4 December 2026)
 
 - Focused Windows Python 3.15.2 regressions: 35 tests, 2 platform-specific skips; Ubuntu WSL Python 3.9.25 regressions: 193 tests, 3 skips in a root-owned ext4 scratch checkout. BusyBox `ash -n` and `node --check` passed. No target operation was performed.
 ode --check passed. No target operation was performed.
 - Camera gateway settings identity, exact webcam registration, install/activation ordering, and the Windows synthetic HTTP error-body fixture received focused fixes and tests.
-- **Offline blocker resolved:** a durable cross-store journal and injected interruption recovery now cover the implementation path. Target ARMv7 runtime, native API behavior, actual browser streaming/snapshot/reconnect, resource consumption and separate bounded installation approval remain outstanding.
+- **Offline blocker resolved:** a durable cross-store journal and injected interruption recovery now cover the implementation path. Target ARMv7 runtime, native API behavior, actual browser streaming/snapshot/reconnect, and resource consumption remain outstanding. Separate core/recovery migration approval remains outstanding.
 - Camera viewer snapshot_url is empty; canvas JPEG download is only an offline browser-source feature and does not provide the official frontend's configured webcam snapshot action.
 
 ## Owner-authorized bounded physical camera installation procedure
@@ -169,8 +169,10 @@ database records, or hardware state were changed.
 The installed core and recovery v14 do not contain the new cross-store webcam
 transaction journal/recovery implementation. Installing Option 05 now would
 leave an interruption window without the required independent recovery. The
-source package is being prepared as core `0.3.9-dev` with retained recovery
-v15. This migration must preserve approved reference/history, existing owned
+source package is prepared at commit
+`99117fed8b3f37a6845b5349d4ddb6ea9027e8b5` as core `0.3.9-dev` with retained
+recovery v15. Actions run 47373689477 passed the complete 334-test suite on
+Python 3.15.2 and 3.9.25, with zero skips. This migration must preserve approved reference/history, existing owned
 features and the v14 recovery tree byte-for-byte. The existing camera
 installation approval does not authorize the newly identified core update.
 Obtain separate approval for that exact update, verify its successful physical

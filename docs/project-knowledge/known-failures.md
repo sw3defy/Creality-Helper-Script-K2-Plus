@@ -541,4 +541,6 @@ recovery. This is a genuine feature prerequisite gap, not corruption of the
 approved reference. Do not install Option 05 against this pair. Source is being
 advanced to core `0.3.9-dev`/recovery v15; apply that migration only after
 separate owner approval and verify it before resuming the already-authorized
-camera installation.
+camera installation. The v15 migration source was committed in
+`99117fed8b3f37a6845b5349d4ddb6ea9027e8b5`; Actions run 47373689477 passed
+all 334 tests on Python 3.15.2 and all 334 on Python 3.9.25, with zero skips.

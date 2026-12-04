@@ -38,8 +38,9 @@ test register is updated.
 - Source core 0.3.9-dev/recovery v15 migration is in offline preparation. The
   migration must preserve approved stock reference/history, installed owned
   Fluidd and Mainsail features, and the previous v14 recovery bundle. Two
-  focused Python 3.9.25 synthetic migration tests pass; Python 3.15.2 CI is
-  pending.
+  focused Python 3.9.25 synthetic migration tests pass. Actions run 47373689477
+  passed 334/334 tests on Python 3.15.2 and 334/334 on Python 3.9.25, zero
+  skips. The migration has not been applied physically.
 - The camera operation approval does not include this separate core update.
   Obtain exact owner approval after the package and regression results are
   reviewable, then resume the already authorized camera procedure after

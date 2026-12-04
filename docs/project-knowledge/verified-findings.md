@@ -53,7 +53,10 @@ verified versioned bundle publication/retry after interruption, unchanged
 approved-reference bytes, and byte-for-byte preservation of an existing v14
 bundle while v15 receives updated recovery support. Windows Python 3.15.2
 cannot load POSIX `fcntl`; that attempted run did not execute the tests. CI
-verification of Python 3.15.2 remains pending.
+verification passed in Actions run 47373689477 on commit
+`99117fed8b3f37a6845b5349d4ddb6ea9027e8b5`: 334/334 tests on Python 3.15.2
+and 334/334 on Python 3.9.25, zero skips. The failed Windows attempt did not
+execute the tests.
 
 ## Shared agent instruction discovery (2026-12-03)
 
