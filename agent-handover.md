@@ -1,3 +1,33 @@
+## Current corrective-action checkpoint — Fluidd recovery (4 December 2026)
+
+- Branch `development/stock-first` is at local commit `17d8082`, three commits
+  ahead of origin before the current pending changes. Preserve unrelated
+  untracked `/` and all existing staging/recovery artifacts.
+- Target remains core `0.3.9-dev` with registry committed; recovery v17
+  verification passed. Full Fluidd ownership is active but its exact owned
+  procd service is stopped as crash-loop containment. Native Moonraker 7125 and
+  Mainsail 4409 were responsive at the last read-only checkpoint. Port 4408
+  answering does not prove Full Fluidd health.
+- `bin/stock-first-bootstrap.pyc` is absent; do not repeat quarantine. The
+  staged 0.3.12-dev/recovery-v18 package from commit `17d8082` was not installed
+  and its preflight was canceled safely. Existing old update directories and
+  the `.stock-first-staging/core-0.3.12-dev-17d8082` stage must be preserved.
+- Root cause of the last Full Fluidd failure is not yet known: target reported
+  a generic unavailable bind-path component. Recovery-v18 source now reports
+  that component; this observability change is not a fix. No native file has
+  been modified under the new Stock First — Not Stock Only policy.
+- Source audit and the new active-add-on rollback regression pass; Linux
+  bootstrap suite passed 102/102 on ext4 scratch. This verifies restoration of
+  registered add-on bytes and registry metadata in a synthetic core rollback,
+  not target route/service restoration.
+- Next: review the pending documentation/test diff, commit and push the verified
+  work as requested, monitor triggered CI, then prepare a fresh package identity
+  from the final commit. Before a physical update, obtain exact approval of that
+  package and use the enhanced path diagnostic. Do not start Option 05 until
+  Full Fluidd, Mainsail, core/recovery and native integrity are healthy.
+- Motion/Home-Z hold remains: no movement, homing, heat, calibration, print,
+  CFS actuation, reboot, or native service/configuration change.
+
 ## Latest checkpoint — frontend acceptance and Option 05 implementation (4 December 2026)
 
 - Codex is the sole active writer on `development/stock-first`, baseline HEAD `eea17c61758491e3a79953e8065b1c62da0faeaa`. All earlier modifications are preserved, unstaged, and have not been committed. Unrelated untracked `/` is preserved.

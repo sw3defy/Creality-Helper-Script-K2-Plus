@@ -1,5 +1,17 @@
 # Test and validation register
 
+## Fluidd recovery continuation — 4 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Add-on state rollback after failed core publication | **PASS (offline):** focused regression verifies restoration of a complete active Mainsail feature record, including owned file digest/mode, runtime identity and file bytes. | Linux synthetic transaction only; it does not verify physical procd health or Fluidd route mounts. |
+| Bootstrap regression module | **PASS (offline):** 102 tests passed from a Linux ext4 scratch checkout. | Focused module, not the full project suite. A first run from `/mnt/c` was invalid due to Windows-mounted ownership and mode semantics and is not counted. |
+| Fluidd bind-path recovery on printer | **BLOCKED:** the prior update failed with an unavailable bind-path component; the old error omitted its path. New recovery v18 source includes the exact component in the diagnostic. | Core 0.3.12-dev has not been installed; no second target update was attempted. Full Fluidd remains unavailable. |
+
+The new policy clarification was recorded in AGENTS.md. HFR cadence remains
+0/3 after HFR-002. The untracked `/` path and existing update artifacts were
+preserved.
+
 Updated 2026-12-03. Results below retain their original provenance. Do not treat
 historical or supervisor-supplied results as re-run in a later assignment.
 

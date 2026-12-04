@@ -1953,6 +1953,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
             directory.chmod(0o700)
         feature_file.write_bytes(b"<html><head></head><body>Fluidd fixture</body></html>")
         feature_file.chmod(0o600)
+        bridge_relative = "features/fluidd/server.py"
+        bridge_file = self.install / bridge_relative
+        bridge_file.write_bytes((TESTS.parent / "features/fluidd/server.py").read_bytes())
+        bridge_file.chmod(0o600)
         manifest_relative = "features/fluidd/manifest.json"
         manifest_file = self.install / manifest_relative
         manifest_file.write_text(json.dumps({
@@ -1963,6 +1967,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             "version": "1.38.1", "transaction_state": "active",
             "owned_paths": [
                 bootstrap._registry_entry(str(self.install), relative),
+                bootstrap._registry_entry(str(self.install), bridge_relative),
                 bootstrap._registry_entry(str(self.install), manifest_relative),
             ],
             "runtime": {
@@ -2208,6 +2213,57 @@ class StockFirstBootstrapTests(unittest.TestCase):
             )
         self.assertEqual(bootstrap.sha256_file(str(self.install / "bin/stock-first-menu.sh")),
                          old_menu_hash)
+        self.assertEqual(len(checks), 2)
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_update_rollback_restores_complete_active_addon_state(self):
+        self.install_first()
+        relative = "features/mainsail/settings.json"
+        addon_path = self.install / relative
+        addon_path.parent.mkdir(mode=0o700, parents=True)
+        os.chmod(addon_path.parent.parent, 0o700)
+        os.chmod(addon_path.parent, 0o700)
+        addon_path.write_bytes(b'{"profile":"preserve-me"}\n')
+        os.chmod(addon_path, 0o600)
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = bootstrap.validate_registry(str(registry_path), str(self.install))
+        registry["features"]["mainsail"] = {
+            "version": "fixture-2", "transaction_state": "active",
+            "owned_paths": [bootstrap._registry_entry(str(self.install), relative)],
+            "runtime": {
+                "pid": 4242, "start_ticks": 17,
+                "boot_id": "00000000-0000-0000-0000-000000000001",
+                "executable": "/usr/bin/python3",
+                "executable_sha256": "a" * 64, "argv_sha256": "b" * 64,
+                "server_sha256": "c" * 64, "package_sha256": "d" * 64,
+                "port": 4499,
+            },
+        }
+        registry_path.write_text(json.dumps(registry, sort_keys=True, indent=2) + "\n")
+        os.chmod(registry_path, 0o600)
+        bootstrap.validate_registry(str(registry_path), str(self.install))
+        prior_addon = json.loads(json.dumps(registry["features"]["mainsail"]))
+        prior_bytes = addon_path.read_bytes()
+
+        checks = []
+
+        def checker(_path):
+            checks.append(1)
+            return 2 if len(checks) == 2 else 0
+
+        with self.assertRaisesRegex(RuntimeError, "post-publication verification"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True, staged_checker=checker,
+                preflight=lambda *_args: None,
+            )
+
+        restored = bootstrap.validate_registry(str(registry_path), str(self.install))
+        self.assertEqual(restored["features"]["mainsail"], prior_addon)
+        self.assertEqual(addon_path.read_bytes(), prior_bytes)
+        self.assertEqual(restored["features"]["mainsail"]["owned_paths"][0],
+                         bootstrap._registry_entry(str(self.install), relative))
         self.assertEqual(len(checks), 2)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
 

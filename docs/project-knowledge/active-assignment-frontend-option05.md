@@ -1,5 +1,18 @@
 # MASTER ASSIGNMENT — Frontend Acceptance and Option 05 Camera Support
 
+> **Current corrective-action checkpoint — 4 December 2026:** this status
+> supersedes the older live checkpoints below where they conflict. The target
+> remains on core 0.3.9-dev/recovery v17; Full Fluidd ownership is active, but
+> its Helper Script service is stopped after a failed route recovery. Mainsail
+> and native Moonraker were responsive at the last read-only checkpoint. The
+> unregistered `.pyc` artifact is already absent. Core 0.3.12-dev/recovery v18
+> has not been installed; its only relevant change is a diagnostic that reports
+> the exact missing bind-path component if the route failure recurs. The actual
+> component and target root cause remain unknown. Offline rollback now verifies
+> preservation of active add-on file bytes and registry metadata (focused test
+> plus 102 bootstrap tests on ext4). Do not start Option 05 until Full Fluidd and
+> the core/frontends are verified healthy. Motion/Home-Z hold remains active.
+
 > **Live checkpoint update — 4 December 2026:** the camera operation itself
 > was authorized and read-only preflight completed. The target is core
 > 0.3.8-dev/recovery v14; both pass the approved stock check, but lack the

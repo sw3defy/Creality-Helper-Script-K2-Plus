@@ -1,5 +1,27 @@
 # Verified findings
 
+## Fluidd recovery and update rollback checkpoint — 4 December 2026
+
+The last verified target update attempt returned the Helper Script core to
+0.3.9-dev and recovery v17 verification passed, but Full Fluidd service/route
+recovery did not. The failure was `MountError("A bind path component is
+unavailable")`; the earlier diagnostic omitted the component, so the exact
+missing path and underlying target condition remain unknown. Core 0.3.12-dev
+and recovery v18 are only prepared locally/staged, not installed. The `.pyc`
+artifact previously authorized for quarantine is absent; do not repeat that
+operation. The target's Full Fluidd service remains stopped as crash-loop
+containment; native Fluidd answers on 4408, but this is not Full Fluidd health.
+
+Source review confirms update staging copies each non-core registered owned
+file and retains each complete feature record. On failed post-publication
+verification, rollback exchanges back to the prior tree and verifies ownership
+and stock integrity before attempting to restart active add-on services. If
+the previous service does not become healthy, the result is correctly marked
+unverified. A new focused offline regression proved exact active add-on file
+and registry-state restoration after a synthetic failed core publication;
+the entire bootstrap module passed 102/102 in Linux ext4 scratch. Neither
+result establishes the target's missing Fluidd bind path or service health.
+
 ## Practical frontend installation preparation — Option 04 menu correction (3 December 2026)
 
 Source review found that menu option 04 was rendered as “Install / Update Full

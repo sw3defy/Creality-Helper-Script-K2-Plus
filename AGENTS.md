@@ -93,8 +93,11 @@ to or import this file; they must not copy or override its policies.
 ## Stock First
 
 **STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has
-absolute priority. These requirements cannot be relaxed, bypassed, or temporarily
-suspended and apply to all 32 menu options, dependencies, and future updates.
+priority. Stock First does not mean Stock Only: a narrowly scoped native change
+may be proposed when evidence shows it is genuinely required for a reliable
+feature. Such an exception is governed by the mandatory process below; it does
+not bypass other Stock First requirements or safety holds. These rules apply to
+all 32 menu options, dependencies, and future updates.
 
 ## Permanent frontend and native service ports
 
@@ -134,8 +137,11 @@ implemented.
 - Require a complete change analysis before feature installation. Verify stock
   integrity before and after every installation, update, and removal. Verify native
   runtime functionality as well as file integrity.
-- Never automatically modify or restore stock files. If an add-on compromises
-  native functionality, redesign or abandon the add-on.
+- Never make untracked, automatic, or incidental changes to stock files. If an
+  add-on compromises native functionality, redesign or abandon it. A native
+  modification is allowed only as a specifically approved controlled exception
+  under the process below; integrity checks, updates, and recovery must never
+  silently restore or overwrite native state.
 - Prefer original Creality macros and supported native interfaces. Use independent
   Helper Script-owned files. Never create hidden stock modifications, broad path
   exceptions, or automatic stock-file restoration.
@@ -168,9 +174,30 @@ implemented.
   approved stock baseline. Offline service-manager fixtures do not establish
   physical boot acceptance; prepare a separately confirmed controlled reboot
   test.
-- If a feature cannot work without changing a protected stock file, state the
-  specific blocker and obtain explicit project-owner approval before developing
-  that change. A normal Yes/No confirmation does not grant an exception.
+- If evidence indicates that a feature may require a native-file or native-
+  configuration change, first document the exact path, proposed minimal diff,
+  technical justification, compatibility, risks, preserved metadata, and tested
+  rollback procedure. Prefer a simple, maintainable change when a complex
+  workaround would be less reliable; do not make a native change solely for
+  convenience or frontend parity. Offline implementation and synthetic tests
+  may proceed without modifying the printer. Physical application requires
+  explicit owner approval of that exact change; a generic Yes/No installation
+  confirmation or general printer-access authorization is not sufficient.
+- Before physical application, preserve the exact original file and metadata;
+  register the approved modification and its original/replacement hashes in the
+  ownership and integrity system without changing the approved Stock Reference
+  Library. Apply it transactionally, verify model/firmware compatibility and
+  native behavior, and provide exact rollback. Disabling/removing the owning
+  feature must restore only its registered original state after validating the
+  current modified bytes and metadata. Preserve unrelated runtime settings and
+  unknown files. Never restore a stock file automatically during ordinary
+  integrity checks, unrelated updates, or recovery.
+- This exception process does not authorize changes to motor configuration,
+  motion or homing safety, calibration, CFS safety, or other components
+  prohibited by an active incident hold. Firmware changes remain subject to
+  any separate release, compatibility, and safety requirements; this exception
+  process is not permission to change firmware. Do not weaken safety
+  protections under any exception.
 - Never access or deploy to a physical printer unless the project owner explicitly
   authorizes that separate validation assignment.
 - The project owner has authorized persistent root SSH access for direct

@@ -1,5 +1,18 @@
 # Known failures and recovery findings
 
+## Full Fluidd route recovery — current blocker (4 December 2026)
+
+The most recent target update failed while restoring or verifying a Full
+Fluidd bind route. The error was `A bind path component is unavailable`, but
+the deployed recovery code did not report which component. Do not claim the
+root cause is fixed: the local 0.3.12-dev/recovery-v18 change only adds the
+missing path to future diagnostics. The earlier failed attempt rolled the core
+registry back to 0.3.9-dev but did not restore Full Fluidd health; this is a
+service/route recovery failure even though the prior core state remained
+verifiable. Preserve that distinction. A new physical package attempt requires
+the exact package to be reviewed/authorized and must report the path before
+any further correction. Do not alter native Creality files as a workaround.
+
 ## Option 04 displayed but not dispatched — corrected in development source (3 December 2026)
 
 Menu option 04 was present in the UI and Mainsail's lifecycle/service code was

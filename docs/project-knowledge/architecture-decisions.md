@@ -1,5 +1,31 @@
 # Architecture decisions
 
+## Controlled native modification policy — 4 December 2026
+
+Stock First does not mean Stock Only. A native file or configuration change may
+be proposed only when evidence shows that it is necessary for a reliable
+feature. Offline design and synthetic testing may continue, but physical
+application requires explicit approval of the exact path and proposed change.
+The approval package must explain the technical reason, compatibility, risks,
+original metadata preservation, transaction, verification and rollback. The
+change must be registered separately from the immutable approved Stock
+Reference Library and must revert only after validating the exact modified
+state. Integrity checks and unrelated updates must never silently restore
+native files. Active motion/Home-Z safety holds and other prohibited areas
+remain in force.
+
+## Core update rollback preserves complete registered add-on state — 4 December 2026
+
+Core update staging copies every registered non-core owned file and preserves
+the complete feature registry record. If post-publication verification fails,
+the prior installation tree is atomically restored and validated; active
+registered services are then started and health-checked. A failure to restore
+service health makes recovery unverified and is reported as such. A focused
+Linux fixture now verifies exact recovery of an active add-on's file bytes,
+ownership entry, version, runtime identity and registry state after injected
+post-publication failure. This does not prove target route/mount restoration or
+native service behavior; those remain physical acceptance requirements.
+
 ## Practical frontend installation sequence (3 December 2026)
 
 The immediate practical sequence is Option 04 Full Mainsail v2.19.0 on port
