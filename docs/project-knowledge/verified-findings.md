@@ -1833,3 +1833,31 @@ the direct go2rtc JPEG route returned HTTP 500; successful workstation
 snapshots used bounded FFmpeg decoding. TEST 01.07 later verified the existing
 diagnostic viewer's automatic peer recovery and canvas snapshot path. The
 current authenticated iframe candidate has not yet passed those browser tests.
+
+## Camera auth handoff and playback watchdog correction — 5 December 2026
+
+Source review found that the current viewer's HTML and HTTP response both set
+`no-referrer`, while the viewer required a valid `document.referrer` before it
+would request credentials from the parent. Thus it could never initiate the
+message handoff in the intended privacy configuration. The viewer now sends a
+random nonce-only request to its parent; the already-owned frontend bridge
+checks the exact iframe window and origin, and the viewer accepts credentials
+only from that parent at same-host ports 4408/4409. Credentials remain in a
+message and request header, never a URL or log.
+
+After WebRTC negotiation, a 2.5-second progress watchdog requires advancing
+video frames within 15 seconds. Only then does the page report live and enable
+the canvas JPEG download. A later stall disables the snapshot control and
+closes the old peer before bounded exponential reconnect. The independent procd
+service continues to own go2rtc process recovery. These source-level findings
+were exercised with Node fixtures, not a physical browser session.
+
+The current offline candidate additionally publishes bounded JPEG frames from
+the authenticated viewer to an in-memory cache and exposes the exact
+`/snapshot.jpg` URL registered with Moonraker. Retrieval requires a short-lived
+HttpOnly session cookie issued only after native authorization; the cookie is
+path-scoped, snapshots expire after 15 seconds, and publishing requires a live
+viewer session plus valid native credentials. A synthetic HTTP fixture verifies
+unauthorized rejection, authorized JPEG publication, the cookie attributes,
+and authorized retrieval. This is offline evidence only, not a browser or
+target result.

@@ -508,10 +508,11 @@ implementation or synthetic fixture exists.
   initialize the native `webrtc_local` source and serve H.264 with no re-encode?
   Historical workstation video used v1.9.14; its result and the v1.9.15 ELF
   digest/architecture do not establish target execution.
-- How will the feature provide snapshots under the target's existing native
-  MJPEG/snapshot routes, all of which historically returned 502? A target-side
-  decoder is not verified; do not claim snapshot parity until an implementation
-  is selected and tested.
+- Can the offline authenticated iframe-to-memory-cache snapshot implementation
+  be made acceptable for the actual target architecture? The source and
+  synthetic HTTP path now pass focused tests, but target ARM execution, browser
+  retrieval, refresh, and resource behavior have not been verified. This
+  replaces the earlier open question about selecting a snapshot implementation.
 - What are sustained target CPU/RSS, latency, viewer-capacity, reconnect, and
   Creality Print coexistence impacts of a target-resident relay? Existing short
   samples measured native `webrtc_local` during workstation relay use and are
@@ -560,25 +561,31 @@ and a concrete bounded installation procedure receives separate owner approval.
   route to a separate camera port, so this needs an explicit, verified address
   strategy.
 
-### Option 05 trusted-session browser identity — updated 5 December 2026
+### Option 05 trusted-session browser identity — source correction, target still unknown (5 December 2026)
 
-The Mainsail iframe remains at “Waiting for native authorization…”. The
-frontend bridge does not respond if the active identify session has no bearer
-or API key, but that browser identify payload was not captured; iframe
-origin/frame-match rejection is also possible. What native-supported,
-credential-safe mechanism can prove the browser's existing Moonraker authorization to the
-separate camera gateway without exposing the global API key, putting a token in
-a URL/log, duplicating trusted-network policy, or trusting a caller assertion?
+The historical Mainsail iframe observation was “Waiting for native
+authorization…”. The source nonce challenge now works when the frontend can
+supply a bearer or API key. The target's exact identify payload was not captured;
+if a trusted session has no bearer/API key the bridge correctly cannot supply
+one, and iframe origin/frame-match rejection is also possible. What
+native-supported, credential-safe mechanism can prove the browser's existing
+Moonraker authorization to the separate camera gateway without exposing the
+global API key, putting a token in a URL/log, duplicating trusted-network
+policy, or trusting a caller assertion?
 Moonraker oneshot tokens are documented as single-use, five-second, and
 issuing-IP-bound through a query parameter, so they do not meet current project
 constraints. Keep Option 05 UI acceptance blocked until this is resolved.
 
-The legacy source configuration is now aligned with the verified fixed native
-loopback endpoint at `127.0.0.1:8000` and `#format=creality`. This does not
-resolve how the iframe obtains an authenticated browser identity, whether the
-current v1.9.15 target service receives valid native RTP, or how the standard
-Fluidd/Mainsail snapshot URL can be supported without putting credentials in a
-URL. These remain unverified and block target acceptance.
+The legacy source configuration is aligned with the verified fixed native
+loopback endpoint at `127.0.0.1:8000` and `#format=creality`. Source review
+identified and fixed the iframe auth-handshake dependency on suppressed
+referrer data; a focused Node fixture now verifies the parent challenge and
+credential forwarding. Still unverified are the live target browser handoff,
+v1.9.15 native RTP, simultaneous Fluidd/Mainsail display, browser refresh and
+reconnection, native Creality Print coexistence, and resource overhead. The
+standalone snapshot URL gap described in earlier history was addressed offline
+by the 5 December implementation record below; frontend rendering and target
+checks remain required before Option 05 acceptance.
 
 ## Current Full Fluidd and camera deployment blocker — 4 December 2026
 

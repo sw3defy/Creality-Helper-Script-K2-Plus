@@ -1,5 +1,34 @@
 # Development changelog
 
+## 0.3.21-dev — 5 December 2026
+
+- Applied the owner's permanent development authorization for non-motion native
+  camera/network/frontend integration. Motion, native macros, calibration and
+  safety paths remain protected; physical deployment is still separately
+  authorized.
+- Fixed a camera auth handoff defect: the viewer suppressed its referrer but
+  required `document.referrer` to discover its parent. It now uses a nonce-only
+  challenge and accepts credentials only from the parent on the same host's
+  Fluidd/Mainsail ports. Added a 15-second media-progress watchdog; a stalled
+  stream tears down and retries the individual WebRTC session, and stale
+  snapshots are disabled while reconnecting.
+- Focused JavaScript bridge, camera gateway and package-preparation tests pass.
+  The full feature-service test file was also invoked on Windows and exposed
+  expected POSIX ownership/mode fixture incompatibilities; Linux CI is pending.
+  No printer or desktop access occurred. Option 05 target browser acceptance
+  remains pending.
+- Added the native webcam record's dedicated snapshot URL. The owned camera
+  gateway now serves a fresh JPEG only to a short-lived session cookie created
+  after native-authorized WebRTC negotiation. The viewer publishes a bounded
+  640-pixel JPEG from an advancing decoded frame every five seconds; no extra
+  encoder, public snapshot route, URL credential, or Moonraker database access
+  was added. Focused Linux tests cover the snapshot session and exact legacy-row
+  migration. Target Fluidd/Mainsail rendering remains unverified.
+- Advanced the core package to 0.3.21-dev and the retained independent recovery
+  bundle store to v23 because the camera gateway, viewer, registry helper, and
+  bootstrap are recovery-managed files. Existing v22 and older retained bundles
+  remain intact; the focused migration regression checks that preservation.
+
 ## 0.3.19-dev — 5 December 2026
 
 - Recovered the original Helper Script's K2 Plus camera source from historical

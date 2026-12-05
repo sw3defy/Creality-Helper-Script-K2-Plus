@@ -89,7 +89,8 @@ class CameraRegistryTests(unittest.TestCase):
         self.assertEqual(saved["name"], registry_module.OWNER_NAME)
         self.assertEqual(set(registry.records[1]), NATIVE_KEYS)
         self.assertEqual(registry.records[1]["service"], "iframe")
-        self.assertEqual(registry.records[1]["snapshot_url"], "")
+        self.assertEqual(registry.records[1]["snapshot_url"],
+                         "http://printer.local:4410/snapshot.jpg")
         self.assertEqual(registry.records[0], existing)
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
         self.assertEqual(registry.ensure_present(OWNER_ID, "printer.local"), saved)
@@ -99,6 +100,21 @@ class CameraRegistryTests(unittest.TestCase):
         registry = FixtureRegistry(fail_after_post=True)
         saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
         self.assertEqual(saved["entry"]["stream_url"], "http://192.0.2.10:4410/")
+        self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
+
+    def test_migrates_exact_snapshotless_owned_row_without_touching_other_cameras(self):
+        legacy = registry_module.camera_entry(OWNER_ID, "192.0.2.10")
+        legacy["snapshot_url"] = ""
+        native_legacy = dict(legacy, source="database")
+        unrelated = {"name": "owner camera", "source": "database"}
+        registry = FixtureRegistry(records=(unrelated, native_legacy))
+        saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
+        self.assertEqual(saved["entry"]["snapshot_url"],
+                         "http://192.0.2.10:4410/snapshot.jpg")
+        self.assertEqual(registry.records[0], unrelated)
+        self.assertEqual(registry.records[1]["snapshot_url"],
+                         "http://192.0.2.10:4410/snapshot.jpg")
+        self.assertEqual(sum(call[0] == "DELETE" for call in registry.calls), 1)
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
 
     def test_remove_deletes_only_exact_owned_name_and_row(self):

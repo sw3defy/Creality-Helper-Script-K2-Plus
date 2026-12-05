@@ -1,3 +1,38 @@
+## Active checkpoint — Option 05 authenticated snapshot presentation (5 December 2026)
+
+- Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
+  `development/stock-first`, base commit
+  `46d4d7cbc5c0aa1b2bee3df1123a75fad14e9046`; local/remote matched before
+  this work. Preserve the existing untracked `\357\201\234/` artifact without
+  opening, staging, moving, or deleting it. Codex owns the writer slot.
+- Owner explicitly authorized development edits to non-motion native files,
+  including camera, nginx, startup, frontend, networking, dependencies, and
+  recovery. Physical deployment still follows its separate authorization
+  procedure; no printer operation was performed.
+- Hard protections: printer.cfg, native macros, movement/homing/calibration,
+  motor/endstop/safety configuration and firmware remain untouched. Existing
+  Home-Z incident hold continues to prohibit movement, homing, heating,
+  calibration, printing, CFS actuation, reboot, or service operation on target.
+- Implemented the nonce-only parent auth challenge fix, playback-progress
+  watchdog, and native `snapshot_url` backed by a bounded in-memory JPEG cache
+  requiring a native-authorized short-lived session. Exact legacy webcam-row
+  migration uses Moonraker's public API and existing journal. No new camera
+  engine, native file edit, URL credential, or public relay API was introduced.
+- Focused current Linux results: gateway 11/11, webcam registry 15/15, and
+  bootstrap snapshot-URL validation 1/1 passed under Ubuntu WSL Python 3.14.4.
+  The earlier focused Node/bridge run passed 8/8 under Python 3.15.2 + Node.
+  Windows bootstrap test invocation was platform-blocked at import (`fcntl`);
+  no production change was made for that unsupported host.
+- Modified tracked files cover AGENTS.md, README/changelog, camera operation
+  manifest, project knowledge, camera gateway/viewer/registry, bootstrap
+  validation and focused tests. The unrelated untracked artifact is untouched.
+  HFR remains 1/3. No printer, browser, or desktop action occurred.
+- Next action: finish the diff/line-ending review, commit and push the verified
+  source/docs, monitor the exact CI run, then record remote status and release
+  the writer slot. Option 05 physical acceptance remains pending.
+
+The Codex writer slot is active.
+
 ## Completed checkpoint — recover proven Option 05 camera workaround (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch

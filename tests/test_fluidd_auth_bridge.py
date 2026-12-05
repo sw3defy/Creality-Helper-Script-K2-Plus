@@ -96,6 +96,104 @@ class FluiddAuthBridgeHttpTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for JavaScript bridge fixtures")
 class FluiddAuthBridgeJavaScriptTests(unittest.TestCase):
+    def test_camera_auth_handoff_works_without_referrer_and_checks_parent_origin(self):
+        setup = r'''const listeners = {};
+const sent = [];
+const parent = {postMessage(payload, targetOrigin) { sent.push({payload, targetOrigin}); }};
+let now = 100000;
+let watchdog = null;
+const elements = {
+  camera:{addEventListener(){}, play:async()=>{}, readyState:0, currentTime:0,
+    videoWidth:640, videoHeight:360},
+  message:{textContent:""},
+  snapshot:{disabled:true, addEventListener(){}}
+};
+global.window = {parent, location:{protocol:"http:", hostname:"192.0.2.10", port:"4410"},
+  addEventListener(type, cb){listeners[type]=cb;},
+  removeEventListener(){}, setTimeout(){return 1;}, clearTimeout(){},
+  setInterval(cb, interval){watchdog={cb, interval}; return 2;}, clearInterval(){}};
+global.location = window.location;
+global.document = {referrer:"", getElementById(id){return elements[id];},
+  createElement(name){assert.equal(name,"canvas"); return {width:0,height:0,
+    getContext(){return {drawImage(){}};}, toBlob(callback){callback(new Blob(["jpeg"]));}};}};
+global.crypto = {getRandomValues(bytes){bytes.fill(7); return bytes;}};
+const NativeDate = Date;
+global.Date = class extends NativeDate { static now(){return now;} };
+class FakePeer {
+  constructor(){this.iceGatheringState="complete"; this.connectionState="new";
+    this.iceConnectionState="new"; this.localDescription=null;}
+  addTransceiver(){}
+  createOffer(){return Promise.resolve({type:"offer",sdp:"v=0\r\n"});}
+  setLocalDescription(value){this.localDescription=value; return Promise.resolve();}
+  addEventListener(){}
+  removeEventListener(){}
+  setRemoteDescription(){return Promise.resolve();}
+  getSenders(){return [];}
+  close(){}
+}
+global.RTCPeerConnection = FakePeer;
+const calls = [];
+global.fetch = async (url, options) => {
+  calls.push({url:String(url), options});
+  return {ok:true, status:String(url)==="/webrtc" ? 201 : 204,
+    headers:{get(name){return name==="X-StockFirst-Camera-Session" ? "s".repeat(43) : null;}},
+    text:async()=>"v=0\r\n"};
+};
+'''
+        check = r'''const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const viewer = fs.readFileSync(process.argv[2], "utf8");
+const tick = () => new Promise(resolve => setImmediate(resolve));
+(async () => {
+  eval(viewer);
+  assert.equal(document.referrer, "");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].targetOrigin, "*");
+  const request = sent[0].payload;
+  assert.equal(request.type, "stock-first-camera-auth-request");
+  assert.match(request.nonce, /^[0-9a-f]{32}$/);
+  const response = {type:"stock-first-camera-auth-response", nonce:request.nonce,
+    credential:{kind:"bearer", value:"synthetic-native-jwt"}};
+  listeners.message({source:parent, origin:"http://192.0.2.10:8090", data:response});
+  await tick();
+  assert.equal(calls.length, 0);
+  listeners.message({source:parent, origin:"http://192.0.2.10:4409", data:response});
+  await tick(); await tick(); await tick();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/webrtc");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer synthetic-native-jwt");
+  assert.equal(watchdog.interval, 2500);
+  elements.camera.readyState = 2;
+  elements.camera.currentTime = 1;
+  now += 2500;
+  watchdog.cb();
+  await tick();
+  assert.equal(elements.message.textContent, "Live camera");
+  assert.equal(elements.snapshot.disabled, false);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "/snapshot-frame");
+  assert.equal(calls[1].options.headers.Authorization, "Bearer synthetic-native-jwt");
+  assert.equal(calls[1].options.headers["X-StockFirst-Camera-Session"], "s".repeat(43));
+  assert.equal(calls[1].options.credentials, "same-origin");
+  now += 15000;
+  watchdog.cb();
+  assert.match(elements.message.textContent, /video stalled; reconnecting/);
+  assert.equal(elements.snapshot.disabled, true);
+  process.stdout.write("camera auth handoff fixture passed\n");
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+        with tempfile.TemporaryDirectory(prefix="stock-first-camera-viewer-") as temp:
+            script = pathlib.Path(temp) / "camera-viewer-test.js"
+            with script.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(setup + check)
+            result = subprocess.run(
+                [shutil.which("node"), str(script),
+                 str(ROOT / "features" / "camera" / "viewer.js")],
+                capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("camera auth handoff fixture passed", result.stdout)
+
     def test_camera_credential_reply_is_bound_to_exact_camera_frame(self):
         setup = r'''const location = new URL("http://192.0.2.10:4408/");
 const listeners = {};

@@ -11,6 +11,33 @@ go2rtc API remains loopback-only. Focused configuration tests pass. This does
 not resolve the separate authenticated browser identity handoff or establish
 target-side stream operation.
 
+## Option 05 browser authorization handoff — corrected in source, 5 December 2026
+
+The camera HTML and HTTP response both suppress referrer information, but the
+viewer used `document.referrer` as a prerequisite for requesting its authenticated
+session from the parent frontend. With an empty referrer it displayed the
+waiting/open-from-frontend state and never sent the nonce challenge. The viewer
+now sends a nonce-only message to its parent, validates the response source,
+nonce, same-host protocol, and exact 4408/4409 parent port, while the parent
+bridge retains its exact iframe-origin check. A focused Node fixture verified
+empty-referrer handoff, rejection of a disallowed parent port, and authenticated
+signaling. This establishes the source defect and offline correction; actual
+browser and target operation are not yet reverified.
+
+The previous player also marked a stream live immediately after `play()` even
+when no frames advanced. It now reports live only after playback time advances,
+disables the snapshot control on a stall, and starts a fresh signaling session
+after a bounded no-progress interval. This is offline-tested only.
+
+The previous webcam record also had an empty `snapshot_url`, so Fluidd could
+not use the candidate's decoded-frame snapshot path as its native snapshot
+source. The offline implementation now registers a same-host gateway URL and
+backs it with a bounded in-memory JPEG cache from the authenticated viewer.
+The source defect is corrected; browser rendering, target behavior and
+multi-viewer freshness remain unverified. The native webcam migration accepts
+only the exact previously owned snapshot-less row, journals its delete/add
+sequence, and preserves unrelated rows.
+
 ## Option 05 procd rollback — source correction prepared (5 December 2026)
 
 The initial camera activation did not start go2rtc. The post-publication stock

@@ -6,7 +6,7 @@
 `development/stock-first`. No unfinished executable code has been merged into
 `main`. Do not use cached or historical installers.
 
-The current repository source identifies itself as `0.3.19-dev`; this is not
+The current repository source identifies itself as `0.3.21-dev`; this is not
 evidence that the same package is installed on the printer. For the latest
 target observation, physical acceptance, and motion-incident hold, consult
 [`agent-handover.md`](agent-handover.md) and the project test register.
@@ -27,10 +27,11 @@ target observation, physical acceptance, and motion-incident hold, consult
 Full Fluidd and Full Mainsail have prior physical installation and passive
 browser evidence recorded in project knowledge. They are not blanket-accepted
 for every workflow. Option 05's service has been observed installed, but live
-camera rendering in both frontends remains blocked by the credential-safe
-browser identity handoff. The Home-Z motion incident remains unresolved and
-continues to block physical motion and printing acceptance. Optional features
-are not prerequisites for native printing.
+camera rendering in both frontends remains unverified. A source-level
+credential-handoff defect has been corrected offline; physical/browser
+verification remains pending. The Home-Z motion incident remains unresolved
+and continues to block physical motion and printing acceptance. Optional
+features are not prerequisites for native printing.
 
 The development menu now provides a bounded read-only Moonraker configuration
 topology audit and redacts common credentials and private network identifiers
@@ -43,8 +44,16 @@ semantics, service runtime, or physical behavior.
 The Option 05 go2rtc configuration now reuses the historical native K2 camera
 source through loopback port 8000 with Creality's `format=creality` handling.
 The go2rtc API remains bound to loopback. This is an offline configuration
-correction; the credential-safe browser handoff and target live-camera
-acceptance remain blocked.
+correction; target live-camera acceptance remains pending.
+
+The camera viewer now requests an authenticated parent handoff without relying
+on referrer data and detects video stalls for bounded automatic reconnection.
+The offline candidate also provides a same-host, session-protected snapshot URL
+from an advancing WebRTC frame, allowing the native webcam record to advertise
+a snapshot endpoint to both frontends. Focused offline tests pass. Whether the
+installed frontends provide a credential in every native authorization mode,
+and target streaming/snapshot rendering, remain unverified; Option 05 is not
+accepted.
 
 ## Historical verification on 3 December
 

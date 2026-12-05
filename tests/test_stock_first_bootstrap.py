@@ -185,8 +185,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
         prior_v18 = library / "approved-recovery-v18" / key
         prior_v18.parent.mkdir(mode=0o700)
         shutil.copytree(current, prior_v18)
+        prior_v19_to_v22 = []
+        for version in (19, 20, 21, 22):
+            prior = library / f"approved-recovery-v{version}" / key
+            prior.parent.mkdir(mode=0o700)
+            shutil.copytree(current, prior)
+            prior_v19_to_v22.append(prior)
         # Give the synthetic v14-v18 bundles distinct recovery support while
-        # keeping each digest manifest valid. The v20 migration must
+        # keeping each digest manifest valid. The v23 migration must
         # preserve all previously accepted bundles byte-for-byte.
         old_support = prior_v14 / "scripts/stock-first-recovery.py"
         with old_support.open("ab") as stream:
@@ -249,6 +255,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
                            for path in prior_v17.rglob("*") if path.is_file()}
         prior_v18_bytes = {path.relative_to(prior_v18).as_posix(): path.read_bytes()
                            for path in prior_v18.rglob("*") if path.is_file()}
+        prior_v19_to_v22_bytes = [
+            {path.relative_to(prior).as_posix(): path.read_bytes()
+             for path in prior.rglob("*") if path.is_file()}
+            for prior in prior_v19_to_v22]
         approved_before = {name: (old / name).read_bytes()
                            for name in bootstrap._retained_paths()}
         reference_manifest = (library / key / "manifest.json").read_bytes()
@@ -314,6 +324,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(prior_v18_bytes, {
             path.relative_to(prior_v18).as_posix(): path.read_bytes()
             for path in prior_v18.rglob("*") if path.is_file()})
+        for prior, expected in zip(prior_v19_to_v22, prior_v19_to_v22_bytes):
+            self.assertEqual(expected, {
+                path.relative_to(prior).as_posix(): path.read_bytes()
+                for path in prior.rglob("*") if path.is_file()})
         self.assertEqual(bootstrap._publish_retained_recovery(*args, rename), migrated)
 
     def test_existing_recovery_bundle_rejects_changed_recovery_support(self):
@@ -2403,6 +2417,34 @@ class StockFirstBootstrapTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(RuntimeError, "outside the dedicated install"):
             bootstrap.validate_registry_data(registry, str(self.install))
+
+    def test_camera_registry_accepts_only_current_or_exact_legacy_snapshot_url(self):
+        owner_id = "a7e690be-9c46-46d3-a909-9b41f7380e93"
+        entry = {
+            "name": "Stock First Camera", "location": "printer",
+            "service": "iframe", "target_fps": 15,
+            "stream_url": "http://192.0.2.10:4410/",
+            "snapshot_url": "http://192.0.2.10:4410/snapshot.jpg",
+            "flip_horizontal": False, "flip_vertical": False, "rotation": 0,
+        }
+        registry = {"schema": 1, "transaction_state": "committed", "features": {
+            "camera": {"version": "1.9.15", "transaction_state": "committed",
+                       "owned_paths": [{
+                           "path": "features/camera/camera.json",
+                           "sha256": "0" * 64, "mode": 0o600,
+                           "uid": 0, "gid": 0}], "webcam": {
+                           "owner_id": owner_id, "name": "Stock First Camera",
+                           "entry": dict(entry)}}}}
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(self.install), verify_files=False))
+        registry["features"]["camera"]["webcam"]["entry"]["snapshot_url"] = ""
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(self.install), verify_files=False))
+        registry["features"]["camera"]["webcam"]["entry"]["snapshot_url"] = \
+            "http://192.0.2.10:4410/other.jpg"
+        with self.assertRaisesRegex(RuntimeError, "webcam ownership record"):
+            bootstrap.validate_registry_data(
+                registry, str(self.install), verify_files=False)
 
     def test_registry_rejects_symlink_components(self):
         self.install.mkdir(mode=0o700)

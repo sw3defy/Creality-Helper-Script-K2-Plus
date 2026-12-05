@@ -3,6 +3,7 @@ import importlib.util
 import pathlib
 import threading
 import unittest
+import urllib.error
 import urllib.request
 
 
@@ -180,6 +181,62 @@ class CameraGatewayTests(unittest.TestCase):
         self.assertEqual(request("/webrtc", method="POST", origin=gateway.origin(),
                                  content_type="text/plain", body=b"v=0\r\n"), 415)
         self.assertEqual(len(self.opener.calls), 0)
+
+    def test_snapshot_is_native_authorized_session_bound_and_fresh(self):
+        gateway = self.make_gateway()
+        session = gateway.create_snapshot_session()
+        handler = gateway_module.make_handler(gateway)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+        base = "http://127.0.0.1:{}".format(server.server_port)
+        jpeg = b"\xff\xd8synthetic-jpeg\xff\xd9"
+
+        def send(path, *, method="GET", headers=None, body=None):
+            request_headers = {"Host": "192.0.2.10:4410"}
+            request_headers.update(headers or {})
+            request = urllib.request.Request(base + path, data=body,
+                headers=request_headers, method=method)
+            try:
+                return urllib.request.urlopen(request, timeout=2)
+            except urllib.error.HTTPError as error:
+                return error
+
+        unauthorized = send("/snapshot-frame", method="POST",
+            headers={"Origin": gateway.origin(), "Content-Type": "image/jpeg",
+                     "X-StockFirst-Camera-Session": session}, body=jpeg)
+        self.assertEqual(unauthorized.code, 401)
+        unauthorized.close()
+
+        posted = send("/snapshot-frame", method="POST", headers={
+            "Origin": gateway.origin(), "Content-Type": "image/jpeg",
+            "Authorization": "Bearer native-session-token",
+            "X-StockFirst-Camera-Session": session}, body=jpeg)
+        self.assertEqual(posted.status, 204)
+        set_cookie = posted.headers.get("Set-Cookie", "")
+        self.assertIn("HttpOnly", set_cookie)
+        self.assertIn("SameSite=Strict", set_cookie)
+        self.assertIn("Path=/snapshot.jpg", set_cookie)
+        posted.close()
+
+        cookie = "stock_first_camera_snapshot=" + session
+        snapshot = send("/snapshot.jpg", headers={"Cookie": cookie})
+        self.assertEqual(snapshot.status, 200)
+        self.assertEqual(snapshot.headers.get_content_type(), "image/jpeg")
+        self.assertEqual(snapshot.read(), jpeg)
+        snapshot.close()
+
+        gateway._snapshot_at -= gateway_module.SNAPSHOT_MAX_AGE + 1
+        stale = send("/snapshot.jpg", headers={"Cookie": cookie})
+        self.assertEqual(stale.code, 503)
+        stale.close()
+
+        no_session = send("/snapshot.jpg")
+        self.assertEqual(no_session.code, 401)
+        no_session.close()
 
 
 if __name__ == "__main__":

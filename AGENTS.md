@@ -123,10 +123,19 @@ reject a proven and technically justified camera solution solely because it
 needs such a change. Prefer the smallest effective reversible change, preserve
 the original bytes and metadata, retain native camera access and authentication,
 and verify firmware-update compatibility. This clarification authorizes offline
-development and analysis only; physical application still requires explicit
-approval of the exact change. Printer motion, homing, heating, calibration,
+development and analysis only; physical application remains subject to the
+separate physical-operation authorization for the active assignment. The owner
+has now explicitly authorized Codex to modify, replace, add, or remove any
+necessary non-motion-related files for Helper Script development, including
+native camera/nginx/service/startup/frontend/networking components and
+installation, recovery, tests, and documentation. No additional approval is
+needed for individual source changes within that scope. Every change must be
+documented, preserve original bytes/metadata and native authentication,
+transactionally reversible through feature removal and Revert to Stock, and
+firmware-update compatible. Printer motion, homing, heating, calibration,
 printing, CFS actuation, reboot, and all protected motion/safety files remain
-subject to their existing restrictions.
+subject to existing restrictions. Never indirectly compromise protected
+motion or safety behavior.
 
 ## Permanent frontend and native service ports
 
@@ -152,10 +161,13 @@ and exactly represented in ownership/integrity/recovery records. It must
 preserve native nginx API/WebSocket proxying and camera routes, Creality Print,
 CFS, and other native behavior. Fail closed on occupied or unexpected routes.
 Do not edit native nginx configuration, native service definitions, startup
-files, or network settings to force the allocation. If no independent solution
-can preserve these requirements, record the conflict and leave the route
-blocked; do not weaken Stock First or claim the requested allocation is
-implemented.
+files, or network settings merely to force the frontend port allocation. The
+owner's explicit non-motion development authorization permits a camera-related
+change in those files only when it is necessary for the camera feature and
+meets the preservation, authentication, transaction, recovery, and compatibility
+requirements above. If no safe solution can preserve these requirements, record
+the conflict and leave the route blocked; do not weaken Stock First or claim the
+requested allocation is implemented.
 
 - Preserve original Creality firmware, scripts, macros, configuration, calibration,
   startup scripts, service definitions, `rc.local`, movement, homing, CFS, fan

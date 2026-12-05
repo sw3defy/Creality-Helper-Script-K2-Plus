@@ -29,6 +29,44 @@ application; obtain approval for the exact path and diff. This does not relax
 the Home-Z/motion safety hold or authorize changes to motion, homing, motor,
 calibration, CFS safety, or other protected components.
 
+### Permanent owner authorization for non-motion development — 5 December 2026
+
+The owner authorizes Codex to add, change, replace, or remove any Helper Script
+or native non-motion files needed for working functionality, including native
+nginx/camera configuration and services, startup resources, frontend code,
+webcam registration, network routing, dependencies, and recovery. No additional
+owner approval is required per source file. Each native change still requires a
+technical justification, preserved bytes/metadata, authentication and native
+behavior, transactional install/update/removal and Revert-to-Stock restoration,
+firmware-update compatibility analysis, and documentation. This development
+grant does not authorize physical deployment by itself; that remains governed
+by the active physical-operation assignment. It never authorizes direct or
+indirect changes to motion configuration, stock movement macros, motors,
+homing, calibration, endstop/sensor safety, motion firmware, or safety behavior.
+
+## Camera iframe authorization and stalled-media recovery — 5 December 2026
+
+The camera viewer and server both set `Referrer-Policy: no-referrer`, while
+the viewer previously required `document.referrer` before it could request the
+native session from its parent. That combination prevented the handoff before
+any media request. Keep referrer suppression and instead send a nonce-only
+request to the parent window; the Fluidd/Mainsail bridge already checks the
+exact child origin, iframe window, and active native session before replying
+to the exact origin. The viewer accepts a response only from its parent on the
+same host's Fluidd 4408 or Mainsail 4409 origin. Credentials remain out of
+URLs, logs, and the go2rtc API.
+
+Use the browser viewer as the media watchdog: after WebRTC negotiation it
+requires advancing video, reports `Live camera` only after a frame-progress
+change, disables snapshots when the stream stalls, and tears down/retries a
+fresh WebRTC session after 15 seconds without progress. The owned service
+supervisor already detects a dead go2rtc child and exits for bounded procd
+recovery. This reuses the successful historical behavior without the legacy
+watchdog's unauthenticated general API path or global stream reset. The
+unmodified frontend distributions retain the iframe camera row; its canvas
+snapshot button remains inside the authenticated viewer. Actual target/browser
+acceptance remains separate.
+
 ## Core update rollback preserves complete registered add-on state — 4 December 2026
 
 Core update staging copies every registered non-core owned file and preserves
@@ -655,6 +693,30 @@ go2rtc's API at `127.0.0.1:1984`.
 Do not carry over the legacy changes to native nginx, `rc.local`, Creality
 startup/service files, or official frontend Vue internals, nor its wildcard
 origin and generally exposed go2rtc API. The current credential-validated
-gateway and separate viewer remain the candidate integration; its browser
-identity handoff has not been resolved. This source/config correction is not
-target or Option 05 acceptance evidence.
+gateway and separate viewer remain the candidate integration. Its source now
+uses a nonce challenge and can accept only a bearer/API key supplied by the
+parent frontend; the exact target identify payload and trusted-session behavior
+remain unverified. This source/config correction is not target or Option 05
+acceptance evidence.
+
+## Option 05 snapshot presentation — offline implementation, 5 December 2026
+
+Keep the official frontend packages unmodified and use the native webcam
+record's `snapshot_url` field. The camera gateway serves `/snapshot.jpg` only
+with an HttpOnly, SameSite=Strict cookie scoped to that path; the short-lived
+opaque session is created only after native Moonraker validates the current
+user credential for a fixed-source WebRTC offer. The iframe refreshes one
+bounded JPEG (maximum 1 MiB, 640 pixels wide, at most every five seconds) from
+an advancing decoded frame. Snapshot GETs are limited to 15-second freshness;
+there is no extra video encoder, general relay API, URL token, or direct
+Moonraker database access. A legacy owned webcam row is migrated only when all
+its old fields match exactly, through the native webcam API and existing
+cross-store transaction journal. Offline gateway, registry, and bootstrap
+fixtures pass. This does not establish that either physical frontend renders
+or fetches the snapshot successfully; camera acceptance remains pending.
+
+Because the gateway, viewer, webcam registry helper and bootstrap are retained
+recovery support, this snapshot change advances the development package to
+0.3.21-dev and the retained recovery store to v23. The migration preserves
+older bundles and approved reference bytes; it does not rewrite device data or
+imply a physical core update.

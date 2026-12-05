@@ -54,6 +54,13 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
             config)
         self.assertNotIn("192.0.2.10:8000", config)
         self.assertIn("listen: 127.0.0.1:1984", config)
+        packaged = {path: value[0] for path, value in package.items()}
+        gateway_path = next(path for path in packaged
+                            if path.endswith("features/camera/gateway.py"))
+        viewer_path = next(path for path in packaged
+                           if path.endswith("features/camera/viewer.js"))
+        self.assertIn(b"/snapshot.jpg", packaged[gateway_path])
+        self.assertIn(b"/snapshot-frame", packaged[viewer_path])
 
     def test_untrusted_moonraker_stops_before_camera_file_publication(self):
         lifecycle = object.__new__(service.CameraLifecycle)

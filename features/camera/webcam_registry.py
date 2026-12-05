@@ -56,11 +56,19 @@ def camera_entry(owner_id, host):
         "service": "iframe",
         "target_fps": 15,
         "stream_url": "http://{}:{}/".format(host, CAMERA_PORT),
-        "snapshot_url": "",
+        "snapshot_url": "http://{}:{}/snapshot.jpg".format(host, CAMERA_PORT),
         "flip_horizontal": False,
         "flip_vertical": False,
         "rotation": 0,
     }
+
+
+def camera_entry_variants(owner_id, host):
+    """Return current and exact pre-snapshot owned rows for safe migration."""
+    current = camera_entry(owner_id, host)
+    legacy = dict(current)
+    legacy["snapshot_url"] = ""
+    return current, legacy
 
 
 class MoonrakerWebcamRegistry:
@@ -154,13 +162,13 @@ class MoonrakerWebcamRegistry:
                     parsed.path != "/" or parsed.query or parsed.fragment or
                     parsed.username or parsed.password or not parsed.hostname):
                 return False
-            canonical = camera_entry(owner_id, parsed.hostname)
+            variants = camera_entry_variants(owner_id, parsed.hostname)
         except (ValueError, WebcamRegistryError):
             return False
-        return expected == canonical
+        return expected in variants
 
     def ensure_present(self, owner_id, host, *, enabled=True):
-        """Add one row or recognize the same exact owner row; never overwrite."""
+        """Add/reuse the exact owner row or migrate its exact snapshot-less form."""
         if type(enabled) is not bool:
             raise WebcamRegistryError("Camera enabled state is invalid")
         expected = camera_entry(owner_id, host)
@@ -168,9 +176,21 @@ class MoonrakerWebcamRegistry:
         current = self._list()
         named = [item for item in current if item.get("name") == expected["name"]]
         if named:
-            if len(named) != 1 or not self._matches_expected(named[0], expected):
+            if len(named) != 1:
                 raise WebcamRegistryError("Owned camera record is duplicated or changed")
-            return {"owner_id": owner_id, "name": expected["name"], "entry": expected}
+            actual = {key: named[0].get(key) for key in NATIVE_FIELDS}
+            if actual == expected:
+                return {"owner_id": owner_id, "name": expected["name"], "entry": expected}
+            _current, legacy = camera_entry_variants(owner_id, host)
+            if not self._matches_expected(named[0], legacy):
+                raise WebcamRegistryError("Owned camera record is changed")
+            # Migrate only the exact old owned record. A failed POST leaves the
+            # feature disabled with no webcam row; journal recovery removes any
+            # exact row that was published before its response was lost.
+            self._request("DELETE", "/server/webcams/item?" +
+                          urllib.parse.urlencode({"name": expected["name"]}))
+            if any(item.get("name") == expected["name"] for item in self._list()):
+                raise WebcamRegistryError("Legacy camera row remains after migration delete")
 
         request_body = dict(expected)
         try:
@@ -207,14 +227,17 @@ class MoonrakerWebcamRegistry:
         """Recover a record created before local ownership publication."""
         self._require_native_loopback_trust()
         records = self._list()
-        expected = camera_entry(owner_id, host)
+        expected, legacy = camera_entry_variants(owner_id, host)
         named = [item for item in records if item.get("name") == expected["name"]]
         if not named:
             return True
-        if len(named) != 1 or not self._matches_expected(named[0], expected):
+        if (len(named) != 1 or
+                not any(self._matches_expected(named[0], variant)
+                        for variant in (expected, legacy))):
             raise WebcamRegistryError("Camera owner record is changed or ambiguous")
+        actual = {key: named[0].get(key) for key in NATIVE_FIELDS}
         return self.remove_owned(owner_id, {
-            "owner_id": owner_id, "name": expected["name"], "entry": expected})
+            "owner_id": owner_id, "name": expected["name"], "entry": actual})
 
     def remove_owned(self, owner_id, saved_record):
         """Delete only the same registered UID and unchanged owner-marked row."""
@@ -245,24 +268,6 @@ class MoonrakerWebcamRegistry:
         return True
 
     def remove_legacy_pending(self, owner_id, host):
-        """Rollback the pre-v20 fixed-name row recorded by an old journal."""
+        """Rollback an exact owned row recorded before registry publication."""
         camera_name(owner_id)
-        self._require_native_loopback_trust()
-        expected = {
-            "name": OWNER_NAME, "location": "printer", "service": "iframe",
-            "target_fps": 15,
-            "stream_url": "http://{}:{}/".format(host, CAMERA_PORT),
-            "snapshot_url": "", "flip_horizontal": False,
-            "flip_vertical": False, "rotation": 0,
-        }
-        rows = [item for item in self._list() if item.get("name") == OWNER_NAME]
-        if not rows:
-            return True
-        if len(rows) != 1 or not self._matches_expected(rows[0], expected):
-            raise WebcamRegistryError(
-                "The legacy pending webcam row differs from its install journal")
-        self._request("DELETE", "/server/webcams/item?" +
-                      urllib.parse.urlencode({"name": OWNER_NAME}))
-        if any(item.get("name") == OWNER_NAME for item in self._list()):
-            raise WebcamRegistryError("The legacy pending webcam row remains")
-        return True
+        return self.remove_by_owner(owner_id, host)

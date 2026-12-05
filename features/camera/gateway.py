@@ -11,10 +11,12 @@ import argparse
 import hashlib
 import http.client
 import http.server
+import http.cookies
 import json
 import os
 import pathlib
 import re
+import secrets
 import signal
 import socket
 import stat
@@ -36,6 +38,10 @@ MAX_ANSWER_BYTES = 128 * 1024
 HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9._~-]{1,8192}$")
 API_KEY_RE = re.compile(r"^[A-Za-z0-9._~-]{1,256}$")
+CAMERA_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
+CAMERA_SESSION_TTL = 120.0
+SNAPSHOT_MAX_BYTES = 1024 * 1024
+SNAPSHOT_MAX_AGE = 15.0
 CAMERA_VERSION = "1.9.15"
 GO2RTC_SHA256 = "cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028"
 CAMERA_FILES = frozenset((
@@ -61,6 +67,11 @@ class CameraGateway:
         self.go2rtc = self._validate_loopback(go2rtc, 1984)
         self.timeout = float(timeout)
         self.opener = opener or urllib.request.urlopen
+        self._session_lock = threading.Lock()
+        self._sessions = {}
+        self._snapshot_lock = threading.Lock()
+        self._snapshot = None
+        self._snapshot_at = 0.0
 
     @staticmethod
     def _validate_loopback(base, port):
@@ -140,6 +151,70 @@ class CameraGateway:
         if not answer.startswith(b"v="):
             raise GatewayError("camera signaling returned an invalid answer")
         return status, answer
+
+    def create_snapshot_session(self):
+        token = secrets.token_urlsafe(32)
+        now = time.monotonic()
+        with self._session_lock:
+            self._sessions = {key: expiry for key, expiry in self._sessions.items()
+                              if expiry > now}
+            if len(self._sessions) >= 128:
+                oldest = min(self._sessions, key=self._sessions.get)
+                del self._sessions[oldest]
+            self._sessions[token] = now + CAMERA_SESSION_TTL
+        return token
+
+    def refresh_snapshot_session(self, token):
+        if not isinstance(token, str) or not CAMERA_SESSION_RE.fullmatch(token):
+            return False
+        now = time.monotonic()
+        with self._session_lock:
+            expiry = self._sessions.get(token)
+            if expiry is None or expiry <= now:
+                self._sessions.pop(token, None)
+                return False
+            self._sessions[token] = now + CAMERA_SESSION_TTL
+            return True
+
+    def snapshot_session_valid(self, token):
+        if not isinstance(token, str) or not CAMERA_SESSION_RE.fullmatch(token):
+            return False
+        now = time.monotonic()
+        with self._session_lock:
+            expiry = self._sessions.get(token)
+            if expiry is None or expiry <= now:
+                self._sessions.pop(token, None)
+                return False
+            return True
+
+    @staticmethod
+    def session_from_headers(headers, cookie_name):
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(headers.get("Cookie", ""))
+        except http.cookies.CookieError:
+            return None
+        morsel = jar.get(cookie_name)
+        return morsel.value if morsel is not None else None
+
+    def store_snapshot(self, token, body):
+        if (not self.refresh_snapshot_session(token) or
+                not isinstance(body, bytes) or len(body) < 4 or
+                len(body) > SNAPSHOT_MAX_BYTES or
+                not body.startswith(b"\xff\xd8") or not body.endswith(b"\xff\xd9")):
+            raise GatewayError("camera snapshot was rejected")
+        with self._snapshot_lock:
+            self._snapshot = body
+            self._snapshot_at = time.monotonic()
+
+    def read_snapshot(self, token):
+        if not self.snapshot_session_valid(token):
+            return None
+        with self._snapshot_lock:
+            if (self._snapshot is None or
+                    time.monotonic() - self._snapshot_at > SNAPSHOT_MAX_AGE):
+                return None
+            return self._snapshot
 
 
 def sha256_file(path):
@@ -282,6 +357,16 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
             if not self._valid_host():
                 return self._send(421, b"invalid host", "text/plain; charset=utf-8")
             path = urllib.parse.urlsplit(self.path)
+            if path.path == "/snapshot.jpg" and not path.query and not path.fragment:
+                session = gateway.session_from_headers(
+                    self.headers, "stock_first_camera_snapshot")
+                body = gateway.read_snapshot(session)
+                if body is None:
+                    return self._send(401 if not gateway.snapshot_session_valid(session)
+                                       else 503,
+                                       b"camera snapshot unavailable",
+                                       "text/plain; charset=utf-8")
+                return self._send(200, body, "image/jpeg")
             allowed = {"/": "viewer.html", "/viewer.js": "viewer.js",
                        "/viewer.css": "viewer.css"}
             if path.query or path.fragment or path.path not in allowed:
@@ -299,11 +384,35 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
         def do_POST(self):
             if not self._valid_host():
                 return self._send(421, b"invalid host", "text/plain; charset=utf-8")
-            if self.path != "/webrtc":
-                return self._send(404, b"not found", "text/plain; charset=utf-8")
             origin = self.headers.get("Origin", "")
             if origin != gateway.origin():
                 return self._send(403, b"origin rejected", "text/plain; charset=utf-8")
+            if self.path == "/snapshot-frame":
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "image/jpeg":
+                    return self._send(415, b"JPEG required", "text/plain; charset=utf-8")
+                session = self.headers.get("X-StockFirst-Camera-Session", "")
+                try:
+                    length = int(self.headers.get("Content-Length", "-1"))
+                except ValueError:
+                    length = -1
+                if length < 4 or length > SNAPSHOT_MAX_BYTES:
+                    return self._send(413, b"snapshot rejected", "text/plain; charset=utf-8")
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    return self._send(400, b"incomplete snapshot", "text/plain; charset=utf-8")
+                try:
+                    gateway.authorize(self.headers)
+                    gateway.store_snapshot(session, body)
+                except GatewayError:
+                    return self._send(401, b"snapshot authorization rejected",
+                                      "text/plain; charset=utf-8")
+                cookie = ("stock_first_camera_snapshot={}; Max-Age={}; Path=/snapshot.jpg; "
+                          "HttpOnly; SameSite=Strict".format(session,
+                                                             int(CAMERA_SESSION_TTL)))
+                return self._send(204, b"", "text/plain; charset=utf-8",
+                                  {"Set-Cookie": cookie})
+            if self.path != "/webrtc":
+                return self._send(404, b"not found", "text/plain; charset=utf-8")
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/sdp":
                 return self._send(415, b"SDP required", "text/plain; charset=utf-8")
             try:
@@ -324,7 +433,14 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
                                              "native authorization rejected the request",
                                              "native authorization did not identify a user") else 502
                 return self._send(status, message.encode("ascii"), "text/plain; charset=utf-8")
-            self._send(status, answer, "application/sdp")
+            session = gateway.create_snapshot_session()
+            cookie = ("stock_first_camera_snapshot={}; Max-Age={}; Path=/snapshot.jpg; "
+                      "HttpOnly; SameSite=Strict".format(session,
+                                                         int(CAMERA_SESSION_TTL)))
+            self._send(status, answer, "application/sdp", {
+                "Set-Cookie": cookie,
+                "X-StockFirst-Camera-Session": session,
+            })
 
         do_PUT = do_DELETE = do_OPTIONS = do_POST
 

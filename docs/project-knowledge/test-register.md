@@ -1123,3 +1123,71 @@ completed test assignments**. Perform the next HFR at 3/3.
   occurred. Home-Z remains unresolved and the motion/printing hold remains.
 - HFR remains **1/3**; this master-assignment development checkpoint is not a
   completed numbered test assignment.
+
+## Option 05 proven-camera completion follow-up — 5 December 2026
+
+- **PASS, offline, Python 3.15.2 + Node.js:** Fluidd/Mainsail authentication
+  bridge tests passed 8/8. The new viewer fixture used an intentionally empty
+  referrer, rejected a response from disallowed port 8090, accepted the
+  same-host Mainsail 4409 response, and verified the bearer credential reached
+  exactly one camera signaling request. It also verified live status/snapshot
+  enabling only after playback-time progress and automatic stall handling that
+  disables stale snapshots.
+- **PASS, offline, Python 3.15.2:** camera gateway source/configuration tests
+  passed 10/10, including the recovered loopback native source. Historical
+  workstation live-view/snapshot/reconnect and owner-reported native-client
+  coexistence evidence was reused, not repeated.
+- **Environment-limited test invocation:** the full
+  `test_stock_first_feature_service.py` module was mistakenly invoked on Windows;
+  13 errors and one failure came from Windows lacking POSIX ownership/mode
+  semantics and `fcntl` behavior in Linux-focused fixtures; the PID-reuse
+  fixture also requires Linux `/proc`. This is not a production-code result.
+  The subsequent Linux CI result for the new commit
+  is authoritative for the complete regression suite.
+- **Implementation:** fixed the referrer/auth contradiction and added playback
+  progress monitoring. Existing owned service supervision and iframe canvas
+  JPEG snapshot are reused. The legacy direct go2rtc JPEG endpoint remains
+  excluded because TEST 01.05 recorded HTTP 500; successful snapshots used the
+  viewer canvas/previous workstation decoding. No printer files or state were
+  changed.
+- **NOT VERIFIED:** current target ARMv7 execution and actual Fluidd/Mainsail
+  browser feed, snapshot download, interruption recovery, native Creality Print
+  coexistence and resource usage. Option 05 is not accepted. The owner has
+  authorized non-motion source changes but not physical deployment in this
+  assignment. HFR remains 1/3.
+
+## Option 05 snapshot URL and authorization follow-up — 5 December 2026
+
+- **PASS, offline, Ubuntu WSL Python 3.14.4:** camera gateway tests passed
+  11/11, including native-credential validation, rejection without authorization,
+  session-bound JPEG publication, scoped HttpOnly cookie and fresh snapshot
+  retrieval. Camera registry tests passed 15/15, including exact migration of
+  the old snapshot-less owned row while preserving unrelated rows. The focused
+  bootstrap registry validation test passed 1/1 for current, exact legacy and
+  invalid snapshot URLs.
+- **PASS, offline, Ubuntu WSL Python 3.14.4:** recovery-version migration
+  regression passed 1/1 after advancing the store from v22 to v23. Synthetic
+  v19-v22 bundles and approved reference bytes remain unchanged through the
+  migration.
+- **PASS, offline, Ubuntu WSL Python 3.14.4:** the focused camera package
+  preparation regression passed 1/1 and verifies the gateway snapshot route
+  and viewer publisher are included in the add-on package. An initial assertion
+  incorrectly expected the separate webcam-registry helper inside that package;
+  inspection confirmed the helper is core/recovery-owned, so the test was
+  corrected to follow the actual ownership boundary. Its registry migration
+  and retained recovery packaging are covered by the focused tests above.
+- **PASS, offline, Python 3.15.2 + Node.js (previous focused run):** bridge
+  fixture passed 8/8, including empty-referrer nonce handoff, same-host Mainsail
+  authorization, stale-frame disabling and bounded reconnect. This run predates
+  only the later Python webcam-entry validator fixture; the viewer behavior was
+  unchanged by that fixture correction.
+- **Environment-limited invocation:** running the single bootstrap test with
+  Windows Python 3.15.2 failed at module import because Windows lacks `fcntl`;
+  the test passed under the installed Ubuntu WSL Python. No code change was
+  made to accommodate the unsupported test host.
+- **Not established:** no printer/browser operation, target ARMv7 execution,
+  webcam API write, frontend snapshot rendering, real stream/reconnect,
+  coexistence, target resource measurement, or native-file modification.
+  Option 05 remains physically unaccepted and requires the separate authorized
+  installation procedure. No hardware-affecting action occurred; HFR remains
+  1/3.

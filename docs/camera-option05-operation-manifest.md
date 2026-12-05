@@ -1,5 +1,35 @@
 # Option 05 Camera Support — offline operation manifest
 
+## Superseding development authorization and current implementation — 5 December 2026
+
+The owner permanently authorized Codex to develop changes to any necessary
+non-motion native components, including camera/nginx configuration, camera
+services/startup, frontends, webcam registration, network routing, dependencies,
+and recovery, without per-file source approval. Changes must preserve original
+bytes/metadata and authentication, be transactionally reversible through
+feature removal and Revert to Stock, and be documented and firmware-update
+compatible. Native motion configuration, stock movement macros, motor/homing/
+calibration/safety paths remain strictly protected. This grant authorizes source
+work only; physical deployment remains under a separate operation authorization.
+
+The current source reuses the historical native `webrtc_local` H.264 source and
+Creality format modifier. It corrects the viewer's auth handoff, which was
+blocked because `no-referrer` contradicted `document.referrer` discovery. A
+nonce-only parent request now uses the existing exact-frame/origin credential
+bridge. An owned media-progress watchdog reports live only after advancing
+frames, enables its canvas JPEG snapshot then, and automatically recreates a
+stalled peer. A snapshot URL on the native webcam record now serves a fresh,
+bounded JPEG cache only to a short-lived HttpOnly session cookie established
+after a native-authorized WebRTC handshake; the iframe refreshes that cache
+from its decoded frames without another encoder. Exact old snapshot-less owned
+records are migrated transactionally through Moonraker's public webcam API.
+The existing procd service supervises the go2rtc child. Separate
+native nginx routes and the legacy Vue-store patches are not part of this
+candidate because the owned iframe service on 4410 and authenticated fixed WHEP
+gateway do not require them; the legacy direct snapshot endpoint returned HTTP
+500 in TEST 01.05. The new route and native webcam migration are offline-tested;
+actual browser/target acceptance remains pending.
+
 **Status:** camera installation and core/recovery migration are owner-authorized. The migration safely stopped before its transaction because the installed ownership guard found one unregistered stale bytecode file. No core or native state changed; owner disposition of that exact artifact is required before retry.
 **Branch baseline:** `development/stock-first` at commit `5a09e1d2801da2ea83ae15a37d5ba43c3561eef4`; preserve this checkpoint's unrelated untracked directory.
 
