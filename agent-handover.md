@@ -1,10 +1,11 @@
-## Active checkpoint — Option 05 authenticated snapshot presentation (5 December 2026)
+## Completed checkpoint — Option 05 camera source implementation (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
-  `development/stock-first`, base commit
-  `46d4d7cbc5c0aa1b2bee3df1123a75fad14e9046`; local/remote matched before
-  this work. Preserve the existing untracked `\357\201\234/` artifact without
-  opening, staging, moving, or deleting it. Codex owns the writer slot.
+  `development/stock-first`. The implementation is commit
+  `d1d5e7d6d0e58415c8c3279549d7fd399a27cc27`; completion/test-register sync is
+  commit `b4ef1f73bd2051d6a6923fbcbdb56fc4454d13a9`. Both are pushed and both
+  their CI workflows passed. Preserve the existing untracked
+  `\357\201\234/` artifact without opening, staging, moving, or deleting it.
 - Owner explicitly authorized development edits to non-motion native files,
   including camera, nginx, startup, frontend, networking, dependencies, and
   recovery. Physical deployment still follows its separate authorization
@@ -31,10 +32,10 @@
   `development/stock-first`; GitHub Actions run 47553498157 passed both Python
   3.9.25 and 3.15.2 jobs. Focused offline camera/gateway/registry/recovery tests
   pass as recorded in `test-register.md`.
-- Completion documentation now records the verified source CI and current
-  target blockers. The documentation-only synchronization is being published
-  separately; its commit follows the verified source commit. Preserve the
-  untracked artifact unchanged. HFR remains 1/3.
+- Completion documentation records verified source CI and current target
+  blockers. Final writer-release handover is the only remaining repository
+  change; after it is pushed, verify its documentation-only workflow and
+  matching branch SHA. HFR remains 1/3.
 - No printer, browser, or desktop action occurred. Option 05 is not physically
   accepted: target ARMv7, native-auth session behavior, Fluidd/Mainsail stream
   and snapshot rendering, reconnection, coexistence, and resource overhead are
