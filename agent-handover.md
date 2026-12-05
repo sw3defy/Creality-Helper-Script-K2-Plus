@@ -1,8 +1,9 @@
-## Active checkpoint — recover proven Option 05 camera workaround (5 December 2026)
+## Completed checkpoint — recover proven Option 05 camera workaround (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
-  `development/stock-first`, based on `c23d1877865f9bd0590a5168c0104ec2e11608be`.
-  Local and remote branch matched at the start. Preserve the existing untracked
+  `development/stock-first`. Source/documentation commit
+  `56c30441c30f79d07ddd31960ef08b8b9326d669` is published and passed GitHub
+  Actions run `47543559305` on Python 3.15.2 and 3.9.25. Preserve the existing untracked
   `\357\201\234/` artifact without opening, staging, moving, or deleting it.
   Codex currently owns the writer slot.
 - Reviewed legacy camera source in Helper Script history: commits
@@ -21,12 +22,14 @@
 - Changed files include AGENTS.md, README/changelog, this handover, six project
   knowledge records, go2rtc generation/template, the bootstrap source version,
   and two focused test modules. No printer or desktop access occurred.
-- Next action: inspect the complete tracked diff and line endings, commit only
-  the reviewed changes, push fast-forward to `development/stock-first`, monitor
-  CI to completion, and verify remote/local SHA, tracked cleanliness, and the
-  preserved untracked artifact. Release the writer slot only after those checks.
+- Verification: focused tests were recorded before this assignment checkpoint;
+  both CI regression jobs passed on the published code commit. The final
+  handover-only documentation update is being committed separately. No printer,
+  browser, or background task remains active. The next camera work must resolve
+  the documented authenticated browser identity handoff and then obtain its
+  separately authorized target acceptance; do not mark Option 05 accepted.
 
-The Codex writer slot is active.
+The Codex writer slot is released.
 
 ## Completed checkpoint — diagnostic review and publication (5 December 2026)
 
