@@ -4,6 +4,9 @@
 
 Physical Option 05 activation registered the exact camera procd init and boot
 links, then failed its post-publication stock check before starting go2rtc.
+Source review confirmed the checker recognized only Fluidd and Mainsail service
+owners, so the registered camera service was rejected. This explains the
+activation failure recorded as integrity exit 1.
 Independent recovery v20 removed those exact resources before publishing the
 prior disabled registry. The registry writer validates the current active
 registry's registered resources, so publication failed with `ENOENT`; the
@@ -11,7 +14,9 @@ pending journal and active registry remained. A second recovery reproduced the
 same failure. No camera process started and no native Creality service or file
 was changed. Source inspection confirms the defect was recovery ordering.
 
-The 0.3.16-dev correction reconstructs only exact service resources named by
+The 0.3.17-dev correction adds only the three exact camera paths to the
+integrity checker's registered-service allowlist. The included 0.3.16-dev
+recovery correction reconstructs only exact service resources named by
 the active registry, publishes the prior disabled state while those resources
 are present, then removes the verified paths. Fourteen focused Linux lifecycle
 and recovery tests pass, including the reproduced case. The physical transaction still

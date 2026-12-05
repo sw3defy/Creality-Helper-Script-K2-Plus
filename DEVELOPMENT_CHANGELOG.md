@@ -1,5 +1,16 @@
 # Development changelog
 
+## 0.3.17-dev — 5 December 2026
+
+- Added exact registered procd resources for Camera Support to the V3 integrity
+  checker's allowlist. Target evidence showed the first activation failed its
+  post-enable stock check because only Fluidd and Mainsail were recognized;
+  the camera init service and boot links were rejected. Together with the
+  0.3.16-dev recovery ordering correction, this enables a safe retry. Added a
+  regression that accepts only the three exact camera service paths. Recovery
+  support advances to v22. Physical camera startup and browser acceptance are
+  pending.
+
 ## 0.3.16-dev — 5 December 2026
 
 - Corrected interrupted procd recovery so it restores only the active service

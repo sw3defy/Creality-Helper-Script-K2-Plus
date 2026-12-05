@@ -71,6 +71,11 @@ PROCD_PATHS = {
                                             "../init.d/stock-first-mainsail"),
     "/etc/rc.d/K11stock-first-mainsail": ("symlink", 0o777,
                                             "../init.d/stock-first-mainsail"),
+    "/etc/init.d/stock-first-camera": ("file", 0o755, None),
+    "/etc/rc.d/S97stock-first-camera": ("symlink", 0o777,
+                                          "../init.d/stock-first-camera"),
+    "/etc/rc.d/K12stock-first-camera": ("symlink", 0o777,
+                                          "../init.d/stock-first-camera"),
 }
 FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
 INTEGER_RE = re.compile(r"^[0-9]+$")
@@ -300,7 +305,7 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
             raise RuntimeError("Helper Script service resource registry is invalid")
         if not resources:
             continue
-        if feature_id not in ("fluidd", "mainsail") or feature.get("transaction_state") not in ("active", "disabled"):
+        if feature_id not in ("fluidd", "mainsail", "camera") or feature.get("transaction_state") not in ("active", "disabled"):
             raise RuntimeError("Unrecognized Helper Script service owner")
         paths = set()
         for item in resources:
@@ -333,10 +338,14 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
             result.add(path)
         expected_paths = {"/etc/init.d/stock-first-" + feature_id}
         if feature["transaction_state"] == "active":
-            expected_paths.update(
-                ("/etc/rc.d/S95stock-first-fluidd", "/etc/rc.d/K10stock-first-fluidd")
-                if feature_id == "fluidd" else
-                ("/etc/rc.d/S96stock-first-mainsail", "/etc/rc.d/K11stock-first-mainsail"))
+            expected_paths.update({
+                "fluidd": ("/etc/rc.d/S95stock-first-fluidd",
+                           "/etc/rc.d/K10stock-first-fluidd"),
+                "mainsail": ("/etc/rc.d/S96stock-first-mainsail",
+                             "/etc/rc.d/K11stock-first-mainsail"),
+                "camera": ("/etc/rc.d/S97stock-first-camera",
+                           "/etc/rc.d/K12stock-first-camera"),
+            }[feature_id])
         if paths != expected_paths:
             raise RuntimeError("Helper Script service resources do not match enabled state")
     journal_path = "/mnt/UDISK/.stock-first-procd-transaction.json"

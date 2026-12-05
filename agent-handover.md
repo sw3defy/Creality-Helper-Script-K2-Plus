@@ -11,16 +11,19 @@
   Current target still has the pending procd journal, camera registry active,
   its three exact registered init/boot resources absent, and the native webcam
   record present. No camera process started; no native file or service changed.
-- Root cause is recovery ordering. Source correction restores only exact
-  registry-recorded resources before validating/publishing the prior disabled
-  state, then removes those exact files. Core advances to 0.3.16-dev and
-  recovery-v21. Fourteen focused Linux tests pass. Changes are local and await
-  commit/push and CI.
-- Next: commit/push and verify CI; use corrected recovery against the existing
-  exact journal, verify the webcam row is reconciled, integrity/history/native
-  services; update to the committed core/recovery package; retry Option 05
-  once. Verify ARMv7 go2rtc execution plus Fluidd and Mainsail live video,
-  snapshot, reconnect and native Creality camera coexistence.
+- Root causes: (1) the checker allowlist excluded camera procd resources, so
+  activation's post-check returned 1; (2) recovery deleted registry-bound
+  resources before publishing the disabled registry. Recovery ordering is
+  corrected, and the checker now permits only the three exact camera service
+  paths. The target transaction has been safely recovered: camera is disabled,
+  no pending transaction or webcam record remains, and recovery history records
+  success. Stock integrity then passed (return code 0). Core 0.3.17-dev and
+  recovery-v22 are prepared in source. Commit `8f29b68` and its Actions run
+  passed both Python versions; this follow-up is still local.
+- Next: run focused checker/lifecycle regressions, commit/push and verify CI;
+  update to that exact package; retry Option 05 once. Verify ARMv7 go2rtc
+  execution plus Fluidd and Mainsail live video, snapshot, reconnect and native
+  Creality camera coexistence.
 - Keep motion, heating, homing, calibration, printing, CFS actuation and reboot
   prohibited. Preserve unrelated untracked `\357\201\234/` and all retained
   staging/recovery artifacts.

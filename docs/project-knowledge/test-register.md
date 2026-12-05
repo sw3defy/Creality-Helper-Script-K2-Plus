@@ -10,6 +10,12 @@
 | Target Option 05 activation | **FAIL (physical transaction):** activation stopped before go2rtc startup; recovery-v20 hit the confirmed registry/resource ordering defect twice. Exact journal and camera-owned resources are retained for corrected recovery. | No native Creality files/services modified; no camera process started. Corrected bundle must recover the target transaction before retry. |
 | Fluidd and Mainsail UI/API | **PASS (previous physical observation):** both official frontends loaded and showed live native printer state after core 0.3.15-dev update. | Does not verify camera streaming. |
 
+The camera checker allowlist defect was confirmed by source review: the
+checker accepted only `fluidd` and `mainsail`, despite the camera procd profile
+already using exact registered paths. Core 0.3.17-dev adds those camera paths
+and a negative test that rejects a substituted path. Full CI is pending for
+this follow-up correction.
+
 The first focused run from `/mnt/c` was invalid for POSIX ownership/symlink
 semantics and is excluded. The three passing tests above ran from a Linux ext4
 scratch copy as root. Full CI is pending for the corrective commit.
