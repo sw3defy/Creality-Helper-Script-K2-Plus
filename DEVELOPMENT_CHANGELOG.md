@@ -12,11 +12,13 @@
   Fluidd/Mainsail ports. Added a 15-second media-progress watchdog; a stalled
   stream tears down and retries the individual WebRTC session, and stale
   snapshots are disabled while reconnecting.
-- Focused JavaScript bridge, camera gateway and package-preparation tests pass.
-  The full feature-service test file was also invoked on Windows and exposed
-  expected POSIX ownership/mode fixture incompatibilities; Linux CI is pending.
-  No printer or desktop access occurred. Option 05 target browser acceptance
-  remains pending.
+- Focused JavaScript bridge, camera gateway, registry, recovery migration and
+  package-preparation tests pass. GitHub Actions run 47553498157 passed the
+  complete regression suite on Python 3.9.25 and 3.15.2 for commit
+  `d1d5e7d6d0e58415c8c3279549d7fd399a27cc27`. A separate full feature-service
+  test invocation on Windows was platform-incompatible; Linux CI is the
+  authoritative complete-suite result. No printer or desktop access occurred.
+  Option 05 target browser acceptance remains pending.
 - Added the native webcam record's dedicated snapshot URL. The owned camera
   gateway now serves a fresh JPEG only to a short-lived session cookie created
   after native-authorized WebRTC negotiation. The viewer publishes a bounded

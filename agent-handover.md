@@ -27,9 +27,21 @@
   manifest, project knowledge, camera gateway/viewer/registry, bootstrap
   validation and focused tests. The unrelated untracked artifact is untouched.
   HFR remains 1/3. No printer, browser, or desktop action occurred.
-- Next action: finish the diff/line-ending review, commit and push the verified
-  source/docs, monitor the exact CI run, then record remote status and release
-  the writer slot. Option 05 physical acceptance remains pending.
+- Source commit `d1d5e7d6d0e58415c8c3279549d7fd399a27cc27` is pushed to
+  `development/stock-first`; GitHub Actions run 47553498157 passed both Python
+  3.9.25 and 3.15.2 jobs. Focused offline camera/gateway/registry/recovery tests
+  pass as recorded in `test-register.md`.
+- Completion documentation now records the verified source CI and current
+  target blockers. The documentation-only synchronization is being published
+  separately; its commit follows the verified source commit. Preserve the
+  untracked artifact unchanged. HFR remains 1/3.
+- No printer, browser, or desktop action occurred. Option 05 is not physically
+  accepted: target ARMv7, native-auth session behavior, Fluidd/Mainsail stream
+  and snapshot rendering, reconnection, coexistence, and resource overhead are
+  still unverified. The Home-Z safety hold remains.
+- Next action: push this completion-record update, verify its CI and remote
+  branch state, then release the writer slot. Do not start Option 06 or any
+  physical operation under this checkpoint.
 
 The Codex writer slot is active.
 
