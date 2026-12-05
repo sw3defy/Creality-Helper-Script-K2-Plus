@@ -1,21 +1,30 @@
-## Active checkpoint — diagnostic review and remote reconciliation (5 December 2026)
+## Completed checkpoint — diagnostic review and publication (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
-  `development/stock-first`. Local HEAD is `80031d0eba0e2db1699d832dd5284ce1e22f9cba`;
-  live `git ls-remote` reports remote `90926619da8a2e9daa805aa47581a2c43cd55fa9`.
-- Codex has claimed the writer slot for the requested review, safe rebase,
-  commit, and publication. Existing local changes remain unstaged. Preserve
-  unrelated untracked `\357\201\234/` without opening, staging, moving, or
-  deleting it. No transaction or printer operation is active.
-- Previously verified focused tests remain accepted and will not be repeated.
-  This assignment reviews code for sensitive-value leakage and exact audit
-  file access, then reconciles the changes with remote content including the
-  published README. No Home-Z re-investigation or physical printer operation.
-- Do not force-push, discard changes, or stage any unrelated artifact. After
-  publication, monitor GitHub Actions, confirm local/remote SHA and clean
-  tracked state, then release the slot.
+  `development/stock-first`. Diagnostic implementation commit
+  `41e55ceb142811ff1cfc84727afd0a48f680927f` is published. GitHub Actions run
+  `47541490729` completed successfully for both Python 3.9.25 and 3.15.2.
+  The remote README commit `90926619da8a2e9daa805aa47581a2c43cd55fa9` was
+  preserved as the parent; its architecture and camera acceptance statements
+  remain represented in the updated README.
+- Options 24/25 redact authorization, cookie/session/JWT/token values and
+  private network identifiers before displaying the bounded log tail. Option
+  28 reads only four fixed native paths, does not follow unknown includes, and
+  uses no-follow/opened-file identity checks. Option 29 separates detected
+  native firmware from build validation. These are source/offline findings;
+  no printer query or mutation occurred.
+- Corrective Python 3.15.2 credential-redaction regression passed 1/1.
+  Earlier focused audit, firmware, bootstrap, and WSL results were preserved,
+  not repeated. The complete CI suites passed on Python 3.9.25 and 3.15.2.
+- The existing [Creality motion incident report draft](docs/creality-native-motion-incident-report-draft.md)
+  is ready for owner submission; it has not been sent. The Home-Z cause remains
+  unresolved and physical motion, heating, homing, calibration, printing and
+  CFS actuation remain suspended.
+- Preserve pre-existing untracked user artifact `\357\201\234/`; it was never
+  staged or modified. No background transaction or printer operation remains.
+  HFR remains 1/3. Tracked work is clean at the release handover checkpoint.
 
-The Codex writer slot is active.
+The Codex writer slot is released.
 
 ## Completed checkpoint — Option 05 camera acceptance blocked (5 December 2026)
 
