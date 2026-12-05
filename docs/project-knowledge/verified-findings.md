@@ -1756,3 +1756,20 @@ credentials in URLs/logs, and the gateway's local Moonraker request does not
 originate from the browser IP. Do not extract
 the global API key or substitute an unverified frontend assertion. A compliant
 identity handoff remains unresolved.
+
+### Target-side Home-Z incident log recheck — 5 December 2026
+
+Using the existing pinned root SSH identity, a read-only targeted review of the
+printer's incident-date Klippy log reconfirmed the first Y-home no-trigger and
+X `key789` tracking error. It also exposed a post-error sequence: at
+11:51:26.983 Klippy logged `FORCE_MOVE stepper_y distance=0.010`; at
+11:51:26.994 it logged `motor_check_protection_after_home
+MOTOR_CLEAR_ERR_WARN_CODE NUM=0 DATA=5`; the failed G28 response followed at
+11:51:29.060, before the same-ID retry. This is post-fault handling, not the
+earlier rearward movement. The command's exact effect on the motor controller
+is not established by the available source/logs. No per-motor step/direction,
+encoder, or controller-readiness trace was found. The expected first logical
+homing leg remains Y-negative/frontward, so the owner-reported rearward motion
+remains unexplained. No cause or corrective change is justified; physical
+motion remains on hold. This was read-only inspection, not a test or a new
+physical verification.

@@ -37,6 +37,12 @@ investigation.
   homed-axis state. Thus the failed request changed Klipper's motor-enable and
   homing state before the later retry. The record does not show whether
   controller/encoder state was reset or synchronized.
+- After the X tracking error, the incident log records a `stepper_y` force move
+  of 0.010 at 11:51:26.983 and `motor_check_protection_after_home
+  MOTOR_CLEAR_ERR_WARN_CODE NUM=0 DATA=5` at 11:51:26.994. The failed G28
+  response followed at 11:51:29.060. This is post-error handling and cannot
+  explain the earlier rearward movement; available source does not establish
+  the cleanup command's exact controller effect.
 - The later same-ID dispatch was a new G28 execution and the retained log
   records the subsequent homing sequence completing. No synchronized
   per-motor step/dir trace, encoder samples, or controller-ready handshake

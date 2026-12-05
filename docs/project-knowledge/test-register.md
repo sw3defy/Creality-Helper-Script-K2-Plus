@@ -1037,3 +1037,22 @@ This is artifact validation only; it has not been run on the target.
 
 HFR counter after this completed bounded investigation: **1/3 subsequent
 completed test assignments**. Perform the next HFR at 3/3.
+
+## Home-Z read-only log follow-up — 5 December 2026
+
+- **PASS, read-only log availability and targeted chronology:** direct access
+  through the existing pinned SSH identity confirmed the incident-date Klippy
+  log still contains the recorded first Y-home no-trigger and X `key789` error.
+  It additionally records a 0.010 individual `stepper_y` force move and
+  `MOTOR_CLEAR_ERR_WARN_CODE` cleanup after the X alert and before the failed
+  G28 response/retry.
+- **UNKNOWN, incident cause:** the new entries occur after the fault and do not
+  identify the command or physical response behind the earlier rearward move.
+  Their exact controller effect is opaque. No step/direction, encoder, or
+  controller-ready trace is available. The visible first G28 homing leg is
+  still logical Y-negative/frontward; do not infer a root cause or alter native
+  motion settings.
+- **Safety:** no movement, heating, homing, calibration, CFS actuation,
+  printing, reboot, service change, or native-file modification occurred. No
+  tests were run. Keep physical motion acceptance blocked. HFR remains 1/3;
+  this read-only assignment does not advance the numbered-test cadence.

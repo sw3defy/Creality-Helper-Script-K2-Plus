@@ -1,3 +1,33 @@
+## Current checkpoint — Home-Z read-only follow-up (5 December 2026)
+
+- Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
+  `development/stock-first`, HEAD `da1561ff79d5d949764319e392ee1526e0bd126c`.
+  The only pre-existing worktree item is untracked `\357\201\234/`; preserve it.
+- **Codex claims the writer slot** to complete the documentation-only Home-Z
+  handover and publish the four reviewed tracked changes.
+  No staged changes, source changes, printer mutations, transactions, or tests
+  are in progress. HFR remains 1/3; this is not a numbered test completion.
+- Latest supervisor decision: keep Option 05 blocked without further camera
+  iterations; prioritize read-only Home-Z investigation. Motion, heat, homing,
+  calibration, CFS actuation, printing, reboot, protected native writes, and
+  live hardware commands remain prohibited absent a separate precise approval.
+- Read-only SSH inspection of the retained incident-date Klippy log confirmed
+  the previously recorded first Y-home no-trigger and X `key789` tracking
+  failure. It additionally records `FORCE_MOVE stepper_y distance=0.010` at
+  11:51:26.983 and `motor_check_protection_after_home ...` at 11:51:26.994,
+  after `key789` and before the failed G28 response/retry. This post-error
+  sequence does not explain the earlier reported rearward movement; its exact
+  driver effect is unresolved. No synchronized motor step/direction, encoder,
+  or controller-ready trace is available.
+- The Home-Z request remains native touchscreen `G28 Z`; the first visible
+  homing direction is logical Y-negative/frontward. The reported initial
+  rearward movement is not explained by that visible command under the
+  configured CoreXY transform. No root cause or corrective action is
+  established. Keep the existing motion hold and Creality incident report draft.
+- No files on the printer, native services, or hardware state were changed.
+  No regression or physical test was run. No repository commit or push was
+  made for this read-only checkpoint.
+
 ## Completed checkpoint — Option 05 camera acceptance blocked (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
