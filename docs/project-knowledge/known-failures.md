@@ -1,5 +1,20 @@
 # Known failures and recovery findings
 
+## Option 05 procd rollback — source correction prepared (5 December 2026)
+
+The initial camera activation did not start go2rtc. A post-publication stock
+check failed after the camera service resources and active ownership state were
+published. Recovery removed the registered init and boot-link files before
+updating the ownership registry; registry validation then failed because the
+still-active registry referenced missing files. The pending procd journal and
+camera row remained. This is a confirmed recovery-order defect, not evidence
+that the selected camera implementation is unsuitable.
+
+Core 0.3.16-dev/recovery-v21 changes recovery to restore only the registered
+resources needed for current-registry validation, publish the prior state, and
+then remove exact owned resources. Fourteen focused Linux tests pass. Target
+recovery and camera activation must be completed before claiming Option 05.
+
 ## Full Fluidd route recovery — source correction prepared (4 December 2026)
 
 Read-only inspection confirmed that the ownership registry pins the temporary

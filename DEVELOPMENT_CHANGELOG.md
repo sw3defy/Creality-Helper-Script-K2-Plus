@@ -1,5 +1,16 @@
 # Development changelog
 
+## 0.3.16-dev — 5 December 2026
+
+- Corrected interrupted procd recovery so it restores only the active service
+  resources recorded in the ownership registry before validating/publishing a
+  rollback, then removes those exact resources after the disabled registry is
+  committed. This fixes a camera enable rollback that previously stranded an
+  active registry and pending journal. Added a camera regression reproducing
+  missing registered init and boot-link files. Recovery support advances to
+  v21. Physical recovery, camera startup, browser streaming, reconnection, and
+  resource acceptance remain pending.
+
 ## 0.3.15-dev — 5 December 2026
 
 - Corrected Option 05 webcam registration for the installed Creality Moonraker

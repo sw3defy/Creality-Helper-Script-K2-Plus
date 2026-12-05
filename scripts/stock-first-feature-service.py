@@ -1221,6 +1221,25 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
             current.get("owned_paths") != prior.get("owned_paths")):
         raise FeatureError("Fluidd files changed during procd transaction recovery")
 
+    # Registry publication validates the currently registered resource files.
+    # A prior recovery implementation removed those files first, making an
+    # active -> disabled rollback impossible to publish. Reconstitute only the
+    # exact active resources recorded by the current registry, then publish the
+    # prior state before removing them (the same ordering used by disable_procd).
+    current_resources = list(current.get("service_resources", []))
+    current_active = current.get("transaction_state") == "active"
+    if current_active:
+        if {item.get("path") for item in current_resources} != set(
+                procd_resource_paths(True)):
+            raise FeatureError("The active procd resource registry is incomplete")
+        init_record = next(item for item in current_resources
+                           if item.get("path") == PROCD_INIT)
+        init_entry = _write_procd_definition(
+            app_root, init_record, journal["transaction"])
+        _make_procd_links(current_resources)
+        if init_entry != init_record:
+            raise FeatureError("The registered procd resources could not be restored")
+
     if os.path.lexists(PROCD_INIT):
         current_init = _procd_entry(PROCD_INIT)
         if (current_init.get("type") != "file" or current_init.get("uid") != 0 or
@@ -1230,11 +1249,12 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
         _call_procd("stop", runner=runner)
         if FEATURE_ID == "fluidd" and prior.get("presentation"):
             restore_registered_fluidd_route(app_root, registry=registry)
-    for path in (PROCD_START_LINK, PROCD_STOP_LINK):
-        if os.path.lexists(path):
-            if not os.path.islink(path) or os.readlink(path) != PROCD_LINK_TARGET:
-                raise FeatureError("An unknown procd boot resource blocks recovery")
-            os.unlink(path)
+    if not current_active:
+        for path in (PROCD_START_LINK, PROCD_STOP_LINK):
+            if os.path.lexists(path):
+                if not os.path.islink(path) or os.readlink(path) != PROCD_LINK_TARGET:
+                    raise FeatureError("An unknown procd boot resource blocks recovery")
+                os.unlink(path)
 
     prior_resources = list(prior.get("service_resources", []))
     prior_enabled = prior["transaction_state"] == "active"
@@ -1242,14 +1262,15 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
         init_entry = _write_procd_definition(app_root,
             next((item for item in prior_resources if item.get("path") == PROCD_INIT), None),
             journal["transaction"])
-        resources = _make_procd_links([init_entry])
+        resources = _make_procd_links(
+            current_resources if current_active else [init_entry])
     elif any(item.get("path") == PROCD_INIT for item in prior_resources):
         _write_procd_definition(app_root,
             next(item for item in prior_resources if item.get("path") == PROCD_INIT))
         resources = [_procd_entry(PROCD_INIT)]
     else:
         resources = []
-        if os.path.lexists(PROCD_INIT):
+        if os.path.lexists(PROCD_INIT) and not current_active:
             current_init = _procd_entry(PROCD_INIT)
             if read_file(PROCD_INIT) != procd_init_bytes(app_root):
                 raise FeatureError("An unregistered init definition blocks recovery")
@@ -1259,6 +1280,15 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
     replacement["features"][FEATURE_ID]["service_resources"] = resources
     replacement["features"][FEATURE_ID].pop("runtime", None)
     _replace_registry(bootstrap, registry_path, app_root, replacement)
+    if current_active and not prior_enabled:
+        for entry in current_resources:
+            path = entry["path"]
+            if os.path.lexists(path):
+                _verify_procd_entry(entry)
+                os.unlink(path)
+        for directory in {os.path.dirname(item["path"])
+                           for item in current_resources}:
+            bootstrap._sync_directory(directory)
     _clear_procd_journal(bootstrap, journal_path, udisk_root)
     if prior_enabled:
         _call_procd("start", runner=runner)

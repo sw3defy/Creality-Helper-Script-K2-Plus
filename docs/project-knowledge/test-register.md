@@ -1,5 +1,19 @@
 # Test and validation register
 
+## Option 05 interrupted procd recovery correction — 5 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Active-to-disabled rollback with missing registered camera resources | **PASS (offline, Linux ext4, root):** recreated only the exact registry-recorded init/boot links, verified they were present at registry publication, then verified rollback removed them and cleared the journal. | Synthetic filesystem fixture; no printer operations. |
+| Interrupted enable recovery to disabled, no registered resources | **PASS (offline, Linux ext4, root):** existing prepared-phase case remains successful. | Synthetic fixture. |
+| Interrupted disable recovery to active | **PASS (offline, Linux ext4, root):** previously active service and exact boot links are restored. | Synthetic fixture; no procd daemon. |
+| Target Option 05 activation | **FAIL (physical transaction):** activation stopped before go2rtc startup; recovery-v20 hit the confirmed registry/resource ordering defect twice. Exact journal and camera-owned resources are retained for corrected recovery. | No native Creality files/services modified; no camera process started. Corrected bundle must recover the target transaction before retry. |
+| Fluidd and Mainsail UI/API | **PASS (previous physical observation):** both official frontends loaded and showed live native printer state after core 0.3.15-dev update. | Does not verify camera streaming. |
+
+The first focused run from `/mnt/c` was invalid for POSIX ownership/symlink
+semantics and is excluded. The three passing tests above ran from a Linux ext4
+scratch copy as root. Full CI is pending for the corrective commit.
+
 ## Fluidd recovery continuation — 4 December 2026
 
 | Check | Result | Scope and limitation |

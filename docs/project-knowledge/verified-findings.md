@@ -1,5 +1,23 @@
 # Verified findings
 
+## Option 05 interrupted activation recovery — 5 December 2026
+
+Physical Option 05 activation registered the exact camera procd init and boot
+links, then failed its post-publication stock check before starting go2rtc.
+Independent recovery v20 removed those exact resources before publishing the
+prior disabled registry. The registry writer validates the current active
+registry's registered resources, so publication failed with `ENOENT`; the
+pending journal and active registry remained. A second recovery reproduced the
+same failure. No camera process started and no native Creality service or file
+was changed. Source inspection confirms the defect was recovery ordering.
+
+The 0.3.16-dev correction reconstructs only exact service resources named by
+the active registry, publishes the prior disabled state while those resources
+are present, then removes the verified paths. Fourteen focused Linux lifecycle
+and recovery tests pass, including the reproduced case. The physical transaction still
+requires recovery with the corrected bundle before camera activation can be
+retried; no camera functionality is claimed as accepted.
+
 ## Fluidd recovery and update rollback checkpoint — 4 December 2026
 
 The last verified target update attempt returned the Helper Script core to

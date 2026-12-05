@@ -1,36 +1,29 @@
 ## Active checkpoint — Option 05 camera integration (5 December 2026)
 
-- `development/stock-first` is pushed through source commit
-  `702215508dc501aa8580073c68cbab9312b8e72c`. Actions run `47445374087` passed
-  Python 3.15.2 and 3.9.25. Earlier native-auth correction commit
-  `5330e01a0b45989a6434548608f7bc03e08469c8` passed run `47442740354` on both.
-- Option 05 is now connected to production menu install, activate, update/repair,
-  disable, remove, health and state refresh paths. Local targeted tests passed:
-  menu 4/4, webcam registry 16/16, lifecycle ordering 2/2. Core source version
-  is 0.3.14-dev with recovery-v19.
-- Exact source archive from `702215508dc501aa8580073c68cbab9312b8e72c`:
-  `%TEMP%\stock-first-helper-0.3.14-dev-7022155.tar`, 675,840 bytes, 24 source
-  files, 7 directory entries, no unsafe members, SHA-256
-  `79bf84af62b8296e6b242dd028b5b77814c9eee29466b4c90078856283e989e1`.
-  Exact archive is prepared locally; no target transfer or update approval yet.
-- Official go2rtc v1.9.15 ARM asset is privately staged in Windows temp,
-  5,092,480 bytes, pinned SHA-256 matched; ELF32 little-endian ARM with
-  `e_machine=40`, no `PT_INTERP`. This is not target execution.
-- Current read-only target state: core 0.3.12-dev; Full Fluidd and Mainsail
-  services report running; native Moonraker `/access/user` confirms the trusted
-  identity; webcam list empty; Klipper ready. Root SSH requires explicit key
-  `%USERPROFILE%\.ssh\k2plus_codex_TEST01.03_ed25519` and strict host checking.
-- The `/access/info.trusted` issue was a compatibility guard error: the installed
-  Creality route omits the field. The registry now validates the native trusted
-  system identity over `/access/user`; no credentials, trust-network change,
-  native config change, or native service change is required.
-- Next: obtain exact owner confirmation for core 0.3.14-dev/recovery-v19; run
-  the target updater's built-in stock, reference, ownership and recovery gates;
-  verify rollback readiness; then use Option 05 for bounded install. Camera
-  remains uninstalled, with no transfer or webcam mutation. Keep the existing
-  motion, heat, homing, calibration, print, CFS actuation and reboot hold.
-- Preserve unrelated untracked `\357\201\234/`. Do not modify native Fluidd,
-  Moonraker, Creality config, services, or the approved stock reference.
+- Latest pushed source is `3f2132176d7214a27fa56079088857dd45429386`; its
+  Actions run passed Python 3.15.2 and 3.9.25. New local fix is not yet pushed.
+- Core 0.3.15-dev/recovery-v20 update succeeded. Full Fluidd 4408 and Mainsail
+  4409 were observed loading native printer state in their actual browser tabs.
+- Option 05 activation registered the camera service, then failed its
+  post-publication stock check before go2rtc startup. Recovery-v20 removed the
+  exact registered camera service files before publishing the disabled state;
+  registry validation failed with ENOENT. A second recovery reproduced it.
+  Current target still has the pending procd journal, camera registry active,
+  its three exact registered init/boot resources absent, and the native webcam
+  record present. No camera process started; no native file or service changed.
+- Root cause is recovery ordering. Source correction restores only exact
+  registry-recorded resources before validating/publishing the prior disabled
+  state, then removes those exact files. Core advances to 0.3.16-dev and
+  recovery-v21. Fourteen focused Linux tests pass. Changes are local and await
+  commit/push and CI.
+- Next: commit/push and verify CI; use corrected recovery against the existing
+  exact journal, verify the webcam row is reconciled, integrity/history/native
+  services; update to the committed core/recovery package; retry Option 05
+  once. Verify ARMv7 go2rtc execution plus Fluidd and Mainsail live video,
+  snapshot, reconnect and native Creality camera coexistence.
+- Keep motion, heating, homing, calibration, printing, CFS actuation and reboot
+  prohibited. Preserve unrelated untracked `\357\201\234/` and all retained
+  staging/recovery artifacts.
 
 ## Historical checkpoint — Fluidd recovery (4 December 2026)
 

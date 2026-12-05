@@ -552,7 +552,16 @@ class ProcdServiceContractTests(unittest.TestCase):
     def test_interrupted_enable_returns_to_disabled_without_owned_resources(self):
         self._exercise_interrupted_procd_state("disabled", "enable")
 
-    def _exercise_interrupted_procd_state(self, prior_state, operation):
+    def test_interrupted_enable_repairs_registered_resources_before_rollback(self):
+        service.configure_feature("camera")
+        try:
+            self._exercise_interrupted_procd_state(
+                "disabled", "enable", published_active=True)
+        finally:
+            service.configure_feature("fluidd")
+
+    def _exercise_interrupted_procd_state(self, prior_state, operation,
+                                          published_active=False):
         with tempfile.TemporaryDirectory(prefix="stock-first-procd-recovery-") as temp:
             root = pathlib.Path(temp)
             app_root = root / "stock-first-helper"
@@ -599,12 +608,36 @@ class ProcdServiceContractTests(unittest.TestCase):
             journal_path = udisk / service.PROCD_JOURNAL
             journal_path.write_text(json.dumps(journal), encoding="ascii")
             os.chmod(journal_path, 0o600)
+            published = dict(prior)
+            if published_active:
+                published["transaction_state"] = "active"
+                published["service_resources"] = [
+                    {"path": str(init), "mode": 0o755, "uid": 0, "gid": 0,
+                     "type": "file", "sha256": hashlib.sha256(init_bytes).hexdigest()},
+                    {"path": str(start), "mode": 0o777, "uid": 0, "gid": 0,
+                     "type": "symlink", "target": service.PROCD_LINK_TARGET,
+                     "sha256": hashlib.sha256(
+                         service.PROCD_LINK_TARGET.encode("utf-8")).hexdigest()},
+                    {"path": str(stop), "mode": 0o777, "uid": 0, "gid": 0,
+                     "type": "symlink", "target": service.PROCD_LINK_TARGET,
+                     "sha256": hashlib.sha256(
+                         service.PROCD_LINK_TARGET.encode("utf-8")).hexdigest()},
+                ]
+                init.unlink()
             registry = {"schema": 1, "transaction_state": "committed",
                         "features": {
                             "stock-first-core": {"version": "0.3.4-dev",
                                 "transaction_state": "committed", "owned_paths": []},
-                            "fluidd": dict(prior)}}
+                            service.FEATURE_ID: published}}
             publication = []
+
+            def publish_registry(*args):
+                if published_active:
+                    self.assertTrue(init.is_file())
+                    self.assertTrue(start.is_symlink())
+                    self.assertTrue(stop.is_symlink())
+                publication.append(args[2])
+
             fake_bootstrap = type("Bootstrap", (), {
                 "REGISTRY_NAME": "ownership-registry.json",
                 "secure_file": staticmethod(lambda *_args, **_kwargs: None),
@@ -614,8 +647,7 @@ class ProcdServiceContractTests(unittest.TestCase):
                 "validate_install_layout": staticmethod(lambda *_args, **_kwargs: True),
                 "sha256_file": staticmethod(service.sha256_file),
                 "registry_digest": staticmethod(lambda _value: "b" * 64),
-                "atomic_registry_update": staticmethod(
-                    lambda *_args: publication.append(_args[2])),
+                "atomic_registry_update": staticmethod(publish_registry),
                 "canonical": staticmethod(lambda value: json.dumps(value).encode("ascii")),
                 "_sync_directory": staticmethod(lambda _path: None),
             })
@@ -633,7 +665,7 @@ class ProcdServiceContractTests(unittest.TestCase):
                     str(root), str(app_root)))
             self.assertEqual(calls, ["stop"] + (["start"] if prior_state == "active" else []))
             self.assertFalse(journal_path.exists())
-            self.assertEqual(publication[-1]["features"]["fluidd"]["transaction_state"], prior_state)
+            self.assertEqual(publication[-1]["features"][service.FEATURE_ID]["transaction_state"], prior_state)
             self.assertEqual(start.exists() or start.is_symlink(), prior_state == "active")
             self.assertEqual(stop.exists() or stop.is_symlink(), prior_state == "active")
             self.assertEqual(init.exists(), prior_state == "active")
