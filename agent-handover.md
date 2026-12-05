@@ -1,12 +1,13 @@
-## Active checkpoint — Option 05 authenticated frontend camera blocker (5 December 2026)
+## Completed checkpoint — Option 05 camera acceptance blocked (5 December 2026)
 
-- Codex owns the single writer slot for this bounded Option 05 acceptance
-  follow-up. Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`;
-  branch `development/stock-first`; starting HEAD
-  `cde7d7127828d51849ec3c8d5778b09febae394b`. The worktree had no tracked or
-  staged changes and one pre-existing user untracked `\357\201\234/` artifact;
-  preserve it and do not stage or remove it. Historical handover lines below
-  are superseded by this checkpoint.
+- Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
+  `development/stock-first`. Evidence commit
+  `1058dddab188c3f436d4b125f5a5378429a81fb2` is on the remote. GitHub Actions
+  run `47518351138` passed the Python 3.9.25 and Python 3.15.2 regression jobs.
+  Preserve the pre-existing untracked `\357\201\234/` artifact; do not stage or
+  remove it. Historical handover lines below are superseded by this checkpoint.
+- The Codex writer slot is released. The worktree has only the untracked user
+  artifact. No local regression suite was run; `git diff --check` passed.
 - The supervisor’s current bounded scope is actual Fluidd v1.38.1/Mainsail
   v2.19.0 camera UI diagnosis, one supported correction if proven, and no new
   camera transport. Native motion/heat/homing/calibration/printing/CFS/reboot
@@ -66,11 +67,15 @@
   no-credential-in-URL rule and does not authenticate the gateway's separate
   local request. Do not extract the global API key or weaken access control.
   No safe source fix was justified in this bounded attempt.
-- Next action: record the blocker and supporting evidence, commit/push only the
-  verified knowledge/handover update, and monitor CI. Option 05 remains blocked
-  pending a native-supported, credential-safe identity handoff or an exact
-  owner-approved native/auth architecture change. Do not retry speculative
-  frontend injection or introduce a second transport.
+- Outcome: Option 05 remains blocked pending a native-supported,
+  credential-safe identity handoff or a specifically approved native/auth
+  architecture change. Do not fetch the global API key, add an unverified
+  trusted-session assertion, reuse private Vue hooks, or introduce a second
+  transport. No motion, heat, homing, calibration, CFS operation, printing,
+  reboot, native change, or owner desktop/mouse interaction occurred.
+- HFR counter is 1/3 after HFR-002. The next action is to keep Option 05 locked
+  until the authorization gap has a supported resolution; no more speculative
+  camera implementation work is justified by current evidence.
 - No movement, heat, homing, calibration, CFS operation, printing, reboot,
   native file/service change, or user desktop/mouse interaction occurred.
   Preserve all retained staging and recovery artifacts.
