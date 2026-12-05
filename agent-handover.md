@@ -1,6 +1,8 @@
 ## Active checkpoint — Option 05 practical camera verification (5 December 2026)
 
-- Branch: `development/stock-first`, based on pushed `8265ab5`. Preserve the
+- Branch: `development/stock-first`, latest verified commit `b49a9ca`
+  (`Fix active Fluidd update presentation ordering`). GitHub Actions run
+  `47495822583` passed the complete suite on Python 3.15.2 and 3.9.25. Preserve the
   unrelated untracked `\357\201\234/` item. Do not stage or remove it.
 - The prior user's latest checkpoint supersedes historical status paragraphs
   below: camera feature is now physically installed and its independently owned
@@ -29,15 +31,26 @@
   visible, and reactivate the previous route if preparation fails. Two focused
   Python 3.15.2 tests passed. A safe physical disable/update/enable sequence
   succeeded, including static update and post-enable health.
-- Current local changes: `scripts/stock-first-feature-service.py` and
-  `tests/test_stock_first_feature_service.py`. No new camera architecture has
-  been added. Focus next on recovering the original Helper Script's proven
-  frontend camera settings/route and adapt only what Stock First requires; then
-  perform one real browser check. If that path is unavailable, document camera
-  UI acceptance as blocked instead of inventing another transport.
+- The target's read-only final probe returned HTTP 200 from camera health,
+  Fluidd, Mainsail and native Moonraker. Exactly one owned webcam record and
+  one camera gateway, one go2rtc, one native `cam_app`, one `webrtc_local`, and
+  one native `webrtc` process were observed. This confirms service coexistence
+  at that instant, not video rendering or sustained resource performance.
+- The proven original Helper Script implementation is in the sibling local
+  repository `Creality-Helper-Script-K2-Plus/scripts/camera.sh`; it injects
+  private Vue store toggles into both official frontend files and adds nginx
+  routes, so it cannot be copied literally under current Stock First rules.
+  Reuse its proven frontend-enablement behavior through independently owned
+  wrappers if possible. Current source and test changes are committed and
+  pushed; no additional camera transport has been introduced.
+- Next: adapt only the old frontend-enablement mechanism as needed within the
+  independently owned server wrappers, then verify advancing video and a
+  snapshot in both actual frontends. If the exact old behavior cannot be
+  reproduced without changing protected native/frontend resources, report the
+  camera UI acceptance blocker; do not develop another transport.
 - No movement, heat, homing, calibration, CFS operation, printing, reboot,
-  native file/service change, or user desktop/mouse interaction is authorized.
-  staging/recovery artifacts.
+  native file/service change, or user desktop/mouse interaction occurred.
+  Preserve all retained staging and recovery artifacts.
 
 ## Historical checkpoint — Fluidd recovery (4 December 2026)
 
