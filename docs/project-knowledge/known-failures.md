@@ -1,5 +1,16 @@
 # Known failures and recovery findings
 
+## Option 05 source address drift — corrected offline, 5 December 2026
+
+Historical `scripts/camera.sh` and the accepted source description use the
+native Creality WebRTC relay on loopback port 8000 with go2rtc's
+`#format=creality` modifier. The current Option 05 template and package builder
+had preserved the format modifier but interpolated the printer's LAN address
+for that same local source. Both now use the verified loopback endpoint; the
+go2rtc API remains loopback-only. Focused configuration tests pass. This does
+not resolve the separate authenticated browser identity handoff or establish
+target-side stream operation.
+
 ## Option 05 procd rollback — source correction prepared (5 December 2026)
 
 The initial camera activation did not start go2rtc. The post-publication stock

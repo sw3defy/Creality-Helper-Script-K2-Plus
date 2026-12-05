@@ -573,6 +573,13 @@ Moonraker oneshot tokens are documented as single-use, five-second, and
 issuing-IP-bound through a query parameter, so they do not meet current project
 constraints. Keep Option 05 UI acceptance blocked until this is resolved.
 
+The legacy source configuration is now aligned with the verified fixed native
+loopback endpoint at `127.0.0.1:8000` and `#format=creality`. This does not
+resolve how the iframe obtains an authenticated browser identity, whether the
+current v1.9.15 target service receives valid native RTP, or how the standard
+Fluidd/Mainsail snapshot URL can be supported without putting credentials in a
+URL. These remain unverified and block target acceptance.
+
 ## Current Full Fluidd and camera deployment blocker — 4 December 2026
 
 - The approved 0.3.9-dev/recovery-v15 update published but Full Fluidd failed

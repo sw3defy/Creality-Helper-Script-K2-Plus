@@ -1,5 +1,28 @@
 # Test and validation register
 
+## Option 05 proven-source alignment — 5 December 2026
+
+- **PASS, offline, Python 3.15.2, focused:** package preparation emits the
+  historical `127.0.0.1:8000/call/webrtc_local#format=creality` source, keeps
+  go2rtc's API at loopback `127.0.0.1:1984`, and does not direct the source to
+  the printer's LAN address. The generated package and maintained template
+  match (2/2 focused tests passed).
+- **Historical physical viewing evidence reused, not repeated:** TEST 01.05–
+  01.07 reports one go2rtc source and two unmodified Fluidd/Mainsail clients
+  with live video, snapshots, and later automatic media recovery. TEST 01.07
+  also records the owner's confirmation of Creality Print live preview. These
+  results describe the prior workstation relay, not the current v1.9.15 target
+  package.
+- **Source recovery:** original `scripts/camera.sh` history was reviewed at
+  `7ad47eaca7212222e832a51c0ecea570b4038172` and
+  `2cc1e1b9bc72bb9a4caa7a11ca7867df3c5f1cb7`. Its native nginx/`rc.local`/
+  service edits, frontend Vue hooks, wildcard origin and exposed go2rtc API
+  were not reused. No physical printer access or desktop interaction occurred.
+- **Still blocked:** current target execution, browser authentication and
+  advancing video in both frontends, standard snapshot-URL behavior, reconnect,
+  and resource/coexistence acceptance remain unverified. Keep Option 05
+  unavailable; the Home-Z physical safety hold is unchanged.
+
 ## Option 05 interrupted procd recovery correction — 5 December 2026
 
 | Check | Result | Scope and limitation |

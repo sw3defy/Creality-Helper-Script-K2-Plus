@@ -1,8 +1,8 @@
-# Fixed native Creality source; replace only the address placeholder offline.
-# No RTSP sources or user-controlled source names are permitted.
+# Fixed native Creality source through loopback. No RTSP sources or
+# user-controlled source names are permitted.
 api:
   listen: 127.0.0.1:1984
 webrtc:
   listen: :8555
 streams:
-  k2plus: "webrtc:http://{{PRINTER_HOST}}:8000/call/webrtc_local#format=creality"
+  k2plus: "webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality"

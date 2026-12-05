@@ -151,14 +151,16 @@ def sha256_file(path):
 
 
 def make_go2rtc_config(printer_host):
-    gateway = CameraGateway(printer_host)
+    # Validate the configured printer identity, but use the native loopback
+    # camera relay exactly as in the proven legacy go2rtc configuration.
+    CameraGateway(printer_host)
     return ("api:\n"
             "  listen: 127.0.0.1:1984\n"
             "webrtc:\n"
             "  listen: :8555\n"
             "streams:\n"
-            "  k2plus: \"webrtc:http://{}:8000/call/webrtc_local#format=creality\"\n"
-            .format(gateway.printer_host)).encode("ascii")
+            "  k2plus: \"webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality\"\n"
+            ).encode("ascii")
 
 
 def validate_camera_settings(settings):

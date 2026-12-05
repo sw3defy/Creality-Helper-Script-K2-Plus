@@ -116,6 +116,18 @@ feature. Such an exception is governed by the mandatory process below; it does
 not bypass other Stock First requirements or safety holds. These rules apply to
 all 32 menu options, dependencies, and future updates.
 
+This is not an absolute prohibition on native changes. In particular, a
+camera feature may require a narrowly scoped change to a native camera-related
+file, nginx route, camera service startup, or frontend integration. Do not
+reject a proven and technically justified camera solution solely because it
+needs such a change. Prefer the smallest effective reversible change, preserve
+the original bytes and metadata, retain native camera access and authentication,
+and verify firmware-update compatibility. This clarification authorizes offline
+development and analysis only; physical application still requires explicit
+approval of the exact change. Printer motion, homing, heating, calibration,
+printing, CFS actuation, reboot, and all protected motion/safety files remain
+subject to their existing restrictions.
+
 ## Permanent frontend and native service ports
 
 The required allocation is:

@@ -6,7 +6,7 @@
 `development/stock-first`. No unfinished executable code has been merged into
 `main`. Do not use cached or historical installers.
 
-The current repository source identifies itself as `0.3.18-dev`; this is not
+The current repository source identifies itself as `0.3.19-dev`; this is not
 evidence that the same package is installed on the printer. For the latest
 target observation, physical acceptance, and motion-incident hold, consult
 [`agent-handover.md`](agent-handover.md) and the project test register.
@@ -39,6 +39,12 @@ inspector reports the detected native version separately from build validation
 and keeps that version visible when reference details are unavailable. These
 are source and offline fixture results only; the audit does not validate config
 semantics, service runtime, or physical behavior.
+
+The Option 05 go2rtc configuration now reuses the historical native K2 camera
+source through loopback port 8000 with Creality's `format=creality` handling.
+The go2rtc API remains bound to loopback. This is an offline configuration
+correction; the credential-safe browser handoff and target live-camera
+acceptance remain blocked.
 
 ## Historical verification on 3 December
 

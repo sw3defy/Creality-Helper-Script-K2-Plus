@@ -54,6 +54,21 @@ class CameraGatewayTests(unittest.TestCase):
         self.opener = opener or FakeOpener()
         return gateway_module.CameraGateway("192.0.2.10", opener=self.opener)
 
+    def test_go2rtc_config_reuses_verified_native_loopback_camera_source(self):
+        config = gateway_module.make_go2rtc_config("192.0.2.10").decode("ascii")
+        self.assertIn("listen: 127.0.0.1:1984", config)
+        self.assertIn(
+            'webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality',
+            config)
+        self.assertNotIn("192.0.2.10:8000", config)
+
+        template = (ROOT / "features/camera/go2rtc.yaml.template").read_text(
+            encoding="ascii")
+        template_config = "\n".join(
+            line for line in template.splitlines()
+            if not line.startswith("#")) + "\n"
+        self.assertEqual(template_config, config)
+
     def test_only_loopback_native_and_go2rtc_upstreams_are_accepted(self):
         for kwargs in (
             {"moonraker": "http://printer:7125"},

@@ -1,5 +1,15 @@
 # Development changelog
 
+## 0.3.19-dev — 5 December 2026
+
+- Recovered the original Helper Script's K2 Plus camera source from historical
+  `scripts/camera.sh` and its `#format=creality` correction. The owned go2rtc
+  package now uses the native `webrtc_local` relay through loopback port 8000,
+  while keeping go2rtc's API on loopback port 1984. No camera engine or official
+  frontend was replaced. Two focused Python 3.15.2 configuration regressions
+  pass. Target execution, authenticated browser media, snapshots, reconnection,
+  and resource acceptance remain unverified; Option 05 stays blocked.
+
 ## 0.3.17-dev — 5 December 2026
 
 - Added exact registered procd resources for Camera Support to the V3 integrity

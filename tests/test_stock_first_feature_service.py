@@ -30,6 +30,31 @@ SERVER_SPEC.loader.exec_module(fluidd_server)
 
 
 class CameraLifecycleOrderingTests(unittest.TestCase):
+    def test_prepared_camera_package_uses_the_recovered_loopback_source(self):
+        binary = bytearray(1024)
+        binary[:4] = b"\x7fELF"
+        binary[4] = 1
+        binary[5] = 1
+        binary[18:20] = (40).to_bytes(2, "little")
+        with tempfile.TemporaryDirectory(prefix="camera-source-config-") as temp:
+            path = pathlib.Path(temp) / "go2rtc_linux_arm"
+            path.write_bytes(binary)
+            with service.feature_profile("camera"), mock.patch.object(
+                    service, "sha256_file",
+                    return_value=service.FEATURE_PROFILES["camera"]["package_sha256"]):
+                package = service.prepare_camera_files(
+                    str(path), "192.0.2.10",
+                    expected_sha256=service.FEATURE_PROFILES["camera"]["package_sha256"])
+
+        camera_config = next(value for path, value in package.items()
+                             if path.endswith("features/camera/go2rtc.yaml"))
+        config = camera_config[0].decode("ascii")
+        self.assertIn(
+            "webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality",
+            config)
+        self.assertNotIn("192.0.2.10:8000", config)
+        self.assertIn("listen: 127.0.0.1:1984", config)
+
     def test_untrusted_moonraker_stops_before_camera_file_publication(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"

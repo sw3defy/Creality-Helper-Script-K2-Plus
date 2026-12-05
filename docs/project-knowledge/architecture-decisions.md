@@ -14,6 +14,21 @@ state. Integrity checks and unrelated updates must never silently restore
 native files. Active motion/Home-Z safety holds and other prohibited areas
 remain in force.
 
+### Camera-specific clarification — 5 December 2026
+
+Stock First is not an absolute ban on native Creality modifications. Native
+camera-related files, nginx routing, camera-service startup, or frontend
+integration may be modified when evidence shows that the smallest such change
+is technically necessary for reliable camera functionality. Do not reject a
+proven camera implementation solely because it requires a native camera
+change. Preserve original bytes and metadata, authentication, native Creality
+Print/touchscreen camera paths, and provide transaction-backed restoration
+through feature removal and Revert to Stock. Assess firmware-update
+compatibility. Source work and offline verification do not authorize physical
+application; obtain approval for the exact path and diff. This does not relax
+the Home-Z/motion safety hold or authorize changes to motion, homing, motor,
+calibration, CFS safety, or other protected components.
+
 ## Core update rollback preserves complete registered add-on state — 4 December 2026
 
 Core update staging copies every registered non-core owned file and preserves
@@ -625,3 +640,21 @@ diagnostics remain read-only and do not claim semantic or runtime validation.
 Option 29 must display a valid native firmware version independently from
 compatibility/build classification, including when approved reference details
 are unavailable.
+
+## Reuse the proven K2 Plus camera source without legacy native edits — 5 December 2026
+
+Historical `scripts/camera.sh` commit
+`2cc1e1b9bc72bb9a4caa7a11ca7867df3c5f1cb7` uses go2rtc's Creality-specific
+`#format=creality` handling for native `/call/webrtc_local`. TEST 01.05–01.07
+independently report successful live H.264 viewing from the native camera
+through go2rtc with both unmodified official frontends, snapshots, refresh and
+media recovery. Reuse that fixed source in the current go2rtc v1.9.15
+candidate, but address the camera service through `127.0.0.1:8000` and keep
+go2rtc's API at `127.0.0.1:1984`.
+
+Do not carry over the legacy changes to native nginx, `rc.local`, Creality
+startup/service files, or official frontend Vue internals, nor its wildcard
+origin and generally exposed go2rtc API. The current credential-validated
+gateway and separate viewer remain the candidate integration; its browser
+identity handoff has not been resolved. This source/config correction is not
+target or Option 05 acceptance evidence.

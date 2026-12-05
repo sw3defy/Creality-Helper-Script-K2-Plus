@@ -1799,3 +1799,37 @@ detected firmware version/source independently from build validation. If the
 approved-reference read fails, the menu still attempts the native version
 sources and does not replace a detected version with `UNKNOWN`. This was
 verified with offline fixtures only; no target query occurred in this change.
+
+## Recovered camera source and minimal adaptation — 5 December 2026
+
+The original Helper Script history contains `scripts/camera.sh`; commit
+`7ad47eaca7212222e832a51c0ecea570b4038172` added Mainsail support, and commit
+`2cc1e1b9bc72bb9a4caa7a11ca7867df3c5f1cb7` changed the source to
+`webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality` and removed the
+older Python signaling relay. Historical TEST 01.05–01.07 records report the
+native H.264 source relayed once through go2rtc v1.9.14 and consumed by both
+unmodified official frontends, with snapshots and later bounded media recovery.
+Those historical results do not prove the old `camera.sh` installer was safe,
+nor do they verify the current target candidate.
+
+The current source-generated go2rtc config and template now use the same fixed
+native loopback endpoint and Creality format modifier. The current candidate
+still pins go2rtc v1.9.15, binds its general API to loopback, and keeps its
+credential-checking gateway/viewer. Two focused Python 3.15.2 tests passed for
+the generated package config and template/config parity. No target execution,
+browser media, snapshot, reconnection, or resource test occurred here.
+
+The legacy script's presentation used one Moonraker `webrtc-go2rtc` webcam
+record for both frontends, with its stream proxied through port 4409 and a
+snapshot URL to go2rtc's `api/frame.jpeg?src=k2plus`. It also inserted native
+Vue-store changes into Fluidd and Mainsail indices to force the record enabled.
+The separate legacy watchdog polled go2rtc producer presence/received-byte
+counters and called its stream API when it saw an absent or stale producer;
+commit `420eabab0693a284a9c32792fc9317af13baafff` had additionally introduced
+iframe keepalive/session-storage reload logic, later removed by the
+`#format=creality` correction. These are source-history findings, not proof
+that each legacy behavior worked reliably. In the accepted TEST 01.05 relay,
+the direct go2rtc JPEG route returned HTTP 500; successful workstation
+snapshots used bounded FFmpeg decoding. TEST 01.07 later verified the existing
+diagnostic viewer's automatic peer recovery and canvas snapshot path. The
+current authenticated iframe candidate has not yet passed those browser tests.

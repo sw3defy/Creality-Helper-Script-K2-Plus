@@ -1,3 +1,33 @@
+## Active checkpoint — recover proven Option 05 camera workaround (5 December 2026)
+
+- Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
+  `development/stock-first`, based on `c23d1877865f9bd0590a5168c0104ec2e11608be`.
+  Local and remote branch matched at the start. Preserve the existing untracked
+  `\357\201\234/` artifact without opening, staging, moving, or deleting it.
+  Codex currently owns the writer slot.
+- Reviewed legacy camera source in Helper Script history: commits
+  `1cce052`, `420eaba`, `7ad47ea`, and `2cc1e1b`. The original native source is
+  `127.0.0.1:8000/call/webrtc_local#format=creality`. Reused that source in
+  the current go2rtc v1.9.15 template and package generation. Legacy native
+  nginx/rc.local/service edits, frontend Vue hooks, wildcard origin, and exposed
+  general API were excluded as unsafe or unnecessary.
+- Two focused Python 3.15.2 offline tests passed for package generation and
+  template parity. Current target execution, browser identity handoff, standard
+  snapshot behavior, reconnect, resource limits, and physical coexistence are
+  still unverified; Option 05 is not accepted. The owner clarified that a
+  necessary native camera-related change may be proposed and developed offline,
+  but physical application still requires exact-change approval. Existing
+  Home-Z motion/heat/homing/calibration/printing/CFS/reboot hold remains.
+- Changed files include AGENTS.md, README/changelog, this handover, six project
+  knowledge records, go2rtc generation/template, the bootstrap source version,
+  and two focused test modules. No printer or desktop access occurred.
+- Next action: inspect the complete tracked diff and line endings, commit only
+  the reviewed changes, push fast-forward to `development/stock-first`, monitor
+  CI to completion, and verify remote/local SHA, tracked cleanliness, and the
+  preserved untracked artifact. Release the writer slot only after those checks.
+
+The Codex writer slot is active.
+
 ## Completed checkpoint — diagnostic review and publication (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch

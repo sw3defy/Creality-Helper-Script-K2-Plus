@@ -566,8 +566,8 @@ def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
         "webrtc:\n"
         "  listen: :8555\n"
         "streams:\n"
-        "  k2plus: \"webrtc:http://{}:8000/call/webrtc_local#format=creality\"\n"
-        .format(printer_host.lower())).encode("ascii")
+        "  k2plus: \"webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality\"\n"
+        ).encode("ascii")
     files["go2rtc_linux_arm"] = binary
     manifest = {
         "schema": 1, "version": FEATURE_PROFILES["camera"]["version"],
