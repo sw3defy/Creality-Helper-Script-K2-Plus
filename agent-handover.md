@@ -3,8 +3,9 @@
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
   `development/stock-first`, HEAD `da1561ff79d5d949764319e392ee1526e0bd126c`.
   The only pre-existing worktree item is untracked `\357\201\234/`; preserve it.
-- **Codex claims the writer slot** to complete the documentation-only Home-Z
-  handover and publish the four reviewed tracked changes.
+- The four reviewed Home-Z documentation changes are published in commit
+  `f3f8110278782d06a5c65ee955f8ba6c7731c2df` on
+  `origin/development/stock-first`.
   No staged changes, source changes, printer mutations, transactions, or tests
   are in progress. HFR remains 1/3; this is not a numbered test completion.
 - Latest supervisor decision: keep Option 05 blocked without further camera
@@ -25,8 +26,9 @@
   configured CoreXY transform. No root cause or corrective action is
   established. Keep the existing motion hold and Creality incident report draft.
 - No files on the printer, native services, or hardware state were changed.
-  No regression or physical test was run. No repository commit or push was
-  made for this read-only checkpoint.
+  No regression or physical test was run; this was documentation handover only.
+
+The Codex writer slot is released.
 
 ## Completed checkpoint — Option 05 camera acceptance blocked (5 December 2026)
 
