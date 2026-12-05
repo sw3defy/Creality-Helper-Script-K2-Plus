@@ -9,15 +9,15 @@
 ## Current architecture
 
 - Original Creality Moonraker remains authoritative on **7125**.
-- Full Fluidd v1.38.1 is intended for **4408**, through the existing native
-  nginx listener. Its reversible route must reveal native Fluidd on 4408 when
-  disabled or removed.
-- Full Mainsail v2.19.0 is intended for **4409**.
+- Full Fluidd v1.38.1 uses **4408** in the development architecture, through
+  the existing native nginx listener. Disabling or removing its reversible
+  route must restore access to native Fluidd on 4408.
+- Full Mainsail v2.19.0 uses **4409** in the development architecture.
 - Creality Print keeps its original communication paths. Native touchscreen,
   macros, CFS, calibration, camera services, and motor protection retain
   priority.
-- Camera Support is a separate Option 05. Required architecture does not equal
-  completed physical acceptance.
+- Camera Support is a separate Option 05. Physical acceptance remains blocked
+  because camera streaming and snapshots are both unverified on the target.
 
 The next development core package is 0.3.8-dev and corrects the missing Option
 04 Mainsail menu dispatch. Full Mainsail v2.19.0 is prepared for the first
@@ -40,13 +40,17 @@ pending owner approval, live preflight, and any required recovery migration.
   `50ecb786515ed5976c28965dbae75fd75fb9b473`. The earlier local 291-test WSL
   result below is retained as historical environment evidence.
 - Focused Fluidd/Mainsail route and lifecycle suite: **154/154 passed** on Python
-  3.15.2, including actual bind mounts in a private Linux mount namespace. Two new Linux integration tests verified simultaneous synthetic Fluidd 4408, Mainsail 4409 and Moonraker 7125 listeners, and that the isolated Fluidd helper requires an explicit test port.
+  3.15.2, including actual bind mounts in an isolated Linux test environment.
+  Two Linux integration tests verified simultaneous synthetic listeners for
+  Fluidd on 4408, Mainsail on 4409, and Moonraker on 7125, and verified that the
+  isolated Fluidd helper requires an explicit test port.
 - The two WSL skips require Node.js; the six-test Fluidd authentication bridge
   suite passed on Windows Python 3.15.2 with Node.js 26.13.1.
 - These are offline results. They do not prove target compatibility, native
   nginx integration, automatic reboot startup, or frontend behavioral parity.
-- A native Home-Z motion incident remains under investigation. Physical motion
-  testing is suspended; no printer contact occurred in this development step.
+- **Home-Z safety hold remains in effect.** Physical motion testing remains
+  suspended while the native Home-Z incident is under investigation. No printer
+  contact occurred in this development step.
 
 ## Stock First rules
 
