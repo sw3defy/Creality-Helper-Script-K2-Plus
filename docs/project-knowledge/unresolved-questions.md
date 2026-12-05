@@ -560,6 +560,19 @@ and a concrete bounded installation procedure receives separate owner approval.
   route to a separate camera port, so this needs an explicit, verified address
   strategy.
 
+### Option 05 trusted-session browser identity — updated 5 December 2026
+
+The Mainsail iframe remains at “Waiting for native authorization…”. The
+frontend bridge does not respond if the active identify session has no bearer
+or API key, but that browser identify payload was not captured; iframe
+origin/frame-match rejection is also possible. What native-supported,
+credential-safe mechanism can prove the browser's existing Moonraker authorization to the
+separate camera gateway without exposing the global API key, putting a token in
+a URL/log, duplicating trusted-network policy, or trusting a caller assertion?
+Moonraker oneshot tokens are documented as single-use, five-second, and
+issuing-IP-bound through a query parameter, so they do not meet current project
+constraints. Keep Option 05 UI acceptance blocked until this is resolved.
+
 ## Current Full Fluidd and camera deployment blocker — 4 December 2026
 
 - The approved 0.3.9-dev/recovery-v15 update published but Full Fluidd failed

@@ -1,9 +1,16 @@
-## Active checkpoint — Option 05 practical camera verification (5 December 2026)
+## Active checkpoint — Option 05 authenticated frontend camera blocker (5 December 2026)
 
-- Branch: `development/stock-first`, latest verified commit `b49a9ca`
-  (`Fix active Fluidd update presentation ordering`). GitHub Actions run
-  `47495822583` passed the complete suite on Python 3.15.2 and 3.9.25. Preserve the
-  unrelated untracked `\357\201\234/` item. Do not stage or remove it.
+- Codex owns the single writer slot for this bounded Option 05 acceptance
+  follow-up. Repository: `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`;
+  branch `development/stock-first`; starting HEAD
+  `cde7d7127828d51849ec3c8d5778b09febae394b`. The worktree had no tracked or
+  staged changes and one pre-existing user untracked `\357\201\234/` artifact;
+  preserve it and do not stage or remove it. Historical handover lines below
+  are superseded by this checkpoint.
+- The supervisor’s current bounded scope is actual Fluidd v1.38.1/Mainsail
+  v2.19.0 camera UI diagnosis, one supported correction if proven, and no new
+  camera transport. Native motion/heat/homing/calibration/printing/CFS/reboot
+  restrictions remain in force.
 - The prior user's latest checkpoint supersedes historical status paragraphs
   below: camera feature is now physically installed and its independently owned
   service is running; Fluidd remains on 4408, Mainsail on 4409, native Moonraker
@@ -43,11 +50,27 @@
   Reuse its proven frontend-enablement behavior through independently owned
   wrappers if possible. Current source and test changes are committed and
   pushed; no additional camera transport has been introduced.
-- Next: adapt only the old frontend-enablement mechanism as needed within the
-  independently owned server wrappers, then verify advancing video and a
-  snapshot in both actual frontends. If the exact old behavior cannot be
-  reproduced without changing protected native/frontend resources, report the
-  camera UI acceptance blocker; do not develop another transport.
+- Current direct browser observations: Fluidd’s camera editor shows the owned
+  iframe profile disabled, with empty snapshot URL and aspect ratio. Mainsail’s
+  edit preview embeds the owned camera page and shows “Waiting for native
+  authorization…”. Neither video stream or snapshot is accepted.
+- Source-supported leading cause, not fully isolated: the bridge only relays a
+  bearer/API key captured from `server.connection.identify`; it silently sends
+  no response when that session has no credential. A native trusted-client
+  path is documented for this printer, but this browser's identify payload was
+  not captured, so an absent credential is consistent with the preview state,
+  not proven as its sole cause. Frame-match rejection also remains possible.
+  Official upstream Moonraker docs/source describe oneshot tokens as five-second,
+  single-use and IP-bound, delivered by URL query; the exact installed 1.0.5
+  token behavior was not runtime-tested. That conflicts with the project's
+  no-credential-in-URL rule and does not authenticate the gateway's separate
+  local request. Do not extract the global API key or weaken access control.
+  No safe source fix was justified in this bounded attempt.
+- Next action: record the blocker and supporting evidence, commit/push only the
+  verified knowledge/handover update, and monitor CI. Option 05 remains blocked
+  pending a native-supported, credential-safe identity handoff or an exact
+  owner-approved native/auth architecture change. Do not retry speculative
+  frontend injection or introduce a second transport.
 - No movement, heat, homing, calibration, CFS operation, printing, reboot,
   native file/service change, or user desktop/mouse interaction occurred.
   Preserve all retained staging and recovery artifacts.

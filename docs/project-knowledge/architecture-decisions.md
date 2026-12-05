@@ -592,3 +592,24 @@ Core 0.3.15-dev/recovery-v20 adds native-schema handling and a guarded legacy
 journal cleanup before Option 05 is retried. This decision does not authorize
 changes to native Moonraker code/configuration or the database files directly;
 all webcam mutations use the authorized native API.
+
+## Camera iframe authorization must retain the native user boundary — 5 December 2026
+
+The current gateway continues to require a credential that native Moonraker
+validates. The owned Fluidd/Mainsail bridge only relays a bearer token or API
+key when present in the native WebSocket identify request. The printer has a
+trusted-client authorization path, but this browser's identify payload was
+not captured. The observed iframe wait is consistent with the bridge having no
+credential; it does not exclude iframe origin/frame-match rejection. Do not
+treat frontend reachability, a caller-supplied identity assertion, or the
+printer-local trusted user as proof that the browser client is authorized.
+
+Official upstream Moonraker documentation/source describes oneshot tokens as
+single-use, expiring after five seconds, client-IP-bound, and delivered using
+a URL query parameter. Exact installed Moonraker 1.0.5 behavior was not
+directly exercised. That mechanism conflicts with this project's ban on
+credentials in URLs/logs and cannot be reused for the gateway's separate local
+request. Do not extract or relay the global API key. Keep camera UI acceptance blocked until a
+native-supported credential-safe handoff is established or an exact controlled
+native/auth exception is proposed and approved. No new transport or frontend
+asset modification is authorized by this finding.

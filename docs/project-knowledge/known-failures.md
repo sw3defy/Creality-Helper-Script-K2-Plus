@@ -698,3 +698,26 @@ observed in the inspected settings view. The camera server correctly rejects
 unauthenticated standalone viewing. Reuse the original Helper Script's proven
 frontend camera configuration; do not expose unauthenticated snapshots or
 introduce a new transport.
+
+## Option 05 trusted-session iframe authorization — 5 December 2026
+
+Actual Fluidd and Mainsail camera previews load the owned iframe but do not
+reach video: Mainsail displays “Waiting for native authorization…”, while
+Fluidd's profile remains disabled with missing snapshot/aspect-ratio fields.
+Both derived frontend bridges only hand off an access token/API key when
+`server.connection.identify` contains one. A trusted-client browser connection
+may have no such credential; the camera gateway correctly rejects a request
+without native validation. The browser identify payload was not captured, so
+this is the source-supported leading cause, not a fully isolated runtime
+cause; iframe-origin/frame-match rejection also remains possible. This is an
+integration incompatibility, not evidence that the native camera or go2rtc
+source is defective.
+
+Moonraker's oneshot alternative is single-use, five-second, issuing-IP-bound,
+and URL-query based. Under current policy, using it would put credentials in a
+URL and would not authenticate the gateway's separate local request. The
+global API key must not be fetched or disclosed to the iframe. These oneshot
+properties are official upstream documentation/source findings; target
+Moonraker 1.0.5 behavior was not directly exercised. No compliant fix was
+identified in the single bounded review; Option 05 remains blocked.
+Do not disable authentication or implement a second camera transport.

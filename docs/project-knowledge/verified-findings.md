@@ -1725,3 +1725,34 @@ validation and re-enable the previous route if preparation fails. Two targeted
 Python 3.15.2 regressions passed. Physical disable/update/enable succeeded and
 Full Fluidd health passed. No movement, heat, homing, calibration, CFS
 operation, printing, reboot, or native modification occurred.
+
+### Option 05 frontend credential handoff — 5 December 2026
+
+Direct browser inspection of installed Fluidd v1.38.1 and Mainsail v2.19.0
+confirmed that their owned Moonraker webcam row uses the same camera iframe
+URL. Fluidd's local profile remained disabled and its editor showed empty
+snapshot/aspect-ratio fields. Mainsail's embedded preview loaded the owned
+camera page, which displayed “Waiting for native authorization…”. Neither
+frontend showed advancing video. These are direct UI observations; they do not
+prove a failure of the native camera source.
+
+Source review of the independently owned Fluidd and Mainsail bridges confirms
+that camera credentials are relayed only when the native WebSocket identify
+parameters contain a bearer access token or API key. The bridge requires the
+exact camera iframe origin, path, source window, and nonce. A trusted-client
+session without a bearer/API credential cannot satisfy this handoff. The
+browser's identify payload was not captured, so this is a source-supported
+leading cause of the observed wait state, not a fully isolated runtime cause;
+iframe origin/frame-match rejection also remains possible. The camera gateway
+intentionally fails closed when it receives no valid credential.
+
+Official Moonraker documentation states that oneshot tokens expire after five
+seconds, are single-use, and are intended to be supplied in a `token` query
+argument. The inspected upstream authorization implementation also binds the
+token to the issuing client IP. These are official upstream semantics; exact
+installed Moonraker 1.0.5 oneshot behavior was not directly exercised. This is
+not a safe fit for the current gateway handshake: project rules forbid
+credentials in URLs/logs, and the gateway's local Moonraker request does not
+originate from the browser IP. Do not extract
+the global API key or substitute an unverified frontend assertion. A compliant
+identity handoff remains unresolved.

@@ -545,3 +545,30 @@ tracks the exact name/entry in the Helper Script registry, and removes the row
 when disabled. Focused offline camera tests pass 17/17; Linux CI and physical
 recovery/install/browser acceptance remain pending. The motion safety hold
 remains active.
+
+## Latest supervisor follow-up — actual frontend camera authorization (5 December 2026)
+
+The direct Codex browser inspection found Fluidd v1.38.1 camera settings with
+the owned iframe profile disabled and no snapshot URL or aspect ratio. Mainsail
+v2.19.0's webcam edit preview loaded the owned iframe but showed “Waiting for
+native authorization…”; no advancing media was visible. No UI setting was
+changed and no snapshot download was attempted.
+
+The owned frontend bridge only returns a camera credential when it captured a
+bearer/API key from native WebSocket identify parameters. The target has a
+trusted-client path, but this browser's identify payload was not captured. A
+missing credential is the source-supported leading cause of the viewer wait;
+iframe origin/frame-match rejection remains possible. Official upstream
+Moonraker oneshot-token semantics are single-use, five-second, IP-bound, and
+query-delivered; target 1.0.5 behavior was not directly exercised. That
+conflicts with project rules barring credentials in URLs/logs and does not
+authenticate the gateway's distinct loopback request. No secure correction
+was justified without a native-supported handoff or separately approved
+architecture change.
+
+**Option 05 remains BLOCKED, not accepted.** No new camera transport, private
+Vue hook, auth bypass, native modification, motion, heat, CFS operation,
+reboot, or camera configuration change was made. HFR advances to 1/3 after
+this completed bounded investigation. The next action is to publish this
+verified blocker and await a compatible authorized design before attempting
+further Option 05 changes.

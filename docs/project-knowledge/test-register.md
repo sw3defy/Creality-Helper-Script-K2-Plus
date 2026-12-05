@@ -999,3 +999,41 @@ This is artifact validation only; it has not been run on the target.
   and snapshot behavior is verified.
 - Historical ARMv7 and workstation relay results remain separate evidence and
   do not prove this target's frontend camera acceptance.
+
+## Option 05 camera frontend authorization follow-up — 5 December 2026
+
+- **PASS, direct browser observation:** Full Fluidd v1.38.1 camera settings
+  showed the owned profile disabled, stream type `HTTP page`, empty snapshot
+  URL and empty aspect ratio. Full Mainsail v2.19.0's webcam editor embedded
+  the same owned camera page, which displayed “Waiting for native
+  authorization…” and no advancing video. No settings were changed.
+- **BLOCKED, practical acceptance:** neither frontend showed verified live
+  video or a saved still. Snapshot rendering was not attempted because no
+  authorized media frame was available. Prior camera service/HTTP checks do
+  not satisfy these UI checks.
+- **Failure analysis:** both owned frontend bridges relay camera credentials
+  only when `server.connection.identify` contains an access token or API key;
+  otherwise they return without replying. The browser identify payload was not
+  captured, so missing credentials are the source-supported leading cause,
+  not the only runtime cause proven; iframe-origin/frame-match rejection also
+  remains possible. Official upstream Moonraker documentation
+  says oneshot tokens are single-use, expire after five seconds, and are
+  supplied using a `token` query argument. The inspected authorization source
+  binds them to the issuing client IP; exact target Moonraker 1.0.5 behavior
+  was not directly exercised. That conflicts with the project rule to
+  keep credentials out of URLs/logs and does not provide a credential for the
+  gateway's separate local request. Do not fetch or pass the global API key,
+  add an unverified trusted-session assertion, or weaken native authorization.
+- **Outcome:** no source correction was justified within this bounded attempt.
+  Option 05 frontend camera acceptance remains **BLOCKED** pending a
+  native-supported, credential-safe identity handoff or a separately approved
+  architecture change. No source, printer, native service, camera setting, or
+  webcam record was modified in this follow-up. No regression suite was run;
+  this change records direct UI and source evidence only.
+- Official behavior reference: [Moonraker authorization and authentication
+  documentation](https://moonraker.readthedocs.io/en/latest/external_api/authorization/)
+  (oneshot token section). The browser observations were made in the separate
+  Codex browser against the installed official frontends.
+
+HFR counter after this completed bounded investigation: **1/3 subsequent
+completed test assignments**. Perform the next HFR at 3/3.
