@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import json
 import os
 import pathlib
 import tempfile
@@ -414,6 +415,104 @@ class StockFirstUITests(unittest.TestCase):
             log_path.chmod(0o644)
             with self.assertRaisesRegex(RuntimeError, "permissions are unsafe"):
                 ui_module.DiagnosticLogger(temp_dir)
+
+    def test_log_viewer_redacts_credentials_and_private_network_identifiers(self):
+        line = (
+            'Authorization: Bearer abc.def; Authorization=Basic encoded-secret '
+            'Authorization: Token other-secret; "refresh_token":"json-secret"; '
+            'api_key="secret-key" jwt=jwt-secret '
+            'token=short-token host=192.168.50.247 '
+            'url=/access?access_token=query-secret&oneshot_token=oneshot-secret '
+            'mac=aa:bb:cc:dd:ee:ff Cookie: sessionid=cookie-secret; sid=other-cookie'
+        )
+        redacted = menu_module._redact_log_line(line)
+        for secret in ("abc.def", "encoded-secret", "json-secret", "secret-key",
+                       "other-secret", "short-token", "query-secret",
+                       "oneshot-secret", "jwt-secret", "cookie-secret",
+                       "other-cookie",
+                       "192.168.50.247", "aa:bb:cc:dd:ee:ff"):
+            self.assertNotIn(secret, redacted)
+        self.assertIn("[redacted]", redacted)
+        self.assertIn("[private-ip]", redacted)
+        self.assertIn("[mac]", redacted)
+
+    def test_log_viewer_reads_only_tail_and_redacts_before_display(self):
+        ui, output = self.make_ui()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            log_path = pathlib.Path(temp_dir) / "moonraker.log"
+            log_path.write_text(
+                "old line\n" + "ordinary\n" * 50 +
+                "password=private-value client=10.4.3.2\n",
+                encoding="utf-8")
+            menu_module._tail(ui, str(log_path), "Moonraker log")
+        text = output.getvalue()
+        self.assertNotIn("old line", text)
+        self.assertNotIn("private-value", text)
+        self.assertNotIn("10.4.3.2", text)
+        self.assertIn("password=[redacted]", text)
+        self.assertIn("[private-ip]", text)
+
+    def test_firmware_inspector_separates_native_version_from_build_validation(self):
+        ui, output = self.make_ui()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            baseline_dir = pathlib.Path(temp_dir) / "references/approved-v3"
+            baseline_dir.mkdir(parents=True)
+            baseline = {"identity": {
+                "architecture": "armv7l", "kernel": "verified-kernel",
+                "rom_template": "F008_printer.cfg"}}
+            (baseline_dir / "stock-baseline-v3.json").write_text(
+                json.dumps(baseline), encoding="utf-8")
+
+            class Firmware:
+                @staticmethod
+                def load_approved_identity(root):
+                    self.assertEqual(root, temp_dir)
+                    return {"verified": True}
+
+                @staticmethod
+                def detect_device_identity(identity, system_root):
+                    self.assertEqual(identity, {"verified": True})
+                    self.assertEqual(system_root, "/")
+                    return {
+                        "firmware": "1.2.3.4",
+                        "firmware_source": "Creality fw_printenv version",
+                        "firmware_detection_status": "SECONDARY_CONFLICT",
+                        "firmware_build_validation": "UNTESTED",
+                        "firmware_warning": "Secondary source differs; native value shown.",
+                    }
+
+            menu_module._firmware_summary(ui, temp_dir, Firmware)
+
+        text = output.getvalue()
+        self.assertIn("Currently detected native firmware: 1.2.3.4", text)
+        self.assertIn("Firmware detection: SECONDARY_CONFLICT", text)
+        self.assertIn("Build validation: UNTESTED", text)
+        self.assertIn("native value shown", text)
+
+    def test_firmware_inspector_keeps_native_version_visible_without_reference(self):
+        ui, output = self.make_ui()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            class Firmware:
+                @staticmethod
+                def load_approved_identity(_root):
+                    raise OSError("reference unavailable")
+
+                @staticmethod
+                def detect_device_identity(identity, system_root):
+                    self.assertIsNone(identity)
+                    self.assertEqual(system_root, "/")
+                    return {
+                        "firmware": "1.2.3.4",
+                        "firmware_source": "Creality fw_printenv version",
+                        "firmware_detection_status": "NATIVE_ONLY",
+                        "firmware_build_validation": "UNKNOWN",
+                    }
+
+            menu_module._firmware_summary(ui, temp_dir, Firmware)
+
+        self.assertIn("Approved firmware reference details are unavailable",
+                      output.getvalue())
+        self.assertIn("Currently detected native firmware: 1.2.3.4", output.getvalue())
 
 
 if __name__ == "__main__":

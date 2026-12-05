@@ -613,3 +613,15 @@ request. Do not extract or relay the global API key. Keep camera UI acceptance b
 native-supported credential-safe handoff is established or an exact controlled
 native/auth exception is proposed and approved. No new transport or frontend
 asset modification is authorized by this finding.
+
+## Read-only diagnostic menu output is bounded and redacted — 5 December 2026
+
+Menu options 24/25 display only the last 50 log lines and redact common
+credentials (including authorization schemes, cookie/session values, and
+token forms) and local network identifiers before rendering. Option 28 reports
+only a narrow native Moonraker configuration topology summary; it does not
+display configuration contents or follow unknown include paths. These
+diagnostics remain read-only and do not claim semantic or runtime validation.
+Option 29 must display a valid native firmware version independently from
+compatibility/build classification, including when approved reference details
+are unavailable.

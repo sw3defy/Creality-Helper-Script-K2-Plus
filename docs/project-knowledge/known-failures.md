@@ -721,3 +721,13 @@ properties are official upstream documentation/source findings; target
 Moonraker 1.0.5 behavior was not directly exercised. No compliant fix was
 identified in the single bounded review; Option 05 remains blocked.
 Do not disable authentication or implement a second camera transport.
+
+## Windows limitations in read-only menu regression — 5 December 2026
+
+The initial complete `test_stock_first_ui.py` run under Windows Python 3.15.2
+had two existing terminal-color/TTY failures, one new redaction assertion
+failure (fixed and then passed in focused tests), and one error because
+`os.chown` is unavailable. The Moonraker audit's POSIX symlink rejection test
+skipped on Windows but passed under Ubuntu WSL Python 3.14.4. The full UI file
+was not rerun after the focused correction; do not report the whole file as
+passing based on the focused cases.

@@ -1,34 +1,21 @@
-## Current checkpoint — Home-Z read-only follow-up (5 December 2026)
+## Active checkpoint — diagnostic review and remote reconciliation (5 December 2026)
 
 - Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
-  `development/stock-first`, HEAD `da1561ff79d5d949764319e392ee1526e0bd126c`.
-  The only pre-existing worktree item is untracked `\357\201\234/`; preserve it.
-- The four reviewed Home-Z documentation changes are published in commit
-  `f3f8110278782d06a5c65ee955f8ba6c7731c2df` on
-  `origin/development/stock-first`.
-  No staged changes, source changes, printer mutations, transactions, or tests
-  are in progress. HFR remains 1/3; this is not a numbered test completion.
-- Latest supervisor decision: keep Option 05 blocked without further camera
-  iterations; prioritize read-only Home-Z investigation. Motion, heat, homing,
-  calibration, CFS actuation, printing, reboot, protected native writes, and
-  live hardware commands remain prohibited absent a separate precise approval.
-- Read-only SSH inspection of the retained incident-date Klippy log confirmed
-  the previously recorded first Y-home no-trigger and X `key789` tracking
-  failure. It additionally records `FORCE_MOVE stepper_y distance=0.010` at
-  11:51:26.983 and `motor_check_protection_after_home ...` at 11:51:26.994,
-  after `key789` and before the failed G28 response/retry. This post-error
-  sequence does not explain the earlier reported rearward movement; its exact
-  driver effect is unresolved. No synchronized motor step/direction, encoder,
-  or controller-ready trace is available.
-- The Home-Z request remains native touchscreen `G28 Z`; the first visible
-  homing direction is logical Y-negative/frontward. The reported initial
-  rearward movement is not explained by that visible command under the
-  configured CoreXY transform. No root cause or corrective action is
-  established. Keep the existing motion hold and Creality incident report draft.
-- No files on the printer, native services, or hardware state were changed.
-  No regression or physical test was run; this was documentation handover only.
+  `development/stock-first`. Local HEAD is `80031d0eba0e2db1699d832dd5284ce1e22f9cba`;
+  live `git ls-remote` reports remote `90926619da8a2e9daa805aa47581a2c43cd55fa9`.
+- Codex has claimed the writer slot for the requested review, safe rebase,
+  commit, and publication. Existing local changes remain unstaged. Preserve
+  unrelated untracked `\357\201\234/` without opening, staging, moving, or
+  deleting it. No transaction or printer operation is active.
+- Previously verified focused tests remain accepted and will not be repeated.
+  This assignment reviews code for sensitive-value leakage and exact audit
+  file access, then reconciles the changes with remote content including the
+  published README. No Home-Z re-investigation or physical printer operation.
+- Do not force-push, discard changes, or stage any unrelated artifact. After
+  publication, monitor GitHub Actions, confirm local/remote SHA and clean
+  tracked state, then release the slot.
 
-The Codex writer slot is released.
+The Codex writer slot is active.
 
 ## Completed checkpoint — Option 05 camera acceptance blocked (5 December 2026)
 

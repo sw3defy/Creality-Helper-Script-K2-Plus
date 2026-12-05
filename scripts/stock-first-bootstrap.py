@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.17-dev"
+APP_VERSION = "0.3.18-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -42,6 +42,8 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-menu.py": "scripts/stock-first-menu.py",
     "scripts/stock-first-ui.py": "scripts/stock-first-ui.py",
     "scripts/stock-moonraker.py": "scripts/stock-moonraker.py",
+    "scripts/stock-first-moonraker-audit.py":
+        "scripts/stock-first-moonraker-audit.py",
     "scripts/stock-first-dependencies.py": "scripts/stock-first-dependencies.py",
     "scripts/stock-first-recovery.py": "scripts/stock-first-recovery.py",
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",

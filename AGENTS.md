@@ -23,6 +23,23 @@
 
 These requirements apply to every agent and future assignment in this repository.
 
+## Background execution and desktop non-interference
+
+- Never take control of the owner's mouse or keyboard, steal window focus, or
+  interfere with active desktop applications. If an independently controlled
+  Codex pointer is available and has been verified not to capture owner input
+  or focus, it may be used for a task that truly requires graphical interaction;
+  otherwise use background/headless methods or ask before desktop interaction.
+- Run commands, builds, scripts, and tests as background/non-interactive
+  processes. Use hidden or minimized terminal windows and headless browser
+  verification where supported.
+- A separate window is not sufficient if it interferes with active desktop
+  use. If required graphical interaction would control the owner's desktop,
+  stop and ask for permission before doing it.
+- Preserve the current development state and continue safe work that does not
+  require desktop interaction. Report an execution-environment limitation
+  promptly when the required background or isolated execution is unavailable.
+
 ## Permanent accelerated development strategy
 
 Use the ordered cycle **PROTECT -> INSTALL -> TEST -> VERIFY -> CONTINUE** for

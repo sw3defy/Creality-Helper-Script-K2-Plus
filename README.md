@@ -1,10 +1,15 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Development status — 3 December 2026
+## Development status — 5 December 2026
 
 **Public installation and release remain disabled.** The active branch is
 `development/stock-first`. No unfinished executable code has been merged into
 `main`. Do not use cached or historical installers.
+
+The current repository source identifies itself as `0.3.18-dev`; this is not
+evidence that the same package is installed on the printer. For the latest
+target observation, physical acceptance, and motion-incident hold, consult
+[`agent-handover.md`](agent-handover.md) and the project test register.
 
 ## Current architecture
 
@@ -19,21 +24,23 @@
 - Camera Support is a separate Option 05. Physical acceptance remains blocked
   because camera streaming and snapshots are both unverified on the target.
 
-The next development core package is 0.3.8-dev and corrects the missing Option
-04 Mainsail menu dispatch. Full Mainsail v2.19.0 is prepared for the first
-practical installation on port 4409, subject to owner approval and live
-preflight. The target's recorded core/recovery state predates the current
-recovery-store v9 source and must be checked before installation. No printer
-contact or installation has occurred in this step.
+Full Fluidd and Full Mainsail have prior physical installation and passive
+browser evidence recorded in project knowledge. They are not blanket-accepted
+for every workflow. Option 05's service has been observed installed, but live
+camera rendering in both frontends remains blocked by the credential-safe
+browser identity handoff. The Home-Z motion incident remains unresolved and
+continues to block physical motion and printing acceptance. Optional features
+are not prerequisites for native printing.
 
-The Full Fluidd 4408 route now has independently owned read-only mount,
-registry, integrity, service, and recovery code with offline regressions. It is
-not physically installed or accepted. Target mount/overlay behavior and native
-nginx access remain unverified. Mainsail's Option 04 menu wiring is implemented
-in the next core package; target installation and physical acceptance remain
-pending owner approval, live preflight, and any required recovery migration.
+The development menu now provides a bounded read-only Moonraker configuration
+topology audit and redacts common credentials and private network identifiers
+before showing the last 50 Klipper or Moonraker log lines. Its firmware
+inspector reports the detected native version separately from build validation
+and keeps that version visible when reference details are unavailable. These
+are source and offline fixture results only; the audit does not validate config
+semantics, service runtime, or physical behavior.
 
-## Verification on 3 December
+## Historical verification on 3 December
 
 - Latest full GitHub Actions regression: **293/293 passed, no skips** on both
   Python 3.9.25 and 3.15.2, run 47186300940 for commit
@@ -48,9 +55,8 @@ pending owner approval, live preflight, and any required recovery migration.
   suite passed on Windows Python 3.15.2 with Node.js 26.13.1.
 - These are offline results. They do not prove target compatibility, native
   nginx integration, automatic reboot startup, or frontend behavioral parity.
-- **Home-Z safety hold remains in effect.** Physical motion testing remains
-  suspended while the native Home-Z incident is under investigation. No printer
-  contact occurred in this development step.
+- The subsequent Home-Z investigation remains unresolved. Physical motion and
+  print acceptance remain suspended; see the current handover and test register.
 
 ## Stock First rules
 

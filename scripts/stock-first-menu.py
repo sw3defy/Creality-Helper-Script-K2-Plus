@@ -7,6 +7,44 @@ sys.dont_write_bytecode = True
 import importlib.util
 import json
 import os
+import re
+from collections import deque
+
+
+_LOG_SECRET_VALUE = re.compile(
+    r"(?i)([\"']?\b(?:password|passwd|secret|credential|api[ _-]?key|"
+    r"[\w-]*token|authorization|cookie|set-cookie|session(?:[_-]?id)?|"
+    r"sid|jwt|csrf|serial(?:[_ -]?number)?|uuid|ssid|wpa[_-]?passphrase)"
+    r"\b[\"']?\s*[:=]\s*)"
+    r"(?:\[[^\]]*\]|\"[^\"]*\"|'[^']*'|[^\s,;}\]]+)"
+)
+_LOG_AUTH_HEADER = re.compile(
+    r"(?i)(\bAuthorization\s*[:=]\s*)"
+    r"(?:\"[^\"]*\"|'[^']*'|[A-Za-z][A-Za-z0-9_-]*\s+[^\s,;}]+|[^\s,;}]+)"
+)
+_LOG_COOKIE_HEADER = re.compile(
+    r"(?i)(\b(?:set-cookie|cookie)\s*[:=]\s*).+"
+)
+_LOG_TOKEN_QUERY = re.compile(
+    r"(?i)([?&](?:[\w-]*token|api[_-]?key|jwt)=)[^&\s]+"
+)
+_LOG_PRIVATE_IPV4 = re.compile(
+    r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|"
+    r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|"
+    r"127(?:\.\d{1,3}){3})"
+    r"(?![\d.])"
+)
+_LOG_MAC = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b")
+
+
+def _redact_log_line(line):
+    """Hide common credentials and private network identifiers in displayed logs."""
+    line = _LOG_COOKIE_HEADER.sub(r"\1[redacted]", line)
+    line = _LOG_AUTH_HEADER.sub(r"\1[redacted]", line)
+    line = _LOG_SECRET_VALUE.sub(r"\1[redacted]", line)
+    line = _LOG_TOKEN_QUERY.sub(r"\1[redacted]", line)
+    line = _LOG_PRIVATE_IPV4.sub("[private-ip]", line)
+    return _LOG_MAC.sub("[mac]", line)[:1000]
 
 
 def load(path, name):
@@ -112,9 +150,9 @@ def run(app_root, already_verified=False):
         elif choice == 27:
             ui.status("INFO", "Update information is unavailable; no network check was made.")
         elif choice == 28:
-            ui.status("INFO", "Moonraker configuration audit is not yet validated.")
+            _moonraker_audit(ui, app_root)
         elif choice == 29:
-            _firmware_summary(ui, app_root)
+            _firmware_summary(ui, app_root, bootstrap)
         else:
             name = ui_module.FEATURES[choice]
             ui.status("WARN", name + " is locked pending individual validation.")
@@ -443,9 +481,9 @@ def _tail(ui, path, title):
     ui.line(title, "\033[96m")
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as stream:
-            lines = stream.readlines()[-50:]
+            lines = deque(stream, maxlen=50)
         for line in lines:
-            ui.line(line.rstrip("\n"))
+            ui.line(_redact_log_line(line.rstrip("\n")))
     except OSError:
         ui.status("WARN", title + " is unavailable.")
     ui.divider()
@@ -457,18 +495,50 @@ def _show_features(ui, registry):
             feature_id, feature["version"]))
 
 
-def _firmware_summary(ui, app_root):
+def _firmware_summary(ui, app_root, bootstrap=None):
     path = os.path.join(app_root, "references", "approved-v3",
                         "stock-baseline-v3.json")
     try:
         with open(path, encoding="utf-8") as stream:
             baseline = json.load(stream)
         identity = baseline["identity"]
+        ui.line("Approved ROM template: {}".format(
+            identity.get("rom_template", "UNKNOWN")))
         ui.line("Architecture: {}".format(identity.get("architecture", "UNKNOWN")))
         ui.line("Kernel: {}".format(identity.get("kernel", "UNKNOWN")))
-        ui.line("ROM template: {}".format(identity.get("rom_template", "UNKNOWN")))
     except (OSError, ValueError, KeyError, TypeError):
-        ui.status("FAIL", "The approved firmware summary could not be read.")
+        ui.status("WARN", "Approved firmware reference details are unavailable.")
+    try:
+        if bootstrap is None:
+            bootstrap = load(os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
+                             "stock_first_firmware_summary")
+        try:
+            approved_identity = bootstrap.load_approved_identity(app_root)
+        except Exception:
+            approved_identity = None
+        detected = bootstrap.detect_device_identity(
+            approved_identity, system_root="/")
+        ui.line("Currently detected native firmware: {} ({})".format(
+            detected.get("firmware", "UNKNOWN"),
+            detected.get("firmware_source", "UNKNOWN")))
+        ui.line("Firmware detection: {}  |  Build validation: {}".format(
+            detected.get("firmware_detection_status", "UNKNOWN"),
+            detected.get("firmware_build_validation", "UNKNOWN")))
+        if detected.get("firmware_warning"):
+            ui.status("WARN", detected["firmware_warning"])
+    except Exception:
+        ui.status("WARN", "The current native firmware version is UNKNOWN.")
+
+
+def _moonraker_audit(ui, app_root):
+    """Show a bounded, read-only view of Moonraker config topology."""
+    module_path = os.path.join(app_root, "scripts", "stock-first-moonraker-audit.py")
+    try:
+        audit = load(module_path, "stock_first_moonraker_audit")
+        for line in audit.report(audit.inspect("/")):
+            ui.line(line)
+    except Exception:
+        ui.status("FAIL", "Moonraker configuration topology could not be read safely.")
 
 
 def _stock_moonraker(ui, app_root):

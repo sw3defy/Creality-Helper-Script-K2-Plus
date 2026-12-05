@@ -1773,3 +1773,29 @@ homing leg remains Y-negative/frontward, so the owner-reported rearward motion
 remains unexplained. No cause or corrective change is justified; physical
 motion remains on hold. This was read-only inspection, not a test or a new
 physical verification.
+
+## Read-only menu diagnostic boundaries — 5 December 2026
+
+The Klipper and Moonraker log menu now streams at most the last 50 lines and
+redacts common credential fields, authorization schemes, cookie/session values,
+token query values, private IPv4 addresses, and MAC addresses before display.
+The focused Python 3.15.2 redaction regression was rerun after adding cookie and
+session-token coverage and passed. This is a bounded presentation safeguard;
+it does not sanitize every possible proprietary identifier in arbitrary log
+text.
+
+The Moonraker configuration menu performs a topology-only check of the
+documented stock config, active config, native init script, and boot-link path.
+It displays presence/status and counts uninspected include targets without
+printing their names or following them. Reads are limited to regular files at
+the fixed paths; opening uses no-follow where available and verifies the opened
+file identity against the prior metadata check. It can detect a direct mutual
+include between the two known config files. It does not parse the full include graph,
+validate configuration semantics, or establish which configuration the live
+process has loaded.
+
+Option 29 uses the existing native firmware detector and displays the primary
+detected firmware version/source independently from build validation. If the
+approved-reference read fails, the menu still attempts the native version
+sources and does not replace a detected version with `UNKNOWN`. This was
+verified with offline fixtures only; no target query occurred in this change.

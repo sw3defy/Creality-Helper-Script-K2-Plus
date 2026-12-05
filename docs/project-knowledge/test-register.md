@@ -1056,3 +1056,47 @@ completed test assignments**. Perform the next HFR at 3/3.
   printing, reboot, service change, or native-file modification occurred. No
   tests were run. Keep physical motion acceptance blocked. HFR remains 1/3;
   this read-only assignment does not advance the numbered-test cadence.
+
+## Corrective redaction and audit review — 5 December 2026
+
+- **PASS, offline, Python 3.15.2:** after extending redaction for cookie
+  headers and session/JWT fields, the focused
+  `log_viewer_redacts_credentials_and_private_network_identifiers` regression
+  passed (1/1). The previously passing audit symlink tests were not repeated;
+  their read path was reviewed and remains restricted to four fixed native
+  paths, with no-follow/opened-file identity checks and no include traversal.
+
+## Master assignment — safe read-only menu follow-up — 5 December 2026
+
+- **PASS, offline, Python 3.15.2:** two focused log-viewer regressions verify
+  credential/private-network redaction and last-50-line output. Ubuntu WSL
+  Python 3.14.4 passed the same two tests and all three Moonraker topology
+  tests, including symlink rejection. A root-run WSL bootstrap fixture passed
+  for atomic initial install and registered-source packaging, including the
+  new audit module.
+- **PASS, offline, Python 3.15.2 and Ubuntu WSL Python 3.14.4:** two focused
+  firmware-inspector tests verify that native firmware detection/validation
+  status are shown separately and a valid native version remains visible when
+  approved reference details cannot be read.
+- **Environment-limited run:** the full existing UI test file ran 28 tests on
+  Windows. The initial run had two existing terminal-color/TTY failures, one
+  initial redaction assertion failure (fixed and then passed in focused runs),
+  and one diagnostic-logger error because Windows Python does not provide
+  `os.chown`. The full UI file was not rerun after the focused correction, so
+  do not claim it passes.
+- **Scope:** menu options 24/25 now stream at most the last 50 log lines and
+  redact common credential fields, bearer tokens, token query values, private
+  IPv4 addresses, and MAC addresses before display. Option 28 now performs a
+  bounded read-only topology check for known native Moonraker config/startup
+  paths; unknown include targets are counted but not followed and no raw
+  configuration lines are displayed. Option 29 now displays the actual native
+  firmware version/source separately from compatibility/build status and
+  retains that version even when the approved reference is unavailable.
+  Fixtures cover normal topology, reciprocal includes, symlink rejection,
+  firmware source disagreement, and absent-reference display.
+- **Not established:** no target execution, native Moonraker config result,
+  broad regression suite, or printer behavior was tested.
+  The audit does not validate config semantics. No printer contact or mutation
+  occurred. Home-Z remains unresolved and the motion/printing hold remains.
+- HFR remains **1/3**; this master-assignment development checkpoint is not a
+  completed numbered test assignment.
