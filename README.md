@@ -1,6 +1,6 @@
 # Creality K2 Plus — Helper Script
 
-## Development status — 3 December 2026
+## Development status — 5 December 2026
 
 **Public installation and executable releases are disabled.** Do not run legacy installer commands or treat current development work as a production release. Existing installations are not automatically changed.
 
@@ -16,9 +16,11 @@ These are architectural requirements, not a declaration of physical feature acce
 
 ### Current development evidence
 
-The next development core package is `0.3.8-dev`; it fixes the Option 04 Mainsail menu dispatch so it reaches the existing independently owned Mainsail v2.19.0 lifecycle on port 4409. This code has not been installed on the printer. GitHub Actions run [47186300940](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47186300940) passed all 293 tests on Python 3.9.25 and 3.15.2 with Node.js and no skips. Earlier focused Fluidd route/lifecycle evidence remains 154/154. These offline checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
+Development remains active. Full Fluidd 4408 and Full Mainsail 4409 have reached passive target connectivity milestones with native Moonraker 7125. A Fluidd update/recovery defect was corrected and a disable/update/enable sequence verified on the test printer. Broader acceptance remains pending.
 
-Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Mainsail target preflight/install is pending explicit owner approval; Full Fluidd target acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
+Camera Option 05 remains blocked pending authenticated live video and snapshot verification. Read-only Home-Z investigation continues; the cause remains unresolved and physical motion testing is suspended.
+
+Legacy support remains discontinued. No public installer or executable release is available, and no release date is announced. Thank you for your patience as we work toward a reliable, reversible implementation.
 
 ### History and links
 
