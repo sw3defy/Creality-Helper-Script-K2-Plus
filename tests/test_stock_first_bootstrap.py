@@ -186,7 +186,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         prior_v18.parent.mkdir(mode=0o700)
         shutil.copytree(current, prior_v18)
         # Give the synthetic v14-v18 bundles distinct recovery support while
-        # keeping each digest manifest valid. The v19 migration must
+        # keeping each digest manifest valid. The v20 migration must
         # preserve all previously accepted bundles byte-for-byte.
         old_support = prior_v14 / "scripts/stock-first-recovery.py"
         with old_support.open("ab") as stream:

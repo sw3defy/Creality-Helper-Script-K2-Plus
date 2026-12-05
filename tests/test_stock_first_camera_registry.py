@@ -10,16 +10,21 @@ registry_module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(registry_module)
 
 OWNER_ID = "a7e690be-9c46-46d3-a909-9b41f7380e93"
+NATIVE_KEYS = {
+    "name", "location", "service", "target_fps", "stream_url",
+    "snapshot_url", "flip_horizontal", "flip_vertical", "rotation", "source",
+}
 
 
 class FixtureRegistry(registry_module.MoonrakerWebcamRegistry):
+    """Match Creality's native WebcamManager normalization and name identity."""
+
     def __init__(self, *, trusted=True, records=(), fail_after_post=False):
         super().__init__()
         self.trusted = trusted
         self.records = [dict(item) for item in records]
         self.fail_after_post = fail_after_post
         self.calls = []
-        self.next_uid = "2e7d31ec-2ba4-46bb-9b8a-0f5318a6e9a1"
 
     def _request(self, method, path, body=None):
         self.calls.append((method, path, body))
@@ -27,26 +32,23 @@ class FixtureRegistry(registry_module.MoonrakerWebcamRegistry):
             return {"username": "_TRUSTED_USER_" if self.trusted else "fixture-user"}
         if path == "/server/webcams/list":
             return {"webcams": [dict(item) for item in self.records]}
-        if path == "/server/webcams/item":
-            uid = body.get("uid")
-            if uid:
-                matches = [item for item in self.records if item.get("uid") == uid]
-                if len(matches) != 1:
-                    raise AssertionError("fixture update UID is ambiguous")
-                matches[0].update(body)
-                record = dict(matches[0])
-            else:
-                record = dict(body)
-                record.update({"uid": self.next_uid, "source": "database"})
-                self.records.append(record)
+        if path == "/server/webcams/item" and method == "POST":
+            # Native from_web_request/as_dict drops unsupported upstream keys.
+            record = {key: value for key, value in body.items()
+                      if key in NATIVE_KEYS - {"source"}}
+            record["source"] = "database"
+            self.records = [item for item in self.records
+                            if item.get("name") != record["name"]]
+            self.records.append(record)
             if self.fail_after_post:
                 self.fail_after_post = False
                 raise registry_module.WebcamRegistryError("fixture lost response")
-            return {"webcam": record}
-        if path.startswith("/server/webcams/item?"):
-            uid = path.split("uid=", 1)[1]
-            deleted = [item for item in self.records if item.get("uid") == uid]
-            self.records = [item for item in self.records if item.get("uid") != uid]
+            return {"webcam": dict(record)}
+        if path.startswith("/server/webcams/item?") and method == "DELETE":
+            from urllib.parse import parse_qs, urlsplit
+            name = parse_qs(urlsplit(path).query).get("name", [None])[0]
+            deleted = [item for item in self.records if item.get("name") == name]
+            self.records = [item for item in self.records if item.get("name") != name]
             return {"webcam": deleted[0] if deleted else {}}
         raise AssertionError((method, path))
 
@@ -68,63 +70,46 @@ class CameraRegistryTests(unittest.TestCase):
     def test_install_preflight_fails_closed_before_any_native_write(self):
         registry = FixtureRegistry(trusted=False)
         with self.assertRaises(registry_module.WebcamRegistryError):
-            registry.preflight_install()
+            registry.preflight_install(OWNER_ID)
         self.assertEqual(registry.calls, [("GET", "/access/user", None)])
 
     def test_install_preflight_rejects_reserved_name_without_mutation(self):
         registry = FixtureRegistry(records=({"name": registry_module.OWNER_NAME},))
         with self.assertRaises(registry_module.WebcamRegistryError):
-            registry.preflight_install()
+            registry.preflight_install(OWNER_ID)
         self.assertEqual(registry.calls, [
             ("GET", "/access/user", None),
             ("GET", "/server/webcams/list", None)])
 
-    def test_creates_one_exact_entry_and_reuses_it(self):
-        existing = {"name": "owner camera", "uid": "untouched"}
+    def test_creates_native_supported_entry_and_reuses_it(self):
+        existing = {"name": "owner camera", "source": "database"}
         registry = FixtureRegistry(records=(existing,))
         saved = registry.ensure_present(OWNER_ID, "printer.local")
-        self.assertEqual(saved["uid"], registry.next_uid)
-        self.assertEqual(saved["entry"]["service"], "iframe")
-        self.assertEqual(saved["entry"]["snapshot_url"], "")
+        self.assertEqual(saved["owner_id"], OWNER_ID)
+        self.assertEqual(saved["name"], registry_module.OWNER_NAME)
+        self.assertEqual(set(registry.records[1]), NATIVE_KEYS)
+        self.assertEqual(registry.records[1]["service"], "iframe")
+        self.assertEqual(registry.records[1]["snapshot_url"], "")
         self.assertEqual(registry.records[0], existing)
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
         self.assertEqual(registry.ensure_present(OWNER_ID, "printer.local"), saved)
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
 
-    def test_new_entry_can_remain_disabled_until_service_health(self):
-        registry = FixtureRegistry()
-        saved = registry.ensure_present(OWNER_ID, "printer.local", enabled=False)
-        self.assertFalse(saved["entry"]["enabled"])
-        self.assertFalse(registry.records[0]["enabled"])
-        self.assertFalse(registry.ensure_present(
-            OWNER_ID, "printer.local", enabled=False)["entry"]["enabled"])
-        enabled = registry.ensure_present(OWNER_ID, "printer.local", enabled=True)
-        self.assertTrue(enabled["entry"]["enabled"])
-        self.assertTrue(registry.records[0]["enabled"])
-
-    def test_name_collision_is_preserved(self):
-        registry = FixtureRegistry(records=({"name": "Stock First Camera",
-                                             "uid": "user-owned"},))
-        with self.assertRaises(registry_module.WebcamRegistryError):
-            registry.ensure_present(OWNER_ID, "192.0.2.10")
-        self.assertEqual(registry.records[0]["uid"], "user-owned")
-        self.assertFalse(any(call[0] == "POST" for call in registry.calls))
-
-    def test_reconciles_a_lost_post_response_by_unique_marker(self):
+    def test_reconciles_lost_post_response_using_native_normalized_row(self):
         registry = FixtureRegistry(fail_after_post=True)
         saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
-        self.assertEqual(saved["uid"], registry.next_uid)
+        self.assertEqual(saved["entry"]["stream_url"], "http://192.0.2.10:4410/")
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
 
-    def test_remove_deletes_only_exact_owned_uid(self):
-        untouched = {"name": "other", "uid": "other-uid", "source": "database"}
+    def test_remove_deletes_only_exact_owned_name_and_row(self):
+        untouched = {"name": "other", "source": "database"}
         registry = FixtureRegistry(records=(untouched,))
         saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
         self.assertTrue(registry.remove_owned(OWNER_ID, saved))
         self.assertEqual(registry.records, [untouched])
-        delete_calls = [call for call in registry.calls if call[0] == "DELETE"]
-        self.assertEqual(len(delete_calls), 1)
-        self.assertIn(saved["uid"], delete_calls[0][1])
+        deletes = [call for call in registry.calls if call[0] == "DELETE"]
+        self.assertEqual(len(deletes), 1)
+        self.assertIn("name=Stock+First+Camera", deletes[0][1])
 
     def test_modified_owned_row_is_preserved(self):
         registry = FixtureRegistry()
@@ -136,7 +121,7 @@ class CameraRegistryTests(unittest.TestCase):
         self.assertEqual(registry.records, before)
         self.assertFalse(any(call[0] == "DELETE" for call in registry.calls))
 
-    def test_extra_owned_row_field_is_preserved(self):
+    def test_extra_native_row_field_is_preserved(self):
         registry = FixtureRegistry()
         saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
         registry.records[0]["unrecognized_field"] = "preserve-me"
@@ -163,31 +148,26 @@ class CameraRegistryTests(unittest.TestCase):
             registry.remove_owned("f24b0385-72b6-4571-83f4-4aeb35b93c4c", saved)
         self.assertEqual(len(registry.records), 1)
 
-    def test_enabled_state_changes_only_the_owned_row(self):
-        untouched = {"name": "unrelated", "uid": "user-uid", "source": "database"}
-        registry = FixtureRegistry(records=(untouched,))
-        saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
-        disabled = registry.set_enabled(OWNER_ID, saved, False)
-        self.assertFalse(disabled["entry"]["enabled"])
-        self.assertFalse(next(item for item in registry.records
-                              if item.get("uid") == disabled["uid"])["enabled"])
-        enabled = registry.ensure_present(OWNER_ID, "192.0.2.10")
-        self.assertTrue(enabled["entry"]["enabled"])
-        self.assertEqual(registry.records[0], untouched)
-
-    def test_remove_by_owner_recovers_record_before_uid_publication(self):
+    def test_remove_by_owner_recovers_native_row_after_lost_registry_publish(self):
         registry = FixtureRegistry()
-        saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
+        registry.ensure_present(OWNER_ID, "192.0.2.10")
         self.assertTrue(registry.remove_by_owner(OWNER_ID, "192.0.2.10"))
         self.assertEqual(registry.records, [])
         self.assertTrue(registry.remove_by_owner(OWNER_ID, "192.0.2.10"))
 
-    def test_remove_by_owner_preserves_changed_record(self):
+    def test_legacy_journal_removes_only_the_exact_old_fixed_name_entry(self):
         registry = FixtureRegistry()
-        saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
-        registry.records[0]["stream_url"] = "http://user-changed.invalid/"
+        expected = registry_module.camera_entry(OWNER_ID, "192.0.2.10")
+        registry.records.append(dict(expected, source="database"))
+        self.assertTrue(registry.remove_legacy_pending(OWNER_ID, "192.0.2.10"))
+        self.assertEqual(registry.records, [])
+
+    def test_legacy_journal_preserves_changed_entry(self):
+        registry = FixtureRegistry(records=({
+            "name": registry_module.OWNER_NAME, "source": "database",
+            "stream_url": "http://different.invalid:4410/"},))
         with self.assertRaises(registry_module.WebcamRegistryError):
-            registry.remove_by_owner(OWNER_ID, "192.0.2.10")
+            registry.remove_legacy_pending(OWNER_ID, "192.0.2.10")
         self.assertEqual(len(registry.records), 1)
 
 

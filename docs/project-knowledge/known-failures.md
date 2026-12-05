@@ -645,3 +645,28 @@ The registry guard now checks the native trusted identity through
 sessions, or change trusted-client configuration. The fail-closed preflight
 still validates the webcam list and reserved name before feature files are
 published. Target webcam API writes have not yet been attempted.
+
+## Option 05 webcam transaction failure — native schema mismatch, 5 December 2026
+
+Physical camera installation reached its first supported Moonraker write. The
+native implementation stores records by name and returns normalized webcam
+objects without upstream UIDs, `enabled`, or `extra_data`; the source is
+`database`, not an ownership marker. The previous registry helper required
+those unsupported fields, so it could not verify the posted row, and v19
+recovery repeated the error by trying to restore a disabled record.
+
+The exact row was corroborated against the pending root-only transaction and
+removed using the native Moonraker DELETE-by-name API. The old independent
+recovery correctly refused to treat it as owner-marked. A pending webcam
+transaction remains and must be completed by recovery-v20 before retrying.
+No native service/configuration or printer hardware operation occurred.
+
+Source correction: retain only the native webcam fields, use the exact
+name/field tuple recorded in the Helper Script registry, delete by name after
+exact field comparison, remove the row when disabling the feature, and make
+pending recovery roll the camera to disabled. The corrected source has passed
+17 targeted Python 3.15.2 camera registry/lifecycle/journal tests. The broader
+feature service suite and Linux-only bootstrap suite could not be established
+on this Windows session (`fcntl` and POSIX process semantics are unavailable);
+GitHub Linux CI is pending. Actual v20 recovery, target go2rtc startup and
+browser camera acceptance are not yet verified.

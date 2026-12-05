@@ -17,38 +17,49 @@ import urllib.request
 MOONRAKER_BASE = "http://127.0.0.1:7125"
 CAMERA_PORT = 4410
 OWNER_NAME = "Stock First Camera"
-OWNER_MARKER_KEY = "stock_first_camera"
 OWNER_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 HOST_RE = re.compile(r"^[A-Za-z0-9.-]+$")
+NATIVE_FIELDS = frozenset((
+    "name", "location", "service", "target_fps", "stream_url",
+    "snapshot_url", "flip_horizontal", "flip_vertical", "rotation"))
 
 
 class WebcamRegistryError(RuntimeError):
     """The native webcam registry could not be changed safely."""
 
 
-def camera_entry(owner_id, host, *, enabled=True):
-    """Create the exact shared iframe entry for this installation identity."""
+def camera_name(owner_id):
+    """Return the reserved native name after validating local identity.
+
+    Creality's installed Moonraker drops ``uid``, ``extra_data``, ``enabled``,
+    and several upstream webcam fields from its public webcam representation.
+    The reserved name plus the exact normalized entry in our root-owned
+    registry is the available native identity. Preflight refuses any existing
+    use of that name; removal also requires an exact match of every native
+    field before issuing DELETE by name.
+    """
     if not isinstance(owner_id, str) or not OWNER_ID_RE.fullmatch(owner_id):
         raise WebcamRegistryError("Camera ownership identity is invalid")
+    return OWNER_NAME
+
+
+def camera_entry(owner_id, host):
+    """Create only fields supported and returned by native Creality Moonraker."""
+    name = camera_name(owner_id)
     if (not isinstance(host, str) or len(host) > 253 or
             not HOST_RE.fullmatch(host) or host.startswith(".") or
             host.endswith(".") or ".." in host):
         raise WebcamRegistryError("Printer address is not a safe camera host")
     return {
-        "name": OWNER_NAME,
+        "name": name,
         "location": "printer",
         "service": "iframe",
-        "enabled": bool(enabled),
-        "icon": "mdiWebcam",
         "target_fps": 15,
-        "target_fps_idle": 5,
         "stream_url": "http://{}:{}/".format(host, CAMERA_PORT),
         "snapshot_url": "",
         "flip_horizontal": False,
         "flip_vertical": False,
         "rotation": 0,
-        "aspect_ratio": "16:9",
-        "extra_data": {OWNER_MARKER_KEY: {"schema": 1, "owner_id": owner_id}},
     }
 
 
@@ -111,7 +122,7 @@ class MoonrakerWebcamRegistry:
             raise WebcamRegistryError("Native Moonraker webcam list is invalid")
         return records
 
-    def preflight_install(self):
+    def preflight_install(self, owner_id):
         """Verify native authorization and the reserved name before file publication.
 
         This is deliberately read-only. Installation must not publish camera
@@ -120,32 +131,18 @@ class MoonrakerWebcamRegistry:
         """
         self._require_native_loopback_trust()
         records = self._list()
-        if any(item.get("name") == OWNER_NAME for item in records):
+        expected_name = camera_name(owner_id)
+        if any(item.get("name") == expected_name for item in records):
             raise WebcamRegistryError(
-                "A camera already uses the reserved name; preserving it for review")
+                "A camera already uses this installation name; preserving it for review")
         return len(records)
 
     @staticmethod
-    def _owner_matches(record, owner_id):
-        extra = record.get("extra_data")
-        marker = extra.get(OWNER_MARKER_KEY) if isinstance(extra, dict) else None
-        return isinstance(marker, dict) and marker == {
-            "schema": 1, "owner_id": owner_id}
-
-    @staticmethod
     def _matches_expected(record, expected):
-        return (set(record) == set(expected) | {"source", "uid"} and
+        return (set(expected) == NATIVE_FIELDS and isinstance(record, dict) and
+                set(record) == set(expected) | {"source"} and
                 record.get("source") == "database" and
                 all(record.get(key) == value for key, value in expected.items()))
-
-    @staticmethod
-    def _matches_same_record_except_enabled(record, expected):
-        if (set(record) != set(expected) | {"source", "uid"} or
-                record.get("source") != "database" or
-                type(record.get("enabled")) is not bool):
-            return False
-        return all(record.get(key) == value for key, value in expected.items()
-                   if key != "enabled")
 
     @staticmethod
     def _saved_entry_matches_owner(owner_id, expected):
@@ -157,10 +154,7 @@ class MoonrakerWebcamRegistry:
                     parsed.path != "/" or parsed.query or parsed.fragment or
                     parsed.username or parsed.password or not parsed.hostname):
                 return False
-            if type(expected.get("enabled")) is not bool:
-                return False
-            canonical = camera_entry(
-                owner_id, parsed.hostname, enabled=expected["enabled"])
+            canonical = camera_entry(owner_id, parsed.hostname)
         except (ValueError, WebcamRegistryError):
             return False
         return expected == canonical
@@ -169,150 +163,106 @@ class MoonrakerWebcamRegistry:
         """Add one row or recognize the same exact owner row; never overwrite."""
         if type(enabled) is not bool:
             raise WebcamRegistryError("Camera enabled state is invalid")
-        expected = camera_entry(owner_id, host, enabled=enabled)
+        expected = camera_entry(owner_id, host)
         self._require_native_loopback_trust()
         current = self._list()
-        owned = [item for item in current if self._owner_matches(item, owner_id)]
-        if owned:
-            if len(owned) != 1:
+        named = [item for item in current if item.get("name") == expected["name"]]
+        if named:
+            if len(named) != 1 or not self._matches_expected(named[0], expected):
                 raise WebcamRegistryError("Owned camera record is duplicated or changed")
-            uid = owned[0].get("uid")
-            if not isinstance(uid, str) or not uid:
-                raise WebcamRegistryError("Owned camera record has no native UID")
-            current_entry = dict(expected)
-            state = owned[0].get("enabled")
-            if type(state) is not bool:
-                raise WebcamRegistryError("Owned camera enabled state is invalid")
-            current_entry["enabled"] = state
-            if not self._matches_expected(owned[0], current_entry):
-                raise WebcamRegistryError("Owned camera record is duplicated or changed")
-            saved = {"uid": uid, "entry": current_entry}
-            return self.set_enabled(owner_id, saved, enabled)
-        if any(item.get("name") == OWNER_NAME for item in current):
-            raise WebcamRegistryError("A camera already uses the reserved name")
+            return {"owner_id": owner_id, "name": expected["name"], "entry": expected}
 
         request_body = dict(expected)
         try:
-            result = self._request("POST", "/server/webcams/item", request_body)
-            created = result.get("webcam")
+            self._request("POST", "/server/webcams/item", request_body)
         except WebcamRegistryError:
             # A lost response can follow a committed native write. Reconcile
-            # through the read-only list and only adopt the unique exact marker.
-            created = None
-        if isinstance(created, dict) and self._matches_expected(created, expected):
-            uid = created.get("uid")
-            if isinstance(uid, str) and uid:
-                return {"uid": uid, "entry": expected}
+            # by listing and accepting only one exact native name/field match.
+            pass
         current = self._list()
-        owned = [item for item in current if self._owner_matches(item, owner_id)]
-        if len(owned) != 1 or not self._matches_expected(owned[0], expected):
+        named = [item for item in current if item.get("name") == expected["name"]]
+        if len(named) != 1 or not self._matches_expected(named[0], expected):
             raise WebcamRegistryError("Native webcam registration was not verified")
-        uid = owned[0].get("uid")
-        if not isinstance(uid, str) or not uid:
-            raise WebcamRegistryError("Native webcam record has no verifiable UID")
-        return {"uid": uid, "entry": expected}
-
-    def set_enabled(self, owner_id, saved_record, enabled):
-        """Change only the enabled bit of the exact registered record."""
-        if type(enabled) is not bool:
-            raise WebcamRegistryError("Camera enabled state is invalid")
-        if (not isinstance(saved_record, dict) or
-                set(saved_record) != {"uid", "entry"} or
-                not isinstance(saved_record.get("entry"), dict)):
-            raise WebcamRegistryError("Saved camera ownership record is malformed")
-        current_entry = saved_record["entry"]
-        if not self._saved_entry_matches_owner(owner_id, current_entry):
-            raise WebcamRegistryError("Saved camera ownership identity does not match")
-        uid = saved_record.get("uid")
-        if not isinstance(uid, str) or not uid:
-            raise WebcamRegistryError("Saved camera UID is invalid")
-        self._require_native_loopback_trust()
-        records = self._list()
-        owned = [item for item in records if self._owner_matches(item, owner_id)]
-        matching = [item for item in records if item.get("uid") == uid]
-        if (len(owned) != 1 or len(matching) != 1 or owned[0] is not matching[0] or
-                not self._matches_same_record_except_enabled(matching[0], current_entry)):
-            raise WebcamRegistryError("Camera record changed; preserving it for review")
-        updated_entry = dict(current_entry)
-        updated_entry["enabled"] = enabled
-        if current_entry["enabled"] != enabled:
-            self._request("POST", "/server/webcams/item", {
-                "uid": uid, "enabled": enabled})
-        remaining = self._list()
-        owned = [item for item in remaining if self._owner_matches(item, owner_id)]
-        if (len(owned) != 1 or not self._matches_expected(owned[0], updated_entry) or
-                owned[0].get("uid") != uid):
-            raise WebcamRegistryError("Native camera enabled state was not verified")
-        return {"uid": uid, "entry": updated_entry}
+        return {"owner_id": owner_id, "name": expected["name"], "entry": expected}
 
     def verify_owned(self, owner_id, saved_record):
-        """Read-only verification of the exact native row and enabled state."""
+        """Read-only verification of the exact registry-owned native row."""
         if (not isinstance(saved_record, dict) or
-                set(saved_record) != {"uid", "entry"} or
+                set(saved_record) != {"owner_id", "name", "entry"} or
+                saved_record.get("owner_id") != owner_id or
                 not isinstance(saved_record.get("entry"), dict) or
                 not self._saved_entry_matches_owner(owner_id, saved_record["entry"])):
             raise WebcamRegistryError("Saved camera ownership record is malformed")
-        uid = saved_record.get("uid")
-        if not isinstance(uid, str) or not uid:
-            raise WebcamRegistryError("Saved camera UID is invalid")
+        name = saved_record.get("name")
+        if name != camera_name(owner_id) or saved_record["entry"].get("name") != name:
+            raise WebcamRegistryError("Saved camera name does not match its owner identity")
         self._require_native_loopback_trust()
         records = self._list()
-        owned = [item for item in records if self._owner_matches(item, owner_id)]
-        matching = [item for item in records if item.get("uid") == uid]
-        if (len(owned) != 1 or len(matching) != 1 or owned[0] is not matching[0] or
-                not self._matches_expected(matching[0], saved_record["entry"])):
+        matching = [item for item in records if item.get("name") == name]
+        if len(matching) != 1 or not self._matches_expected(matching[0], saved_record["entry"]):
             raise WebcamRegistryError("Native camera ownership record failed verification")
         return True
 
     def remove_by_owner(self, owner_id, host):
-        """Recover a record created before its UID reached the local registry."""
+        """Recover a record created before local ownership publication."""
         self._require_native_loopback_trust()
         records = self._list()
-        owned = [item for item in records if self._owner_matches(item, owner_id)]
-        if not owned:
+        expected = camera_entry(owner_id, host)
+        named = [item for item in records if item.get("name") == expected["name"]]
+        if not named:
             return True
-        if len(owned) != 1 or type(owned[0].get("enabled")) is not bool:
+        if len(named) != 1 or not self._matches_expected(named[0], expected):
             raise WebcamRegistryError("Camera owner record is changed or ambiguous")
-        expected = camera_entry(owner_id, host, enabled=owned[0]["enabled"])
-        if not self._matches_expected(owned[0], expected):
-            raise WebcamRegistryError("Camera owner record is changed or ambiguous")
-        uid = owned[0].get("uid")
-        if not isinstance(uid, str) or not uid:
-            raise WebcamRegistryError("Camera owner record has no verifiable UID")
-        return self.remove_owned(owner_id, {"uid": uid, "entry": expected})
+        return self.remove_owned(owner_id, {
+            "owner_id": owner_id, "name": expected["name"], "entry": expected})
 
     def remove_owned(self, owner_id, saved_record):
         """Delete only the same registered UID and unchanged owner-marked row."""
-        if not isinstance(saved_record, dict) or set(saved_record) != {"uid", "entry"}:
+        if (not isinstance(saved_record, dict) or
+                set(saved_record) != {"owner_id", "name", "entry"}):
             raise WebcamRegistryError("Saved camera ownership record is malformed")
-        uid = saved_record.get("uid")
+        if saved_record.get("owner_id") != owner_id:
+            raise WebcamRegistryError("Saved camera ownership identity does not match")
+        name = saved_record.get("name")
         expected = saved_record.get("entry")
-        extra = expected.get("extra_data") if isinstance(expected, dict) else None
-        marker = extra.get(OWNER_MARKER_KEY) if isinstance(extra, dict) else None
         if (not isinstance(owner_id, str) or not OWNER_ID_RE.fullmatch(owner_id) or
-                not isinstance(uid, str) or not uid or not isinstance(expected, dict) or
-                marker != {"schema": 1, "owner_id": owner_id} or
+                name != camera_name(owner_id) or not isinstance(expected, dict) or
+                expected.get("name") != name or
                 not self._saved_entry_matches_owner(owner_id, expected)):
             raise WebcamRegistryError("Saved camera ownership identity does not match")
         self._require_native_loopback_trust()
         current = self._list()
-        owner_records = [item for item in current
-                         if self._owner_matches(item, owner_id)]
-        if len(owner_records) > 1:
-            raise WebcamRegistryError("Duplicate camera ownership markers; preserving all records")
-        matches = [item for item in current if item.get("uid") == uid]
+        matches = [item for item in current if item.get("name") == name]
         if not matches:
-            if owner_records:
-                raise WebcamRegistryError("Camera ownership marker remains under another UID")
             return True
-        if (len(matches) != 1 or not self._owner_matches(matches[0], owner_id) or
-                len(owner_records) != 1 or owner_records[0] is not matches[0] or
-                not self._matches_same_record_except_enabled(matches[0], expected)):
+        if len(matches) != 1 or not self._matches_expected(matches[0], expected):
             raise WebcamRegistryError("Camera record changed; preserving it for review")
-        query = urllib.parse.urlencode({"uid": uid})
+        query = urllib.parse.urlencode({"name": name})
         self._request("DELETE", "/server/webcams/item?" + query)
         remaining = self._list()
-        if any(item.get("uid") == uid or self._owner_matches(item, owner_id)
-               for item in remaining):
+        if any(item.get("name") == name for item in remaining):
             raise WebcamRegistryError("Native webcam record remains after removal")
+        return True
+
+    def remove_legacy_pending(self, owner_id, host):
+        """Rollback the pre-v20 fixed-name row recorded by an old journal."""
+        camera_name(owner_id)
+        self._require_native_loopback_trust()
+        expected = {
+            "name": OWNER_NAME, "location": "printer", "service": "iframe",
+            "target_fps": 15,
+            "stream_url": "http://{}:{}/".format(host, CAMERA_PORT),
+            "snapshot_url": "", "flip_horizontal": False,
+            "flip_vertical": False, "rotation": 0,
+        }
+        rows = [item for item in self._list() if item.get("name") == OWNER_NAME]
+        if not rows:
+            return True
+        if len(rows) != 1 or not self._matches_expected(rows[0], expected):
+            raise WebcamRegistryError(
+                "The legacy pending webcam row differs from its install journal")
+        self._request("DELETE", "/server/webcams/item?" +
+                      urllib.parse.urlencode({"name": OWNER_NAME}))
+        if any(item.get("name") == OWNER_NAME for item in self._list()):
+            raise WebcamRegistryError("The legacy pending webcam row remains")
         return True

@@ -432,3 +432,38 @@ credentials or change native trust settings. Core source is now 0.3.13-dev,
 recovery-v19. Focused Windows tests pass (16 registry, 2 lifecycle-ordering).
 The supported Linux recovery migration test remains assigned to GitHub Actions.
 No physical camera mutation has occurred.
+## Active checkpoint — Option 05 Moonraker compatibility correction (5 December 2026)
+
+- The owner authorized all work necessary to finish Option 05. Continue without
+  routine approval pauses. Existing movement/heating/homing/calibration/printing/
+  CFS-actuation/reboot restrictions remain in force.
+- Core 0.3.14-dev/recovery-v19 was installed successfully; the updater reported
+  approved stock reference preservation. Independent `--verify` passed stock
+  integrity, and both Fluidd and Mainsail procd services reported running.
+- The actual camera attempt failed because installed Creality Moonraker stores
+  webcam rows by name and normalizes away upstream `uid`, `enabled`, and
+  `extra_data`; native DELETE takes `name`. Native source was read-only inspected
+  at `/usr/share/moonraker/components/webcam.py`.
+- Transaction recovery found one exact row matching the pending Helper Script
+  create journal, verified local `_TRUSTED_USER_` authorization, and removed it
+  via Moonraker's supported API. The old v19 recovery then recreated the same
+  disabled row and failed again. Current target has a pending
+  `.stock-first-camera-webcam-transaction.json`; the camera feature is disabled,
+  no camera init script or go2rtc process is present, and the row is the only
+  webcam entry. Do not retry v19 recovery.
+- Local correction is in progress: native fields only, exact owned name/field
+  matching, DELETE by name, disable by row removal, and an exact legacy pending
+  journal recovery path. Package target is core 0.3.15-dev/recovery-v20.
+  Focused Python 3.15.2 tests passed 17/17. Broader POSIX tests cannot run under
+  this Windows Python; this session's WSL could not launch bash. GitHub Linux CI
+  must verify the complete suite after push.
+- Next: finish source/docs/diff review; commit/push and monitor CI; stage exact
+  package from the verified commit; update core so recovery-v20 is retained;
+  run v20 `--resume` to remove the journal-matched legacy row and verify stock;
+  activate the already installed disabled camera via Option 05; verify actual
+  ARMv7 execution and Fluidd/Mainsail streaming, snapshot, reconnect, native
+  Creality coexistence, and resource overhead. Keep all private artifacts and
+  unrelated `ïœ/` unchanged. No native service/configuration or hardware command
+  has been changed or issued.
+
+## Prior checkpoint — before the physical camera attempt

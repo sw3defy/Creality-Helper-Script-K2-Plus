@@ -54,7 +54,7 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         prepare.assert_not_called()
         lifecycle.recovery.transact_static_feature.assert_not_called()
 
-    def test_native_webcam_row_is_enabled_only_after_service_activation(self):
+    def test_native_webcam_row_is_registered_transactionally_before_service_start(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"
         lifecycle.recovery = mock.Mock()
@@ -62,18 +62,16 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         lifecycle._camera_sources = mock.Mock(return_value={})
         events = []
         native_client = mock.Mock()
-        native_client.preflight_install.side_effect = lambda: events.append(
+        native_client.preflight_install.side_effect = lambda *_args: events.append(
             "native-api-preflight")
         lifecycle._webcam_client = mock.Mock(return_value=native_client)
 
         def ensure_row(*, enabled=True):
-            events.append("webcam-enabled" if enabled else "webcam-disabled")
-            return {"uid": "fixture",
-                    "entry": {"enabled": enabled}}
+            events.append("native-webcam-row-registered")
+            return {"owner_id": "owner", "name": "Stock First Camera",
+                    "entry": {"name": "Stock First Camera"}}
 
         lifecycle._ensure_webcam_record = ensure_row
-        lifecycle._save_webcam_record = lambda saved: events.append(
-            "ownership-published-" + str(saved["entry"]["enabled"]).lower())
         registry = {"features": {}}
         with service.feature_profile("camera"), \
                 mock.patch.object(service, "_read_registry",
@@ -90,8 +88,8 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
                 confirm=lambda _message: True, fault_hook=None)
         self.assertTrue(result)
         self.assertEqual(events, [
-            "native-api-preflight", "webcam-disabled",
-            "owned-service-healthy", "webcam-enabled"])
+            "native-api-preflight", "native-webcam-row-registered",
+            "owned-service-healthy"])
 
 
 class CameraWebcamJournalTests(unittest.TestCase):
@@ -124,20 +122,22 @@ class CameraWebcamJournalTests(unittest.TestCase):
         retained_payload = independent / "scripts" / "stock-first-feature-payload"
         retained_payload.mkdir(parents=True)
         (retained_payload / "camera-webcam-registry.py").write_text("recovery", encoding="ascii")
-        saved_enabled = {"uid": "camera-1", "entry": {"enabled": True}}
-        saved_disabled = {"uid": "camera-1", "entry": {"enabled": False}}
         calls = []
 
         class Client:
             def ensure_present(self, _owner, _host, *, enabled=True):
                 calls.append(("ensure", enabled))
-                return saved_enabled if enabled else saved_disabled
+                return {"owner_id": owner_id, "name": "Stock First Camera",
+                        "entry": {"name": "Stock First Camera"}}
 
             def remove_by_owner(self, *_args):
                 calls.append(("remove",))
 
             def remove_owned(self, _owner, _saved):
                 calls.append(("remove-owned",))
+
+            def remove_legacy_pending(self, *_args):
+                calls.append(("remove-legacy",))
 
         camera_module = type("CameraRegistry", (), {
             "MoonrakerWebcamRegistry": Client,
@@ -221,8 +221,8 @@ class CameraWebcamJournalTests(unittest.TestCase):
             self.assertTrue(service.recover_camera_webcam_journal(
                 str(independent), str(app_root)))
 
-        self.assertEqual(calls, [("ensure", True), ("ensure", False),
-                                 ("remove-owned",), ("remove",)])
+        self.assertEqual(calls, [("ensure", True), ("remove-legacy",),
+                                 ("remove",), ("remove-legacy",)])
         self.assertIsNone(registry["features"]["camera"]["webcam"])
         self.assertFalse((root / service.CAMERA_WEBCAM_JOURNAL).exists())
         self.assertEqual((service.FEATURE_ID, service.FEATURE_REL,

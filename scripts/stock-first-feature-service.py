@@ -696,12 +696,16 @@ def _replace_registry(bootstrap, registry_path, app_root, registry):
 
 
 def update_camera_record_enabled(app_root, enabled):
-    """Transactionally reconcile the exact native row and its local ownership."""
+    """Map feature visibility to supported native webcam API operations.
+
+    Creality Moonraker has no webcam ``enabled`` field. A disabled camera
+    feature therefore removes its exact owned row; enabling it creates the row.
+    """
     if type(enabled) is not bool:
         raise FeatureError("Camera enabled state is invalid")
     return _camera_webcam_transaction(
-        app_root, "ensure", enabled=enabled,
-        create_if_missing=False)
+        app_root, "ensure" if enabled else "remove",
+        enabled=enabled, create_if_missing=enabled)
 
 
 def _camera_webcam_transaction(app_root, operation, *, enabled=False,
@@ -771,7 +775,6 @@ def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
             fault_hook("prepared")
 
         if operation == "ensure":
-            # Recovery always rolls an interrupted enable back to disabled.
             if saved is None and not create_if_missing:
                 client.remove_by_owner(identity["owner_id"], identity["printer_host"])
                 saved = None
@@ -839,20 +842,13 @@ def recover_camera_webcam_journal(independent_root, app_root):
     module = _import(module_path, "stock_first_independent_camera_webcam_recovery")
     client = module.MoonrakerWebcamRegistry()
     camera = registry.get("features", {}).get("camera") if registry else None
-    if (journal["operation"] == "remove" or not isinstance(camera, dict) or
-            (not journal["create_if_missing"] and
-             not isinstance(camera.get("webcam"), dict))):
-        client.remove_by_owner(journal["owner_id"], journal["printer_host"])
-        saved = None
+    # Recovery always leaves the optional camera disabled. The native API has
+    # no enabled bit, so reconcile by removing only the exact owned record.
+    if isinstance(camera, dict) and isinstance(camera.get("webcam"), dict):
+        client.remove_owned(journal["owner_id"], camera["webcam"])
     else:
-        # An interrupted activation is deliberately rolled back to disabled.
-        saved = client.ensure_present(
-            journal["owner_id"], journal["printer_host"], enabled=False)
-        replacement = json.loads(json.dumps(registry))
-        replacement["features"]["camera"]["webcam"] = saved
-        core.atomic_registry_update(
-            registry_path, app_root, replacement,
-            core.registry_digest(replacement))
+        client.remove_legacy_pending(journal["owner_id"], journal["printer_host"])
+    saved = None
     if isinstance(camera, dict) and (saved is None):
         replacement = json.loads(json.dumps(registry))
         replacement["features"]["camera"]["webcam"] = None
@@ -2229,10 +2225,11 @@ class CameraLifecycle(FluiddLifecycle):
             raise FeatureError("Camera Support is already installed; use its update flow")
         # Fail before publishing any files if native Moonraker does not
         # authorize this service's exact webcam API path.
-        self._webcam_client(registry).preflight_install()
+        owner_id = str(uuid.uuid4())
+        self._webcam_client(registry).preflight_install(owner_id)
         files = prepare_camera_files(
             binary_path, printer_host, expected_sha256=expected_sha256,
-            source_files=self._camera_sources(registry))
+            source_files=self._camera_sources(registry), owner_id=owner_id)
         if not (confirm or self.recovery.ui.confirm)(
                 "Install and enable pinned go2rtc Camera Support with the native Creality camera source?"):
             return False
@@ -2241,12 +2238,11 @@ class CameraLifecycle(FluiddLifecycle):
                 confirm=lambda _message: True, fault_hook=fault_hook):
             raise FeatureError("Camera Support files were not transactionally installed")
         try:
-            saved = self._ensure_webcam_record(enabled=False)
+            saved = self._ensure_webcam_record(enabled=True)
             if not activate_procd(self.app_root, self.recovery,
                                   confirm=lambda _message: True,
                                   fault_hook=fault_hook):
                 raise FeatureError("The camera service did not reach its verified active state")
-            saved = self._ensure_webcam_record(enabled=True)
             return True
         except BaseException as error:
             try:
@@ -2299,13 +2295,12 @@ class CameraLifecycle(FluiddLifecycle):
         if not (confirm or self.recovery.ui.confirm)(
                 "Enable and start Camera Support with its verified native webcam record?"):
             return False
-        saved = self._ensure_webcam_record(enabled=False)
+        saved = self._ensure_webcam_record(enabled=True)
         try:
             if not activate_procd(self.app_root, self.recovery,
                                   confirm=lambda _message: True,
                                   fault_hook=fault_hook):
                 raise FeatureError("The camera service did not reach its verified active state")
-            saved = self._ensure_webcam_record(enabled=True)
             return True
         except BaseException as error:
             try:
@@ -2372,12 +2367,10 @@ class CameraLifecycle(FluiddLifecycle):
             return False
         _path, registry = _read_registry(self.bootstrap, self.app_root)
         feature = registry["features"][FEATURE_ID]
-        if not isinstance(feature.get("webcam"), dict):
-            raise FeatureError("The native webcam ownership record is missing; repair it before update")
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook,
-                feature_metadata={"webcam": feature["webcam"]}):
+                feature_metadata={"webcam": None}):
             if was_active:
                 self.activate(confirm=lambda _message: True)
             return False

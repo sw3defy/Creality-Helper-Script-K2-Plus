@@ -525,3 +525,23 @@ worktree now additionally includes `scripts/stock-first-bootstrap.py` and
 exact 0.3.13-dev/recovery-v19 package and seek explicit package-update approval
 before physical deployment. Do not modify native configuration or bypass the
 Home-Z/motion hold.
+
+## Latest live checkpoint — native webcam schema correction (5 December 2026)
+
+Core 0.3.14-dev/recovery-v19 was installed and the approved reference remained
+verified. The first Option 05 installation then exposed a target-specific API
+mismatch: installed Creality Moonraker normalizes webcam records, stores them
+by name, and does not expose a UID, enabled flag, or extra_data ownership marker.
+The legacy v19 recovery logic could not reconcile its pending write and, when
+retried, attempted to create an unsupported disabled record. The resulting
+attempt-created row was checked against its pending root-only journal and
+removed through native Moonraker's DELETE-by-name API; v19 then recreated it.
+
+Current target state: core 0.3.14-dev, recovery v19, Fluidd/Mainsail services
+available, camera feature disabled, one pending camera registry journal and
+its exact transaction row, with no go2rtc process. Do not retry v19 recovery.
+Corrected source for 0.3.15-dev/recovery-v20 uses only the native field set,
+tracks the exact name/entry in the Helper Script registry, and removes the row
+when disabled. Focused offline camera tests pass 17/17; Linux CI and physical
+recovery/install/browser acceptance remain pending. The motion safety hold
+remains active.

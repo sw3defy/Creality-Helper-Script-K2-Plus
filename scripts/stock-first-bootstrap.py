@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.14-dev"
+APP_VERSION = "0.3.15-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -76,9 +76,8 @@ FLUIDD_PRESENTATION_KEYS = frozenset((
     "native_tree_sha256", "public_tree_sha256", "package_sha256",
     "reference_identity_sha256", "reference_manifest_sha256"))
 CAMERA_WEBCAM_KEYS = frozenset((
-    "name", "location", "service", "enabled", "icon", "target_fps",
-    "target_fps_idle", "stream_url", "snapshot_url", "flip_horizontal",
-    "flip_vertical", "rotation", "aspect_ratio", "extra_data"))
+    "name", "location", "service", "target_fps", "stream_url",
+    "snapshot_url", "flip_horizontal", "flip_vertical", "rotation"))
 CAMERA_OWNER_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 CAMERA_HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
@@ -302,42 +301,37 @@ def validate_registry_data(registry, app_root, verify_files=True):
         if "webcam" in feature:
             webcam = feature["webcam"]
             entry = webcam.get("entry") if isinstance(webcam, dict) else None
-            extra = entry.get("extra_data") if isinstance(entry, dict) else None
-            marker = extra.get("stock_first_camera") if isinstance(extra, dict) else None
             match = CAMERA_STREAM_RE.fullmatch(
                 entry.get("stream_url", "") if isinstance(entry, dict) else "")
             host = match.group(1) if match else ""
-            owner_id = marker.get("owner_id") if isinstance(marker, dict) else None
-            if (feature_id != "camera" or feature["version"] != "1.9.15" or
-                    not isinstance(webcam, dict) or set(webcam) != {"uid", "entry"} or
-                    not isinstance(webcam.get("uid"), str) or
-                    not CAMERA_OWNER_RE.fullmatch(webcam["uid"]) or
-                    not isinstance(entry, dict) or set(entry) != CAMERA_WEBCAM_KEYS or
-                    entry.get("name") != "Stock First Camera" or
-                    entry.get("location") != "printer" or entry.get("service") != "iframe" or
-                    type(entry.get("enabled")) is not bool or entry.get("icon") != "mdiWebcam" or
-                    type(entry.get("target_fps")) is not int or entry["target_fps"] != 15 or
-                    type(entry.get("target_fps_idle")) is not int or entry["target_fps_idle"] != 5 or
-                    not match or not CAMERA_HOST_RE.fullmatch(host) or
-                    host.startswith(".") or host.endswith(".") or ".." in host or
-                    entry.get("snapshot_url") != "" or
-                    type(entry.get("flip_horizontal")) is not bool or entry["flip_horizontal"] or
-                    type(entry.get("flip_vertical")) is not bool or entry["flip_vertical"] or
-                    type(entry.get("rotation")) is not int or entry["rotation"] != 0 or
-                    entry.get("aspect_ratio") != "16:9" or
-                    not isinstance(extra, dict) or set(extra) != {"stock_first_camera"} or
-                    not isinstance(marker, dict) or set(marker) != {"schema", "owner_id"} or
-                    type(marker.get("schema")) is not int or marker["schema"] != 1 or
-                    not isinstance(owner_id, str) or not CAMERA_OWNER_RE.fullmatch(owner_id)):
-                raise RuntimeError("Camera webcam ownership record is invalid")
-            if verify_files:
-                camera_path = os.path.join(app_root, FEATURES_DIR, "camera", "camera.json")
-                camera = load_json_unique(camera_path)
-                if (not isinstance(camera, dict) or set(camera) != {"schema", "owner_id", "printer_host"} or
-                        type(camera.get("schema")) is not int or camera["schema"] != 1 or
-                        camera.get("owner_id") != owner_id or
-                        camera.get("printer_host") != host):
-                    raise RuntimeError("Camera webcam ownership does not match its installed identity")
+            if webcam is not None:
+                owner_id = webcam.get("owner_id") if isinstance(webcam, dict) else None
+                if (feature_id != "camera" or feature["version"] != "1.9.15" or
+                        not isinstance(webcam, dict) or set(webcam) != {"owner_id", "name", "entry"} or
+                        not isinstance(owner_id, str) or not CAMERA_OWNER_RE.fullmatch(owner_id) or
+                        webcam.get("name") != "Stock First Camera" or
+                        not isinstance(entry, dict) or set(entry) != CAMERA_WEBCAM_KEYS or
+                        entry.get("name") != webcam["name"] or
+                        entry.get("location") != "printer" or entry.get("service") != "iframe" or
+                        type(entry.get("target_fps")) is not int or entry["target_fps"] != 15 or
+                        not match or not CAMERA_HOST_RE.fullmatch(host) or
+                        host.startswith(".") or host.endswith(".") or ".." in host or
+                        entry.get("snapshot_url") != "" or
+                        type(entry.get("flip_horizontal")) is not bool or entry["flip_horizontal"] or
+                        type(entry.get("flip_vertical")) is not bool or entry["flip_vertical"] or
+                        type(entry.get("rotation")) is not int or entry["rotation"] != 0):
+                    raise RuntimeError("Camera webcam ownership record is invalid")
+                if verify_files:
+                    camera_path = os.path.join(app_root, FEATURES_DIR, "camera", "camera.json")
+                    camera = load_json_unique(camera_path)
+                    if (not isinstance(camera, dict) or set(camera) != {"schema", "owner_id", "printer_host"} or
+                            type(camera.get("schema")) is not int or camera["schema"] != 1 or
+                            camera.get("owner_id") != owner_id or
+                            camera.get("printer_host") != host):
+                        raise RuntimeError("Camera webcam ownership does not match its installed identity")
+            elif (feature_id != "camera" or feature["version"] != "1.9.15" or
+                  feature.get("transaction_state") != "disabled"):
+                raise RuntimeError("Only disabled Camera Support may have no native webcam record")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
@@ -1163,7 +1157,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v19"
+RECOVERY_STORE = "approved-recovery-v20"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2294,9 +2288,11 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     install = os.path.join(udisk_root, APP_NAME)
     if os.path.lexists(os.path.join(udisk_root, FEATURE_UPDATE_JOURNAL)):
         raise RuntimeError("Resume the pending optional feature transaction from independent recovery first.")
-    if os.path.lexists(os.path.join(
-            udisk_root, ".stock-first-camera-webcam-transaction.json")):
-        raise RuntimeError("Resume the pending camera registry transaction from independent recovery first.")
+    pending_camera_webcam = os.path.lexists(os.path.join(
+        udisk_root, ".stock-first-camera-webcam-transaction.json"))
+    if pending_camera_webcam and not update:
+        raise RuntimeError(
+            "Update independently retained recovery support before resuming the pending camera registry transaction.")
     if os.path.lexists(os.path.join(udisk_root, ".stock-first-recovery.json")):
         raise RuntimeError("Resume the pending Complete Uninstall from independent recovery first.")
     started = time.perf_counter()

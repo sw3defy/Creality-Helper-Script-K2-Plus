@@ -1,5 +1,17 @@
 # Development changelog
 
+## 0.3.15-dev — 5 December 2026
+
+- Corrected Option 05 webcam registration for the installed Creality Moonraker
+  API, which stores webcam records by name and omits upstream `uid`, `enabled`,
+  and `extra_data` fields.
+- Camera disable/removal now removes only the exact registry-owned native row;
+  interrupted recovery leaves the feature disabled and reconciles the row by
+  native name/fields. Recovery support advances to v20 and can clean the exact
+  legacy pending transaction created by the 0.3.14 attempt.
+- Target migration, go2rtc execution, browser streaming, reconnection, and
+  resource acceptance remain pending Linux CI and physical verification.
+
 This log records verified development milestones on `development/stock-first`.
 It is not a public release history. Executable publication and public
 installation remain disabled.

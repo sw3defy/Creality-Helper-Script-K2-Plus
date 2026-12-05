@@ -935,3 +935,23 @@ official release and verified at 5,092,480 bytes with SHA-256
 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`. ELF
 inspection found 32-bit little-endian ARM (`e_machine=40`) and no `PT_INTERP`.
 This is artifact validation only; it has not been run on the target.
+
+## TEST 01.05 — Native webcam registration correction — 5 December 2026
+
+- **PASS, offline, Python 3.15.2:** 17 targeted tests across camera registry,
+  install ordering, and interrupted webcam journal recovery. Fixtures reproduce
+  Creality Moonraker's actual normalized record shape and name-based delete API.
+- **FAIL, environment-limited:** the broader feature-service suite was invoked
+  from Windows and several POSIX-specific process/procd cases failed or were
+  unsupported; Linux-only bootstrap tests could not import `fcntl`. These are
+  not interpreted as product test failures. WSL could not start `bash` in this
+  Codex session.
+- **PENDING:** Linux CI for core 0.3.15-dev/recovery-v20; target update and
+  independent recovery of the pending native webcam transaction; actual ARMv7
+  go2rtc execution; live Fluidd/Mainsail stream, snapshot, reconnection, and
+  resource checks.
+- **Physical finding:** target `components/webcam.py` normalizes away fields
+  required by the previous UID/extra-data helper. A pending attempt-created row
+  was removed only after it exactly matched the transaction journal. The old
+  v19 recovery then recreated the incompatible disabled row; this remains a
+  pending transaction for v20 recovery.

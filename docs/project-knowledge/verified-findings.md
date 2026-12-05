@@ -1646,3 +1646,29 @@ transferred or installed. No target camera write or native change occurred.
 Target update and camera installation remain pending package review, Linux CI,
 and exact package approval. Keep the existing motion hold. No native config,
 service, database, or hardware state was changed.
+
+### Native Creality Moonraker webcam API behavior — 5 December 2026
+
+Read-only inspection of `/usr/share/moonraker/components/webcam.py` verified
+that `WebCam.from_web_request()` consumes `name`, `location`, `service`,
+`target_fps`, `stream_url`, `snapshot_url`, `flip_horizontal`,
+`flip_vertical`, and `rotation`. `_save_cam()` stores the database record keyed
+by name; `_list_webcams()` returns `WebCam.as_dict()` with `source`, but no
+database UID, `enabled`, `extra_data`, `target_fps_idle`, `icon`, or
+`aspect_ratio`. Native DELETE selects by `name`, not UID.
+
+The failed installation's root-only transaction journal and exact sole
+Moonraker row matched the attempted Stock First Camera record. The row was
+removed through native Moonraker's DELETE API after verifying trusted local
+identity and exact fields. The old v19 recovery routine then reproduced the
+same incompatibility by attempting to re-create an "enabled=false" row. No
+native service or configuration file was changed. The printer currently has a
+pending camera webcam transaction that must be resolved by updated independent
+recovery before any retry.
+
+The corrective source uses only native fields, stores ownership as an exact
+root-owned name/field record, removes the row on feature disable, deletes by
+name, and has a narrowly matched legacy-journal cleanup path. Core 0.3.15-dev
+and recovery-v20 are being prepared. Target execution of the correction,
+camera process startup, browser streaming, snapshot, reconnection, and resource
+measurements remain pending.

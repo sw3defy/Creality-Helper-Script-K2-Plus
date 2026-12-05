@@ -572,3 +572,23 @@ same independently bundled helper for rollback/recovery.
 This finding justifies core 0.3.13-dev and recovery-v19 source updates. Physical
 camera installation remains pending the exact package update and live API,
 browser, and resource acceptance.
+
+## Native Moonraker webcam records use native fields and name identity
+
+The installed Creality Moonraker's `components/webcam.py` discards upstream
+webcam `uid`, `enabled`, `extra_data`, `icon`, `target_fps_idle`, and
+`aspect_ratio` fields. Its database rows are keyed by `name`, and DELETE uses
+that name. Camera ownership must therefore be represented in the Helper Script
+ownership registry using the exact native field projection, and deletion must
+require a byte-for-byte field match plus `source == "database"` before DELETE
+by name. A disabled camera feature removes its webcam row; the native API has
+no enable flag. Interrupted camera recovery leaves the feature disabled and
+removes only the exact pending owned record. The v19 UID/marker protocol is
+incompatible with this firmware and must not be used for new installs.
+
+The first physical attempt confirmed the mismatch: native Moonraker normalized
+the posted object, after which v19 rollback could not recognize its own row.
+Core 0.3.15-dev/recovery-v20 adds native-schema handling and a guarded legacy
+journal cleanup before Option 05 is retried. This decision does not authorize
+changes to native Moonraker code/configuration or the database files directly;
+all webcam mutations use the authorized native API.
