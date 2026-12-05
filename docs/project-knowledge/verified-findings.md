@@ -1695,3 +1695,33 @@ name, and has a narrowly matched legacy-journal cleanup path. Core 0.3.15-dev
 and recovery-v20 are being prepared. Target execution of the correction,
 camera process startup, browser streaming, snapshot, reconnection, and resource
 measurements remain pending.
+
+
+### Option 05 frontend update and camera UI follow-up ? 5 December 2026
+
+The target camera feature is installed and its independently owned service is
+active. The core-owned Fluidd and Mainsail wrappers were refreshed through the
+normal feature lifecycle to include the nonce-bound camera authorization
+listener. Both served bridge endpoints returned HTTP 200 and contained that
+listener. Full Mainsail reconnected to native Moonraker and the browser showed
+live native standby, temperature, file-list and macro information. Native
+Creality camera services were left unchanged.
+
+Actual camera UI acceptance remains blocked. Fluidd shows the owned camera row,
+but its browser profile is disabled and requires a usable snapshot URL and
+aspect ratio. The owned WebRTC viewer provides authenticated in-frame JPEG
+download but no separate snapshot URL. Mainsail lists the Moonraker webcam row,
+but the inspected settings preview did not display live video. A standalone
+camera page correctly refuses unauthenticated access. These observations do
+not establish a broken native camera source or relay. Reuse the original Helper
+Script's proven frontend camera integration and adapt only its necessary routing
+and configuration to ownership, native authentication and reversibility. Do
+not introduce another transport or weaken authentication.
+
+A separate Fluidd lifecycle defect was fixed in source: update metadata was
+evaluated while the active owned presentation obscured native
+`/usr/share/fluidd`. Updates now restore the native route before metadata
+validation and re-enable the previous route if preparation fails. Two targeted
+Python 3.15.2 regressions passed. Physical disable/update/enable succeeded and
+Full Fluidd health passed. No movement, heat, homing, calibration, CFS
+operation, printing, reboot, or native modification occurred.

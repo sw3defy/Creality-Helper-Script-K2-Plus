@@ -686,3 +686,15 @@ feature service suite and Linux-only bootstrap suite could not be established
 on this Windows session (`fcntl` and POSIX process semantics are unavailable);
 GitHub Linux CI is pending. Actual v20 recovery, target go2rtc startup and
 browser camera acceptance are not yet verified.
+
+
+## Option 05 camera frontend setup ? 5 December 2026
+
+The physical camera UI was not accepted. Fluidd requires a valid snapshot URL
+and aspect ratio before enabling its camera profile; the current authenticated
+iframe player provides canvas JPEG download but no distinct snapshot endpoint.
+Mainsail lists the camera row from native Moonraker, but no live preview was
+observed in the inspected settings view. The camera server correctly rejects
+unauthenticated standalone viewing. Reuse the original Helper Script's proven
+frontend camera configuration; do not expose unauthenticated snapshots or
+introduce a new transport.

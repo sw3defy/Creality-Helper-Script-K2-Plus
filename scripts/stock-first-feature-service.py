@@ -2091,17 +2091,26 @@ class FluiddLifecycle:
                 "Update the independently owned {} files, preserving native Creality services?".format(
                     FEATURE_LABEL)):
             return False
-        server_source = _core_owned_source(
-            registry, self.app_root, RECOVERY_SERVER_REL)
-        files = prepare_fluidd_files(
-            archive_path, expected_sha256, server_source=server_source)
-        feature_metadata = (fluidd_presentation_metadata(files, self.app_root)
-                            if FEATURE_ID == "fluidd" else None)
         was_active = feature.get("transaction_state") == "active"
         if was_active:
             disabled = self.disable(confirm=lambda _message: True)
             if not disabled:
                 return False
+        try:
+            server_source = _core_owned_source(
+                registry, self.app_root, RECOVERY_SERVER_REL)
+            files = prepare_fluidd_files(
+                archive_path, expected_sha256, server_source=server_source)
+            # An active Full Fluidd presentation overlays /usr/share/fluidd.
+            # Verify its replacement metadata only after the owned route is
+            # disabled and native Fluidd is visible again.
+            feature_metadata = (fluidd_presentation_metadata(files, self.app_root)
+                                if FEATURE_ID == "fluidd" else None)
+        except BaseException:
+            if was_active:
+                activate_procd(self.app_root, self.recovery,
+                               confirm=lambda _message: True)
+            raise
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook,

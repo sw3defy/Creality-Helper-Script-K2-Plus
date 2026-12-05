@@ -346,6 +346,63 @@ class FluiddPackageBindingTests(unittest.TestCase):
             "feature_metadata"], {"presentation": {"fixture": True}})
         metadata.assert_called_once()
 
+    def test_active_update_restores_native_route_before_metadata_validation(self):
+        feature = {"version": service.FEATURE_VERSION,
+                   "transaction_state": "active", "owned_paths": []}
+        registry = {"features": dict(self.registry["features"], fluidd=feature)}
+        lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
+        events = []
+
+        def metadata(*_args, **_kwargs):
+            events.append("metadata")
+            self.assertEqual(events[0], "disabled")
+            return {"presentation": {"fixture": True}}
+
+        with mock.patch.object(service, "_read_registry",
+                               return_value=("registry", registry)), \
+                mock.patch.object(service, "disable_procd",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("disabled") or True), \
+                mock.patch.object(service, "_core_owned_source",
+                                  return_value="core-source"), \
+                mock.patch.object(service, "prepare_fluidd_files",
+                                  return_value={}), \
+                mock.patch.object(service, "fluidd_presentation_metadata",
+                                  side_effect=metadata), \
+                mock.patch.object(self.recovery, "transact_static_feature",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("transaction") or True), \
+                mock.patch.object(service, "activate_procd",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("activated") or {"active": True}):
+            self.assertEqual({"active": True}, lifecycle.update(
+                "official-fluidd.zip", confirm=lambda _message: True))
+
+        self.assertEqual(["disabled", "metadata", "transaction", "activated"],
+                         events)
+
+    def test_active_update_reactivates_if_metadata_preparation_fails(self):
+        feature = {"version": service.FEATURE_VERSION,
+                   "transaction_state": "active", "owned_paths": []}
+        registry = {"features": dict(self.registry["features"], fluidd=feature)}
+        lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
+        with mock.patch.object(service, "_read_registry",
+                               return_value=("registry", registry)), \
+                mock.patch.object(service, "disable_procd", return_value=True), \
+                mock.patch.object(service, "_core_owned_source",
+                                  return_value="core-source"), \
+                mock.patch.object(service, "prepare_fluidd_files", return_value={}), \
+                mock.patch.object(service, "fluidd_presentation_metadata",
+                                  side_effect=service.FeatureError("metadata rejected")), \
+                mock.patch.object(service, "activate_procd",
+                                  return_value={"active": True}) as activate, \
+                mock.patch.object(self.recovery, "transact_static_feature") as transact:
+            with self.assertRaisesRegex(service.FeatureError, "metadata rejected"):
+                lifecycle.update("official-fluidd.zip",
+                                 confirm=lambda _message: True)
+        activate.assert_called_once()
+        transact.assert_not_called()
+
     def test_fluidd_route_reuses_exact_registered_feature_bridge(self):
         feature_root = self.app_root / pathlib.Path(service.FEATURE_REL)
         feature_root.mkdir(parents=True, mode=0o700)

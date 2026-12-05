@@ -975,3 +975,27 @@ This is artifact validation only; it has not been run on the target.
   was removed only after it exactly matched the transaction journal. The old
   v19 recovery then recreated the incompatible disabled row; this remains a
   pending transaction for v20 recovery.
+
+## Option 05 practical frontend follow-up ? 5 December 2026
+
+- **PASS, physical:** the installed camera feature service is active. Native
+  Creality camera services were not changed.
+- **PASS, physical browser:** Full Mainsail v2.19.0 reconnected to native
+  Moonraker after refreshing the owned server wrapper and displayed native
+  standby, temperature, file-list and macro data. Live camera video was not
+  visually verified.
+- **PASS, physical browser:** Full Fluidd v1.38.1 and Mainsail are served on
+  their required ports; both served authorization bridges include the owned
+  camera iframe listener. The webcam row appears in both frontends' settings.
+- **PASS, offline, Python 3.15.2:** two focused regressions cover active Fluidd
+  update ordering and reactivation when package preparation fails.
+- **PASS, physical lifecycle:** Full Fluidd disable, static update and re-enable
+  completed; post-enable health passed.
+- **BLOCKED, camera UI acceptance:** Fluidd's local profile is disabled and
+  requires a valid snapshot URL and aspect ratio. The owned iframe player has
+  authenticated in-frame JPEG capture but no standalone snapshot route.
+  Mainsail lists the webcam row, but its settings preview did not open live
+  video. Do not mark Option 05 complete until both apps show advancing video
+  and snapshot behavior is verified.
+- Historical ARMv7 and workstation relay results remain separate evidence and
+  do not prove this target's frontend camera acceptance.

@@ -1,31 +1,42 @@
-## Active checkpoint — Option 05 camera integration (5 December 2026)
+## Active checkpoint — Option 05 practical camera verification (5 December 2026)
 
-- Latest pushed source is `3f2132176d7214a27fa56079088857dd45429386`; its
-  Actions run passed Python 3.15.2 and 3.9.25. New local fix is not yet pushed.
-- Core 0.3.15-dev/recovery-v20 update succeeded. Full Fluidd 4408 and Mainsail
-  4409 were observed loading native printer state in their actual browser tabs.
-- Option 05 activation registered the camera service, then failed its
-  post-publication stock check before go2rtc startup. Recovery-v20 removed the
-  exact registered camera service files before publishing the disabled state;
-  registry validation failed with ENOENT. A second recovery reproduced it.
-  Current target still has the pending procd journal, camera registry active,
-  its three exact registered init/boot resources absent, and the native webcam
-  record present. No camera process started; no native file or service changed.
-- Root causes: (1) the checker allowlist excluded camera procd resources, so
-  activation's post-check returned 1; (2) recovery deleted registry-bound
-  resources before publishing the disabled registry. Recovery ordering is
-  corrected, and the checker now permits only the three exact camera service
-  paths. The target transaction has been safely recovered: camera is disabled,
-  no pending transaction or webcam record remains, and recovery history records
-  success. Stock integrity then passed (return code 0). Core 0.3.17-dev and
-  recovery-v22 are prepared in source. Commit `8f29b68` and its Actions run
-  passed both Python versions; this follow-up is still local.
-- Next: run focused checker/lifecycle regressions, commit/push and verify CI;
-  update to that exact package; retry Option 05 once. Verify ARMv7 go2rtc
-  execution plus Fluidd and Mainsail live video, snapshot, reconnect and native
-  Creality camera coexistence.
-- Keep motion, heating, homing, calibration, printing, CFS actuation and reboot
-  prohibited. Preserve unrelated untracked `\357\201\234/` and all retained
+- Branch: `development/stock-first`, based on pushed `8265ab5`. Preserve the
+  unrelated untracked `\357\201\234/` item. Do not stage or remove it.
+- The prior user's latest checkpoint supersedes historical status paragraphs
+  below: camera feature is now physically installed and its independently owned
+  service is running; Fluidd remains on 4408, Mainsail on 4409, native Moonraker
+  on 7125. Native Creality camera components remain untouched.
+- Both frontends load in the isolated Codex browser. Mainsail displays native
+  standby, temperature, file and macro data. The camera row exists in Fluidd
+  camera settings and Mainsail's native webcam settings. However, the practical
+  live video was not confirmed in either UI in this check. Fluidd's existing
+  camera profile is disabled and the form requires a usable snapshot URL and
+  aspect ratio. Its camera iframe currently provides its own authenticated
+  WebRTC player and JPEG download; no separate snapshot route exists. Opening
+  the viewer outside a frontend correctly says to open it from an authenticated
+  Fluidd/Mainsail session. Mainsail lists the camera row but a preview did not
+  open from the inspected settings action. Do not report frontend camera
+  acceptance until both real UI feeds visibly advance and snapshot works.
+- The old installed frontend wrappers lacked the core-owned nonce-bound camera
+  credential message listener. Normal Mainsail/Fluidd feature refreshes installed
+  the current owned wrappers. Both served bridge endpoints now include the
+  listener and return HTTP 200. Mainsail reconnected to native Moonraker and
+  displayed live state after retrying its connection panel.
+- A separate Fluidd active-update defect was fixed locally: package presentation
+  metadata was checked while the active Full Fluidd mount overlaid native
+  `/usr/share/fluidd`, causing a false native-ROM mismatch. Updates now disable
+  the owned route first, perform package/metadata validation with native Fluidd
+  visible, and reactivate the previous route if preparation fails. Two focused
+  Python 3.15.2 tests passed. A safe physical disable/update/enable sequence
+  succeeded, including static update and post-enable health.
+- Current local changes: `scripts/stock-first-feature-service.py` and
+  `tests/test_stock_first_feature_service.py`. No new camera architecture has
+  been added. Focus next on recovering the original Helper Script's proven
+  frontend camera settings/route and adapt only what Stock First requires; then
+  perform one real browser check. If that path is unavailable, document camera
+  UI acceptance as blocked instead of inventing another transport.
+- No movement, heat, homing, calibration, CFS operation, printing, reboot,
+  native file/service change, or user desktop/mouse interaction is authorized.
   staging/recovery artifacts.
 
 ## Historical checkpoint — Fluidd recovery (4 December 2026)
