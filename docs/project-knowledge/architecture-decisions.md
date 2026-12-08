@@ -764,10 +764,13 @@ Mainsail's owned server can supply the 4409 route. Fluidd is served by native
 nginx on 4408 and still needs an exact camera route there. A native nginx
 change is acceptable only after the feature ownership registry, stock
 integrity checker, feature disable/removal, and independent Revert-to-Stock
-recovery can all verify and restore the exact original file state. That
-lifecycle integration is not yet implemented; no physical deployment is
+recovery can all verify and restore the exact original file state. This
+lifecycle integration was implemented in the 0.3.22-dev/recovery-v24 source
+candidate and passed offline regression coverage. Its first physical update
+attempt was blocked by the incoming checker's expanded-root comparison against
+an older approved schema-3 reference. The follow-up correction is recorded
+below; physical camera acceptance remains incomplete.
 
-authorized or ready on the basis of the current source.
 ## Existing approved references remain immutable when checker scope expands
 
 When a checker adds a native root after a device's schema-3 reference has been

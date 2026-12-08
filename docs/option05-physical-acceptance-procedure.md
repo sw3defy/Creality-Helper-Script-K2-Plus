@@ -1,27 +1,34 @@
 # Option 05 Camera Support — proposed physical acceptance procedure
 
-**Status:** source/lifecycle implementation is being prepared for review on
-`development/stock-first`. No printer access or configuration change occurred
-for this correction. Option 05 is not physically installed or accepted by this
-assignment. This procedure is a proposal; its exact package identity is the
-published commit and CI result recorded in the handover after publication.
-It does not authorize Option 06.
+**Status:** the original 0.3.22-dev/v24 package was transferred under the
+owner's exact approval, but its update stopped before publication at the
+incoming integrity preflight. A narrowly scoped correction is now published
+and CI-verified on `development/stock-first`; a replacement package has been
+prepared. Option 05 is not physically installed or accepted. The replacement
+package requires fresh approval by its exact identity before transfer or
+printer mutation. This procedure does not authorize Option 06.
 
 ## Proposed package and preserved components
 
 | Item | Proposed identity |
 |---|---|
+| Source commit | `9b78c9616289567bc0d373a500a71762084e98a0` |
 | Core source version | `0.3.22-dev` |
 | Independent recovery support | v24, retaining earlier verified bundles and the device-specific approved reference |
 | Camera relay | Official go2rtc `v1.9.15`, `go2rtc_linux_arm`; previously verified SHA-256 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`; ELF32 little-endian ARM, `e_machine=40` |
+| Source archive | 4,894,720 bytes; SHA-256 `40813ea2c9e84fcff5c0024f1f7a9bd4a1e7b2a5b9d99000c0cc61bf6c45f483` |
+| Replacement deployment bundle | 8,077,889 bytes; SHA-256 `c472a71b9e6f5ee11fdb7edd471dcebd711e751bcd639f8ec9fd9e249c631327` |
 | Frontend ports | Full Fluidd 4408; Full Mainsail 4409; native Moonraker 7125 |
 | Moonraker | Original Creality source, configuration, authorization, database, and service remain unchanged |
 
-The final source archive must be regenerated from the published commit and its
-SHA-256 recorded before any transfer. The go2rtc binary digest above is a
-previously verified upstream asset; recheck it in the final package. Neither
-the older 0.3.21/v23 source archive nor its combined ZIP is the proposed
-0.3.22/v24 package.
+The replacement bundle contains the source archive from the listed commit and
+the previously verified go2rtc binary. The archive, binary and combined-bundle
+digests above were checked after package creation. The earlier approved bundle
+SHA `5db8a7e584e122fb9791c6a49b87e8a1d2c7f2fa6edc76b4c32ac50e2e5ddac5` is
+superseded for deployment because it lacks the published integrity correction.
+The replacement's exact bundle SHA is the approval identity. The target's
+existing copied package staging area has not been overwritten with this
+replacement.
 
 ## Exact proposed native nginx change
 
@@ -71,12 +78,17 @@ by the source transformer. The exact block content is:
 The block exposes only the owned gateway on loopback port 4410; the gateway
 restricts requests to the fixed `k2plus` signaling and snapshot operations.
 go2rtc's management listener remains loopback-only. The route does not expose
-go2rtc's general management API. The actual target nginx file and generated
-diff have not been read in this assignment, so the exact insertion context and
-resulting `nginx -t` must be shown to the owner before applying the change.
-Any mismatch or extra route change blocks installation. This procedure does
-not authorize a Moonraker user, trust-policy, configuration, source, or service
-change.
+go2rtc's general management API. The read-only physical preflight generated
+this exact transform from the observed native configuration and validated
+both the unchanged and proposed configuration with the target nginx parser.
+The approved original and proposed file SHA-256 values were respectively
+`0d7d3396d874f883f94a560cc0f045b01ae7225ebde5c95216f68c00cd5d1f54` and
+`a4760d34042469fcb1d6946eba4a0a3583a6ddb199461dcdbb6b5ea7a96a09e6`. Before
+any later attempt, re-read and re-hash the live file and recompute the
+transform; proceed only if both exact hashes and the generated diff still
+match, then rerun current and proposed `nginx -t`. Any drift or extra route
+change blocks installation. This procedure does not authorize a Moonraker
+user, trust-policy, configuration, source, or service change.
 
 ## Preconditions and protection
 

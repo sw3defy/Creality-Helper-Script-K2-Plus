@@ -1982,5 +1982,7 @@ stops with an ambiguous-recovery error and preserves the candidates. Source
 review of that control flow plus the independent checker result identifies why
 this update did not publish. This conclusion is source/checker evidence from
 the current assignment, not a claim that the camera route or update was
-installed. A narrow compatibility correction was added locally and covered by
-offline tests; it is not yet a published or physically approved package.
+installed. The narrow compatibility correction was published in commit
+`9b78c9616289567bc0d373a500a71762084e98a0` and passed the full regression
+workflow on Python 3.9.25 and 3.15.2. The resulting package remains physically
+unapproved; no camera route or core update has been installed from it.

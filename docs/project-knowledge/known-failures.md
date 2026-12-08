@@ -840,11 +840,11 @@ new `/etc/nginx` root made the reference-to-ROM comparison fail. Do not remove
 the staging directories, regenerate the approved reference, or bypass the
 checker.
 
-A local offline correction now retains exact validation of the old reference
-scope, compares the newly covered nginx entries to ROM, and admits only the two
-empty temporary directories when their exact mode and ownership match the
-live nginx worker identity. A managed nginx route remains separately accepted
-only through its registered receipt whose original bytes match ROM. The
-correction has focused Ubuntu WSL regressions, but remains unpublished until
-CI runs; any resulting package is a new identity and requires separate owner
+The correction in commit `9b78c9616289567bc0d373a500a71762084e98a0` retains
+exact validation of the old reference scope, compares the newly covered nginx
+entries to ROM, and admits only the two empty temporary directories when their
+exact mode and ownership match the live nginx worker identity. A managed nginx
+route remains separately accepted only through its registered receipt whose
+original bytes match ROM. Focused WSL tests and GitHub Actions run 48175680266
+passed. The corrected package has a new identity and requires separate owner
 approval before printer deployment. The original approved package is blocked.
