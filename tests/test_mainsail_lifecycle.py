@@ -9,6 +9,7 @@ import shutil
 import socket
 import socketserver
 import subprocess
+import stat
 import tempfile
 import threading
 import types
@@ -459,6 +460,70 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 registry_path.write_text(json.dumps(registry), encoding="ascii")
                 with self.assertRaisesRegex(RuntimeError, "exact allowlist"):
                     integrity.registered_procd_additions(temporary)
+
+    def _legacy_firmware_scope_fixture(self):
+        rom = {
+            path: {"type": "directory", "mode": 0o755, "uid": 0, "gid": 0}
+            for path in integrity.ROOTS
+        }
+        rom["/etc/nginx/nginx.conf"] = {
+            "type": "file", "mode": 0o644, "uid": 0, "gid": 0,
+            "sha256": hashlib.sha256(b"stock nginx").hexdigest(),
+        }
+        firmware = {path: value for path, value in rom.items()
+                    if not integrity.is_within(path, integrity.NGINX_ROOT)}
+        return rom, firmware, dict(rom)
+
+    def test_integrity_checker_accepts_legacy_reference_with_rom_checked_nginx_scope(self):
+        rom, firmware, active = self._legacy_firmware_scope_fixture()
+        expected = integrity.reconcile_reference_scope(
+            rom, firmware, active, worker_identity=None)
+        self.assertEqual(expected, rom)
+
+    def test_legacy_scope_reconciliation_allows_roots_absent_from_both_snapshots(self):
+        rom, firmware, active = self._legacy_firmware_scope_fixture()
+        absent_root = "/etc/rc.local"
+        rom.pop(absent_root)
+        firmware.pop(absent_root)
+        expected = integrity.reconcile_reference_scope(
+            rom, firmware, active, worker_identity=None)
+        self.assertEqual(expected, rom)
+
+    def test_integrity_checker_recognizes_only_empty_nginx_worker_temp_directories(self):
+        rom, firmware, active = self._legacy_firmware_scope_fixture()
+        path = integrity.NGINX_RUNTIME_DIRECTORIES[0]
+        entry = {"type": "directory", "mode": 0o700, "uid": 65534, "gid": 0}
+        active[path] = entry
+        info = types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o700)
+        with mock.patch.object(integrity.os, "lstat", return_value=info), \
+                mock.patch.object(integrity.os, "listdir", return_value=[]):
+            expected = integrity.reconcile_reference_scope(
+                rom, firmware, active, worker_identity=(65534, 0))
+        self.assertEqual(expected[path], entry)
+
+        active[path] = dict(entry, uid=0)
+        with mock.patch.object(integrity.os, "lstat", return_value=info), \
+                mock.patch.object(integrity.os, "listdir", return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, "Unverified native nginx runtime"):
+                integrity.reconcile_reference_scope(
+                    rom, firmware, active, worker_identity=(65534, 0))
+
+    def test_integrity_checker_does_not_whitelist_unregistered_nginx_files(self):
+        rom, firmware, active = self._legacy_firmware_scope_fixture()
+        path = "/etc/nginx/unexpected.conf"
+        active[path] = {"type": "file", "mode": 0o644, "uid": 0,
+                        "gid": 0, "sha256": hashlib.sha256(b"unexpected").hexdigest()}
+        expected = integrity.reconcile_reference_scope(
+            rom, firmware, active, worker_identity=None)
+        self.assertIn(path, set(active) - set(expected))
+
+    def test_camera_nginx_receipt_original_must_match_rom(self):
+        with tempfile.TemporaryDirectory(prefix="camera-nginx-rom-") as temporary:
+            path = pathlib.Path(temporary) / "nginx.conf"
+            path.write_bytes(b"approved ROM nginx bytes")
+            integrity.verify_nginx_receipt_original(path.read_bytes(), str(path))
+            with self.assertRaisesRegex(RuntimeError, "does not match the ROM"):
+                integrity.verify_nginx_receipt_original(b"unapproved bytes", str(path))
 
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
                          "secure nginx ownership fixture requires root metadata")

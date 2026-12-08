@@ -24,6 +24,13 @@ ROOTS = (
     "/etc/rc.d",
     "/etc/rc.local",
 )
+NGINX_ROOT = "/etc/nginx"
+NGINX_CONFIG_PATH = "/etc/nginx/nginx.conf"
+NGINX_ROM_CONFIG_PATH = "/rom/etc/nginx/nginx.conf"
+NGINX_RUNTIME_DIRECTORIES = (
+    "/etc/nginx/scgi_temp",
+    "/etc/nginx/uwsgi_temp",
+)
 
 CONFIG_ROOT = "/mnt/UDISK/printer_data/config"
 
@@ -282,6 +289,92 @@ def collect(path, entries, prefix=""):
             )
 
 
+def nginx_worker_identity(proc_root="/proc"):
+    """Return the unique effective uid/gid used by live nginx workers."""
+    identities = set()
+    try:
+        names = os.listdir(proc_root)
+    except OSError:
+        return None
+    for name in names:
+        if not name.isdigit():
+            continue
+        process = os.path.join(proc_root, name)
+        try:
+            with open(os.path.join(process, "cmdline"), "rb") as stream:
+                command = stream.read(4096).replace(b"\0", b" ")
+            if b"nginx: worker process" not in command:
+                continue
+            info = os.stat(process)
+            identities.add((info.st_uid, info.st_gid))
+        except OSError:
+            continue
+    return next(iter(identities)) if len(identities) == 1 else None
+
+
+def valid_nginx_runtime_directory(path, entry, worker_identity):
+    """Accept only the two empty temp dirs owned by the live nginx workers."""
+    if (path not in NGINX_RUNTIME_DIRECTORIES or worker_identity is None or
+            not isinstance(entry, dict) or entry.get("type") != "directory" or
+            entry.get("mode") != 0o700 or
+            (entry.get("uid"), entry.get("gid")) != worker_identity):
+        return False
+    try:
+        info = os.lstat(path)
+        return (stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode) and
+                not os.listdir(path))
+    except OSError:
+        return False
+
+
+def verify_nginx_receipt_original(original, rom_path=NGINX_ROM_CONFIG_PATH):
+    """Require the receipt's saved native nginx bytes to match immutable ROM."""
+    try:
+        with open(rom_path, "rb") as stream:
+            rom_original = stream.read(2 * 1024 * 1024 + 1)
+    except OSError as error:
+        raise RuntimeError("The ROM nginx configuration is unavailable") from error
+    if original != rom_original:
+        raise RuntimeError("Camera nginx receipt does not match the ROM stock file")
+
+
+def is_within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def reconcile_reference_scope(rom, firmware, active, worker_identity=None):
+    """Keep old approved schema-3 scopes valid as checker roots expand.
+
+    `/etc/nginx` was added to this checker's roots after existing references
+    had already been approved. For those references, validate the unchanged
+    old scope byte-for-byte, then compare the new nginx scope against ROM and
+    the exact ownership receipt instead of regenerating the approved baseline.
+    """
+    expected = dict(firmware)
+    if rom != firmware:
+        if any(is_within(path, NGINX_ROOT) for path in firmware):
+            raise RuntimeError("Saved firmware reference differs from ROM")
+
+        legacy_rom = {path: entry for path, entry in rom.items()
+                      if not is_within(path, NGINX_ROOT)}
+        if legacy_rom != firmware:
+            raise RuntimeError("Saved firmware reference differs from ROM")
+
+        nginx_rom = {path: entry for path, entry in rom.items()
+                     if is_within(path, NGINX_ROOT)}
+        if not nginx_rom:
+            raise RuntimeError("ROM nginx scope is unavailable")
+        expected.update(nginx_rom)
+
+    for path in NGINX_RUNTIME_DIRECTORIES:
+        if path in active and path not in expected:
+            if not valid_nginx_runtime_directory(path, active[path], worker_identity):
+                raise RuntimeError("Unverified native nginx runtime directory: " + path)
+            expected[path] = active[path]
+
+    return expected
+
+
 def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
                                native_nginx_path="/etc/nginx/nginx.conf"):
     """Return only exact, hash-verified procd additions in the ownership registry."""
@@ -326,6 +419,9 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
             receipt = feature["nginx_route"]
             original = helper.receipt_original(
                 receipt, expected_path=native_nginx_path)
+            if native_nginx_path == NGINX_CONFIG_PATH:
+                verify_nginx_receipt_original(
+                    original, NGINX_ROM_CONFIG_PATH)
             native_path = native_nginx_path
             current, state = helper._validate_live(native_path, receipt)
             if state == "routed" and helper.remove_route(current) != original:
@@ -1010,12 +1106,19 @@ def main():
     for root in ROOTS:
         collect("/rom" + root, rom, "/rom")
 
-    if rom != firmware:
-        raise RuntimeError(
-            "Saved firmware reference differs from ROM"
-        )
+    active = {}
+    for root in ROOTS:
+        if os.path.lexists(root):
+            collect(root, active)
 
-    print("[PASS] Saved firmware reference matches ROM")
+    registered_procd = registered_procd_additions()
+    needs_worker_identity = any(
+        path in active and path not in rom for path in NGINX_RUNTIME_DIRECTORIES)
+    firmware = reconcile_reference_scope(
+        rom, firmware, active,
+        worker_identity=nginx_worker_identity() if needs_worker_identity else None)
+
+    print("[PASS] Saved firmware reference and extended native scope match ROM")
 
     expected_config_paths = {
         os.path.join(CONFIG_ROOT, name)
@@ -1063,15 +1166,8 @@ def main():
         calibration_error = str(error)
         print("Native calibration validation failed:", calibration_error)
 
-    active = {}
     issues = []
     counts = Counter()
-
-    for root in ROOTS:
-        if os.path.lexists(root):
-            collect(root, active)
-
-    registered_procd = registered_procd_additions()
 
     firmware_for_compare = dict(firmware)
     active_for_compare = dict(active)

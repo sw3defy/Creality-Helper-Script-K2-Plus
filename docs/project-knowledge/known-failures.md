@@ -826,3 +826,25 @@ do not yet own and restore that native configuration change. This is a source
 readiness blocker, not evidence that the historical go2rtc transport failed.
 Do not deploy until the exact native route has complete lifecycle and
 independent recovery coverage.
+
+## Option 05 core update blocked by expanded nginx integrity scope — 8 December 2026
+
+The approved 0.3.22-dev update stopped before journal creation or publication.
+The updater reported ambiguous interrupted-update recovery and preserved all
+existing `.stock-first-update-*` directories. Source tracing shows that this
+pre-publication resolver checks the installed and staged trees with the
+incoming checker and refuses recovery when the current tree is invalid and
+there is not exactly one valid backup. Separately, running that incoming
+checker against the current approved schema-3 reference confirmed that its
+new `/etc/nginx` root made the reference-to-ROM comparison fail. Do not remove
+the staging directories, regenerate the approved reference, or bypass the
+checker.
+
+A local offline correction now retains exact validation of the old reference
+scope, compares the newly covered nginx entries to ROM, and admits only the two
+empty temporary directories when their exact mode and ownership match the
+live nginx worker identity. A managed nginx route remains separately accepted
+only through its registered receipt whose original bytes match ROM. The
+correction has focused Ubuntu WSL regressions, but remains unpublished until
+CI runs; any resulting package is a new identity and requires separate owner
+approval before printer deployment. The original approved package is blocked.

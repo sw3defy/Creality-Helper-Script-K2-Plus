@@ -766,4 +766,16 @@ change is acceptable only after the feature ownership registry, stock
 integrity checker, feature disable/removal, and independent Revert-to-Stock
 recovery can all verify and restore the exact original file state. That
 lifecycle integration is not yet implemented; no physical deployment is
+
 authorized or ready on the basis of the current source.
+## Existing approved references remain immutable when checker scope expands
+
+When a checker adds a native root after a device's schema-3 reference has been
+approved, the checker must not regenerate or silently widen that reference.
+It may compare only the newly covered paths against the immutable ROM source,
+and may admit a runtime exception only for an exact, independently verified
+path and metadata pattern. All pre-existing reference scope must still match
+ROM exactly, and unrelated or unregistered additions must remain visible as
+integrity failures. This decision was applied to the Option 05 `/etc/nginx`
+scope correction on 8 December 2026; its source tests are offline evidence and
+the corrected package requires a fresh physical deployment approval.

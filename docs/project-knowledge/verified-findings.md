@@ -1963,3 +1963,24 @@ the target's nginx executable. Native Moonraker source/configuration and
 trusted-client policy remain outside this change. Target nginx shape, live
 media, browser authorization, snapshots, reconnection, coexistence, and
 resource use remain unknown.
+
+## Option 05 update preflight — incoming checker scope mismatch
+
+On 8 December 2026, direct source/checker review found that candidate core
+0.3.22-dev added `/etc/nginx` to the stock integrity checker's roots while the
+device's existing approved schema-3 reference had been captured before that
+root was included. Running the incoming checker against the current approved
+reference produced `Saved firmware reference differs from ROM`. The retained
+reference itself was not changed. The target's native `nginx.conf` matched its
+ROM copy; the only observed active-tree additions were the exact empty nginx
+worker temporary directories described in the private target record.
+
+The core updater's interrupted-update recovery validates the installed tree
+and candidate staging trees with the incoming checker before publication. If
+the current tree fails and there is not exactly one verifiable backup, it
+stops with an ambiguous-recovery error and preserves the candidates. Source
+review of that control flow plus the independent checker result identifies why
+this update did not publish. This conclusion is source/checker evidence from
+the current assignment, not a claim that the camera route or update was
+installed. A narrow compatibility correction was added locally and covered by
+offline tests; it is not yet a published or physically approved package.

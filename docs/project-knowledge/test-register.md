@@ -1357,3 +1357,14 @@ regressions passed on Ubuntu WSL Python 3.14.4/root (2/2). The corrected full
 run, GitHub Actions 48143001613, passed all 385 tests on each required Python
 version (Python 3.9.25 and 3.15.2). The failures are retained here as corrected
 fixture findings, not hidden.
+
+## Option 05 approved update attempt and nginx scope correction — 8 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Approved physical update attempt | **BLOCKED before publication:** the exact owner-approved package was transferred to a new root-only staging directory and its digest verified. The updater stopped at interrupted-update recovery before writing a journal, exchanging the installation, touching services, applying the nginx route, or changing the native webcam record. Existing update staging artifacts were preserved. | The target remains on the pre-update core/recovery and feature state. No rollback was needed. No camera acceptance criteria were tested. |
+| Root-cause review | **PASS (source/checker finding):** the candidate checker added `/etc/nginx` to `ROOTS`, but the approved schema-3 reference predates that scope. The incoming checker independently returned `Saved firmware reference differs from ROM`. Updater source confirms recovery evaluates current and staging trees using that incoming checker and fails closed if the current tree is invalid without exactly one valid backup. | The updater's ambiguous-recovery message is not itself proof of which candidate failed; the incoming-checker mismatch was directly reproduced on the current installation. Approved reference files were not changed. |
+| Focused checker correction | **PASS (offline, Ubuntu WSL Python 3.14.4, root):** `test_mainsail_lifecycle.py`, 24/24 passed; `test_stock_baseline.py`, 42/42 passed. Coverage includes legacy approved scopes, ROM-checked nginx additions, exact worker-owned empty runtime directories, absent roots in both snapshots, unexpected nginx additions, and receipt-original matching. | Windows Python could not import POSIX `fcntl`; testing was rerun in Ubuntu WSL. No full regression suite has been repeated. The fix is local and not yet covered by CI. |
+| Physical camera acceptance | **NOT RUN:** no update, nginx route application/reload, camera process action, browser test, or reboot followed the blocked preflight. | A corrected package must be published, CI-verified, and separately approved by exact identity before physical deployment resumes. |
+
+HFR remains **2/3**; this Option 05 assignment remains active and is not complete. Preserve the OrcaSlicer/Mainsail upload HTTP 404 for its separate corrective assignment. Option 06 remains out of scope.

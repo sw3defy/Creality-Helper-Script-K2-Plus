@@ -711,3 +711,16 @@ coexistence, and target CPU/RSS. Do not infer these from the route tests.
 
 Keep the owner-reported OrcaSlicer upload HTTP 404 through Mainsail 4409 as a
 separate later corrective assignment. Option 06 remains out of scope.
+
+## Option 05 physical update resume gate — 8 December 2026
+
+The previous exact physical approval covered package SHA-256
+`5db8a7e584e122fb9791c6a49b87e8a1d2c7f2fa6edc76b4c32ac50e2e5ddac5` from
+commit `008b9e87fe9710b172c4f31a966dc15e4d6afd33`. That package was rejected
+before publication because its incoming integrity checker could not reconcile
+the existing approved schema-3 reference with its expanded `/etc/nginx`
+scope. A local correction and focused tests are in progress. After publication
+and CI, prepare and hash a corrected package and request approval for that
+exact new identity before any further printer mutation. Until then, retain the
+target's prior core/recovery/frontend state and all staging artifacts; do not
+proceed to Option 06.
