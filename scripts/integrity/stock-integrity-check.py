@@ -16,6 +16,7 @@ import re
 from collections import Counter
 
 ROOTS = (
+    "/etc/nginx",
     "/usr/share/klipper/klippy",
     "/usr/share/klipper/config",
     "/usr/share/moonraker",
@@ -281,7 +282,8 @@ def collect(path, entries, prefix=""):
             )
 
 
-def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
+def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
+                               native_nginx_path="/etc/nginx/nginx.conf"):
     """Return only exact, hash-verified procd additions in the ownership registry."""
     registry_path = os.path.join(app_root, "ownership-registry.json")
     try:
@@ -300,6 +302,35 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper"):
     for feature_id, feature in registry["features"].items():
         if isinstance(feature, dict) and "presentation" in feature:
             verify_fluidd_presentation(feature, app_root)
+        if isinstance(feature, dict) and "nginx_route" in feature:
+            if feature_id != "camera" or feature.get("version") != "1.9.15":
+                raise RuntimeError("Native nginx change has an unrecognized Helper Script owner")
+            helper_rel = "scripts/stock-first-feature-payload/camera-nginx-routes.py"
+            core_feature = registry["features"].get("stock-first-core", {})
+            helper_entry = next((entry for entry in core_feature.get("owned_paths", [])
+                                 if entry.get("path") == helper_rel), None)
+            helper_path = os.path.join(app_root, helper_rel)
+            helper_info = os.lstat(helper_path)
+            if (helper_entry is None or not stat.S_ISREG(helper_info.st_mode) or
+                    helper_info.st_nlink != 1 or
+                    helper_info.st_uid != 0 or helper_info.st_gid != 0 or
+                    stat.S_IMODE(helper_info.st_mode) not in (0o600, 0o700) or
+                    digest(helper_path) != helper_entry.get("sha256")):
+                raise RuntimeError("Camera nginx recovery helper is not verified")
+            spec = importlib.util.spec_from_file_location(
+                "stock_integrity_camera_nginx_routes", helper_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("Camera nginx recovery helper is unavailable")
+            helper = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(helper)
+            receipt = feature["nginx_route"]
+            original = helper.receipt_original(
+                receipt, expected_path=native_nginx_path)
+            native_path = native_nginx_path
+            current, state = helper._validate_live(native_path, receipt)
+            if state == "routed" and helper.remove_route(current) != original:
+                raise RuntimeError("Native nginx contains changes outside the exact camera route")
+            result.add(native_path)
         resources = feature.get("service_resources", []) if isinstance(feature, dict) else None
         if not isinstance(resources, list):
             raise RuntimeError("Helper Script service resource registry is invalid")
@@ -1042,9 +1073,22 @@ def main():
 
     registered_procd = registered_procd_additions()
 
+    firmware_for_compare = dict(firmware)
+    active_for_compare = dict(active)
+    native_camera_path = "/etc/nginx/nginx.conf"
+    if (native_camera_path in registered_procd and
+            native_camera_path in firmware_for_compare and
+            native_camera_path in active_for_compare and
+            firmware_for_compare[native_camera_path] != active_for_compare[native_camera_path]):
+        # Only the exact receipt-validated camera route reaches this branch;
+        # every other nginx path and every unrelated native file still compares.
+        counts["HELPER_OWNED"] += 1
+        firmware_for_compare.pop(native_camera_path)
+        active_for_compare.pop(native_camera_path)
+
     compare(
-        firmware,
-        active,
+        firmware_for_compare,
+        active_for_compare,
         "FIRMWARE",
         issues,
         counts

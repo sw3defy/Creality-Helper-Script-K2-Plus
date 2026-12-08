@@ -2,6 +2,14 @@
 # user-controlled source names are permitted.
 api:
   listen: 127.0.0.1:1984
+  allow_paths:
+    - /api/ws
+    - /api/frame.jpeg
+app:
+  modules:
+    - api
+    - ws
+    - webrtc
 webrtc:
   listen: :8555
 streams:

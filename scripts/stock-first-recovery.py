@@ -36,6 +36,7 @@ CORE_FEATURE = "stock-first-core"
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
 CAMERA_WEBCAM_JOURNAL = ".stock-first-camera-webcam-transaction.json"
+CAMERA_NGINX_JOURNAL = ".stock-first-camera-nginx-transaction.json"
 FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410}
 
 
@@ -345,7 +346,9 @@ def _validate_snapshot(entries, app_root):
 class RecoveryManager:
     def __init__(self, app_root, ui, bootstrap_module=None, state_probe=None,
                  cfs_activity_probe=None, stock_check=None, native_check=None,
-                 handlers=None, unlink=None):
+                 handlers=None, unlink=None,
+                 camera_nginx_path="/etc/nginx/nginx.conf",
+                 camera_nginx_journal=None, camera_nginx_runner=None):
         self.app_root = os.path.abspath(app_root)
         self.udisk_root = os.path.dirname(self.app_root)
         self.ui = ui
@@ -357,6 +360,10 @@ class RecoveryManager:
         self.handlers = RECOVERY_HANDLERS if handlers is None else handlers
         self.unlink = unlink or os.unlink
         self.journal_path = os.path.join(self.udisk_root, JOURNAL_NAME)
+        self.camera_nginx_path = camera_nginx_path
+        self.camera_nginx_journal = (camera_nginx_journal or os.path.join(
+            self.udisk_root, CAMERA_NGINX_JOURNAL))
+        self.camera_nginx_runner = camera_nginx_runner
         self.reference_module = None
 
     def _load_reference_module(self, reference_path):
@@ -458,6 +465,23 @@ class RecoveryManager:
         if any(feature.get("service_resources")
                for feature in registry["features"].values()):
             raise RecoveryError("Disable and remove all registered add-on startup resources before Complete Uninstall.")
+        camera = registry["features"].get("camera")
+        if isinstance(camera, dict) and camera.get("nginx_route") is not None:
+            service_path = os.path.join(
+                self.app_root, "scripts", "stock-first-feature-service.py")
+            service_spec = importlib.util.spec_from_file_location(
+                "stock_first_camera_route_uninstall_preflight", service_path)
+            if service_spec is None or service_spec.loader is None:
+                raise RecoveryError("Camera route removal preflight is unavailable.")
+            service_module = importlib.util.module_from_spec(service_spec)
+            service_spec.loader.exec_module(service_module)
+            try:
+                route_state = service_module.registered_camera_route_state(
+                    self.app_root, registry)
+            except Exception as error:
+                raise RecoveryError("Camera route state could not be verified.") from error
+            if route_state != "original":
+                raise RecoveryError("Restore the registered native nginx state before Complete Uninstall.")
         if self.stock_check(self.app_root) != 0:
             raise RecoveryError("Stock integrity is not verified; uninstall is blocked.")
         healthy, reason = self.native_check()
@@ -545,6 +569,7 @@ class RecoveryManager:
                         raise RecoveryError("Camera webcam recovery support is unavailable")
                     service_module = importlib.util.module_from_spec(service)
                     service.loader.exec_module(service_module)
+                    service_module.restore_camera_route(self.app_root, feature)
                     saved = service_module.update_camera_record_enabled(
                         self.app_root, False)
                     if isinstance(saved, dict):
@@ -569,6 +594,7 @@ class RecoveryManager:
                     raise RecoveryError("Camera webcam recovery support is unavailable")
                 service_module = importlib.util.module_from_spec(service)
                 service.loader.exec_module(service_module)
+                service_module.restore_camera_route(self.app_root, camera)
                 saved = service_module.update_camera_record_enabled(
                     self.app_root, False)
                 if isinstance(saved, dict):
@@ -595,6 +621,20 @@ class RecoveryManager:
         idle, reason = self._activity_status()
         if not idle:
             raise RecoveryError("Printer state changed during recovery: " + reason)
+        camera = registry["features"].get("camera")
+        if isinstance(camera, dict) and camera.get("nginx_route") is not None:
+            service_path = os.path.join(
+                self.app_root, "scripts", "stock-first-feature-service.py")
+            service_spec = importlib.util.spec_from_file_location(
+                "stock_first_camera_route_metadata_recovery", service_path)
+            if service_spec is None or service_spec.loader is None:
+                raise RecoveryError("Camera route metadata recovery is unavailable.")
+            service_module = importlib.util.module_from_spec(service_spec)
+            service_spec.loader.exec_module(service_module)
+            try:
+                service_module.restore_camera_route_timestamps(self.app_root, camera)
+            except Exception as error:
+                raise RecoveryError("Original native nginx timestamps were not restored.") from error
         return registry
 
     def complete_uninstall(self, confirm=None, fault_hook=None):
@@ -615,7 +655,7 @@ class RecoveryManager:
         names = (".stock-first-core-update-transaction.json",
                  ".stock-first-feature-transaction.json",
                  LIFECYCLE_JOURNAL, PROCD_JOURNAL,
-                 CAMERA_WEBCAM_JOURNAL)
+                 CAMERA_WEBCAM_JOURNAL, CAMERA_NGINX_JOURNAL)
         pending = [name for name in names
                    if os.path.lexists(os.path.join(self.udisk_root, name))]
         if allow_procd_removal and pending == [PROCD_JOURNAL]:
@@ -663,7 +703,7 @@ class RecoveryManager:
             (feature_id == "fluidd" and isinstance(feature_metadata, dict) and
              set(feature_metadata) == {"presentation"}) or
             (feature_id == "camera" and isinstance(feature_metadata, dict) and
-             set(feature_metadata) == {"webcam"}))
+             set(feature_metadata) in ({"webcam"}, {"webcam", "nginx_route"})))
         if not metadata_valid:
             raise RecoveryError("Optional feature metadata is outside its exact allowlist.")
         payloads = []
@@ -725,6 +765,9 @@ class RecoveryManager:
                     elif old and "webcam" in old:
                         replacement["features"][feature_id]["webcam"] = (
                             json.loads(json.dumps(old["webcam"])))
+                    if old and "nginx_route" in old and "nginx_route" not in replacement["features"][feature_id]:
+                        replacement["features"][feature_id]["nginx_route"] = (
+                            json.loads(json.dumps(old["nginx_route"])))
                     if old and "service_resources" in old:
                         replacement["features"][feature_id]["service_resources"] = (
                             json.loads(json.dumps(old["service_resources"])))
@@ -975,6 +1018,18 @@ class RecoveryManager:
         if self._run_checker_bundle(bundle) != 0:
             raise RecoveryError("Stock integrity is not verified; removal is blocked.")
         app_root = self.app_root
+        camera = journal["registry_snapshot"]["features"].get("camera")
+        if isinstance(camera, dict) and camera.get("nginx_route") is not None:
+            service_path = os.path.join(
+                app_root, "scripts", "stock-first-feature-service.py")
+            service_spec = importlib.util.spec_from_file_location(
+                "stock_first_camera_route_uninstall_resume", service_path)
+            if service_spec is None or service_spec.loader is None:
+                raise RecoveryError("Camera route removal recovery support is unavailable.")
+            service_module = importlib.util.module_from_spec(service_spec)
+            service_spec.loader.exec_module(service_module)
+            if service_module.registered_camera_route_state(app_root, journal["registry_snapshot"]) != "original":
+                raise RecoveryError("Complete Uninstall is paused because the native camera route is not restored.")
         registry_path = os.path.join(app_root, self.bootstrap.REGISTRY_NAME)
         recovery_rel = "scripts/stock-first-recovery.py"
         registry_rel = self.bootstrap.REGISTRY_NAME
@@ -1089,6 +1144,43 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        nginx_path = self.camera_nginx_journal
+        if os.path.lexists(nginx_path):
+            if independent_root is None:
+                raise RecoveryError("Resume the pending native camera route transaction from independent recovery.")
+            self._load_reference_module(os.path.join(
+                independent_root, "scripts", "stock-first-reference.py"))
+            bundle, _manifest = self._retained_bundle()
+            if os.path.abspath(bundle) != os.path.abspath(independent_root):
+                raise RecoveryError("The independent route recovery bundle does not match the approved retained bundle.")
+            helper_path = os.path.join(
+                bundle, "scripts", "stock-first-feature-payload", "camera-nginx-routes.py")
+            helper = importlib.util.spec_from_file_location(
+                "stock_first_independent_camera_nginx_recovery", helper_path)
+            if helper is None or helper.loader is None:
+                raise RecoveryError("Independent native camera route recovery is unavailable.")
+            module = importlib.util.module_from_spec(helper)
+            helper.loader.exec_module(module)
+            def verify_camera_route_recovery():
+                if self._run_checker_bundle(bundle) != 0:
+                    return False
+                return self._record_library_event("recovery", {
+                    "state": "verified", "mode": "camera-nginx-route-transaction"})
+            try:
+                with self.bootstrap.operation_lock(self.udisk_root):
+                    status = self.state_probe()
+                    safe, reason = evaluate_static_uninstall_status(status)
+                    if not safe:
+                        raise RecoveryError(reason)
+                    if not module.recover_route_journal(
+                            path=self.camera_nginx_path,
+                            journal_path=self.camera_nginx_journal,
+                            runner=self.camera_nginx_runner or module._default_runner,
+                            post_verify=verify_camera_route_recovery):
+                        raise RecoveryError("The native camera route transaction was not recovered.")
+            except Exception as error:
+                raise RecoveryError("Native nginx route recovery failed: " + str(error)) from error
+            return True
         camera_webcam_path = os.path.join(self.udisk_root, CAMERA_WEBCAM_JOURNAL)
         if os.path.lexists(camera_webcam_path):
             if independent_root is None:

@@ -780,6 +780,21 @@ Full Fluidd upload through port 4408 remains unverified. Keep this as a
 separate corrective assignment after Option 05 camera acceptance; do not alter
 the camera work to address it.
 
+## Option 05 4408 route source blocker — resolved offline, 8 December 2026
+
+The earlier source blocker stating that no ownership, integrity, lifecycle, or
+independent recovery existed for the Fluidd 4408 camera route is superseded by
+the `0.3.22-dev`/recovery-v24 candidate. A root-only exact nginx route receipt
+is carried by the Camera Support record; its core-owned helper journals atomic
+updates, validates nginx, restores only the exact marked block, and is included
+in independent recovery. Focused offline results are in `test-register.md`.
+
+This resolves source readiness for the route only. No target nginx file or
+runtime was inspected or modified. The installed 4408 server shape, real
+`nginx -t`, browser credential handoff, Fluidd profile persistence, live video,
+snapshots, reconnect, native-camera coexistence, and target resource use remain
+unverified. Do not treat Option 05 as accepted.
+
 ## Option 05 live camera acceptance — 8 December 2026
 
 In a hidden Codex browser, Mainsail v2.19.0 displayed the owned webcam entry,
@@ -799,3 +814,15 @@ the gateway's local identity as browser proof, or put oneshot tokens in URLs.
 The camera was not observed live in either frontend; snapshot, reconnection,
 simultaneous access, native camera coexistence, and resource acceptance remain
 pending. Option 05 is not accepted.
+
+## Option 05 secure camera correction remains incomplete — 8 December 2026
+
+The last target report did not observe advancing Fluidd or Mainsail camera
+video, snapshots, reconnection, coexistence, or resource results. Current
+offline changes add a fixed go2rtc route and native authorization checks, but
+do not create the required 4408 route in the native nginx listener. The
+feature registry, stock-integrity path, and independent recovery bundle also
+do not yet own and restore that native configuration change. This is a source
+readiness blocker, not evidence that the historical go2rtc transport failed.
+Do not deploy until the exact native route has complete lifecycle and
+independent recovery coverage.

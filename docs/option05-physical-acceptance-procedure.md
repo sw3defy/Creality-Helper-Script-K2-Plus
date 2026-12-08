@@ -1,169 +1,190 @@
-# Option 05 Camera Support — bounded physical acceptance procedure
+# Option 05 Camera Support — proposed physical acceptance procedure
 
-**Status:** owner-approved and partially executed on 8 December 2026; Option 05
-camera acceptance is incomplete. No camera transaction or native webcam-row
-change has occurred during the resumed camera check. This record does not
-authorize Option 06.
+**Status:** source/lifecycle implementation is being prepared for review on
+`development/stock-first`. No printer access or configuration change occurred
+for this correction. Option 05 is not physically installed or accepted by this
+assignment. This procedure is a proposal; its exact package identity is the
+published commit and CI result recorded in the handover after publication.
+It does not authorize Option 06.
 
-## Prepared package identity
+## Proposed package and preserved components
 
-| Item | Identity |
+| Item | Proposed identity |
 |---|---|
-| Source commit | `33bc84f3f8ec297266e68797c70981f999bad4a2` |
-| Core source version | `0.3.21-dev` |
-| Recovery support | v23 migration/generation logic in this source; the approved, device-specific retained recovery bundle is verified on the printer and is not replaced by a generic bundle |
-| Camera relay | Official go2rtc `v1.9.15`, `go2rtc_linux_arm`; SHA-256 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`; 5,092,480 bytes; ELF32 little-endian ARM (`e_machine=40`) |
-| Git source archive | `source.tar.gz`; SHA-256 `3a4909df5eabf9c1848e0cff8bacbab2a60d61b5ddc14f890bae24e87d721be2`; generated from the exact source commit above |
-| Combined transfer package | `option05-physical-installation-package.zip`; SHA-256 `92765a20e3d4bd175c3711dd0a4e99721fa5079cf7c2ef40c306b7e3933bf441`; contains the source archive and the separately pinned ARM relay |
+| Core source version | `0.3.22-dev` |
+| Independent recovery support | v24, retaining earlier verified bundles and the device-specific approved reference |
+| Camera relay | Official go2rtc `v1.9.15`, `go2rtc_linux_arm`; previously verified SHA-256 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`; ELF32 little-endian ARM, `e_machine=40` |
+| Frontend ports | Full Fluidd 4408; Full Mainsail 4409; native Moonraker 7125 |
+| Moonraker | Original Creality source, configuration, authorization, database, and service remain unchanged |
 
-The ZIP is a transfer convenience, not a publisher signature. Before transfer,
-verify its SHA-256 and the embedded relay SHA-256 against this table. The source
-archive hash identifies source bytes from the stated Git commit. The relay
-digest identifies the pinned upstream asset. The core updater must verify its
-incoming source package and use the exact bundled recovery-v23 logic. Never
-replace or regenerate the existing device-specific approved stock reference.
-No package or binary is stored in Git.
+The final source archive must be regenerated from the published commit and its
+SHA-256 recorded before any transfer. The go2rtc binary digest above is a
+previously verified upstream asset; recheck it in the final package. Neither
+the older 0.3.21/v23 source archive nor its combined ZIP is the proposed
+0.3.22/v24 package.
 
-## One bounded installation and acceptance sequence
+## Exact proposed native nginx change
 
-No printer connection is permitted before the owner explicitly approves this
-procedure. After approval, execute the following as one serialized operation;
-stop on the first failed or ambiguous predicate.
+The sole planned native-file change is `/etc/nginx/nginx.conf`. The transaction
+first requires the installed stock checker to pass and captures exact original
+bytes, mode, owner/group, timestamps, and extended attributes in the Option 05
+ownership receipt. It refuses to proceed unless the live file is the approved
+stock state, is a regular singly linked file, parses with `nginx -t`, contains
+exactly one direct HTTP server listening on 4408, and has the verified
+`location /webcam/` anchor. The route is inserted immediately before that
+server's closing brace. It does not replace existing locations or routes.
 
-### A. Non-motion safety and recovery preflight
+The route block's leading indentation is copied from the verified native
+`location /webcam/` anchor; relative indentation and bytes are otherwise fixed
+by the source transformer. The exact block content is:
 
-1. Reconfirm with the owner that the printer is physically idle: no print,
-   pause, manual operation, calibration, CFS activity, or other hardware
-   operation. Check read-only native print/Klipper/CFS status. Unknown,
-   contradictory, or active status blocks mutation. Do not operate the CFS to
-   test it.
-2. Verify K2 Plus model identity, installed firmware identity, ARMv7 platform,
-   and native runtime prerequisites from authoritative read-only sources. The
-   static ARM ELF check is not proof the relay executes on the target.
-3. Verify current core/recovery versions, ownership registry, approved
-   schema-3 reference and manifest digest, private history chain, stock
-   integrity, and independent recovery entry point. Confirm there is no
-   pending install/update/webcam transaction and that recovery v23 is
-   independently available outside the removable add-on paths.
-4. Verify native Moonraker on 7125, native Creality Fluidd and Full Fluidd on
-   4408, Full Mainsail on 4409, their authenticated operation, Klipper
-   readiness, native camera source availability, and the existing Creality
-   Print camera path. Read the current Moonraker webcam list and confirm the
-   Helper Script-owned camera name does not collide with any user record.
-5. Read-only check storage and TCP/UDP availability for camera ports 4410,
-   1984, and 8555. Verify the transferred package and relay hashes. Check
-   supported native Moonraker authorization through its documented API. Do
-   not change trusted clients, authentication, native configuration, or
-   services to pass preflight.
-6. If any identity, authorization, safety, package, recovery, storage, port,
-   integrity, or dependency check fails, make no changes and report the exact
-   blocker.
+```nginx
+# BEGIN STOCK-FIRST CAMERA ROUTES v1
+    location ^~ /go2rtc/ {
+        proxy_pass http://127.0.0.1:4410;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $http_host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header X-StockFirst-Client-IP $remote_addr;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+    location = /__stock_first__/camera-session {
+        proxy_pass http://127.0.0.1:4410/__stock_first__/camera-session;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Upgrade "";
+        proxy_set_header Host $http_host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header X-StockFirst-Client-IP $remote_addr;
+        proxy_read_timeout 15s;
+        proxy_send_timeout 15s;
+    }
+# END STOCK-FIRST CAMERA ROUTES v1
+```
 
-### B. Core and recovery-v23 update
+The block exposes only the owned gateway on loopback port 4410; the gateway
+restricts requests to the fixed `k2plus` signaling and snapshot operations.
+go2rtc's management listener remains loopback-only. The route does not expose
+go2rtc's general management API. The actual target nginx file and generated
+diff have not been read in this assignment, so the exact insertion context and
+resulting `nginx -t` must be shown to the owner before applying the change.
+Any mismatch or extra route change blocks installation. This procedure does
+not authorize a Moonraker user, trust-policy, configuration, source, or service
+change.
 
-1. If installed core is already exactly `0.3.21-dev` and retained recovery is
-   verified at v23, verify their installed hashes and proceed without an
-   unnecessary update. Otherwise use the prepared package's production core
-   updater for one transactional update to `0.3.21-dev` and recovery v23.
-2. Preserve installed Fluidd/Mainsail state, all user data, original Creality
-   files/services, and the approved reference byte-for-byte. The transaction
-   must verify its own postconditions and independent recovery before
-   continuing. Do not restart native Moonraker, nginx, Klipper, or Creality
-   services.
-3. If update or recovery verification fails, allow the journaled transaction
-   to restore the complete previous add-on state. Verify previous frontend
-   health and stock integrity, then stop; do not install Camera Support.
+## Preconditions and protection
 
-### C. Install and automatically activate Option 05
+After the owner approves the exact package and route diff, perform one
+serialized, bounded installation. Before mutation:
 
-1. Stage only `go2rtc_linux_arm` at the production menu's required path
-   `/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm`, with
-   root-only permissions, and verify its pinned digest and ARM ELF identity
-   again before execution.
-2. Use menu option 05 and its normal confirmation flow to install and activate
-   the camera feature transactionally. It must start its independently owned
-   procd service automatically after installation, wait for the already
-   healthy native dependencies, and register only the exact owned files,
-   service/boot resources, and single webcam row through Moonraker's supported
-   API. Never edit Moonraker's database directly. Preserve every pre-existing
-   webcam row and do not modify native nginx, camera services, startup files,
-   frontend distributions, firmware, or motion configuration.
-3. Verify the exact ownership record, webcam row, process identity, binary and
-   configuration hashes, service health, and that there is exactly one owned
-   relay instance. If the feature fails to start or ownership is ambiguous,
-   stop and use the journaled rollback below.
+1. Obtain fresh owner confirmation that the printer is idle. Check read-only
+   print/Klipper/CFS state; unknown, active, or contradictory status blocks.
+   No CFS actuation is used as a test.
+2. Verify K2 Plus identity, firmware, ARMv7 runtime, exact installed core and
+   recovery versions, ownership registry, approved schema-3 reference and
+   digest, private history chain, stock integrity, and independent recovery
+   bundle. Preserve every retained recovery bundle and reference.
+3. Confirm no Helper Script transaction journal is pending and that recovery
+   v24 is available outside removable feature files. Confirm Fluidd 4408,
+   Mainsail 4409, native Moonraker 7125, Klipper, and the original camera path
+   are healthy without issuing machine commands.
+4. Verify native webcam list and reserved-name non-collision through the
+   documented Moonraker API. Verify the trusted-client/authentication path
+   without changing Moonraker or requiring a user account.
+5. Check disk space and ports 4410, 1984, and 8555; verify the exact final
+   source archive and go2rtc digests. Read `/etc/nginx/nginx.conf` through the
+   approved checker, then show its exact proposed diff and metadata receipt.
+6. Require the exact approved native route preconditions above and a passing
+   `nginx -t`. Stop before mutation on any failed or unknown predicate.
 
-### D. Practical camera checks
+## Install and recovery sequence
 
-1. Open the installed official Full Fluidd at `http://<printer>:4408` and Full
-   Mainsail at `http://<printer>:4409`. Verify each authenticated application
-   displays advancing live camera frames. Confirm ordinary printer state and
-   native services remain healthy; issue no machine command.
-2. In each frontend, request a JPEG snapshot using its normal camera control.
-   Verify a valid JPEG is returned and that subsequent snapshots represent
-   advancing frames. If either frontend cannot display a snapshot, record that
-   feature as failed; do not treat a live video iframe as snapshot success.
-3. View the camera simultaneously in Fluidd, Mainsail, and Creality Print.
-   Verify native Creality camera availability and Creality Print preview
-   continue to work. This printer has no separately observable touchscreen
-   camera preview, so none is claimed or required.
-4. Verify automatic recovery without a printer reboot: first refresh each
-   frontend and verify playback returns; then briefly interrupt only the
-   camera viewer's network connection and verify it reconnects without a
-   manual page refresh. Finally, under this procedure's approval, terminate
-   only the positively identified Helper Script-owned camera relay process
-   once; verify procd restarts that owned process and both frontend streams
-   recover. Never stop or restart native services. If the exact process cannot
-   be distinguished safely, skip that fault injection and report it blocked.
-5. Capture a five-minute idle baseline and a bounded fifteen-minute period with
-   simultaneous Fluidd, Mainsail, and Creality Print viewing. Record CPU, RSS,
-   process count, stream latency/stability, and any native-client impact at
-   start, midpoint, and end. No previously accepted target budget exists, so
-   do not invent an absolute threshold: pass only if measurements are stable,
-   the relay remains bounded to its single owned instance, and native services
-   and clients show no degradation. Any sustained growth, stalled video,
-   service degradation, or native camera interruption fails acceptance and
-   triggers rollback.
+1. If installed core/recovery differ from 0.3.22-dev/v24, run the prepared
+   transactional update. Preserve Fluidd, Mainsail, active feature records,
+   native state and approved baseline. Verify recovery and stock integrity
+   before continuing; stop on rollback or verification failure.
+2. Use production menu Option 05 to install pinned go2rtc and its owned camera
+   service, gateway/viewer files, exact Moonraker webcam record, and nginx
+   route receipt. Reuse an existing record only after exact owner/field
+   verification. Do not write Moonraker's database directly.
+3. The feature transaction captures the nginx original-state receipt only
+   after stock integrity passes. It publishes independently owned files and
+   the disabled feature record first, registers the webcam using Moonraker's
+   API, starts and verifies only the owned procd service, then journals and
+   atomically inserts the exact route. The route helper runs `nginx -t` before
+   reload and verifies postconditions. A failure restores exact original nginx
+   bytes/metadata and rolls back only registered feature files and its exact
+   webcam row. It does not restart Moonraker or Klipper.
+4. Inspect the final route diff and exact owned process/service identity. The
+   native nginx reload is the only native service action in this proposal.
+   No printer reboot is included.
 
-### E. Verify or roll back
+## Practical camera acceptance
 
-1. On success, verify final stock integrity, approved reference digest,
-   ownership/resource hashes, history chain, absence of transaction journals,
-   healthy native Moonraker/Klipper, both frontends, native camera, Creality
-   Print, and read-only CFS connectivity. Report each physical observation
-   separately from source/offline evidence. Leave Camera Support installed and
-   enabled only if every required check passes.
-2. On any failure, stop viewing and use the normal Option 05 disable/remove
-   transaction. It may stop only the registered Helper Script camera service,
-   remove only its exact Moonraker webcam row through the API, and remove only
-   positively registered feature-owned paths/resources. Verify native camera,
-   Creality Print, Fluidd/Mainsail, native services, stock integrity and the
-   previous frontend/core state.
-3. If normal rollback fails or a journal remains, use the retained independent
-   recovery-v23 entry point to resume that exact transaction. Do not delete the
-   journal, unknown files, user webcam entries, reference data, or recovery
-   bundles. Preserve evidence and stop if recovery cannot be verified.
+1. In official Full Fluidd `http://<printer>:4408` and Full Mainsail
+   `http://<printer>:4409`, verify authenticated live frames advance. Test
+   snapshots in both interfaces and confirm each snapshot is a valid, fresh
+   JPEG. A loaded camera card or static iframe is not a pass.
+2. View simultaneously in Fluidd, Mainsail and Creality Print. Verify the
+   original native camera path remains available. The touchscreen has no
+   separately observable camera preview on this printer.
+3. Refresh each frontend, interrupt only the browser's camera connection, and
+   verify automatic reconnect without page reload. Then terminate only the
+   exact owned go2rtc process once and verify procd restart and stream recovery.
+   Do not stop or restart native services.
+4. Record CPU, RSS, owned process count, latency and stream stability at start,
+   midpoint and end of a bounded simultaneous-viewing period. Stop immediately
+   if native clients or services degrade. Do not invent a numeric performance
+   budget absent an approved baseline.
+5. Verify Fluidd webcam settings persist using supported frontend/Moonraker
+   behavior. The previous observed UI save did not persist; this remains a
+   specific acceptance check and is not presumed fixed by the nginx route.
+   Verify authorized reconnect and snapshot behavior. Do not test uploads here;
+   the owner-reported OrcaSlicer/Mainsail upload HTTP 404 is reserved for its
+   separate corrective assignment.
 
-No movement, homing, heating, calibration, printing, CFS actuation, native
-service restart, or reboot is included. The existing Home-Z safety hold remains
-in force. Option 06 is not part of this acceptance.
+No movement, homing, heating, calibration, printing, CFS actuation, or reboot
+is included. If an unexpected movement/safety error occurs, stop physical
+acceptance and retain the existing motion hold.
+
+## Rollback
+
+1. Disable Camera Support through its production lifecycle. It stops only the
+   exact owned camera service, removes only the exact owned webcam row through
+   Moonraker's API, and removes only the exact marked nginx block.
+2. Before route removal, validate the entire current nginx file against the
+   stored receipt. Remove only the byte-identical managed block, preserving
+   unrelated routes and edits. Restore the original mode, owner/group, xattrs,
+   and original timestamps when the resulting bytes match the captured
+   original. Run `nginx -t`, reload nginx, verify stock integrity, then restore
+   the original access/modify times after read-only verification.
+3. If interrupted, the root-only route journal and v24 independent recovery
+   bundle resume the exact recorded intent: `enable` leaves the exact route
+   active, while `disable` restores the original route state. Recovery refuses
+   changed bytes, unsafe metadata, unknown routes, unverified stock, or
+   non-idle/unknown printer state. The journal remains if recovery checks fail.
+   The camera procd launcher waits for the pending route journal to clear before
+   supervising the registered active/disabled feature.
+4. If any camera check fails, rollback Option 05 and verify native nginx,
+   native camera/Creality Print, Fluidd/Mainsail, Moonraker, Klipper, approved
+   reference digest and private history. Do not remove any unrelated native
+   route or feature.
 
 ## Current acceptance status
 
-**Procedure approved; physical camera acceptance is in progress, not complete.**
-The authorized core 0.3.21-dev/recovery-v23 update and post-update stock checks
-passed. The 5 December camera update attempt correctly stopped before mutation
-when Klipper and Moonraker reported an active print; the owner confirmed it was
-printing. On 8 December, a fresh read-only Moonraker query returned Klipper
-ready, print state standby, idle timeout Ready, and webhooks ready. Fluidd and
-Mainsail displayed live native status. Mainsail's embedded camera preview
-remained at “Waiting for native authorization…” with snapshots disabled, and
-Fluidd did not retain the single enabled/16:9 profile edit. Read-only
-`/access/user` reported the trusted-system identity, and the users-list summary
-contained zero non-trusted users. The browser identify payload was not captured,
-so the exact credential-handoff defect remains unresolved. No camera-feature
-install/update or native webcam-row transaction was performed during this
-check; the UI profile save did not persist. Resume only after a supported
-native-authenticated browser session is available, then address profile
-persistence and retest video/snapshots before reconnect, coexistence, and
-resource checks. Do not mark accepted until each required check passes.
+**Offline source integration is being verified; physical deployment and
+acceptance remain pending.** The previous read-only browser check showed the
+camera row in Mainsail but no advancing frames (“Waiting for native
+authorization…”); Fluidd's attempted profile edit did not persist. Source
+authorization is fail-closed and reuses the native trusted-client policy or a
+credential validated by Moonraker, but target browser authorization remains
+unverified. The current route implementation has synthetic transaction,
+integrity, and independent-recovery tests; these do not establish the target
+nginx config shape, successful target `nginx -t`, live streaming, snapshots,
+reconnection, coexistence, or resource consumption. Option 05 is not accepted.

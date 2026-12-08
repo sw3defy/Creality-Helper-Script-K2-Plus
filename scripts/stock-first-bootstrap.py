@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.21-dev"
+APP_VERSION = "0.3.22-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -58,6 +58,7 @@ SOURCE_COMPONENTS = {
     "features/camera/viewer.css": "scripts/stock-first-feature-payload/camera-viewer.css",
     "features/camera/viewer.js": "scripts/stock-first-feature-payload/camera-viewer.js",
     "features/camera/webcam_registry.py": "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+    "features/camera/nginx_routes.py": "scripts/stock-first-feature-payload/camera-nginx-routes.py",
     "features/camera/go2rtc.yaml.template": "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
@@ -83,7 +84,9 @@ CAMERA_WEBCAM_KEYS = frozenset((
 CAMERA_OWNER_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 CAMERA_HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
-CAMERA_STREAM_RE = re.compile(r"^http://([A-Za-z0-9.-]{1,253}):4410/$")
+CAMERA_LEGACY_STREAM_RE = re.compile(r"^http://([A-Za-z0-9.-]{1,253}):4410/$")
+CAMERA_STREAM_URL = "/go2rtc/webrtc?src=k2plus"
+CAMERA_SNAPSHOT_URL = "/go2rtc/api/frame.jpeg?src=k2plus"
 FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
 FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
 FLUIDD_PUBLIC_PREFIX = "/tmp/stock-first-fluidd-"
@@ -263,6 +266,10 @@ def validate_registry_data(registry, app_root, verify_files=True):
             frozenset(base_feature_keys | {"runtime", "service_resources", "presentation"}),
             frozenset(base_feature_keys | {"webcam"}),
             frozenset(base_feature_keys | {"runtime", "webcam"}),
+            frozenset(base_feature_keys | {"webcam", "nginx_route"}),
+            frozenset(base_feature_keys | {"runtime", "webcam", "nginx_route"}),
+            frozenset(base_feature_keys | {"service_resources", "webcam", "nginx_route"}),
+            frozenset(base_feature_keys | {"runtime", "service_resources", "webcam", "nginx_route"}),
             frozenset(base_feature_keys | {"service_resources", "webcam"}),
             frozenset(base_feature_keys | {"runtime", "service_resources", "webcam"}),
         }
@@ -303,9 +310,19 @@ def validate_registry_data(registry, app_root, verify_files=True):
         if "webcam" in feature:
             webcam = feature["webcam"]
             entry = webcam.get("entry") if isinstance(webcam, dict) else None
-            match = CAMERA_STREAM_RE.fullmatch(
+            legacy_match = CAMERA_LEGACY_STREAM_RE.fullmatch(
                 entry.get("stream_url", "") if isinstance(entry, dict) else "")
-            host = match.group(1) if match else ""
+            legacy_host = legacy_match.group(1) if legacy_match else ""
+            current_entry = (
+                isinstance(entry, dict) and
+                entry.get("service") == "webrtc-go2rtc" and
+                entry.get("stream_url") == CAMERA_STREAM_URL and
+                entry.get("snapshot_url") == CAMERA_SNAPSHOT_URL)
+            legacy_entry = (
+                isinstance(entry, dict) and entry.get("service") == "iframe" and
+                bool(legacy_host) and entry.get("snapshot_url") in (
+                    "", "http://{}:4410/snapshot.jpg".format(legacy_host)))
+            host = legacy_host
             if webcam is not None:
                 owner_id = webcam.get("owner_id") if isinstance(webcam, dict) else None
                 if (feature_id != "camera" or feature["version"] != "1.9.15" or
@@ -314,12 +331,9 @@ def validate_registry_data(registry, app_root, verify_files=True):
                         webcam.get("name") != "Stock First Camera" or
                         not isinstance(entry, dict) or set(entry) != CAMERA_WEBCAM_KEYS or
                         entry.get("name") != webcam["name"] or
-                        entry.get("location") != "printer" or entry.get("service") != "iframe" or
+                        entry.get("location") != "printer" or
+                        not (current_entry or legacy_entry) or
                         type(entry.get("target_fps")) is not int or entry["target_fps"] != 15 or
-                        not match or not CAMERA_HOST_RE.fullmatch(host) or
-                        host.startswith(".") or host.endswith(".") or ".." in host or
-                        entry.get("snapshot_url") not in (
-                            "", "http://{}:4410/snapshot.jpg".format(host)) or
                         type(entry.get("flip_horizontal")) is not bool or entry["flip_horizontal"] or
                         type(entry.get("flip_vertical")) is not bool or entry["flip_vertical"] or
                         type(entry.get("rotation")) is not int or entry["rotation"] != 0):
@@ -330,11 +344,39 @@ def validate_registry_data(registry, app_root, verify_files=True):
                     if (not isinstance(camera, dict) or set(camera) != {"schema", "owner_id", "printer_host"} or
                             type(camera.get("schema")) is not int or camera["schema"] != 1 or
                             camera.get("owner_id") != owner_id or
-                            camera.get("printer_host") != host):
+                            not isinstance(camera.get("printer_host"), str) or
+                            not CAMERA_HOST_RE.fullmatch(camera["printer_host"]) or
+                            (legacy_host and camera.get("printer_host") != legacy_host)):
                         raise RuntimeError("Camera webcam ownership does not match its installed identity")
             elif (feature_id != "camera" or feature["version"] != "1.9.15" or
                   feature.get("transaction_state") != "disabled"):
                 raise RuntimeError("Only disabled Camera Support may have no native webcam record")
+        if "nginx_route" in feature:
+            route = feature["nginx_route"]
+            if (feature_id != "camera" or feature["version"] != "1.9.15" or
+                    "webcam" not in feature or not isinstance(route, dict) or
+                    set(route) != {"schema", "path", "original_b64", "original_sha256",
+                                   "routed_sha256", "mode", "uid", "gid", "atime_ns", "mtime_ns",
+                                   "xattrs"}):
+                raise RuntimeError("Camera nginx route ownership is invalid")
+            helper_rel = "scripts/stock-first-feature-payload/camera-nginx-routes.py"
+            core = registry["features"].get(CORE_FEATURE_ID, {})
+            helper_entry = next((entry for entry in core.get("owned_paths", [])
+                                 if entry.get("path") == helper_rel), None)
+            route_path = os.path.join(app_root, helper_rel)
+            if (not isinstance(helper_entry, dict) or
+                    helper_entry.get("uid") != 0 or helper_entry.get("gid") != 0 or
+                    helper_entry.get("mode") not in (0o600, 0o700) or
+                    not os.path.isfile(route_path) or
+                    os.path.islink(route_path) or
+                    (verify_files and (sha256_file(route_path) != helper_entry.get("sha256") or
+                                       stat.S_IMODE(os.stat(route_path).st_mode) != helper_entry["mode"]))):
+                raise RuntimeError("Camera nginx recovery helper is not core-owned")
+            route_module = _import_module(route_path, "stock_first_camera_route_receipt")
+            try:
+                route_module.receipt_original(route)
+            except (RuntimeError, ValueError, TypeError) as error:
+                raise RuntimeError("Camera nginx original-state receipt is invalid") from error
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
@@ -1160,7 +1202,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v23"
+RECOVERY_STORE = "approved-recovery-v24"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1175,6 +1217,7 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-feature-payload/camera-viewer.css",
     "scripts/stock-first-feature-payload/camera-viewer.js",
     "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+    "scripts/stock-first-feature-payload/camera-nginx-routes.py",
     "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
 )
 

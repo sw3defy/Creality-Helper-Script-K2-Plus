@@ -54,6 +54,9 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
             config)
         self.assertNotIn("192.0.2.10:8000", config)
         self.assertIn("listen: 127.0.0.1:1984", config)
+        self.assertIn("    - /api/ws", config)
+        self.assertIn("    - /api/frame.jpeg", config)
+        self.assertIn("    - webrtc", config)
         packaged = {path: value[0] for path, value in package.items()}
         gateway_path = next(path for path in packaged
                             if path.endswith("features/camera/gateway.py"))
@@ -91,8 +94,11 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         lifecycle.app_root = "/tmp/stock-first-helper"
         lifecycle.recovery = mock.Mock()
         lifecycle.bootstrap = mock.Mock()
+        lifecycle.bootstrap.run_checker.return_value = 0
         lifecycle._camera_sources = mock.Mock(return_value={})
         events = []
+        lifecycle.bootstrap.run_checker.side_effect = lambda *_args, **_kwargs: events.append(
+            "approved-stock-check-before-route-capture") or 0
         native_client = mock.Mock()
         native_client.preflight_install.side_effect = lambda *_args: events.append(
             "native-api-preflight")
@@ -104,6 +110,12 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
                     "entry": {"name": "Stock First Camera"}}
 
         lifecycle._ensure_webcam_record = ensure_row
+        routes = mock.Mock()
+        routes.read_receipt.return_value = {"schema": 1}
+        routes.check_nginx.return_value = True
+        lifecycle._camera_route_module = mock.Mock(return_value=routes)
+        lifecycle._enable_camera_route = mock.Mock(
+            side_effect=lambda *_args, **_kwargs: events.append("nginx-route-active"))
         registry = {"features": {}}
         with service.feature_profile("camera"), \
                 mock.patch.object(service, "_read_registry",
@@ -120,8 +132,136 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
                 confirm=lambda _message: True, fault_hook=None)
         self.assertTrue(result)
         self.assertEqual(events, [
-            "native-api-preflight", "native-webcam-row-registered",
-            "owned-service-healthy"])
+            "native-api-preflight", "approved-stock-check-before-route-capture",
+            "native-webcam-row-registered",
+            "owned-service-healthy", "nginx-route-active"])
+
+    def test_route_receipt_is_not_captured_when_approved_stock_check_fails(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.bootstrap = mock.Mock()
+        lifecycle.bootstrap.run_checker.return_value = 1
+        routes = mock.Mock()
+        lifecycle._camera_route_module = mock.Mock(return_value=routes)
+
+        with self.assertRaisesRegex(
+                service.FeatureError, "Approved stock integrity must pass"):
+            lifecycle._capture_camera_route_receipt({"features": {}})
+
+        routes.read_receipt.assert_not_called()
+        routes.check_nginx.assert_not_called()
+
+    def test_enable_orders_webcam_service_before_route(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        events = []
+        registry = {"features": {"camera": {
+            "transaction_state": "disabled", "nginx_route": {"schema": 1}}}}
+        lifecycle._ensure_webcam_record = mock.Mock(
+            side_effect=lambda *, enabled: events.append(("webcam", enabled)))
+        lifecycle._enable_camera_route = mock.Mock(
+            side_effect=lambda *_args, **_kwargs: events.append("route-enabled"))
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry", return_value=("r", registry)), \
+                mock.patch.object(service, "activate_procd",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("service-enabled") or True):
+            self.assertTrue(lifecycle._activate_camera(confirm=lambda _message: True))
+        self.assertEqual(events, [("webcam", True), "service-enabled", "route-enabled"])
+
+    def test_disable_restores_route_and_preserves_feature_receipt(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        receipt = {"schema": 1}
+        active = {"features": {"camera": {
+            "transaction_state": "active", "webcam": {"owner_id": "owner"},
+            "nginx_route": receipt}}}
+        disabled = {"features": {"camera": {
+            "transaction_state": "disabled", "webcam": {"owner_id": "owner"},
+            "nginx_route": receipt}}}
+        events = []
+        lifecycle._disable_camera_route = mock.Mock(
+            side_effect=lambda *_args, **_kwargs: events.append("route-restored"))
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry",
+                                  side_effect=[("r", active), ("r", disabled)]), \
+                mock.patch.object(service.FluiddLifecycle, "disable",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("service-stopped") or True), \
+                mock.patch.object(service, "update_camera_record_enabled",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("webcam-disabled") or {"entry": {}}):
+            self.assertTrue(lifecycle._disable_camera(confirm=lambda _message: True))
+        self.assertEqual(events, ["service-stopped", "route-restored", "webcam-disabled"])
+        lifecycle._disable_camera_route.assert_called_once_with(active, fault_hook=None)
+
+    def test_update_preserves_route_receipt_across_disable_and_reenable(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        lifecycle._camera_identity = mock.Mock(return_value={
+            "owner_id": "owner", "printer_host": "printer.local"})
+        lifecycle._camera_sources = mock.Mock(return_value={})
+        receipt = {"schema": 1, "original_sha256": "a" * 64}
+        active = {"features": {"camera": {
+            "version": "1.9.15", "transaction_state": "active",
+            "nginx_route": receipt}}}
+        disabled = {"features": {"camera": {
+            "version": "1.9.15", "transaction_state": "disabled",
+            "nginx_route": receipt}}}
+        lifecycle._camera_route_module = mock.Mock(return_value=mock.Mock(check_nginx=lambda: True))
+        lifecycle.disable = mock.Mock(return_value=True)
+        lifecycle.activate = mock.Mock(return_value=True)
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry",
+                                  side_effect=[("r", active), ("r", disabled)]), \
+                mock.patch.object(service, "prepare_camera_files", return_value={"new": b"file"}), \
+                mock.patch.object(service.CameraLifecycle, "_camera_route_module",
+                                  return_value=mock.Mock(check_nginx=lambda: True)), \
+                mock.patch.object(service, "FEATURE_PROFILES", {
+                    "camera": {"package_sha256": "b" * 64}}), \
+                mock.patch.object(service, "EXPECTED_PACKAGE_SHA256", "b" * 64):
+            self.assertTrue(lifecycle._update_camera(
+                "pinned", printer_host="printer.local", expected_sha256="b" * 64,
+                confirm=lambda _message: True, fault_hook=None))
+        kwargs = lifecycle.recovery.transact_static_feature.call_args.kwargs
+        self.assertEqual(kwargs["feature_metadata"]["nginx_route"], receipt)
+        lifecycle.disable.assert_called_once()
+        lifecycle.activate.assert_called_once()
+
+    def test_removal_restores_route_before_webcam_and_feature_records(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        registry = {"features": {"camera": {
+            "transaction_state": "disabled", "webcam": {"owner_id": "owner"},
+            "nginx_route": {"schema": 1}}}}
+        events = []
+        lifecycle._disable_camera_route = mock.Mock(
+            side_effect=lambda *_args, **_kwargs: events.append("route-restored"))
+        routes = mock.Mock()
+        routes.restore_original_timestamps.side_effect = lambda *_args, **_kwargs: events.append(
+            "timestamps-restored")
+        lifecycle._camera_route_module = mock.Mock(return_value=routes)
+        lifecycle._camera_identity = mock.Mock(return_value={
+            "owner_id": "owner", "printer_host": "printer.local"})
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry", return_value=("r", registry)), \
+                mock.patch.object(service, "_camera_webcam_transaction",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("webcam-removed")), \
+                mock.patch.object(service.FluiddLifecycle, "remove",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("feature-removed") or True):
+            self.assertTrue(lifecycle._remove_camera(confirm=lambda _message: True))
+        self.assertEqual(events, ["route-restored", "webcam-removed", "feature-removed",
+                                  "timestamps-restored"])
 
 
 class CameraWebcamJournalTests(unittest.TestCase):
@@ -157,7 +297,7 @@ class CameraWebcamJournalTests(unittest.TestCase):
         calls = []
 
         class Client:
-            def ensure_present(self, _owner, _host, *, enabled=True):
+            def ensure_present(self, _owner, _host, *, enabled=True, expected_prior=None):
                 calls.append(("ensure", enabled))
                 return {"owner_id": owner_id, "name": "Stock First Camera",
                         "entry": {"name": "Stock First Camera"}}
@@ -580,6 +720,14 @@ class ProcdServiceContractTests(unittest.TestCase):
             "/etc/init.d/stock-first-fluidd",
             "/etc/rc.d/S95stock-first-fluidd",
             "/etc/rc.d/K10stock-first-fluidd"))
+
+    def test_camera_procd_waits_for_exact_route_recovery_before_supervising(self):
+        with service.feature_profile("camera"):
+            value = service.procd_init_bytes().decode("ascii")
+        journal = "/mnt/UDISK/.stock-first-camera-nginx-transaction.json"
+        self.assertIn("while [ -e {} ]; do sleep 2; done;".format(journal), value)
+        self.assertNotIn("[ ! -e {} ] || return 0".format(journal), value)
+        self.assertIn("--supervise-camera", value)
 
     def test_definition_is_bound_to_exact_supported_install_path(self):
         with self.assertRaisesRegex(service.FeatureError, "verified UDISK"):

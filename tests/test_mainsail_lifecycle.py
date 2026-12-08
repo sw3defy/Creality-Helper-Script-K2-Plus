@@ -456,6 +456,56 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                     integrity.registered_procd_additions(temporary)
 
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "secure nginx ownership fixture requires root metadata")
+    def test_integrity_checker_accepts_only_exact_registered_camera_nginx_diff(self):
+        original = (b"http {\n server {\n  listen 4408;\n"
+                    b"  location /webcam/ { proxy_pass http://camera; }\n }\n}\n")
+        with tempfile.TemporaryDirectory(prefix="camera-nginx-checker-") as temporary:
+            root = pathlib.Path(temporary)
+            helper_rel = "scripts/stock-first-feature-payload/camera-nginx-routes.py"
+            helper_path = root / helper_rel
+            helper_path.parent.mkdir(parents=True, mode=0o700)
+            helper_path.write_bytes((ROOT / "features/camera/nginx_routes.py").read_bytes())
+            helper_path.chmod(0o600)
+            native_path = root / "native-nginx.conf"
+            native_path.write_bytes(original)
+            native_path.chmod(0o644)
+            native_info = native_path.stat()
+            helper_module = load("camera_route_checker_receipt",
+                                 ROOT / "features/camera/nginx_routes.py")
+            prior_path = helper_module.NGINX_CONFIG_PATH
+            helper_module.NGINX_CONFIG_PATH = str(native_path)
+            try:
+                receipt = helper_module.make_receipt(
+                    original, path=str(native_path), mode=0o644,
+                    uid=native_info.st_uid, gid=native_info.st_gid,
+                    atime_ns=native_info.st_atime_ns, mtime_ns=native_info.st_mtime_ns)
+            finally:
+                helper_module.NGINX_CONFIG_PATH = prior_path
+            helper_hash = hashlib.sha256(helper_path.read_bytes()).hexdigest()
+            registry = {"schema": 1, "transaction_state": "committed", "features": {
+                "stock-first-core": {"owned_paths": [{"path": helper_rel,
+                    "sha256": helper_hash, "mode": 0o600, "uid": 0, "gid": 0}]},
+                "camera": {"version": "1.9.15", "transaction_state": "active",
+                    "owned_paths": [], "service_resources": [],
+                    "nginx_route": receipt},
+            }}
+            registry_path = root / "ownership-registry.json"
+            registry_path.write_text(json.dumps(registry), encoding="ascii")
+            registry_path.chmod(0o600)
+            native_path.write_bytes(helper_module.install_route(original))
+            self.assertEqual(integrity.registered_procd_additions(
+                temporary, native_nginx_path=str(native_path)), {str(native_path)})
+
+            tampered = native_path.read_bytes().replace(b"proxy_buffering off;",
+                                                        b"proxy_buffering on;")
+            tampered = tampered.replace(b"location /webcam/", b"location /private/")
+            native_path.write_bytes(tampered)
+            with self.assertRaisesRegex(RuntimeError, "differs outside"):
+                integrity.registered_procd_additions(
+                    temporary, native_nginx_path=str(native_path))
+
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
                          "secure service fixture requires root metadata")
     def test_exact_mainsail_process_health_and_shutdown(self):
         service.configure_feature("mainsail")

@@ -1,5 +1,6 @@
 import hashlib
 import http.client
+import http.server
 import importlib.util
 import json
 import os
@@ -112,6 +113,59 @@ class MainsailServerTests(unittest.TestCase):
         (self.web_root / "index.html").write_bytes(b"changed")
         with self.assertRaises(mainsail.MainsailError):
             mainsail.load_distribution(str(self.feature_root))
+
+    def test_camera_route_overwrites_spoofed_client_identity_and_rejects_admin_paths(self):
+        seen = []
+
+        class CameraFixture(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                return
+
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("X-StockFirst-Client-IP")))
+                body = b"\xff\xd8fixture\xff\xd9"
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), CameraFixture)
+        upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        upstream_thread.start()
+        self.addCleanup(upstream.server_close)
+        self.addCleanup(upstream.shutdown)
+        self.addCleanup(upstream_thread.join, 2)
+
+        root = str(self.feature_root)
+        manifest = json.loads((self.feature_root / "manifest.json").read_text(
+            encoding="ascii"))
+        files = {"index.html": str(self.web_root / "index.html")}
+        server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), mainsail.make_handler(root, manifest, files))
+        server.daemon_threads = True
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server_thread.join, 2)
+        with mock.patch.object(mainsail, "CAMERA_GATEWAY_PORT",
+                               upstream.server_address[1]):
+            request = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+            self.addCleanup(request.close)
+            request.request("GET", "/go2rtc/api/frame.jpeg?src=k2plus",
+                            headers={"Host": "192.0.2.10:4409",
+                                     "X-StockFirst-Client-IP": "198.51.100.99"})
+            response = request.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.read(), b"\xff\xd8fixture\xff\xd9")
+            self.assertEqual(seen, [("/go2rtc/api/frame.jpeg?src=k2plus",
+                                     "127.0.0.1")])
+            request.request("GET", "/go2rtc/api/config",
+                            headers={"Host": "192.0.2.10:4409"})
+            response = request.getresponse()
+            self.assertEqual(response.status, 404)
+            response.read()
 
         (self.web_root / "index.html").write_bytes(self.index)
         os.chmod(self.web_root / "index.html", 0o600)

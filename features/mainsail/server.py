@@ -25,6 +25,10 @@ AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
 DEFAULT_PORT = 4409
 MOONRAKER_HOST = "127.0.0.1"
 MOONRAKER_PORT = 7125
+CAMERA_GATEWAY_HOST = "127.0.0.1"
+CAMERA_GATEWAY_PORT = 4410
+CAMERA_HTTP_PATHS = frozenset((
+    "/go2rtc/api/frame.jpeg", "/__stock_first__/camera-session"))
 MOONRAKER_HTTP_PREFIXES = ("/printer", "/api", "/access", "/machine", "/server")
 PROXY_HOP_HEADERS = frozenset((
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -120,12 +124,15 @@ function bridgeRequest(socket, request, route) {
         typeof result.token === "string") {
       current.accessToken = result.token;
       current.apiKey = null;
+      cameraSession("POST", current);
     } else if (request.method === "access.logout") {
       current.accessToken = null;
       current.apiKey = null;
+      cameraSession("DELETE", current);
     } else if (request.method === "access.post_api_key" &&
                typeof result === "string") {
       current.apiKey = result;
+      cameraSession("POST", current);
     }
     sessions.set(socket, current);
     deliver(socket, request, {result});
@@ -135,6 +142,22 @@ function bridgeRequest(socket, request, route) {
     }});
   });
   return true;
+}
+function cameraSession(method, session) {
+  const headers = {};
+  const options = {method, headers, credentials: "same-origin",
+                   cache: "no-store", redirect: "error"};
+  if (method === "POST") {
+    const credential = session && session.accessToken
+      ? {kind:"bearer", value:session.accessToken}
+      : session && session.apiKey
+        ? {kind:"api-key", value:session.apiKey} : null;
+    if (!credential) return;
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify({credential});
+  }
+  fetch(new URL("/__stock_first__/camera-session", window.location.href),
+        options).catch(() => {});
 }
 NativeWebSocket.prototype.send = function(data) {
   if (this.readyState !== NativeWebSocket.OPEN || typeof data !== "string") {
@@ -156,6 +179,7 @@ NativeWebSocket.prototype.send = function(data) {
     };
     sessions.set(this, identified);
     activeSession = identified;
+    cameraSession("POST", identified);
   }
   const route = request && routes[request.method];
   if (route && bridgeRequest(this, request, route)) return;
@@ -311,6 +335,22 @@ def make_handler(root, manifest, files):
         def _dispatch(self, head_only):
             parsed = urllib.parse.urlsplit(self.path)
             raw_path = parsed.path
+            if raw_path == "/go2rtc/api/ws":
+                if self.command != "GET" or head_only:
+                    self.send_error(405)
+                    return
+                self._proxy_websocket(
+                    upstream_host=CAMERA_GATEWAY_HOST,
+                    upstream_port=CAMERA_GATEWAY_PORT,
+                    preserve_client_ip=True)
+                return
+            if raw_path in CAMERA_HTTP_PATHS:
+                self._proxy_camera_http(head_only=head_only)
+                return
+            if (raw_path.startswith("/go2rtc/") or
+                    raw_path.startswith("/__stock_first__/camera-")):
+                self.send_error(404)
+                return
             if raw_path == "/websocket":
                 if self.command != "GET" or head_only:
                     self.send_error(405)
@@ -326,11 +366,12 @@ def make_handler(root, manifest, files):
                 return
             self._serve(head_only=head_only)
 
-        def _proxy_headers(self, connection):
+        def _proxy_headers(self, connection, camera=False):
             connection_tokens = set(token.strip().lower() for token in
                                     self.headers.get("Connection", "").split(","))
             excluded = PROXY_HOP_HEADERS | connection_tokens | {
-                "host", "x-real-ip", "x-forwarded-for", "x-scheme"}
+                "host", "x-real-ip", "x-forwarded-for", "x-scheme",
+                "x-stockfirst-client-ip"}
             connection.putrequest(self.command, self.path, skip_host=True,
                                   skip_accept_encoding=True)
             for name, value in self.headers.items():
@@ -342,9 +383,12 @@ def make_handler(root, manifest, files):
             if host:
                 connection.putheader("Host", host)
             client_ip = self.client_address[0]
-            connection.putheader("X-Real-IP", client_ip)
-            connection.putheader("X-Forwarded-For", client_ip)
-            connection.putheader("X-Scheme", "http")
+            if camera:
+                connection.putheader("X-StockFirst-Client-IP", client_ip)
+            else:
+                connection.putheader("X-Real-IP", client_ip)
+                connection.putheader("X-Forwarded-For", client_ip)
+                connection.putheader("X-Scheme", "http")
             connection.endheaders()
 
         def _proxy_http(self, head_only=False):
@@ -395,6 +439,66 @@ def make_handler(root, manifest, files):
             finally:
                 connection.close()
 
+        def _proxy_camera_http(self, head_only=False):
+            parsed = urllib.parse.urlsplit(self.path)
+            if (parsed.path not in CAMERA_HTTP_PATHS or
+                    (parsed.path == "/go2rtc/api/frame.jpeg" and
+                     self.command != "GET") or
+                    (parsed.path == "/__stock_first__/camera-session" and
+                     self.command not in ("POST", "DELETE", "OPTIONS"))):
+                self.send_error(404)
+                return
+            connection = http.client.HTTPConnection(
+                CAMERA_GATEWAY_HOST, CAMERA_GATEWAY_PORT,
+                timeout=PROXY_IO_TIMEOUT)
+            response_started = False
+            try:
+                if self.headers.get("Transfer-Encoding"):
+                    self.send_error(400, "Chunked camera requests are not accepted")
+                    return
+                self._proxy_headers(connection, camera=True)
+                transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
+                if "chunked" in transfer_encoding:
+                    self._forward_chunked_request(connection)
+                else:
+                    length_text = self.headers.get("Content-Length")
+                    length = int(length_text) if length_text is not None else 0
+                    if length < 0 or length > 16 * 1024:
+                        raise ValueError("camera request exceeds its size limit")
+                    remaining = length
+                    while remaining:
+                        chunk = self.rfile.read(min(65536, remaining))
+                        if not chunk:
+                            raise OSError("incomplete camera request")
+                        connection.send(chunk)
+                        remaining -= len(chunk)
+                response = connection.getresponse()
+                self.send_response(response.status, response.reason)
+                response_hop = PROXY_HOP_HEADERS | set(
+                    token.strip().lower() for token in
+                    response.getheader("Connection", "").split(","))
+                for name, value in response.getheaders():
+                    if name.lower() not in response_hop:
+                        self.send_header(name, value)
+                self.send_header("Connection", "close")
+                self.end_headers()
+                response_started = True
+                self.close_connection = True
+                if not head_only:
+                    while True:
+                        chunk = response.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (OSError, ValueError, http.client.HTTPException):
+                if not response_started and not self.wfile.closed:
+                    self.close_connection = True
+                    self.send_error(502, "Camera route is unavailable")
+                else:
+                    self.close_connection = True
+            finally:
+                connection.close()
+
         def _forward_chunked_request(self, connection):
             while True:
                 line = self.rfile.readline(65537)
@@ -425,7 +529,9 @@ def make_handler(root, manifest, files):
                     raise OSError("invalid chunk ending")
                 connection.send(ending)
 
-        def _proxy_websocket(self):
+        def _proxy_websocket(self, upstream_host=MOONRAKER_HOST,
+                             upstream_port=MOONRAKER_PORT,
+                             preserve_client_ip=False):
             upgrade = self.headers.get("Upgrade", "").lower()
             connection_tokens = set(token.strip().lower() for token in
                                     self.headers.get("Connection", "").split(","))
@@ -438,11 +544,11 @@ def make_handler(root, manifest, files):
             response_started = False
             try:
                 upstream = socket.create_connection(
-                    (MOONRAKER_HOST, MOONRAKER_PORT), timeout=PROXY_IO_TIMEOUT)
+                    (upstream_host, upstream_port), timeout=PROXY_IO_TIMEOUT)
                 upstream.settimeout(PROXY_IO_TIMEOUT)
                 request = ["GET {} HTTP/1.1\r\n".format(self.path)]
                 excluded = {"host", "x-real-ip", "x-forwarded-for", "x-scheme",
-                            "proxy-connection"}
+                            "x-stockfirst-client-ip", "proxy-connection"}
                 for name, value in self.headers.items():
                     if name.lower() not in excluded:
                         request.append("{}: {}\r\n".format(name, value))
@@ -450,9 +556,13 @@ def make_handler(root, manifest, files):
                 if host:
                     request.append("Host: {}\r\n".format(host))
                 client_ip = self.client_address[0]
-                request.extend(("X-Real-IP: {}\r\n".format(client_ip),
-                                "X-Forwarded-For: {}\r\n".format(client_ip),
-                                "X-Scheme: http\r\n", "\r\n"))
+                if preserve_client_ip:
+                    request.append("X-StockFirst-Client-IP: {}\r\n".format(client_ip))
+                else:
+                    request.extend(("X-Real-IP: {}\r\n".format(client_ip),
+                                    "X-Forwarded-For: {}\r\n".format(client_ip),
+                                    "X-Scheme: http\r\n"))
+                request.append("\r\n")
                 upstream.sendall("".join(request).encode("latin-1"))
                 response_head = bytearray()
                 while not response_head.endswith(b"\r\n\r\n"):

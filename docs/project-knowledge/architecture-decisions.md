@@ -133,6 +133,33 @@ Updated 2026-12-03. These decisions implement the permanent Stock First policy.
 | Treat the complete native macro inventory and definitions as immutable frontend inputs. | Private K2 ROM inventory and accepted historical native API/browser inventory report 94 definitions, 89 visible and five underscore-hidden. | Fluidd and Mainsail discover and invoke native macros through native Moonraker. Preserve each identity's exact names, definitions, help, parameters/defaults, variables, dependencies and visibility; unexplained drift fails acceptance. The historical count is not universal. |
 | Automatically manage enabled add-on services through independently owned native `procd` definitions and exact registered boot links where appropriate. | Project-owner mandatory correction to TEST 01.09A; supersedes the earlier manually managed process decision. | Install/activation starts the service; native boot/power restoration starts enabled services; dependencies are awaited; exits and temporary dependency loss recover with bounded retries; disablement persists; updates restart only affected services; removal and Complete Uninstall stop/remove exact registered service resources. Do not edit Creality resources or system settings. Physical reboot acceptance remains required. |
 | Keep unsupported/unsafe UI actions unavailable. | Native source/API comparison and stock settings. | Do not proxy service, firmware/system update, machine configuration, destructive DB or queue mutation endpoints. |
+
+## Option 05 Fluidd 4408 camera route — 8 December 2026
+
+The selected source design keeps native Moonraker and its configuration
+unchanged. Camera Support owns one narrow reversible addition to
+`/etc/nginx/nginx.conf` in the unique native HTTP server on port 4408. The
+route transformer requires a passing approved stock check before it captures
+the original bytes and metadata, binds the receipt to the core-owned recovery
+helper, and accepts only the exact fixed `/go2rtc/` gateway and camera-session
+locations. The gateway still enforces fixed source paths, native trusted-client
+or credential checks, and management-API denial.
+
+Install/enable stages the receipt and owned files first, registers the camera
+through Moonraker's public webcam API, starts the independently owned service,
+then journals the exact nginx route update. Disable, update, removal, and
+Revert to Stock restore only that route; unrelated nginx changes are preserved
+and remain visible to the integrity checker. Recovery v24 resumes a pending
+route operation from the retained bundle and runs the stock checker before
+clearing the journal. The camera procd launcher waits while that exact route
+journal exists. These changes are offline source implementation and tests;
+physical nginx compatibility and frontend camera behavior remain unaccepted.
+
+Source package version is `0.3.22-dev`; retained recovery support is v24.
+Physical application requires a separate approval of the actual target diff,
+original-file receipt, nginx validation/reload, and rollback plan. No Moonraker
+source, configuration, authorization, database, or trusted-client policy is
+changed by this architecture.
 | Keep core install and optional features separate. | Current Stock First transaction/ownership model. | Add-on files need exact ownership, deterministic dependency checks, integrity validation and verified rollback; unvalidated menu entries remain locked. |
 | Build an isolated, independently owned candidate from pinned upstream Moonraker v0.11.0 for compatibility research. | Revised TEST 01.02 owner direction; existing v0.8/native-v0.11 semantic comparison is the baseline. | Candidate stays offline and must not replace, run beside, or connect to native Moonraker. Track vendor changes as required Creality, upstream, normal development, platform adaptation, obsolete, or unresolved. |
 | Preserve and compare Creality-specific behavior explicitly before calling a candidate compatible. | Native source/service review, historical reports, and unresolved Creality Print discovery evidence. | Do not remove/replace behavior merely because upstream has an equivalent; do not claim Creality Print or other native client compatibility until its call paths are evidenced. |
@@ -720,3 +747,23 @@ recovery support, this snapshot change advances the development package to
 0.3.21-dev and the retained recovery store to v23. The migration preserves
 older bundles and approved reference bytes; it does not rewrite device data or
 imply a physical core update.
+
+## Option 05 authorization and frontend routes — 8 December 2026
+
+Do not modify native Moonraker or require creating a Moonraker user for camera
+support. Prefer the standard `webrtc-go2rtc` webcam record using the verified
+Creality source and narrow per-frontend proxy routes. Preserve native trusted-
+client access only when a trusted ingress overwrites the client-IP header and
+the gateway independently checks that exact address against Moonraker's
+read-only trusted-client configuration. When `force_logins` is enabled, require
+an actual bearer/API-key credential validated by native Moonraker; never infer
+browser authorization from the relay's loopback identity. Keep the relay
+loopback-only, restrict the fixed `k2plus` stream, and deny management APIs.
+
+Mainsail's owned server can supply the 4409 route. Fluidd is served by native
+nginx on 4408 and still needs an exact camera route there. A native nginx
+change is acceptable only after the feature ownership registry, stock
+integrity checker, feature disable/removal, and independent Revert-to-Stock
+recovery can all verify and restore the exact original file state. That
+lifecycle integration is not yet implemented; no physical deployment is
+authorized or ready on the basis of the current source.

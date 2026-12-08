@@ -123,6 +123,24 @@ Cause is unknown, and physical acceptance is paused until the native motion
 fault is resolved. Production Fluidd removal/reinstall remain unperformed, and
 this assignment remains in progress.
 
+## Option 05 route lifecycle checkpoint — 8 December 2026
+
+The source now integrates the exact Fluidd 4408 camera route into Camera
+Support ownership, stock integrity, feature disable/update/removal, Revert to
+Stock, and independent recovery. The route helper preserves the original
+nginx bytes and metadata, applies only the fixed gateway/session locations
+after a passing stock check, runs `nginx -t`, reloads nginx, and refuses
+unexpected configuration. A pending journal is recovered from the retained
+recovery bundle; the camera procd launcher waits for that journal to clear.
+See the latest Option 05 entry in [test-register.md](test-register.md) and the
+[proposed physical procedure](../option05-physical-acceptance-procedure.md).
+
+This is source/offline evidence only. No target nginx file was read or changed
+in this assignment. Target configuration shape, `nginx -t`, live Fluidd and
+Mainsail camera rendering, snapshots, reconnect, coexistence, and resource use
+remain unverified. The previously observed Mainsail authorization wait and
+Fluidd profile-save issue remain open. Do not treat Option 05 as accepted.
+
 TEST 01.10B offline/source and strictly read-only target investigation has a
 targeted follow-up in progress. Native touchscreen logs show Home-Z dispatched
 `G28 Z`, then resent the same request after the first error. The successful

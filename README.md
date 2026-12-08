@@ -1,12 +1,12 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Development status — 5 December 2026
+## Development status — 8 December 2026
 
 **Public installation and release remain disabled.** The active branch is
 `development/stock-first`. No unfinished executable code has been merged into
 `main`. Do not use cached or historical installers.
 
-The current repository source identifies itself as `0.3.21-dev`; this is not
+The current repository source identifies itself as `0.3.22-dev`; this is not
 evidence that the same package is installed on the printer. For the latest
 target observation, physical acceptance, and motion-incident hold, consult
 [`agent-handover.md`](agent-handover.md) and the project test register.
@@ -21,8 +21,10 @@ target observation, physical acceptance, and motion-incident hold, consult
 - Creality Print keeps its original communication paths. Native touchscreen,
   macros, CFS, calibration, camera services, and motor protection retain
   priority.
-- Camera Support is a separate Option 05. Physical acceptance remains blocked
-  because camera streaming and snapshots are both unverified on the target.
+- Camera Support is a separate Option 05. Its source now includes a narrowly
+  scoped, reversible native nginx route transaction for Fluidd 4408, tracked
+  by the feature registry and independent recovery. This is offline source
+  readiness only. Physical camera acceptance remains incomplete.
 
 Full Fluidd and Full Mainsail have prior physical installation and passive
 browser evidence recorded in project knowledge. They are not blanket-accepted
@@ -53,7 +55,10 @@ from an advancing WebRTC frame, allowing the native webcam record to advertise
 a snapshot endpoint to both frontends. Focused offline tests pass. Whether the
 installed frontends provide a credential in every native authorization mode,
 and target streaming/snapshot rendering, remain unverified; Option 05 is not
-accepted.
+accepted. The Fluidd 4408 nginx route has focused transaction, exact-integrity,
+and independent-recovery coverage. Applying it on the printer requires a
+separate approval of the exact route change and nginx reload; native Moonraker
+remains unchanged.
 
 ## Historical verification on 3 December
 
@@ -75,10 +80,12 @@ accepted.
 
 ## Stock First rules
 
-Preserve original Creality firmware, files, configuration, calibration, native
-services, macros, CFS, and recovery behavior. Use only separately owned,
-reversible add-ons. Keep verified and historical evidence distinct in the
-[project knowledge](docs/project-knowledge/README.md).
+Preserve original Creality firmware, configuration, calibration, native
+services, macros, CFS, and recovery behavior. Prefer separately owned,
+reversible add-ons. A justified camera-related nginx change must be narrowly
+owned, transactional, integrity-checked, recoverable, and separately approved
+before physical application. Keep verified and historical evidence distinct
+in the [project knowledge](docs/project-knowledge/README.md).
 
 The separate [Web Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/)
 contains current public status and historical guidance. Historical pages may

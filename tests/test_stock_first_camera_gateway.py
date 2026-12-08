@@ -1,5 +1,6 @@
 import http.server
 import importlib.util
+import json
 import pathlib
 import threading
 import unittest
@@ -48,6 +49,26 @@ class FakeOpener:
         if request.full_url == "http://127.0.0.1:1984/api/webrtc?src=k2plus":
             return Response(self.answer_status, self.answer)
         raise AssertionError(request.full_url)
+
+
+class TrustOpener(FakeOpener):
+    def __init__(self, *, clients=("192.0.2.0/24",), force_logins=False,
+                 username="_TRUSTED_USER_"):
+        super().__init__(user=json.dumps({"result": {"username": username}}).encode())
+        self.clients = clients
+        self.force_logins = force_logins
+
+    def __call__(self, request, timeout):
+        if request.full_url.endswith("/server/config"):
+            self.calls.append((request, timeout))
+            payload = {"result": {"config": {"authorization": {
+                "trusted_clients": list(self.clients),
+                "force_logins": self.force_logins}}}}
+            return Response(200, json.dumps(payload).encode())
+        if request.full_url == "http://127.0.0.1:1984/api/frame.jpeg?src=k2plus":
+            self.calls.append((request, timeout))
+            return Response(200, b"\xff\xd8synthetic-jpeg\xff\xd9")
+        return super().__call__(request, timeout)
 
 
 class CameraGatewayTests(unittest.TestCase):
@@ -132,6 +153,71 @@ class CameraGatewayTests(unittest.TestCase):
         gateway.exchange_whep({"X-Api-Key": "native-key"}, b"v=0\r\n")
         self.assertEqual(self.opener.calls[0][0].get_header("X-api-key"), "native-key")
 
+    def test_native_trusted_client_policy_uses_actual_ip_ranges_and_fails_closed(self):
+        opener = TrustOpener(clients=("192.0.2.0/24", "printer.lan"))
+        gateway = self.make_gateway(opener)
+        self.assertTrue(gateway.trusted_client("192.0.2.44"))
+        self.assertFalse(gateway.trusted_client("198.51.100.4"))
+        self.assertFalse(gateway.trusted_client("invalid"))
+        forced = self.make_gateway(TrustOpener(force_logins=True))
+        self.assertFalse(forced.trusted_client("192.0.2.44"))
+        untrusted_local = self.make_gateway(TrustOpener(username="fixture-user"))
+        self.assertFalse(untrusted_local.trusted_client("192.0.2.44"))
+
+    def test_authenticated_camera_session_is_short_lived_ip_bound_and_revocable(self):
+        gateway = self.make_gateway()
+        token = gateway.create_camera_session(
+            {"kind": "bearer", "value": "native-session-token"}, "192.0.2.4")
+        self.assertTrue(gateway.camera_session_valid(token, "192.0.2.4"))
+        self.assertFalse(gateway.camera_session_valid(token, "192.0.2.5"))
+        self.assertNotIn("native-session-token", repr(gateway._camera_sessions))
+        self.assertTrue(gateway.revoke_camera_session(token, "192.0.2.4"))
+        self.assertFalse(gateway.camera_session_valid(token, "192.0.2.4"))
+
+    def test_untrusted_or_spoofed_identity_cannot_authorize_camera_request(self):
+        gateway = self.make_gateway(TrustOpener(clients=("192.0.2.0/24",)))
+        headers = {"X-StockFirst-Client-IP": "198.51.100.8",
+                   "Origin": "http://192.0.2.10:4409"}
+        with self.assertRaises(gateway_module.GatewayError):
+            gateway.authorize_camera_request(
+                headers, "127.0.0.1", require_origin=True)
+        with self.assertRaises(gateway_module.GatewayError):
+            gateway.authorize_camera_request(
+                {"X-StockFirst-Client-IP": "192.0.2.8",
+                 "Origin": "http://evil.invalid"},
+                "127.0.0.1", require_origin=True)
+
+    def test_only_fixed_camera_snapshot_route_is_proxied(self):
+        gateway = self.make_gateway(TrustOpener())
+        server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), gateway_module.make_handler(gateway))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+        base = "http://127.0.0.1:{}".format(server.server_port)
+
+        def request(path, client_ip="192.0.2.7"):
+            req = urllib.request.Request(base + path, headers={
+                "Host": "192.0.2.10:4409",
+                "X-StockFirst-Client-IP": client_ip,
+            })
+            try:
+                return urllib.request.urlopen(req, timeout=2)
+            except urllib.error.HTTPError as error:
+                return error
+
+        image = request("/go2rtc/api/frame.jpeg?src=k2plus")
+        self.assertEqual(image.status, 200)
+        self.assertEqual(image.headers.get_content_type(), "image/jpeg")
+        self.assertEqual(image.read(), b"\xff\xd8synthetic-jpeg\xff\xd9")
+        image.close()
+        self.assertEqual(request("/go2rtc/api/frame.jpeg?src=other").code, 404)
+        self.assertEqual(request("/api/config").code, 404)
+        self.assertEqual(request("/go2rtc/api/frame.jpeg?src=k2plus",
+                                 client_ip="198.51.100.10").code, 401)
+
     def test_invalid_sdp_and_invalid_native_identity_do_not_create_stream(self):
         opener = FakeOpener(user=b'{"result":{"username":null}}')
         gateway = self.make_gateway(opener)
@@ -176,67 +262,16 @@ class CameraGatewayTests(unittest.TestCase):
 
         self.assertEqual(request("/"), 200)
         self.assertEqual(request("/unknown"), 404)
+        # The retired WHEP endpoint must not be reachable through the current
+        # webrtc-go2rtc profile or accept arbitrary signaling requests.
         self.assertEqual(request("/webrtc", method="POST", origin="http://192.0.2.10:4408",
                                  content_type="application/sdp", body=b"v=0\r\n"), 403)
-        self.assertEqual(request("/webrtc", method="POST", origin=gateway.origin(),
-                                 content_type="text/plain", body=b"v=0\r\n"), 415)
         self.assertEqual(len(self.opener.calls), 0)
 
-    def test_snapshot_is_native_authorized_session_bound_and_fresh(self):
+    def test_legacy_snapshot_session_rejects_unknown_tokens(self):
         gateway = self.make_gateway()
-        session = gateway.create_snapshot_session()
-        handler = gateway_module.make_handler(gateway)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(thread.join, 2)
-        self.addCleanup(server.shutdown)
-        base = "http://127.0.0.1:{}".format(server.server_port)
-        jpeg = b"\xff\xd8synthetic-jpeg\xff\xd9"
-
-        def send(path, *, method="GET", headers=None, body=None):
-            request_headers = {"Host": "192.0.2.10:4410"}
-            request_headers.update(headers or {})
-            request = urllib.request.Request(base + path, data=body,
-                headers=request_headers, method=method)
-            try:
-                return urllib.request.urlopen(request, timeout=2)
-            except urllib.error.HTTPError as error:
-                return error
-
-        unauthorized = send("/snapshot-frame", method="POST",
-            headers={"Origin": gateway.origin(), "Content-Type": "image/jpeg",
-                     "X-StockFirst-Camera-Session": session}, body=jpeg)
-        self.assertEqual(unauthorized.code, 401)
-        unauthorized.close()
-
-        posted = send("/snapshot-frame", method="POST", headers={
-            "Origin": gateway.origin(), "Content-Type": "image/jpeg",
-            "Authorization": "Bearer native-session-token",
-            "X-StockFirst-Camera-Session": session}, body=jpeg)
-        self.assertEqual(posted.status, 204)
-        set_cookie = posted.headers.get("Set-Cookie", "")
-        self.assertIn("HttpOnly", set_cookie)
-        self.assertIn("SameSite=Strict", set_cookie)
-        self.assertIn("Path=/snapshot.jpg", set_cookie)
-        posted.close()
-
-        cookie = "stock_first_camera_snapshot=" + session
-        snapshot = send("/snapshot.jpg", headers={"Cookie": cookie})
-        self.assertEqual(snapshot.status, 200)
-        self.assertEqual(snapshot.headers.get_content_type(), "image/jpeg")
-        self.assertEqual(snapshot.read(), jpeg)
-        snapshot.close()
-
-        gateway._snapshot_at -= gateway_module.SNAPSHOT_MAX_AGE + 1
-        stale = send("/snapshot.jpg", headers={"Cookie": cookie})
-        self.assertEqual(stale.code, 503)
-        stale.close()
-
-        no_session = send("/snapshot.jpg")
-        self.assertEqual(no_session.code, 401)
-        no_session.close()
+        self.assertIsNone(gateway.read_snapshot("missing-session"))
+        self.assertFalse(gateway.snapshot_session_valid("missing-session"))
 
 
 if __name__ == "__main__":

@@ -107,12 +107,15 @@ function bridgeRequest(socket, request, route) {
         typeof result.token === "string") {
       current.accessToken = result.token;
       current.apiKey = null;
+      cameraSession("POST", current);
     } else if (request.method === "access.logout") {
       current.accessToken = null;
       current.apiKey = null;
+      cameraSession("DELETE", current);
     } else if (request.method === "access.post_api_key" &&
                typeof result === "string") {
       current.apiKey = result;
+      cameraSession("POST", current);
     }
     sessions.set(socket, current);
     deliver(socket, request, {result});
@@ -122,6 +125,22 @@ function bridgeRequest(socket, request, route) {
     }});
   });
   return true;
+}
+function cameraSession(method, session) {
+  const headers = {};
+  const options = {method, headers, credentials: "same-origin",
+                   cache: "no-store", redirect: "error"};
+  if (method === "POST") {
+    const credential = session && session.accessToken
+      ? {kind:"bearer", value:session.accessToken}
+      : session && session.apiKey
+        ? {kind:"api-key", value:session.apiKey} : null;
+    if (!credential) return;
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify({credential});
+  }
+  fetch(new URL("/__stock_first__/camera-session", window.location.href),
+        options).catch(() => {});
 }
 NativeWebSocket.prototype.send = function(data) {
   if (this.readyState !== NativeWebSocket.OPEN || typeof data !== "string") {
@@ -143,6 +162,7 @@ NativeWebSocket.prototype.send = function(data) {
     };
     sessions.set(this, identified);
     activeSession = identified;
+    cameraSession("POST", identified);
   }
   const route = request && routes[request.method];
   if (route && bridgeRequest(this, request, route)) return;

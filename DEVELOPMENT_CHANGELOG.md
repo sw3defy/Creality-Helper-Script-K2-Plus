@@ -1,5 +1,34 @@
 # Development changelog
 
+## 0.3.22-dev — 8 December 2026
+
+- Integrated the fixed camera route for Full Fluidd on 4408 into Option 05's
+  ownership registry, integrity checker, install/enable/update/disable/remove
+  lifecycle, Revert to Stock, and independent recovery. Before taking a native
+  nginx receipt, the installed stock checker must pass. The receipt binds the
+  exact original `/etc/nginx/nginx.conf` bytes and metadata to a verified
+  core-owned recovery helper.
+- The route transaction atomically publishes only the marked gateway and
+  camera-session locations in the single eligible 4408 server, validates with
+  `nginx -t`, reloads nginx, and restores exact original file metadata on
+  removal. Unknown changes fail closed. Pending route recovery resumes only
+  the journaled enable/disable intent; the camera procd launcher waits for the
+  journal to clear.
+- Focused offline Linux WSL tests: 67 total, 63 passed, 4 skipped because
+  Node.js is unavailable for JavaScript bridge fixtures. The final set includes
+  camera procd wait behavior, independent route recovery, and recovery-v23-to-v24
+  bundle migration. A first focused run exposed one stale synthetic client
+  signature; the fixture was corrected and the affected set passed on rerun.
+  These tests do not verify the printer's nginx syntax, ARMv7
+  execution, live video, snapshots, browser authorization, or resource use.
+- Core source advances to `0.3.22-dev` and retained recovery support to v24.
+  Existing recovery bundles and approved stock-reference data are preserved.
+  Native Moonraker source/configuration and trusted-client policy are
+  unchanged. No physical printer or desktop access occurred. Option 05 remains
+  unaccepted pending exact target-diff approval and physical camera acceptance.
+- GitHub Actions for the published source commit are pending; record the exact
+  run and Python 3.9.25/3.15.2 outcomes after push.
+
 ## 0.3.21-dev — 5 December 2026
 
 - Applied the owner's permanent development authorization for non-motion native

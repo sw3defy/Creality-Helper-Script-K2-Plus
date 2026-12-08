@@ -1387,6 +1387,16 @@ Moonraker host, not the frontend origin. See the [Moonraker webcam API](https://
 and the [Mainsail v2.19.0 release record](https://github.com/mainsail-crew/mainsail/releases/tag/v2.19.0). The target
 read-only webcam list was empty. No target database write was performed.
 
+Upstream source review additionally confirms Mainsail's relative go2rtc URL
+resolution was fixed in merged PR [#2581](https://github.com/mainsail-crew/mainsail/pull/2581)
+and listed in the [v2.18.1 release](https://github.com/mainsail-crew/mainsail/releases/tag/v2.18.1),
+before the selected v2.19.0 release. That fix derives the WebSocket API path
+from relative go2rtc stream URLs. The current record's `/go2rtc/webrtc?src=k2plus`
+is the base URL shape Mainsail documents for deriving `/go2rtc/api/ws`; the
+owned 4409 service and 4408 nginx block route that WebSocket path to the fixed
+camera gateway. This is upstream source/release evidence, not proof that the
+installed browser profile persisted or that target video works.
+
 An offline authentication prototype passes a nonce-bound current frontend
 credential only to the unique same-host `:4410/` camera iframe. The gateway
 calls native `GET /access/user` to validate the Bearer JWT/API key before it
@@ -1896,3 +1906,60 @@ simultaneous viewer, native Creality camera coexistence, or resource test
 passed in this check. No Moonraker webcam row, native file, service, or
 configuration was changed. No motion, heat, CFS actuation, print, or reboot
 occurred. Option 05 remains unaccepted.
+
+## Option 05 secure go2rtc source correction — 8 December 2026
+
+Current source changes retain official go2rtc v1.9.15 and the verified native
+Creality source `webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality`.
+The management API remains loopback-only, and configuration limits enabled
+modules and API paths to the go2rtc WebSocket signaling and JPEG frame routes.
+The webcam candidate uses the official `webrtc-go2rtc` frontend service with
+relative stream and snapshot URLs for the fixed `k2plus` source. The pinned
+Fluidd and Mainsail releases support this service; Mainsail v2.19.0 includes
+its relative URL resolution fix.
+
+The Mainsail-owned server overwrites the forwarded client-IP header from its
+actual socket peer before proxying to the loopback camera gateway. The gateway
+accepts a trusted-client path only after its local `/access/user` identity is
+the native trusted service, the reported Moonraker trusted-client list matches
+that exact IP/CIDR, and `force_logins` is false. Otherwise it accepts a
+short-lived session only after Moonraker validates the actual bearer/API-key
+credential; it does not retain the credential. Wrong-IP use of a session no
+longer invalidates the rightful client's session. These are source and offline
+fixture findings; target configuration and browser behavior remain unverified.
+
+The Mainsail server has exact fixed-source WebSocket and JPEG routes and denies
+management paths. The 4408 camera route is not yet installed in native nginx.
+Existing feature ownership, integrity, and independent recovery schemas do
+not yet register or restore a native nginx configuration change. Do not treat
+the Fluidd route, native nginx modification, or camera support as ready for
+physical acceptance until that route is transactionally tracked,
+integrity-checked, and recoverable. Native Moonraker source/configuration were
+not modified.
+
+## Option 05 native nginx route lifecycle — source/offline finding, 8 December 2026
+
+The source now integrates the Fluidd 4408 route into Camera Support ownership,
+stock integrity, feature lifecycle, Revert to Stock, and independent recovery.
+Before a new receipt is captured, the installed stock checker must pass. The
+route helper binds the exact `/etc/nginx/nginx.conf` original bytes and
+metadata to a core-owned recovery helper; it accepts only a regular singly
+linked file, one direct 4408 server, a `/webcam/` anchor, and successful
+`nginx -t`.
+
+The helper journals an atomic route replacement, preserves owner/group/mode,
+xattrs, and original metadata for restoration, validates nginx before reload,
+and removes only the byte-identical managed block. Pending `enable` journals
+finish the exact registered route intent; pending `disable` journals restore
+the original route state. Independent recovery runs the approved stock checker
+before it clears the journal. The camera procd launcher waits while this route
+journal is pending, then follows the registry's active/disabled state.
+
+The 8 December focused Linux WSL tests exercised route transformation,
+transaction rollback/interruption, receipt binding, exact integrity
+recognition and tamper rejection, lifecycle ordering, and independent
+recovery. They did not read or change the printer's nginx file and did not run
+the target's nginx executable. Native Moonraker source/configuration and
+trusted-client policy remain outside this change. Target nginx shape, live
+media, browser authorization, snapshots, reconnection, coexistence, and
+resource use remain unknown.

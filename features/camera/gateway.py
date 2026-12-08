@@ -12,11 +12,13 @@ import hashlib
 import http.client
 import http.server
 import http.cookies
+import ipaddress
 import json
 import os
 import pathlib
 import re
 import secrets
+import select
 import signal
 import socket
 import stat
@@ -28,7 +30,7 @@ import urllib.parse
 import urllib.request
 
 
-DEFAULT_BIND = "0.0.0.0"
+DEFAULT_BIND = "127.0.0.1"
 DEFAULT_PORT = 4410
 DEFAULT_MOONRAKER = "http://127.0.0.1:7125"
 DEFAULT_GO2RTC = "http://127.0.0.1:1984"
@@ -69,6 +71,7 @@ class CameraGateway:
         self.opener = opener or urllib.request.urlopen
         self._session_lock = threading.Lock()
         self._sessions = {}
+        self._camera_sessions = {}
         self._snapshot_lock = threading.Lock()
         self._snapshot = None
         self._snapshot_at = 0.0
@@ -84,6 +87,162 @@ class CameraGateway:
 
     def origin(self):
         return "http://{}:{}".format(self.printer_host, DEFAULT_PORT)
+
+    def _client_ip(self, headers, peer):
+        """Use only loopback proxy peers and the ingress-overwritten client IP."""
+        try:
+            peer_ip = ipaddress.ip_address(peer.split("%", 1)[0])
+            client_ip = ipaddress.ip_address(
+                headers.get("X-StockFirst-Client-IP", "").strip())
+        except ValueError as error:
+            raise GatewayError("camera client identity is unavailable") from error
+        if not peer_ip.is_loopback or client_ip.is_unspecified or client_ip.is_multicast:
+            raise GatewayError("camera client identity is invalid")
+        return client_ip
+
+    def trusted_client(self, client_ip):
+        """Match a real ingress peer against Moonraker's current IP trust list.
+
+        The configuration is read through the documented read-only API from
+        the native trusted local service. Domain entries are intentionally not
+        guessed or resolved here; only native IP/CIDR entries can authorize.
+        """
+        try:
+            ip = ipaddress.ip_address(str(client_ip))
+        except ValueError:
+            return False
+        user = self._request(self.moonraker + "/access/user", "GET",
+                             {"Accept": "application/json"})
+        with user:
+            if user.getcode() != 200:
+                return False
+            user_raw = user.read(64 * 1024 + 1)
+        if len(user_raw) > 64 * 1024:
+            return False
+        try:
+            user_payload = json.loads(user_raw.decode("utf-8"))
+            username = user_payload["result"]["username"]
+        except (UnicodeError, ValueError, TypeError, KeyError):
+            return False
+        if (not isinstance(user_payload, dict) or
+                username != "_TRUSTED_USER_"):
+            return False
+        config = self._request(self.moonraker + "/server/config", "GET",
+                               {"Accept": "application/json"})
+        with config:
+            if config.getcode() != 200:
+                return False
+            raw = config.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            return False
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+            auth = payload["result"]["config"]["authorization"]
+            clients = auth["trusted_clients"]
+            force_logins = auth.get("force_logins", False)
+        except (UnicodeError, ValueError, TypeError, KeyError):
+            return False
+        if (not isinstance(clients, list) or type(force_logins) is not bool or
+                force_logins):
+            return False
+        for item in clients:
+            if not isinstance(item, str):
+                continue
+            try:
+                network = ipaddress.ip_network(item, strict=False)
+            except ValueError:
+                continue
+            if ip in network:
+                return True
+        return False
+
+    def create_camera_session(self, credential, client_ip):
+        """Validate a frontend credential with Moonraker, then retain no secret."""
+        if not isinstance(credential, dict) or set(credential) != {"kind", "value"}:
+            raise GatewayError("native authorization is required")
+        kind, value = credential.get("kind"), credential.get("value")
+        if kind == "bearer" and isinstance(value, str):
+            headers = {"Authorization": "Bearer " + value}
+        elif kind == "api-key" and isinstance(value, str):
+            headers = {"X-Api-Key": value}
+        else:
+            raise GatewayError("native authorization is required")
+        if kind == "bearer" and not TOKEN_RE.fullmatch(value):
+            raise GatewayError("native authorization is required")
+        if kind == "api-key" and not API_KEY_RE.fullmatch(value):
+            raise GatewayError("native authorization is required")
+        request = self._request(self.moonraker + "/access/user", "GET",
+                                {"Accept": "application/json", **headers})
+        with request:
+            if request.getcode() != 200:
+                raise GatewayError("native authorization rejected the request")
+            raw = request.read(64 * 1024 + 1)
+        if len(raw) > 64 * 1024:
+            raise GatewayError("native authorization rejected the request")
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+            username = payload["result"]["username"]
+        except (UnicodeError, ValueError, TypeError, KeyError):
+            raise GatewayError("native authorization rejected the request")
+        if not isinstance(username, str) or not username or username == "_TRUSTED_USER_":
+            raise GatewayError("native authorization rejected the request")
+        token = secrets.token_urlsafe(32)
+        self._remember_session(token, str(client_ip), username)
+        return token
+
+    def _remember_session(self, token, client_ip, username):
+        now = time.monotonic()
+        with self._session_lock:
+            self._camera_sessions = {
+                key: value for key, value in self._camera_sessions.items()
+                if value[0] > now}
+            if len(self._camera_sessions) >= 128:
+                oldest = min(self._camera_sessions,
+                             key=lambda key: self._camera_sessions[key][0])
+                del self._camera_sessions[oldest]
+            self._camera_sessions[token] = (now + CAMERA_SESSION_TTL,
+                                            str(client_ip), username)
+        return token
+
+    def camera_session_valid(self, token, client_ip):
+        if not isinstance(token, str) or not CAMERA_SESSION_RE.fullmatch(token):
+            return False
+        now = time.monotonic()
+        with self._session_lock:
+            item = self._camera_sessions.get(token)
+            if item is None or item[0] <= now:
+                self._camera_sessions.pop(token, None)
+                return False
+            # Wrong-IP access must not invalidate the legitimate client's
+            # session if a token is ever copied by an untrusted client.
+            if item[1] != str(client_ip):
+                return False
+            self._camera_sessions[token] = (now + CAMERA_SESSION_TTL, item[1], item[2])
+            return True
+
+    def revoke_camera_session(self, token, client_ip):
+        if not isinstance(token, str) or not CAMERA_SESSION_RE.fullmatch(token):
+            return False
+        with self._session_lock:
+            item = self._camera_sessions.get(token)
+            if item is None or item[1] != str(client_ip):
+                return False
+            del self._camera_sessions[token]
+            return True
+
+    def authorize_camera_request(self, headers, peer, *, require_origin=False):
+        client_ip = self._client_ip(headers, peer)
+        origin = headers.get("Origin", "")
+        if require_origin and origin not in (
+                "http://{}:4408".format(self.printer_host),
+                "http://{}:4409".format(self.printer_host)):
+            raise GatewayError("camera origin rejected")
+        session = self.session_from_headers(headers, "stock_first_camera_session")
+        if self.camera_session_valid(session, client_ip):
+            return client_ip
+        if self.trusted_client(client_ip):
+            return client_ip
+        raise GatewayError("native authorization is required")
 
     def _request(self, url, method, headers, body=None):
         request = urllib.request.Request(url, data=body, headers=headers,
@@ -231,6 +390,14 @@ def make_go2rtc_config(printer_host):
     CameraGateway(printer_host)
     return ("api:\n"
             "  listen: 127.0.0.1:1984\n"
+            "  allow_paths:\n"
+            "    - /api/ws\n"
+            "    - /api/frame.jpeg\n"
+            "app:\n"
+            "  modules:\n"
+            "    - api\n"
+            "    - ws\n"
+            "    - webrtc\n"
             "webrtc:\n"
             "  listen: :8555\n"
             "streams:\n"
@@ -341,8 +508,155 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
 
         def _valid_host(self):
             host = self.headers.get("Host", "")
-            match = re.fullmatch(r"([A-Za-z0-9.-]{1,253}):4410", host)
+            match = re.fullmatch(r"([A-Za-z0-9.-]{1,253}):(4408|4409|4410)", host)
             return bool(match and match.group(1).lower() == gateway.printer_host)
+
+        def _valid_frontend_origin(self):
+            host = self.headers.get("Host", "")
+            origin = self.headers.get("Origin", "")
+            match = re.fullmatch(r"([A-Za-z0-9.-]{1,253}):(4408|4409)", host)
+            return bool(match and match.group(1).lower() == gateway.printer_host and
+                        origin == "http://" + host)
+
+        def _camera_error(self, error):
+            message = str(error)
+            status = 403 if message in ("camera origin rejected",
+                                         "camera client identity is invalid") else 401
+            return self._send(status, b"camera authorization rejected",
+                              "text/plain; charset=utf-8")
+
+        def _fixed_query(self, query, *, websocket=False):
+            try:
+                pairs = urllib.parse.parse_qsl(query, keep_blank_values=True,
+                                               strict_parsing=True)
+            except ValueError:
+                return False
+            allowed = {"src", "media"} if websocket else {"src"}
+            values = {}
+            for key, value in pairs:
+                if key not in allowed or key in values:
+                    return False
+                values[key] = value
+            if values.get("src") != "k2plus":
+                return False
+            return (not websocket or values.get("media", "video") in
+                    ("video", "video+audio"))
+
+        def _camera_snapshot(self, query):
+            if (self.command != "GET" or
+                    not self._fixed_query(query)):
+                return self._send(404, b"not found", "text/plain; charset=utf-8")
+            try:
+                gateway.authorize_camera_request(
+                    self.headers, self.client_address[0])
+            except GatewayError as error:
+                return self._camera_error(error)
+            try:
+                request = gateway._request(
+                    gateway.go2rtc + "/api/frame.jpeg?src=k2plus", "GET",
+                    {"Accept": "image/jpeg", "Connection": "close"})
+                with request:
+                    if request.getcode() != 200:
+                        return self._send(503, b"camera snapshot unavailable",
+                                          "text/plain; charset=utf-8")
+                    body = request.read(SNAPSHOT_MAX_BYTES + 1)
+            except GatewayError:
+                return self._send(503, b"camera snapshot unavailable",
+                                  "text/plain; charset=utf-8")
+            if (len(body) > SNAPSHOT_MAX_BYTES or len(body) < 4 or
+                    not body.startswith(b"\xff\xd8") or
+                    not body.endswith(b"\xff\xd9")):
+                return self._send(503, b"camera snapshot unavailable",
+                                  "text/plain; charset=utf-8")
+            return self._send(200, body, "image/jpeg")
+
+        def _camera_websocket(self, query):
+            if (self.command != "GET" or not self._fixed_query(query, websocket=True) or
+                    not self._valid_frontend_origin()):
+                return self.send_error(403, "Camera route rejected")
+            try:
+                gateway.authorize_camera_request(
+                    self.headers, self.client_address[0], require_origin=True)
+            except GatewayError as error:
+                return self._camera_error(error)
+            upgrade = self.headers.get("Upgrade", "").lower()
+            connection_tokens = set(token.strip().lower() for token in
+                                    self.headers.get("Connection", "").split(","))
+            key = self.headers.get("Sec-WebSocket-Key", "")
+            if (upgrade != "websocket" or "upgrade" not in connection_tokens or
+                    self.headers.get("Sec-WebSocket-Version") != "13" or
+                    not re.fullmatch(r"[A-Za-z0-9+/]{22}==", key)):
+                return self.send_error(400, "Invalid WebSocket upgrade request")
+            self._tunnel_go2rtc(query, key)
+
+        def _tunnel_go2rtc(self, query, key):
+            upstream = None
+            response_started = False
+            try:
+                upstream = socket.create_connection(("127.0.0.1", 1984),
+                                                   timeout=PROXY_IO_TIMEOUT)
+                upstream.settimeout(PROXY_IO_TIMEOUT)
+                host = self.headers.get("Host", "")
+                origin = self.headers.get("Origin", "")
+                request = (
+                    "GET /api/ws?{} HTTP/1.1\r\n"
+                    "Host: {}\r\nUpgrade: websocket\r\n"
+                    "Connection: Upgrade\r\nSec-WebSocket-Key: {}\r\n"
+                    "Sec-WebSocket-Version: 13\r\nOrigin: {}\r\n\r\n"
+                ).format(query, host, key, origin)
+                upstream.sendall(request.encode("latin-1"))
+                response_head = bytearray()
+                while not response_head.endswith(b"\r\n\r\n"):
+                    chunk = upstream.recv(1)
+                    if not chunk:
+                        raise OSError("go2rtc closed the WebSocket handshake")
+                    response_head.extend(chunk)
+                    if len(response_head) > MAX_WEBSOCKET_HEADER:
+                        raise OSError("go2rtc WebSocket headers exceed the limit")
+                lines = response_head.decode("latin-1").split("\r\n")
+                if not lines[0].startswith("HTTP/1.1 101 "):
+                    self.connection.sendall(response_head)
+                    response_started = True
+                    return
+                headers = {}
+                for line in lines[1:]:
+                    if ":" in line:
+                        name, value = line.split(":", 1)
+                        headers[name.strip().lower()] = value.strip()
+                expected = base64.b64encode(hashlib.sha1(
+                    (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")
+                ).digest()).decode("ascii")
+                if (headers.get("sec-websocket-accept") != expected or
+                        headers.get("upgrade", "").lower() != "websocket" or
+                        "upgrade" not in headers.get("connection", "").lower()):
+                    raise OSError("go2rtc returned an invalid WebSocket handshake")
+                self.connection.sendall(response_head)
+                response_started = True
+                sockets = [self.connection, upstream]
+                while True:
+                    readable, _writable, exceptional = select.select(
+                        sockets, [], sockets, None)
+                    if exceptional or not readable:
+                        break
+                    for source in readable:
+                        data = source.recv(65536)
+                        if not data:
+                            return
+                        destination = upstream if source is self.connection else self.connection
+                        destination.sendall(data)
+            except (OSError, ValueError, UnicodeError):
+                if not response_started and not self.wfile.closed:
+                    self.close_connection = True
+                    self.send_error(502, "Camera signaling route is unavailable")
+                else:
+                    self.close_connection = True
+            finally:
+                if upstream is not None:
+                    try:
+                        upstream.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    upstream.close()
 
         def do_GET(self):
             if self.path == "/healthz":
@@ -357,6 +671,10 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
             if not self._valid_host():
                 return self._send(421, b"invalid host", "text/plain; charset=utf-8")
             path = urllib.parse.urlsplit(self.path)
+            if path.path == "/go2rtc/api/frame.jpeg":
+                return self._camera_snapshot(path.query)
+            if path.path == "/go2rtc/api/ws":
+                return self._camera_websocket(path.query)
             if path.path == "/snapshot.jpg" and not path.query and not path.fragment:
                 session = gateway.session_from_headers(
                     self.headers, "stock_first_camera_snapshot")
@@ -384,8 +702,47 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
         def do_POST(self):
             if not self._valid_host():
                 return self._send(421, b"invalid host", "text/plain; charset=utf-8")
-            origin = self.headers.get("Origin", "")
-            if origin != gateway.origin():
+            if self.path == "/__stock_first__/camera-session":
+                if not self._valid_frontend_origin():
+                    return self._send(403, b"camera origin rejected",
+                                      "text/plain; charset=utf-8")
+                try:
+                    client_ip = gateway._client_ip(
+                        self.headers, self.client_address[0])
+                    if self.command == "DELETE":
+                        session = gateway.session_from_headers(
+                            self.headers, "stock_first_camera_session")
+                        gateway.revoke_camera_session(session, client_ip)
+                        return self._send(204, b"", "text/plain; charset=utf-8", {
+                            "Set-Cookie": ("stock_first_camera_session=; Max-Age=0; "
+                                           "Path=/go2rtc/; HttpOnly; SameSite=Strict")})
+                    if (self.command != "POST" or
+                            self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                            != "application/json"):
+                        return self._send(405, b"method not allowed",
+                                          "text/plain; charset=utf-8")
+                    length = int(self.headers.get("Content-Length", "-1"))
+                except (GatewayError, ValueError):
+                    return self._send(403, b"camera authorization rejected",
+                                      "text/plain; charset=utf-8")
+                if length < 2 or length > 16 * 1024:
+                    return self._send(413, b"credential request rejected",
+                                      "text/plain; charset=utf-8")
+                try:
+                    payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(payload, dict) or set(payload) != {"credential"}:
+                        raise ValueError("invalid credential request")
+                    token = gateway.create_camera_session(
+                        payload["credential"], client_ip)
+                except (GatewayError, UnicodeError, ValueError):
+                    return self._send(401, b"native authorization rejected",
+                                      "text/plain; charset=utf-8")
+                cookie = ("stock_first_camera_session={}; Max-Age={}; Path=/go2rtc/; "
+                          "HttpOnly; SameSite=Strict".format(
+                              token, int(CAMERA_SESSION_TTL)))
+                return self._send(204, b"", "text/plain; charset=utf-8",
+                                  {"Set-Cookie": cookie})
+            if not self._valid_frontend_origin():
                 return self._send(403, b"origin rejected", "text/plain; charset=utf-8")
             if self.path == "/snapshot-frame":
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "image/jpeg":

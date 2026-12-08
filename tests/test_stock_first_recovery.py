@@ -97,6 +97,56 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "secure route journal fixture requires root metadata")
+    def test_independent_entry_recovers_pending_camera_nginx_route_transaction(self):
+        with tempfile.TemporaryDirectory(prefix="camera-nginx-independent-recovery-") as temp:
+            root = pathlib.Path(temp)
+            app_root = root / "stock-first-helper"
+            app_root.mkdir(mode=0o700)
+            bundle = root / "retained-recovery"
+            helper_dir = bundle / "scripts/stock-first-feature-payload"
+            helper_dir.mkdir(parents=True, mode=0o700)
+            helper_path = helper_dir / "camera-nginx-routes.py"
+            helper_path.write_bytes((ROOT / "features/camera/nginx_routes.py").read_bytes())
+            helper_path.chmod(0o700)
+            helper_spec = importlib.util.spec_from_file_location(
+                "independent_camera_nginx_recovery_fixture", helper_path)
+            helper = importlib.util.module_from_spec(helper_spec)
+            helper_spec.loader.exec_module(helper)
+            config = (b"http {\n server {\n  listen 4408;\n"
+                      b"  location /webcam/ { proxy_pass http://camera; }\n }\n}\n")
+            native_path = root / "nginx.conf"
+            native_path.write_bytes(config)
+            native_path.chmod(0o644)
+            info = native_path.stat()
+            helper.NGINX_CONFIG_PATH = str(native_path)
+            receipt = helper.make_receipt(
+                config, path=str(native_path), mode=0o644, uid=info.st_uid,
+                gid=info.st_gid, atime_ns=info.st_atime_ns,
+                mtime_ns=info.st_mtime_ns)
+            journal_path = root / recovery.CAMERA_NGINX_JOURNAL
+            helper._write_journal(receipt, "enable", str(journal_path))
+            native_path.write_bytes(helper.install_route(config))
+
+            manager = recovery.RecoveryManager(
+                str(app_root), FakeUI(), bootstrap_module=FakeBootstrap(),
+                state_probe=lambda: {"klipper_state": "ready"},
+                camera_nginx_path=str(native_path),
+                camera_nginx_journal=str(journal_path),
+                camera_nginx_runner=lambda _command: 0)
+            manager._load_reference_module = mock.Mock()
+            manager._retained_bundle = mock.Mock(return_value=(str(bundle), {}))
+            manager._run_checker_bundle = mock.Mock(return_value=0)
+            manager._record_library_event = mock.Mock(return_value=True)
+            with mock.patch.object(recovery, "evaluate_static_uninstall_status",
+                                   return_value=(True, "safe")):
+                self.assertTrue(manager.run(independent_root=str(bundle)))
+            self.assertEqual(native_path.read_bytes(), helper.install_route(config))
+            self.assertFalse(journal_path.exists())
+            manager._run_checker_bundle.assert_called_once_with(str(bundle))
+            manager._record_library_event.assert_called_once()
+
     def test_frontend_recovery_uses_assigned_default_and_preserves_runtime_port(self):
         self.assertEqual(recovery.frontend_recovery_port("fluidd", {}), 4408)
         self.assertEqual(recovery.frontend_recovery_port("mainsail", {}), 4409)

@@ -572,3 +572,29 @@ reboot, or camera configuration change was made. HFR advances to 1/3 after
 this completed bounded investigation. The next action is to publish this
 verified blocker and await a compatible authorized design before attempting
 further Option 05 changes.
+
+## Latest source checkpoint — Fluidd 4408 camera route lifecycle (8 December 2026)
+
+The active continuation integrates the exact Fluidd 4408 camera route into
+Option 05 ownership, integrity, lifecycle, Revert to Stock, and independent
+recovery. The source version is 0.3.22-dev and retained recovery support is
+v24. New route receipts may be captured only after the installed stock checker
+passes. The route helper journals the exact native nginx file change, runs
+`nginx -t`, reloads nginx, and only removes its exact marked route. Independent
+recovery resumes the journaled enable/disable intent; the camera procd launcher
+waits until that journal clears.
+
+Focused Linux WSL Python 3.14.4 root tests passed 67 cases with four Node-only
+bridge skips (63 passed, 4 skipped). The set includes procd wait behavior,
+independent route recovery, and v23-to-v24 recovery migration. A stale
+synthetic client signature was fixed and the affected test set passed on
+rerun. No current-source GitHub Actions run exists yet. The
+printer, desktop, browser, native nginx, and Moonraker were not contacted.
+
+Physical deployment remains pending the exact target nginx diff and separate
+approval. The procedure in `docs/option05-physical-acceptance-procedure.md`
+defines the preconditions, exact managed route block, backup receipt, nginx
+validation/reload, camera checks, and rollback. Target nginx shape and parser,
+live camera authorization/video/snapshots/reconnect/coexistence/resource use,
+and the Fluidd profile persistence issue remain unverified. Keep the
+OrcaSlicer/Mainsail upload HTTP 404 separate; do not proceed to Option 06.

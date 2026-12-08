@@ -200,6 +200,7 @@ const listeners = {};
 const sent = [];
 const frameWindow = {postMessage(payload, origin) { sent.push({payload, origin}); }};
 const frame = {src: "http://192.0.2.10:4410/", contentWindow: frameWindow};
+global.fetch = async () => ({ok:false, status:401, json:async () => ({})});
 global.window = {location,
   addEventListener(type, callback) { listeners[type] = callback; }};
 global.document = {querySelectorAll() { return [frame]; }};
@@ -262,6 +263,9 @@ const replies = [
   {ok: false, status: 401, payload: {error: {code: 401, message: "Invalid session"}}}
 ];
 global.fetch = async (url, options) => {
+  if (String(url).endsWith("/__stock_first__/camera-session")) {
+    return {ok:false, status:401, json:async () => ({})};
+  }
   calls.push({url: String(url), options});
   const reply = replies.shift();
   return {ok: reply.ok, status: reply.status, json: async () => reply.payload};
@@ -335,7 +339,14 @@ class FakeWebSocket {
 }
 window.WebSocket = FakeWebSocket;
 const pending = [];
-global.fetch = (url, options) => new Promise(resolve => pending.push({url, options, resolve}));
+const cameraSessions = [];
+global.fetch = (url, options) => {
+  if (String(url).endsWith("/__stock_first__/camera-session")) {
+    cameraSessions.push({url, options});
+    return Promise.resolve({ok:false, status:401, json:async () => ({})});
+  }
+  return new Promise(resolve => pending.push({url, options, resolve}));
+};
 '''
         check = r'''
 const assert = require("node:assert/strict");
@@ -348,6 +359,12 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   const ws2 = new window.WebSocket("ws://printer.test:7125/websocket");
   ws2.send(JSON.stringify({jsonrpc:"2.0", method:"server.connection.identify",
                            params:{access_token:"synthetic-token-b"}}));
+  await tick();
+  assert.equal(cameraSessions.length, 2);
+  assert.deepEqual(cameraSessions.map(item => JSON.parse(item.options.body)), [
+    {credential:{kind:"bearer", value:"synthetic-token-a"}},
+    {credential:{kind:"bearer", value:"synthetic-token-b"}}
+  ]);
   const user = JSON.stringify({jsonrpc:"2.0", id:41, method:"access.get_user"});
   const users = JSON.stringify({jsonrpc:"2.0", id:42, method:"access.users.list"});
   ws.send(user);

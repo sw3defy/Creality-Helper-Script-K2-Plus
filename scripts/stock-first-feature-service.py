@@ -155,6 +155,12 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
                                              96 if FEATURE_ID == "mainsail" else 97)
     stop_order = FEATURE_PROFILES[FEATURE_ID].get("stop", 10 if FEATURE_ID == "fluidd" else
                                                   11 if FEATURE_ID == "mainsail" else 12)
+    camera_route_start_guard = (
+        "    [ ! -e /mnt/UDISK/.stock-first-camera-nginx-transaction.json ] || return 0\n"
+        if FEATURE_ID != "camera" else "")
+    camera_route_wait = (
+        "while [ -e /mnt/UDISK/.stock-first-camera-nginx-transaction.json ]; do sleep 2; done; "
+        if FEATURE_ID == "camera" else "")
     definition = ("#!/bin/sh /etc/rc.common\n"
             "# shellcheck disable=SC2034\n"
             "# /etc/rc.common reads these declarations dynamically.\n"
@@ -162,8 +168,9 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
             "start_service() {\n"
             "    [ ! -e /mnt/UDISK/.stock-first-procd-transaction.json ] || return 0\n"
             "    [ ! -e /mnt/UDISK/.stock-first-feature-lifecycle.json ] || return 0\n"
+            "{route_guard}"
             "    procd_open_instance\n"
-            "    procd_set_param command /bin/sh -c 'while [ ! -r {root}/scripts/stock-first-feature-service.py ]; do sleep 2; done; exec /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --supervise-{feature}'\n"
+            "    procd_set_param command /bin/sh -c '{route_wait}while [ ! -r {root}/scripts/stock-first-feature-service.py ]; do sleep 2; done; exec /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --supervise-{feature}'\n"
             "    procd_set_param respawn 3600 5 5\n"
             "    procd_set_param term_timeout 10\n"
             "    procd_set_param stdout 1\n"
@@ -171,7 +178,9 @@ def procd_init_bytes(app_root=INSTALL_ROOT):
             "    procd_close_instance\n"
             "}\n").replace("{root}", INSTALL_ROOT).replace(
                 "{feature}", FEATURE_ID).replace("{start}", str(order)).replace(
-                "{stop}", str(stop_order))
+                "{stop}", str(stop_order)).replace(
+                "{route_guard}", camera_route_start_guard).replace(
+                "{route_wait}", camera_route_wait)
     if FEATURE_ID == "fluidd":
         definition += ("\nservice_stopped() {\n"
                        "    /usr/bin/python3 -B {root}/scripts/stock-first-feature-service.py --restore-fluidd-route\n"
@@ -401,6 +410,59 @@ def restore_registered_fluidd_route(app_root=INSTALL_ROOT, *, registry=None,
     return restored
 
 
+def restore_camera_route(app_root=INSTALL_ROOT, feature=None):
+    """Restore only the exact camera-owned native nginx route receipt."""
+    app_root = os.path.abspath(app_root)
+    bootstrap = _load_bootstrap_module(app_root)
+    _path, registry = _read_registry(bootstrap, app_root)
+    camera = registry["features"].get("camera")
+    if feature is not None and camera != feature:
+        raise FeatureError("Camera route recovery feature differs from the verified registry")
+    route = camera.get("nginx_route") if isinstance(camera, dict) else None
+    if not isinstance(route, dict):
+        raise FeatureError("Camera route recovery receipt is unavailable")
+    source = _core_owned_source(
+        registry, app_root,
+        "scripts/stock-first-feature-payload/camera-nginx-routes.py")
+    module = _import(source, "stock_first_camera_route_recovery")
+    return module.disable_route(route)
+
+
+def registered_camera_route_state(app_root=INSTALL_ROOT, registry=None):
+    """Return the verified route state without changing the native config."""
+    bootstrap = _load_bootstrap_module(app_root)
+    if registry is None:
+        _path, registry = _read_registry(bootstrap, app_root)
+    camera = registry["features"].get("camera")
+    route = camera.get("nginx_route") if isinstance(camera, dict) else None
+    if route is None:
+        return "unregistered"
+    source = _core_owned_source(
+        registry, app_root,
+        "scripts/stock-first-feature-payload/camera-nginx-routes.py")
+    module = _import(source, "stock_first_camera_route_state")
+    _current, state = module._validate_live(module.NGINX_CONFIG_PATH, route)
+    return state
+
+
+def restore_camera_route_timestamps(app_root=INSTALL_ROOT, feature=None):
+    """Restore captured timestamps after stock verification read the native file."""
+    app_root = os.path.abspath(app_root)
+    bootstrap = _load_bootstrap_module(app_root)
+    _path, registry = _read_registry(bootstrap, app_root)
+    camera = registry["features"].get("camera")
+    if feature is not None and camera != feature:
+        raise FeatureError("Camera route timestamp receipt differs from the verified registry")
+    route = camera.get("nginx_route") if isinstance(camera, dict) else None
+    if not isinstance(route, dict):
+        raise FeatureError("Camera route timestamp receipt is unavailable")
+    source = _core_owned_source(
+        registry, app_root,
+        "scripts/stock-first-feature-payload/camera-nginx-routes.py")
+    module = _import(source, "stock_first_camera_route_timestamps")
+    return module.restore_original_timestamps(route)
+
+
 def sha256_bytes(value):
     return hashlib.sha256(value).hexdigest()
 
@@ -563,6 +625,14 @@ def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
         sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
     files["go2rtc.yaml"] = ("api:\n"
         "  listen: 127.0.0.1:1984\n"
+        "  allow_paths:\n"
+        "    - /api/ws\n"
+        "    - /api/frame.jpeg\n"
+        "app:\n"
+        "  modules:\n"
+        "    - api\n"
+        "    - ws\n"
+        "    - webrtc\n"
         "webrtc:\n"
         "  listen: :8555\n"
         "streams:\n"
@@ -781,7 +851,7 @@ def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
             else:
                 saved = client.ensure_present(
                     identity["owner_id"], identity["printer_host"],
-                    enabled=enabled)
+                    enabled=enabled, expected_prior=saved)
         else:
             if saved is not None:
                 client.remove_owned(identity["owner_id"], saved)
@@ -2245,6 +2315,55 @@ class CameraLifecycle(FluiddLifecycle):
         module = _import(source, "stock_first_camera_webcam_registry")
         return module.MoonrakerWebcamRegistry()
 
+    def _camera_route_module(self, registry):
+        source = _core_owned_source(
+            registry, self.app_root,
+            "scripts/stock-first-feature-payload/camera-nginx-routes.py")
+        return _import(source, "stock_first_camera_nginx_routes")
+
+    def _capture_camera_route_receipt(self, registry):
+        """Capture only a native nginx file that passed the approved stock check."""
+        if self.bootstrap.run_checker(self.app_root, print_output=False) != 0:
+            raise FeatureError(
+                "Approved stock integrity must pass before registering the native camera route")
+        routes = self._camera_route_module(registry)
+        routes.check_nginx()
+        return routes.read_receipt()
+
+    def _enable_camera_route(self, registry=None, *, fault_hook=None):
+        with self.bootstrap.operation_lock(os.path.dirname(self.app_root)):
+            _path, current = _read_registry(self.bootstrap, self.app_root)
+            feature = current["features"].get(FEATURE_ID)
+            route = feature.get("nginx_route") if isinstance(feature, dict) else None
+            if not isinstance(route, dict):
+                raise FeatureError("Camera route has no verified native nginx recovery receipt")
+            module = self._camera_route_module(current)
+            module.enable_route(
+                route, fault_hook=(lambda phase: fault_hook("nginx-" + phase)) if fault_hook else None)
+            if self.bootstrap.run_checker(self.app_root, print_output=False) != 0:
+                module.disable_route(route)
+                raise FeatureError("Stock integrity did not verify after enabling the camera route")
+
+    def _disable_camera_route(self, registry=None, *, fault_hook=None):
+        with self.bootstrap.operation_lock(os.path.dirname(self.app_root)):
+            _path, current = _read_registry(self.bootstrap, self.app_root)
+            feature = current["features"].get(FEATURE_ID)
+            route = feature.get("nginx_route") if isinstance(feature, dict) else None
+            routes = self._camera_route_module(current)
+            if route is None:
+                # Legacy camera packages did not own a 4408 route. Accept only
+                # a clean native server; do not adopt an unknown route as ours.
+                routes.read_receipt()
+                return False
+            if not isinstance(route, dict):
+                raise FeatureError("Camera route ownership receipt is malformed")
+            result = routes.disable_route(
+                route, fault_hook=(lambda phase: fault_hook("nginx-" + phase)) if fault_hook else None)
+            if self.bootstrap.run_checker(self.app_root, print_output=False) != 0:
+                raise FeatureError("Stock integrity did not verify after restoring native nginx")
+            routes.restore_original_timestamps(route)
+            return result
+
     def _ensure_webcam_record(self, *, enabled=True):
         return _camera_webcam_transaction(
             self.app_root, "ensure", enabled=enabled)
@@ -2269,12 +2388,14 @@ class CameraLifecycle(FluiddLifecycle):
         files = prepare_camera_files(
             binary_path, printer_host, expected_sha256=expected_sha256,
             source_files=self._camera_sources(registry), owner_id=owner_id)
+        route_receipt = self._capture_camera_route_receipt(registry)
         if not (confirm or self.recovery.ui.confirm)(
                 "Install and enable pinned go2rtc Camera Support with the native Creality camera source?"):
             return False
         if not self.recovery.transact_static_feature(
                 "install", FEATURE_ID, version=FEATURE_VERSION, files=files,
-                confirm=lambda _message: True, fault_hook=fault_hook):
+                confirm=lambda _message: True, fault_hook=fault_hook,
+                feature_metadata={"webcam": None, "nginx_route": route_receipt}):
             raise FeatureError("Camera Support files were not transactionally installed")
         try:
             saved = self._ensure_webcam_record(enabled=True)
@@ -2282,6 +2403,7 @@ class CameraLifecycle(FluiddLifecycle):
                                   confirm=lambda _message: True,
                                   fault_hook=fault_hook):
                 raise FeatureError("The camera service did not reach its verified active state")
+            self._enable_camera_route(fault_hook=fault_hook)
             return True
         except BaseException as error:
             try:
@@ -2292,6 +2414,9 @@ class CameraLifecycle(FluiddLifecycle):
                     if not disable_procd(self.app_root, self.recovery,
                                          confirm=lambda _message: True):
                         raise FeatureError("The camera service could not be disabled during rollback")
+                _path, registry = _read_registry(self.bootstrap, self.app_root)
+                if registry["features"].get(FEATURE_ID, {}).get("nginx_route"):
+                    self._disable_camera_route(registry)
                 _camera_webcam_transaction(self.app_root, "remove")
                 current = _read_registry(self.bootstrap, self.app_root)[1]
                 feature = current["features"].get(FEATURE_ID)
@@ -2340,10 +2465,14 @@ class CameraLifecycle(FluiddLifecycle):
                                   confirm=lambda _message: True,
                                   fault_hook=fault_hook):
                 raise FeatureError("The camera service did not reach its verified active state")
+            self._enable_camera_route(registry, fault_hook=fault_hook)
             return True
         except BaseException as error:
             try:
                 self.recovery._require_no_owned_exchange()
+                _path, current = _read_registry(self.bootstrap, self.app_root)
+                if current["features"].get(FEATURE_ID, {}).get("nginx_route"):
+                    self._disable_camera_route(current)
                 update_camera_record_enabled(self.app_root, False)
                 if not disable_procd(self.app_root, self.recovery,
                                      confirm=lambda _message: True):
@@ -2362,10 +2491,21 @@ class CameraLifecycle(FluiddLifecycle):
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Camera Support is not installed")
-        if feature.get("transaction_state") == "active":
-            if not super(CameraLifecycle, self).disable(
-                    confirm=lambda _message: True, **kwargs):
-                return False
+        was_active = feature.get("transaction_state") == "active"
+        if was_active and not super(CameraLifecycle, self).disable(
+                confirm=lambda _message: True, **kwargs):
+            return False
+        try:
+            self._disable_camera_route(registry, fault_hook=kwargs.get("fault_hook"))
+        except BaseException:
+            if was_active:
+                try:
+                    super(CameraLifecycle, self).activate(confirm=lambda _message: True)
+                except Exception as rollback_error:
+                    raise FeatureError(
+                        "Camera route removal failed and the prior service state needs recovery: {}".format(
+                            rollback_error)) from rollback_error
+            raise
         _path, registry = _read_registry(self.bootstrap, self.app_root)
         feature = registry["features"][FEATURE_ID]
         saved = feature.get("webcam")
@@ -2402,6 +2542,12 @@ class CameraLifecycle(FluiddLifecycle):
             source_files=self._camera_sources(registry),
             owner_id=self._camera_identity()["owner_id"])
         was_active = feature.get("transaction_state") == "active"
+        route_receipt = feature.get("nginx_route")
+        if route_receipt is None:
+            route_receipt = self._capture_camera_route_receipt(registry)
+        elif not isinstance(route_receipt, dict):
+            raise FeatureError("Camera update is blocked by a malformed nginx recovery receipt")
+        self._camera_route_module(registry).check_nginx()
         if was_active and not self.disable(confirm=lambda _message: True):
             return False
         _path, registry = _read_registry(self.bootstrap, self.app_root)
@@ -2409,7 +2555,8 @@ class CameraLifecycle(FluiddLifecycle):
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook,
-                feature_metadata={"webcam": None}):
+                feature_metadata={"webcam": None,
+                                  "nginx_route": route_receipt}):
             if was_active:
                 self.activate(confirm=lambda _message: True)
             return False
@@ -2434,10 +2581,16 @@ class CameraLifecycle(FluiddLifecycle):
                 return False
         _path, registry = _read_registry(self.bootstrap, self.app_root)
         feature = registry["features"][FEATURE_ID]
+        route_receipt = feature.get("nginx_route")
+        self._disable_camera_route(registry)
         identity = self._camera_identity()
+        routes = self._camera_route_module(registry)
         _camera_webcam_transaction(self.app_root, "remove")
-        return super(CameraLifecycle, self).remove(
+        result = super(CameraLifecycle, self).remove(
             confirm=lambda _message: True, fault_hook=fault_hook)
+        if result and isinstance(route_receipt, dict):
+            routes.restore_original_timestamps(route_receipt)
+        return result
 
 
 def main(argv=None):

@@ -15,7 +15,8 @@ import urllib.request
 
 
 MOONRAKER_BASE = "http://127.0.0.1:7125"
-CAMERA_PORT = 4410
+CAMERA_STREAM_URL = "/go2rtc/webrtc?src=k2plus"
+CAMERA_SNAPSHOT_URL = "/go2rtc/api/frame.jpeg?src=k2plus"
 OWNER_NAME = "Stock First Camera"
 OWNER_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 HOST_RE = re.compile(r"^[A-Za-z0-9.-]+$")
@@ -53,10 +54,10 @@ def camera_entry(owner_id, host):
     return {
         "name": name,
         "location": "printer",
-        "service": "iframe",
+        "service": "webrtc-go2rtc",
         "target_fps": 15,
-        "stream_url": "http://{}:{}/".format(host, CAMERA_PORT),
-        "snapshot_url": "http://{}:{}/snapshot.jpg".format(host, CAMERA_PORT),
+        "stream_url": CAMERA_STREAM_URL,
+        "snapshot_url": CAMERA_SNAPSHOT_URL,
         "flip_horizontal": False,
         "flip_vertical": False,
         "rotation": 0,
@@ -64,11 +65,19 @@ def camera_entry(owner_id, host):
 
 
 def camera_entry_variants(owner_id, host):
-    """Return current and exact pre-snapshot owned rows for safe migration."""
+    """Return exact current and historical rows for ownership verification."""
     current = camera_entry(owner_id, host)
+    no_snapshot = dict(current)
+    no_snapshot["snapshot_url"] = ""
     legacy = dict(current)
-    legacy["snapshot_url"] = ""
-    return current, legacy
+    legacy.update({
+        "service": "iframe",
+        "stream_url": "http://{}:4410/".format(host),
+        "snapshot_url": "http://{}:4410/snapshot.jpg".format(host),
+    })
+    legacy_no_snapshot = dict(legacy)
+    legacy_no_snapshot["snapshot_url"] = ""
+    return current, no_snapshot, legacy, legacy_no_snapshot
 
 
 class MoonrakerWebcamRegistry:
@@ -157,17 +166,27 @@ class MoonrakerWebcamRegistry:
         if not isinstance(expected, dict):
             return False
         try:
-            parsed = urllib.parse.urlsplit(expected.get("stream_url", ""))
-            if (parsed.scheme != "http" or parsed.port != CAMERA_PORT or
-                    parsed.path != "/" or parsed.query or parsed.fragment or
-                    parsed.username or parsed.password or not parsed.hostname):
-                return False
-            variants = camera_entry_variants(owner_id, parsed.hostname)
+            stream = urllib.parse.urlsplit(expected.get("stream_url", ""))
+            if stream.scheme or stream.netloc:
+                host = stream.hostname
+                if (stream.scheme != "http" or stream.port != 4410 or
+                        stream.path != "/" or stream.query or stream.fragment or
+                        stream.username or stream.password or
+                        not isinstance(host, str) or not HOST_RE.fullmatch(host)):
+                    return False
+            else:
+                host = "localhost"
+                if (stream.path != "/go2rtc/webrtc" or
+                        stream.query != "src=k2plus" or stream.fragment or
+                        stream.username or stream.password):
+                    return False
+            variants = camera_entry_variants(owner_id, host)
         except (ValueError, WebcamRegistryError):
             return False
         return expected in variants
 
-    def ensure_present(self, owner_id, host, *, enabled=True):
+    def ensure_present(self, owner_id, host, *, enabled=True,
+                       expected_prior=None):
         """Add/reuse the exact owner row or migrate its exact snapshot-less form."""
         if type(enabled) is not bool:
             raise WebcamRegistryError("Camera enabled state is invalid")
@@ -181,8 +200,15 @@ class MoonrakerWebcamRegistry:
             actual = {key: named[0].get(key) for key in NATIVE_FIELDS}
             if actual == expected:
                 return {"owner_id": owner_id, "name": expected["name"], "entry": expected}
-            _current, legacy = camera_entry_variants(owner_id, host)
-            if not self._matches_expected(named[0], legacy):
+            legacy_rows = camera_entry_variants(owner_id, host)[1:]
+            registered_prior = (
+                isinstance(expected_prior, dict) and
+                expected_prior.get("owner_id") == owner_id and
+                expected_prior.get("name") == expected["name"] and
+                isinstance(expected_prior.get("entry"), dict) and
+                expected_prior["entry"] in legacy_rows and
+                self._matches_expected(named[0], expected_prior["entry"]))
+            if not registered_prior:
                 raise WebcamRegistryError("Owned camera record is changed")
             # Migrate only the exact old owned record. A failed POST leaves the
             # feature disabled with no webcam row; journal recovery removes any
@@ -227,13 +253,14 @@ class MoonrakerWebcamRegistry:
         """Recover a record created before local ownership publication."""
         self._require_native_loopback_trust()
         records = self._list()
-        expected, legacy = camera_entry_variants(owner_id, host)
+        variants = camera_entry_variants(owner_id, host)
+        expected = variants[0]
         named = [item for item in records if item.get("name") == expected["name"]]
         if not named:
             return True
         if (len(named) != 1 or
                 not any(self._matches_expected(named[0], variant)
-                        for variant in (expected, legacy))):
+                        for variant in variants)):
             raise WebcamRegistryError("Camera owner record is changed or ambiguous")
         actual = {key: named[0].get(key) for key in NATIVE_FIELDS}
         return self.remove_owned(owner_id, {

@@ -676,3 +676,38 @@ database query still returned an empty `fluidd/webcams` object. Determine
 whether the official UI save path, native database method, or test interaction
 caused this. Do not repeat the save without first identifying a meaningful
 diagnostic distinction.
+
+## Option 05 no-account camera correction — 8 December 2026
+
+- **Source/offline partial:** camera authorization now has two fail-closed
+  paths: exact native trusted-client IP/CIDR verification through Moonraker's
+  read-only API, or a short-lived session issued after Moonraker validates the
+  actual credential. A new Moonraker user is not mandatory when the actual
+  remote address is already authorized by the native trusted-client policy.
+  Neither path has been checked against the current target configuration.
+- **Route blocker:** Mainsail 4409 has an owned proxy path. Fluidd 4408 is
+  served by native nginx and has no corresponding route in current source.
+  Ownership, stock integrity and independent recovery must be extended to
+  register, verify and restore any exact nginx change before deployment.
+- No native Moonraker, printer, desktop, or physical camera operation occurred
+  in this source-only continuation. OrcaSlicer upload HTTP 404 through
+  Mainsail 4409 remains reserved for its separate follow-up.
+
+## Option 05 route lifecycle — source blocker resolved; target checks open — 8 December 2026
+
+The 4408 source lifecycle gap is resolved in the `0.3.22-dev`/recovery-v24
+candidate: exact route ownership, stock-check gating, integrity recognition,
+transaction journaling, nginx validation/reload, disable/removal, Revert to
+Stock, and independent recovery now have focused offline coverage.
+
+Physical deployment remains pending separate approval of the actual target
+`/etc/nginx/nginx.conf` diff and metadata receipt. The target must have exactly
+one supported 4408 HTTP server and a verified `/webcam/` anchor; the target's
+real `nginx -t`, reload behavior, and original file metadata remain unknown.
+Also open: Mainsail's prior native-authorization wait, Fluidd's non-persisting
+camera profile edit, live stream and JPEG snapshots in both frontends,
+automatic reconnect/stall recovery, simultaneous Creality Print/native camera
+coexistence, and target CPU/RSS. Do not infer these from the route tests.
+
+Keep the owner-reported OrcaSlicer upload HTTP 404 through Mainsail 4409 as a
+separate later corrective assignment. Option 06 remains out of scope.

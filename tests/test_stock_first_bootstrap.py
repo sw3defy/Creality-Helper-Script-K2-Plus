@@ -2418,13 +2418,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "outside the dedicated install"):
             bootstrap.validate_registry_data(registry, str(self.install))
 
-    def test_camera_registry_accepts_only_current_or_exact_legacy_snapshot_url(self):
+    def test_camera_registry_accepts_current_route_and_registered_legacy_row(self):
         owner_id = "a7e690be-9c46-46d3-a909-9b41f7380e93"
         entry = {
             "name": "Stock First Camera", "location": "printer",
-            "service": "iframe", "target_fps": 15,
-            "stream_url": "http://192.0.2.10:4410/",
-            "snapshot_url": "http://192.0.2.10:4410/snapshot.jpg",
+            "service": "webrtc-go2rtc", "target_fps": 15,
+            "stream_url": "/go2rtc/webrtc?src=k2plus",
+            "snapshot_url": "/go2rtc/api/frame.jpeg?src=k2plus",
             "flip_horizontal": False, "flip_vertical": False, "rotation": 0,
         }
         registry = {"schema": 1, "transaction_state": "committed", "features": {
@@ -2437,7 +2437,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
                            "entry": dict(entry)}}}}
         self.assertTrue(bootstrap.validate_registry_data(
             registry, str(self.install), verify_files=False))
-        registry["features"]["camera"]["webcam"]["entry"]["snapshot_url"] = ""
+        legacy = dict(entry, service="iframe",
+                      stream_url="http://192.0.2.10:4410/",
+                      snapshot_url="http://192.0.2.10:4410/snapshot.jpg")
+        registry["features"]["camera"]["webcam"]["entry"] = legacy
         self.assertTrue(bootstrap.validate_registry_data(
             registry, str(self.install), verify_files=False))
         registry["features"]["camera"]["webcam"]["entry"]["snapshot_url"] = \
@@ -2445,6 +2448,35 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "webcam ownership record"):
             bootstrap.validate_registry_data(
                 registry, str(self.install), verify_files=False)
+
+    def test_camera_nginx_receipt_is_bound_to_core_helper_and_exact_original(self):
+        source = TESTS.parent / "features/camera/nginx_routes.py"
+        helper_rel = "scripts/stock-first-feature-payload/camera-nginx-routes.py"
+        helper_path = self.install / helper_rel
+        helper_path.parent.mkdir(parents=True, exist_ok=True)
+        helper_path.write_bytes(source.read_bytes())
+        os.chmod(helper_path, 0o600)
+        spec = importlib.util.spec_from_file_location("route_receipt_fixture", source)
+        route_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(route_module)
+        original = (b"http {\n server {\n  listen 4408;\n"
+                    b"  location /webcam/ { proxy_pass http://camera; }\n }\n}\n")
+        receipt = route_module.make_receipt(original)
+        registry = {"schema": 1, "transaction_state": "committed", "features": {
+            "stock-first-core": {"version": "0.3.22-dev",
+                "transaction_state": "committed", "owned_paths": [{
+                    "path": helper_rel, "sha256": hashlib.sha256(
+                        helper_path.read_bytes()).hexdigest(), "mode": 0o600,
+                    "uid": 0, "gid": 0}]},
+            "camera": {"version": "1.9.15", "transaction_state": "disabled",
+                "owned_paths": [{"path": "features/camera/camera.json",
+                    "sha256": "0" * 64, "mode": 0o600, "uid": 0, "gid": 0}],
+                "webcam": None, "nginx_route": receipt}}}
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(self.install), verify_files=False))
+        registry["features"]["camera"]["nginx_route"]["routed_sha256"] = "0" * 64
+        with self.assertRaisesRegex(RuntimeError, "original-state receipt"):
+            bootstrap.validate_registry_data(registry, str(self.install), verify_files=False)
 
     def test_registry_rejects_symlink_components(self):
         self.install.mkdir(mode=0o700)
