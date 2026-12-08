@@ -1,52 +1,65 @@
-## Completed checkpoint — Option 05 camera source implementation (5 December 2026)
+## Active checkpoint — resume Option 05 physical camera acceptance (8 December 2026)
 
-- Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
-  `development/stock-first`. The implementation is commit
-  `d1d5e7d6d0e58415c8c3279549d7fd399a27cc27`; completion/test-register sync is
-  commit `b4ef1f73bd2051d6a6923fbcbdb56fc4454d13a9`. Both are pushed and both
-  their CI workflows passed. Preserve the existing untracked
-  `\357\201\234/` artifact without opening, staging, moving, or deleting it.
-- Owner explicitly authorized development edits to non-motion native files,
-  including camera, nginx, startup, frontend, networking, dependencies, and
-  recovery. Physical deployment still follows its separate authorization
-  procedure; no printer operation was performed.
-- Hard protections: printer.cfg, native macros, movement/homing/calibration,
-  motor/endstop/safety configuration and firmware remain untouched. Existing
-  Home-Z incident hold continues to prohibit movement, homing, heating,
-  calibration, printing, CFS actuation, reboot, or service operation on target.
-- Implemented the nonce-only parent auth challenge fix, playback-progress
-  watchdog, and native `snapshot_url` backed by a bounded in-memory JPEG cache
-  requiring a native-authorized short-lived session. Exact legacy webcam-row
-  migration uses Moonraker's public API and existing journal. No new camera
-  engine, native file edit, URL credential, or public relay API was introduced.
-- Focused current Linux results: gateway 11/11, webcam registry 15/15, and
-  bootstrap snapshot-URL validation 1/1 passed under Ubuntu WSL Python 3.14.4.
-  The earlier focused Node/bridge run passed 8/8 under Python 3.15.2 + Node.
-  Windows bootstrap test invocation was platform-blocked at import (`fcntl`);
-  no production change was made for that unsupported host.
-- Modified tracked files cover AGENTS.md, README/changelog, camera operation
-  manifest, project knowledge, camera gateway/viewer/registry, bootstrap
-  validation and focused tests. The unrelated untracked artifact is untouched.
-  HFR remains 1/3. No printer, browser, or desktop action occurred.
-- Source commit `d1d5e7d6d0e58415c8c3279549d7fd399a27cc27` is pushed to
-  `development/stock-first`; GitHub Actions run 47553498157 passed both Python
-  3.9.25 and 3.15.2 jobs. Focused offline camera/gateway/registry/recovery tests
-  pass as recorded in `test-register.md`.
-- Completion/test-register sync commit `b4ef1f73bd2051d6a6923fbcbdb56fc4454d13a9`
-  passed GitHub Actions run 47553723642 on both Python versions. The following
-  release handover commit `bfa75b7ac490de9606ae4469fcb73052db548bfe` also
-  passed run 47553871104 on both Python versions. The checkout is ready for
-  writer-slot release; HFR remains 1/3.
-- No printer, browser, or desktop action occurred. Option 05 is not physically
-  accepted: target ARMv7, native-auth session behavior, Fluidd/Mainsail stream
-  and snapshot rendering, reconnection, coexistence, and resource overhead are
-  still unverified. The Home-Z safety hold remains.
-- Writer slot is released after the verified source, evidence, and handover
-  commits above. Do not start Option 06 or any physical operation under this
-  checkpoint; the next assignment must address the listed camera target gates
-  under its separate physical-operation authorization.
+This is the controlling writer-slot status. Writer statements in the dated
+checkpoints below are historical and do not override this active checkpoint.
 
-The Codex writer slot is active.
+- Codex has reacquired the writer slot for this authorized continuation.
+  Repository is `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
+  `development/stock-first`, HEAD `33bc84f3f8ec297266e68797c70981f999bad4a2`.
+  Existing tracked changes are `agent-handover.md` and the four project
+  knowledge records `test-register.md`, `verified-findings.md`,
+  `known-failures.md`, and `unresolved-questions.md`. The previously prepared
+  `docs/option05-physical-acceptance-procedure.md` remains untracked. Preserve the existing
+  unrelated untracked `\357\201\234/` artifact untouched. No source changes were
+  made for the physical attempt.
+- Prepared package identity is based on source commit
+  `33bc84f3f8ec297266e68797c70981f999bad4a2`, core `0.3.21-dev`, recovery
+  schema/store v23, and official go2rtc v1.9.15 ARM artifact. Exact artifact
+  hashes and the procedure are recorded in
+  `docs/option05-physical-acceptance-procedure.md`.
+- The owner approved the consolidated procedure and the exact core/camera
+  procedure. The authorized core update completed transactionally: installed core is
+  `0.3.21-dev`, recovery bundle v23, approved reference/history retained, and
+  stock integrity passed after update. Fluidd 4408 and Mainsail 4409 were
+  reported healthy at the subsequent production-menu check.
+- The 5 December camera repair was blocked before mutation: the guarded menu
+  displayed `STANDBY`, but its Klipper local read-only gate and Moonraker both
+  reported `printing`; the owner confirmed printing was active. No camera
+  transaction/journal or webcam write occurred. On 8 December the owner
+  reconfirmed physical idle; a new read-only Klipper probe reported `ready`,
+  print `complete`, idle timeout `ready`, not paused, and no active probe. The
+  ownership registry still reports Camera 1.9.15, Fluidd 1.38.1, and Mainsail
+  2.19.0 all active; camera gateway and go2rtc processes are running, and the
+  staged go2rtc binary matches its pinned digest. No transaction journals or
+  menu process remain. Continue using the guarded Option 05 repair path.
+- On the resumed 8 December practical check, a fresh read-only Moonraker query
+  returned Klipper `ready`, print state `standby`, idle timeout `Ready`, and
+  webhooks `ready`. Both hidden official frontend sessions displayed live
+  native status, temperatures, files, and macros. Mainsail's real webcam preview
+  stayed at “Waiting for native authorization…” with snapshots disabled; no
+  advancing video was observed. Fluidd's profile edit (enabled, 16:9) did not
+  persist: reopening showed disabled/blank values, and the read-only
+  `fluidd/webcams` database value remained empty. No native webcam row or
+  printer files/services/configuration were changed.
+- Native `/access/user` reports `_TRUSTED_USER_`; the read-only users-list
+  summary contained zero non-trusted users. The camera bridge source relays
+  only a bearer/API key found in the WebSocket identify request. That payload
+  was not captured, so missing credentials are a leading explanation, not a
+  fully isolated runtime cause. Do not bypass authentication or use the local
+  service identity as proof of the browser session. A supported credential
+  path is required before camera acceptance can continue.
+- No movement, heat, calibration, CFS actuation, print, or reboot was performed.
+  No offline suite was repeated; HFR remains 1/3. Live camera, snapshots,
+  reconnect, simultaneous viewing, native camera coexistence, and resource
+  acceptance remain pending. Hidden browser tabs are closed; no background
+  task or transaction remains.
+- **Next action:** resolve the credential handoff with a native Moonraker user
+  session that provides a supported bearer/API key to both frontends. Do not
+  ask for credentials in chat or weaken authorization. After that session is
+  available, resume camera preview/snapshot validation; if no compliant path is
+  available, keep Option 05 blocked and request an owner architecture decision.
+- The Codex writer slot is active for this continuation; do not make concurrent
+  repository or printer changes.
 
 ## Completed checkpoint — recover proven Option 05 camera workaround (5 December 2026)
 

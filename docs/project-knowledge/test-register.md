@@ -1192,3 +1192,104 @@ completed test assignments**. Perform the next HFR at 3/3.
   installation procedure. No hardware-affecting action occurred; HFR remains
   1/3.
 - **PASS, GitHub Actions:** run [47553498157](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47553498157) completed successfully for both Python 3.9.25 and 3.15.2 against source commit `d1d5e7d6d0e58415c8c3279549d7fd399a27cc27`.
+
+## Option 05 physical acceptance package preparation — 5 December 2026
+
+- **PASS, offline artifact identity:** prepared a transfer ZIP from source commit
+  `33bc84f3f8ec297266e68797c70981f999bad4a2` (core `0.3.21-dev`, recovery-v23
+  migration/generation logic) and official go2rtc v1.9.15 ARM asset. The ZIP is
+  SHA-256 `92765a20e3d4bd175c3711dd0a4e99721fa5079cf7c2ef40c306b7e3933bf441`;
+  source archive SHA-256 is
+  `3a4909df5eabf9c1848e0cff8bacbab2a60d61b5ddc14f890bae24e87d721be2`; the
+  relay asset SHA-256 is
+  `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`.
+  Relay size is 5,092,480 bytes and ELF identity is 32-bit little-endian ARM,
+  `e_machine=40`. These checks establish package/artifact identity only, not
+  target execution or physical acceptance.
+- **NOT RUN / NOT VERIFIED AT PACKAGE-PREPARATION TIME:** no printer contact, target preflight, deployment,
+  Moonraker webcam write, service activation, browser playback/snapshot,
+  reconnect, coexistence, or resource measurement. The exact proposed procedure
+  is `docs/option05-physical-acceptance-procedure.md` and awaits owner approval.
+  No regression suite was repeated. HFR remains 1/3.
+
+## Option 05 authorized physical attempt — 5 December 2026
+
+- **PASS, physical core update:** following owner approval, the production
+  bootstrap transaction updated the target from core 0.3.17-dev/recovery v22
+  to core 0.3.21-dev/recovery v23. The updater reported success after stock
+  checks; the approved reference manifest and permanent history were retained
+  and verified. Installed Fluidd 1.38.1/4408, Mainsail 2.19.0/4409, native
+  Moonraker 7125, and the existing Camera Support v1.9.15 process remained
+  available in subsequent read-only checks. This is not Option 05 acceptance.
+- **BLOCKED, camera repair/install:** production menu stock integrity passed
+  and displayed `STANDBY`, but the independent Klipper state probe returned
+  `print_stats.state=printing` and `idle_timeout.state=printing`. A separate
+  read-only Moonraker query agreed and showed an advancing print timer. The
+  owner confirmed a print was active. The feature preflight rejected the
+  operation before consent or mutation. No feature/webcam/procd transaction
+  journal was created; no webcam row or service was changed or removed.
+- No movement, heating, homing, calibration, CFS actuation, native service
+  restart, or reboot occurred. No browser camera check was attempted. Live video
+  in Fluidd/Mainsail, snapshots, simultaneous access, reconnect/stall recovery,
+  Creality Print coexistence, and resource measurements remain unverified.
+- **Next gate:** after the print is fully complete, obtain a fresh owner
+  confirmation of idle and repeat the production safety preflight. If native
+  Klipper still reports an active or unknown state, remain blocked. The
+  assignment is incomplete; HFR remains 1/3.
+
+## Option 05 resumed physical acceptance — 8 December 2026
+
+- **PASS, read-only idle preflight:** the owner reconfirmed physical idle. The
+  Klipper local read-only gate returned `ready`, print state `complete`, idle
+  timeout `ready`, not paused, and no active manual probe. This supersedes the
+  5 December active-print blocker for the current checkpoint only.
+- **PASS, installed-state confirmation:** target core is 0.3.21-dev with
+  recovery store v23. The ownership registry reports Camera Support 1.9.15,
+  Full Fluidd 1.38.1, and Full Mainsail 2.19.0 active. Camera gateway and
+  go2rtc processes were present; the staged go2rtc binary still matches its
+  pinned SHA-256. No feature, webcam, or procd transaction journal was present.
+- **Checkpoint status at this point:** no Option 05 repair/update, Moonraker
+  webcam-record change, or frontend video/snapshot check had yet occurred. This
+  was the state before the subsequent practical browser check recorded below;
+  the prior 5 December repair attempt is not evidence of successful camera
+  update.
+- **OWNER-REPORTED NEXT ASSIGNMENT FINDING:** OrcaSlicer upload through Mainsail
+  port 4409 returned HTTP 404, while upload through the printer's default HTTP
+  address worked. This has not been independently reproduced. Preserve it for
+  the corrective assignment after camera acceptance; Fluidd port 4408 upload
+  compatibility remains unverified.
+- HFR remains 1/3 because the camera test assignment is still in progress.
+
+## Option 05 resumed practical camera check — 8 December 2026
+
+- **PASS, read-only native state:** a fresh Moonraker query returned Klipper
+  `ready`, `print_stats=standby`, `idle_timeout=Ready`, and webhooks `ready`.
+  The Moonraker webcam list contained exactly one owned `Stock First Camera`
+  row using the iframe gateway, 15 FPS, and the registered stream/snapshot
+  endpoints. No webcam write was issued.
+- **PASS, frontend connectivity only:** hidden Codex-browser sessions for
+  Fluidd v1.38.1 on 4408 and Mainsail v2.19.0 on 4409 both displayed native
+  printer state and current temperature/file/macro information. This verifies
+  frontend-to-Moonraker communication in this session; it does not establish
+  camera or full behavioral acceptance.
+- **FAIL, Mainsail camera preview:** the real settings preview loaded the
+  registered camera iframe but remained at “Waiting for native
+  authorization…”; the snapshot button was disabled and no live frames were
+  observed.
+- **FAIL, Fluidd profile persistence in this attempt:** after enabling the
+  camera profile, setting 16:9, and submitting once, reopening the same profile
+  showed disabled/blank values. A read-only Moonraker query found
+  `fluidd/webcams` empty. Cause is unresolved; this is not evidence that a
+  source change has been made.
+- **BLOCKED, native identity handoff:** `/access/user` returned the trusted
+  system identity and the users-list summary contained zero non-trusted users.
+  The bridge source requires a bearer/API key from the frontend WebSocket
+  identify parameters. That payload was not captured; the precise failure
+  remains unresolved. No compliant authorization bypass was attempted.
+- **NOT VERIFIED:** advancing video, JPEG snapshots, simultaneous streams,
+  automatic reconnect/stall recovery, Creality Print/native camera coexistence,
+  CPU/RSS overhead, and target resource limits. No movement, heat, CFS action,
+  printing, reboot, native file/service/configuration modification, or
+  Moonraker webcam change occurred. No offline suite was repeated. HFR remains
+  1/3; Option 05 remains unaccepted pending a supported identity handoff and
+  camera preference persistence correction.

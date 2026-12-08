@@ -769,3 +769,33 @@ failure (fixed and then passed in focused tests), and one error because
 skipped on Windows but passed under Ubuntu WSL Python 3.14.4. The full UI file
 was not rerun after the focused correction; do not report the whole file as
 passing based on the focused cases.
+
+## Owner-reported Mainsail upload failure — 8 December 2026
+
+The owner reports that OrcaSlicer upload through Full Mainsail on port 4409
+returned HTTP 404, while upload through the printer's default HTTP address
+worked. This has not been independently reproduced or traced to the Mainsail
+server, authentication bridge, native Moonraker, or client request path.
+Full Fluidd upload through port 4408 remains unverified. Keep this as a
+separate corrective assignment after Option 05 camera acceptance; do not alter
+the camera work to address it.
+
+## Option 05 live camera acceptance — 8 December 2026
+
+In a hidden Codex browser, Mainsail v2.19.0 displayed the owned webcam entry,
+but its preview stayed at “Waiting for native authorization…” and the snapshot
+control remained disabled. Fluidd v1.38.1 accepted an enable/16:9 edit in its
+camera dialog, but reopening the entry showed disabled/blank values; the
+read-only `fluidd/webcams` Moonraker database value remained empty. The direct
+UI result is verified, while the reason the profile did not persist is not
+isolated.
+
+Native `/access/user` returned `_TRUSTED_USER_`; the read-only users-list
+summary found no non-trusted user. The owned frontend bridges pass camera
+credentials only when their Moonraker WebSocket identify parameters contain a
+bearer token or API key. The identify payload was not captured, so the exact
+handoff failure remains unresolved. Do not bypass native authorization, trust
+the gateway's local identity as browser proof, or put oneshot tokens in URLs.
+The camera was not observed live in either frontend; snapshot, reconnection,
+simultaneous access, native camera coexistence, and resource acceptance remain
+pending. Option 05 is not accepted.

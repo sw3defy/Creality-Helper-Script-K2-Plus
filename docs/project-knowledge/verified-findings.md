@@ -1861,3 +1861,38 @@ viewer session plus valid native credentials. A synthetic HTTP fixture verifies
 unauthorized rejection, authorized JPEG publication, the cookie attributes,
 and authorized retrieval. This is offline evidence only, not a browser or
 target result.
+
+## Option 05 resumed live browser check — 8 December 2026
+
+Direct read-only Moonraker queries at the current checkpoint reported Klipper
+`ready`, print state `standby`, idle timeout `Ready`, and a ready webhooks
+state. The only native Moonraker webcam row was the owned `Stock First Camera`
+entry with service `iframe`, the camera gateway stream and snapshot routes, and
+15 FPS. Both official frontend pages loaded in the hidden Codex browser and
+rendered current native printer status, temperatures, and file/macro data. No
+printer control was activated.
+
+The Mainsail webcam settings preview loaded the owned iframe, but it remained
+at “Waiting for native authorization…” and its snapshot control was disabled;
+no advancing video or snapshot was observed. In Fluidd, the camera editor was
+changed to enabled with a 16:9 aspect ratio and submitted once. Reopening the
+same editor showed the profile disabled with no aspect ratio. A read-only
+Moonraker database query also found the Fluidd `webcams` value remained empty.
+This establishes that the attempted Fluidd profile did not persist; it does
+not identify whether the UI save action, native database API, or interaction
+method caused the result.
+
+The native `/access/user` endpoint returned the trusted-system identity, and a
+read-only `/access/users/list` summary found no non-trusted user. Source review
+shows the camera parent bridge relays only a bearer token or API key captured
+from the frontend WebSocket identify request. The browser identify payload was
+not captured, so missing credentials are a source-supported explanation for
+the iframe wait, not a fully isolated cause. No safe credential-free path was
+identified; do not infer that the viewer can trust the local Moonraker service
+identity as proof of the browser session.
+
+No live camera stream, snapshot, automatic reconnect/stall recovery,
+simultaneous viewer, native Creality camera coexistence, or resource test
+passed in this check. No Moonraker webcam row, native file, service, or
+configuration was changed. No motion, heat, CFS actuation, print, or reboot
+occurred. Option 05 remains unaccepted.

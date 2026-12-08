@@ -657,3 +657,22 @@ and automatic recovery pass.
 - Target-side ARMv7 process execution, camera media in both browsers, snapshots,
   reconnect, sustained resource use, and coexistence remain unverified. Keep the
   motion, heat, homing, calibration, print, CFS actuation, and reboot hold.
+
+## Option 05 live browser blocker — 8 December 2026
+
+The current Mainsail camera iframe remains at “Waiting for native
+authorization…” although Mainsail itself receives native status. `/access/user`
+from the printer returned the trusted-system identity, while the users-list
+summary contained zero non-trusted users. Determine a supported way for the
+existing browser-authorized trusted session to prove its native authorization
+to the separate camera gateway without trusting a caller assertion, relying
+only on the gateway's local trusted identity, adding trusted networks, or
+placing credentials in URLs/logs. The frontend WebSocket identify payload was
+not captured, so the missing-credential explanation is not fully isolated.
+
+The one attempted Fluidd camera-profile save did not persist: after reopening,
+the profile was disabled with no aspect ratio, and a read-only Moonraker
+database query still returned an empty `fluidd/webcams` object. Determine
+whether the official UI save path, native database method, or test interaction
+caused this. Do not repeat the save without first identifying a meaningful
+diagnostic distinction.
