@@ -1,65 +1,15 @@
-## Active checkpoint — resume Option 05 physical camera acceptance (8 December 2026)
+## Active checkpoint — Option 05 camera acceptance (8 December 2026)
 
-This is the controlling writer-slot status. Writer statements in the dated
-checkpoints below are historical and do not override this active checkpoint.
+This controls the active writer slot; later dated checkpoints below are historical.
 
-- Codex has reacquired the writer slot for this authorized continuation.
-  Repository is `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch
-  `development/stock-first`, HEAD `33bc84f3f8ec297266e68797c70981f999bad4a2`.
-  Existing tracked changes are `agent-handover.md` and the four project
-  knowledge records `test-register.md`, `verified-findings.md`,
-  `known-failures.md`, and `unresolved-questions.md`. The previously prepared
-  `docs/option05-physical-acceptance-procedure.md` remains untracked. Preserve the existing
-  unrelated untracked `\357\201\234/` artifact untouched. No source changes were
-  made for the physical attempt.
-- Prepared package identity is based on source commit
-  `33bc84f3f8ec297266e68797c70981f999bad4a2`, core `0.3.21-dev`, recovery
-  schema/store v23, and official go2rtc v1.9.15 ARM artifact. Exact artifact
-  hashes and the procedure are recorded in
-  `docs/option05-physical-acceptance-procedure.md`.
-- The owner approved the consolidated procedure and the exact core/camera
-  procedure. The authorized core update completed transactionally: installed core is
-  `0.3.21-dev`, recovery bundle v23, approved reference/history retained, and
-  stock integrity passed after update. Fluidd 4408 and Mainsail 4409 were
-  reported healthy at the subsequent production-menu check.
-- The 5 December camera repair was blocked before mutation: the guarded menu
-  displayed `STANDBY`, but its Klipper local read-only gate and Moonraker both
-  reported `printing`; the owner confirmed printing was active. No camera
-  transaction/journal or webcam write occurred. On 8 December the owner
-  reconfirmed physical idle; a new read-only Klipper probe reported `ready`,
-  print `complete`, idle timeout `ready`, not paused, and no active probe. The
-  ownership registry still reports Camera 1.9.15, Fluidd 1.38.1, and Mainsail
-  2.19.0 all active; camera gateway and go2rtc processes are running, and the
-  staged go2rtc binary matches its pinned digest. No transaction journals or
-  menu process remain. Continue using the guarded Option 05 repair path.
-- On the resumed 8 December practical check, a fresh read-only Moonraker query
-  returned Klipper `ready`, print state `standby`, idle timeout `Ready`, and
-  webhooks `ready`. Both hidden official frontend sessions displayed live
-  native status, temperatures, files, and macros. Mainsail's real webcam preview
-  stayed at “Waiting for native authorization…” with snapshots disabled; no
-  advancing video was observed. Fluidd's profile edit (enabled, 16:9) did not
-  persist: reopening showed disabled/blank values, and the read-only
-  `fluidd/webcams` database value remained empty. No native webcam row or
-  printer files/services/configuration were changed.
-- Native `/access/user` reports `_TRUSTED_USER_`; the read-only users-list
-  summary contained zero non-trusted users. The camera bridge source relays
-  only a bearer/API key found in the WebSocket identify request. That payload
-  was not captured, so missing credentials are a leading explanation, not a
-  fully isolated runtime cause. Do not bypass authentication or use the local
-  service identity as proof of the browser session. A supported credential
-  path is required before camera acceptance can continue.
-- No movement, heat, calibration, CFS actuation, print, or reboot was performed.
-  No offline suite was repeated; HFR remains 1/3. Live camera, snapshots,
-  reconnect, simultaneous viewing, native camera coexistence, and resource
-  acceptance remain pending. Hidden browser tabs are closed; no background
-  task or transaction remains.
-- **Next action:** resolve the credential handoff with a native Moonraker user
-  session that provides a supported bearer/API key to both frontends. Do not
-  ask for credentials in chat or weaken authorization. After that session is
-  available, resume camera preview/snapshot validation; if no compliant path is
-  available, keep Option 05 blocked and request an owner architecture decision.
-- The Codex writer slot is active for this continuation; do not make concurrent
-  repository or printer changes.
+- Codex owns the writer slot. Repository is `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`. Local and remote HEAD match at `f2be5728e1926907107e44f34534aa957bcb9427`. CI run `48106281764` passed both Python 3.9.25 and 3.15.2 regression jobs. Tracked worktree is clean; preserve the unrelated untracked `\357\201\234/` artifact unchanged.
+- Accepted installation record: core `0.3.21-dev`, recovery v23, Full Fluidd 4408, Full Mainsail 4409, native Moonraker 7125, and Camera 1.9.15. The previously approved stock baseline and recovery results were not repeated. The physical procedure and package identity remain in `docs/option05-physical-acceptance-procedure.md`.
+- Read-only live check: both official frontends communicate with Moonraker and show native status. Mainsail's real webcam preview shows “Waiting for native authorization…” and its snapshot button is disabled. A fresh `/access/users/list` response is an empty `users` array; `/access/user` identifies `_TRUSTED_USER_`. The checked-in bridge only passes a bearer/API key from the frontend WebSocket `server.connection.identify` payload. No authenticated normal user is available in the current target session, so camera authorization cannot currently be completed without an owner action or an explicitly approved alternate design.
+- The 8 December Fluidd profile persistence check also failed: enabling the profile and submitting did not persist; reopening showed disabled/blank values and the read-only `fluidd/webcams` database remained empty. Do not retry until there is a specific diagnostic reason.
+- PASS: remote publication/CI and actual frontend-to-Moonraker connectivity. FAIL: actual Mainsail camera preview authorization and Fluidd camera profile persistence. BLOCKED/NOT VERIFIED: advancing live video, snapshots, simultaneous viewers, automatic reconnect/stall recovery, native Creality camera and Creality Print coexistence, and target resource use. Retain the OrcaSlicer/Mainsail upload HTTP 404 and unverified Fluidd upload note for the later corrective assignment.
+- No motion, heating, homing, calibration, printing, CFS actuation, reboot, camera setting mutation, Moonraker webcam mutation, native configuration/service change, or regression rerun occurred in this continuation. No browser task or transaction remains. HFR remains 1/3.
+- **Next owner action:** create or enable a normal native Moonraker user using a supported frontend access-management flow, then sign in to both Full Fluidd and Full Mainsail. Do not send passwords or tokens in chat. Afterward, resume the existing bridge check and camera acceptance. If a normal user account is not acceptable, an explicit architecture decision is needed before changing the credential model; do not broaden trusted networks or weaken authentication.
+- Writer slot remains active pending that owner action; Option 05 is incomplete. Do not proceed to Option 06.
 
 ## Completed checkpoint — recover proven Option 05 camera workaround (5 December 2026)
 
