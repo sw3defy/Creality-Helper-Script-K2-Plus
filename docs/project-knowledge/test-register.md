@@ -1315,16 +1315,16 @@ completed test assignments**. Perform the next HFR at 3/3.
   HTTP fixture. The test passes alone and the Fluidd bridge module passes when
   rerun separately. The focused component modules were therefore run
   independently; do not describe the combined run as passing.
-- **BLOCKED, Fluidd 4408 route and recovery:** native nginx receives Full
-  Fluidd traffic on 4408, but the current source provides no camera route on
-  that listener. The feature registry, stock integrity checker and independent
-  recovery bundle do not yet support a transactionally registered native
-  nginx change. Do not deploy this candidate or claim Option 05 acceptance.
+- **BLOCKED at this earlier checkpoint, now superseded:** native nginx
+  received Full Fluidd traffic on 4408 without a managed camera route. The
+  subsequent `Option 05 Fluidd 4408 route lifecycle integration` entry below
+  records the offline implementation and its passing regression coverage.
 - **NOT RUN:** no live camera, snapshot, stream reconnect, simultaneous viewer,
   native-camera/Creality Print coexistence, target resource measurement, or
   physical service/configuration check. Native Moonraker, printer, and desktop
   were not contacted. Preserve the OrcaSlicer/Mainsail upload HTTP 404 for its
-  separate follow-up. HFR remains 1/3 while this test assignment is active.
+  separate follow-up. At this earlier checkpoint HFR was 1/3; the completed
+  source/lifecycle assignment below advances it to 2/3.
 
 ## Option 05 Fluidd 4408 route lifecycle integration — 8 December 2026
 
@@ -1332,7 +1332,7 @@ completed test assignments**. Perform the next HFR at 3/3.
 |---|---|---|
 | Route transformer and transaction | **PASS (offline, Ubuntu WSL Python 3.14.4, root):** 10 focused cases cover exact insertion/removal, CRLF preservation, ambiguous/unexpected route rejection, exact-block tamper rejection, enable/disable, unrelated-route preservation, `nginx -t` failure rollback, enable/disable interruption, exact preconditions, unsafe journal-parent rejection, original timestamp restoration, and journal retention until post-verification passes. | Synthetic nginx configuration and injected runner; the target's actual nginx parser and reload were not run. |
 | Camera lifecycle, receipt, checker, and recovery | **PASS (offline, Ubuntu WSL Python 3.14.4, root):** final focused set total 67 tests, 63 passed and 4 Node-dependent bridge cases skipped. Includes baseline-gated receipt capture, install/service/route ordering, enable/update/disable/removal ordering, exact registry receipt binding, exact integrity acceptance/tamper rejection, procd wait behavior, independent pending-route recovery, and recovery-v23-to-v24 migration. | First run found one stale mock-client method signature for `expected_prior`; the fixture was corrected and the affected set passed on rerun. No production code change was made for that fixture failure. |
-| Source/package state | **PASS (source review):** core source is `0.3.22-dev`; retained recovery support is v24 and contains the route helper. The route receipt is preserved through feature metadata/update; route changes require a passing installed stock checker before a new receipt is captured. | Package archive and GitHub CI correspond to the commit created after this test record. |
+| Source/package state | **PASS (source review):** core source is `0.3.22-dev`; retained recovery support is v24 and contains the route helper. The route receipt is preserved through feature metadata/update; route changes require a passing installed stock checker before a new receipt is captured. GitHub Actions run 48143001613 on commit `e9fc879ee20b6799ec3afe7c888a3e623f10d142` passed all 385 tests on Python 3.9.25 and all 385 on Python 3.15.2. | This verifies the committed source regressions, not target nginx parsing or camera behavior. |
 | Mainsail relative go2rtc URL compatibility | **PASS (official upstream source/release review):** Mainsail merged PR #2581 and included relative go2rtc URL resolution in v2.18.1, before the selected v2.19.0 release. The current `/go2rtc/webrtc?src=k2plus` record shape resolves to the `/go2rtc/api/ws` path handled by the camera proxy. | This verifies upstream implementation/release history only. Installed package behavior, Fluidd profile persistence, and real media remain physical browser checks. |
 | Native Moonraker and target | **NOT RUN / BLOCKED (scope):** no Moonraker source, configuration, authorization, database, or trusted-client policy was changed. No printer, desktop, browser, or native nginx was contacted. | Actual target nginx shape, `nginx -t`, reload, camera rendering, snapshots, authorization, reconnect, coexistence, and resource use require separate exact physical approval and acceptance. |
 
@@ -1340,8 +1340,9 @@ The exact proposed route, preconditions, original-state metadata receipt,
 transaction, and rollback are recorded in
 [`option05-physical-acceptance-procedure.md`](../option05-physical-acceptance-procedure.md).
 Option 05 remains physically unaccepted. The OrcaSlicer/Mainsail upload HTTP
-404 remains a separate future assignment. HFR remains 1/3 while this test
-assignment is in progress; switching agents does not reset it.
+404 remains a separate future assignment. This source/lifecycle assignment is
+complete at HFR 2/3 after recording its verified CI result; perform the next
+project-wide HFR review when the third subsequent test assignment completes.
 
 ## First full CI follow-up — 8 December 2026
 
@@ -1353,4 +1354,6 @@ WebSocket fixture patched a module constant after the function's default
 argument had captured port 7125. The fixture now removes that migration
 payload and explicitly injects its synthetic upstream port. Both focused
 regressions passed on Ubuntu WSL Python 3.14.4/root (2/2). The corrected full
-CI rerun is pending; do not report the first run as passing.
+run, GitHub Actions 48143001613, passed all 385 tests on each required Python
+version (Python 3.9.25 and 3.15.2). The failures are retained here as corrected
+fixture findings, not hidden.

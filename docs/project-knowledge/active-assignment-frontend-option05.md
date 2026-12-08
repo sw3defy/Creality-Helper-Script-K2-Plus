@@ -592,8 +592,9 @@ rerun. Initial full GitHub Actions run 48141714401 then ran 385 tests on both
 Python 3.9.25 and 3.15.2 and exposed two fixture-only issues: the previous-core
 migration test did not remove the newly bundled nginx helper, and the Mainsail
 WebSocket fixture patched a global after the function default had captured
-port 7125. Both fixtures are corrected; the two focused regressions pass on
-Ubuntu WSL Python 3.14.4/root. The full CI rerun is pending. The
+port 7125. Both fixtures are corrected; the two focused regressions passed on
+Ubuntu WSL Python 3.14.4/root. Corrected GitHub Actions run 48143001613 passed
+all 385 tests on Python 3.9.25 and all 385 on Python 3.15.2. The
 printer, desktop, browser, native nginx, and Moonraker were not contacted.
 
 Physical deployment remains pending the exact target nginx diff and separate
