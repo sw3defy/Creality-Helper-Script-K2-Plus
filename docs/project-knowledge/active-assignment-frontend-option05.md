@@ -588,7 +588,12 @@ Focused Linux WSL Python 3.14.4 root tests passed 67 cases with four Node-only
 bridge skips (63 passed, 4 skipped). The set includes procd wait behavior,
 independent route recovery, and v23-to-v24 recovery migration. A stale
 synthetic client signature was fixed and the affected test set passed on
-rerun. No current-source GitHub Actions run exists yet. The
+rerun. Initial full GitHub Actions run 48141714401 then ran 385 tests on both
+Python 3.9.25 and 3.15.2 and exposed two fixture-only issues: the previous-core
+migration test did not remove the newly bundled nginx helper, and the Mainsail
+WebSocket fixture patched a global after the function default had captured
+port 7125. Both fixtures are corrected; the two focused regressions pass on
+Ubuntu WSL Python 3.14.4/root. The full CI rerun is pending. The
 printer, desktop, browser, native nginx, and Moonraker were not contacted.
 
 Physical deployment remains pending the exact target nginx diff and separate

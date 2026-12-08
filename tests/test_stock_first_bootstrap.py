@@ -63,6 +63,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                         "scripts/stock-first-feature-payload/camera-viewer.css",
                         "scripts/stock-first-feature-payload/camera-viewer.js",
                         "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+                        "scripts/stock-first-feature-payload/camera-nginx-routes.py",
                         "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template"}
         for old_payload in old_payloads:
             payload_path = self.install / pathlib.Path(old_payload)

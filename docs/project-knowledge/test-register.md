@@ -1342,3 +1342,15 @@ transaction, and rollback are recorded in
 Option 05 remains physically unaccepted. The OrcaSlicer/Mainsail upload HTTP
 404 remains a separate future assignment. HFR remains 1/3 while this test
 assignment is in progress; switching agents does not reset it.
+
+## First full CI follow-up — 8 December 2026
+
+GitHub Actions run 48141714401 initially failed on both Python 3.9.25 and
+3.15.2 after running all 385 tests. Review of the job logs found two test
+fixture defects, not production failures: the previous-core migration fixture
+did not remove the newly bundled nginx route helper, and the Mainsail
+WebSocket fixture patched a module constant after the function's default
+argument had captured port 7125. The fixture now removes that migration
+payload and explicitly injects its synthetic upstream port. Both focused
+regressions passed on Ubuntu WSL Python 3.14.4/root (2/2). The corrected full
+CI rerun is pending; do not report the first run as passing.

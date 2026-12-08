@@ -169,8 +169,13 @@ class MainsailNativeProxyTests(unittest.TestCase):
         client = None
         try:
             root, frontend, frontend_thread = self._start_frontend(upstream.server_address[1])
-            with mock.patch.object(mainsail_server, "MOONRAKER_PORT",
-                                   upstream.server_address[1]):
+            handler = frontend.RequestHandlerClass
+            native_proxy = handler._proxy_websocket
+
+            def proxy_to_fixture(instance, **_kwargs):
+                return native_proxy(instance, upstream_port=upstream.server_address[1])
+
+            with mock.patch.object(handler, "_proxy_websocket", proxy_to_fixture):
                 client = socket.create_connection(("127.0.0.1", frontend.server_port), 3)
                 client.settimeout(3)
                 key = base64.b64encode(b"synthetic-websocket-key").decode("ascii")
