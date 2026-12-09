@@ -1994,5 +1994,22 @@ empty runtime directories at uid/gid `65534:0`, mode `0700`. This is direct
 target metadata evidence; it does not establish a successful update. The
 checker was narrowly adjusted to bind directory UID to the live worker UID and
 require the exact root group/mode/allowlisted empty path. A focused offline
-lifecycle regression passed; the changed source still requires CI and a new
-package approval.
+lifecycle regression passed; the correction was published in commit
+`f054324230073cd8666dfdcb9578e1c3a48c8b12` and CI run 48261939996 passed on
+both Python 3.9.25 and 3.15.2. The new package still requires exact owner
+approval; no target installation occurred.
+
+Later on 9 December 2026 the owner-authorized f054324 package installed core
+0.3.22-dev while retaining recovery v24 and the approved reference. The live
+menu reported Full Fluidd and Full Mainsail healthy; Moonraker reported
+standby. The camera repair did not complete: direct API inspection found one
+uniquely reserved camera row with legacy `iframe` service, saved URLs on 4410,
+and live URLs on 4409. Only those two URL fields differed. The guard preserved
+the row; camera feature state is disabled. Read-only nginx validation passed
+and the original approved config digest was unchanged. These are direct
+physical observations; they do not prove video or snapshots.
+
+Offline Linux WSL tests for the exact 4409 legacy-row correction pass: camera
+registry 18/18, feature lifecycle 37/37, Python 3.14.4 under root for POSIX
+ownership fixtures. The source change is not yet published or physically
+installed at this checkpoint.

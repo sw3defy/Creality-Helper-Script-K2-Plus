@@ -2555,7 +2555,8 @@ class CameraLifecycle(FluiddLifecycle):
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook,
-                feature_metadata={"webcam": None,
+                feature_metadata={"webcam": (feature.get("webcam")
+                                               if not was_active else None),
                                   "nginx_route": route_receipt}):
             if was_active:
                 self.activate(confirm=lambda _message: True)

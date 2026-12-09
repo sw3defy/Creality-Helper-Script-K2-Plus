@@ -123,6 +123,51 @@ class CameraRegistryTests(unittest.TestCase):
         self.assertEqual(sum(call[0] == "DELETE" for call in registry.calls), 1)
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
 
+    def test_migrates_registered_legacy_mainsail_port_row(self):
+        prior = registry_module.camera_entry_variants(
+            OWNER_ID, "192.0.2.10")[2]
+        actual = registry_module.camera_entry_variants(
+            OWNER_ID, "192.0.2.10")[4]
+        unrelated = {"name": "owner camera", "source": "database"}
+        registry = FixtureRegistry(records=(unrelated, dict(actual, source="database")))
+        saved = registry.ensure_present(
+            OWNER_ID, "192.0.2.10", expected_prior={
+                "owner_id": OWNER_ID, "name": registry_module.OWNER_NAME,
+                "entry": prior})
+        self.assertEqual(saved["entry"]["service"], "webrtc-go2rtc")
+        self.assertEqual(registry.records[0], unrelated)
+        self.assertEqual(registry.records[1]["stream_url"],
+                         "/go2rtc/webrtc?src=k2plus")
+        self.assertEqual(sum(call[0] == "DELETE" for call in registry.calls), 1)
+        self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
+
+    def test_removes_only_registered_legacy_mainsail_port_row(self):
+        prior = registry_module.camera_entry_variants(
+            OWNER_ID, "192.0.2.10")[2]
+        actual = registry_module.camera_entry_variants(
+            OWNER_ID, "192.0.2.10")[4]
+        unrelated = {"name": "owner camera", "source": "database"}
+        registry = FixtureRegistry(records=(unrelated, dict(actual, source="database")))
+        saved = {"owner_id": OWNER_ID, "name": registry_module.OWNER_NAME,
+                 "entry": prior}
+        self.assertTrue(registry.remove_owned(OWNER_ID, saved))
+        self.assertEqual(registry.records, [unrelated])
+        self.assertEqual(sum(call[0] == "DELETE" for call in registry.calls), 1)
+
+    def test_does_not_remove_unregistered_alternate_port_row(self):
+        prior = registry_module.camera_entry_variants(
+            OWNER_ID, "192.0.2.10")[2]
+        changed = dict(prior,
+                       stream_url="http://192.0.2.10:4408/",
+                       snapshot_url="http://192.0.2.10:4408/snapshot.jpg")
+        registry = FixtureRegistry(records=(dict(changed, source="database"),))
+        saved = {"owner_id": OWNER_ID, "name": registry_module.OWNER_NAME,
+                 "entry": prior}
+        with self.assertRaises(registry_module.WebcamRegistryError):
+            registry.remove_owned(OWNER_ID, saved)
+        self.assertEqual(registry.records[0]["stream_url"], changed["stream_url"])
+        self.assertFalse(any(call[0] == "DELETE" for call in registry.calls))
+
     def test_remove_deletes_only_exact_owned_name_and_row(self):
         untouched = {"name": "other", "source": "database"}
         registry = FixtureRegistry(records=(untouched,))

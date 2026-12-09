@@ -1,12 +1,12 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Development status — 8 December 2026
+## Development status — 9 December 2026
 
 **Public installation and release remain disabled.** The active branch is
 `development/stock-first`. No unfinished executable code has been merged into
 `main`. Do not use cached or historical installers.
 
-The current repository source identifies itself as `0.3.22-dev`; this is not
+The current repository source identifies itself as `0.3.23-dev`; this is not
 evidence that the same package is installed on the printer. For the latest
 target observation, physical acceptance, and motion-incident hold, consult
 [`agent-handover.md`](agent-handover.md) and the project test register.

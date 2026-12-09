@@ -77,7 +77,18 @@ def camera_entry_variants(owner_id, host):
     })
     legacy_no_snapshot = dict(legacy)
     legacy_no_snapshot["snapshot_url"] = ""
-    return current, no_snapshot, legacy, legacy_no_snapshot
+    # A prior Mainsail port migration changed only the viewer's reserved iframe
+    # endpoint from 4410 to 4409. Treat that exact same-host row as a known
+    # legacy form so an authorized camera update can replace it safely.
+    legacy_mainsail_port = dict(legacy)
+    legacy_mainsail_port.update({
+        "stream_url": "http://{}:4409/".format(host),
+        "snapshot_url": "http://{}:4409/snapshot.jpg".format(host),
+    })
+    legacy_mainsail_no_snapshot = dict(legacy_mainsail_port)
+    legacy_mainsail_no_snapshot["snapshot_url"] = ""
+    return (current, no_snapshot, legacy, legacy_no_snapshot,
+            legacy_mainsail_port, legacy_mainsail_no_snapshot)
 
 
 class MoonrakerWebcamRegistry:
@@ -200,14 +211,15 @@ class MoonrakerWebcamRegistry:
             actual = {key: named[0].get(key) for key in NATIVE_FIELDS}
             if actual == expected:
                 return {"owner_id": owner_id, "name": expected["name"], "entry": expected}
-            legacy_rows = camera_entry_variants(owner_id, host)[1:]
+            legacy_rows = camera_entry_variants(owner_id, host)[2:]
             registered_prior = (
                 isinstance(expected_prior, dict) and
                 expected_prior.get("owner_id") == owner_id and
                 expected_prior.get("name") == expected["name"] and
                 isinstance(expected_prior.get("entry"), dict) and
                 expected_prior["entry"] in legacy_rows and
-                self._matches_expected(named[0], expected_prior["entry"]))
+                any(self._matches_expected(named[0], variant)
+                    for variant in legacy_rows))
             if not registered_prior:
                 raise WebcamRegistryError("Owned camera record is changed")
             # Migrate only the exact old owned record. A failed POST leaves the
@@ -285,7 +297,17 @@ class MoonrakerWebcamRegistry:
         matches = [item for item in current if item.get("name") == name]
         if not matches:
             return True
-        if len(matches) != 1 or not self._matches_expected(matches[0], expected):
+        exact_match = len(matches) == 1 and self._matches_expected(matches[0], expected)
+        legacy_migration_match = False
+        if len(matches) == 1:
+            stream = urllib.parse.urlsplit(expected.get("stream_url", ""))
+            if stream.scheme == "http" and stream.hostname:
+                legacy_rows = camera_entry_variants(owner_id, stream.hostname)[2:]
+                legacy_migration_match = (
+                    expected in legacy_rows and
+                    any(self._matches_expected(matches[0], variant)
+                        for variant in legacy_rows))
+        if len(matches) != 1 or not (exact_match or legacy_migration_match):
             raise WebcamRegistryError("Camera record changed; preserving it for review")
         query = urllib.parse.urlencode({"name": name})
         self._request("DELETE", "/server/webcams/item?" + query)

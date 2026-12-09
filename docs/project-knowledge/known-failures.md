@@ -862,5 +862,26 @@ service operation, nginx change, or webcam change occurred. The bundle and
 new staging directory are retained. The source now requires the live worker
 UID and exact `gid 0` instead of equating the group to the worker's effective
 GID; all other exact-path, mode, empty-directory, and no-symlink guards remain.
-This focused source correction is not yet published or authorized for target
-installation.
+The focused source correction was published in commit
+`f054324230073cd8666dfdcb9578e1c3a48c8b12`; GitHub Actions run 48261939996
+passed on Python 3.9.25 and 3.15.2. The latest package is recorded in the
+physical acceptance procedure. It has not been transferred or physically
+approved. The prior staged c472 package must not be retried.
+
+## Option 05 camera update stopped on exact webcam URL drift — 9 December 2026
+
+The authorized f054324 core update completed as 0.3.22-dev with recovery v24;
+Full Fluidd and Mainsail remained healthy. The subsequent camera repair failed
+closed because the registered `Stock First Camera` row was saved as an `iframe`
+to the same printer on port 4410 while Moonraker's single live row used the
+paired stream/snapshot URLs on port 4409. The camera feature is disabled, the
+row is preserved, and no go2rtc process or camera route is active. The original
+native nginx digest is unchanged and `nginx -t` passes.
+
+The failure comes from a missing exact legacy variant in the owned-row migration
+allowlist, not from Moonraker authorization or nginx. The fix adds only the
+same-host 4409 iframe/snapshot pair as an allowed legacy representation, carries
+the registered prior webcam record through a disabled-feature update, and tests
+that 4408, foreign hosts, altered paths, and unrelated camera rows remain
+rejected or untouched. Offline focused registry/lifecycle tests pass (18/18 and
+37/37 under Ubuntu WSL root). Physical camera behavior remains unverified.

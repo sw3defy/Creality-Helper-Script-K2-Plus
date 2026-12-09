@@ -1,5 +1,18 @@
 # Development changelog
 
+## 0.3.23-dev — 9 December 2026
+
+- Corrected Option 05's exact native webcam migration for the reserved legacy
+  iframe row whose Mainsail endpoint moved from port 4410 to 4409. Migration
+  accepts only the same registered owner/name and exact known same-host
+  legacy field sets; changed hosts, paths, or unrelated webcam records remain
+  fail-closed and untouched.
+- A disabled camera update now preserves its registered prior webcam record so
+  an explicit later activation can safely migrate it. Focused offline tests
+  cover the 4409 migration/removal, preservation of unrelated rows, rejection
+  of an unregistered port, and retained migration context. They do not prove
+  physical video or snapshot acceptance.
+
 ## 0.3.22-dev — 8 December 2026
 
 - Integrated the fixed camera route for Full Fluidd on 4408 into Option 05's

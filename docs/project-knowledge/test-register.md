@@ -1381,4 +1381,25 @@ HFR remains **2/3**; this Option 05 assignment remains active and is not complet
 | Incoming checker preflight | **BLOCKED before transaction:** candidate checker stopped on `/etc/nginx/scgi_temp`; direct metadata review found the live nginx worker uid/gid `65534:65534`, while the two empty allowlisted nginx temp directories are uid/gid `65534:0`, mode `0700`. | No core update journal, service operation, nginx route change/reload, or webcam mutation occurred. |
 | Focused correction regression | **PASS (offline, Ubuntu WSL Python 3.14.4/root):** `test_mainsail_lifecycle.py`, 24/24 passed after changing the exact runtime-directory group rule. | The corrected source remains unpublished; no full regression suite was run locally. |
 
-HFR remains **2/3**. The second corrected package must be published, CI-verified, and approved by exact SHA before resuming physical installation. Option 05 remains incomplete; Option 06 remains out of scope.
+HFR remains **2/3**. The second focused source correction is published as
+`f054324230073cd8666dfdcb9578e1c3a48c8b12`; GitHub Actions run 48261939996
+passed for Python 3.9.25 and 3.15.2. The latest package identity is in the
+physical acceptance procedure and awaits fresh exact-SHA approval. Option 05
+remains incomplete; Option 06 remains out of scope.
+
+## Option 05 core update and webcam mismatch — 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Incoming and installed integrity | **PASS (physical/preflight):** the f054324 incoming checker reported 870 identical protected entries, one validated native calibration difference, zero modified/missing/added/type/metadata/ownership differences, and stock integrity PASS. The transactional 0.3.22-dev core update completed and reported that the approved reference was preserved. | This does not establish camera acceptance or prove every recovery scenario. |
+| Native and frontend health | **PASS (physical, read-only):** Moonraker reported print state `standby`; menu reported Full Fluidd and Full Mainsail HEALTHY. Native nginx config hash remained the approved original, and `nginx -t` passed. | No nginx route was applied or reloaded. No motion, heat, CFS actuation, printing, or reboot occurred. |
+| Camera repair | **FAIL (physical):** Option 05 repair preserved the existing webcam row and stopped when its exact saved stream/snapshot URLs on port 4410 differed from the live reserved row's URLs on port 4409. Registry state is disabled, one native webcam row remains, and no go2rtc process is running. | Fail-closed behavior prevented deletion of a changed row. The row is the unique reserved `Stock First Camera` entry and all fields except the two URLs matched. No camera route was applied. |
+| Root cause and correction | **PASS (source review):** migration variants supported the historical 4410 iframe row but not its verified same-host 4409 form. Correction adds only that exact paired URL variant, preserves unrelated rows, rejects unregistered ports/paths, and retains registered webcam metadata when updating a disabled feature. | Physical migration and subsequent live video remain unverified. |
+| Focused regression | **PASS (offline, Ubuntu WSL Python 3.14.4/root):** `test_stock_first_camera_registry.py` 18/18 and `test_stock_first_feature_service.py` 37/37. | The first non-root attempt could not satisfy POSIX ownership fixtures and exposed a missing bootstrap mock in the new test; after correcting the fixture, both final suites passed. No broad suite was run. |
+
+Next: publish the focused correction as a new development package, update the
+core transactionally, activate the disabled camera feature, and verify its
+native webcam migration and practical Fluidd/Mainsail stream and snapshot
+behavior. Do not start Option 06. Preserve the OrcaSlicer/Mainsail upload HTTP
+404 for its separate assignment. HFR remains **2/3** until physical Option 05
+is complete.

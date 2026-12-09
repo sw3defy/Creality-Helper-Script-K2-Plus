@@ -731,8 +731,14 @@ retained; do not proceed to Option 06.
 
 The candidate package was subsequently authorized and staged, but its
 pre-install checker found the live nginx worker/temp-directory GID mismatch
-recorded in the 9 December test-register entry. A focused fail-closed source
-correction exists locally. Publish and CI-verify that correction, rebuild the
-bundle, and obtain approval of the replacement bundle digest before any
-further printer mutation. Retain the staged approved package and all older
-update artifacts; no camera functionality was accepted.
+recorded in the 9 December test-register entry. The focused fail-closed source
+correction is now published as `f054324230073cd8666dfdcb9578e1c3a48c8b12`,
+and CI run 48261939996 passed. A replacement bundle has been prepared and its
+exact identity is recorded in `option05-physical-acceptance-procedure.md`;
+the f054324 bundle has since been installed under the owner's continuing
+installation authorization. The current unresolved issue is the camera's
+registered 4410-to-live-4409 legacy URL drift. A focused source correction is
+underway; it has passed offline registry/lifecycle tests but still requires a
+new core package update, camera activation, and practical frontend stream and
+snapshot verification. Preserve all staged bundles and older update artifacts.
+No camera functionality has been accepted yet.

@@ -1,34 +1,33 @@
 # Option 05 Camera Support — proposed physical acceptance procedure
 
-**Status:** the original 0.3.22-dev/v24 package was transferred under the
-owner's exact approval, but its update stopped before publication at the
-incoming integrity preflight. A narrowly scoped correction is now published
-and CI-verified on `development/stock-first`; a replacement package has been
-prepared. Option 05 is not physically installed or accepted. The replacement
-package requires fresh approval by its exact identity before transfer or
-printer mutation. This procedure does not authorize Option 06.
+**Status (9 December 2026):** the f054324 package was transactionally installed
+as core 0.3.22-dev with recovery v24; the approved reference was preserved and
+Full Fluidd/Mainsail remained healthy. The camera repair stopped fail-closed
+because its registered iframe record used port 4410 while the live reserved
+record used port 4409. The camera feature is disabled, that one webcam record
+is preserved, go2rtc is stopped, and no nginx route was applied. A narrow
+same-host legacy-record correction is under development. Option 05 is not
+accepted; this document does not authorize Option 06.
 
-## Proposed package and preserved components
+## Installed baseline and next package correction
 
 | Item | Proposed identity |
 |---|---|
-| Source commit | `9b78c9616289567bc0d373a500a71762084e98a0` |
-| Core source version | `0.3.22-dev` |
-| Independent recovery support | v24, retaining earlier verified bundles and the device-specific approved reference |
+| Installed source commit | `f054324230073cd8666dfdcb9578e1c3a48c8b12` |
+| Installed core | `0.3.22-dev` |
+| Retained independent recovery support | v24; older bundles and the device-specific approved reference remain retained |
 | Camera relay | Official go2rtc `v1.9.15`, `go2rtc_linux_arm`; previously verified SHA-256 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`; ELF32 little-endian ARM, `e_machine=40` |
-| Source archive | 4,894,720 bytes; SHA-256 `40813ea2c9e84fcff5c0024f1f7a9bd4a1e7b2a5b9d99000c0cc61bf6c45f483` |
-| Replacement deployment bundle | 8,077,889 bytes; SHA-256 `c472a71b9e6f5ee11fdb7edd471dcebd711e751bcd639f8ec9fd9e249c631327` |
+| Installed source archive | SHA-256 `34288d590552b7732e04e2057bf13733089da62df4b082177895d35932c6d25f` |
+| Installed deployment bundle | SHA-256 `2ba6034c5b06f502a7b5238fa0daaf682cb7b0c8f5c252bc23a173ec1c89a961` |
 | Frontend ports | Full Fluidd 4408; Full Mainsail 4409; native Moonraker 7125 |
 | Moonraker | Original Creality source, configuration, authorization, database, and service remain unchanged |
 
-The replacement bundle contains the source archive from the listed commit and
-the previously verified go2rtc binary. The archive, binary and combined-bundle
-digests above were checked after package creation. The earlier approved bundle
-SHA `5db8a7e584e122fb9791c6a49b87e8a1d2c7f2fa6edc76b4c32ac50e2e5ddac5` is
-superseded for deployment because it lacks the published integrity correction.
-The replacement's exact bundle SHA is the approval identity. The target's
-existing copied package staging area has not been overwritten with this
-replacement.
+The installed bundle passed local identity, source archive, and pinned binary
+digest checks. Its incoming integrity checker and post-update stock check
+passed. The new focused webcam correction will receive a new source/package
+identity after commit; the owner's current installation authorization covers
+this narrowly scoped correction without another digest approval. Preserve all
+previous package and update staging directories.
 
 ## Exact proposed native nginx change
 
@@ -92,8 +91,10 @@ user, trust-policy, configuration, source, or service change.
 
 ## Preconditions and protection
 
-After the owner approves the exact package and route diff, perform one
-serialized, bounded installation. Before mutation:
+Before another mutation, perform the remaining serialized installation steps.
+The exact nginx diff was separately approved earlier, and the owner has
+authorized focused camera corrections and replacement packages. Before
+mutation:
 
 1. Obtain fresh owner confirmation that the printer is idle. Check read-only
    print/Klipper/CFS state; unknown, active, or contradictory status blocks.
@@ -117,7 +118,8 @@ serialized, bounded installation. Before mutation:
 
 ## Install and recovery sequence
 
-1. If installed core/recovery differ from 0.3.22-dev/v24, run the prepared
+1. If installed core/recovery differ from the committed camera-correction
+   package and recovery v24, run the prepared
    transactional update. Preserve Fluidd, Mainsail, active feature records,
    native state and approved baseline. Verify recovery and stock integrity
    before continuing; stop on rollback or verification failure.
@@ -190,13 +192,12 @@ acceptance and retain the existing motion hold.
 
 ## Current acceptance status
 
-**Offline source integration is being verified; physical deployment and
-acceptance remain pending.** The previous read-only browser check showed the
-camera row in Mainsail but no advancing frames (“Waiting for native
-authorization…”); Fluidd's attempted profile edit did not persist. Source
-authorization is fail-closed and reuses the native trusted-client policy or a
-credential validated by Moonraker, but target browser authorization remains
-unverified. The current route implementation has synthetic transaction,
-integrity, and independent-recovery tests; these do not establish the target
-nginx config shape, successful target `nginx -t`, live streaming, snapshots,
-reconnection, coexistence, or resource consumption. Option 05 is not accepted.
+**Physical deployment is incomplete and Option 05 is not accepted.** Direct
+target checks after the failed repair showed the single reserved webcam record
+still present with the known 4409 URLs, the camera ownership state disabled,
+and no go2rtc process. Full Fluidd and Mainsail report healthy; native nginx
+still has its original approved SHA and `nginx -t` passes. The previously
+approved route diff has not been applied. The next steps are the committed
+4409 legacy-row correction, core update, camera activation, route validation,
+and practical live video/snapshot/reconnect/coexistence tests. No camera
+functionality is currently accepted.

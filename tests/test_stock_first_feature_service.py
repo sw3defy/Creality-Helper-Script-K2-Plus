@@ -234,6 +234,39 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         lifecycle.disable.assert_called_once()
         lifecycle.activate.assert_called_once()
 
+    def test_disabled_camera_update_preserves_registered_webcam_migration_context(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        lifecycle._camera_identity = mock.Mock(return_value={
+            "owner_id": "owner", "printer_host": "192.0.2.10"})
+        lifecycle._camera_sources = mock.Mock(return_value={})
+        saved = {"owner_id": "owner", "name": "Stock First Camera",
+                 "entry": {"service": "iframe",
+                           "stream_url": "http://192.0.2.10:4410/"}}
+        receipt = {"schema": 1, "original_sha256": "a" * 64}
+        disabled = {"features": {"camera": {
+            "version": "1.9.15", "transaction_state": "disabled",
+            "webcam": saved, "nginx_route": receipt}}}
+        lifecycle._camera_route_module = mock.Mock(
+            return_value=mock.Mock(check_nginx=lambda: True))
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry",
+                                  return_value=("r", disabled)), \
+                mock.patch.object(service, "prepare_camera_files",
+                                  return_value={"new": b"file"}), \
+                mock.patch.object(service, "FEATURE_PROFILES", {
+                    "camera": {"package_sha256": "b" * 64}}), \
+                mock.patch.object(service, "EXPECTED_PACKAGE_SHA256", "b" * 64):
+            self.assertTrue(lifecycle._update_camera(
+                "pinned", printer_host="192.0.2.10", expected_sha256="b" * 64,
+                confirm=lambda _message: True, fault_hook=None))
+        metadata = lifecycle.recovery.transact_static_feature.call_args.kwargs[
+            "feature_metadata"]
+        self.assertEqual(metadata["webcam"], saved)
+        self.assertEqual(metadata["nginx_route"], receipt)
+
     def test_removal_restores_route_before_webcam_and_feature_records(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"
