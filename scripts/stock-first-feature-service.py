@@ -635,6 +635,7 @@ def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
         "app:\n"
         "  modules:\n"
         "    - api\n"
+        "    - mjpeg\n"
         "    - ws\n"
         "    - webrtc\n"
         "webrtc:\n"
@@ -1058,6 +1059,10 @@ def _call_procd(action, *, runner=subprocess.run):
         raise FeatureError("Native procd {} request failed".format(action))
 
 
+def _procd_health_timeout_message():
+    return "{} did not become healthy after procd start".format(FEATURE_LABEL)
+
+
 def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                    runner=subprocess.run, health_wait=PROCD_HEALTH_TIMEOUT,
                    sleep_fn=time.sleep):
@@ -1136,7 +1141,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                 if procd_health(app_root, core):
                     return True
                 sleep_fn(0.1)
-            raise FeatureError("Fluidd did not become healthy after procd start")
+            raise FeatureError(_procd_health_timeout_message())
         except BaseException:
             disable_procd(app_root, recovery_manager, confirm=lambda _message: True,
                           runner=runner, _lock_held=True)

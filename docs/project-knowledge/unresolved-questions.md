@@ -791,5 +791,19 @@ acceptance remain unresolved. Keep Option 06 out of scope.
 
 - Does the corrected 0.3.26-dev/recovery-v28 transaction pass on target while
   preserving the verified immutable v27 bundle and original stock reference?
-  The first attempt correctly stopped before publication; v28 has not yet
-  been installed.
+  **Resolved:** the authorized update installed successfully and preserved the
+  approved reference; the production menu reported stock integrity VERIFIED.
+
+## Option 05 camera retry after generated-config defect — 9 December 2026
+
+- Camera repair on core 0.3.26-dev/recovery v28 failed because the generated
+  go2rtc module list omitted `mjpeg`, so the camera server rejected its own
+  config and failed the shared procd health gate. The transaction left Camera
+  Support disabled with no pending journal. A focused source correction adds
+  `mjpeg`; feature-service tests passed 41/41 and recovery migration/resume
+  tests passed 2/2 on Linux Python 3.15.2.
+- Pending: publish/package core 0.3.27-dev and recovery v29; repeat the
+  mandatory integrity, idle, ownership, and recovery preflight; repair Camera
+  Support; update Mainsail; then verify actual stream frames, snapshots,
+  simultaneous viewers, settings persistence, reconnect, native Creality
+  coexistence, and resource use. Physical acceptance remains unknown.

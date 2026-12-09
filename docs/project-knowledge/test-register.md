@@ -1459,3 +1459,15 @@ Mainsail upload HTTP 404 for its separate assignment.
 | Initial physical update attempt | **BLOCKED safely before publication:** updater verified existing ownership/reference and live stock, then refused to overwrite changed recovery payload bytes in retained v27. | Prior installation was preserved. Recovery v27 remains intact; no core, camera, Moonraker, nginx, or frontend change occurred. Source/test now advance the incoming recovery store to v28, preserving v27. |
 
 HFR remains **0/3**; this Option 05 test assignment is still in progress.
+
+## Option 05 — target core update and camera repair failure, 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Core/recovery update | **PASS (physical transaction):** package from `b763fd2d5e19a333737de74a790735e2fa9b9d71` installed core `0.3.26-dev` with recovery v28. The production menu reported stock integrity VERIFIED and printer STANDBY; Fluidd and Mainsail remained HEALTHY. | Approved reference and retained recovery were preserved. This did not accept Camera Support. |
+| Camera repair | **FAIL (physical transaction, rolled back):** the shared procd activator reported `Fluidd did not become healthy after procd start` during Camera Support repair. Camera Support returned to disabled, its owned service stopped, and no camera transaction journal remained. | The target go2rtc config still lacked `mjpeg`. Native Moonraker and motion configuration were not changed. No live camera result is accepted. |
+| Confirmed repair defect | **FAIL (source-to-target comparison):** `prepare_camera_files()` generated a go2rtc module list without `mjpeg`, although the gateway's required config and the checked-in template include it. `gateway.load_distribution()` requires exact config equality before service startup, explaining the health failure and snapshot 404. | The earlier statement that the generated config already enabled `mjpeg` was inaccurate; only the template and gateway expectation contained it. |
+| Focused correction tests | **PASS (offline Linux Python 3.15.2):** feature-service lifecycle 41/41; recovery-store migration and pending-webcam resume 2/2. | A direct Windows bind-mount migration run failed its POSIX ownership precondition; rerun from root-owned Linux scratch passed. No full local suite or playback test was run. |
+| Next step | **PENDING:** publish the generator correction, advance core/recovery to 0.3.27-dev/v29, package from the published commit, repeat required preflight, repair Camera Support, then update Mainsail. | Preserve v27/v28 bundles and staging; retain OrcaSlicer/Mainsail upload HTTP 404. Do not start Option 06. |
+
+HFR remains **0/3**; Option 05 remains incomplete.

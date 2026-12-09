@@ -2082,3 +2082,23 @@ frontend checks, Fluidd's camera snapshot request returned 503 and Mainsail's
 route returned 404. The source already contains exact camera route handling;
 the next transactional core/Mainsail update must publish that version. No
 native Moonraker source, configuration, or authentication policy was changed.
+
+### Follow-up: generated go2rtc config blocked camera startup — 9 December 2026
+
+During the authorized 0.3.26-dev/recovery-v28 repair, the target camera
+transaction rolled back to disabled after its shared procd health check failed.
+The target config lacked `mjpeg`. Source comparison confirmed that
+`prepare_camera_files()` emitted a separate hard-coded module list without
+`mjpeg`, while `gateway.make_go2rtc_config()` requires it and the checked-in
+template already contains it. `gateway.load_distribution()` checks exact
+configuration equality before the server starts, which explains the failed
+health check and the earlier snapshot 404. The health-timeout text incorrectly
+called the shared service Fluidd during camera activation; source now reports
+the selected feature name.
+
+Focused Linux Python 3.15.2 tests passed after adding `mjpeg` to the generated
+module list and correcting the timeout label: feature-service tests 41/41; recovery migration and exact
+pending-webcam resume tests 2/2. The Windows bind-mount migration attempt
+failed its POSIX ownership precondition and passed when rerun from root-owned
+Linux scratch. The correction is not yet installed and no camera playback
+result is claimed.

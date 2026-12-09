@@ -953,3 +953,14 @@ is immutable. The installed v27 bundle was verified and left untouched. The
 candidate advances the versioned recovery store to v28; no integrity or
 ownership gate was bypassed, and no camera/Moonraker/native configuration
 change occurred in the failed attempt.
+
+### Correction to the generated-config finding — 9 December 2026
+
+The earlier statement that the 0.3.26-dev correction enabled `mjpeg` in the
+generated camera config was incomplete. It updated the template, but
+`prepare_camera_files()` still emitted a hard-coded list without the module.
+Camera Support repair consequently failed its supervised startup health check
+and rolled back to disabled. The target config mismatch also explains the
+snapshot 404. The generator is corrected in source and its focused Linux tests
+pass; physical retry with core 0.3.27-dev/recovery v29 remains pending. Do not
+claim camera acceptance before real frames and snapshots pass.

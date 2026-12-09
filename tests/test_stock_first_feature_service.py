@@ -27,9 +27,19 @@ SERVER_SPEC = importlib.util.spec_from_file_location(
     "stock_first_feature_server_test", ROOT / "features" / "fluidd" / "server.py")
 fluidd_server = importlib.util.module_from_spec(SERVER_SPEC)
 SERVER_SPEC.loader.exec_module(fluidd_server)
+CAMERA_SPEC = importlib.util.spec_from_file_location(
+    "stock_first_camera_gateway_test", ROOT / "features" / "camera" / "gateway.py")
+camera_gateway = importlib.util.module_from_spec(CAMERA_SPEC)
+CAMERA_SPEC.loader.exec_module(camera_gateway)
 
 
 class CameraLifecycleOrderingTests(unittest.TestCase):
+    def test_procd_health_timeout_names_the_selected_feature(self):
+        with service.feature_profile("camera"):
+            self.assertEqual(
+                service._procd_health_timeout_message(),
+                "Camera Support did not become healthy after procd start")
+
     def test_prepared_camera_package_uses_the_recovered_loopback_source(self):
         binary = bytearray(1024)
         binary[:4] = b"\x7fELF"
@@ -49,6 +59,8 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         camera_config = next(value for path, value in package.items()
                              if path.endswith("features/camera/go2rtc.yaml"))
         config = camera_config[0].decode("ascii")
+        self.assertEqual(camera_config[0],
+                         camera_gateway.make_go2rtc_config("192.0.2.10"))
         self.assertIn(
             "webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality",
             config)
@@ -56,6 +68,7 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         self.assertIn("listen: 127.0.0.1:1984", config)
         self.assertIn("    - /api/ws", config)
         self.assertIn("    - /api/frame.jpeg", config)
+        self.assertIn("    - mjpeg\n", config)
         self.assertIn("    - webrtc", config)
         packaged = {path: value[0] for path, value in package.items()}
         gateway_path = next(path for path in packaged
