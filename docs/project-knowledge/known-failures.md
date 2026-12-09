@@ -891,3 +891,25 @@ the registered prior webcam record through a disabled-feature update, and tests
 that 4408, foreign hosts, altered paths, and unrelated camera rows remain
 rejected or untouched. Offline focused registry/lifecycle tests pass (18/18 and
 37/37 under Ubuntu WSL root). Physical camera behavior remains unverified.
+
+## Option 05 core update selected the installed recovery-store version — 9 December 2026
+
+The authorized 0.3.23-dev/recovery-v25 update passed its incoming source and
+stock-integrity gates, then stopped before publication with
+`Installed recovery support differs from the retained bundle; advance the
+recovery version before updating.` The installed 0.3.22-dev bootstrap used its
+own `RECOVERY_STORE` constant (v24) while attempting to publish the incoming
+recovery support. Its refusal protected the valid v24 bundle; the defect was
+that the update path did not use the already-verified incoming bootstrap's
+versioned recovery publisher.
+
+The update transaction reported verified rollback. Direct read-only checks
+confirmed core 0.3.22-dev, recovery v24, the approved reference, the pending
+camera-webcam journal, and no core-update journal remained. No native service,
+nginx route, webcam record, or camera process was changed by this failed
+attempt. The exact source correction imports the checked incoming bootstrap
+from the staged core and asks it to publish its own recovery version in a
+separate retained directory. The old bundle is preserved; no checker or
+integrity condition is bypassed. A focused WSL ext4 regression passed. The
+replacement package must complete its transactional target update before the
+pending camera journal can be resumed.

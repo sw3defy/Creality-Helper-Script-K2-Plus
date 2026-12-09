@@ -791,3 +791,15 @@ mode `0700` grants no group access, requiring the directory GID to equal the
 worker's effective GID would reject the verified native state without adding
 protection. The exact path, UID, GID, mode, directory type, and emptiness
 remain mandatory; all other paths and metadata fail closed.
+
+## Core updates publish recovery with the verified incoming version
+
+A core update must retain its independent recovery bundle using the versioned
+publisher from the already verified incoming core, not the currently installed
+bootstrap module. This preserves the complete prior recovery bundle and
+publishes newer recovery support under a distinct versioned path. A changed
+bundle at an existing version remains a hard integrity failure. The 9 December
+2026 authorized 0.3.23-dev/v25 attempt exposed that the update caller selected
+the old v24 publisher; the corrective source uses the staged incoming
+bootstrap. A focused offline regression passed, but physical migration remains
+pending until the corrected package completes its normal transaction.

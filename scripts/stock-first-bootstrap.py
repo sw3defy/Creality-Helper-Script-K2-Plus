@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.23-dev"
+APP_VERSION = "0.3.24-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1202,7 +1202,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v25"
+RECOVERY_STORE = "approved-recovery-v26"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2076,8 +2076,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             reference = ref.validate_reference(os.path.join(library, key))
             if reference["firmware_identity"] != identity:
                 raise RuntimeError("The existing stock reference belongs to another identity.")
-            _publish_retained_recovery(stage, library, key, identity["build_fingerprint"],
-                                       _import_baseline(stage)._rename_noreplace)
+            incoming_bootstrap = _import_module(
+                os.path.join(stage, "bin", "stock-first-bootstrap.py"),
+                "stock_first_incoming_bootstrap")
+            incoming_bootstrap._publish_retained_recovery(
+                stage, library, key, identity["build_fingerprint"],
+                incoming_bootstrap._import_baseline(stage)._rename_noreplace)
         if logger:
             logger.record("update_staged", {"version": APP_VERSION,
                                             "baseline_preserved": True,

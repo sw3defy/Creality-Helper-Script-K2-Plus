@@ -2013,3 +2013,20 @@ Offline Linux WSL tests for the exact 4409 legacy-row correction pass: camera
 registry 18/18, feature lifecycle 37/37, Python 3.14.4 under root for POSIX
 ownership fixtures. The source change is not yet published or physically
 installed at this checkpoint.
+
+## Recovery migration must use the verified incoming core version — 9 December 2026
+
+**Physical/pre-publication evidence:** the authorized 0.3.23-dev/recovery-v25
+update reached and passed incoming stock verification, then stopped while
+retaining recovery. Its rollback was reported verified. Read-only inspection
+showed the target remained on core 0.3.22-dev/recovery v24, with the approved
+reference unchanged and the existing camera-webcam journal still present.
+
+**Source finding:** `update_installation` had invoked the running bootstrap's
+`_publish_retained_recovery`; that module therefore selected the installed
+v24 directory for incoming v25 support. The exact fail-closed refusal is
+correct when a same-version bundle has changed. The source correction instead
+loads the incoming bootstrap from the already validated stage and uses its
+publisher, which creates a distinct incoming-version directory. This finding
+does not establish that the corrected package has been installed or that the
+camera works.

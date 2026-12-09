@@ -744,3 +744,16 @@ recovery v25, safe resumption of the pending webcam journal, camera activation,
 and practical frontend stream and snapshot verification. Recovery v24 and all
 older bundles remain to be preserved. Preserve all staged bundles and older update artifacts.
 No camera functionality has been accepted yet.
+
+## Option 05 incoming recovery migration — 9 December 2026
+
+The 0.3.23-dev/recovery-v25 target update was stopped by a source defect: the
+installed v24 updater tried to publish newer recovery support into its own
+existing v24 store. Rollback was reported verified and the target remains at
+0.3.22-dev/v24 with the camera-webcam transaction pending. Offline source now
+uses the verified incoming bootstrap to publish its own recovery version; a
+focused regression passes. Prepare and verify the corrected 0.3.24-dev/v26
+package, then repeat only the mandatory fresh idle and transaction checks,
+perform the authorized update, and resume the pending journal through the
+retained v26 recovery entry point. Camera activation, video, and snapshot
+acceptance remain unresolved. Keep Option 06 out of scope.

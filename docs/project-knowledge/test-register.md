@@ -1405,3 +1405,13 @@ native webcam migration and practical Fluidd/Mainsail stream and snapshot
 behavior. Do not start Option 06. Preserve the OrcaSlicer/Mainsail upload HTTP
 404 for its separate assignment. HFR remains **2/3** until physical Option 05
 is complete.
+
+## Option 05 recovery-version update correction — 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Fresh target state before update | **PASS (read-only):** Moonraker returned `print_stats=standby`; Klipper returned `ready`. Installed core is 0.3.22-dev/recovery v24. The exact pending camera-webcam transaction exists; no core-update journal exists. | No motion, heating, homing, calibration, printing, CFS actuation, reboot, Moonraker configuration change, or native service restart occurred. |
+| Recovery-version update | **FAIL (physical pre-publication, rollback verified):** the 0.3.23-dev/v25 update passed incoming stock checks but stopped while retaining independent recovery. The updater verified rollback and left the installed core/reference/frontend state unchanged. | No update journal was published and no native file or camera resource was changed by this attempt. All staging and retained recovery artifacts were preserved. |
+| Root cause | **PASS (source finding):** the installed v24 updater called its own `_publish_retained_recovery`, so it targeted the existing v24 bundle and correctly refused different incoming recovery support. Core update must use the already syntax/ownership-verified incoming bootstrap to publish under its own versioned recovery store, leaving v24 untouched. | The original guard was correct; the update caller selected the wrong version context. The source correction does not weaken digest, ownership, or recovery validation. |
+| Focused regression | **PASS (offline, Ubuntu WSL Python 3.14.4/root, ext4 scratch):** `StockFirstBootstrapTests.test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle`, 1/1. It installs a synthetic previous recovery-store version, performs a core update, verifies the incoming versioned bundle against installed recovery support, and confirms the previous bundle remains byte-identical. | A first invocation on the Windows-mounted checkout failed the fixture's required root/secure-directory preconditions; the focused rerun used a Git-archive scratch tree on WSL ext4. No full local suite was run. |
+| Current Option 05 status | **INCOMPLETE:** recovery-v26/core-0.3.24-dev source correction is prepared for package verification; pending camera journal has not yet been resumed. | No go2rtc activation, nginx route, webcam row migration, live browser stream, or snapshot acceptance has occurred. Option 06 remains out of scope; preserve the OrcaSlicer/Mainsail upload HTTP 404. |

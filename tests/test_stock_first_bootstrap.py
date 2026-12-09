@@ -1813,6 +1813,69 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertFalse(any(path.suffix == ".pyc" or path.name == "__pycache__"
                              for path in self.install.rglob("*")))
 
+    def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
+        old_store = "approved-recovery-v24"
+        with mock.patch.object(bootstrap, "RECOVERY_STORE", old_store):
+            self.install_first()
+            library = self.udisk / "stock-reference"
+            key = next((library / old_store).iterdir()).name
+            old_bundle = library / old_store / key
+
+            # Model the active v24 recovery support predating the incoming
+            # source by changing the synthetic installed and retained copies
+            # together and updating their exact ownership/manifests.
+            relative = "scripts/stock-first-recovery.py"
+            marker = b"\n# synthetic prior recovery-v24 implementation\n"
+            installed_support = self.install / relative
+            installed_support.write_bytes(installed_support.read_bytes() + marker)
+            registry_path = self.install / bootstrap.REGISTRY_NAME
+            registry = json.loads(registry_path.read_text())
+            core = registry["features"][bootstrap.CORE_FEATURE_ID]
+            owned = next(item for item in core["owned_paths"]
+                         if item["path"] == relative)
+            owned.update(bootstrap._registry_entry(str(self.install), relative))
+            registry_path.write_text(json.dumps(
+                registry, sort_keys=True, indent=2, ensure_ascii=True) + "\n")
+            os.chmod(registry_path, 0o600)
+            retained_support = old_bundle / relative
+            retained_support.write_bytes(retained_support.read_bytes() + marker)
+            old_manifest_path = old_bundle / "manifest.json"
+            old_manifest = json.loads(old_manifest_path.read_text())
+            old_manifest["files"][relative] = bootstrap.sha256_file(retained_support)
+            old_manifest_path.write_bytes(bootstrap.canonical(old_manifest))
+            self.assertNotEqual(bootstrap.sha256_file(installed_support),
+                                bootstrap.sha256_file(TESTS.parent / relative))
+            bootstrap.verify_retained_recovery(
+                str(old_bundle), key,
+                bootstrap.load_approved_identity(str(self.install))["build_fingerprint"])
+            old_before = {
+                path.relative_to(old_bundle).as_posix(): path.read_bytes()
+                for path in old_bundle.rglob("*") if path.is_file()}
+
+            result = bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True,
+                staged_checker=lambda _path: 0,
+                incoming_checker=lambda *_args: 0,
+                post_install_checker=lambda _path: 0,
+                preflight=lambda *_args: None,
+            )
+
+        self.assertEqual(result, str(self.install))
+        new_bundle = library / "approved-recovery-v26" / key
+        manifest = bootstrap.verify_retained_recovery(
+            str(new_bundle), key,
+            bootstrap.load_approved_identity(str(self.install))["build_fingerprint"])
+        for relative in bootstrap.RECOVERY_SUPPORT:
+            self.assertEqual(manifest["files"][relative],
+                             bootstrap.sha256_file(self.install / relative))
+        self.assertEqual(old_before, {
+            path.relative_to(old_bundle).as_posix(): path.read_bytes()
+            for path in old_bundle.rglob("*") if path.is_file()})
+        self.assertTrue(old_bundle.is_dir())
+        self.assertEqual(list(self.udisk.glob(".stock-first-update-*")), [])
+
     def test_declined_update_does_not_change_installation(self):
         self.install_first()
         before = {path.relative_to(self.install).as_posix(): path.read_bytes()

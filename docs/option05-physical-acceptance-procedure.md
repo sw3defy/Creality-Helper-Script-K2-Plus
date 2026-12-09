@@ -1,13 +1,15 @@
 # Option 05 Camera Support — proposed physical acceptance procedure
 
-**Status (9 December 2026):** the f054324 package was transactionally installed
-as core 0.3.22-dev with recovery v24; the approved reference was preserved and
-Full Fluidd/Mainsail remained healthy. The camera repair stopped fail-closed
-because its registered iframe record used port 4410 while the live reserved
-record used port 4409. The camera feature is disabled, that one webcam record
-is preserved, go2rtc is stopped, and no nginx route was applied. A narrow
-same-host legacy-record correction is under development. Option 05 is not
-accepted; this document does not authorize Option 06.
+**Status (9 December 2026):** the last confirmed installed core is 0.3.22-dev
+with independent recovery v24. The exact pending camera-webcam transaction
+remains. A 0.3.23-dev/v25 update passed incoming stock checks but stopped
+before publication because the installed v24 updater selected its own
+versioned recovery store for incoming support; rollback was verified and the
+approved reference and installed state were preserved. Source now uses the
+verified incoming bootstrap to publish a separate recovery-v26 bundle. Core
+0.3.24-dev/recovery-v26 package identity is being prepared. The camera remains
+disabled; no go2rtc service or nginx route is active. Option 05 is not accepted
+and Option 06 remains out of scope.
 
 ## Installed baseline and next package correction
 
@@ -24,10 +26,12 @@ accepted; this document does not authorize Option 06.
 
 The installed bundle passed local identity, source archive, and pinned binary
 digest checks. Its incoming integrity checker and post-update stock check
-passed. The new focused webcam correction will receive a new source/package
-identity after commit; the owner's current installation authorization covers
-this narrowly scoped correction without another digest approval. Preserve all
-previous package and update staging directories.
+passed. The focused webcam correction is retained in the current source, and
+the incoming-recovery-version correction has a 1/1 offline focused migration
+test. The owner's continuing installation authorization covers the narrow
+package correction without another digest approval. Preserve all previous
+package and update staging directories. Add the final verified package
+identity below after it is built from committed source.
 
 ## Exact proposed native nginx change
 

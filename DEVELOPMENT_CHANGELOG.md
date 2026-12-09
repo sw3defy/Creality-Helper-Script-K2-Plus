@@ -1,5 +1,16 @@
 # Development changelog
 
+## 0.3.24-dev — 9 December 2026
+
+- Fixed core update recovery migration to publish through the verified incoming
+  bootstrap version. Previously the installed v24 updater tried to compare new
+  recovery support against the existing v24 bundle and failed before update
+  publication. The incoming v26 bundle is now written to its own versioned
+  store; prior recovery bundles remain unchanged.
+- Added a focused offline update regression that starts from a retained v24
+  bundle and verifies incoming-version migration and byte-for-byte preservation
+  of the prior bundle. Printer deployment and camera behavior remain pending.
+
 ## 0.3.23-dev — 9 December 2026
 
 - Corrected Option 05's exact native webcam migration for the reserved legacy
