@@ -12,6 +12,9 @@
   cover the 4409 migration/removal, preservation of unrelated rows, rejection
   of an unregistered port, and retained migration context. They do not prove
   physical video or snapshot acceptance.
+- Recovery support advances to v25 so its independent camera-journal recovery
+  carries the same exact legacy-row allowlist. The previously retained v24 and
+  all older bundles remain byte-for-byte preserved.
 
 ## 0.3.22-dev — 8 December 2026
 

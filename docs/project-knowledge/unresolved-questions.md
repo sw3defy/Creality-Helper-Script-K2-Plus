@@ -738,7 +738,9 @@ exact identity is recorded in `option05-physical-acceptance-procedure.md`;
 the f054324 bundle has since been installed under the owner's continuing
 installation authorization. The current unresolved issue is the camera's
 registered 4410-to-live-4409 legacy URL drift. A focused source correction is
-underway; it has passed offline registry/lifecycle tests but still requires a
-new core package update, camera activation, and practical frontend stream and
-snapshot verification. Preserve all staged bundles and older update artifacts.
+underway; it has passed offline registry/lifecycle and retained-recovery
+migration tests but still requires a new core package update that publishes
+recovery v25, safe resumption of the pending webcam journal, camera activation,
+and practical frontend stream and snapshot verification. Recovery v24 and all
+older bundles remain to be preserved. Preserve all staged bundles and older update artifacts.
 No camera functionality has been accepted yet.

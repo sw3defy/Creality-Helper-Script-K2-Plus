@@ -878,6 +878,12 @@ paired stream/snapshot URLs on port 4409. The camera feature is disabled, the
 row is preserved, and no go2rtc process or camera route is active. The original
 native nginx digest is unchanged and `nginx -t` passes.
 
+The failed exact row removal left its root-only `.stock-first-camera-webcam`
+transaction journal in place. Do not delete it or proceed with ordinary feature
+operations while it exists. The next core update must publish recovery v25,
+preserving recovery v24; use the verified v25 independent entry point to resume
+the journal after the package update.
+
 The failure comes from a missing exact legacy variant in the owned-row migration
 allowlist, not from Moonraker authorization or nginx. The fix adds only the
 same-host 4409 iframe/snapshot pair as an allowed legacy representation, carries
