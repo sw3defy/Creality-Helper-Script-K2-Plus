@@ -816,6 +816,16 @@ The exception is limited to the exact camera owner, host, remove operation and
 disabled flags. Unrelated journals, feature IDs, resources, or webcam rows
 remain fail-closed. No Moonraker source/configuration change is involved.
 
+## Option 05 webcam signaling URL
+
+The owned Moonraker webcam record uses `/go2rtc/api/webrtc?src=k2plus` for
+Fluidd and Mainsail. This matches the official `webrtc-go2rtc` URL contract
+and the owned `/go2rtc/api/ws` signaling proxy. Migration from the earlier
+`/go2rtc/webrtc` record is allowed only when the exact old entry matches the
+camera feature's existing ownership record; unknown records are never adopted
+or rewritten. This source correction does not itself establish successful
+browser playback, and does not change native Moonraker or its configuration.
+
 ## Pending camera removal during core update — 9 December 2026
 
 For the exact registered webcam-removal intent, verify the currently installed

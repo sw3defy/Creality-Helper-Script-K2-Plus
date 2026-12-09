@@ -15,7 +15,7 @@ import urllib.request
 
 
 MOONRAKER_BASE = "http://127.0.0.1:7125"
-CAMERA_STREAM_URL = "/go2rtc/webrtc?src=k2plus"
+CAMERA_STREAM_URL = "/go2rtc/api/webrtc?src=k2plus"
 CAMERA_SNAPSHOT_URL = "/go2rtc/api/frame.jpeg?src=k2plus"
 OWNER_NAME = "Stock First Camera"
 OWNER_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
@@ -87,8 +87,15 @@ def camera_entry_variants(owner_id, host):
     })
     legacy_mainsail_no_snapshot = dict(legacy_mainsail_port)
     legacy_mainsail_no_snapshot["snapshot_url"] = ""
+    # A previous Stock First candidate omitted `/api` from the stream URL.
+    # That does not resolve to go2rtc's supported `/api/ws` signaling route
+    # in either official frontend. Migrate only this exact owner row after
+    # the installed ownership registry proves it was ours.
+    legacy_missing_api_path = dict(current)
+    legacy_missing_api_path["stream_url"] = "/go2rtc/webrtc?src=k2plus"
     return (current, no_snapshot, legacy, legacy_no_snapshot,
-            legacy_mainsail_port, legacy_mainsail_no_snapshot)
+            legacy_mainsail_port, legacy_mainsail_no_snapshot,
+            legacy_missing_api_path)
 
 
 class MoonrakerWebcamRegistry:
@@ -187,7 +194,8 @@ class MoonrakerWebcamRegistry:
                     return False
             else:
                 host = "localhost"
-                if (stream.path != "/go2rtc/webrtc" or
+                if (stream.path not in ("/go2rtc/api/webrtc",
+                                        "/go2rtc/webrtc") or
                         stream.query != "src=k2plus" or stream.fragment or
                         stream.username or stream.password):
                     return False

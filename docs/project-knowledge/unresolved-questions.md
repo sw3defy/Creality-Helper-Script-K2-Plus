@@ -807,3 +807,17 @@ acceptance remain unresolved. Keep Option 06 out of scope.
   Support; update Mainsail; then verify actual stream frames, snapshots,
   simultaneous viewers, settings persistence, reconnect, native Creality
   coexistence, and resource use. Physical acceptance remains unknown.
+
+## Option 05 camera signaling after canonical URL migration — 9 December 2026
+
+- The webcam record must be migrated to `/go2rtc/api/webrtc?src=k2plus`.
+  The isolated Mainsail editor showed “connecting” with the previous URL. Both
+  snapshot routes returned JPEG, but a raw websocket handshake to
+  `/go2rtc/api/ws?src=k2plus` returned 502. **Unresolved:** after installing
+  the corrected record, does Mainsail issue the expected websocket URL, and
+  which owned proxy hop returns 502 if it persists?
+- Actual advancing WebRTC video, Fluidd playback, simultaneous viewing,
+  reconnect/stalled-stream recovery, snapshot profile persistence, resource
+  overhead, and native Creality/Creality Print coexistence remain unaccepted.
+- The OrcaSlicer upload HTTP 404 through Mainsail remains assigned for later.
+  Do not start Option 06.

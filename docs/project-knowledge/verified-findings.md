@@ -1390,12 +1390,15 @@ read-only webcam list was empty. No target database write was performed.
 Upstream source review additionally confirms Mainsail's relative go2rtc URL
 resolution was fixed in merged PR [#2581](https://github.com/mainsail-crew/mainsail/pull/2581)
 and listed in the [v2.18.1 release](https://github.com/mainsail-crew/mainsail/releases/tag/v2.18.1),
-before the selected v2.19.0 release. That fix derives the WebSocket API path
-from relative go2rtc stream URLs. The current record's `/go2rtc/webrtc?src=k2plus`
-is the base URL shape Mainsail documents for deriving `/go2rtc/api/ws`; the
-owned 4409 service and 4408 nginx block route that WebSocket path to the fixed
-camera gateway. This is upstream source/release evidence, not proof that the
-installed browser profile persisted or that target video works.
+before the selected v2.19.0 release. The upstream issue documents the required
+relative stream shape as `/go2rtc/api/webrtc?src=<stream>` and the derived
+signaling route as `/go2rtc/api/ws?src=<stream>&media=video`. The previous
+Stock First record omitted `/api`; that assertion was incorrect and is
+superseded by the 9 December physical finding below. The 4408/4409 services
+already allow the derived `/go2rtc/api/ws` path, but the wrong record shape
+prevented the official frontend from reaching it. The source correction now
+uses the documented URL and migrates only this exact registry-owned prior
+record. This upstream evidence does not establish live media until retested.
 
 An offline authentication prototype passes a nonce-bound current frontend
 credential only to the unique same-host `:4410/` camera iframe. The gateway

@@ -964,3 +964,17 @@ and rolled back to disabled. The target config mismatch also explains the
 snapshot 404. The generator is corrected in source and its focused Linux tests
 pass; physical retry with core 0.3.27-dev/recovery v29 remains pending. Do not
 claim camera acceptance before real frames and snapshots pass.
+
+## Option 05 webcam signaling URL omitted `/api` — 9 December 2026
+
+The physical camera record used `/go2rtc/webrtc?src=k2plus`. Official Mainsail
+v2.19 relative go2rtc support expects `/go2rtc/api/webrtc?src=k2plus`, from
+which the frontend derives `/go2rtc/api/ws?src=k2plus&media=video`. The owned
+Fluidd/Mainsail routes permit `/go2rtc/api/ws`, not the malformed path implied
+by the old record. In an isolated browser, Mainsail's camera editor stayed at
+“connecting”; its snapshots still returned JPEGs through both 4408 and 4409.
+This establishes a webcam URL defect but does not yet explain the separate
+502 returned by a direct websocket-handshake probe to `/go2rtc/api/ws`. The
+source now updates the canonical URL and migrates only the exact old camera
+row when its ownership registry matches. Physical video acceptance remains
+pending; do not broaden the camera route or authentication to mask the 502.

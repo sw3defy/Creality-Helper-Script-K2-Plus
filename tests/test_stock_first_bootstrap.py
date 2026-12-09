@@ -2517,7 +2517,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         entry = {
             "name": "Stock First Camera", "location": "printer",
             "service": "webrtc-go2rtc", "target_fps": 15,
-            "stream_url": "/go2rtc/webrtc?src=k2plus",
+            "stream_url": "/go2rtc/api/webrtc?src=k2plus",
             "snapshot_url": "/go2rtc/api/frame.jpeg?src=k2plus",
             "flip_horizontal": False, "flip_vertical": False, "rotation": 0,
         }
@@ -2529,6 +2529,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
                            "uid": 0, "gid": 0}], "webcam": {
                            "owner_id": owner_id, "name": "Stock First Camera",
                            "entry": dict(entry)}}}}
+        self.assertTrue(bootstrap.validate_registry_data(
+            registry, str(self.install), verify_files=False))
+        registry["features"]["camera"]["webcam"]["entry"] = dict(
+            entry, stream_url="/go2rtc/webrtc?src=k2plus")
         self.assertTrue(bootstrap.validate_registry_data(
             registry, str(self.install), verify_files=False))
         legacy = dict(entry, service="iframe",

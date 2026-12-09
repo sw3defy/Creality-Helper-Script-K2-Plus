@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.27-dev"
+APP_VERSION = "0.3.28-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -85,7 +85,8 @@ CAMERA_OWNER_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 CAMERA_HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
 CAMERA_LEGACY_STREAM_RE = re.compile(r"^http://([A-Za-z0-9.-]{1,253}):4410/$")
-CAMERA_STREAM_URL = "/go2rtc/webrtc?src=k2plus"
+CAMERA_STREAM_URL = "/go2rtc/api/webrtc?src=k2plus"
+CAMERA_PREVIOUS_MISSING_API_URL = "/go2rtc/webrtc?src=k2plus"
 CAMERA_SNAPSHOT_URL = "/go2rtc/api/frame.jpeg?src=k2plus"
 FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
 FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
@@ -318,6 +319,11 @@ def validate_registry_data(registry, app_root, verify_files=True):
                 entry.get("service") == "webrtc-go2rtc" and
                 entry.get("stream_url") == CAMERA_STREAM_URL and
                 entry.get("snapshot_url") == CAMERA_SNAPSHOT_URL)
+            previous_missing_api_entry = (
+                isinstance(entry, dict) and
+                entry.get("service") == "webrtc-go2rtc" and
+                entry.get("stream_url") == CAMERA_PREVIOUS_MISSING_API_URL and
+                entry.get("snapshot_url") == CAMERA_SNAPSHOT_URL)
             legacy_entry = (
                 isinstance(entry, dict) and entry.get("service") == "iframe" and
                 bool(legacy_host) and entry.get("snapshot_url") in (
@@ -332,7 +338,7 @@ def validate_registry_data(registry, app_root, verify_files=True):
                         not isinstance(entry, dict) or set(entry) != CAMERA_WEBCAM_KEYS or
                         entry.get("name") != webcam["name"] or
                         entry.get("location") != "printer" or
-                        not (current_entry or legacy_entry) or
+                        not (current_entry or previous_missing_api_entry or legacy_entry) or
                         type(entry.get("target_fps")) is not int or entry["target_fps"] != 15 or
                         type(entry.get("flip_horizontal")) is not bool or entry["flip_horizontal"] or
                         type(entry.get("flip_vertical")) is not bool or entry["flip_vertical"] or

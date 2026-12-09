@@ -90,7 +90,7 @@ class CameraRegistryTests(unittest.TestCase):
         self.assertEqual(set(registry.records[1]), NATIVE_KEYS)
         self.assertEqual(registry.records[1]["service"], "webrtc-go2rtc")
         self.assertEqual(registry.records[1]["stream_url"],
-                         "/go2rtc/webrtc?src=k2plus")
+                         "/go2rtc/api/webrtc?src=k2plus")
         self.assertEqual(registry.records[1]["snapshot_url"],
                          "/go2rtc/api/frame.jpeg?src=k2plus")
         self.assertEqual(registry.records[0], existing)
@@ -102,7 +102,7 @@ class CameraRegistryTests(unittest.TestCase):
         registry = FixtureRegistry(fail_after_post=True)
         saved = registry.ensure_present(OWNER_ID, "192.0.2.10")
         self.assertEqual(saved["entry"]["stream_url"],
-                         "/go2rtc/webrtc?src=k2plus")
+                         "/go2rtc/api/webrtc?src=k2plus")
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
 
     def test_migrates_exact_registered_legacy_row_without_touching_other_cameras(self):
@@ -137,7 +137,25 @@ class CameraRegistryTests(unittest.TestCase):
         self.assertEqual(saved["entry"]["service"], "webrtc-go2rtc")
         self.assertEqual(registry.records[0], unrelated)
         self.assertEqual(registry.records[1]["stream_url"],
-                         "/go2rtc/webrtc?src=k2plus")
+                         "/go2rtc/api/webrtc?src=k2plus")
+        self.assertEqual(sum(call[0] == "DELETE" for call in registry.calls), 1)
+        self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
+
+    def test_migrates_exact_registered_missing_api_path(self):
+        prior = registry_module.camera_entry_variants(
+            OWNER_ID, "192.0.2.10")[-1]
+        actual = dict(prior, source="database")
+        unrelated = {"name": "owner camera", "source": "database"}
+        registry = FixtureRegistry(records=(unrelated, actual))
+        saved = registry.ensure_present(
+            OWNER_ID, "192.0.2.10", expected_prior={
+                "owner_id": OWNER_ID, "name": registry_module.OWNER_NAME,
+                "entry": prior})
+        self.assertEqual(saved["entry"]["stream_url"],
+                         "/go2rtc/api/webrtc?src=k2plus")
+        self.assertEqual(registry.records[0], unrelated)
+        self.assertEqual(registry.records[1]["stream_url"],
+                         "/go2rtc/api/webrtc?src=k2plus")
         self.assertEqual(sum(call[0] == "DELETE" for call in registry.calls), 1)
         self.assertEqual(sum(call[0] == "POST" for call in registry.calls), 1)
 
