@@ -775,3 +775,15 @@ acceptance remain unresolved. Keep Option 06 out of scope.
   occurred.
 - What are the target camera CPU/RSS and sustained viewer effects? Unknown;
   do not infer from prior workstation or synthetic tests.
+## Option 05 live acceptance after snapshot/proxy correction — 9 December 2026
+
+- Does the target go2rtc v1.9.15 process load the corrected `mjpeg` module and
+  return fresh JPEG frames from the native `webrtc_local` source after the
+  transactional camera repair? Not yet tested after the correction.
+- Does Mainsail v2.19.0, after its transactional update from the exact
+  core-owned server payload, load authenticated camera signaling and snapshot
+  routes and display advancing video? Not yet tested after the correction.
+- Do both frontends recover automatically after a camera-only interruption,
+  and what are target resource use and native Creality/Creality Print
+  coexistence under simultaneous viewing? Still unverified for the current
+  installed camera correction.

@@ -1,16 +1,17 @@
 # Option 05 Camera Support — proposed physical acceptance procedure
 
-**Status (9 December 2026):** the installed core is 0.3.24-dev with retained
-recovery v26. Direct read-only Moonraker status is `standby`/Klipper `ready`;
-Full Fluidd 4408, Full Mainsail 4409, and native Moonraker 7125 are listening.
-The camera gateway/go2rtc processes are running, but Moonraker currently lists
-no webcam rows and the exact camera-removal journal remains pending. The
-approved native nginx file still has its original SHA-256 and no accepted
-camera route. A camera activation attempt exposed a rollback-order defect that
-masked the underlying route error. Focused offline rollback/recovery fixes now
-advance the proposed core to 0.3.25-dev/recovery-v27; the replacement package
-has not yet been committed or installed. Option 05 is incomplete; Option 06
-remains out of scope.
+**Latest status (9 December 2026):** core `0.3.25-dev`/recovery v27 is
+installed, the exact old camera transaction is reconciled, Camera Support,
+Full Fluidd, and Full Mainsail are registered active, and the approved camera
+route is present in native nginx. Read-only Moonraker state is
+`standby`/Klipper `ready`; exactly one webcam row is listed. Headless checks
+then found the go2rtc snapshot endpoint returned 404, Fluidd's camera route
+returned 503, and Mainsail's camera proxy returned 404. The installed go2rtc
+configuration omits the required `mjpeg` module, and the installed Mainsail
+server is older than the current source proxy. A focused source correction now
+advances the next core to `0.3.26-dev` (recovery remains v27). It has passed
+focused Linux tests but has not yet been committed, packaged, or installed.
+Option 05 remains incomplete; Option 06 remains out of scope.
 
 ## Installed baseline and next package correction
 
@@ -27,13 +28,15 @@ remains out of scope.
 
 The installed bundle passed local identity, source archive, and pinned binary
 digest checks. Its incoming integrity checker and post-update stock check
-passed. The focused webcam correction is installed; the subsequent recovery
-ordering correction is still source-only. The owner's continuing installation
-authorization covers narrowly scoped replacement packages without another
-digest approval. Preserve all previous package and update staging directories.
-Add the final corrected package identity below after it is built from committed
-source. Do not retry activation until recovery v27 has reconciled the exact
-pending journal and the rollback fix is installed.
+passed. The core/recovery journal correction and camera activation are
+installed. The newest source correction is limited to go2rtc snapshot module
+configuration, its focused assertion, and the core package version. The owner's
+continuing installation authorization covers narrowly scoped replacement
+packages without another digest approval. Preserve all previous package and
+update staging directories. Add the final corrected package identity below
+after it is built from committed source. Then update the core transactionally,
+run Camera Support repair, and update Mainsail through their existing
+lifecycles; do not directly edit installed files.
 
 ## Exact proposed native nginx change
 
@@ -202,12 +205,11 @@ acceptance and retain the existing motion hold.
 ## Current acceptance status
 
 **Physical deployment is incomplete and Option 05 is not accepted.** The
-latest direct read-only query reports Moonraker `standby`, Klipper `ready`, and
-no rows from `/server/webcams/list`; the exact removal journal remains. The
-camera service processes are currently running despite the failed rollback.
-Native nginx remains at its approved original digest and no managed camera
-route has been accepted. The next steps are the corrected core/recovery update,
-reconciliation of the exact pending journal through independent recovery,
-camera activation with the underlying route error visible, then practical
-video, snapshot, reconnect, coexistence, and resource checks. No camera
-functionality is currently accepted.
+latest direct read-only query reports Moonraker `standby`, Klipper `ready`, one
+native webcam record, active Camera Support, and no pending core, feature, or
+webcam transaction journal. The approved nginx route is active. The current
+snapshot endpoint failure is attributable to the missing go2rtc `mjpeg`
+module; Mainsail's installed proxy server is stale. After installing the
+focused correction, verify valid fresh JPEGs and advancing live video in both
+frontends, then reconnect, coexistence, and resource behavior. No live video or
+snapshot functionality is currently accepted.

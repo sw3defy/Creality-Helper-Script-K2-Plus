@@ -79,6 +79,8 @@ class CameraGatewayTests(unittest.TestCase):
     def test_go2rtc_config_reuses_verified_native_loopback_camera_source(self):
         config = gateway_module.make_go2rtc_config("192.0.2.10").decode("ascii")
         self.assertIn("listen: 127.0.0.1:1984", config)
+        self.assertIn("    - /api/frame.jpeg", config)
+        self.assertIn("    - mjpeg", config)
         self.assertIn(
             'webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality',
             config)

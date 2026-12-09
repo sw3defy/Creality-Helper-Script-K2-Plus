@@ -2059,3 +2059,26 @@ and the journal remains for independent recovery; the updater does not claim
 rollback. Focused WSL ext4 tests passed: service/recovery combined 55/55 and
 bootstrap recovery migration/resume tests 2/2 on both Python 3.15.2 and 3.9.25. No physical
 update or camera playback is verified by this source finding.
+## Option 05 live camera diagnosis — 9 December 2026
+
+The current target was checked read-only during the resumed camera assignment.
+Moonraker reported print state `standby`, idle timeout `Ready`, and Klipper
+`ready`. The camera service, go2rtc, Full Fluidd 4408, Full Mainsail 4409, and
+native Moonraker 7125 listeners were present. The native nginx configuration
+matched the previously approved camera-route digest, and Moonraker listed one
+camera row. This is a point-in-time state check, not camera acceptance.
+
+The installed go2rtc configuration enabled `api`, `ws`, and `webrtc`, allowed
+the exact `/api/frame.jpeg` path, but omitted the `mjpeg` module. A direct
+loopback snapshot request returned HTTP 404. Official go2rtc documentation
+identifies `/api/frame.jpeg` as an MJPEG-module endpoint. The source correction
+adds that module while retaining the allowlist and loopback management bind.
+See [go2rtc module documentation](https://go2rtc.org/internal/) and the
+[official API schema](https://github.com/AlexxIT/go2rtc/blob/master/website/api/openapi.yaml).
+
+The installed Mainsail HTTP server digest did not match the current repository
+server source and lacked its camera HTTP proxy routes. In the actual headless
+frontend checks, Fluidd's camera snapshot request returned 503 and Mainsail's
+route returned 404. The source already contains exact camera route handling;
+the next transactional core/Mainsail update must publish that version. No
+native Moonraker source, configuration, or authentication policy was changed.

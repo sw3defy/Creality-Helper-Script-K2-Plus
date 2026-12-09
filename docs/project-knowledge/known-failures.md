@@ -933,3 +933,15 @@ interrupted-procd path recognizes only the matching camera disable and
 completes it to disabled. The corrected recovery/core package is not yet
 installed, so this is not a target recovery result. The original route failure
 remains unknown pending a corrected retry.
+## Option 05 — live snapshot and stale Mainsail proxy (9 December 2026)
+
+Target camera acceptance is still failing. go2rtc's allowed snapshot URL
+returned 404 because its configuration omitted the required `mjpeg` module;
+Fluidd's gateway consequently returned 503. Mainsail 4409 returned 404 because
+its installed server was older than the current source and did not proxy the
+camera snapshot/session routes. This is a confirmed target configuration and
+installed-component mismatch, not evidence that native Moonraker is
+incompatible. A focused source correction adds `mjpeg` and advances the core
+payload to `0.3.26-dev`; a transactional core update followed by camera repair
+and Mainsail update is required before retesting. No camera playback pass is
+claimed.

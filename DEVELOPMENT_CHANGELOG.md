@@ -1,5 +1,22 @@
 # Development changelog
 
+## 0.3.26-dev — 9 December 2026 (focused Option 05 correction)
+
+- Confirmed two installed camera defects through headless browser/API checks:
+  go2rtc returned 404 for its snapshot endpoint because the `mjpeg` module was
+  absent, and the installed Mainsail server did not include the current owned
+  camera proxy paths.
+- Enabled only go2rtc's `mjpeg` module in the generated and template
+  configuration. Kept its API bound to loopback and retained the exact
+  snapshot allowlist.
+- Advanced the core package version to `0.3.26-dev` so its existing
+  transactional update can publish the corrected camera and Mainsail server
+  payloads. Recovery support remains v27.
+- Focused Linux tests passed: camera gateway/Mainsail server 20/20,
+  Mainsail lifecycle 24/24, and core-owned source lifecycle 2/2. Target
+  installation and camera playback are still pending; this entry does not
+  claim Option 05 acceptance.
+
 ## 0.3.25-dev — 9 December 2026 (offline corrective source)
 
 - Corrected Option 05 activation rollback to stop the exact camera procd

@@ -396,6 +396,7 @@ def make_go2rtc_config(printer_host):
             "app:\n"
             "  modules:\n"
             "    - api\n"
+            "    - mjpeg\n"
             "    - ws\n"
             "    - webrtc\n"
             "webrtc:\n"

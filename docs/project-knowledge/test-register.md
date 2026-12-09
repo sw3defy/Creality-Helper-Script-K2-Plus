@@ -1442,3 +1442,14 @@ error, webcam restoration, nginx route activation, live video/snapshots in both
 frontends, reconnect, native Creality camera coexistence, and resource impact
 remain to be established. Do not start Option 06; preserve the OrcaSlicer/
 Mainsail upload HTTP 404 for its separate assignment.
+## Option 05 live snapshot and Mainsail proxy correction — 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Current physical readiness | **PASS (read-only):** Moonraker returned `print_stats=standby`, idle timeout `Ready`, and Klipper `ready`; Fluidd, Mainsail, Moonraker, camera gateway and go2rtc listeners/processes were present. Native nginx matched the already approved route digest; one webcam row was listed. | Point-in-time readiness only. No motion, heat, CFS actuation, print, or reboot occurred. |
+| Actual camera snapshot failure | **FAIL (target/headless):** go2rtc loopback `/api/frame.jpeg?src=k2plus` returned 404; Fluidd's camera endpoint returned 503 and Mainsail's camera proxy returned 404. | The installed go2rtc configuration enabled the endpoint in `allow_paths` but omitted the required `mjpeg` module. Mainsail's installed server lacked the current source's camera proxy routes. No advancing video is accepted. |
+| Correction | **PASS (source review):** generated/template go2rtc configuration now enables `mjpeg`, preserving loopback API bind and the fixed snapshot allowlist; core version advances to `0.3.26-dev` with recovery v27 unchanged. Existing Mainsail lifecycle uses the core-owned server payload. | No direct target file edit occurred. Installation must use the existing core, camera-repair and Mainsail update transactions. |
+| Focused regressions | **PASS:** Linux Docker Python 3.15.2 camera gateway + Mainsail server 20/20; Mainsail lifecycle 24/24; core-owned server source lifecycle 2/2. Windows Python 3.15.2 camera/server invocation also passed 18 tests with two environment-dependent skips. | No full suite was rerun. Windows lacks POSIX `fcntl`; the Docker Linux run is the relevant POSIX result. |
+| Current acceptance | **INCOMPLETE:** no corrected core package has yet been installed and neither frontend has passed live video or fresh snapshot acceptance after correction. | Next: publish the reviewed correction, build/verify its package, perform mandatory read-only preflight and transactional core update, repair Camera Support, update Mainsail, then verify live browser media and native coexistence. Keep Option 06 out of scope and retain the OrcaSlicer/Mainsail upload HTTP 404. |
+
+HFR remains **0/3**; this Option 05 test assignment is still in progress.

@@ -8,6 +8,7 @@ api:
 app:
   modules:
     - api
+    - mjpeg
     - ws
     - webrtc
 webrtc:
