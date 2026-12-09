@@ -821,3 +821,10 @@ acceptance remain unresolved. Keep Option 06 out of scope.
   overhead, and native Creality/Creality Print coexistence remain unaccepted.
 - The OrcaSlicer upload HTTP 404 through Mainsail remains assigned for later.
   Do not start Option 06.
+
+- The first 0.3.28-dev/v29 update attempt was safely blocked because the camera
+  registry migration is part of immutable recovery support. Recovery v30 now
+  carries that migration; its focused migration/resume tests pass. The corrected
+  0.3.28-dev/v30 package still needs publication and installation. Verify the
+  webcam row migration, actual frontend video, and whether the 4408/4409
+  WebSocket 502 persists.

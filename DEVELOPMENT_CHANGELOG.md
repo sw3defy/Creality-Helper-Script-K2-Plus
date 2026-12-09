@@ -1,6 +1,6 @@
 # Development changelog
 
-## 0.3.28-dev / recovery v29 retained — 9 December 2026 (camera signaling URL)
+## 0.3.28-dev / recovery v30 — 9 December 2026 (camera signaling URL)
 
 - Corrected the owned Moonraker webcam stream URL to the official go2rtc
   WebRTC form `/go2rtc/api/webrtc?src=k2plus`. The previous `/go2rtc/webrtc`
@@ -9,9 +9,15 @@
   recorded in the Helper Script ownership registry. Unrelated or unregistered
   webcam rows remain untouched. Native Moonraker and its configuration are
   unchanged.
-- Focused offline camera-registry and bootstrap ownership tests passed. Actual
-  playback remains pending until the corrected package and webcam row are
-  installed; the earlier 502 on the signaling route remains unresolved.
+- Focused offline camera-registry and bootstrap ownership tests passed. The
+  recovery-v30 migration and pending-webcam resume tests passed 2/2, preserving
+  prior bundles. Actual playback remains pending until the corrected package
+  and webcam row are installed; the earlier 502 on the signaling route remains
+  unresolved.
+- The first deployment attempt correctly refused to reuse immutable recovery
+  v29 because its retained camera-webcam registry is part of independent
+  recovery support. Recovery v30 is required to carry the corrected migration
+  code; v29 and all earlier bundles remain unchanged.
 
 ## 0.3.26-dev / recovery v28 — 9 December 2026 (focused Option 05 correction)
 

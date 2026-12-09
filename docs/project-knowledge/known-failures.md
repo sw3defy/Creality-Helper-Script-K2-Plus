@@ -978,3 +978,12 @@ This establishes a webcam URL defect but does not yet explain the separate
 source now updates the canonical URL and migrates only the exact old camera
 row when its ownership registry matches. Physical video acceptance remains
 pending; do not broaden the camera route or authentication to mask the 502.
+
+## Immutable recovery payload blocked URL-fix package — 9 December 2026
+
+The first 0.3.28-dev package still named recovery store v29 even though its
+`scripts/stock-first-feature-payload/camera-webcam-registry.py` component is in
+the retained independent recovery bundle and changed with the corrected URL.
+The production updater refused publication and verified the prior installation
+recovery. No installed state changed. The source now advances the recovery store
+to v30; v29 and older bundles must remain byte-identical.
