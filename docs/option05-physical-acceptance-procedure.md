@@ -9,20 +9,22 @@ then found the go2rtc snapshot endpoint returned 404, Fluidd's camera route
 returned 503, and Mainsail's camera proxy returned 404. The installed go2rtc
 configuration omits the required `mjpeg` module, and the installed Mainsail
 server is older than the current source proxy. A focused source correction now
-advances the next core to `0.3.26-dev` (recovery remains v27). It has passed
-focused Linux tests but has not yet been committed, packaged, or installed.
+advances the next core to `0.3.26-dev` and recovery v28. The first update
+attempt stopped before publication because changed camera payload bytes cannot
+overwrite retained v27. The prior bundle remains preserved. The v28 correction
+has not yet been committed or installed.
 Option 05 remains incomplete; Option 06 remains out of scope.
 
 ## Installed baseline and next package correction
 
 | Item | Proposed identity |
 |---|---|
-| Installed source commit | `7ceb67122f4be4961e3f6488efb61182fedebc43` |
-| Installed core | `0.3.24-dev` |
-| Retained independent recovery support | v26; v24 and older bundles and the approved reference remain retained |
+| Installed source commit | `fbc49395a09dd02a1d1ed39eeaab6a553b8883b4` |
+| Installed core | `0.3.25-dev` |
+| Retained independent recovery support | v27; all previous bundles and the approved reference remain retained |
 | Camera relay | Official go2rtc `v1.9.15`, `go2rtc_linux_arm`; previously verified SHA-256 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`; ELF32 little-endian ARM, `e_machine=40` |
-| Installed source archive | SHA-256 `c98fb7bee8c81774303f8ad77569db4e6af722f94216fc149d6c4422f0c0ebcb` |
-| Installed deployment bundle | SHA-256 `8ed19524b89bdbb5dd20549a154332b7c8ee30528d94d708c847d2aa75e563b0` |
+| Superseded 0.3.24 source archive | SHA-256 `c98fb7bee8c81774303f8ad77569db4e6af722f94216fc149d6c4422f0c0ebcb` |
+| Superseded 0.3.24 deployment bundle | SHA-256 `8ed19524b89bdbb5dd20549a154332b7c8ee30528d94d708c847d2aa75e563b0` |
 | Frontend ports | Full Fluidd 4408; Full Mainsail 4409; native Moonraker 7125 |
 | Moonraker | Original Creality source, configuration, authorization, database, and service remain unchanged |
 

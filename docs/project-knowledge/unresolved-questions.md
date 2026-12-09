@@ -787,3 +787,9 @@ acceptance remain unresolved. Keep Option 06 out of scope.
   and what are target resource use and native Creality/Creality Print
   coexistence under simultaneous viewing? Still unverified for the current
   installed camera correction.
+
+
+- Does the corrected 0.3.26-dev/recovery-v28 transaction pass on target while
+  preserving the verified immutable v27 bundle and original stock reference?
+  The first attempt correctly stopped before publication; v28 has not yet
+  been installed.

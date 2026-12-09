@@ -945,3 +945,11 @@ incompatible. A focused source correction adds `mjpeg` and advances the core
 payload to `0.3.26-dev`; a transactional core update followed by camera repair
 and Mainsail update is required before retesting. No camera playback pass is
 claimed.
+
+
+The first 0.3.26-dev update attempt then stopped before publication because
+the corrected go2rtc template is part of `RECOVERY_SUPPORT`, and recovery v27
+is immutable. The installed v27 bundle was verified and left untouched. The
+candidate advances the versioned recovery store to v28; no integrity or
+ownership gate was bypassed, and no camera/Moonraker/native configuration
+change occurred in the failed attempt.

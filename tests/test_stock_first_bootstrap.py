@@ -1863,7 +1863,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             )
 
         self.assertEqual(result, str(self.install))
-        new_bundle = library / "approved-recovery-v27" / key
+        new_bundle = library / "approved-recovery-v28" / key
         manifest = bootstrap.verify_retained_recovery(
             str(new_bundle), key,
             bootstrap.load_approved_identity(str(self.install))["build_fingerprint"])
@@ -1894,7 +1894,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap_module = object()
         recovery_module = type("Recovery", (), {"RecoveryManager": Manager})
         with mock.patch.object(bootstrap, "retained_recovery_path",
-                              return_value="/private/approved-recovery-v27/key"), \
+                              return_value="/private/approved-recovery-v28/key"), \
                 mock.patch.object(bootstrap, "verify_retained_recovery") as verify, \
                 mock.patch.object(bootstrap, "_import_module", side_effect=(
                     bootstrap_module, recovery_module)):
@@ -1903,8 +1903,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 "a" * 64, "b" * 64, object()))
 
         verify.assert_called_once_with(
-            "/private/approved-recovery-v27/key", "a" * 64, "b" * 64)
-        self.assertIn(("resume", "/private/approved-recovery-v27/key", True), calls)
+            "/private/approved-recovery-v28/key", "a" * 64, "b" * 64)
+        self.assertIn(("resume", "/private/approved-recovery-v28/key", True), calls)
 
     def test_declined_update_does_not_change_installation(self):
         self.install_first()
