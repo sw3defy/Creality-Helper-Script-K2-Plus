@@ -723,7 +723,16 @@ scope. The source correction is now published as commit
 `9b78c9616289567bc0d373a500a71762084e98a0`, and CI run 48175680266 passed on
 both supported CI Python versions. The corrected package SHA-256 is
 `c472a71b9e6f5ee11fdb7edd471dcebd711e751bcd639f8ec9fd9e249c631327` and is
-recorded in the physical acceptance procedure. It has not been transferred or
-physically approved. Obtain approval for that exact identity before any
-further printer mutation. Until then, retain the target's prior core/recovery/
-frontend state and every staging artifact; do not proceed to Option 06.
+recorded in the physical acceptance procedure. The owner approved and
+transferred that exact bundle, but the incoming checker blocked installation
+at the live nginx runtime metadata gate before any update transaction. The
+target's prior core/recovery/frontend state and every staging artifact were
+retained; do not proceed to Option 06.
+
+The candidate package was subsequently authorized and staged, but its
+pre-install checker found the live nginx worker/temp-directory GID mismatch
+recorded in the 9 December test-register entry. A focused fail-closed source
+correction exists locally. Publish and CI-verify that correction, rebuild the
+bundle, and obtain approval of the replacement bundle digest before any
+further printer mutation. Retain the staged approved package and all older
+update artifacts; no camera functionality was accepted.

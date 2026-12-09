@@ -848,3 +848,19 @@ route remains separately accepted only through its registered receipt whose
 original bytes match ROM. Focused WSL tests and GitHub Actions run 48175680266
 passed. The corrected package has a new identity and requires separate owner
 approval before printer deployment. The original approved package is blocked.
+
+## Corrected Option 05 bundle rejected exact nginx group metadata — 9 December 2026
+
+The owner-approved replacement bundle `c472a71b9e6f5ee11fdb7edd471dcebd711e751bcd639f8ec9fd9e249c631327`
+passed its remote package digest check, but its incoming integrity preflight
+stopped before the update transaction. It rejected the empty native path
+`/etc/nginx/scgi_temp` because the checker required the directory's GID to
+match the worker's effective GID. Direct read-only inspection showed both
+allowlisted temp directories are exactly `uid 65534`, `gid 0`, mode `0700`,
+empty, while the nginx worker is `uid/gid 65534:65534`. No update journal,
+service operation, nginx change, or webcam change occurred. The bundle and
+new staging directory are retained. The source now requires the live worker
+UID and exact `gid 0` instead of equating the group to the worker's effective
+GID; all other exact-path, mode, empty-directory, and no-symlink guards remain.
+This focused source correction is not yet published or authorized for target
+installation.

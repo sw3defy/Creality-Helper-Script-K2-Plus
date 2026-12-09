@@ -782,3 +782,12 @@ ROM exactly, and unrelated or unregistered additions must remain visible as
 integrity failures. This decision was applied to the Option 05 `/etc/nginx`
 scope correction on 8 December 2026; its source tests are offline evidence and
 the corrected package requires a fresh physical deployment approval.
+
+For the K2 Plus native nginx runtime temp directories, the approved runtime
+exception requires exactly one of the two known empty paths, mode `0700`, the
+live nginx worker UID, and GID `0`. The observed native workers use UID/GID
+`65534:65534`, while the two empty directories are UID/GID `65534:0`; because
+mode `0700` grants no group access, requiring the directory GID to equal the
+worker's effective GID would reject the verified native state without adding
+protection. The exact path, UID, GID, mode, directory type, and emptiness
+remain mandatory; all other paths and metadata fail closed.

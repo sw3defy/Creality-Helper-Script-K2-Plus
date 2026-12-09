@@ -1,3 +1,12 @@
+## Active checkpoint — Option 05 corrected bundle preflight stopped (9 December 2026)
+
+- **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, before this focused correction HEAD `d0375aeadb2ddc972c854ebfaf4bb35c61fc7f32`. HFR remains 2/3. Preserve the existing untracked `\357\201\234/` artifact and all target staging/update artifacts.
+- Owner-approved replacement package `c472a71b9e6f5ee11fdb7edd471dcebd711e751bcd639f8ec9fd9e249c631327` was transferred into a new root-owned staging directory. Remote bundle, source archive, package identity, and pinned go2rtc digest checks passed; existing camera binary was reused. The candidate incoming integrity check then failed closed on `/etc/nginx/scgi_temp` before update journal creation or any installed-state publication.
+- Direct read-only state: Klipper `ready`, print state `standby`, idle timeout `Ready`, webhooks `ready`; target remains core 0.3.21-dev/recovery v23 with active Fluidd/Mainsail/Camera. Independent recovery v23 and approved stock integrity passed. Native nginx SHA remains the previously approved original; no route, service, Moonraker, or webcam change occurred. No motion, heating, homing, CFS actuation, printing, or reboot occurred.
+- Root cause: nginx worker is UID/GID `65534:65534`; both exact empty allowlisted nginx runtime directories are UID/GID `65534:0`, mode `0700`. Requiring the directory group to equal the worker's effective group rejects the verified native state, even though group permissions are disabled. The local checker now requires exact allowlisted path, empty real directory, mode `0700`, live worker UID and GID `0`.
+- **PASS (offline focused):** Ubuntu WSL Python 3.14.4/root `test_mainsail_lifecycle.py`, 24/24. No full local suite was run. Current source/docs correction is uncommitted at this checkpoint and must be reviewed, committed/pushed, and CI-verified before preparing the next bundle.
+- **Next action:** publish the focused metadata correction, monitor CI, produce a new exact source/package identity, and obtain owner approval for that new package before any further printer mutation. Do not retry the staged c472 bundle and do not proceed to Option 06.
+
 ## Historical checkpoint — Option 05 update stopped before correction (8 December 2026)
 
 - **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, HEAD `008b9e87fe9710b172c4f31a966dc15e4d6afd33`. The tracked checkout was clean before this handover claim; preserve the pre-existing untracked `\357\201\234/` artifact unchanged and unstaged. HFR remains 2/3; this Option 05 assignment is not complete.
@@ -15,7 +24,7 @@
 - Current dirty tracked paths: `agent-handover.md`, the five project-knowledge records listed in the latest test-register entry, `scripts/integrity/stock-integrity-check.py`, and `tests/test_mainsail_lifecycle.py`. Preserve the existing untracked artifact without staging it.
 - **Next action:** review the complete diff, commit/push this correction and its evidence, monitor CI for the exact commit, then prepare a corrected package. The prior physical approval does not cover a changed package; obtain fresh approval for the new exact package SHA before any further printer mutation. Do not proceed to Option 06.
 
-## Active checkpoint — corrected package awaits exact approval (8 December 2026)
+## Historical checkpoint — corrected package awaited exact approval (8 December 2026)
 
 - **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`; source-correction commit `9b78c9616289567bc0d373a500a71762084e98a0` and package/documentation checkpoint commit `4dd442316d385f61c0b547290b0f85d72126d5b0` are published. Both local and remote refs matched at the last verification. CI passed on both commits (runs 48175680266 and 48176680948). The existing untracked `\357\201\234/` artifact remains untouched and unstaged. HFR remains 2/3; Option 05 is not accepted.
 - The 0.3.22-dev/v24 checker-scope correction passed focused Ubuntu WSL tests (24 lifecycle and 42 stock-baseline tests), and GitHub Actions run 48175680266 passed the complete 390-test suite on each of Python 3.9.25 and 3.15.2.

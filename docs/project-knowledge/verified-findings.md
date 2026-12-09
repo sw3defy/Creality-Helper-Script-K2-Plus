@@ -1986,3 +1986,13 @@ installed. The narrow compatibility correction was published in commit
 `9b78c9616289567bc0d373a500a71762084e98a0` and passed the full regression
 workflow on Python 3.9.25 and 3.15.2. The resulting package remains physically
 unapproved; no camera route or core update has been installed from it.
+
+During the 9 December 2026 authorized deployment attempt, the corrected
+incoming checker reached the live target but rejected `/etc/nginx/scgi_temp`.
+Read-only inspection found nginx worker uid/gid `65534:65534` and both exact
+empty runtime directories at uid/gid `65534:0`, mode `0700`. This is direct
+target metadata evidence; it does not establish a successful update. The
+checker was narrowly adjusted to bind directory UID to the live worker UID and
+require the exact root group/mode/allowlisted empty path. A focused offline
+lifecycle regression passed; the changed source still requires CI and a new
+package approval.

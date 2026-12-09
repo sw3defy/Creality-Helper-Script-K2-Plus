@@ -498,7 +498,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         with mock.patch.object(integrity.os, "lstat", return_value=info), \
                 mock.patch.object(integrity.os, "listdir", return_value=[]):
             expected = integrity.reconcile_reference_scope(
-                rom, firmware, active, worker_identity=(65534, 0))
+                rom, firmware, active, worker_identity=(65534, 65534))
         self.assertEqual(expected[path], entry)
 
         active[path] = dict(entry, uid=0)
@@ -506,7 +506,14 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 mock.patch.object(integrity.os, "listdir", return_value=[]):
             with self.assertRaisesRegex(RuntimeError, "Unverified native nginx runtime"):
                 integrity.reconcile_reference_scope(
-                    rom, firmware, active, worker_identity=(65534, 0))
+                    rom, firmware, active, worker_identity=(65534, 65534))
+
+        active[path] = dict(entry, gid=65534)
+        with mock.patch.object(integrity.os, "lstat", return_value=info), \
+                mock.patch.object(integrity.os, "listdir", return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, "Unverified native nginx runtime"):
+                integrity.reconcile_reference_scope(
+                    rom, firmware, active, worker_identity=(65534, 65534))
 
     def test_integrity_checker_does_not_whitelist_unregistered_nginx_files(self):
         rom, firmware, active = self._legacy_firmware_scope_fixture()

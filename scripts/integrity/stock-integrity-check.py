@@ -313,11 +313,11 @@ def nginx_worker_identity(proc_root="/proc"):
 
 
 def valid_nginx_runtime_directory(path, entry, worker_identity):
-    """Accept only the two empty temp dirs owned by the live nginx workers."""
+    """Accept the exact stock temp-dir metadata for the live nginx worker uid."""
     if (path not in NGINX_RUNTIME_DIRECTORIES or worker_identity is None or
             not isinstance(entry, dict) or entry.get("type") != "directory" or
             entry.get("mode") != 0o700 or
-            (entry.get("uid"), entry.get("gid")) != worker_identity):
+            entry.get("uid") != worker_identity[0] or entry.get("gid") != 0):
         return False
     try:
         info = os.lstat(path)

@@ -1370,3 +1370,15 @@ fixture findings, not hidden.
 | Physical camera acceptance | **NOT RUN:** no update, nginx route application/reload, camera process action, browser test, or reboot followed the blocked preflight. | A corrected package must be published, CI-verified, and separately approved by exact identity before physical deployment resumes. |
 
 HFR remains **2/3**; this Option 05 assignment remains active and is not complete. Preserve the OrcaSlicer/Mainsail upload HTTP 404 for its separate corrective assignment. Option 06 remains out of scope.
+
+## Option 05 corrected bundle runtime-metadata gate — 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Fresh native activity check | **PASS (read-only):** Moonraker returned Klipper `ready`, print state `standby`, idle timeout `Ready`, and webhooks `ready`. | No machine command was issued. |
+| Existing recovery and stock integrity | **PASS (read-only):** retained independent recovery v23 reported approved stock integrity verified. | The target remains on core 0.3.21-dev/recovery v23; no update occurred. |
+| Corrected bundle staging | **PASS:** exact approved bundle digest matched after SSH transfer; embedded identity/source archive and pinned go2rtc v1.9.15 digest verified. The package was extracted only in a new root-owned staging directory. | Existing old staging directories and the active go2rtc staging binary were preserved. |
+| Incoming checker preflight | **BLOCKED before transaction:** candidate checker stopped on `/etc/nginx/scgi_temp`; direct metadata review found the live nginx worker uid/gid `65534:65534`, while the two empty allowlisted nginx temp directories are uid/gid `65534:0`, mode `0700`. | No core update journal, service operation, nginx route change/reload, or webcam mutation occurred. |
+| Focused correction regression | **PASS (offline, Ubuntu WSL Python 3.14.4/root):** `test_mainsail_lifecycle.py`, 24/24 passed after changing the exact runtime-directory group rule. | The corrected source remains unpublished; no full regression suite was run locally. |
+
+HFR remains **2/3**. The second corrected package must be published, CI-verified, and approved by exact SHA before resuming physical installation. Option 05 remains incomplete; Option 06 remains out of scope.
