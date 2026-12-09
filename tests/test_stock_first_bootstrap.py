@@ -1863,7 +1863,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             )
 
         self.assertEqual(result, str(self.install))
-        new_bundle = library / "approved-recovery-v26" / key
+        new_bundle = library / "approved-recovery-v27" / key
         manifest = bootstrap.verify_retained_recovery(
             str(new_bundle), key,
             bootstrap.load_approved_identity(str(self.install))["build_fingerprint"])
@@ -1875,6 +1875,36 @@ class StockFirstBootstrapTests(unittest.TestCase):
             for path in old_bundle.rglob("*") if path.is_file()})
         self.assertTrue(old_bundle.is_dir())
         self.assertEqual(list(self.udisk.glob(".stock-first-update-*")), [])
+
+    def test_pending_camera_recovery_uses_exact_retained_bundle_and_lock(self):
+        journal = self.udisk / ".stock-first-camera-webcam-transaction.json"
+        journal.write_text("{}", encoding="ascii")
+        calls = []
+
+        class Manager:
+            def __init__(self, _install, _ui, bootstrap_module=None):
+                calls.append(("manager", bootstrap_module))
+
+            def _load_reference_module(self, path):
+                calls.append(("reference", path))
+
+            def _resume_camera_webcam_journal(self, path, *, _lock_held=False):
+                calls.append(("resume", path, _lock_held))
+
+        bootstrap_module = object()
+        recovery_module = type("Recovery", (), {"RecoveryManager": Manager})
+        with mock.patch.object(bootstrap, "retained_recovery_path",
+                              return_value="/private/approved-recovery-v27/key"), \
+                mock.patch.object(bootstrap, "verify_retained_recovery") as verify, \
+                mock.patch.object(bootstrap, "_import_module", side_effect=(
+                    bootstrap_module, recovery_module)):
+            self.assertTrue(bootstrap._resume_pending_camera_webcam_transaction(
+                str(self.install), str(self.udisk / "stock-reference"),
+                "a" * 64, "b" * 64, object()))
+
+        verify.assert_called_once_with(
+            "/private/approved-recovery-v27/key", "a" * 64, "b" * 64)
+        self.assertIn(("resume", "/private/approved-recovery-v27/key", True), calls)
 
     def test_declined_update_does_not_change_installation(self):
         self.install_first()

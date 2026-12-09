@@ -30,7 +30,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.24-dev"
+APP_VERSION = "0.3.25-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1202,7 +1202,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v26"
+RECOVERY_STORE = "approved-recovery-v27"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1943,6 +1943,37 @@ def _glob_update_stages(udisk_root):
             if name.startswith(prefix)]
 
 
+def _resume_pending_camera_webcam_transaction(install, library, key,
+                                             build_fingerprint, ui):
+    """Use the just-published independent recovery to finish one exact camera intent."""
+    udisk_root = os.path.dirname(os.path.abspath(install))
+    camera_journal = os.path.join(udisk_root, ".stock-first-camera-webcam-transaction.json")
+    if not os.path.lexists(camera_journal):
+        return False
+    pending = [name for name in (
+        CORE_UPDATE_JOURNAL, FEATURE_UPDATE_JOURNAL,
+        ".stock-first-feature-lifecycle.json", ".stock-first-procd-transaction.json",
+        ".stock-first-camera-nginx-transaction.json",
+        ".stock-first-camera-webcam-transaction.json", ".stock-first-recovery.json")
+        if os.path.lexists(os.path.join(udisk_root, name))]
+    if pending != [".stock-first-camera-webcam-transaction.json"]:
+        raise RuntimeError("Only the exact camera-webcam transaction may be resumed after update.")
+    retained = retained_recovery_path(library, key)
+    verify_retained_recovery(retained, key, build_fingerprint)
+    bootstrap_module = _import_module(
+        os.path.join(install, "bin", "stock-first-bootstrap.py"),
+        "stock_first_post_update_camera_bootstrap")
+    recovery_module = _import_module(
+        os.path.join(install, "scripts", "stock-first-recovery.py"),
+        "stock_first_post_update_camera_recovery")
+    manager = recovery_module.RecoveryManager(
+        install, ui, bootstrap_module=bootstrap_module)
+    manager._load_reference_module(os.path.join(
+        retained, "scripts", "stock-first-reference.py"))
+    manager._resume_camera_webcam_journal(retained, _lock_held=True)
+    return True
+
+
 def update_installation(source_root, udisk_root, install, system_root, ui,
                         logger=None, confirmation=None, staged_checker=None,
                         preflight=None, verified_identity=None,
@@ -1989,7 +2020,55 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 "operation": "interrupted_core_update", "recovery_verified": True}):
             raise RuntimeError("The interrupted core update recovery could not be recorded.")
     previous_registry = _verify_install_ownership(install)
-    load_approved_identity(install)
+    approved_identity = load_approved_identity(install)
+    camera_webcam_journal = os.path.join(
+        udisk_root, ".stock-first-camera-webcam-transaction.json")
+    pending_camera_removal = False
+    if os.path.lexists(camera_webcam_journal):
+        if not isinstance(previous_registry.get("features", {}).get("camera"), dict):
+            raise RuntimeError("The pending camera transaction has no installed camera owner.")
+        secure_file(camera_webcam_journal)
+        camera_intent = load_json_unique(camera_webcam_journal)
+        required_camera_intent = {
+            "schema", "transaction", "operation", "owner_id", "printer_host",
+            "enabled", "create_if_missing"}
+        camera_feature = previous_registry["features"]["camera"]
+        identity_path = os.path.join(install, "features", "camera", "camera.json")
+        secure_file(identity_path)
+        camera_identity = load_json_unique(identity_path)
+        if (not isinstance(camera_intent, dict) or
+                set(camera_intent) != required_camera_intent or
+                type(camera_intent.get("schema")) is not int or
+                camera_intent["schema"] != 1 or
+                not isinstance(camera_intent.get("transaction"), str) or
+                not re.fullmatch(r"[0-9a-f]{32}", camera_intent["transaction"]) or
+                camera_intent.get("operation") != "remove" or
+                camera_intent.get("enabled") is not False or
+                camera_intent.get("create_if_missing") is not False or
+                not isinstance(camera_identity, dict) or
+                camera_intent.get("owner_id") != camera_identity.get("owner_id") or
+                camera_intent.get("printer_host") != camera_identity.get("printer_host") or
+                camera_feature.get("transaction_state") not in ("active", "disabled") or
+                (camera_feature.get("webcam") is not None and
+                 (not isinstance(camera_feature["webcam"], dict) or
+                  camera_feature["webcam"].get("owner_id") != camera_intent.get("owner_id")))):
+            raise RuntimeError(
+                "Only the exact owned camera-removal intent may accompany a core update.")
+        pending_camera_removal = True
+        _reference_module, pending_library, pending_key, pending_identity = (
+            _reference_context(source_root, udisk_root, system_root, preflight_result))
+        if pending_identity.get("build_fingerprint") != approved_identity.get("build_fingerprint"):
+            raise RuntimeError("The pending camera intent belongs to another approved firmware identity.")
+        prior_bootstrap = _import_module(
+            os.path.join(install, "bin", "stock-first-bootstrap.py"),
+            "stock_first_prior_camera_recovery_check")
+        prior_store = getattr(prior_bootstrap, "RECOVERY_STORE", None)
+        if (not isinstance(prior_store, str) or
+                not re.fullmatch(r"approved-recovery-v[0-9]+", prior_store)):
+            raise RuntimeError("The installed independent recovery bundle identity is invalid.")
+        prior_bundle = os.path.join(pending_library, prior_store, pending_key)
+        prior_bootstrap.verify_retained_recovery(
+            prior_bundle, pending_key, pending_identity["build_fingerprint"])
     ui.progress("Validating live stock with the incoming integrity checker...")
     if check_with_incoming(install) != 0:
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
@@ -2146,12 +2225,28 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         _clear_core_update_journal(journal_path)
         journal_written = False
         if addon_services_stopped:
-            manage_registered_addon_services(registry, "start", install_root=install)
+            start_registry = registry
+            if pending_camera_removal:
+                # The exact removal journal makes Camera Support an intended
+                # disabled result. Frontends do not depend on webcam metadata;
+                # keep their listeners available while independent recovery
+                # reconciles the cross-store camera transaction immediately
+                # after this core update.
+                start_registry = json.loads(json.dumps(registry))
+                start_registry["features"].pop("camera", None)
+            manage_registered_addon_services(
+                start_registry, "start", install_root=install)
         if not _append_library_history(source_root, udisk_root, "core_update", {
                 "result": "verified", "version": APP_VERSION}):
             raise RuntimeError("The verified core update could not be recorded in the private history.")
         committed = True
         shutil.rmtree(stage)
+        if pending_camera_removal:
+            ui.progress("Resuming the exact camera removal with independent recovery...")
+            if not _resume_pending_camera_webcam_transaction(
+                    install, pending_library, pending_key,
+                    pending_identity["build_fingerprint"], ui):
+                raise RuntimeError("The pending camera removal was not completed.")
         ui.final_result("Update successful", "The approved stock reference was preserved.",
                         success=True)
         if logger:

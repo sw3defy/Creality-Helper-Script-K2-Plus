@@ -651,7 +651,47 @@ class RecoveryManager:
                 raise RecoveryError("The uninstall operation could not be recorded in private history.")
             return self._begin_uninstall(registry, bundle, manifest, fault_hook)
 
-    def _require_no_owned_exchange(self, allow_procd_removal=False):
+    def _validate_camera_webcam_removal_journal(self):
+        path = os.path.join(self.udisk_root, CAMERA_WEBCAM_JOURNAL)
+        self.bootstrap.secure_file(path)
+        journal = self.bootstrap.load_json_unique(path)
+        required = {"schema", "transaction", "operation", "owner_id",
+                    "printer_host", "enabled", "create_if_missing"}
+        if (not isinstance(journal, dict) or set(journal) != required or
+                type(journal.get("schema")) is not int or journal["schema"] != 1 or
+                not isinstance(journal.get("transaction"), str) or
+                not re.fullmatch(r"[0-9a-f]{32}", journal["transaction"]) or
+                journal.get("operation") != "remove" or
+                journal.get("enabled") is not False or
+                journal.get("create_if_missing") is not False or
+                not re.fullmatch(
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    str(journal.get("owner_id"))) or
+                not isinstance(journal.get("printer_host"), str) or
+                not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", journal["printer_host"])):
+            raise RecoveryError("The pending camera-removal intent is not the exact supported transaction.")
+        identity_path = os.path.join(self.app_root, "features", "camera", "camera.json")
+        self.bootstrap.secure_file(identity_path)
+        identity = self.bootstrap.load_json_unique(identity_path)
+        registry_path = os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)
+        self.bootstrap.secure_file(registry_path)
+        registry = self.bootstrap.validate_registry(registry_path, self.app_root)
+        camera = registry.get("features", {}).get("camera")
+        if (not isinstance(identity, dict) or set(identity) !=
+                {"schema", "owner_id", "printer_host"} or
+                type(identity.get("schema")) is not int or identity["schema"] != 1 or
+                identity.get("owner_id") != journal["owner_id"] or
+                identity.get("printer_host") != journal["printer_host"] or
+                not isinstance(camera, dict) or
+                camera.get("transaction_state") not in ("active", "disabled") or
+                (camera.get("webcam") is not None and
+                 (not isinstance(camera["webcam"], dict) or
+                  camera["webcam"].get("owner_id") != journal["owner_id"]))):
+            raise RecoveryError("The camera-removal intent does not match the installed owned feature.")
+        return journal
+
+    def _require_no_owned_exchange(self, allow_procd_removal=False,
+                                   allow_camera_webcam_removal=False):
         names = (".stock-first-core-update-transaction.json",
                  ".stock-first-feature-transaction.json",
                  LIFECYCLE_JOURNAL, PROCD_JOURNAL,
@@ -666,6 +706,9 @@ class RecoveryManager:
                     journal.get("operation") == "remove" and
                     isinstance(journal.get("prior_feature"), dict)):
                 return
+        if allow_camera_webcam_removal and pending == [CAMERA_WEBCAM_JOURNAL]:
+            self._validate_camera_webcam_removal_journal()
+            return
         if pending:
             raise RecoveryError("Resolve the pending ownership transaction before recovery or removal.")
 
@@ -1230,7 +1273,7 @@ class RecoveryManager:
         if independent_root is not None:
             raise RecoveryError("There is no Complete Uninstall journal to resume.")
 
-    def _resume_camera_webcam_journal(self, independent_root):
+    def _resume_camera_webcam_journal(self, independent_root, *, _lock_held=False):
         self._load_reference_module(os.path.join(
             independent_root, "scripts", "stock-first-reference.py"))
         if not self._verify_library_history():
@@ -1246,7 +1289,46 @@ class RecoveryManager:
         if self._run_checker_bundle(independent_root) != 0:
             raise RecoveryError("Approved stock integrity failed before camera transaction recovery.")
         try:
-            with self.bootstrap.operation_lock(self.udisk_root):
+            with (contextlib.nullcontext() if _lock_held else
+                  self.bootstrap.operation_lock(self.udisk_root)):
+                # The durable camera-removal intent means recovery must leave
+                # the optional service disabled. Stop it before the webcam
+                # record is removed; otherwise registry validation correctly
+                # rejects an active camera with no owned webcam row.
+                procd_path = os.path.join(self.udisk_root, PROCD_JOURNAL)
+                if os.path.lexists(procd_path):
+                    # This pair exists only if a power/process interruption
+                    # occurred during the exact service disable below. The
+                    # independent helper validates both journals before it
+                    # completes the requested disabled state.
+                    pending = [name for name in (
+                        ".stock-first-core-update-transaction.json",
+                        ".stock-first-feature-transaction.json",
+                        LIFECYCLE_JOURNAL, PROCD_JOURNAL,
+                        CAMERA_WEBCAM_JOURNAL, CAMERA_NGINX_JOURNAL)
+                        if os.path.lexists(os.path.join(self.udisk_root, name))]
+                    if set(pending) != {PROCD_JOURNAL, CAMERA_WEBCAM_JOURNAL}:
+                        raise RecoveryError(
+                            "Only the exact camera-removal and camera-service journals may be paired.")
+                    self._validate_camera_webcam_removal_journal()
+                else:
+                    self._require_no_owned_exchange(
+                        allow_camera_webcam_removal=True)
+                module.configure_feature("camera")
+                if os.path.lexists(procd_path):
+                    recovered_service = module.recover_procd_transaction(
+                        independent_root, self.app_root,
+                        _camera_removal_pending=True)
+                    if not recovered_service:
+                        raise RecoveryError("The camera service transaction was not recovered.")
+                else:
+                    registry = self._validate_installation()
+                    camera = registry["features"].get("camera")
+                    if camera and camera.get("transaction_state") == "active":
+                        module.disable_procd(
+                            self.app_root, self, confirm=lambda _message: True,
+                            _lock_held=True,
+                            _allow_camera_webcam_removal=True)
                 recovered = module.recover_camera_webcam_journal(
                     independent_root, self.app_root)
         except Exception as error:
@@ -1254,13 +1336,6 @@ class RecoveryManager:
                                 str(error)) from error
         if not recovered:
             raise RecoveryError("The pending camera registry transaction was not recovered.")
-        registry = self._validate_installation()
-        camera = registry["features"].get("camera")
-        if camera and camera.get("transaction_state") == "active":
-            module.configure_feature("camera")
-            if not module.disable_procd(
-                    self.app_root, self, confirm=lambda _message: True):
-                raise RecoveryError("The camera service could not be disabled after transaction rollback.")
         if self._run_checker_bundle(independent_root) != 0:
             raise RecoveryError("Approved stock integrity failed after camera transaction recovery.")
         healthy, reason = self.native_check()

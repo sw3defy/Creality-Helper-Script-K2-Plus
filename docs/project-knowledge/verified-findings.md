@@ -2030,3 +2030,32 @@ loads the incoming bootstrap from the already validated stage and uses its
 publisher, which creates a distinct incoming-version directory. This finding
 does not establish that the corrected package has been installed or that the
 camera works.
+
+## Option 05 camera rollback ordering — source finding, 9 December 2026
+
+The activation handler's original rollback tried to remove the exact owned
+Moonraker webcam row while the camera feature registry still said `active`.
+Registry validation correctly refuses an active camera with a missing owned
+webcam entry. This left an exact remove journal and an active camera service,
+and the rollback exception obscured the original route activation error.
+Source now stops the camera's exact registered procd service before route
+restoration and webcam-row removal. Independent recovery validates the
+camera-removal journal against the installed identity and ownership registry,
+then stops the service before native API reconciliation. Focused offline tests
+passed in Ubuntu WSL on ext4 under root: service lifecycle 39/39, recovery
+15/15, and incoming recovery-store migration 1/1. This does not resolve the
+original route activation error or demonstrate camera playback.
+
+## Option 05 pending-webcam recovery path — offline source/test evidence, 9 December 2026
+
+The exact camera-removal journal is allowed through a core update only after
+owner/host/operation flags, approved firmware identity, and the currently
+installed retained recovery bundle validate. Fluidd and Mainsail can start
+while the camera service remains deferred on its webcam journal. After core
+commit, the incoming versioned independent recovery resumes the journal,
+disables the exact registered camera service resources, and reconciles the
+native webcam row. If this post-commit recovery fails, the new core is retained
+and the journal remains for independent recovery; the updater does not claim
+rollback. Focused WSL ext4 tests passed: service/recovery combined 55/55 and
+bootstrap recovery migration/resume tests 2/2 on both Python 3.15.2 and 3.9.25. No physical
+update or camera playback is verified by this source finding.

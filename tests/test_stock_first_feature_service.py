@@ -171,6 +171,38 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
             self.assertTrue(lifecycle._activate_camera(confirm=lambda _message: True))
         self.assertEqual(events, [("webcam", True), "service-enabled", "route-enabled"])
 
+    def test_activation_rollback_stops_camera_before_removing_webcam_record(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        events = []
+        disabled = {"features": {"camera": {
+            "transaction_state": "disabled", "nginx_route": {"schema": 1}}}}
+        active = {"features": {"camera": {
+            "transaction_state": "active", "nginx_route": {"schema": 1}}}}
+        lifecycle._ensure_webcam_record = mock.Mock(
+            side_effect=lambda **_kwargs: events.append("webcam-created"))
+        lifecycle._disable_camera_route = mock.Mock(
+            side_effect=lambda *_args: events.append("route-restored"))
+        lifecycle._enable_camera_route = mock.Mock(
+            side_effect=lambda *_args, **_kwargs:
+            (_ for _ in ()).throw(service.FeatureError("route activation failed")))
+        read_registry = mock.Mock(side_effect=[("r", disabled), ("r", active)])
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry", read_registry), \
+                mock.patch.object(service, "activate_procd", return_value=True), \
+                mock.patch.object(service, "disable_procd",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("service-stopped") or True), \
+                mock.patch.object(service, "update_camera_record_enabled",
+                                  side_effect=lambda *_args, **_kwargs:
+                                  events.append("webcam-removed")):
+            with self.assertRaisesRegex(service.FeatureError, "route activation failed"):
+                lifecycle._activate_camera(confirm=lambda _message: True)
+        self.assertEqual(events, ["webcam-created", "service-stopped",
+                                  "route-restored", "webcam-removed"])
+
     def test_disable_restores_route_and_preserves_feature_receipt(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"
@@ -816,6 +848,44 @@ class ProcdServiceContractTests(unittest.TestCase):
         self.assertEqual(delays, [1.0])
         self.assertEqual(len(procd_checks), 2)
 
+    def test_webcam_removal_journal_blocks_camera_but_not_frontends(self):
+        webcam_path = os.path.join(os.path.dirname(service.INSTALL_ROOT),
+                                   service.CAMERA_WEBCAM_JOURNAL)
+        server = type("Server", (), {"load_distribution": staticmethod(
+            lambda _root: (None, {}, {}))})
+        response = type("Response", (), {
+            "status": 200, "read": staticmethod(lambda _size: b'{"result":{}}')})()
+
+        def verify(feature_id):
+            delays = []
+            checks = []
+
+            def fake_exists(path):
+                if path == webcam_path:
+                    checks.append(path)
+                    return len(checks) == 1
+                return False
+
+            with service.feature_profile(feature_id), \
+                    mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
+                    mock.patch.object(service, "_read_registry", return_value=(
+                        "registry", {"features": {feature_id: {
+                            "transaction_state": "active"}}})), \
+                    mock.patch.object(service, "_import", return_value=server), \
+                    mock.patch.object(service.urllib.request, "urlopen",
+                                      return_value=contextlib.nullcontext(response)), \
+                    mock.patch.object(service.os.path, "lexists", side_effect=fake_exists), \
+                    mock.patch.object(service.os.path, "normpath", side_effect=lambda value: value):
+                self.assertTrue(service._wait_for_fluidd_dependencies(
+                    service.INSTALL_ROOT, sleep_fn=delays.append))
+            return delays, checks
+
+        self.assertEqual(verify("fluidd"), ([], []))
+        self.assertEqual(verify("mainsail"), ([], []))
+        camera_delays, camera_checks = verify("camera")
+        self.assertEqual(camera_delays, [1.0])
+        self.assertEqual(len(camera_checks), 2)
+
     def test_interrupted_disable_restores_exact_prior_service_and_boot_links(self):
         self._exercise_interrupted_procd_state("active", "disable")
 
@@ -829,6 +899,127 @@ class ProcdServiceContractTests(unittest.TestCase):
                 "disabled", "enable", published_active=True)
         finally:
             service.configure_feature("fluidd")
+
+    def test_interrupted_camera_disable_completes_disabled_for_pending_removal(self):
+        prior_profile = (service.FEATURE_ID, service.FEATURE_REL,
+                         service.RUNTIME_PORT)
+        service.configure_feature("camera")
+        try:
+            with tempfile.TemporaryDirectory(prefix="camera-removal-procd-recovery-") as temp:
+                root = pathlib.Path(temp)
+                app_root = root / "stock-first-helper"
+                camera_dir = app_root / "features" / "camera"
+                (app_root / "bin").mkdir(parents=True)
+                camera_dir.mkdir(parents=True)
+                init_dir = root / "etc" / "init.d"
+                rc_dir = root / "etc" / "rc.d"
+                init_dir.mkdir(parents=True)
+                rc_dir.mkdir(parents=True)
+                for patcher in (
+                        mock.patch.object(service, "PROCD_INIT",
+                                          str(init_dir / "stock-first-camera")),
+                        mock.patch.object(service, "PROCD_START_LINK",
+                                          str(rc_dir / "S97stock-first-camera")),
+                        mock.patch.object(service, "PROCD_STOP_LINK",
+                                          str(rc_dir / "K12stock-first-camera")),
+                        mock.patch.object(service, "INSTALL_ROOT", str(app_root))):
+                    patcher.start()
+                    self.addCleanup(patcher.stop)
+                owner_id = "12345678-1234-4234-8234-123456789abc"
+                identity = {"schema": 1, "owner_id": owner_id,
+                            "printer_host": "printer.local"}
+                identity_path = camera_dir / "camera.json"
+                identity_path.write_text(json.dumps(identity), encoding="ascii")
+                os.chmod(identity_path, 0o600)
+                paths = service.procd_resource_paths(True)
+                init, start, stop = map(pathlib.Path, paths)
+                init.parent.mkdir(parents=True, exist_ok=True)
+                start.parent.mkdir(parents=True, exist_ok=True)
+                init_bytes = service.procd_init_bytes(str(app_root))
+                init.write_bytes(init_bytes)
+                os.chmod(init, 0o755)
+                os.symlink(service.PROCD_LINK_TARGET, start)
+                os.symlink(service.PROCD_LINK_TARGET, stop)
+                resources = [service._procd_entry(str(path))
+                             for path in (init, start, stop)]
+                webcam = {"owner_id": owner_id, "name": "Stock First Camera",
+                          "entry": {"name": "Stock First Camera"}}
+                camera = {"version": "1.9.15", "transaction_state": "active",
+                          "owned_paths": [], "service_resources": resources,
+                          "webcam": webcam}
+                registry = {"schema": 1, "transaction_state": "committed",
+                            "features": {
+                                "stock-first-core": {"version": "0.3.25-dev",
+                                    "transaction_state": "committed", "owned_paths": []},
+                                "camera": camera}}
+                registry_path = app_root / "ownership-registry.json"
+                registry_path.write_text(json.dumps(registry), encoding="ascii")
+                os.chmod(registry_path, 0o600)
+                tx = "a" * 32
+                procd_journal = {"schema": 1, "feature": "camera",
+                                 "transaction": tx, "operation": "disable",
+                                 "phase": "prepared",
+                                 "prior_registry_digest": "b" * 64,
+                                 "prior_feature": json.loads(json.dumps(camera))}
+                procd_path = root / service.PROCD_JOURNAL
+                procd_path.write_text(json.dumps(procd_journal), encoding="ascii")
+                os.chmod(procd_path, 0o600)
+                camera_journal = {"schema": 1, "transaction": "c" * 32,
+                                  "operation": "remove", "owner_id": owner_id,
+                                  "printer_host": "printer.local", "enabled": False,
+                                  "create_if_missing": False}
+                camera_journal_path = root / service.CAMERA_WEBCAM_JOURNAL
+                camera_journal_path.write_text(json.dumps(camera_journal), encoding="ascii")
+                os.chmod(camera_journal_path, 0o600)
+                published = []
+
+                def load_json(path):
+                    path = str(path)
+                    if path == str(procd_path):
+                        return procd_journal
+                    if path == str(camera_journal_path):
+                        return camera_journal
+                    if path == str(identity_path):
+                        return identity
+                    return registry
+
+                fake_bootstrap = type("Bootstrap", (), {
+                    "REGISTRY_NAME": "ownership-registry.json",
+                    "secure_file": staticmethod(lambda *_args, **_kwargs: None),
+                    "load_json_unique": staticmethod(load_json),
+                    "validate_registry": staticmethod(lambda *_args: registry),
+                    "validate_registry_data": staticmethod(lambda *_args, **_kwargs: True),
+                    "validate_install_layout": staticmethod(lambda *_args, **_kwargs: True),
+                    "sha256_file": staticmethod(service.sha256_file),
+                    "registry_digest": staticmethod(lambda _value: "d" * 64),
+                    "atomic_registry_update": staticmethod(
+                        lambda *args: published.append(args[2])),
+                    "canonical": staticmethod(lambda value: json.dumps(value).encode("ascii")),
+                    "_sync_directory": staticmethod(lambda _path: None),
+                })
+                calls = []
+                with mock.patch.object(service, "_import", return_value=fake_bootstrap), \
+                        mock.patch.object(service, "configure_feature",
+                                          side_effect=lambda _feature: None), \
+                        mock.patch.object(service, "_call_procd",
+                                          side_effect=lambda action, **_kwargs:
+                                          calls.append(action)), \
+                        mock.patch.object(service, "procd_init_bytes",
+                                          return_value=init_bytes), \
+                        mock.patch.object(service.os.path, "normpath",
+                                          side_effect=lambda value: value):
+                    self.assertTrue(service.recover_procd_transaction(
+                        str(root), str(app_root), _camera_removal_pending=True))
+
+                self.assertEqual(calls, ["stop"])
+                self.assertEqual(published[-1]["features"]["camera"]["transaction_state"],
+                                 "disabled")
+                self.assertEqual(published[-1]["features"]["camera"]["service_resources"], [])
+                self.assertFalse(any(os.path.lexists(path) for path in paths))
+                self.assertFalse(procd_path.exists())
+                self.assertTrue(camera_journal_path.exists())
+        finally:
+            service.configure_feature(prior_profile[0])
 
     def _exercise_interrupted_procd_state(self, prior_state, operation,
                                           published_active=False):

@@ -803,3 +803,27 @@ bundle at an existing version remains a hard integrity failure. The 9 December
 the old v24 publisher; the corrective source uses the staged incoming
 bootstrap. A focused offline regression passed, but physical migration remains
 pending until the corrected package completes its normal transaction.
+
+## Camera rollback removes the service before its owned webcam record — 9 December 2026
+
+When camera activation fails, stop the exact registered camera service before
+removing its Moonraker webcam row. The registry correctly rejects an active
+Camera Support feature that has no owned webcam entry. An interrupted explicit
+camera removal journal likewise expresses a disabled end state: independent
+recovery must validate that exact intent, safely complete any paired camera
+procd-disable journal to `disabled`, and only then reconcile the native row.
+The exception is limited to the exact camera owner, host, remove operation and
+disabled flags. Unrelated journals, feature IDs, resources, or webcam rows
+remain fail-closed. No Moonraker source/configuration change is involved.
+
+## Pending camera removal during core update — 9 December 2026
+
+For the exact registered webcam-removal intent, verify the currently installed
+recovery bundle before mutation, publish and verify the incoming versioned
+independent recovery, restart only registered Fluidd/Mainsail services, and
+keep the camera service deferred. Once the core update has committed, resume
+the intent using the retained incoming recovery under the existing transaction
+lock. A failure after core commit preserves the new core and durable journal
+for recovery; it must not trigger a misleading core rollback after cross-store
+recovery has started. Other pending journals remain a hard block. This is an
+offline source decision; target execution remains pending.

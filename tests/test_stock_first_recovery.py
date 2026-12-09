@@ -97,6 +97,57 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
+    def test_camera_journal_recovery_completes_pending_service_disable_first(self):
+        with tempfile.TemporaryDirectory(prefix="camera-webcam-procd-recovery-") as temp:
+            root = pathlib.Path(temp)
+            app_root = root / recovery.APP_NAME
+            app_root.mkdir(mode=0o700)
+            (root / recovery.CAMERA_WEBCAM_JOURNAL).write_text("{}", encoding="ascii")
+            (root / recovery.PROCD_JOURNAL).write_text("{}", encoding="ascii")
+            events = []
+
+            class IndependentService:
+                @staticmethod
+                def configure_feature(feature_id):
+                    events.append(("configure", feature_id))
+
+                @staticmethod
+                def recover_procd_transaction(*_args, **kwargs):
+                    events.append(("procd-recovery", kwargs))
+                    return True
+
+                @staticmethod
+                def recover_camera_webcam_journal(*_args):
+                    events.append("webcam-recovery")
+                    return True
+
+            fake_spec = mock.Mock()
+            fake_spec.loader.exec_module = lambda _module: None
+            manager = recovery.RecoveryManager(
+                str(app_root), FakeUI(), bootstrap_module=FakeBootstrap())
+            manager._load_reference_module = mock.Mock()
+            manager._verify_library_history = mock.Mock(return_value=True)
+            manager._require_no_owned_exchange = mock.Mock(
+                side_effect=lambda **_kwargs: events.append("no-other-journal-validated"))
+            manager._validate_camera_webcam_removal_journal = mock.Mock(
+                side_effect=lambda: events.append("journal-validated"))
+            manager._run_checker_bundle = mock.Mock(return_value=0)
+            manager.native_check = mock.Mock(return_value=(True, "native healthy"))
+            manager._record_library_event = mock.Mock(return_value=True)
+            with mock.patch.object(recovery.importlib.util,
+                                   "spec_from_file_location", return_value=fake_spec), \
+                    mock.patch.object(recovery.importlib.util,
+                                      "module_from_spec", return_value=IndependentService):
+                self.assertTrue(manager._resume_camera_webcam_journal(str(root)))
+
+            self.assertLess(events.index("journal-validated"),
+                            events.index(("procd-recovery", {
+                                "_camera_removal_pending": True})))
+            self.assertLess(events.index(("procd-recovery", {
+                                "_camera_removal_pending": True})),
+                            events.index("webcam-recovery"))
+            self.assertTrue(manager.ui.results[-1][1]["success"])
+
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
                          "secure route journal fixture requires root metadata")
     def test_independent_entry_recovers_pending_camera_nginx_route_transaction(self):

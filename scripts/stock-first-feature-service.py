@@ -216,8 +216,12 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
             pending = (".stock-first-core-update-transaction.json",
                        ".stock-first-feature-transaction.json",
                        ".stock-first-recovery.json",
-                       LIFECYCLE_JOURNAL, PROCD_JOURNAL,
-                       CAMERA_WEBCAM_JOURNAL)
+                       LIFECYCLE_JOURNAL, PROCD_JOURNAL)
+            if FEATURE_ID == "camera":
+                # The exact webcam-removal journal affects only the camera
+                # service. Fluidd/Mainsail serve assets independently and must
+                # remain available so core recovery can complete safely.
+                pending += (CAMERA_WEBCAM_JOURNAL,)
             if any(os.path.lexists(os.path.join(udisk_root, name)) for name in pending):
                 raise FeatureError("A core transaction is in progress")
             _read_registry(_load_bootstrap_module(app_root), app_root)
@@ -1162,12 +1166,14 @@ def procd_health(app_root, bootstrap):
 
 
 def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess.run,
-                  fault_hook=None, _lock_held=False):
-    """Stop Fluidd and remove only its registered enablement links."""
+                  fault_hook=None, _lock_held=False,
+                  _allow_camera_webcam_removal=False):
+    """Stop one owned service and remove only its registered enablement links."""
     core = recovery_manager.bootstrap
     udisk_root = os.path.dirname(os.path.abspath(app_root))
     with (contextlib.nullcontext() if _lock_held else core.operation_lock(udisk_root)):
-        recovery_manager._require_no_owned_exchange()
+        recovery_manager._require_no_owned_exchange(
+            allow_camera_webcam_removal=_allow_camera_webcam_removal)
         registry_path, registry = _read_registry(core, app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
@@ -1214,8 +1220,49 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
         return True
 
 
+def _validate_camera_removal_intent(app_root, bootstrap, udisk_root):
+    path = os.path.join(udisk_root, CAMERA_WEBCAM_JOURNAL)
+    bootstrap.secure_file(path)
+    intent = bootstrap.load_json_unique(path)
+    required = {"schema", "transaction", "operation", "owner_id",
+                "printer_host", "enabled", "create_if_missing"}
+    if (not isinstance(intent, dict) or set(intent) != required or
+            type(intent.get("schema")) is not int or intent["schema"] != 1 or
+            not isinstance(intent.get("transaction"), str) or
+            not re.fullmatch(r"[0-9a-f]{32}", intent["transaction"]) or
+            intent.get("operation") != "remove" or
+            intent.get("enabled") is not False or
+            intent.get("create_if_missing") is not False or
+            not isinstance(intent.get("owner_id"), str) or not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                intent["owner_id"]) or
+            not isinstance(intent.get("printer_host"), str) or not re.fullmatch(
+                r"[A-Za-z0-9.-]{1,253}", intent["printer_host"])):
+        raise FeatureError("The pending intent is not an exact camera-removal transaction")
+    identity_path = os.path.join(app_root, "features", "camera", "camera.json")
+    bootstrap.secure_file(identity_path)
+    identity = bootstrap.load_json_unique(identity_path)
+    registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+    bootstrap.secure_file(registry_path)
+    registry = bootstrap.validate_registry(registry_path, app_root)
+    camera = registry.get("features", {}).get("camera")
+    if (not isinstance(identity, dict) or set(identity) !=
+            {"schema", "owner_id", "printer_host"} or
+            type(identity.get("schema")) is not int or identity["schema"] != 1 or
+            identity.get("owner_id") != intent.get("owner_id") or
+            identity.get("printer_host") != intent.get("printer_host") or
+            not isinstance(camera, dict) or
+            camera.get("transaction_state") not in ("active", "disabled") or
+            (camera.get("webcam") is not None and
+             (not isinstance(camera["webcam"], dict) or
+              camera["webcam"].get("owner_id") != intent["owner_id"]))):
+        raise FeatureError("The camera-removal intent does not match the installed owned feature")
+    return intent
+
+
 def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.run,
-                              sleep_fn=time.sleep, health_wait=PROCD_HEALTH_TIMEOUT):
+                              sleep_fn=time.sleep, health_wait=PROCD_HEALTH_TIMEOUT,
+                              _camera_removal_pending=False):
     """Restore the journaled prior enablement state using only exact procd paths."""
     bootstrap = _import(os.path.join(independent_root, "bin",
                                      "stock-first-bootstrap.py"),
@@ -1265,6 +1312,12 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
             if bootstrap.sha256_file(path) != item["sha256"]:
                 raise FeatureError("A core-owned file changed during procd recovery")
     current = registry["features"].get(FEATURE_ID)
+    camera_removal_intent = None
+    if _camera_removal_pending:
+        if FEATURE_ID != "camera":
+            raise FeatureError("Camera-removal recovery cannot change another feature service")
+        camera_removal_intent = _validate_camera_removal_intent(
+            app_root, bootstrap, udisk_root)
     temporary = PROCD_INIT + ".pending-" + journal["transaction"]
     if os.path.lexists(temporary):
         info = os.lstat(temporary)
@@ -1290,6 +1343,46 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
     if (not isinstance(current, dict) or current.get("version") != prior.get("version") or
             current.get("owned_paths") != prior.get("owned_paths")):
         raise FeatureError("Fluidd files changed during procd transaction recovery")
+
+    if camera_removal_intent is not None:
+        if (journal.get("feature") != "camera" or journal["operation"] != "disable" or
+                prior.get("transaction_state") != "active" or
+                current.get("transaction_state") not in ("active", "disabled")):
+            raise FeatureError("The interrupted service change is not the expected camera disable")
+        prior_resources = list(prior.get("service_resources", []))
+        if {item.get("path") for item in prior_resources} != set(procd_resource_paths(True)):
+            raise FeatureError("The prior camera service ownership record is incomplete")
+        current_resources = list(current.get("service_resources", []))
+        if current.get("transaction_state") == "active" and {
+                item.get("path") for item in current_resources} != set(procd_resource_paths(True)):
+            raise FeatureError("The active camera service ownership record is incomplete")
+        exact = {}
+        for item in prior_resources + current_resources:
+            previous = exact.setdefault(item.get("path"), item)
+            if previous != item:
+                raise FeatureError("The camera service ownership records disagree")
+        for item in exact.values():
+            if os.path.lexists(item["path"]):
+                _verify_procd_entry(item)
+        if os.path.lexists(PROCD_INIT):
+            if read_file(PROCD_INIT) != procd_init_bytes(app_root):
+                raise FeatureError("The registered camera service definition is not verified")
+            _call_procd("stop", runner=runner)
+        elif current.get("transaction_state") == "active":
+            raise FeatureError("The active camera service entry point is missing")
+        replacement = json.loads(json.dumps(registry))
+        replacement["features"][FEATURE_ID]["transaction_state"] = "disabled"
+        replacement["features"][FEATURE_ID]["service_resources"] = []
+        replacement["features"][FEATURE_ID].pop("runtime", None)
+        _replace_registry(bootstrap, registry_path, app_root, replacement)
+        for item in exact.values():
+            if os.path.lexists(item["path"]):
+                _verify_procd_entry(item)
+                os.unlink(item["path"])
+        for directory in {os.path.dirname(item["path"]) for item in exact.values()}:
+            bootstrap._sync_directory(directory)
+        _clear_procd_journal(bootstrap, journal_path, udisk_root)
+        return True
 
     # Registry publication validates the currently registered resource files.
     # A prior recovery implementation removed those files first, making an
@@ -2471,12 +2564,16 @@ class CameraLifecycle(FluiddLifecycle):
             try:
                 self.recovery._require_no_owned_exchange()
                 _path, current = _read_registry(self.bootstrap, self.app_root)
-                if current["features"].get(FEATURE_ID, {}).get("nginx_route"):
-                    self._disable_camera_route(current)
-                update_camera_record_enabled(self.app_root, False)
+                # Stop the camera before removing its native webcam record.
+                # Registry validation requires active Camera Support to retain
+                # that record; removing it first can strand the service and
+                # leave a journal that masks the original route error.
                 if not disable_procd(self.app_root, self.recovery,
                                      confirm=lambda _message: True):
                     raise FeatureError("The camera service could not be disabled during rollback")
+                if current["features"].get(FEATURE_ID, {}).get("nginx_route"):
+                    self._disable_camera_route(current)
+                update_camera_record_enabled(self.app_root, False)
             except Exception as rollback_error:
                 raise FeatureError(
                     "Camera activation failed; the webcam record needs recovery: {}".format(

@@ -1,37 +1,39 @@
 # Option 05 Camera Support — proposed physical acceptance procedure
 
-**Status (9 December 2026):** the last confirmed installed core is 0.3.22-dev
-with independent recovery v24. The exact pending camera-webcam transaction
-remains. A 0.3.23-dev/v25 update passed incoming stock checks but stopped
-before publication because the installed v24 updater selected its own
-versioned recovery store for incoming support; rollback was verified and the
-approved reference and installed state were preserved. Source now uses the
-verified incoming bootstrap to publish a separate recovery-v26 bundle. Core
-0.3.24-dev/recovery-v26 package identity is being prepared. The camera remains
-disabled; no go2rtc service or nginx route is active. Option 05 is not accepted
-and Option 06 remains out of scope.
+**Status (9 December 2026):** the installed core is 0.3.24-dev with retained
+recovery v26. Direct read-only Moonraker status is `standby`/Klipper `ready`;
+Full Fluidd 4408, Full Mainsail 4409, and native Moonraker 7125 are listening.
+The camera gateway/go2rtc processes are running, but Moonraker currently lists
+no webcam rows and the exact camera-removal journal remains pending. The
+approved native nginx file still has its original SHA-256 and no accepted
+camera route. A camera activation attempt exposed a rollback-order defect that
+masked the underlying route error. Focused offline rollback/recovery fixes now
+advance the proposed core to 0.3.25-dev/recovery-v27; the replacement package
+has not yet been committed or installed. Option 05 is incomplete; Option 06
+remains out of scope.
 
 ## Installed baseline and next package correction
 
 | Item | Proposed identity |
 |---|---|
-| Installed source commit | `f054324230073cd8666dfdcb9578e1c3a48c8b12` |
-| Installed core | `0.3.22-dev` |
-| Retained independent recovery support | v24; older bundles and the device-specific approved reference remain retained |
+| Installed source commit | `7ceb67122f4be4961e3f6488efb61182fedebc43` |
+| Installed core | `0.3.24-dev` |
+| Retained independent recovery support | v26; v24 and older bundles and the approved reference remain retained |
 | Camera relay | Official go2rtc `v1.9.15`, `go2rtc_linux_arm`; previously verified SHA-256 `cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028`; ELF32 little-endian ARM, `e_machine=40` |
-| Installed source archive | SHA-256 `34288d590552b7732e04e2057bf13733089da62df4b082177895d35932c6d25f` |
-| Installed deployment bundle | SHA-256 `2ba6034c5b06f502a7b5238fa0daaf682cb7b0c8f5c252bc23a173ec1c89a961` |
+| Installed source archive | SHA-256 `c98fb7bee8c81774303f8ad77569db4e6af722f94216fc149d6c4422f0c0ebcb` |
+| Installed deployment bundle | SHA-256 `8ed19524b89bdbb5dd20549a154332b7c8ee30528d94d708c847d2aa75e563b0` |
 | Frontend ports | Full Fluidd 4408; Full Mainsail 4409; native Moonraker 7125 |
 | Moonraker | Original Creality source, configuration, authorization, database, and service remain unchanged |
 
 The installed bundle passed local identity, source archive, and pinned binary
 digest checks. Its incoming integrity checker and post-update stock check
-passed. The focused webcam correction is retained in the current source, and
-the incoming-recovery-version correction has a 1/1 offline focused migration
-test. The owner's continuing installation authorization covers the narrow
-package correction without another digest approval. Preserve all previous
-package and update staging directories. Add the final verified package
-identity below after it is built from committed source.
+passed. The focused webcam correction is installed; the subsequent recovery
+ordering correction is still source-only. The owner's continuing installation
+authorization covers narrowly scoped replacement packages without another
+digest approval. Preserve all previous package and update staging directories.
+Add the final corrected package identity below after it is built from committed
+source. Do not retry activation until recovery v27 has reconciled the exact
+pending journal and the rollback fix is installed.
 
 ## Exact proposed native nginx change
 
@@ -100,15 +102,18 @@ The exact nginx diff was separately approved earlier, and the owner has
 authorized focused camera corrections and replacement packages. Before
 mutation:
 
-1. Obtain fresh owner confirmation that the printer is idle. Check read-only
+1. Use the owner's standing idle confirmation and check current read-only
    print/Klipper/CFS state; unknown, active, or contradictory status blocks.
    No CFS actuation is used as a test.
 2. Verify K2 Plus identity, firmware, ARMv7 runtime, exact installed core and
    recovery versions, ownership registry, approved schema-3 reference and
    digest, private history chain, stock integrity, and independent recovery
    bundle. Preserve every retained recovery bundle and reference.
-3. Confirm no Helper Script transaction journal is pending and that recovery
-   v24 is available outside removable feature files. Confirm Fluidd 4408,
+3. Confirm the only expected pending journal is the exact camera-removal intent
+   already recorded in the handover; do not clear it manually. After the
+   transactional update, verify recovery v27 is available outside removable
+   feature files and use it to reconcile that journal before camera activation.
+   Confirm Fluidd 4408,
    Mainsail 4409, native Moonraker 7125, Klipper, and the original camera path
    are healthy without issuing machine commands.
 4. Verify native webcam list and reserved-name non-collision through the
@@ -122,8 +127,8 @@ mutation:
 
 ## Install and recovery sequence
 
-1. If installed core/recovery differ from the committed camera-correction
-   package and recovery v24, run the prepared
+1. If installed core/recovery differ from the corrected camera-recovery
+   package and recovery v27, run the prepared
    transactional update. Preserve Fluidd, Mainsail, active feature records,
    native state and approved baseline. Verify recovery and stock integrity
    before continuing; stop on rollback or verification failure.
@@ -182,7 +187,7 @@ acceptance and retain the existing motion hold.
    and original timestamps when the resulting bytes match the captured
    original. Run `nginx -t`, reload nginx, verify stock integrity, then restore
    the original access/modify times after read-only verification.
-3. If interrupted, the root-only route journal and v24 independent recovery
+3. If interrupted, the root-only route journal and v27 independent recovery
    bundle resume the exact recorded intent: `enable` leaves the exact route
    active, while `disable` restores the original route state. Recovery refuses
    changed bytes, unsafe metadata, unknown routes, unverified stock, or
@@ -196,12 +201,13 @@ acceptance and retain the existing motion hold.
 
 ## Current acceptance status
 
-**Physical deployment is incomplete and Option 05 is not accepted.** Direct
-target checks after the failed repair showed the single reserved webcam record
-still present with the known 4409 URLs, the camera ownership state disabled,
-and no go2rtc process. Full Fluidd and Mainsail report healthy; native nginx
-still has its original approved SHA and `nginx -t` passes. The previously
-approved route diff has not been applied. The next steps are the committed
-4409 legacy-row correction, core update, camera activation, route validation,
-and practical live video/snapshot/reconnect/coexistence tests. No camera
+**Physical deployment is incomplete and Option 05 is not accepted.** The
+latest direct read-only query reports Moonraker `standby`, Klipper `ready`, and
+no rows from `/server/webcams/list`; the exact removal journal remains. The
+camera service processes are currently running despite the failed rollback.
+Native nginx remains at its approved original digest and no managed camera
+route has been accepted. The next steps are the corrected core/recovery update,
+reconciliation of the exact pending journal through independent recovery,
+camera activation with the underlying route error visible, then practical
+video, snapshot, reconnect, coexistence, and resource checks. No camera
 functionality is currently accepted.

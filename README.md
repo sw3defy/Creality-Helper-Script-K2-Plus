@@ -24,7 +24,8 @@ target observation, physical acceptance, and motion-incident hold, consult
 - Camera Support is a separate Option 05. Its source now includes a narrowly
   scoped, reversible native nginx route transaction for Fluidd 4408, tracked
   by the feature registry and independent recovery. This is offline source
-  readiness only. Physical camera acceptance remains incomplete.
+  readiness only; the owner-authorized route has not yet been applied on the
+  printer. Physical camera acceptance remains incomplete.
 
 Full Fluidd and Full Mainsail have prior physical installation and passive
 browser evidence recorded in project knowledge. They are not blanket-accepted
@@ -56,9 +57,9 @@ a snapshot endpoint to both frontends. Focused offline tests pass. Whether the
 installed frontends provide a credential in every native authorization mode,
 and target streaming/snapshot rendering, remain unverified; Option 05 is not
 accepted. The Fluidd 4408 nginx route has focused transaction, exact-integrity,
-and independent-recovery coverage. Applying it on the printer requires a
-separate approval of the exact route change and nginx reload; native Moonraker
-remains unchanged.
+and independent-recovery coverage. The owner has authorized the exact route
+change and nginx reload, but it remains uninstalled while camera activation
+recovery is corrected; native Moonraker remains unchanged.
 
 ## Historical verification on 3 December
 

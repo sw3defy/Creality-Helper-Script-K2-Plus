@@ -1,5 +1,25 @@
 # Development changelog
 
+## 0.3.25-dev — 9 December 2026 (offline corrective source)
+
+- Corrected Option 05 activation rollback to stop the exact camera procd
+  service before removing its owned Moonraker webcam record. This preserves
+  the registry invariant and prevents the rollback error from masking the
+  camera-route activation error.
+- Updated independent recovery to validate the exact pending webcam-removal
+  intent and disable the owned camera service before reconciling the row. A
+  narrowly scoped interrupted procd-disable recovery completes to disabled
+  when paired only with that camera-removal journal; unknown or unrelated
+  transaction journals remain blocking.
+- Core updates now validate the installed retained recovery before mutation,
+  start the two independent web frontends while deferring Camera Support, and
+  resume only that exact removal intent with the committed incoming recovery.
+- Focused offline results on Ubuntu WSL ext4/root: feature service 40/40,
+  recovery 15/15, and bootstrap migration/resume tests 2/2 passed on Python
+  3.15.2 and 3.9.25. Core and
+  recovery candidates advance to 0.3.25-dev/v27. The target package is not yet
+  installed; camera-route cause and live playback remain unverified.
+
 ## 0.3.24-dev — 9 December 2026
 
 - Fixed core update recovery migration to publish through the verified incoming

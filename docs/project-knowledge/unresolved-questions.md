@@ -757,3 +757,21 @@ package, then repeat only the mandatory fresh idle and transaction checks,
 perform the authorized update, and resume the pending journal through the
 retained v26 recovery entry point. Camera activation, video, and snapshot
 acceptance remain unresolved. Keep Option 06 out of scope.
+
+## Option 05 corrected activation remains pending — 9 December 2026
+
+- What exact route/nginx activation error was hidden by the rollback failure?
+  The rollback-order defect is corrected offline, but its original exception
+  must be observed only after the pending exact journal is reconciled through
+  the verified independent recovery and activation is retried.
+- Can the corrected `0.3.25-dev`/recovery-v27 package safely resume the exact
+  pending camera-removal journal on target while preserving all retained
+  bundles, the approved reference, frontend services, and native integrity?
+  Not yet installed or verified.
+- Does the corrected target camera service register the exact native
+  `webrtc-go2rtc` webcam row, apply the approved nginx route, and produce live
+  advancing streams and snapshots in both frontends with reconnection and
+  native Creality camera coexistence? Unknown; no playback acceptance has
+  occurred.
+- What are the target camera CPU/RSS and sustained viewer effects? Unknown;
+  do not infer from prior workstation or synthetic tests.

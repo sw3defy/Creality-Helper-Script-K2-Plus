@@ -913,3 +913,23 @@ separate retained directory. The old bundle is preserved; no checker or
 integrity condition is bypassed. A focused WSL ext4 regression passed. The
 replacement package must complete its transactional target update before the
 pending camera journal can be resumed.
+
+## Option 05 activation rollback masked the route failure — 9 December 2026
+
+After the 0.3.24-dev/recovery-v26 update, the camera activation attempt reported
+`Camera activation failed; the webcam record needs recovery: Only disabled
+Camera Support may have no native webcam record`. Direct read-only inspection
+found an active camera service, an exact pending removal journal, and no native
+Moonraker webcam rows. The approved native nginx file remained unchanged.
+
+Source review confirms the rollback-order defect: it asked Moonraker to remove
+the owned webcam record while Camera Support was still registered active. That
+correctly failed registry validation. The error hid the original failure from
+camera-route activation. The rollback now stops the exact owned procd service
+first, restores the registered route if applicable, and only then removes the
+exact webcam row. Independent recovery validates the exact camera-removal
+journal and stops the owned service before reconciling the row; its narrow
+interrupted-procd path recognizes only the matching camera disable and
+completes it to disabled. The corrected recovery/core package is not yet
+installed, so this is not a target recovery result. The original route failure
+remains unknown pending a corrected retry.

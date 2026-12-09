@@ -1415,3 +1415,30 @@ is complete.
 | Root cause | **PASS (source finding):** the installed v24 updater called its own `_publish_retained_recovery`, so it targeted the existing v24 bundle and correctly refused different incoming recovery support. Core update must use the already syntax/ownership-verified incoming bootstrap to publish under its own versioned recovery store, leaving v24 untouched. | The original guard was correct; the update caller selected the wrong version context. The source correction does not weaken digest, ownership, or recovery validation. |
 | Focused regression | **PASS (offline, Ubuntu WSL Python 3.14.4/root, ext4 scratch):** `StockFirstBootstrapTests.test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle`, 1/1. It installs a synthetic previous recovery-store version, performs a core update, verifies the incoming versioned bundle against installed recovery support, and confirms the previous bundle remains byte-identical. | A first invocation on the Windows-mounted checkout failed the fixture's required root/secure-directory preconditions; the focused rerun used a Git-archive scratch tree on WSL ext4. No full local suite was run. |
 | Current Option 05 status | **INCOMPLETE:** recovery-v26/core-0.3.24-dev source correction is prepared for package verification; pending camera journal has not yet been resumed. | No go2rtc activation, nginx route, webcam row migration, live browser stream, or snapshot acceptance has occurred. Option 06 remains out of scope; preserve the OrcaSlicer/Mainsail upload HTTP 404. |
+
+## Option 05 camera activation rollback and recovery correction — 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Fresh native activity query | **PASS (read-only, direct target):** Moonraker returned `print_stats=standby`, `idle_timeout=Ready`, and Klipper `webhooks=ready`. | No machine-control operation occurred. |
+| Current camera state | **FAIL (physical camera acceptance):** the installed core reported 0.3.24-dev, ports 4408/4409/7125 were listening, and the camera gateway/go2rtc processes were running. Moonraker `/server/webcams/list` returned an empty list; the exact removal journal remains pending. | Native nginx still has its original approved SHA and no accepted camera route. No video or snapshot is available to claim. |
+| Rollback defect | **PASS (source finding):** activation rollback removed the native webcam row before stopping the active camera service. Registry validation rejects active Camera Support with no owned webcam row, leaving the removal journal pending and masking the original route-activation exception. Independent recovery had the same ordering issue. | The original route-activation exception remains unknown until safe recovery and a corrected activation attempt. |
+| Corrected rollback and journal recovery | **PASS (offline focused, Ubuntu WSL ext4/root):** feature service tests 40/40; recovery tests 15/15; bootstrap recovery migration/resume tests 2/2, each on Python 3.15.2 and 3.9.25. Cases verify service shutdown precedes row removal, the exact webcam-removal journal blocks only Camera Support while Fluidd/Mainsail can start, and an interrupted camera procd disable completes to disabled using only registered service resources. | No full suite was rerun. The physical core update remains pending. |
+| Target recovery preconditions | **PASS (read-only):** the pending journal is exact `remove`, `enabled=false`, `create_if_missing=false`, with the registered owner/host. The native webcam list is empty; native Moonraker/Klipper remain ready. | Recovery v27 and corrected core package must be installed transactionally before resuming the journal. Preserve all prior bundles and the approved reference. |
+
+## Option 05 pending-webcam recovery through core update — offline correction, 9 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Update precondition | **PASS (source review):** the update accepts only the exact owned camera-removal journal and verifies the currently installed versioned recovery bundle before mutation. | Any additional or mismatched journal blocks the update. |
+| Add-on startup | **PASS (offline focused):** while that exact removal journal is pending, the core update starts registered Fluidd and Mainsail but excludes Camera Support; the camera service continues to wait for its own journal. | No native service or Moonraker configuration is changed. |
+| Recovery sequencing | **PASS (offline focused):** after the core update is committed and incoming recovery v27 is retained, the update invokes that independent recovery to disable the exact camera service and reconcile the native webcam row. | If recovery fails after core commit, the new core remains installed and the journal/recovery evidence is retained; the updater does not misrepresent this as a verified rollback. |
+| Regression results | **PASS:** service/recovery suites 55/55 and bootstrap migration/resume tests 2/2 on both Python 3.15.2 and 3.9.25, run from root-owned WSL ext4 scratch. | Focused suites only; no full repository suite or physical update has run for this change. |
+| Target status | **PENDING:** the source correction is not yet committed or deployed. | Next: publish, monitor CI, package the exact commit, run mandatory checks, then let the transactional update and retained v27 recovery complete before camera reactivation. |
+
+The focused source correction advances core to `0.3.25-dev` and retained
+independent recovery to v27. Option 05 remains incomplete. The route-activation
+error, webcam restoration, nginx route activation, live video/snapshots in both
+frontends, reconnect, native Creality camera coexistence, and resource impact
+remain to be established. Do not start Option 06; preserve the OrcaSlicer/
+Mainsail upload HTTP 404 for its separate assignment.
