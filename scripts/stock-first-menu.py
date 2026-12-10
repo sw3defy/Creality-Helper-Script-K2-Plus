@@ -140,15 +140,6 @@ def run(app_root, already_verified=False, bootstrap_module=None):
         if startup_error is not None:
             ui.status("FAIL", "Verify stock integrity before using other menu actions.")
             continue
-        if choice in (3, 4, 5):
-            try:
-                bootstrap.validate_install_layout(app_root, bootstrap.validate_registry(
-                    os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root))
-                if bootstrap.run_checker(app_root, print_output=False) != 0:
-                    raise RuntimeError("Stock integrity verification failed")
-            except Exception as error:
-                ui.status("FAIL", str(error))
-                continue
         if choice == 1:
             _reference_library(ui, app_root)
         elif choice == 2:
@@ -290,12 +281,12 @@ def _camera_action(ui, app_root, bootstrap):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     try:
-        service = load(service_path, "stock_first_camera_lifecycle")
-        recovery = load(recovery_path, "stock_first_camera_lifecycle_recovery")
-        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        lifecycle = service.CameraLifecycle(app_root, manager)
-        registry = bootstrap.validate_registry(
-            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.reject_symlink_components(registry_path)
+        bootstrap.secure_file(registry_path)
+        registry = bootstrap.load_json_unique(registry_path)
+        if registry.get("schema") != 1 or registry.get("transaction_state") != "committed":
+            raise RuntimeError("Installation metadata is invalid")
         feature = registry["features"].get("camera")
         state = feature.get("transaction_state") if feature else "absent"
         if state not in ("absent", "disabled", "active"):
@@ -310,6 +301,17 @@ def _camera_action(ui, app_root, bootstrap):
             action = "install"
         if action in (None, "cancel"):
             return
+        ui.status("INFO", "Verifying selected operation...")
+        verified = bootstrap.validate_registry(registry_path, app_root)
+        bootstrap.validate_install_layout(app_root, verified)
+        if verified != registry:
+            raise RuntimeError("Installation metadata changed; reopen the menu.")
+        if bootstrap.run_checker(app_root, print_output=False) != 0:
+            raise RuntimeError("Stock integrity verification failed")
+        service = load(service_path, "stock_first_camera_lifecycle")
+        recovery = load(recovery_path, "stock_first_camera_lifecycle_recovery")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        lifecycle = service.CameraLifecycle(app_root, manager)
         if action == "health":
             healthy = lifecycle.health()
             ui.status("OK" if healthy else "FAIL",
@@ -354,12 +356,12 @@ def _fluidd_action(ui, app_root, bootstrap):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     try:
-        service = load(service_path, "stock_first_fluidd_lifecycle")
-        recovery = load(recovery_path, "stock_first_fluidd_lifecycle_recovery")
-        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        lifecycle = service.FluiddLifecycle(app_root, manager)
-        registry = bootstrap.validate_registry(
-            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.reject_symlink_components(registry_path)
+        bootstrap.secure_file(registry_path)
+        registry = bootstrap.load_json_unique(registry_path)
+        if registry.get("schema") != 1 or registry.get("transaction_state") != "committed":
+            raise RuntimeError("Installation metadata is invalid")
         feature = registry["features"].get("fluidd")
         state = feature.get("transaction_state") if feature else "absent"
         if state not in ("absent", "disabled", "active"):
@@ -375,6 +377,17 @@ def _fluidd_action(ui, app_root, bootstrap):
 
         if action in (None, "cancel"):
             return
+        ui.status("INFO", "Verifying selected operation...")
+        verified = bootstrap.validate_registry(registry_path, app_root)
+        bootstrap.validate_install_layout(app_root, verified)
+        if verified != registry:
+            raise RuntimeError("Installation metadata changed; reopen the menu.")
+        if bootstrap.run_checker(app_root, print_output=False) != 0:
+            raise RuntimeError("Stock integrity verification failed")
+        service = load(service_path, "stock_first_fluidd_lifecycle")
+        recovery = load(recovery_path, "stock_first_fluidd_lifecycle_recovery")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        lifecycle = service.FluiddLifecycle(app_root, manager)
         if action == "health":
             healthy = lifecycle.health()
             ui.status("OK" if healthy else "FAIL",
@@ -410,12 +423,12 @@ def _mainsail_action(ui, app_root, bootstrap):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     try:
-        service = load(service_path, "stock_first_mainsail_lifecycle")
-        recovery = load(recovery_path, "stock_first_mainsail_lifecycle_recovery")
-        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        lifecycle = service.MainsailLifecycle(app_root, manager)
-        registry = bootstrap.validate_registry(
-            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.reject_symlink_components(registry_path)
+        bootstrap.secure_file(registry_path)
+        registry = bootstrap.load_json_unique(registry_path)
+        if registry.get("schema") != 1 or registry.get("transaction_state") != "committed":
+            raise RuntimeError("Installation metadata is invalid")
         feature = registry["features"].get("mainsail")
         state = feature.get("transaction_state") if feature else "absent"
         if state not in ("absent", "disabled", "active"):
@@ -431,6 +444,17 @@ def _mainsail_action(ui, app_root, bootstrap):
 
         if action in (None, "cancel"):
             return
+        ui.status("INFO", "Verifying selected operation...")
+        verified = bootstrap.validate_registry(registry_path, app_root)
+        bootstrap.validate_install_layout(app_root, verified)
+        if verified != registry:
+            raise RuntimeError("Installation metadata changed; reopen the menu.")
+        if bootstrap.run_checker(app_root, print_output=False) != 0:
+            raise RuntimeError("Stock integrity verification failed")
+        service = load(service_path, "stock_first_mainsail_lifecycle")
+        recovery = load(recovery_path, "stock_first_mainsail_lifecycle_recovery")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        lifecycle = service.MainsailLifecycle(app_root, manager)
         if action == "health":
             healthy = lifecycle.health()
             ui.status("OK" if healthy else "FAIL",
