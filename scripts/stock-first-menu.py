@@ -62,30 +62,32 @@ def run(app_root, already_verified=False):
     ui = ui_module.TerminalUI()
     startup_error = None
     registry = {}
-    if not already_verified:
-        ui.progress("Verifying original Creality firmware and configuration...")
+    # Presentation only: do not hash installed payloads or audit live stock.
     try:
-        registry = bootstrap.validate_registry(
-            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
-        bootstrap.validate_install_layout(app_root, registry)
-        if (not already_verified and
-                bootstrap.run_checker(app_root, print_output=False) != 0):
-            raise RuntimeError("Stock integrity verification failed")
+        bootstrap.secure_directory(app_root, exact_mode=0o700)
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.reject_symlink_components(registry_path)
+        bootstrap.secure_file(registry_path)
+        registry = bootstrap.load_json_unique(registry_path)
+        if (registry.get("schema") != 1 or
+                registry.get("transaction_state") != "committed" or
+                not isinstance(registry.get("features"), dict)):
+            raise RuntimeError("Installation metadata is invalid")
+        for journal in (bootstrap.CORE_UPDATE_JOURNAL, bootstrap.FEATURE_UPDATE_JOURNAL):
+            if os.path.lexists(os.path.join(os.path.dirname(app_root), journal)):
+                raise RuntimeError("An interrupted transaction requires recovery")
     except Exception as error:
         startup_error = str(error)
-        ui.status("FAIL", "Stock integrity could not be verified; ordinary menu actions are blocked.")
-        ui.status("WARN", "The independent recovery entry point remains available for diagnosis.")
-    try:
-        bootstrap.load_approved_identity(app_root)
-        verified_identity = bootstrap._live_firmware_identity(app_root, "/")
-    except (OSError, RuntimeError):
-        verified_identity = None
-    info = bootstrap.display_information(
-        "VERIFIED" if startup_error is None else "UNKNOWN", verified_identity)
+        registry = {}
+        ui.status("WARN", "Installation metadata unavailable; ordinary actions blocked.")
+    info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED"}
     statuses = ui_module.safe_status_from_registry(registry)
-    statuses[3] = _fluidd_status(app_root, bootstrap, registry)
-    statuses[4] = _mainsail_status(app_root, bootstrap, registry)
-    statuses[5] = _camera_status(app_root, bootstrap, registry)
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
+        feature = registry.get("features", {}).get(name)
+        statuses[number] = ("AVAILABLE" if feature is None else
+                            "INSTALLED" if isinstance(feature, dict) and
+                            feature.get("transaction_state") in ("active", "disabled")
+                            else "UNKNOWN")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
@@ -125,6 +127,15 @@ def run(app_root, already_verified=False):
         if startup_error is not None:
             ui.status("FAIL", "Verify stock integrity before using other menu actions.")
             continue
+        if choice in (3, 4, 5):
+            try:
+                bootstrap.validate_install_layout(app_root, bootstrap.validate_registry(
+                    os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root))
+                if bootstrap.run_checker(app_root, print_output=False) != 0:
+                    raise RuntimeError("Stock integrity verification failed")
+            except Exception as error:
+                ui.status("FAIL", str(error))
+                continue
         if choice == 1:
             _reference_library(ui, app_root)
         elif choice == 2:
