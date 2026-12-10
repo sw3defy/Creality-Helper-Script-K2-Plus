@@ -987,3 +987,20 @@ the retained independent recovery bundle and changed with the corrected URL.
 The production updater refused publication and verified the prior installation
 recovery. No installed state changed. The source now advances the recovery store
 to v30; v29 and older bundles must remain byte-identical.
+
+## Official frontend WHEP POST was not routed — 10 December 2026
+
+The current physical webcam row points to `/go2rtc/api/webrtc?src=k2plus`, but
+the camera gateway only accepted its legacy custom-viewer `/webrtc` POST. The
+Mainsail server also rejected `/go2rtc/api/webrtc` as an unsupported camera
+path. Both go2rtc configuration generators also omitted `/api/webrtc` from the
+restricted `api.allow_paths` list. Official go2rtc security guidance documents
+an explicit allow-path list and includes `/api/webrtc` when WHEP signaling is
+needed: https://go2rtc.org/ . These source gaps are consistent with the
+isolated Mainsail webcam editor's `disconnected` state and no video frames;
+snapshot HTTP 200 does not validate WebRTC signaling. A focused correction now
+adds only the fixed WHEP path with native-origin and native trusted-client/
+session/auth checks, bounded SDP forwarding, and no retry. Offline tests pass,
+but the correction has not yet been deployed; actual signaling, video, and
+target authorization remain unverified. Keep Option 05 incomplete until live
+frames are observed in both frontends.

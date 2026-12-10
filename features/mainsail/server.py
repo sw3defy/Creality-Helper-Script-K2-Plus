@@ -28,7 +28,8 @@ MOONRAKER_PORT = 7125
 CAMERA_GATEWAY_HOST = "127.0.0.1"
 CAMERA_GATEWAY_PORT = 4410
 CAMERA_HTTP_PATHS = frozenset((
-    "/go2rtc/api/frame.jpeg", "/__stock_first__/camera-session"))
+    "/go2rtc/api/frame.jpeg", "/go2rtc/api/webrtc",
+    "/__stock_first__/camera-session"))
 MOONRAKER_HTTP_PREFIXES = ("/printer", "/api", "/access", "/machine", "/server")
 PROXY_HOP_HEADERS = frozenset((
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -444,6 +445,9 @@ def make_handler(root, manifest, files):
             if (parsed.path not in CAMERA_HTTP_PATHS or
                     (parsed.path == "/go2rtc/api/frame.jpeg" and
                      self.command != "GET") or
+                    (parsed.path == "/go2rtc/api/webrtc" and
+                     (self.command != "POST" or
+                      parsed.query != "src=k2plus")) or
                     (parsed.path == "/__stock_first__/camera-session" and
                      self.command not in ("POST", "DELETE", "OPTIONS"))):
                 self.send_error(404)
@@ -463,7 +467,9 @@ def make_handler(root, manifest, files):
                 else:
                     length_text = self.headers.get("Content-Length")
                     length = int(length_text) if length_text is not None else 0
-                    if length < 0 or length > 16 * 1024:
+                    maximum = (128 * 1024 if parsed.path == "/go2rtc/api/webrtc"
+                               else 16 * 1024)
+                    if length < 0 or length > maximum:
                         raise ValueError("camera request exceeds its size limit")
                     remaining = length
                     while remaining:

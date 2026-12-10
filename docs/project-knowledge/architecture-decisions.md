@@ -837,3 +837,17 @@ lock. A failure after core commit preserves the new core and durable journal
 for recovery; it must not trigger a misleading core rollback after cross-store
 recovery has started. Other pending journals remain a hard block. This is an
 offline source decision; target execution remains pending.
+
+## Official frontend camera WebRTC route — 10 December 2026
+
+Fluidd and Mainsail use the standard go2rtc WHEP endpoint
+`/go2rtc/api/webrtc?src=k2plus`. The camera gateway may expose that one POST
+route only when the query selects the fixed `k2plus` source, the request has an
+exact allowed frontend Origin, and the ingress proxy supplies the actual
+client address. Authorization must succeed through either Moonraker's
+existing trusted-client policy for that address, a short-lived gateway session,
+or a native credential validated by Moonraker. The gateway forwards a bounded
+SDP offer once to its loopback go2rtc service and never forwards credentials,
+accepts arbitrary paths/sources, or retries an ambiguous offer. Mainsail's
+owned server must proxy this same exact route; the general go2rtc management API
+remains inaccessible.

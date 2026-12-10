@@ -130,6 +130,17 @@ class MainsailServerTests(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(body)
 
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                seen.append((self.path, self.headers.get("X-StockFirst-Client-IP"),
+                             self.headers.get("Authorization"), body))
+                answer = b"v=0\r\no=- fixture\r\n"
+                self.send_response(201)
+                self.send_header("Content-Type", "application/sdp")
+                self.send_header("Content-Length", str(len(answer)))
+                self.end_headers()
+                self.wfile.write(answer)
+
         upstream = ThreadingHTTPServer(("127.0.0.1", 0), CameraFixture)
         upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
         upstream_thread.start()
@@ -161,6 +172,25 @@ class MainsailServerTests(unittest.TestCase):
             self.assertEqual(response.read(), b"\xff\xd8fixture\xff\xd9")
             self.assertEqual(seen, [("/go2rtc/api/frame.jpeg?src=k2plus",
                                      "127.0.0.1")])
+            offer = b"v=0\r\no=- browser-offer\r\n" * 1200
+            request.request("POST", "/go2rtc/api/webrtc?src=k2plus", body=offer,
+                            headers={"Host": "192.0.2.10:4409",
+                                     "Origin": "http://192.0.2.10:4409",
+                                     "Content-Type": "application/sdp",
+                                     "Authorization": "Bearer native-session",
+                                     "X-StockFirst-Client-IP": "203.0.113.1"})
+            response = request.getresponse()
+            self.assertEqual(response.status, 201)
+            self.assertTrue(response.read().startswith(b"v=0"))
+            self.assertEqual(seen[-1], ("/go2rtc/api/webrtc?src=k2plus",
+                                        "127.0.0.1", "Bearer native-session", offer))
+            request.request("POST", "/go2rtc/api/webrtc?src=other", body=offer,
+                            headers={"Host": "192.0.2.10:4409",
+                                     "Content-Type": "application/sdp"})
+            response = request.getresponse()
+            self.assertEqual(response.status, 404)
+            response.read()
+            self.assertEqual(len(seen), 2)
             request.request("GET", "/go2rtc/api/config",
                             headers={"Host": "192.0.2.10:4409"})
             response = request.getresponse()

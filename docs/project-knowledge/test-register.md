@@ -1485,3 +1485,15 @@ HFR remains **0/3**; Option 05 remains incomplete.
 | Physical follow-up | **PENDING:** publish/package the corrected source, run the production core update, migrate the owned webcam row through native Moonraker's API, and test actual signaling/video in both frontends. | If signaling still fails, inspect the failing proxy hop; do not broaden routes or authentication. Retain the OrcaSlicer/Mainsail upload HTTP 404 and do not start Option 06. |
 
 HFR remains **0/3** while the current Option 05 assignment is in progress.
+
+## Option 05 — official frontend WebRTC route correction, 10 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Current target baseline | **PASS (read-only):** Moonraker reports `standby`; Klipper reports `ready`. SSH host key matched the existing trusted pin. Core bootstrap CLI version output was unavailable through the attempted flag; the target's running owned camera and Mainsail processes were observed. | No file or service was changed by these checks. Native Moonraker/configuration and motion functions were not touched. |
+| Browser observation | **FAIL (isolated Codex browser):** Mainsail 2.19.0 displayed the owned camera row with `/go2rtc/api/webrtc?src=k2plus`, but webcam status was `disconnected`; no advancing video was observed. Both frontend snapshot endpoints returned valid JPEGs in the preceding checkpoint. | No owner desktop interaction, printer movement, heat, CFS actuation, print, or reboot. |
+| Root cause | **CONFIRMED SOURCE DEFECT:** the gateway implemented only the custom `/webrtc` POST, and the Mainsail server's camera allowlist omitted `/go2rtc/api/webrtc`; the official frontend's configured WHEP request could not reach the fixed go2rtc offer handler. | This precisely identifies a missing route; successful target playback still requires physical deployment and browser verification. |
+| Focused corrections | **PASS (Linux Docker Python 3.15.2):** camera gateway 16/16; Mainsail server 5/5; camera package generation 1/1; recovery/update fixtures 2/2 (24 total). They cover exact route/query, trusted-client and authenticated authorization, bounded one-shot offer forwarding, the narrow go2rtc API allowlist, rejection of admin paths, and recovery-v31 preservation of prior support. | No full suite was rerun. This verifies offline source behavior, not target streaming. |
+| Next | **PENDING:** commit/push source and tests; advance core/recovery payload; transactionally update core, repair Camera Support, update Mainsail, then verify WHEP/ICE/video in both frontends. | Keep native Moonraker/auth settings, motion configuration and native services unchanged; preserve all recovery/reference data and the OrcaSlicer/Mainsail upload 404 follow-up. |
+
+HFR remains **0/3**; Option 05 is still in progress.

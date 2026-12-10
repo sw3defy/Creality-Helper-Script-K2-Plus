@@ -79,7 +79,10 @@ class CameraGatewayTests(unittest.TestCase):
     def test_go2rtc_config_reuses_verified_native_loopback_camera_source(self):
         config = gateway_module.make_go2rtc_config("192.0.2.10").decode("ascii")
         self.assertIn("listen: 127.0.0.1:1984", config)
+        self.assertIn("    - /api/ws", config)
+        self.assertIn("    - /api/webrtc", config)
         self.assertIn("    - /api/frame.jpeg", config)
+        self.assertNotIn("    - /api\n", config)
         self.assertIn("    - mjpeg", config)
         self.assertIn(
             'webrtc:http://127.0.0.1:8000/call/webrtc_local#format=creality',
@@ -149,6 +152,38 @@ class CameraGatewayTests(unittest.TestCase):
         self.assertEqual(offer_request.full_url, "http://127.0.0.1:1984/api/webrtc?src=k2plus")
         self.assertIsNone(offer_request.get_header("Authorization"))
         self.assertEqual(offer_request.data, b"v=0\r\n")
+
+    def test_official_route_accepts_native_user_auth_outside_trusted_network(self):
+        opener = TrustOpener(clients=("192.0.2.0/24",))
+        gateway = self.make_gateway(opener)
+        headers = {
+            "Authorization": "Bearer native-session-token",
+            "Origin": "http://192.0.2.10:4408",
+            "X-StockFirst-Client-IP": "198.51.100.7",
+        }
+        status, answer = gateway.exchange_whep_for_client(
+            headers, "127.0.0.1", b"v=0\r\n")
+        self.assertEqual(status, 201)
+        self.assertTrue(answer.startswith(b"v="))
+        upstream = [request for request, _timeout in opener.calls
+                    if request.full_url ==
+                    "http://127.0.0.1:1984/api/webrtc?src=k2plus"]
+        self.assertEqual(len(upstream), 1)
+        self.assertEqual(upstream[0].data, b"v=0\r\n")
+        self.assertIsNone(upstream[0].get_header("Authorization"))
+        self.assertNotIn("native-session-token", repr(opener.calls[-1][0].headers))
+        with self.assertRaisesRegex(gateway_module.GatewayError,
+                                    "camera origin rejected"):
+            gateway.exchange_whep_for_client(
+                {**headers, "Origin": "http://evil.invalid"},
+                "127.0.0.1", b"v=0\r\n")
+        with self.assertRaisesRegex(gateway_module.GatewayError,
+                                    "client identity is unavailable"):
+            gateway.exchange_whep_for_client(
+                {"Authorization": "Bearer native-session-token",
+                 "Origin": "http://192.0.2.10:4408"},
+                "127.0.0.1", b"v=0\r\n")
+        self.assertEqual(len(upstream), 1)
 
     def test_api_key_uses_native_validation(self):
         gateway = self.make_gateway()
@@ -236,7 +271,7 @@ class CameraGatewayTests(unittest.TestCase):
                 gateway.exchange_whep({"Authorization": "Bearer token"}, b"v=0\r\n")
 
     def test_handler_enforces_host_origin_content_type_and_fixed_routes(self):
-        gateway = self.make_gateway()
+        gateway = self.make_gateway(TrustOpener())
         handler = gateway_module.make_handler(gateway)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -246,12 +281,16 @@ class CameraGatewayTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         base = "http://127.0.0.1:{}".format(server.server_port)
 
-        def request(path, *, method="GET", origin=None, content_type=None, body=None):
-            headers = {"Host": "192.0.2.10:4410"}
+        def request(path, *, method="GET", origin=None, content_type=None, body=None,
+                    client_ip="192.0.2.7", authorization=None):
+            headers = {"Host": "192.0.2.10:4409"}
+            headers["X-StockFirst-Client-IP"] = client_ip
             if origin is not None:
                 headers["Origin"] = origin
             if content_type:
                 headers["Content-Type"] = content_type
+            if authorization:
+                headers["Authorization"] = authorization
             req = urllib.request.Request(base + path, data=body, headers=headers,
                                          method=method)
             try:
@@ -264,11 +303,27 @@ class CameraGatewayTests(unittest.TestCase):
 
         self.assertEqual(request("/"), 200)
         self.assertEqual(request("/unknown"), 404)
-        # The retired WHEP endpoint must not be reachable through the current
-        # webrtc-go2rtc profile or accept arbitrary signaling requests.
-        self.assertEqual(request("/webrtc", method="POST", origin="http://192.0.2.10:4408",
-                                 content_type="application/sdp", body=b"v=0\r\n"), 403)
-        self.assertEqual(len(self.opener.calls), 0)
+        # The legacy custom-viewer WHEP endpoint remains credential-gated.
+        self.assertEqual(request("/webrtc", method="POST", origin="http://192.0.2.10:4409",
+                                 content_type="application/sdp", body=b"v=0\r\n"), 401)
+        # Official frontends use go2rtc's fixed WHEP URL. Native trusted-client
+        # authorization permits it without creating a Moonraker user account.
+        response = request("/go2rtc/api/webrtc?src=k2plus", method="POST",
+                           origin="http://192.0.2.10:4409",
+                           content_type="application/sdp", body=b"v=0\r\n")
+        self.assertEqual(response, 201)
+        self.assertEqual(request("/go2rtc/api/webrtc?src=other", method="POST",
+                                 origin="http://192.0.2.10:4409",
+                                 content_type="application/sdp", body=b"v=0\r\n"), 404)
+        self.assertEqual(request("/go2rtc/api/webrtc?src=k2plus", method="POST",
+                                 origin="http://192.0.2.10:4409",
+                                 content_type="application/sdp", body=b"v=0\r\n",
+                                 client_ip="198.51.100.9"), 401)
+        forwarded = [call for call in self.opener.calls
+                     if call[0].full_url ==
+                     "http://127.0.0.1:1984/api/webrtc?src=k2plus"]
+        self.assertEqual(len(forwarded), 1)
+        self.assertEqual(forwarded[0][0].data, b"v=0\r\n")
 
     def test_legacy_snapshot_session_rejects_unknown_tokens(self):
         gateway = self.make_gateway()

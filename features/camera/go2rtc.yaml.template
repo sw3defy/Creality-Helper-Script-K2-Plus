@@ -4,6 +4,7 @@ api:
   listen: 127.0.0.1:1984
   allow_paths:
     - /api/ws
+    - /api/webrtc
     - /api/frame.jpeg
 app:
   modules:

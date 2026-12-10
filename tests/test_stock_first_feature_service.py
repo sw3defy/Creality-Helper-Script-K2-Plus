@@ -68,6 +68,7 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         self.assertIn("listen: 127.0.0.1:1984", config)
         self.assertIn("    - /api/ws", config)
         self.assertIn("    - /api/frame.jpeg", config)
+        self.assertIn("    - /api/webrtc", config)
         self.assertIn("    - mjpeg\n", config)
         self.assertIn("    - webrtc", config)
         packaged = {path: value[0] for path, value in package.items()}

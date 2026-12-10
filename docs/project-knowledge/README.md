@@ -283,3 +283,17 @@ unregistered stale bootstrap bytecode file blocks the ownership guard. Camera
 installation remains blocked pending owner disposition and verified v15
 recovery. See the [camera operation manifest](../camera-option05-operation-manifest.md),
 [verified findings](verified-findings.md), and [test register](test-register.md).
+
+## Current checkpoint — Option 05 camera signaling (10 December 2026)
+
+The local checkout was at `c2e3aaf48e74652dc82a594adeb67133302cc298` before the
+current focused WHEP correction. On the target, read-only status reports
+Moonraker standby and Klipper ready; the owned go2rtc and Mainsail processes
+are running. Mainsail's camera editor remains disconnected despite a valid
+camera row and valid JPEG snapshots. Source review found the gateway and
+Mainsail proxy omitted the official `/go2rtc/api/webrtc?src=k2plus` POST route,
+and the restricted go2rtc API path list omitted `/api/webrtc`. The narrow route,
+auth and configuration corrections pass 24 focused Linux Python 3.15.2 tests,
+but are not yet committed or installed. Do not claim live camera acceptance or
+start Option 06. Preserve the OrcaSlicer/Mainsail upload HTTP 404 as a separate
+follow-up.

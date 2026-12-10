@@ -631,6 +631,7 @@ def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
         "  listen: 127.0.0.1:1984\n"
         "  allow_paths:\n"
         "    - /api/ws\n"
+        "    - /api/webrtc\n"
         "    - /api/frame.jpeg\n"
         "app:\n"
         "  modules:\n"

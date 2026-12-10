@@ -294,6 +294,34 @@ class CameraGateway:
         if not isinstance(sdp, bytes) or not sdp or len(sdp) > MAX_SDP_BYTES:
             raise GatewayError("SDP offer is empty or too large")
         self.authorize(auth_headers)
+        return self._forward_whep(sdp)
+
+    def exchange_whep_for_client(self, headers, peer, sdp):
+        """Authorize an official frontend request, then forward one fixed offer.
+
+        The native client's actual IP is supplied only by the owned reverse
+        proxy. It must match Moonraker's existing trusted-client policy, or the
+        request must carry a valid short-lived camera session/native credential.
+        """
+        if not isinstance(sdp, bytes) or not sdp or len(sdp) > MAX_SDP_BYTES:
+            raise GatewayError("SDP offer is empty or too large")
+        client_ip = self._client_ip(headers, peer)
+        origin = headers.get("Origin", "")
+        if origin not in (
+                "http://{}:4408".format(self.printer_host),
+                "http://{}:4409".format(self.printer_host)):
+            raise GatewayError("camera origin rejected")
+        session = self.session_from_headers(headers, "stock_first_camera_session")
+        if (self.camera_session_valid(session, client_ip) or
+                self.trusted_client(client_ip)):
+            return self._forward_whep(sdp)
+        if not (headers.get("Authorization") or headers.get("X-Api-Key")):
+            raise GatewayError("native authorization is required")
+        self.authorize(headers)
+        return self._forward_whep(sdp)
+
+    def _forward_whep(self, sdp):
+        """Send one bounded offer to the sole configured camera source."""
         # No caller-controlled path, query, headers or source. No retries.
         url = self.go2rtc + "/api/webrtc?src=" + WHEP_SOURCE
         try:
@@ -392,6 +420,7 @@ def make_go2rtc_config(printer_host):
             "  listen: 127.0.0.1:1984\n"
             "  allow_paths:\n"
             "    - /api/ws\n"
+            "    - /api/webrtc\n"
             "    - /api/frame.jpeg\n"
             "app:\n"
             "  modules:\n"
@@ -769,8 +798,15 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
                                                              int(CAMERA_SESSION_TTL)))
                 return self._send(204, b"", "text/plain; charset=utf-8",
                                   {"Set-Cookie": cookie})
-            if self.path != "/webrtc":
+            parsed = urllib.parse.urlsplit(self.path)
+            standard_route = parsed.path == "/go2rtc/api/webrtc"
+            legacy_viewer_route = self.path == "/webrtc"
+            if not standard_route and not legacy_viewer_route:
                 return self._send(404, b"not found", "text/plain; charset=utf-8")
+            if standard_route and not self._fixed_query(parsed.query):
+                return self._send(404, b"not found", "text/plain; charset=utf-8")
+            if standard_route and not self._valid_frontend_origin():
+                return self._send(403, b"origin rejected", "text/plain; charset=utf-8")
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/sdp":
                 return self._send(415, b"SDP required", "text/plain; charset=utf-8")
             try:
@@ -783,8 +819,14 @@ def make_handler(gateway, viewer_dir=None, *, health_payload=None,
             if len(sdp) != length:
                 return self._send(400, b"incomplete SDP offer", "text/plain; charset=utf-8")
             try:
-                status, answer = gateway.exchange_whep(self.headers, sdp)
+                if standard_route:
+                    status, answer = gateway.exchange_whep_for_client(
+                        self.headers, self.client_address[0], sdp)
+                else:
+                    status, answer = gateway.exchange_whep(self.headers, sdp)
             except GatewayError as exc:
+                if standard_route:
+                    return self._camera_error(exc)
                 # Expose only fixed safe error strings, never credential details.
                 message = str(exc)
                 status = 401 if message in ("native authorization is required",
