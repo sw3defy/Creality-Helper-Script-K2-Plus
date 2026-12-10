@@ -24,8 +24,6 @@ import struct
 import subprocess
 import tempfile
 import time
-import urllib.error
-import urllib.request
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
@@ -594,6 +592,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                         if type(port) is not int:
                             raise RuntimeError("{} service port is invalid".format(
                                 feature_id.capitalize()))
+                        import urllib.request
                         with urllib.request.urlopen(
                                 "http://127.0.0.1:{}/healthz".format(port),
                                 timeout=1.0) as response:
@@ -1370,6 +1369,8 @@ def detect_firmware_version(verified_identity=None, system_root="/"):
 
 
 def detect_printer_state(timeout=2.0):
+    import urllib.error
+    import urllib.request
     request = urllib.request.Request(
         "http://localhost:7125/printer/objects/query?print_stats=state",
         headers={"Accept": "application/json"}, method="GET")
@@ -1395,6 +1396,8 @@ def detect_cfs_hardware(timeout=2.0):
                "filament_slots": "UNKNOWN", "api": "UNAVAILABLE",
                "disconnected_units": 0, "unused_entries": 0,
                "unknown_entries": 0, "contradictory_entries": 0}
+    import urllib.error
+    import urllib.request
     request = urllib.request.Request(
         "http://127.0.0.1:7125/printer/objects/query?box",
         headers={"Accept": "application/json"}, method="GET")
