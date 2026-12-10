@@ -290,6 +290,17 @@ class StockFirstRecoveryTests(unittest.TestCase):
             class MenuBootstrap:
                 REGISTRY_NAME = "ownership-registry.json"
 
+                APP_VERSION = "test"
+                CORE_UPDATE_JOURNAL = ".core-test-journal"
+                FEATURE_UPDATE_JOURNAL = ".feature-test-journal"
+
+                secure_directory = staticmethod(lambda *args, **kwargs: None)
+                secure_file = staticmethod(lambda *args, **kwargs: None)
+                reject_symlink_components = staticmethod(lambda *args: None)
+                load_json_unique = staticmethod(lambda *args: {
+                    "schema": 1, "transaction_state": "committed", "features": {}})
+                detect_device_identity = staticmethod(lambda *args: {})
+
                 @staticmethod
                 def validate_registry(*_args):
                     return {"features": {}}
