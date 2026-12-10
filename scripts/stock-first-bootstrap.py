@@ -1980,18 +1980,27 @@ def _resume_pending_camera_webcam_transaction(install, library, key,
     return True
 
 
+def _timed_step(ui, label, operation, *args, **kwargs):
+    """Report elapsed operation time without changing its result or exception."""
+    started = time.monotonic()
+    try:
+        return operation(*args, **kwargs)
+    finally:
+        ui.progress("[TIME] {}: {:.3f} s".format(label, time.monotonic() - started))
+
+
 def update_installation(source_root, udisk_root, install, system_root, ui,
                         logger=None, confirmation=None, staged_checker=None,
                         preflight=None, verified_identity=None,
                         incoming_checker=None, post_install_checker=None):
     """Stage and exchange the core while preserving reference bytes exactly."""
     ui.progress("Verifying the incoming Helper Script package...")
-    package_before = _source_package_digest(source_root)
-    _verify_source_syntax(source_root)
+    package_before = _timed_step(ui, "Incoming component hashes", _source_package_digest, source_root)
+    _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root)
     if preflight:
         preflight_result = preflight(udisk_root, source_root)
     else:
-        preflight_result = automatic_preflight(
+        preflight_result = _timed_step(ui, "Automatic preflight", automatic_preflight,
             udisk_root, source_root, system_root=system_root,
             verified_identity=verified_identity)
     if _source_package_digest(source_root) != package_before:
@@ -2076,7 +2085,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         prior_bootstrap.verify_retained_recovery(
             prior_bundle, pending_key, pending_identity["build_fingerprint"])
     ui.progress("Validating live stock with the incoming integrity checker...")
-    if check_with_incoming(install) != 0:
+    if _timed_step(ui, "Live stock integrity", check_with_incoming, install) != 0:
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
     fluidd_presentation = _prepare_legacy_fluidd_presentation(
         source_root, install, previous_registry, system_root=system_root)
@@ -2152,13 +2161,13 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         staged_check = staged_checker or (
             lambda path: run_checker(path, print_output=False, logger=logger,
                                      event="staged_incoming_integrity_check"))
-        if not _verify_install_tree(stage, staged_check):
+        if not _timed_step(ui, "Staged installation verification", _verify_install_tree, stage, staged_check):
             raise RuntimeError("The staged update failed ownership or stock integrity verification.")
         if os.path.isdir(os.path.join(udisk_root, "stock-reference")):
             ui.progress("Verifying the device reference and retaining independent recovery...")
             ref, library, key, identity = _reference_context(
                 source_root, udisk_root, system_root, preflight_result)
-            reference = ref.validate_reference(os.path.join(library, key))
+            reference = _timed_step(ui, "Stock reference verification", ref.validate_reference, os.path.join(library, key))
             if reference["firmware_identity"] != identity:
                 raise RuntimeError("The existing stock reference belongs to another identity.")
             incoming_bootstrap = _import_module(
@@ -2220,7 +2229,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             installed_check = lambda path: run_checker(
                 path, print_output=False, logger=logger,
                 event="installed_post_update_integrity_check")
-        if not _verify_install_tree(install, installed_check):
+        if not _timed_step(ui, "Post-publication verification", _verify_install_tree, install, installed_check):
             raise RuntimeError("The updated installation failed post-publication verification.")
         if _verify_install_ownership(install) != registry:
             raise RuntimeError("Installed feature ownership changed during core publication.")
