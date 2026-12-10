@@ -81,6 +81,18 @@ def run(app_root, already_verified=False):
         registry = {}
         ui.status("WARN", "Installation metadata unavailable; ordinary actions blocked.")
     info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED"}
+    try:
+        approved = bootstrap.load_approved_identity(app_root)
+        observed = bootstrap.detect_device_identity(approved)
+        for key in ("model", "model_code", "firmware", "architecture",
+                    "platform", "os", "openwrt_version", "firmware_warning"):
+            info[key] = observed.get(key, "UNKNOWN")
+        info["firmware_validation"] = "NOT AUDITED"
+    except (OSError, RuntimeError, ValueError):
+        pass
+    # Avoid network service probes on presentation. Health is on demand.
+    info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
+        os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
     statuses = ui_module.safe_status_from_registry(registry)
     for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
         feature = registry.get("features", {}).get(name)
