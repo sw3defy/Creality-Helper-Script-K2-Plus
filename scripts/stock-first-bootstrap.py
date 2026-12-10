@@ -2825,7 +2825,8 @@ def main(argv=None):
         menu_path = os.path.join(existing, "scripts", "stock-first-menu.py")
         reject_symlink_components(menu_path)
         secure_file(menu_path, exact_mode=0o700)
-        return _import_module(menu_path, "stock_first_menu").run(existing)
+        return _import_module(menu_path, "stock_first_menu").run(
+            existing, bootstrap_module=sys.modules[__name__])
     install = bootstrap(args.source_root, args.udisk_root, update=args.update)
     if install is None:
         return 0
