@@ -2807,6 +2807,16 @@ def main(argv=None):
     parser.add_argument("--update", action="store_true",
                         help="safely update an existing development installation")
     args = parser.parse_args(argv)
+    # Existing installation: menu presentation is read-only. The menu
+    # retains operation guards and blocks ordinary actions on pending journals.
+    existing = os.path.join(args.udisk_root, APP_NAME)
+    if args.menu and not args.update and os.path.lexists(existing):
+        reject_symlink_components(existing)
+        secure_directory(existing, exact_mode=0o700)
+        menu_path = os.path.join(existing, "scripts", "stock-first-menu.py")
+        reject_symlink_components(menu_path)
+        secure_file(menu_path, exact_mode=0o700)
+        return _import_module(menu_path, "stock_first_menu").run(existing)
     install = bootstrap(args.source_root, args.udisk_root, update=args.update)
     if install is None:
         return 0
