@@ -8,6 +8,7 @@ request is made; ambiguous upstream failures are returned without retry.
 """
 
 import argparse
+import base64
 import hashlib
 import http.client
 import http.server
@@ -37,6 +38,8 @@ DEFAULT_GO2RTC = "http://127.0.0.1:1984"
 WHEP_SOURCE = "k2plus"
 MAX_SDP_BYTES = 128 * 1024
 MAX_ANSWER_BYTES = 128 * 1024
+MAX_WEBSOCKET_HEADER = 65536
+PROXY_IO_TIMEOUT = 30.0
 HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9._~-]{1,8192}$")
 API_KEY_RE = re.compile(r"^[A-Za-z0-9._~-]{1,256}$")
