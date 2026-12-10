@@ -54,11 +54,12 @@ def load(path, name):
     return module
 
 
-def run(app_root, already_verified=False):
+def run(app_root, already_verified=False, bootstrap_module=None):
     ui_module = load(os.path.join(app_root, "scripts", "stock-first-ui.py"),
                      "stock_first_ui")
-    bootstrap = load(os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
-                     "stock_first_bootstrap")
+    bootstrap = bootstrap_module if bootstrap_module is not None else load(
+        os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
+        "stock_first_bootstrap")
     ui = ui_module.TerminalUI()
     startup_error = None
     registry = {}
