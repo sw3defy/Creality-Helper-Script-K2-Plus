@@ -1,6 +1,6 @@
 # Creality K2 Plus — Helper Script
 
-## Development status — 3 December 2026
+## Development status — 8 December 2026
 
 **Public installation and executable releases are disabled.** Do not run legacy installer commands or treat current development work as a production release. Existing installations are not automatically changed.
 
@@ -16,9 +16,15 @@ These are architectural requirements, not a declaration of physical feature acce
 
 ### Current development evidence
 
-The next development core package is `0.3.8-dev`; it fixes the Option 04 Mainsail menu dispatch so it reaches the existing independently owned Mainsail v2.19.0 lifecycle on port 4409. This code has not been installed on the printer. GitHub Actions run [47186300940](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47186300940) passed all 293 tests on Python 3.9.25 and 3.15.2 with Node.js and no skips. Earlier focused Fluidd route/lifecycle evidence remains 154/154. These offline checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
+**Development update — 8 December 2026**
 
-Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Mainsail target preflight/install is pending explicit owner approval; Full Fluidd target acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
+Full Fluidd (4408) and Full Mainsail (4409) have demonstrated concurrent operation with Creality Print during an extended native print, as reported on 6 December. Broader acceptance remains pending.
+
+Option 05 camera source integration is complete: the candidate core 0.3.22-dev / independent recovery v24 retains the proven Creality go2rtc source, restricts camera access, supports existing trusted clients without mandatory user accounts, and integrates reversible nginx routing on 4408 and 4409. Native Moonraker source, configuration and trust policy remain unchanged in the proposed correction. [CI run 48143001613](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/48143001613) passed 385 tests on each of Python 3.9.25 and 3.15.2; the [published checkpoint](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/008b9e87fe9710b172c4f31a966dc15e4d6afd33) also passed CI.
+
+Physical acceptance is still pending. The next step is read-only target nginx inspection and exact route-diff review before deployment approval. Live video, snapshots, reconnect, simultaneous viewing, resource use and Fluidd camera profile persistence remain unverified. The OrcaSlicer upload HTTP 404 on Mainsail 4409 is queued for correction after camera acceptance; Fluidd upload remains unverified. Option 06 has not started. The Home-Z incident cause remains unresolved; physical motion testing remains suspended.
+
+Legacy support is discontinued. Public installation and executable releases remain disabled; no release date is announced. Thank you for your patience and contributions.
 
 ### History and links
 
