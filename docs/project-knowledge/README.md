@@ -1,5 +1,25 @@
 # Project knowledge
 
+## Master Assignment 02 — current performance checkpoint (11 December 2026)
+
+The target update remains on the installed core 0.3.31-dev/recovery v33.
+Attempts using the earlier package measured 255.868 s and 255.010 s for the
+live stock check and were safely declined before transaction mutation. An
+instrumented read-only scan passed in 239.352 s; its enumerated native root
+walks totaled about 7.3 s. Source review traced the remaining dominant work to
+revalidating the complete captured reference library and repeated Fluidd tree
+hashing during the presentation check. The individual nested durations were
+not measured.
+
+A local offline-tested correction separates reference-manifest identity from
+comprehensive reference content auditing and applies the operation-scoped path
+to core update checks. Live native roots and the relevant Fluidd presentation
+trees remain verified. Explicit integrity audits and recovery still verify
+complete reference contents. Focused offline results are in the test register;
+the corrected package and target timing are pending. The published baseline is
+`50bc90b399715bd8e719c8a0fbce855975775eb5` with passing Actions run
+`48776944361`; current edits are not yet published.
+
 ## Active architecture candidate — 11 December 2026
 
 Master Assignment 01 has an offline implementation candidate in source

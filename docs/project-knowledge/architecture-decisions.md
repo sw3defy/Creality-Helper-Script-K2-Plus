@@ -957,3 +957,26 @@ SDP offer once to its loopback go2rtc service and never forwards credentials,
 accepts arbitrary paths/sources, or retries an ambiguous offer. Mainsail's
 owned server must proxy this same exact route; the general go2rtc management API
 remains inaccessible.
+
+# Routine update verification must not re-audit the full reference library
+
+**Decision (11 December 2026):** the incoming core-update path uses the
+integrity checker's operation-scoped mode. It still hashes the live protected
+native roots and relevant live Fluidd trees, verifies the exact approved
+reference manifest identity, and checks affected Helper Script ownership. It
+does not rehash every file in the large ROM and working-snapshot library just
+to establish that identity. The update also validates the retained recovery
+bundle and the exact approved checker/reference files it uses.
+
+The checker default remains comprehensive: explicit stock-integrity audits and
+recovery validate the full reference ROM and working trees. Any interrupted
+transaction or inconsistent evidence escalates to that comprehensive path.
+Operation-scoped results are not described as comprehensive stock-reference
+content audits and are not cached across operations.
+
+The evidence was the physical target scan on 11 December 2026: instrumented
+native root walks totaled about 7.3 seconds within a 239.352-second checker
+run; source tracing located the dominant additional work in full reference-tree
+and mounted-Fluidd hashing from `registered_procd_additions()`. The exact
+reference subcall time was not separately measured. Target performance after
+this correction is pending; offline results are in the test register.

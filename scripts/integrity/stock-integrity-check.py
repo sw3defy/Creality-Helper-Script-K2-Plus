@@ -524,7 +524,8 @@ def reconcile_reference_scope(rom, firmware, active, worker_identity=None):
 
 
 def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
-                               native_nginx_path="/etc/nginx/nginx.conf"):
+                               native_nginx_path="/etc/nginx/nginx.conf",
+                               reference_scope="comprehensive"):
     """Return only exact, hash-verified procd additions in the ownership registry."""
     registry_path = os.path.join(app_root, "ownership-registry.json")
     try:
@@ -542,7 +543,8 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
     result = set()
     for feature_id, feature in registry["features"].items():
         if isinstance(feature, dict) and "presentation" in feature:
-            verify_fluidd_presentation(feature, app_root)
+            verify_fluidd_presentation(feature, app_root,
+                                       reference_scope=reference_scope)
         if isinstance(feature, dict) and "nginx_route" in feature:
             if feature_id != "camera" or feature.get("version") != "1.9.15":
                 raise RuntimeError("Native nginx change has an unrecognized Helper Script owner")
@@ -681,7 +683,8 @@ def _load_owned_module(path, name):
     return module
 
 
-def verify_fluidd_presentation(feature, app_root):
+def verify_fluidd_presentation(feature, app_root, *,
+                               reference_scope="comprehensive"):
     """Verify native Fluidd against its approved ROM tree through mount states."""
     presentation = feature.get("presentation")
     if not isinstance(presentation, dict) or set(presentation) != {
@@ -709,7 +712,12 @@ def verify_fluidd_presentation(feature, app_root):
     identity = presentation["reference_identity_sha256"]
     library = os.path.join(os.path.dirname(app_root), "stock-reference")
     reference_root = os.path.join(library, identity)
-    manifest = reference.validate_reference(reference_root)
+    if reference_scope == "comprehensive":
+        manifest = reference.validate_reference(reference_root)
+    elif reference_scope == "operation":
+        manifest = reference.validate_reference_manifest(reference_root)
+    else:
+        raise RuntimeError("Fluidd presentation reference scope is invalid")
     if (manifest.get("manifest_sha256") != presentation["reference_manifest_sha256"] or
             manifest.get("firmware_identity_sha256") != identity):
         raise RuntimeError("Fluidd route does not match the approved device reference")
@@ -1188,10 +1196,13 @@ def same_config_metadata_except_digest(reference, current):
                for key in ("type", "mode", "uid", "gid"))
 
 def main():
-    if len(sys.argv) != 5:
+    operation_scoped = len(sys.argv) == 6 and sys.argv[5] == "--operation-scoped"
+    if len(sys.argv) != (6 if operation_scoped else 5):
         raise RuntimeError(
-            "Usage: checker.py baseline.json baseline.sha256 inventory.json inventory.sha256"
+            "Usage: checker.py baseline.json baseline.sha256 inventory.json inventory.sha256 [--operation-scoped]"
         )
+    if operation_scoped:
+        print("[SCOPE] Live native roots and relevant feature state; full reference-library content audit not included")
 
     baseline_path = os.path.abspath(sys.argv[1])
     checksum_path = os.path.abspath(sys.argv[2])
@@ -1259,7 +1270,8 @@ def main():
         if os.path.lexists(root):
             collect(root, active)
 
-    registered_procd = registered_procd_additions()
+    registered_procd = registered_procd_additions(
+        reference_scope="operation" if operation_scoped else "comprehensive")
     needs_worker_identity = any(
         path in active and path not in rom for path in NGINX_RUNTIME_DIRECTORIES)
     firmware = reconcile_reference_scope(
@@ -1514,7 +1526,11 @@ def main():
         return 2
 
     print("")
-    print("Stock integrity V3: PASS")
+    if operation_scoped:
+        print("Stock integrity V3 (operation-scoped): PASS")
+        print("Full Stock Reference Library content audit: NOT RUN")
+    else:
+        print("Stock integrity V3: PASS")
     print("No automatic restoration performed")
     return 0
 

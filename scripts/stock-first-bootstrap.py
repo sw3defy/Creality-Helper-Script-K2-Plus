@@ -2378,7 +2378,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     if package_after_preflight != package_before:
         raise RuntimeError("Incoming update package changed during preflight.")
 
-    def check_with_incoming(path, event="incoming_integrity_check"):
+    def check_with_incoming(path, event="incoming_integrity_check", *,
+                            operation_scoped=False):
         _verify_install_ownership(path)
         reference = os.path.join(path, *APPROVED_DIR.split("/"))
         checker_path = os.path.join(source_root, "scripts", "integrity",
@@ -2388,7 +2389,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         else:
             result = run_checker_file(checker_path, reference,
                                       print_output=False, logger=logger,
-                                      event=event)
+                                      event=event,
+                                      operation_scoped=operation_scoped)
         if incoming_checker is not None and logger:
             logger.record(event, {"returncode": result,
                                   "checker_role": "incoming-package"})
@@ -2457,7 +2459,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         prior_bootstrap.verify_retained_recovery(
             prior_bundle, pending_key, pending_identity["build_fingerprint"])
     ui.progress("Validating live stock with the incoming integrity checker...")
-    if _timed_step(ui, "Live stock integrity", check_with_incoming, install) != 0:
+    if _timed_step(ui, "Live stock integrity (operation-scoped)", check_with_incoming, install,
+                   operation_scoped=True) != 0:
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
     fluidd_presentation = _prepare_legacy_fluidd_presentation(
         source_root, install, previous_registry, system_root=system_root)
@@ -2533,14 +2536,17 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
         staged_check = staged_checker or (
             lambda path: run_checker(path, print_output=False, logger=logger,
-                                     event="staged_incoming_integrity_check"))
+                                     event="staged_incoming_integrity_check",
+                                     operation_scoped=True))
         if not _timed_step(ui, "Staged installation verification", _verify_install_tree, stage, staged_check):
             raise RuntimeError("The staged update failed ownership or stock integrity verification.")
         if os.path.isdir(os.path.join(udisk_root, "stock-reference")):
             ui.progress("Verifying the device reference and retaining independent recovery...")
             ref, library, key, identity = _reference_context(
                 source_root, udisk_root, system_root, preflight_result)
-            reference = _timed_step(ui, "Stock reference verification", ref.validate_reference, os.path.join(library, key))
+            reference = _timed_step(
+                ui, "Stock reference identity verification",
+                ref.validate_reference_manifest, os.path.join(library, key))
             if reference["firmware_identity"] != identity:
                 raise RuntimeError("The existing stock reference belongs to another identity.")
             incoming_bootstrap = _import_module(
@@ -2623,7 +2629,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         else:
             installed_check = lambda path: run_checker(
                 path, print_output=False, logger=logger,
-                event="installed_post_update_integrity_check")
+                event="installed_post_update_integrity_check",
+                operation_scoped=True)
         if not _timed_step(ui, "Post-publication verification", _verify_install_tree, install, installed_check):
             raise RuntimeError("The updated installation failed post-publication verification.")
         if _verify_install_ownership(install) != registry:
@@ -3114,12 +3121,14 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
 
 
 def run_checker_file(checker, reference, print_output=True, logger=None,
-                     event="integrity_check"):
+                     event="integrity_check", *, operation_scoped=False):
     args = [sys.executable, checker,
             os.path.join(reference, REFERENCE_FILES[0]),
             os.path.join(reference, REFERENCE_FILES[1]),
             os.path.join(reference, REFERENCE_FILES[2]),
             os.path.join(reference, REFERENCE_FILES[3])]
+    if operation_scoped:
+        args.append("--operation-scoped")
     args.insert(1, "-B")
     result = subprocess.run(args, check=False,
                             stdout=None if print_output else subprocess.PIPE,
@@ -3136,11 +3145,12 @@ def run_checker_file(checker, reference, print_output=True, logger=None,
 
 
 def run_checker(app_root, print_output=True, logger=None,
-                event="installed_integrity_check"):
+                event="installed_integrity_check", *, operation_scoped=False):
     checker = os.path.join(app_root, "scripts", "integrity",
                            "stock-integrity-check.py")
     reference = os.path.join(app_root, *APPROVED_DIR.split("/"))
-    result = run_checker_file(checker, reference, print_output, logger, event)
+    result = run_checker_file(checker, reference, print_output, logger, event,
+                              operation_scoped=operation_scoped)
     reference_module = os.path.join(app_root, "scripts", "stock-first-reference.py")
     library = os.path.join(os.path.dirname(app_root), "stock-reference")
     try:

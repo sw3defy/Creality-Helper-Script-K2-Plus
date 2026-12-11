@@ -1,5 +1,25 @@
 # Verified findings
 
+## Master Assignment 02 — live update-check timing attribution — physical diagnostic/source review — 11 December 2026
+
+- The incoming 0.3.33-dev/v35 update attempt measured its live stock check at
+  255.010 s and was declined before the transaction journal. A separate
+  instrumented read-only checker passed in 239.352 s. This physical diagnostic
+  scan counted 865 firmware references and six config references; measured
+  native ROM/active root inventory calls totaled about 7.3 s.
+- Source review found `registered_procd_additions()` calls the Fluidd
+  presentation verifier, which calls `validate_reference()` across the full
+  ROM and working-snapshot trees, then hashes Fluidd presentation trees. The
+  subcalls were not individually timed; the attribution is supported by the
+  main scan timing and per-root measurements but remains a source-based
+  localization rather than a subcall benchmark.
+- The checker now has an explicit routine-operation scope. It retains live
+  protected-root and exact relevant Fluidd tree verification, and verifies
+  the private reference manifest identity without rehashing unrelated captured
+  tree contents. The default explicit integrity path and recovery still
+  perform full reference-tree validation. Offline tests passed; the target has
+  not yet run this correction.
+
 ## Master Assignment 01B — bounded service readiness — offline source/test evidence — 11 December 2026
 
 - Main-menu feature status now reads registry metadata only; it reports active

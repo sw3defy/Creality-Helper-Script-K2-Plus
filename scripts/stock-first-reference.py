@@ -434,6 +434,70 @@ def validate_reference(reference_path):
     return manifest
 
 
+def validate_reference_manifest(reference_path):
+    """Validate the immutable reference identity/manifest without rehashing its trees.
+
+    This is for routine operations that have already verified the retained recovery
+    bundle and need to bind a component to the approved reference identity. Explicit
+    integrity audits and recovery must continue to call validate_reference().
+    """
+    reference_path = os.path.abspath(reference_path)
+    try:
+        root_info = os.lstat(reference_path)
+        library_info = os.lstat(os.path.dirname(reference_path))
+        if (not stat.S_ISDIR(root_info.st_mode) or stat.S_ISLNK(root_info.st_mode) or
+                not stat.S_ISDIR(library_info.st_mode) or
+                stat.S_ISLNK(library_info.st_mode) or
+                stat.S_IMODE(library_info.st_mode) != 0o700 or
+                stat.S_IMODE(root_info.st_mode) != 0o700 or
+                root_info.st_uid != library_info.st_uid or
+                root_info.st_gid != library_info.st_gid or
+                set(os.listdir(reference_path)) != {
+                    "manifest.json", "original-rom", "working-snapshot"}):
+            raise ReferenceError("Reference root metadata is invalid.")
+        for name in ("original-rom", "working-snapshot"):
+            child = os.path.join(reference_path, name)
+            info = os.lstat(child)
+            if (not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or
+                    stat.S_IMODE(info.st_mode) != 0o700 or
+                    info.st_uid != root_info.st_uid or info.st_gid != root_info.st_gid):
+                raise ReferenceError("Reference content root metadata is invalid.")
+        manifest_path = os.path.join(reference_path, "manifest.json")
+        info = os.lstat(manifest_path)
+        if (not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode) or
+                info.st_nlink != 1 or info.st_uid != root_info.st_uid or
+                info.st_gid != root_info.st_gid or stat.S_IMODE(info.st_mode) != 0o600):
+            raise ReferenceError("Reference manifest metadata is invalid.")
+        with open(manifest_path, "rb") as stream:
+            raw = stream.read()
+
+        def unique_object(pairs):
+            value = {}
+            for key, item in pairs:
+                if key in value:
+                    raise ReferenceError("Reference manifest has duplicate keys.")
+                value[key] = item
+            return value
+
+        manifest = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+        if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA or
+                manifest.get("state") != "committed" or
+                manifest.get("firmware_identity_sha256") != os.path.basename(reference_path) or
+                not isinstance(manifest.get("rom_entries"), list) or
+                not isinstance(manifest.get("working_entries"), list)):
+            raise ReferenceError("Reference manifest identity or structure is invalid.")
+        expected = manifest.get("manifest_sha256")
+        if (not isinstance(expected, str) or len(expected) != 64 or
+                any(char not in "0123456789abcdef" for char in expected) or
+                expected != _digest(_canonical(
+                    {key: value for key, value in manifest.items()
+                     if key != "manifest_sha256"}))):
+            raise ReferenceError("Reference manifest integrity check failed.")
+        return manifest
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise ReferenceError("Reference manifest could not be verified.") from error
+
+
 def append_history(library_root, event, firmware_identity_sha256, details=None,
                    clock=None):
     """Append a chained, private chronology record without raw device data."""

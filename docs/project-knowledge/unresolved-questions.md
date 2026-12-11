@@ -1,5 +1,19 @@
 # Unresolved questions
 
+## Master Assignment 02 — target performance after scoped correction (11 December 2026)
+
+- The target's 0.3.33-dev/recovery-v35 update has not yet been rerun with the
+  operation-scoped checker. The two measured attempts using the prior package
+  took 255.868 s and 255.010 s and were safely canceled before mutation.
+- Source tracing identified repeated full reference-library validation inside
+  presentation checking as the dominant extra work; the individual nested
+  function durations were not captured. The new offline-tested correction
+  avoids that unrelated content rehash during routine updates while retaining
+  full checks for explicit audits and recovery. Actual target scan and total
+  core-update duration remain UNKNOWN until a fresh package is installed.
+- Startup, menu, feature operation and user health timings on the printer are
+  also still unmeasured. No motion/heating/CFS/reboot tests are in scope.
+
 ## Master Assignment 01B — bounded health-check acceptance — 11 December 2026
 
 - The new frontend status and service-health paths are covered by focused Linux

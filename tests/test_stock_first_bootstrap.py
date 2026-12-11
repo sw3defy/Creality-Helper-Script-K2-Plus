@@ -1457,6 +1457,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertTrue(all(path.suffix != ".pyc" for path in self.install.rglob("*")))
         self.assertTrue(bootstrap.sys.dont_write_bytecode)
 
+    def test_operation_scoped_checker_option_is_explicit_and_opt_in(self):
+        completed = types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        with mock.patch.object(bootstrap.subprocess, "run", return_value=completed) as run:
+            self.assertEqual(bootstrap.run_checker_file(
+                "/checker.py", "/reference", print_output=False,
+                operation_scoped=True), 0)
+            scoped_args = run.call_args.args[0]
+            self.assertEqual(scoped_args[-1], "--operation-scoped")
+        with mock.patch.object(bootstrap.subprocess, "run", return_value=completed) as run:
+            self.assertEqual(bootstrap.run_checker_file(
+                "/checker.py", "/reference", print_output=False), 0)
+            self.assertNotIn("--operation-scoped", run.call_args.args[0])
+
     def test_native_python_ignores_legacy_adjacent_bytecode_when_loading_source(self):
         with tempfile.TemporaryDirectory() as directory:
             source = pathlib.Path(directory) / "legacy_probe.py"

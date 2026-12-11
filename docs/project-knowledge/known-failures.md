@@ -1090,3 +1090,22 @@ superseded; do not deploy it as containing the fix. Current source candidate is
 corrected candidate attempt under Master Assignment 02. Target measurements
 remain outstanding pending publication, package verification, and fresh
 preflight.
+# Master Assignment 02 — slow live stock check
+
+On 11 December 2026 the authorized 0.3.33-dev/v35 update attempt measured
+255.010 seconds for live stock integrity and was declined before any transaction
+journal or publication. A separate instrumented read-only checker passed in
+239.352 seconds. The target's native root inventory walks were individually
+measured at about 7.3 seconds total. Source review showed that the subsequent
+registered-procd/Fluidd presentation validation rehashed the complete ROM and
+working Stock Reference Library and repeated Fluidd tree hashing. The precise
+time inside each nested operation was not measured, so this is a source-traced
+cause supported by the phase timings, not a separately timed subphase result.
+
+The corrective candidate separates reference manifest identity from full
+reference content verification. Routine core-update checks use the operation
+scope while preserving live native inventory and relevant Fluidd tree checks;
+explicit comprehensive checks and recovery retain full content verification.
+Focused offline tests pass, but target timing and deployment remain pending.
+The earlier attempt caused no filesystem transaction and changed no installed
+files or services.

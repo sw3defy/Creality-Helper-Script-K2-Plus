@@ -348,6 +348,35 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 "native-visible")
         self.assertEqual(mount_module.tree_digest.call_count, 2)
 
+    def test_operation_scope_uses_reference_manifest_without_full_tree_audit(self):
+        package = "1" * 64
+        presentation = {
+            "schema": 1, "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": "/tmp/stock-first-fluidd-" + package,
+            "native_tree_sha256": "2" * 64, "public_tree_sha256": "3" * 64,
+            "package_sha256": package, "reference_identity_sha256": "4" * 64,
+            "reference_manifest_sha256": "5" * 64,
+        }
+        mount_module = mock.Mock()
+        mount_module._read_mountinfo.return_value = "synthetic mountinfo"
+        mount_module.mount_targets.return_value = []
+        mount_module.tree_digest.return_value = "2" * 64
+        reference_module = mock.Mock()
+        reference_module.validate_reference_manifest.return_value = {
+            "manifest_sha256": "5" * 64,
+            "firmware_identity_sha256": "4" * 64,
+        }
+        with mock.patch.object(integrity, "_load_owned_module",
+                               side_effect=[mount_module, reference_module]):
+            self.assertEqual(integrity.verify_fluidd_presentation(
+                {"presentation": presentation}, str(ROOT / "synthetic-app"),
+                reference_scope="operation"), "native-visible")
+        reference_module.validate_reference_manifest.assert_called_once()
+        reference_module.validate_reference.assert_not_called()
+        self.assertEqual(mount_module.tree_digest.call_count, 2)
+
     def test_disabled_fluidd_cannot_leave_full_route_mounted(self):
         package = "1" * 64
         native = "2" * 64

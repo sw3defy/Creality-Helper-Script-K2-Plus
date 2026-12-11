@@ -2,20 +2,28 @@
 
 ## Current development checkpoint — 11 December 2026
 
+**Master Assignment 02 is active.** The owner authorized controlled core
+performance acceptance with motion, heat, CFS actuation, firmware changes, and
+reboot still prohibited. The 0.3.33-dev/v35 update has not been installed: two
+attempts were safely canceled before mutation after live stock checks took
+255.868 s and 255.010 s. Source tracing found repeated full reference-library
+verification in the routine presentation check. An offline-tested scoped
+correction is now under review; no target timing has yet been established with
+it. The target remains on the last verified 0.3.31-dev/v33 state until a new
+package passes CI and fresh preflight.
+
 The active development branch contains an offline core architecture redesign
-candidate, source 0.3.33-dev / recovery v35. It uses metadata-only menu startup,
-operation-scoped ownership verification, feature-only journaled transactions,
-and feature-tree relocation instead of copying frontend/camera payloads during
-core update. The final local WSL Python 3.14 suite passed 408 tests with four
-existing Node.js bridge fixtures skipped in 23.004 seconds. GitHub Actions run
-48732521746 passed all 408 tests with zero skips on Python 3.9.25 (29.271
-seconds) and 3.15.2 (32.180 seconds).
-Startup/menu, operation-through-menu, and scoped transaction-cleanup timing are
-now reported, but workstation measurements do not establish printer targets.
-See the project test register. Physical performance acceptance is now
-authorized under Master Assignment 02. The 0.3.33-dev / recovery-v35 candidate
-still requires commit, CI verification, package identity verification, and a
-fresh target preflight before installation.
+Published source at `50bc90b` is core 0.3.33-dev / recovery v35 and its Actions
+run `48776944361` passed on Python 3.9.25 and 3.15.2. The offline architecture
+uses metadata-only menu startup, scoped feature checks, feature-only journaled
+transactions, and feature-tree relocation during core update. The owner has
+authorized physical performance acceptance. Two target update checks using
+that earlier package took 255.868 s and 255.010 s and were safely canceled
+before mutation. The current uncommitted correction keeps the live native
+integrity checks but avoids rehashing the full captured reference library on
+routine update checks; it still needs publication, CI, package verification,
+and target measurement. See the project test register. Workstation timings do
+not establish printer performance.
 
 The dated 9 December status below is historical; its source version and
 deployment checkpoint have been superseded.

@@ -69,6 +69,20 @@ class ReferenceLibraryTests(unittest.TestCase):
         self.assertEqual("ID=creality\n", (pathlib.Path(first["path"]) /
                                            "original-rom/etc/os-release").read_text())
 
+    def test_manifest_identity_check_is_fast_and_not_a_content_audit(self):
+        result = self.capture()
+        manifest_only = reference.validate_reference_manifest(result["path"])
+        self.assertEqual(manifest_only["manifest_sha256"],
+                         result["manifest"]["manifest_sha256"])
+        captured = pathlib.Path(result["path"]) / "original-rom/etc/os-release"
+        captured.write_text("tampered\n")
+        # Routine identity binding deliberately does not claim a full tree audit;
+        # explicit integrity validation still detects content changes.
+        self.assertEqual(reference.validate_reference_manifest(result["path"])
+                         ["manifest_sha256"], result["manifest"]["manifest_sha256"])
+        with self.assertRaisesRegex(reference.ReferenceError, "failed source-copy"):
+            reference.validate_reference(result["path"])
+
     def test_preexisting_active_modification_is_separate_from_rom(self):
         (self.rom / "etc/rc.local").write_text("# vendor baseline\n")
         active_file = self.active / "etc/rc.local"
