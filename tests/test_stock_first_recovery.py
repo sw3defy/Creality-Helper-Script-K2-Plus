@@ -150,6 +150,16 @@ class StockFirstRecoveryTests(unittest.TestCase):
                     "fluidd", verify_recovery_support=False,
                     verify_content=False)
             self.assertEqual(verified, registry)
+            with mock.patch.object(
+                    bootstrap, "load_json_unique",
+                    side_effect=AssertionError("reloaded validated registry")), \
+                    mock.patch.object(
+                        bootstrap, "validate_registry_data",
+                        side_effect=AssertionError("revalidated metadata")):
+                reused = manager._verify_feature_scope(
+                    "fluidd", verify_recovery_support=False,
+                    verify_content=False, validated_registry=registry)
+            self.assertEqual(reused, registry)
 
     def test_camera_journal_recovery_completes_pending_service_disable_first(self):
         with tempfile.TemporaryDirectory(prefix="camera-webcam-procd-recovery-") as temp:

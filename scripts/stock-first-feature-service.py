@@ -856,7 +856,8 @@ def _read_registry_metadata(bootstrap, app_root):
 
 
 def _verify_feature_scope(recovery_manager, feature_id, *,
-                          verify_content=True, verify_recovery_support=True):
+                          verify_content=True, verify_recovery_support=True,
+                          validated_registry=None):
     core = recovery_manager.bootstrap
     if not isinstance(core, types.ModuleType):
         return
@@ -864,7 +865,8 @@ def _verify_feature_scope(recovery_manager, feature_id, *,
     if not callable(verifier):
         raise FeatureError("Operation-specific ownership verification is unavailable")
     verifier(feature_id, verify_recovery_support=verify_recovery_support,
-             verify_content=verify_content)
+             verify_content=verify_content,
+             validated_registry=validated_registry)
 
 
 def _core_owned_source(registry, app_root, relative, *, verify_content=True):
@@ -1348,7 +1350,8 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
             if recovery_manager is not None:
                 _verify_feature_scope(
                     recovery_manager, FEATURE_ID, verify_content=False,
-                    verify_recovery_support=False)
+                    verify_recovery_support=False,
+                    validated_registry=registry)
         feature = registry["features"].get(FEATURE_ID)
         if not feature or feature.get("transaction_state") != "active":
             return False

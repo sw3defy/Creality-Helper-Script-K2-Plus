@@ -1,5 +1,37 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+## Master Assignment 02 addendum — v42 update and scoped health correction (11 December 2026)
+
+Core 0.3.40-dev/recovery-v42 is installed on the target. Its update took
+89.957 s and the ready menu was measured at approximately 91.147 s, passing
+the 120 s limit. The approved stock reference was preserved, recovery v41 and
+v42 remain retained, operation-scoped live-stock checks and the post-update
+reference-identity comparison passed, and no transaction journal remained.
+Read-only status showed Moonraker/Klipper ready, print state standby/Ready,
+active Full Fluidd/Mainsail/Camera records and HTTP 200 on ports 4408/4409.
+This does not constitute a fresh comprehensive stock audit or physical motion,
+printing, reboot, or camera-viewing acceptance.
+
+Measured normal menu startup/render was 0.497/0.038 s. Mainsail health through
+the ready main menu was 4.638 s (pass). Fluidd health was 5.552 s (fail by
+0.552 s); its native readiness subphase was 0.169 s and owned-feature health
+was 2.638 s. Source review found repeated registry metadata traversals during
+the read-only health path. Candidate 0.3.41-dev/recovery-v43 reuses one
+validated registry snapshot within the scoped health call and avoids a second
+menu refresh after health/cancel. Six focused tests pass on Python 3.9.25 and
+3.15.2. The final consolidated suite passes 461 tests, 457 passed and four
+environment-dependent skips on Python 3.9.25 (24.219 s) and Python 3.15.2
+(25.649 s). These tests and the source line-ending check ran from a root-owned
+Linux scratch copy. The physical limit remains failed until this candidate is
+built, verified, installed, and timed. Submenu-open and first-install
+performance are unmeasured; do not remove the working installation to obtain
+first-install timing.
+
+Commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784` passed GitHub Actions run
+`48877557236`, 459/459 tests on Python 3.9.25 and 3.15.2 with zero skips. Its
+exact deployment archive SHA-256 was
+`bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a`.
+
 ## Master Assignment 02 addendum — v41 physical result and v42 candidate (11 December 2026)
 
 The physical v40 invocation recovered the prior interrupted update journal in

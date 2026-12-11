@@ -1,5 +1,19 @@
 # Architecture decisions
 
+## Reuse one validated registry snapshot during scoped health (11 December 2026)
+
+A read-only service-health operation performs full structural metadata
+validation once at its health boundary, then supplies that same in-call
+snapshot to feature-scoped ownership verification. The scoped check still
+examines the exact feature's registered paths and metadata and evaluates live
+service/route readiness; it does not hash unrelated payloads. Menu status is
+recorded state, so a health or cancelled action does not need a second registry
+read after it. Mutating actions continue to refresh menu state and retain their
+pre-operation registry comparison. Startup and ordinary menu presentation
+remain metadata-only. Any malformed registry, changed owned path, missing
+route, or unready service still fails closed. This optimization avoids
+repeating the registry traversal without caching results across operations.
+
 ## Service-impact keys are source-component paths (11 December 2026)
 
 `_core_update_affected_services()` receives source-relative paths and resolves

@@ -900,7 +900,8 @@ class ProcdServiceContractTests(unittest.TestCase):
                 service.INSTALL_ROOT, manager.bootstrap, manager))
         verify_scope.assert_called_once_with(
             manager, "fluidd", verify_content=False,
-            verify_recovery_support=False)
+            verify_recovery_support=False,
+            validated_registry=registry)
         self.assertEqual(verify_resources.call_count, 3)
         route_health.assert_called_once_with(
             service.INSTALL_ROOT, manager.bootstrap, registry,
@@ -924,7 +925,8 @@ class ProcdServiceContractTests(unittest.TestCase):
                 service.INSTALL_ROOT, manager.bootstrap, manager))
         verify_scope.assert_called_once_with(
             manager, "fluidd", verify_content=False,
-            verify_recovery_support=False)
+            verify_recovery_support=False,
+            validated_registry=registry)
         self.assertEqual(verify_resources.call_count, 3)
         route_health.assert_called_once_with(
             service.INSTALL_ROOT, manager.bootstrap, registry,
@@ -991,7 +993,8 @@ class ProcdServiceContractTests(unittest.TestCase):
                         service.INSTALL_ROOT, manager.bootstrap, manager))
                 scope.assert_called_once_with(
                     manager, feature_id, verify_content=False,
-                    verify_recovery_support=False)
+                    verify_recovery_support=False,
+                    validated_registry=registry)
                 if process_scan_mock is not None:
                     process_scan_mock.assert_called_once_with(
                         service.INSTALL_ROOT, None, "/proc", procd=True,

@@ -8,6 +8,24 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — v42 physical performance and scoped health correction (11 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Source commit and Actions | **PASS:** commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784`; run `48877557236` passed all 459 tests on Python 3.9.25 and 3.15.2, zero skips. | Workflow results correspond to the verified commit. |
+| Deployment archive | **PASS:** exact commit tar, 5,406,720 bytes; SHA-256 `bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a`. | Target copy digest and extracted version/recovery identity matched. |
+| Physical core update | **PASS:** 0.3.40-dev / recovery v42 update took 89.957 s; ready menu approximately 91.147 s, within the 120 s maximum. | Fresh preflight passed. Approved reference preserved; v41 and v42 recovery bundles retained. No journal remained. No motion, heater, homing, calibration, printing, CFS actuation, firmware modification, or reboot. |
+| Significant v42 phases | **MEASURED:** component hashes 0.161 s; syntax 4.676 s; automatic preflight 1.888 s; ownership 5.254 s; live stock checks pre/post 22.142/20.052 s; stage 0.411 s; recovery publication 1.521 s; feature relocation/verification 3.798 s; post-publication verification 2.133 s; registered Camera readiness 8.319 s; Fluidd readiness 7.532 s; Mainsail readiness 7.653 s; permanent history 0.495 s; cleanup 0.303 s. | Aggregate service timing 8.525 s overlaps per-service timings; do not sum overlapping phases. The full phase record is summarized in `verified-findings.md`. |
+| Post-update target state | **PASS (read-only/scoped):** core 0.3.40-dev / recovery v42; Moonraker print state standby, idle timeout Ready, Klipper ready; 4408 and 4409 HTTP 200; Fluidd/Mainsail/Camera ownership active; no core/feature journal; no managed-tree `.pyc`; retained recovery v41/v42. | Transaction-scoped stock checks and reference-preservation comparison passed. This is not a new comprehensive stock audit or motion/printing/reboot acceptance. |
+| Menu startup/render | **PASS:** normal post-update menu startup 0.497 s, render 0.038 s. During update invocation 1.174 s startup, 0.016 s render. | Submenu-open timing was not separately measured. |
+| Mainsail health | **PASS:** 4.638 s through ready main-menu prompt. | Read-only health result; no physical action. |
+| Fluidd health | **FAIL (performance):** 5.552 s through ready menu, 0.552 s above maximum. Native readiness subphase 0.169 s; owned feature health 2.638 s. | Source review identified repeated complete registry metadata walks in the action and health paths, plus a redundant post-health menu refresh. Candidate correction removes these repeats while preserving live and scoped checks. Physical result remains failed until retested on a corrected package. |
+| Scoped health optimization | **PASS (focused offline):** 6/6 on Python 3.9.25 (0.010 s) and 3.15.2 (0.008 s). | Covers snapshot reuse for feature scope, lightweight live route health, and skipping metadata refresh after a non-mutating health action. Synthetic only. |
+| Camera health timing | **NOT VERIFIED:** no reliable result was retained from the final menu session. | Do not infer this from camera readiness during the update; measure only if required after the corrected build is installed. |
+| Consolidated suite for health correction | **PASS:** 461 tests, 457 passed and four environment-dependent skips on Python 3.9.25 (24.219 s) and Python 3.15.2 (25.649 s). | Ran once on a root-owned isolated Linux scratch copy containing the candidate. The four skips are the existing Node-dependent cases; these are exercised by CI. |
+| Corrected core update and health retest | **PENDING:** candidate 0.3.41-dev / recovery-v43. | Requires final regression/CI, exact package, fresh read-only idle/state and transaction preflight, then one controlled update under Master Assignment 02. Do not repeat v42 update. |
+| First-install performance | **PENDING.** | Do not remove the healthy installed system solely to measure it. |
+
 ## Master Assignment 02 — transaction-scoped integrity and performance correction (11 December 2026)
 
 | Check | Result | Scope and limitation |

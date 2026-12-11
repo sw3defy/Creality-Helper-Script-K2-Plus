@@ -1,33 +1,37 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Master Assignment 02 — current performance checkpoint (11 December 2026)
+## Master Assignment 02 — current physical performance checkpoint (11 December 2026)
 
-Core 0.3.39-dev / recovery v41 was installed successfully on the target, but
-the measured update duration was **123.603 s**, a **FAIL** against the 120 s
-maximum. The dominant confirmed avoidable work was an incorrect key in the
-core service-impact map: it used the installed Fluidd destination path where
-the updater expects a source-component path. This caused an unchanged Fluidd
-runtime to be stopped and its port-4408 route republished. The measured Fluidd
-stop, route and readiness phases were 17.267 s, 16.262 s and 4.230 s. Native
-stock checks also took 20.532 s before publication and 16.896 s after it; the
-next physical run must provide a complete phase distribution rather than
-assuming the service correction alone meets the limit.
+Core 0.3.40-dev / recovery v42 is installed on the target. Its transactional
+update completed in **89.957 s** and returned to a ready menu in approximately
+**91.147 s**, passing the 120 s maximum. The update preserved the approved
+reference, retained v41 and v42 recovery bundles, and left no update journal.
+Full Fluidd, Mainsail, and Camera stayed active; native Moonraker/Klipper
+reported ready and ports 4408/4409 returned HTTP 200 after the update. These
+are read-only service and transaction checks, not a new comprehensive stock,
+motion, printing, reboot, or camera-viewing acceptance.
 
-The focused regression now verifies every impact-map key resolves through
-`SOURCE_COMPONENTS` and that an update with byte-identical service runtime
-components selects no add-on service for restart. It passes on Python 3.9.25
-(0.023 s) and 3.15.2 (0.022 s). Candidate 0.3.40-dev / recovery v42 passes
-the consolidated suite: 459 tests discovered on Python 3.9.25 (36.816 s) and
-Python 3.15.2 (39.328 s), 454 passed and five environment-dependent tests
-skipped on each local run. GitHub Actions remains pending. The printer was
-most recently read-only observed at
-`standby` / `Ready`, core 0.3.39-dev / recovery v41, with no core-update
-journal. The performance limit remains failed until one corrected update is
-measured through menu readiness. No motion, heat, homing, calibration,
-printing, CFS actuation, firmware change or reboot is authorized. See the
-test register and performance procedure.
+GitHub Actions run 48877557236 passed all 459 tests on Python 3.9.25 and
+Python 3.15.2 with zero skips. The exact source archive from commit
+`8680fc3e906a76899d7ddc6003a5ecb1e7de8784` was 5,406,720 bytes with
+SHA-256 `bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a`.
+Local runs passed 454 tests with five environment-dependent skips per version.
 
-## Master Assignment 02 — current performance checkpoint (11 December 2026)
+Measured menu startup was 0.497 s with 0.038 s main-menu rendering; during
+the update invocation it was 1.174 s / 0.016 s. Mainsail health returned to
+the ready menu in 4.638 s (PASS). Fluidd health took 5.552 s (FAIL by 0.552 s)
+despite native readiness at 0.169 s and owned-feature health at 2.638 s. Source
+review found duplicate whole-registry metadata walks within the read-only
+health path. Core 0.3.41-dev / recovery v43 removes redundant walks within the
+same health action; six focused tests and the consolidated 461-test suite pass
+on both supported local Python versions (four environment-dependent skips per
+run). CI, package verification, and a target timing retest remain pending; the
+physical Fluidd health result remains failed until retested. Submenu-open and
+first-install timings remain unmeasured; do not remove a working installation
+solely to measure first install. No motion, heating, homing, calibration,
+printing, CFS actuation, firmware modification, or reboot is authorized.
+
+## Historical checkpoint — Master Assignment 02 v39 timing profile (11 December 2026)
 
 Core 0.3.37-dev/recovery v39 was verified as commit `888e695` (Actions
 `48828518423`, both Python jobs passed; package SHA-256
@@ -63,7 +67,7 @@ query reports standby/Ready. No motion, heat, CFS, firmware, or reboot action
 occurred. See the test register and performance procedure for the next recovery
 and measurement steps.
 
-## Current development checkpoint — 11 December 2026
+## Historical checkpoint — Master Assignment 02 v34 performance result (11 December 2026)
 
 **Master Assignment 02 is active.** The owner authorized controlled core
 updates; motion, homing, heating, calibration, printing, CFS actuation, firmware

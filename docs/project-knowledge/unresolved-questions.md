@@ -1,5 +1,33 @@
 # Unresolved questions
 
+## Master Assignment 02 — corrected v42 update and remaining target performance (11 December 2026)
+
+- Commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784` passed Actions run
+  `48877557236` on both Python versions, 459 tests each with no skips. Exact
+  archive SHA-256 is `bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a`.
+- Core 0.3.40-dev / recovery v42 is installed. Physical update was
+  89.957 s; ready menu approximately 91.147 s. The approved reference and
+  v41/v42 recovery bundles remain preserved, no update journal remains, and
+  operation-scoped live stock checks passed. This is not a comprehensive
+  system-wide stock audit or motion/printing acceptance.
+- Menu startup/render measured 0.497/0.038 s. Mainsail health was 4.638 s
+  (pass); Fluidd health was 5.552 s (fail, over by 0.552 s). Source review
+  found redundant full metadata registry walks and a post-health refresh. The
+  0.3.41-dev / recovery-v43 candidate removes that repeated work while
+  retaining scoped ownership and live route/service checks; six targeted
+  offline tests pass on Python 3.9.25 and 3.15.2.
+- The final candidate suite passes 461 tests, 457 passed and four existing
+  environment-dependent skips on Python 3.9.25 (24.219 s) and 3.15.2
+  (25.649 s). Six focused tests pass on both versions. Candidate core
+  0.3.41-dev / recovery-v43 still needs commit/CI, exact package verification,
+  a fresh target preflight/update, and physical Fluidd health retest.
+- Menu submenu-open and first-install performance have not been measured.
+  Final camera health timing is unavailable. Do not mark the 5 s health
+  criterion as passed until the corrected target measurement is recorded.
+- No motion, heating, homing, calibration, printing, CFS actuation, firmware
+  modification, or reboot is authorized. Do not uninstall the healthy system
+  solely to measure first-install duration.
+
 ## Master Assignment 02 — corrected v42 candidate and target performance (11 December 2026)
 
 - The target is on core 0.3.39-dev / recovery v41. The update completed but

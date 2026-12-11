@@ -1,11 +1,12 @@
-## Current checkpoint — Master Assignment 02 v41 performance correction (11 December 2026)
+## Current checkpoint — Master Assignment 02 health timing correction (11 December 2026)
 
-- **Writer slot: Codex active.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, local HEAD and remote at `4e2c65cc4194d612ca3e7428c793906d6a1480e2` before this unpublished correction. Preserve the unrelated untracked user artifact `\357\201\234/` exactly; do not stage or alter it. HFR is 0/3.
-- The physical target now runs core `0.3.39-dev` / recovery v41 at `/mnt/UDISK/stock-first-helper`. Its v41 update completed and left no core-update journal; measured update time was **123.603 s (FAIL)** against the 120 s maximum. A fresh read-only Moonraker query reported `print_stats=standby` and `idle_timeout=Ready`. No motion, heating, homing, calibration, printing, CFS actuation, firmware modification, or reboot is authorized. Do not interact with the owner's desktop.
-- Confirmed performance defect: `CORE_SERVICE_RUNTIME_IMPACTS` used the installed Fluidd destination path as a key, but `_core_update_affected_services()` resolves source-relative keys through `SOURCE_COMPONENTS`. This falsely stopped Fluidd and republished its route on an updater-only change. The map now uses `scripts/stock-first-mounts.py`; a focused regression verifies key resolution and no service restart when registered runtime components are unchanged.
-- Focused test: 1/1 on Python 3.9.25 (0.023 s) and Python 3.15.2 (0.022 s). Consolidated suite: 459 tests on each supported Python, 454 passed and five skipped (36.816 s on 3.9.25; 39.328 s on 3.15.2). The valid runs used root-owned Linux scratch trees; four skips are Node-dependent and one is an unprivileged mount-namespace case. Candidate core `0.3.40-dev` / recovery v42 now awaits review/commit, both Actions jobs, exact package hash/staging, and a fresh target preflight before one corrected update.
-- V41 timing profile is recorded in the knowledge register: pre-publication live stock check 20.532 s; post-publication live stock check 16.896 s; Fluidd stop 17.267 s, route publication 16.262 s, readiness 4.230 s; aggregate service start 22.203 s with per-service Mainsail 5.240 s and Camera 6.002 s (overlapping timers, do not sum). The complete run was 123.603 s; do not assume the map fix alone passes. Record every phase and menu-ready time on the next attempt.
-- Tracked changes: bootstrap source, bootstrap test, README, development changelog, performance procedure, six project-knowledge documents, and this handover. The unrelated untracked user artifact remains untouched and unstaged. CI and package verification for this candidate are pending. Preserve all retained reference/recovery data and transaction/staging artifacts. **Next action:** review the exact tracked diff/archive LF and syntax, commit/push named tracked paths only, monitor CI to success, then prepare/hash a package from that exact passing commit and repeat fresh read-only target safety gates before the one update.
+- **Writer slot: Codex active.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, published HEAD `8680fc3e906a76899d7ddc6003a5ecb1e7de8784`. Preserve the unrelated untracked artifact `\357\201\234/` exactly and unstaged. HFR 0/3.
+- Owner authorization covers corrected packages and controlled core updates under Master Assignment 02. No desktop interaction. Motion, heating, homing, calibration, printing, CFS actuation, firmware modification, and reboot remain prohibited. Fresh idle/readiness and transaction preflight is required before each target transfer/install; do not repeat consent.
+- Target core 0.3.40-dev / recovery v42 is installed. Its update took 89.957 s; ready menu approximately 91.147 s, within the 120 s maximum. Approved reference transaction checks passed; recovery v41/v42 are retained; no journal remains. Read-only postchecks showed Moonraker/Klipper ready, standby/Ready, active Fluidd/Mainsail/Camera ownership, ports 4408/4409 HTTP 200, and no managed-tree `.pyc`. This is not a comprehensive stock audit or motion/print/reboot acceptance.
+- Commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784` passed Actions run `48877557236`, 459/459 tests on Python 3.9.25 and 3.15.2, zero skips. Exact archive SHA-256 `bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a` (5,406,720 bytes).
+- Menu startup/render measured 0.497/0.038 s (update invocation 1.174/0.016 s). Mainsail health through ready menu passed at 4.638 s. Fluidd health failed at 5.552 s, over the 5 s cap by 0.552 s; its subphases were native readiness 0.169 s and owned health 2.638 s. Source review found repeated whole-registry metadata walks and a redundant status refresh on read-only health. Candidate core 0.3.41-dev/recovery-v43 now reuses the health call's validated snapshot for scoped ownership verification and skips refresh after read-only health/cancel while retaining live readiness and route/process checks.
+- Focused correction tests passed 6/6 on Python 3.9.25 (0.010 s) and 3.15.2 (0.008 s). Final local regression passed 461 tests, 457 passed and four existing environment-dependent skips on Python 3.9.25 (24.219 s) and 3.15.2 (25.649 s), from a root-owned Linux scratch copy. The source line-ending test passed. CI, package verification, fresh target preflight/update, and corrected Fluidd health timing remain pending. Submenu-open and first-install performance remain unmeasured; final Camera health timing was not captured reliably. Do not repeat v42 or the v40/459-test suite.
+- Tracked changes for the pending candidate: bootstrap version/recovery identity, menu, feature-service, recovery, three focused test files, README/changelog, performance procedure, project knowledge, and this handover. Preserve all recovery/reference/staging artifacts. Keep the untracked user artifact untouched. **Next action:** inspect exact diff and archived source line endings/syntax, commit/push named tracked paths, monitor Actions; then build and hash a package from the passing commit, fresh read-only target preflight, update once, and measure health through ready-menu return.
 ---
 ## Historical checkpoint — Master Assignment 02 Fluidd readiness correction (11 December 2026)
 
@@ -18,7 +19,7 @@
 - **Next action:** review exact tracked diff/archive LF and syntax, commit/push named tracked files only, monitor CI for Python 3.9.25 and 3.15.2, and prepare/hash a package from the CI-passing commit. Freshly verify printer idle, native readiness, journal identity, stage identity, approved reference and recovery data before transfer and again before candidate invocation. Use the corrected candidate to resume the exact pending journal through verified recovery, then make one controlled update and capture phase/total-through-menu timings. Verify Full Fluidd route and health, Mainsail, native services, stock/reference, ownership and recovery state. Do not retry v38 or run a redundant second update if candidate is already installed. Leave first-install timing pending if it cannot be measured safely.
 
 ---
-## Current checkpoint — Master Assignment 02 restartable update correction (11 December 2026)
+## Historical checkpoint — Master Assignment 02 restartable update correction (11 December 2026)
 
 - **Writer slot: Codex active.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, source base `9578cdd5a80d235406a6edc71423e95e43406d2f`; Actions run 48807239567 passed on Python 3.9.25 and 3.15.2. HFR 0/3. Preserve untracked artifact `\\357\\201\\234/` unchanged and unstaged. Current intended tracked changes are README/changelog, this handover, five project-knowledge records, bootstrap source, and two test files.
 - Owner authorizes corrected core packages and controlled updates without per-package approval. Motion, heating, homing, calibration, printing, CFS actuation, firmware modification, and reboot remain prohibited. No desktop interaction.
@@ -26,7 +27,7 @@
 - Source candidate is core 0.3.36-dev/recovery v38. It keeps the core journal until affected service readiness and permanent history pass, performs service recovery before journal removal, supports retry after recovery-readiness failure, and avoids restarting services whose declared loaded runtime components are unchanged.
 - Focused offline transaction/service tests: 11/11 pass in 1.993 s, Ubuntu WSL/Python 3.14.4. Final consolidated local suite: 447 run, 443 passed and four existing Node-dependent skips, 25.452 s, Ubuntu WSL/Python 3.14.4. One earlier full run exposed a test fixture lacking service ownership; the fixture was narrowed to the rollback behavior it covers, and the final full run passed. CI and fresh package identity remain pending.
 - **Next action:** review the exact tracked diff and LF archive, commit/push, monitor both GitHub Actions jobs, then generate and verify a new .36/v38 package. Before transfer and again before installation, perform a fresh read-only idle/native-readiness/no-journal preflight. Attempt one corrected target update, record phase timings and verify previous core/features are restored if readiness fails. Do not repeat v35 or any unrelated test; preserve all target artifacts.
-## Current checkpoint — Master Assignment 02 service timing correction (11 December 2026)
+## Historical checkpoint — Master Assignment 02 service timing correction (11 December 2026)
 
 This checkpoint supersedes conflicting status in historical handover entries below.
 
@@ -61,7 +62,7 @@ This checkpoint supersedes conflicting status in historical handover entries bel
 - No printer, native file, service, reference bundle, recovery bundle or hardware state was contacted or changed. The unrelated untracked artifact remains untouched. No tests or transactions are active.
 - Actual target startup/operation timings, target filesystem power-loss behavior, printer Python 3.9.12 compatibility, procd operation and physical behavior remain unverified. Workstation fixture timings do not pass printer limits. The next step is independent source review, followed by separately authorized physical performance acceptance after the freeze is released.
 
-## Active checkpoint — Option 05 webcam signaling URL and recovery correction (9 December 2026)
+## Historical checkpoint — Option 05 webcam signaling URL and recovery correction (9 December 2026)
 
 - **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`. Published HEAD `f84c47125da1cdc800d9346bd5bd9cf63bc34179`; remote ref matched. Preserve untracked `\357\201\234/` unchanged and unstaged. HFR remains 0/3; Option 05 is incomplete.
 - Owner authorization covers this focused Option 05 correction and installation without per-digest approval. No desktop interaction; no motion, heating, homing, calibration, printing, CFS actuation, or reboot.
@@ -81,7 +82,7 @@ This checkpoint supersedes conflicting status in historical handover entries bel
 
 The Codex writer slot is active.
 
-## Active checkpoint — Option 05 official WebRTC correction (10 December 2026)
+## Historical checkpoint — Option 05 official WebRTC correction (10 December 2026)
 
 - **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, base HEAD `c2e3aaf48e74652dc82a594adeb67133302cc298`. Fourteen intended tracked files are staged for review; unrelated untracked user artifact `\357\201\234/` remains untouched and unstaged. A temporary archive of the earlier staged tree was used for focused Linux tests; it is outside the checkout. Do not reset, clean, or stage the artifact.
 - **Assignment:** finish the already authorized Option 05 camera installation. Replacement package corrections and deployment are covered by the owner's standing authorization. Do not start Option 06. Preserve the OrcaSlicer/Mainsail upload HTTP 404 for its separate follow-up.
@@ -145,7 +146,7 @@ This checkpoint supersedes the older stale active checkpoints above; their histo
 - The prior package SHA `5db8a7e584e122fb9791c6a49b87e8a1d2c7f2fa6edc76b4c32ac50e2e5ddac5` remains the only physically approved bundle, but it is blocked by the discovered checker defect. The corrected package has not been transferred or installed. No printer operation occurred after the failed pre-publication update attempt; no motion/heat/CFS/print/reboot action occurred. Preserve all target staging directories and retained recovery data.
 - **Next action:** review all diffs and archive line endings, commit named tracked files only, push, monitor GitHub Actions, verify remote HEAD and tracked worktree, then release the writer slot.
 
-## Active checkpoint — Option 05 Fluidd 4408 route lifecycle (8 December 2026)
+## Historical checkpoint — Option 05 Fluidd 4408 route lifecycle (8 December 2026)
 
 This checkpoint supersedes previous active writer notes; historical sections below are retained as history.
 
@@ -361,7 +362,7 @@ The Codex writer slot is released.
 > The local change commits modify menu/bootstrap code, UI tests, the bounded frontend acceptance procedure, README/changelog, relevant project knowledge, and this handover. Stock/native files and public release state are untouched. HFR cadence is 0/3 after HFR-002.
 # Agent handover
 
-## Active checkpoint — Option 05 camera integration (5 December 2026)
+## Historical checkpoint — Option 05 camera integration (5 December 2026)
 
 - Historical auth correction commit `5330e01a0b45989a6434548608f7bc03e08469c8`
   passed Actions run `47442740354` on Python 3.9.25 and 3.15.2. The current
@@ -398,7 +399,7 @@ This document is the shared work-in-progress record for Codex, Claude Code, and
 Antigravity. Read it with `AGENTS.md` and all six project-knowledge documents
 before acting. `AGENTS.md` controls if any handover note conflicts with policy.
 
-## Current shared state
+## Historical shared state
 
 **Current-state note:** The older checkpoint blocks below are chronological records. The latest dated checkpoint at the end of this file supersedes any conflicting status, branch, worktree, or authorization statements.
 
@@ -512,7 +513,7 @@ The revised Mainsail-first procedure is at `docs/frontend-physical-acceptance-03
 - HFR cadence remains 0/3 after HFR-002. Public README/Wiki publication is outside this Codex implementation assignment and was not changed.
 - Next: continue offline design and tests for a durable cross-store journal/recovery protocol; then reconcile the exact install manifest and ask separately before physical Option 05 installation. Preserve the unrelated untracked directory; do not stage it.
 
-## Current checkpoint — Option 05 authorization handoff (4 December 2026)
+## Historical checkpoint — Option 05 authorization handoff (4 December 2026)
 
 - Starting commit: `5a09e1d2801da2ea83ae15a37d5ba43c3561eef4`, branch `development/stock-first`.
 - Implemented the root-only `.stock-first-camera-webcam-transaction.json` journal across native Moonraker webcam API mutations and ownership-registry publication. The camera supervisor and core bootstrap fail closed while it is pending; independent recovery verifies stock/reference/history and reconciles only the exact owner-marked record. Removed the missing-row removal and lifecycle exception paths that bypassed journaling.
@@ -528,7 +529,7 @@ The revised Mainsail-first procedure is at `docs/frontend-physical-acceptance-03
 
 Corrective commit `bebe3b7f9367ac996810c2058b02e257082478e4` is pushed and matches the remote branch. Actions run [47367800928](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47367800928) completed successfully: 334/334 tests passed on Python 3.15.2 and 334/334 on Python 3.9.25, zero skips. Next is explicit owner authorization for the bounded Option 05 installation procedure; no physical access has occurred.
 
-## Current checkpoint — recovery migration prerequisite for authorized Option 05 (4 December 2026)
+## Historical checkpoint — recovery migration prerequisite for authorized Option 05 (4 December 2026)
 
 - The owner authorized Option 05 camera installation and passive verification; read-only preflight is complete. Do not interpret that approval as core-update approval.
 - Physical preflight confirmed installed core `0.3.8-dev` and matching independent recovery v14. The approved stock/reference/history verification passed; no transaction journal was pending. Moonraker/Klipper and Fluidd/Mainsail were healthy, camera ports were available, and ARMv7 identity was verified. The conservative CFS activity predicate returned `UNKNOWN`. No target mutation or hardware action occurred.
@@ -610,7 +611,7 @@ operation. If the missing path appears, record it and correct that exact
 lifecycle defect before another physical retry. No reboot or hardware command.
 No GitHub push.
 
-## Current checkpoint — core recovery and frontend health (4 December 2026)
+## Historical checkpoint — core recovery and frontend health (4 December 2026)
 
 - The owner approved the exact `0.3.12-dev` package from commit
   `342888fb8837234cade55cc6798d0653b3cc0f81` (archive SHA-256
@@ -700,7 +701,7 @@ credentials or change native trust settings. Core source is now 0.3.13-dev,
 recovery-v19. Focused Windows tests pass (16 registry, 2 lifecycle-ordering).
 The supported Linux recovery migration test remains assigned to GitHub Actions.
 No physical camera mutation has occurred.
-## Active checkpoint — Option 05 Moonraker compatibility correction (5 December 2026)
+## Historical checkpoint — Option 05 Moonraker compatibility correction (5 December 2026)
 
 - The owner authorized all work necessary to finish Option 05. Continue without
   routine approval pauses. Existing movement/heating/homing/calibration/printing/
@@ -736,7 +737,7 @@ No physical camera mutation has occurred.
 
 ## Prior checkpoint — before the physical camera attempt
 
-## Active checkpoint — Option 05 recovery migration fix (9 December 2026)
+## Historical checkpoint — Option 05 recovery migration fix (9 December 2026)
 
 - **Active writer: Codex.** Repo `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`. Published HEAD is `1ea2000e392ec2f12dcf8bdf771121f7615798d4`; source, regression, changelog, project-knowledge and this handover have focused uncommitted changes. Preserve untracked user artifact `\357\201\234/`. HFR remains 2/3. Do not start Option 06.
 - Owner's standing authorization permits the already approved Option 05 installation and narrowly scoped replacement packages without per-digest approval. No new approval is needed for this correction. No desktop control was used.

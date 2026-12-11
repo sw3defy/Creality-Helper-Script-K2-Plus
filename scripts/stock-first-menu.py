@@ -26,6 +26,7 @@ _LOG_AUTH_HEADER = re.compile(
 _LOG_COOKIE_HEADER = re.compile(
     r"(?i)(\b(?:set-cookie|cookie)\s*[:=]\s*).+"
 )
+_NO_STATE_CHANGE = object()
 _LOG_TOKEN_QUERY = re.compile(
     r"(?i)([?&](?:[\w-]*token|api[_-]?key|jwt)=)[^&\s]+"
 )
@@ -217,7 +218,9 @@ def _timed_operation(ui, label, callback):
 
 def _frontend_menu_action(choice, ui, app_root, bootstrap, ui_module,
                           registry, statuses):
-    _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+    result = _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+    if result is _NO_STATE_CHANGE:
+        return registry, statuses
     return _refresh_frontend_statuses(
         ui_module, app_root, bootstrap, registry, statuses)
 
@@ -331,12 +334,8 @@ def _camera_action(ui, app_root, bootstrap):
         else:
             action = "install"
         if action in (None, "cancel"):
-            return
+            return _NO_STATE_CHANGE
         ui.status("INFO", "Verifying selected operation...")
-        verified = bootstrap.load_json_unique(registry_path)
-        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
-        if verified != registry:
-            raise RuntimeError("Installation metadata changed; reopen the menu.")
         service = load(service_path, "stock_first_camera_lifecycle")
         recovery = load(recovery_path, "stock_first_camera_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -346,7 +345,11 @@ def _camera_action(ui, app_root, bootstrap):
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime, camera process and webcam ownership passed health checks."
                       if healthy else "Camera Support is not healthy.")
-            return
+            return _NO_STATE_CHANGE
+        verified = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
+        if verified != registry:
+            raise RuntimeError("Installation metadata changed; reopen the menu.")
         if action in ("install", "activate"):
             _native_feature_preflight(ui, app_root, bootstrap, manager)
             printer_host = bootstrap.detect_ip_address()
@@ -405,12 +408,8 @@ def _fluidd_action(ui, app_root, bootstrap):
             action = "install"
 
         if action in (None, "cancel"):
-            return
+            return _NO_STATE_CHANGE
         ui.status("INFO", "Verifying selected operation...")
-        verified = bootstrap.load_json_unique(registry_path)
-        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
-        if verified != registry:
-            raise RuntimeError("Installation metadata changed; reopen the menu.")
         service = load(service_path, "stock_first_fluidd_lifecycle")
         recovery = load(recovery_path, "stock_first_fluidd_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -420,7 +419,11 @@ def _fluidd_action(ui, app_root, bootstrap):
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime and Fluidd process health checks passed." if healthy
                       else "Fluidd is not healthy.")
-            return
+            return _NO_STATE_CHANGE
+        verified = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
+        if verified != registry:
+            raise RuntimeError("Installation metadata changed; reopen the menu.")
         if action in ("install", "activate"):
             _fluidd_native_preflight(ui, app_root, bootstrap, manager)
             archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
@@ -470,12 +473,8 @@ def _mainsail_action(ui, app_root, bootstrap):
             action = "install"
 
         if action in (None, "cancel"):
-            return
+            return _NO_STATE_CHANGE
         ui.status("INFO", "Verifying selected operation...")
-        verified = bootstrap.load_json_unique(registry_path)
-        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
-        if verified != registry:
-            raise RuntimeError("Installation metadata changed; reopen the menu.")
         service = load(service_path, "stock_first_mainsail_lifecycle")
         recovery = load(recovery_path, "stock_first_mainsail_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -485,7 +484,11 @@ def _mainsail_action(ui, app_root, bootstrap):
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime and Mainsail process health checks passed." if healthy
                       else "Mainsail is not healthy.")
-            return
+            return _NO_STATE_CHANGE
+        verified = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
+        if verified != registry:
+            raise RuntimeError("Installation metadata changed; reopen the menu.")
         if action in ("install", "activate"):
             _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"

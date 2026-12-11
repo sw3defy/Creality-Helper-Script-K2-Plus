@@ -1,5 +1,51 @@
 # Verified findings
 
+## Master Assignment 02 — v42 physical result and scoped-health timing defect (11 December 2026)
+
+Commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784` passed GitHub Actions run
+`48877557236`: all 459 tests passed on Python 3.9.25 and 3.15.2, with no
+skips. Its exact source archive was 5,406,720 bytes with SHA-256
+`bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a`.
+
+The target update to core 0.3.40-dev / recovery v42 completed in 89.957 s;
+the ready menu was available approximately 91.147 s after operation start,
+under the 120 s maximum. The approved stock reference passed its transaction-
+scoped pre/post checks and byte-identity comparison. v41/v42 recovery bundles
+remain retained. Read-only postchecks found native Moonraker/Klipper ready,
+standby/Ready print state, active registered Fluidd/Mainsail/Camera, HTTP 200
+on 4408/4409, no core/feature journal, and no `.pyc` in the checked managed
+tree. These observations are not a fresh comprehensive stock audit or
+physical motion, print, reboot, or camera-viewing acceptance.
+
+Update phases included input hashes 0.161 s, syntax validation 4.676 s,
+preflight 1.888 s, ownership verification 5.254 s, live native stock checks
+22.142 s pre-publication and 20.052 s post-publication, stage 0.411 s,
+recovery publication 1.521 s, feature relocation/verification 3.798 s,
+post-publication transaction verification 2.133 s, registered Camera
+readiness 8.319 s, Fluidd readiness 7.532 s, Mainsail readiness 7.653 s,
+permanent history 0.495 s, and cleanup 0.303 s. The aggregate add-on start
+timer was 8.525 s and overlaps per-service timing; these values must not be
+summed.
+
+Normal menu startup/render measured 0.497/0.038 s. Mainsail health completed
+through the ready menu in 4.638 s. Fluidd health took 5.552 s, exceeding the
+5 s maximum by 0.552 s; its native-readiness and owned-feature subphases were
+0.169 s and 2.638 s. Source review found redundant whole-registry metadata
+validation: the menu revalidated before the health action, scoped health
+revalidated the same snapshot, and post-action menu refresh loaded it again.
+The current offline candidate reuses the already validated registry snapshot
+within a single scoped health call and skips refresh after a read-only health
+or cancel action. It retains the full structural validation before scoped
+ownership checks, exact feature metadata/path checks, live route/process
+checks, and native Moonraker/Klipper readiness. Focused offline tests pass 6/6
+on Python 3.9.25 (0.010 s) and 3.15.2 (0.008 s). The final offline suite
+passes 461 tests, 457 passed and four existing environment-dependent skips on
+each version (24.219 s / 25.649 s). These runs used a root-owned Linux scratch
+copy; the Python/shell source line-ending check also passed. The correction's
+CI, package, and physical timing are not yet verified. Submenu-open and first-
+install performance remain unknown; the final camera health output was not
+reliably captured and is not reported as passed.
+
 ## Master Assignment 02 — v41 target update and confirmed service-impact defect (11 December 2026)
 
 The v41 update installed core 0.3.39-dev / recovery v41 on the physical

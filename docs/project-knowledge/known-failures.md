@@ -1,5 +1,19 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — Fluidd health exceeded the five-second maximum (11 December 2026)
+
+On core 0.3.40-dev / recovery v42, the physical Fluidd health action took
+5.552 s through the ready menu, 0.552 s above the 5 s maximum. Native
+Moonraker/Klipper readiness took 0.169 s and the owned Fluidd health routine
+2.638 s. Source review showed repeated full registry metadata validation in
+the menu health action, scoped feature verification, and post-check status
+refresh. A narrowly scoped candidate now validates once in the service-health
+path, passes that validated snapshot to feature-scoped path verification, and
+skips the status refresh after a read-only health/cancel action. Six focused
+offline tests pass on Python 3.9.25 and 3.15.2. The physical result remains
+**FAIL** until retested on a corrected package. No native file or target
+service changed for this correction.
+
 ## Master Assignment 02 — v41 update exceeded the 120-second limit (11 December 2026)
 
 Core 0.3.39-dev / recovery v41 installed successfully but the physical update

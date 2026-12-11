@@ -109,6 +109,67 @@ class StockFirstUITests(unittest.TestCase):
             ("moonraker", 1.0), ("feature",),
         ])
 
+    def test_read_only_health_action_skips_redundant_menu_registry_refresh(self):
+        registry = {"features": {"fluidd": {"transaction_state": "active"}}}
+        statuses = {3: "INSTALLED"}
+        with mock.patch.object(menu_module, "_dispatch_frontend_action",
+                                return_value=menu_module._NO_STATE_CHANGE), \
+                mock.patch.object(menu_module, "_refresh_frontend_statuses",
+                                  side_effect=AssertionError("health refreshed registry")) as refresh:
+            returned_registry, returned_statuses = menu_module._frontend_menu_action(
+                3, object(), "/app", object(), object(), registry, statuses)
+        self.assertIs(returned_registry, registry)
+        self.assertIs(returned_statuses, statuses)
+        refresh.assert_not_called()
+
+    def test_fluidd_health_uses_its_scoped_verification_without_extra_registry_walk(self):
+        registry = {"schema": 1, "transaction_state": "committed",
+                    "features": {"fluidd": {"transaction_state": "active"}}}
+
+        class Bootstrap:
+            REGISTRY_NAME = "ownership-registry.json"
+
+            @staticmethod
+            def reject_symlink_components(_path):
+                return None
+
+            @staticmethod
+            def secure_file(_path):
+                return None
+
+            @staticmethod
+            def load_json_unique(_path):
+                return registry
+
+            @staticmethod
+            def validate_registry_data(*_args, **_kwargs):
+                raise AssertionError("health performed an extra registry walk")
+
+        class Lifecycle:
+            def __init__(self, _app_root, _recovery):
+                pass
+
+        class Recovery:
+            @staticmethod
+            def RecoveryManager(*_args, **_kwargs):
+                return object()
+
+        class Service:
+            FluiddLifecycle = Lifecycle
+
+        modules = {
+            "stock_first_fluidd_lifecycle": Service,
+            "stock_first_fluidd_lifecycle_recovery": Recovery,
+        }
+        with mock.patch.object(menu_module, "load",
+                               side_effect=lambda _path, name: modules[name]), \
+                mock.patch.object(menu_module, "_read_feature_action",
+                                  return_value="health"), \
+                mock.patch.object(menu_module, "_feature_runtime_healthy",
+                                  return_value=True):
+            result = menu_module._fluidd_action(mock.Mock(), "/app", Bootstrap)
+        self.assertIs(result, menu_module._NO_STATE_CHANGE)
+
     def test_frontend_menu_status_refreshes_after_install_action(self):
         class Bootstrap:
             REGISTRY_NAME = "ownership-registry.json"

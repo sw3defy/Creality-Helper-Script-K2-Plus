@@ -515,14 +515,19 @@ class RecoveryManager:
             reporter(message)
 
     def _verify_feature_scope(self, feature_id, *, verify_recovery_support=True,
-                              verify_content=True):
+                              verify_content=True, validated_registry=None):
         """Verify one feature's structure and optionally hash its owned files."""
         core = self.bootstrap
         core.secure_directory(self.app_root, exact_mode=0o700)
-        registry_path = os.path.join(self.app_root, core.REGISTRY_NAME)
-        core.secure_file(registry_path)
-        registry = core.load_json_unique(registry_path)
-        core.validate_registry_data(registry, self.app_root, verify_files=False)
+        if validated_registry is None:
+            registry_path = os.path.join(self.app_root, core.REGISTRY_NAME)
+            core.secure_file(registry_path)
+            registry = core.load_json_unique(registry_path)
+            core.validate_registry_data(registry, self.app_root, verify_files=False)
+        else:
+            # Callers may pass only a registry that they just loaded through
+            # _read_registry_metadata in this same scoped health operation.
+            registry = validated_registry
         verified_route_helper = None
         if feature_id == "camera":
             camera = registry["features"].get("camera", {})

@@ -1,5 +1,24 @@
 # Development changelog
 
+## Master Assignment 02 — correct measured Fluidd health overhead — 11 December 2026
+
+- The 0.3.40-dev / recovery-v42 physical update passed its duration limit:
+  89.957 s through update completion and approximately 91.147 s through the
+  ready menu. It preserved references and retained v41/v42 recovery bundles;
+  Fluidd, Mainsail, Camera, native Moonraker, and Klipper remained available.
+- The measured Fluidd health action took 5.552 s, exceeding the 5 s maximum.
+  Source tracing found repeat registry metadata validation in the menu,
+  feature-scope health path, and post-health menu refresh. The focused change
+  reuses the already validated registry snapshot for scoped ownership checks
+  and skips the refresh after read-only health/cancel actions. It does not
+  bypass the live native readiness, feature ownership, process, or route checks.
+- Focused offline tests pass 6/6 on Python 3.9.25 (0.010 s) and Python 3.15.2
+  (0.008 s). The consolidated suite passes 461 tests on both versions (457
+  passed, four environment-dependent skips; 24.219 s / 25.649 s). Candidate
+  core 0.3.41-dev / recovery-v43 awaits commit/CI, exact package verification,
+  and physical timing after installation. No physical service was changed for
+  this correction.
+
 ## Master Assignment 02 — v41 timing correction — 11 December 2026
 
 - The first physical core 0.3.39-dev / recovery-v41 update completed but took

@@ -1,5 +1,22 @@
 # Project knowledge
 
+## Current Master Assignment 02 checkpoint — 11 December 2026
+
+Core 0.3.40-dev / recovery v42 is physically installed. Its update took
+89.957 s (about 91.147 s to a ready menu), within the 120 s limit. The approved
+reference and recovery v41/v42 bundles were preserved, no transaction journal
+remained, and read-only postchecks found native Moonraker/Klipper ready and
+Full Fluidd, Mainsail, and Camera available. Actions run 48877557236 passed
+all 459 tests on Python 3.9.25 and 3.15.2, with no skips.
+
+Fluidd's physical health check exceeded the 5 s limit at 5.552 s; Mainsail
+passed at 4.638 s. The scoped correction for repeated registry metadata walks
+passes six focused tests and the final 461-test suite on both supported Python
+versions (four local environment-dependent skips). Candidate core 0.3.41-dev /
+recovery v43 awaits commit/CI, exact package verification, and a controlled
+target timing retest. See the register, verified findings, known failures, and
+unresolved questions for evidence and limitations.
+
 ## Master Assignment 02 — v41 physical result and service-impact correction (11 December 2026)
 
 Core 0.3.39-dev / recovery v41 was installed successfully after the previous
@@ -43,7 +60,7 @@ passed and four existing Node-dependent tests skipped, in 25.452 seconds.
 GitHub CI and a new controlled target update remain pending; do not retry the
 v35 package.
 
-## Master Assignment 02 — current physical performance checkpoint (11 December 2026)
+## Historical checkpoint — Master Assignment 02 v34 performance result (11 December 2026)
 
 The target currently has core `0.3.34-dev` / recovery v36 installed from
 CI-passing `bbb553f`. Its update passed scoped checks and preserved the
@@ -59,7 +76,7 @@ tests with four existing Node-dependent skips in 24.517 s. CI, corrective
 package and target timing remain pending. See the latest test-register entry;
 older checkpoint sections below remain historical.
 
-## Master Assignment 02 — current performance checkpoint (11 December 2026)
+## Historical checkpoint — Master Assignment 02 v39 timing profile (11 December 2026)
 
 The target now runs core 0.3.33-dev/recovery v35 from CI-passing commit
 `b520d5fe33129abd2a50e365a844a88f314f05f2`. Its update passed operation-scoped
@@ -364,7 +381,7 @@ bytecode artifact was removed from the exact Helper Script path and the final
 verification was rerun with bytecode generation disabled. No native Creality
 component was changed or activated.
 
-## Current assignment — practical Mainsail-first installation preparation
+## Historical assignment — practical Mainsail-first installation preparation
 
 Option 04 was visibly listed but had no menu dispatcher and therefore could
 not invoke the existing Mainsail transaction. That source defect is corrected
@@ -387,7 +404,7 @@ After every push to either public project repository, record and inspect all tri
 [Option 05 camera operation manifest](../camera-option05-operation-manifest.md) — bounded camera procedure, read-only preflight results, and the separate core/recovery migration gate.
 [Active frontend and camera assignment](active-assignment-frontend-option05.md) — full master assignment sections 1–16.
 
-Current Option 05 checkpoint (4 December 2026): approved read-only target
+Historical Option 05 checkpoint (4 December 2026): approved read-only target
 preflight passed approved stock integrity and matching recovery v14, but
 showed that installed core 0.3.8-dev/recovery v14 lack the new camera
 cross-store transaction recovery. The owner approved the core 0.3.9-dev/
@@ -397,7 +414,7 @@ installation remains blocked pending owner disposition and verified v15
 recovery. See the [camera operation manifest](../camera-option05-operation-manifest.md),
 [verified findings](verified-findings.md), and [test register](test-register.md).
 
-## Current checkpoint — Option 05 camera signaling (10 December 2026)
+## Historical checkpoint — Option 05 camera signaling (10 December 2026)
 
 The local checkout was at `c2e3aaf48e74652dc82a594adeb67133302cc298` before the
 current focused WHEP correction. On the target, read-only status reports
