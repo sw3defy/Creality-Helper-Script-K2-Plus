@@ -1,5 +1,21 @@
 # Verified findings
 
+## Master Assignment 02 — incoming checker helper permissions — 11 December 2026
+
+**Direct target diagnosis (read-only):** the checker loaded the retained Fluidd
+mount helper at mode 0700 successfully, then rejected the incoming paired
+reference helper at mode 0644 with the retained-component security error. The
+incoming package tree is staged root-owned with protected directory modes; the
+helper's Git archive mode is non-writable by group/others. This identifies the
+precise failed predicate without weakening the installed helper requirement.
+
+**Source correction, focused offline result:** `_load_owned_module()` can accept
+0644 only when explicitly asked to load the adjacent operation-scoped incoming
+package component; it continues to require a root-owned regular file, one link,
+and no group/world-write bits. All other use retains 0600/0700. Three focused
+Mainsail tests plus six bootstrap recovery/update tests pass in a root-owned
+Ubuntu WSL scratch. Target verification of this correction remains pending.
+
 ## Master Assignment 02 — restart-safe retained-stage fast path — 11 December 2026
 
 - **Source correction:** journal-less recovery first attempts the exact
@@ -33,7 +49,9 @@ integrity.
 verification runs from an incoming package, the checker now loads the
 `stock-first-reference.py` next to that checker instead of importing the older
 helper from the installed app root. Two focused Ubuntu WSL/Python 3.14.4 tests
-passed. This source is not yet published or target-verified.
+passed, and the source was published in `b57087f`. Its target read-only check
+then revealed the separate incoming-helper archive-mode issue recorded above;
+the 0.3.33-dev/v35 update remains unapplied.
 
 ## Master Assignment 02 — live update-check timing attribution — physical diagnostic/source review — 11 December 2026
 

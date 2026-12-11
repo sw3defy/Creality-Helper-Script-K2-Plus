@@ -670,10 +670,12 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
     return result
 
 
-def _load_owned_module(path, name):
+def _load_owned_module(path, name, *, package_component=False):
     info = os.lstat(path)
+    accepted_modes = (0o600, 0o700, 0o644) if package_component else (0o600, 0o700)
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
-            stat.S_IMODE(info.st_mode) not in (0o600, 0o700) or info.st_nlink != 1):
+            stat.S_IMODE(info.st_mode) not in accepted_modes or
+            stat.S_IMODE(info.st_mode) & 0o022 or info.st_nlink != 1):
         raise RuntimeError("The retained route verification component is insecure")
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -719,7 +721,9 @@ def verify_fluidd_presentation(feature, app_root, *,
             raise RuntimeError("The operation-scoped reference helper is unavailable")
         reference_path = incoming_reference_path
     mounts = _load_owned_module(helper_path, "stock_first_integrity_fluidd_mounts")
-    reference = _load_owned_module(reference_path, "stock_first_integrity_reference")
+    reference = _load_owned_module(
+        reference_path, "stock_first_integrity_reference",
+        package_component=(reference_scope == "operation"))
     identity = presentation["reference_identity_sha256"]
     library = os.path.join(os.path.dirname(app_root), "stock-reference")
     reference_root = os.path.join(library, identity)

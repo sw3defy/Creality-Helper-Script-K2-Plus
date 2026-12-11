@@ -377,9 +377,26 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             os.path.dirname(integrity.__file__), os.pardir,
             "stock-first-reference.py"))
         self.assertEqual(loader.call_args_list[1].args[0], expected_reference)
+        self.assertTrue(loader.call_args_list[1].kwargs["package_component"])
         reference_module.validate_reference_manifest.assert_called_once()
         reference_module.validate_reference.assert_not_called()
         self.assertEqual(mount_module.tree_digest.call_count, 2)
+
+    def test_incoming_package_reference_helper_accepts_safe_archive_mode_only(self):
+        with tempfile.TemporaryDirectory(prefix="incoming-reference-helper-") as temp:
+            helper = pathlib.Path(temp) / "reference_helper.py"
+            helper.write_text("VALUE = 'verified-package'\n")
+            os.chmod(helper, 0o644)
+            with self.assertRaisesRegex(RuntimeError, "component is insecure"):
+                integrity._load_owned_module(str(helper), "strict_reference_helper")
+            loaded = integrity._load_owned_module(
+                str(helper), "incoming_reference_helper", package_component=True)
+            self.assertEqual(loaded.VALUE, "verified-package")
+
+            os.chmod(helper, 0o666)
+            with self.assertRaisesRegex(RuntimeError, "component is insecure"):
+                integrity._load_owned_module(
+                    str(helper), "writable_reference_helper", package_component=True)
 
     def test_disabled_fluidd_cannot_leave_full_route_mounted(self):
         package = "1" * 64

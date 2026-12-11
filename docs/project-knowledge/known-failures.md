@@ -1,5 +1,19 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — incoming checker helper archive mode — 11 December 2026
+
+The exact incoming operation-scoped checker ran read-only on the printer for
+10.182 seconds and exited 1 with `The retained route verification component is
+insecure`. The loaded component was identified as the incoming
+`stock-first-reference.py`: root-owned, one hard link, mode 0644 from the Git
+archive. The generic retained-module loader only accepted modes 0600/0700,
+although the normal core publication copies this owned helper with mode 0700.
+The checker now permits 0644 only for its adjacent incoming reference helper in
+operation scope and still rejects group/world-write permissions. Installed
+route helpers remain limited to 0600/0700. This read-only failure caused no
+transaction or installed change; the correction is not yet published or
+target-verified.
+
 ## Master Assignment 02 — retained update-stage audit overhead — 11 December 2026
 
 The failed 0.3.33-dev/v35 update took 311 seconds overall, but the recorded

@@ -8,6 +8,16 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — incoming helper archive-mode correction — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Incoming checker on target before correction | **FAIL, read-only:** exact staged operation-scoped checker exited 1 in 10.182 s because the incoming reference helper had safe Git-archive mode 0644 but the loader allowed only 0600/0700. | No install transaction began; current core, feature, native, reference and recovery state was not modified. |
+| Helper load-mode correction | **PASS, focused offline:** only a paired helper adjacent to the operation-scoped checker may use exact 0644; 0666 remains rejected, and installed route helpers retain 0600/0700. | 3 Mainsail lifecycle tests. |
+| Recovery/update regression set | **PASS, focused offline:** six bootstrap update/recovery tests. | Includes healthy install with retained stage artifacts and damaged-install backup restoration. |
+| Incoming checker/Fluidd scope set | **PASS, focused offline:** two Mainsail lifecycle tests. | Includes paired incoming reference path and manifest-only operation scope. |
+| Corrected candidate | **PENDING:** commit, CI, archive and package identity, read-only target checker and update timing. | Do not use the already staged `b57087f` archive; it lacks this mode correction. |
+
 ## Master Assignment 02 — healthy-install update-stage scan correction — 11 December 2026
 
 | Check | Result | Scope and limitation |
@@ -16,7 +26,7 @@
 | Damaged install with a recoverable old stage | **PASS, focused offline:** the existing conservative path remains active and restores the previous tree only after validation. | Confirms the fast path does not bypass the legacy recovery branch when current ownership verification fails. |
 | No-stage journal-less recovery | **PASS, focused offline:** existing guard still returns without a full tree audit. | No printer contact. |
 | Incoming checker paired-reference correction | **PASS, focused offline:** 2/2 Mainsail lifecycle assertions on Ubuntu WSL/Python 3.14.4. | Verifies the operation-scoped checker loads its paired incoming helper; target verification is pending corrected package deployment. |
-| Corrected update candidate | **PENDING:** commit, CI, package identity, target check, and new timing. | The previous 0.3.33-dev/v35 update attempt failed before transaction mutation and took 311 s; do not retry that package. |
+| Target validation of published retained-stage/checker correction | **PENDING:** `b57087f` and its CI passed; its exact package was staged, but its read-only target checker was stopped by the incoming helper's safe 0644 archive mode. | The corrected mode-handling source is recorded in the newer entry above; do not retry the `b57087f` package. |
 
 The source-path review identified full journal-less candidate-tree audits as a
 possible source of time outside the earlier emitted phase measurements. The
@@ -35,12 +45,13 @@ measure every emitted phase and total independently.
 | Focused diagnosis | **PASS as diagnosis:** executing the exact incoming checker read-only reproduced `ERROR: module 'stock_first_integrity_reference' has no attribute 'validate_reference_manifest'`. | This established a checker/helper version-pairing defect, not a native stock difference. |
 | Menu startup timing probe | **INVALID MEASUREMENT:** menu rendered, but the target's BusyBox `date` did not support `%N`, causing the wrapper arithmetic to fail. | Do not use the 7.278 s SSH wall time as device startup timing. The legacy menu also displayed printer state `UNKNOWN` while direct read-only Moonraker state was `standby`; recheck after the corrected core is installed. |
 | Active transaction status | **PASS:** after the failed attempt, installed core and features were unchanged, no updater process or transaction journal remained, Moonraker reported `standby`, and Klipper reported `ready`. | Read-only direct target check; no motion, reboot, heat, CFS operation, or printing. |
-| Checker pairing correction | **PASS, focused offline:** operation-scoped Fluidd verification now loads `stock-first-reference.py` adjacent to the checker, pairing incoming checker and helper versions. Targeted Ubuntu WSL/Python 3.14.4 tests passed 2/2 (0.002 s). | The correction is not yet committed or deployed; new CI, package identity, target check, and update attempt are pending. |
+| Checker pairing correction | **PASS, focused offline:** operation-scoped Fluidd verification now loads `stock-first-reference.py` adjacent to the checker, pairing incoming checker and helper versions. Targeted Ubuntu WSL/Python 3.14.4 tests passed 2/2 (0.002 s). | At this checkpoint, publication was pending. It was later published in `b57087f`; its target checker exposed the archive-mode issue recorded above. |
 
-The source correction and this target evidence are in progress. Do not retry
-until the correction has been committed, CI verified, packaged, and freshly
-preflighted. Preserve the target staging directory for commit `cae1fad` and all
-pre-existing reference, recovery, and staging data.
+At this historical checkpoint the source correction and target evidence were in
+progress. The checker/helper pairing was later published in `b57087f`, but its
+package was safely blocked by the distinct mode check recorded above. Preserve
+the `cae1fad` target staging directory and all pre-existing reference, recovery,
+and staging data.
 
 ## Master Assignment 02 — focused offline performance corrections — 11 December 2026
 

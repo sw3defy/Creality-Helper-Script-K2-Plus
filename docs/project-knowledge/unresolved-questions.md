@@ -1,10 +1,22 @@
 # Unresolved questions
 
+## Master Assignment 02 — incoming helper mode correction — 11 December 2026
+
+- The next candidate must confirm target operation-scope validation succeeds
+  using the incoming 0644 helper. The previous read-only run failed in 10.182 s
+  before publication; no update should proceed until this is proven.
+- After a passing checker, end-to-end target update timing still must be
+  measured. The retained-stage optimization does not explain the earlier 311 s
+  attempt because the target had no matching `.stock-first-update-*` directory
+  at the latest fresh read-only check.
+
 ## Master Assignment 02 — corrected update performance — 11 December 2026
 
-- The incoming checker/helper pairing and retained-stage fast path have focused
-  offline coverage. They require a new commit, passing CI, new package identity,
-  and target execution before acceptance.
+- The incoming checker/helper pairing and retained-stage fast path are
+  published in `b57087f` with passing CI. The first target package was rejected
+  read-only because the incoming helper's archive mode was not accepted. The
+  narrower package-mode correction has focused offline coverage and requires a
+  new commit, passing CI, new package identity, and target recheck.
 - The old 311-second attempt did not capture elapsed time for each
   journal-less candidate backup. The retained-stage audit is a source-identified
   possible contributor, not a proven root cause. The next controlled update

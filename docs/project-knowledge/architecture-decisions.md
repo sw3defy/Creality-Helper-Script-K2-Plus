@@ -1,5 +1,18 @@
 # Architecture decisions
 
+## Accept the exact safe Git archive mode for the paired incoming helper — 11 December 2026
+
+Git archives preserve a non-executable Python helper as mode `0644`; the core
+installer later copies owned helpers into the installed tree with mode `0700`.
+During operation-scoped checking only, the checker now permits mode `0644` for
+the reference helper located adjacent to the verified incoming checker. It
+still requires a root-owned regular file, a single hard link, and no
+group/world-write bits. Installed route-verification helpers retain the
+original `0600`/`0700` restriction. Comprehensive and recovery behavior remains
+unchanged. This is the narrow compatibility needed for the pre-publication
+checker to run against an exact Git archive; focused offline tests cover
+acceptance and rejection cases.
+
 ## Preserve journal-less update stages without auditing them on a healthy install — 11 December 2026
 
 The journal-less legacy update-recovery path keeps all `.stock-first-update-*`
@@ -21,8 +34,10 @@ loaded from the verified incoming package, not implicitly from the prior app
 root. Operation-scoped Fluidd validation now pairs the checker with its adjacent
 `stock-first-reference.py`. Missing paired support fails closed. Comprehensive
 audits and recovery retain full reference-content validation. This correction
-addresses an observed 0.3.33-dev/v35 pre-journal update failure; it is not yet
-published or physically verified.
+addresses an observed 0.3.33-dev/v35 pre-journal update failure and was
+published in commit `b57087f`. A subsequent read-only incoming-checker run
+exposed a separate safe archive-mode rejection; that narrower mode correction
+is still pending publication and physical update verification.
 
 ## Lightweight normal service health — 11 December 2026
 
