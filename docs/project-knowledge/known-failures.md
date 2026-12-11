@@ -1309,3 +1309,22 @@ correction now loads the reference helper adjacent to the checker, ensuring
 incoming checker/helper versions stay paired. This change is not yet published
 or deployed. Do not retry before CI, exact package verification, and fresh
 read-only preflight pass.
+
+
+
+## Master Assignment 02 — v44 update exceeded maximum — 11 December 2026
+
+Core 0.3.42-dev / recovery v44 installed consistently but its measured core
+update total was 134.508 seconds, exceeding the 120-second maximum. The phase
+record is in `test-register.md`. Source comparison confirms that v44 changed
+the active service helper, so the declared impact map stopped Fluidd and its
+normal route recovery/republication ran. Camera and Mainsail were not restarted.
+This was an avoidable runtime-impact cost, not a failed/rolled-back filesystem
+transaction. The next 0.3.43-dev / recovery-v45 candidate changes only core/
+recovery version metadata; target performance remains pending.
+
+The earlier exact unregistered `.pyc` artifact is absent from the current
+managed tree, and the current target-wide managed-tree scan found no bytecode.
+Current launchers/import paths set Python bytecode suppression. Available
+evidence does not establish how the old artifact was created; do not claim a
+specific root cause or quarantine a different path.

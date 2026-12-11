@@ -1770,3 +1770,25 @@ failure caused by missing Git metadata in the temporary archive was corrected
 by initializing and committing the Linux scratch checkout; it did not require a
 project change. The final consolidated suite above is the acceptance result.
 This is a maintenance master assignment; HFR remains 0/3.
+
+
+
+## Master Assignment 02 — v44 physical timing and v45 candidate — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| v44 update transaction | **PASS (completed consistently):** core 0.3.42-dev / recovery v44 installed; updater returned to its menu and closed its journal. The approved stock reference and retained recovery data remained under the updater's verification. | The performance result below is a separate FAIL; menu status labels were stale and are not treated as live health evidence. |
+| Core update performance | **FAIL:** updater-reported total 134.508 s, 14.508 s above the 120 s maximum. The process returned to the interactive menu. | The reported `[TIME] Core update total` is the authoritative value; a shorter stopwatch window excluded pre-confirmation work and is not acceptance evidence. |
+| Measured significant phases | Incoming component hashes .089 s; syntax 4.543 s; preflight 1.852 s; incoming recheck .086 s; installed ownership 5.284 s; pre-update live stock 20.907 s; reference identity 4.334 s; recovery publication 1.636 s; Fluidd stop 17.811 s; feature relocation/verification 2.987 s; post-publication live stock 18.000 s; Fluidd route preparation 16.285 s; service start/check 20.607 s including route and Fluidd readiness; unaffected Camera/Mainsail readiness 6.759 s; permanent history 1.723 s; cleanup .486 s. | Nested phase timers overlap; do not sum them as a total. Several short metadata, durability, and transaction-identity phases are recorded in the updater output. |
+| Cause and focused correction | **CONFIRMED:** the v44 package changed the live `stock-first-feature-service.py`, so the runtime impact map correctly stopped Fluidd, restored the native route, then reactivated Full Fluidd. Camera and Mainsail were not restarted. Candidate 0.3.43-dev / recovery v45 changes only core/recovery version metadata; the existing test `test_core_update_restarts_only_services_with_changed_runtime_dependencies` verifies a bootstrap-only change returns no affected service IDs. | Target timing for the narrow candidate remains pending. It must still pass operation-scoped ownership/stock checks, recovery publication, post-publication verification, and scoped post-update health checks. |
+| Focused regressions | **PASS:** `test_core_update_restarts_only_services_with_changed_runtime_dependencies` and `test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle`, 2/2 on Python 3.9.25 (0.493 s) and Python 3.15.2 (0.490 s) from root-owned Linux scratch copies. | Tests verify updater-only changes do not restart service processes and recovery-v45 publication preserves the previous retained bundle. No full suite was rerun for this version-only candidate. |
+| Post-update read-only observation | **PASS:** native print state standby, idle timeout Ready, Klipper ready, HTTP 200 on 4408, 4409, and 7125; no core-update or camera-webcam transaction journal. Exact managed `scripts/stock-first-feature-service.pyc` and all `.pyc` files under the managed installation were absent. | Direct point-in-time read-only SSH/API observations; no machine-control action or native-file change. |
+| CI/package | **PASS for v44 only:** run 48889932859 passed the Python 3.9.25 and 3.15.2 jobs. v44 source archive SHA-256 `f9eb6f4dcc1ac19a29c871c24a84fb18ec76ac38960339201dcf19527bbc3164` was the package installed. | Candidate v45 source package and CI remain pending; do not carry the v44 digest forward. |
+
+The earlier reported unregistered bytecode artifact did not exist in this
+checkpoint, and current launchers use `-B`, `PYTHONDONTWRITEBYTECODE`, and
+`sys.dont_write_bytecode` before dynamic imports. Its historical creation
+mechanism is **UNKNOWN**. No artifact was changed or quarantined here. The
+writer exited the updater normally; no transaction/process remains. Motion,
+heat, homing, calibration, printing, CFS actuation, firmware modification, and
+reboot remain prohibited. HFR remains 0/3.

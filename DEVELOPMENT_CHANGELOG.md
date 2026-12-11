@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 02 — avoid restarting unchanged add-ons — 11 December 2026
+
+- The 0.3.42-dev / recovery-v44 update completed, but took 134.508 seconds,
+  exceeding the 120-second maximum. Its measured service phase restarted
+  Fluidd and rebuilt its route because the immediately preceding candidate had
+  changed the live Fluidd service helper; Camera and Mainsail were left running.
+- The installed v44 core is healthy at native standby/ready. All three expected
+  HTTP ports respond, no core or camera transaction journal remains, and a
+  read-only scan found no `.pyc` file in the managed tree. The cause of the
+  earlier unregistered bytecode artifact is not established by current target
+  evidence.
+- Candidate 0.3.43-dev / recovery-v45 changes only the core updater version
+  metadata. Its runtime-impact map therefore leaves unchanged Fluidd, Mainsail,
+  and Camera processes alone; the updater still performs its post-update scoped
+  health checks. The existing focused regression covers the bootstrap-only
+  change path. Target timing remains pending.
+
 ## Master Assignment 02 — correct measured v43 update overhead — 11 December 2026
 
 - The 0.3.41-dev / recovery-v43 target update completed but took 156.791 s;

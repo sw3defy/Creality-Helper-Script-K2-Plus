@@ -1,5 +1,24 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+## Master Assignment 02 addendum — v44 target result and v45 timing correction (11 December 2026)
+
+Core 0.3.42-dev / recovery v44 was installed and the transaction completed, but
+the updater measured 134.508 seconds to completion, failing the 120-second
+maximum. The exact CI-passed package and physical observations are recorded in
+the permanent project test register. The main avoidable phase was a Fluidd
+service-helper change in v44, which caused Fluidd stop/route restoration and
+route reactivation; the source impact map correctly limited restarts to
+Fluidd, while Mainsail and Camera were left running.
+
+Candidate 0.3.43-dev / recovery v45 changes only core/recovery version metadata.
+The focused tests verify that this bootstrap-only update does not restart
+unchanged add-on services and that publishing the new recovery version retains
+prior bundles. A fresh read-only standby/readiness and journal check passed
+after v44. The v45 candidate's CI, archive identity, target update, and measured
+total through menu return remain required. Do not claim physical performance
+acceptance until that update is at or below 120 seconds. First-install and
+other per-operation target timings remain pending.
+
 ## Master Assignment 02 addendum — v43 update performance failure and v44 correction (11 December 2026)
 
 Core 0.3.41-dev / recovery v43 is installed. Its physical update completed,

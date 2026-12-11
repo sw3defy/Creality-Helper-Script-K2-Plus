@@ -2,17 +2,17 @@
 
 ## Current Master Assignment 02 checkpoint — 11 December 2026
 
-Core 0.3.41-dev / recovery v43 is installed and its transaction is closed, but
-the physical update took 156.791 s (ready menu 158.204 s), exceeding the
-120-second limit. Source analysis identified avoidable Fluidd route
-republication and unnecessary Camera/Mainsail restarts. Candidate 0.3.42-dev /
-recovery v44 changes only those affected-service/startup behaviors; five
-focused tests pass on Python 3.9.25 and 3.15.2. The consolidated suite passes
-463 tests on both versions (459 passed, four Node-dependent skips). CI,
-replacement package, and physical retest remain pending. The previously
-reported `.pyc` paths are absent now; no artifact was changed and its original
-provenance remains unknown. See the register, verified findings, architecture
-decisions, known failures, and unresolved questions for precise evidence.
+Core 0.3.42-dev / recovery v44 is installed and its transaction is closed.
+Its 134.508-second update failed the 120-second maximum. The avoidable cost
+came from restarting Fluidd and rebuilding its route after v44 changed the live
+Fluidd service helper. The 0.3.43-dev / recovery-v45 candidate changes only
+core/recovery version metadata, so unchanged add-on daemons are not runtime-
+impacted; post-update health checks remain. CI run 48889932859 for v44 passed both
+supported Python jobs. The exact v45 package and another physical timing run
+are pending. Current direct read-only state: standby/Ready, ports 4408/4409/7125
+return HTTP 200, no update/webcam transaction journal, and no managed `.pyc`.
+The earlier bytecode artifact's origin remains unknown. See the latest test
+register and handover for phase timings and the next step.
 
 ## Current Master Assignment 02 checkpoint — 11 December 2026
 

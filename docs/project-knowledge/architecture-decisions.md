@@ -1144,3 +1144,24 @@ run; source tracing located the dominant additional work in full reference-tree
 and mounted-Fluidd hashing from `registered_procd_additions()`. The exact
 reference subcall time was not separately measured. Target performance after
 this correction is pending; offline results are in the test register.
+
+
+
+## Core updates restart only runtime-impacted add-ons — 11 December 2026
+
+The existing source-component impact map is the boundary for restarting
+service-managed features during a core update. A bootstrap/update-engine-only
+change does not change the loaded Fluidd/Mainsail/Camera service processes or
+their owned payload trees; the focused runtime-impact regression verifies this
+case. When a service-facing helper or mount component changes, its declared
+service must still stop, recover its route, restart, and pass readiness. The
+updater retains ownership, operation-scoped stock, reference, recovery,
+post-publication, and post-update health checks. Do not equate this measured
+scoping decision with a general permission to omit checks when runtime-impact
+or ownership evidence is missing.
+
+Physical v44 update evidence exposed that changing the Fluidd service helper
+caused route stop and rebuild costs and put its operation at 134.508 seconds.
+The next candidate changes only core/recovery version metadata so no runtime
+component is impacted. Its target timing is required before accepting the
+performance correction.

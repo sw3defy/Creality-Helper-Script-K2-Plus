@@ -2616,3 +2616,21 @@ pending-webcam resume tests 2/2. The Windows bind-mount migration attempt
 failed its POSIX ownership precondition and passed when rerun from root-owned
 Linux scratch. The correction is not yet installed and no camera playback
 result is claimed.
+
+
+
+## Master Assignment 02 — v44 update observation — 11 December 2026
+
+Direct read-only observations after the v44 transaction: native API reported
+`print_stats=standby`, `idle_timeout=Ready`, and `webhooks=ready`; HTTP probes
+returned 200 from Full Fluidd 4408, Full Mainsail 4409, and native Moonraker
+7125. Core and camera-webcam transaction journals were absent. The managed
+installation had no `.pyc` files and the exact reported
+`scripts/stock-first-feature-service.pyc` was absent. The menu's `UNKNOWN` /
+`NOT AUDITED` labels are not evidence of failure or health and were not used.
+
+The updater reported 134.508 seconds total, which fails the 120-second maximum.
+Its own timers attribute 17.811 seconds to Fluidd stop and 20.607 seconds to
+starting/checking affected services, including a 16.285-second route operation;
+6.759 seconds were spent checking unaffected Camera/Mainsail. Phase timers are
+nested. See `test-register.md` for the recorded breakdown and provenance.

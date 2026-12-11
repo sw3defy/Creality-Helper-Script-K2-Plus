@@ -1082,3 +1082,23 @@ acceptance remain unresolved. Keep Option 06 out of scope.
   0.3.28-dev/v30 package still needs publication and installation. Verify the
   webcam row migration, actual frontend video, and whether the 4408/4409
   WebSocket 502 persists.
+
+
+
+## Master Assignment 02 — remaining physical performance evidence — 11 December 2026
+
+- Does the corrected 0.3.43-dev / recovery-v45 core update finish through the
+  ready menu within 120 seconds on the K2 Plus? Pending package CI, identity,
+  fresh idle/transaction/recovery preflight, and one controlled update.
+- What originally created the earlier unregistered
+  `scripts/stock-first-feature-service.pyc`? The exact path is absent, current
+  managed tree contains no `.pyc`, and current launchers/import paths suppress
+  bytecode writes. Retained evidence does not establish historical origin.
+- Physical startup, submenu/return, installed-feature display, scoped health,
+  enable/disable, feature install/update/repair/removal, and first-install
+  timings remain unmeasured in this assignment. Do not infer them from the
+  workstation regression runtime or from the core update.
+- The v44 update returned to the menu, but this run did not independently time
+  each listed menu navigation operation. Record those only through the
+  assignment's actual measurement method; do not claim the target performance
+  table is fully accepted from the update alone.
