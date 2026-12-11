@@ -563,9 +563,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         def mapped(path):
             if path == "/rom" or path.startswith("/rom/"):
                 return str(self.fx.root / path.lstrip("/"))
-            if path == checker.CONFIG_ROOT or path.startswith(checker.CONFIG_ROOT + "/"):
-                return str(self.fx.root / path.lstrip("/"))
-            if any(path == root or path.startswith(root + "/") for root in checker.ROOTS):
+            if any(path == root or path.startswith(root + "/") or
+                   root.startswith(path.rstrip("/") + "/")
+                   for root in checker.ROOTS + (checker.CONFIG_ROOT,)):
                 return str(self.fx.root / path.lstrip("/"))
             return path
 
@@ -580,6 +580,12 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
         class OSProxy:
             path = PathProxy()
+            # The proxy maps absolute printer paths into a fixture tree and
+            # cannot emulate openat-style descriptor traversal. The real
+            # descriptor walker has dedicated POSIX tests; use the compatible
+            # path fallback for these mapped native-state integrations.
+            supports_dir_fd = set()
+            supports_fd = set()
 
             def __getattr__(self, name):
                 member = getattr(os, name)

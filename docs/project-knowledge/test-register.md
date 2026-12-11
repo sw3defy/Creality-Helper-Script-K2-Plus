@@ -12,6 +12,11 @@
 
 | Check | Result | Scope and limitation |
 |---|---|---|
+| First published candidate workflow 48776151951 | **FAIL, both Python 3.9.25 and 3.15.2:** 430 passed, 4 errors, 2 failures per job. | The POSIX descriptor walker correctly bypassed test-only OS path proxies, but those proxies did not disable descriptor support or map ancestor paths into fixtures. This caused host-path reads and cascaded false stock-integrity failures; no production defect or printer test was implicated. The fixture adapters now explicitly select the path fallback and map the synthetic root ancestors. |
+| Focused CI-failure correction | **PASS, offline Ubuntu WSL/Python 3.14.4:** 9/9 focused tests in 1.455 s. | Includes descriptor traversal equivalence/no-follow/race checks, V3.1 compatibility under path mapping, and affected migration/recovery scenarios. The corrected fixture change is pending publication and a fresh Actions run. |
+
+| Check | Result | Scope and limitation |
+|---|---|---|
 | Stock-integrity descriptor traversal | **PASS, offline Ubuntu WSL/Python 3.14.4:** 6/6 focused checker tests in 0.24 s wall (final retest). | Descriptor traversal produced the same file/type/metadata inventory as the legacy path walker; preserved symlink inventory without following links; rejected symlinked root components and detected a file changed while hashing. A focused assertion confirms fewer repeated `lstat` calls than the legacy walker. Synthetic fixtures do not establish the target 120-second limit. |
 | Shared post-core-update feature readiness | **PASS, offline Ubuntu WSL/Python 3.14.4:** 4/4 focused lifecycle tests in 0.23 s wall (final retest). | Current Fluidd, Mainsail and Camera service profiles use the shared bounded scoped probe after transaction verification. Strict legacy Fluidd fallback and legacy Mainsail HTTP compatibility remain covered. This local correction is not published or physically installed. |
 | MA02 target update attempt | **FAIL (performance limit), physical update safely canceled:** live stock-integrity phase 255.868 s, exceeding the 120-second maximum before confirmation. | No publication or journal began; no installed files or services changed. The owner has since authorized a corrected candidate attempt in this assignment after commit, CI, new package identity, and fresh preflight. The old 0.3.32-dev/v34 package is superseded. |

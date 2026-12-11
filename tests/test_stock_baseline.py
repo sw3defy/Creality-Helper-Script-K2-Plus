@@ -869,9 +869,9 @@ class StockBaselineTests(unittest.TestCase):
         def mapped(path):
             if path == "/rom" or path.startswith("/rom/"):
                 return str(self.fx.root / path.lstrip("/"))
-            if path == sb.CONFIG_ROOT or path.startswith(sb.CONFIG_ROOT + "/"):
-                return str(self.fx.root / path.lstrip("/"))
-            if any(path == root or path.startswith(root + "/") for root in sb.ROOTS):
+            if any(path == root or path.startswith(root + "/") or
+                   root.startswith(path.rstrip("/") + "/")
+                   for root in sb.ROOTS + (sb.CONFIG_ROOT,)):
                 return str(self.fx.root / path.lstrip("/"))
             return path
         class PathProxy:
@@ -884,6 +884,12 @@ class StockBaselineTests(unittest.TestCase):
                 return member
         class OSProxy:
             path = PathProxy()
+            # This proxy remaps pathname APIs into the synthetic firmware tree;
+            # descriptor-relative operations would escape that mapping. Keep
+            # these compatibility tests on the path walker. Dedicated tests
+            # exercise descriptor-relative traversal against real POSIX paths.
+            supports_dir_fd = set()
+            supports_fd = set()
             def __getattr__(self, name):
                 member = getattr(os, name)
                 if name == "statvfs":
