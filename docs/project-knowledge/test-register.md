@@ -1530,3 +1530,25 @@ The source implementation and timing evidence were pushed and CI verified.
 The follow-up commit only records final CI evidence and the handover; its
 workflow is monitored separately. No physical deployment or target performance
 claim is made.
+
+## Master Assignment 01A — independent review corrections — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Core recovery interruption and retry | **PASS:** fault injection interrupts schema-2 recovery after feature relocation, again after root exchange, then verifies a fresh recovery attempt restores the previous install and feature tree. A duplicated feature-tree location is rejected as ambiguous. | Synthetic root-owned Linux fixture; no printer storage or power-loss test. |
+| Scoped recovery interruption and retry | **PASS:** recovery interrupted after prior feature restoration and after candidate quarantine; subsequent calls restore the prior feature and registry. Symlinked feature parent is rejected before mutation. Existing feature-publication boundary tests also pass. | Synthetic fixture. Does not verify target filesystem durability. |
+| Metadata-only registry validation | **PASS:** camera route receipt metadata validation does not import/execute the camera helper; explicit content verification still rejects a mismatched receipt. | Offline source fixture. Full receipt verification remains in applicable operation/comprehensive paths. |
+| Focused suite | **PASS:** 8 targeted bootstrap/recovery tests in 0.655 seconds, Ubuntu WSL, root-owned Linux scratch. Includes feature-tree hash reuse and journal-less recovery behavior when no matching stage directory exists. | The count reports distinct test methods, not all subcases. |
+| Digest and phase timings | **PASS (preliminary):** core source package digest runs once initially and once after preflight and staging (3 total). Each recheck measured about 0.001 s in the fixture. The redundant post-publication digest pass was removed after staged content verification. | Workstation timing only; no K2 Plus performance claim. |
+| Storage synchronization | **PASS (source review and focused lifecycle coverage):** each feature payload retains its write_exclusive() file fsync; a second read-open payload fsync was removed. Registry files and affected directory entries retain their required synchronization. | No physical power-interruption validation. |
+| Final consolidated suite | **PASS:** 413 tests passed, 4 existing tests skipped, 24.260 seconds, Ubuntu WSL/Python 3.14.4 in a root-owned Git scratch checkout. | The four skips are existing JavaScript auth-bridge fixtures unavailable in this WSL environment; configured GitHub Actions covers them on supported CI Python versions. |
+| Physical boundary | **PASS:** no printer, desktop, native files, or physical services were contacted or changed; physical installation freeze remains active. | No target compatibility or performance assertion. |
+
+During development, an optimization that skipped journal-less recovery was
+rejected after the regression suite showed it would miss a legacy backup when
+the current installation was damaged. The recovery path was retained and its
+directory scan reduced to a single scandir pass. An earlier test-harness-only
+failure caused by missing Git metadata in the temporary archive was corrected
+by initializing and committing the Linux scratch checkout; it did not require a
+project change. The final consolidated suite above is the acceptance result.
+This is a maintenance master assignment; HFR remains 0/3.

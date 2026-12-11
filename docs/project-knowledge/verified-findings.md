@@ -1,5 +1,31 @@
 # Verified findings
 
+## Master Assignment 01A — focused source and Linux fixture findings — 11 December 2026
+
+- The core schema-2 recovery retry now handles the post-feature-relocation,
+  pre-root-exchange state and the post-root-exchange state. Exact duplicate
+  feature-tree locations are rejected. Scoped recovery retries after prior-tree
+  restoration and candidate quarantine pass their focused synthetic tests.
+- Metadata-only ownership validation no longer imports the camera nginx helper.
+  The helper still checks original/routed nginx content when camera receipt
+  verification is explicitly required.
+- Core updates now make three measured source-package digest passes (initial,
+  after preflight, and after staging); the post-publication pass was removed
+  after the staged copy's verification. In the focused Linux fixture the three
+  digest passes each measured approximately 0.001 s. These workstation values
+  are not K2 Plus performance evidence.
+- Journal-less legacy update recovery still checks for a matching stage
+  directory so an interrupted older update remains recoverable. The directory
+  scan now uses one scandir pass and filters non-symlink directories directly;
+  when no matching directory exists it does not run installation-tree audits.
+- Feature transaction tree identity construction reuses exact file SHA-256
+  values produced by the ownership checks instead of hashing the same payloads
+  again. The recovery retry tests and affected feature lifecycle tests passed
+  in an 8-test focused run (0.655 s, Ubuntu WSL, root-owned Linux scratch).
+
+See `test-register.md` for test names, scope and limitations. No printer,
+desktop, native files, or physical services were contacted.
+
 ## Master Assignment 01 timing correction — offline source/test evidence, 11 December 2026
 
 `TerminalUI` reports measured menu-render duration and time returning from a

@@ -7,6 +7,11 @@ Master Assignment 01 has an offline implementation candidate in source
 ordinary feature operations use affected-file and dependency scope; feature
 transactions stage one owned tree; core updates relocate the existing verified
 feature tree under a durable journal instead of copying frontend/camera payloads.
+Master Assignment 01A adds restartable schema-2 core and scoped-feature recovery,
+non-executable metadata validation, and measured reductions in repeated fsync,
+file hashing, prerequisite checks and package verification. Its final offline
+suite passed 413 tests with four existing skips in 24.260 seconds; physical
+installation remains frozen. See project-knowledge/test-register.md.
 The final local WSL Python 3.14 suite passed 408 tests in 23.004 seconds; four
 JavaScript auth-bridge fixtures were skipped because Node.js was unavailable in
 WSL. GitHub Actions run 48732521746 passed all 408 tests without skips on

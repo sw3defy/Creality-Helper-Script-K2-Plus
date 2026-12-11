@@ -88,6 +88,44 @@ class StockFirstBootstrapTests(unittest.TestCase):
                          set(os.path.relpath(path, self.install).replace(os.sep, "/")
                              for path in self.install.rglob("*") if path.is_dir()))
 
+    def test_feature_tree_digest_reuses_just_verified_file_hashes(self):
+        tree = self.install / "features" / "fixture"
+        tree.mkdir(parents=True, mode=0o700)
+        tree.chmod(0o700)
+        payload = tree / "config.json"
+        payload.write_bytes(b"fixture bytes")
+        payload.chmod(0o600)
+        digest = hashlib.sha256(payload.read_bytes()).hexdigest()
+        expected = bootstrap._feature_tree_digest(str(tree))
+        with mock.patch.object(bootstrap, "sha256_file",
+                               side_effect=AssertionError("file was hashed twice")):
+            actual = bootstrap._feature_tree_digest(
+                str(tree), verified_file_digests={"config.json": digest})
+        self.assertEqual(actual, expected)
+        with self.assertRaisesRegex(RuntimeError, "unregistered file appeared"):
+            bootstrap._feature_tree_digest(str(tree), verified_file_digests={})
+
+    def test_journal_less_update_scan_does_not_audit_without_stages(self):
+        self.install_first()
+        with mock.patch.object(bootstrap, "_tree_valid_safely",
+                               side_effect=AssertionError("no stage means no tree audit")):
+            self.assertIsNone(bootstrap._recover_interrupted_updates(
+                str(self.udisk), str(self.install)))
+
+    def test_feature_tree_digest_rejects_missing_registered_paths(self):
+        tree = self.install / "features" / "fixture"
+        tree.mkdir(parents=True, mode=0o700)
+        tree.chmod(0o700)
+        payload = tree / "present"
+        payload.write_bytes(b"present")
+        payload.chmod(0o600)
+        with self.assertRaisesRegex(RuntimeError, "missing from its tree"):
+            bootstrap._feature_tree_digest(
+                str(tree), verified_file_digests={
+                    "present": hashlib.sha256(b"present").hexdigest(),
+                    "missing": hashlib.sha256(b"missing").hexdigest(),
+                })
+
     @staticmethod
     def approve(review):
         if "Private identifiers and digests are not shown." not in review:
@@ -2683,11 +2721,166 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 "owned_paths": [{"path": "features/camera/camera.json",
                     "sha256": "0" * 64, "mode": 0o600, "uid": 0, "gid": 0}],
                 "webcam": None, "nginx_route": receipt}}}
+        with mock.patch.object(bootstrap, "_import_module",
+                               side_effect=AssertionError("metadata check executed feature code")):
+            self.assertTrue(bootstrap.validate_registry_data(
+                registry, str(self.install), verify_files=False))
+        registry["features"]["camera"]["nginx_route"]["routed_sha256"] = "0" * 64
         self.assertTrue(bootstrap.validate_registry_data(
             registry, str(self.install), verify_files=False))
-        registry["features"]["camera"]["nginx_route"]["routed_sha256"] = "0" * 64
         with self.assertRaisesRegex(RuntimeError, "original-state receipt"):
-            bootstrap.validate_registry_data(registry, str(self.install), verify_files=False)
+            helper_entry = next(item for item in
+                                registry["features"]["stock-first-core"]["owned_paths"]
+                                if item["path"] == helper_rel)
+            bootstrap.verify_camera_route_receipt(
+                registry["features"]["camera"]["nginx_route"], helper_path,
+                helper_entry)
+
+    def test_core_update_recovery_restarts_after_feature_relocation(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        relative = "features/test-camera/runtime/settings"
+        feature_file = self.install / relative
+        feature_file.parent.mkdir(parents=True)
+        for directory in list(feature_file.parents)[:3]:
+            directory.chmod(0o700)
+        feature_file.write_bytes(b"recoverable feature bytes")
+        feature_file.chmod(0o600)
+        feature = {"version": "fixture-1", "transaction_state": "disabled",
+                   "owned_paths": [bootstrap._registry_entry(str(self.install), relative)]}
+        registry["features"]["test-camera"] = feature
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        update = dict(update=True, incoming_checker=lambda *_args: 0,
+                      update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                      preflight=lambda *_args: None, system_root=str(self.fx.root))
+        if not hasattr(os, "fork"):
+            self.skipTest("Hard interruption fixture needs Linux fork")
+
+        real_exchange = bootstrap._rename_exchange
+        pid = os.fork()
+        if pid == 0:
+            try:
+                def stop_after_exchange(left, right):
+                    real_exchange(left, right)
+                    os._exit(73)
+                with mock.patch.object(bootstrap, "_rename_exchange", stop_after_exchange):
+                    bootstrap.bootstrap(str(TESTS.parent), str(self.udisk), **update)
+            finally:
+                os._exit(74)
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 73)
+        stage_name = json.loads((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).read_bytes())["stage"]
+        stage = self.udisk / stage_name
+        self.assertTrue((self.install / "features").is_dir())
+        self.assertFalse((stage / "features").exists())
+
+        def interrupt_recovery(phase):
+            if phase == "features-relocated":
+                raise RuntimeError("simulated interruption during core recovery")
+
+        with self.assertRaisesRegex(RuntimeError, "interruption during core recovery"):
+            bootstrap._recover_core_update_journal(
+                str(self.udisk), str(self.install), lambda _path: 0,
+                recovery_hook=interrupt_recovery)
+        self.assertFalse((self.install / "features").exists())
+        self.assertTrue((stage / "features").is_dir())
+        shutil.copytree(stage / "features", self.install / "features")
+        with self.assertRaisesRegex(RuntimeError, "location is ambiguous"):
+            bootstrap._recover_core_update_journal(
+                str(self.udisk), str(self.install), lambda _path: 0)
+        shutil.rmtree(self.install / "features")
+        def interrupt_after_exchange(phase):
+            if phase == "roots-restored":
+                raise RuntimeError("simulated interruption after root restoration")
+        with self.assertRaisesRegex(RuntimeError, "after root restoration"):
+            bootstrap._recover_core_update_journal(
+                str(self.udisk), str(self.install), lambda _path: 0,
+                recovery_hook=interrupt_after_exchange)
+        self.assertEqual(self.install.stat().st_ino,
+                         json.loads((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).read_bytes())["previous"])
+        self.assertTrue(bootstrap._recover_core_update_journal(
+            str(self.udisk), str(self.install), lambda _path: 0))
+        restored = bootstrap.validate_registry(str(registry_path), str(self.install))
+        self.assertEqual(restored["features"]["test-camera"], feature)
+        self.assertEqual(feature_file.read_bytes(), b"recoverable feature bytes")
+        self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+
+    def test_scoped_feature_recovery_restarts_after_prior_tree_restore(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        recovery = bootstrap._import_module(
+            str(retained / "scripts/stock-first-recovery.py"),
+            "scoped_recovery_interruption_fixture")
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(
+            io.StringIO(), io.StringIO())
+        manager = recovery.RecoveryManager(
+            str(self.install), ui, bootstrap_module=bootstrap,
+            native_check=lambda: (True, "fixture"),
+            state_probe=lambda: {"klipper_state": "ready", "print_state": "standby",
+                "idle_timeout_state": "ready", "is_paused": False,
+                "manual_probe_active": False, "cfs_activity": "unknown"})
+        manager._run_checker_bundle = lambda _bundle: 0
+        approve = lambda _message: True
+        relative = "features/test-camera/data/settings"
+        prior = b"verified prior feature"
+        incoming = b"candidate feature"
+        manager.transact_static_feature("install", "test-camera", version="old", files={
+            relative: (prior, hashlib.sha256(prior).hexdigest(), 0o600)}, confirm=approve)
+
+        def interrupt_publish(phase):
+            if phase == "registry-published":
+                raise RuntimeError("leave scoped transaction pending")
+
+        with self.assertRaisesRegex(RuntimeError, "leave scoped transaction pending"):
+            manager.transact_static_feature("update", "test-camera", version="new", files={
+                relative: (incoming, hashlib.sha256(incoming).hexdigest(), 0o600)},
+                confirm=approve, phase_hook=interrupt_publish)
+
+        feature_parent = self.install / "features"
+        preserved_parent = self.udisk / "features-fixture-preserved"
+        os.rename(feature_parent, preserved_parent)
+        feature_parent.symlink_to(preserved_parent, target_is_directory=True)
+        with self.assertRaisesRegex(RuntimeError, "Symlinked UDISK path"):
+            bootstrap._recover_core_update_journal(
+                str(self.udisk), str(self.install), lambda _path: 0, feature=True)
+        feature_parent.unlink()
+        os.rename(preserved_parent, feature_parent)
+
+        def interrupt_recovery(phase):
+            if phase == "prior-feature-restored":
+                raise RuntimeError("simulated interruption during scoped recovery")
+
+        with self.assertRaisesRegex(RuntimeError, "interruption during scoped recovery"):
+            bootstrap._recover_core_update_journal(
+                str(self.udisk), str(self.install), lambda _path: 0,
+                feature=True, recovery_hook=interrupt_recovery)
+        self.assertEqual((self.install / relative).read_bytes(), prior)
+        self.assertTrue(bootstrap._recover_core_update_journal(
+            str(self.udisk), str(self.install), lambda _path: 0, feature=True))
+        self.assertEqual((self.install / relative).read_bytes(), prior)
+        registry = bootstrap.validate_registry(
+            str(self.install / bootstrap.REGISTRY_NAME), str(self.install))
+        self.assertEqual(registry["features"]["test-camera"]["version"], "old")
+
+        candidate = b"second candidate"
+        def interrupt_second_publish(phase):
+            if phase == "registry-published":
+                raise RuntimeError("leave second transaction pending")
+        with self.assertRaisesRegex(RuntimeError, "leave second transaction pending"):
+            manager.transact_static_feature("update", "test-camera", version="newer", files={
+                relative: (candidate, hashlib.sha256(candidate).hexdigest(), 0o600)},
+                confirm=approve, phase_hook=interrupt_second_publish)
+
+        def interrupt_after_quarantine(phase):
+            if phase == "incoming-feature-quarantined":
+                raise RuntimeError("after candidate quarantine")
+        with self.assertRaisesRegex(RuntimeError, "after candidate quarantine"):
+            bootstrap._recover_core_update_journal(
+                str(self.udisk), str(self.install), lambda _path: 0, feature=True,
+                recovery_hook=interrupt_after_quarantine)
+        self.assertTrue(bootstrap._recover_core_update_journal(
+            str(self.udisk), str(self.install), lambda _path: 0, feature=True))
+        self.assertEqual((self.install / relative).read_bytes(), prior)
 
     def test_registry_rejects_symlink_components(self):
         self.install.mkdir(mode=0o700)

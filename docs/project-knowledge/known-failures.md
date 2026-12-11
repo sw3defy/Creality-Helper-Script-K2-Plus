@@ -1,5 +1,31 @@
 # Known failures and recovery findings
 
+## Master Assignment 01A review corrections — 11 December 2026
+
+The schema-2 core recovery path rejected a valid state if interrupted after it
+moved the feature tree from the incoming root back to the previous root but
+before exchanging installation roots. Recovery now recognizes that exact
+journal-bound layout and safely resumes; additional interruption points after
+the move and root exchange are covered by targeted retry tests. Scoped feature
+rollback now makes the rename durability boundaries explicit and tolerates a
+retry after candidate quarantine or prior-tree restoration. Unverified or
+duplicate tree locations still fail closed.
+
+`validate_registry_data(..., verify_files=False)` previously imported and ran
+the camera nginx receipt helper during metadata-only validation. It now performs
+shape checks only; content-bound receipt validation remains in relevant
+feature/comprehensive/recovery verification. The scoped transaction also
+repeatedly fsynced payload files after `write_exclusive()` had already done so;
+the duplicate payload fsync was removed while retaining directory and registry
+durability. These are offline source findings, not physical recovery results.
+
+The first consolidated run exposed that bypassing journal-less backup recovery
+when the install directory exists would fail to restore a damaged installation
+from an older matching stage directory. That optimization was reverted. Legacy
+recovery remains, and its stage scan now uses one scandir pass without invoking
+full tree checks when there are no matching stage directories. The final suite
+passed after this correction.
+
 ## Master Assignment 01 offline transaction corrections — 11 December 2026
 
 An integration run rejected the staged core registry because it initially

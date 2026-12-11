@@ -490,7 +490,7 @@ class RecoveryManager:
             raise RecoveryError(reason)
         return registry
 
-    def _verify_feature_scope(self, feature_id):
+    def _verify_feature_scope(self, feature_id, *, verify_recovery_support=True):
         """Verify registry structure and only the core/feature files in scope."""
         core = self.bootstrap
         core.secure_directory(self.app_root, exact_mode=0o700)
@@ -498,6 +498,24 @@ class RecoveryManager:
         core.secure_file(registry_path)
         registry = core.load_json_unique(registry_path)
         core.validate_registry_data(registry, self.app_root, verify_files=False)
+        verified_route_helper = None
+        if feature_id == "camera":
+            camera = registry["features"].get("camera", {})
+            route = camera.get("nginx_route") if isinstance(camera, dict) else None
+            if route is not None:
+                helper_rel = "scripts/stock-first-feature-payload/camera-nginx-routes.py"
+                core_feature = registry["features"].get(core.CORE_FEATURE_ID, {})
+                helper_entry = next((item for item in core_feature.get("owned_paths", [])
+                                     if item.get("path") == helper_rel), None)
+                if helper_entry is None:
+                    raise RecoveryError("Camera route recovery helper is not registered.")
+                if (verify_recovery_support and
+                        core._registry_entry(self.app_root, helper_rel) != helper_entry):
+                    raise RecoveryError("Camera route recovery helper differs from ownership.")
+                core.verify_camera_route_receipt(
+                    route, os.path.join(self.app_root, helper_rel), helper_entry,
+                    content_verified=not verify_recovery_support)
+                verified_route_helper = helper_rel
         prefix = "features/{}/".format(feature_id)
         feature = registry["features"].get(feature_id)
         expected = set()
@@ -550,7 +568,9 @@ class RecoveryManager:
         # support components without hashing unrelated add-on payloads.
         core_feature = registry["features"].get(CORE_FEATURE, {})
         core_entries = {item["path"]: item for item in core_feature.get("owned_paths", [])}
-        for relative in core.RECOVERY_SUPPORT:
+        for relative in (core.RECOVERY_SUPPORT if verify_recovery_support else ()):
+            if relative == verified_route_helper:
+                continue
             item = core_entries.get(relative)
             if item is None:
                 raise RecoveryError("An independent recovery component is not registered.")
@@ -560,8 +580,9 @@ class RecoveryManager:
                 raise RecoveryError("An independent recovery component changed unexpectedly.")
         return registry
 
-    def _verify_static_feature_preconditions(self, feature_id):
+    def _verify_static_feature_preconditions(self, feature_id, *, return_context=False):
         """Run operation-specific checks; full stock audits remain an escalation."""
+        core = self.bootstrap
         try:
             status = self.state_probe()
         except Exception as error:
@@ -574,12 +595,14 @@ class RecoveryManager:
         reference_path = os.path.join(self.app_root, "scripts",
                                       "stock-first-reference.py")
         self._load_reference_module(reference_path)
-        if not self._verify_library_history():
+        history = self._verify_library_history()
+        if not history:
             raise RecoveryError("The device-specific operation history has no verified capture.")
+        identity = core.load_approved_identity(self.app_root)
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError(reason)
-        return registry
+        return (registry, history, identity) if return_context else registry
 
     def _active_features(self, registry):
         active = []
@@ -832,10 +855,13 @@ class RecoveryManager:
             preflight_started = time.monotonic()
             getattr(self.ui, "progress", lambda _message: None)(
                 "Checking idle state, affected ownership, native readiness and history...")
-            registry = self._verify_static_feature_preconditions(feature_id)
+            registry, verified_history, verified_identity = \
+                self._verify_static_feature_preconditions(feature_id, return_context=True)
             self._reject_unowned_bytecode()
             getattr(self.ui, "progress", lambda _message: None)("Verifying independent recovery assets...")
-            bundle, _manifest = self._retained_bundle(audit_live=False)
+            bundle, _manifest = self._retained_bundle(
+                audit_live=False, installed_support_verified=True,
+                history=verified_history, identity=verified_identity)
             getattr(self.ui, "progress", lambda _message: None)(
                 "[TIME] {} prerequisites: {:.3f}s".format(
                     feature_id, time.monotonic() - preflight_started))
@@ -915,9 +941,21 @@ class RecoveryManager:
                         replacement["features"][feature_id]["service_resources"] = (
                             json.loads(json.dumps(old["service_resources"])))
                 core.validate_registry_data(replacement, self.app_root, verify_files=False)
-                prior_tree = (core._feature_tree_digest(target) if os.path.lexists(target) else None)
-                incoming_tree = (core._feature_tree_digest(incoming_feature)
-                                 if files else None)
+                prefix = "features/{}/".format(feature_id)
+                prior_digests = ({item["path"][len(prefix):]: item["sha256"]
+                                  for item in old["owned_paths"]
+                                  if item["path"].startswith(prefix)} if old else None)
+                incoming_digests = {
+                    os.path.relpath(os.path.join(incoming_root, item["path"]),
+                                    incoming_feature).replace(os.sep, "/"): item["sha256"]
+                    for item in entries
+                } if files else None
+                prior_tree = (core._feature_tree_digest(
+                    target, verified_file_digests=prior_digests)
+                    if os.path.lexists(target) else None)
+                incoming_tree = (core._feature_tree_digest(
+                    incoming_feature, verified_file_digests=incoming_digests)
+                    if files else None)
                 registry_incoming = os.path.join(transaction_root, "registry.incoming")
                 with open(registry_incoming, "xb") as stream:
                     os.fchown(stream.fileno(), 0, 0)
@@ -939,11 +977,9 @@ class RecoveryManager:
                 registry_digest = hashlib.sha256(prior_registry_bytes).hexdigest()
                 with open(registry_incoming, "rb") as stream:
                     incoming_registry_digest = hashlib.sha256(stream.read()).hexdigest()
-                # Synchronize only the new feature tree and transaction metadata.
-                for root, _dirs, names in os.walk(incoming_root, topdown=False):
-                    for name in names:
-                        with open(os.path.join(root, name), "rb") as stream:
-                            os.fsync(stream.fileno())
+                # write_exclusive() has already fsynced each feature payload.
+                # Keep directory durability here; do not fsync the same files again.
+                for root, _dirs, _names in os.walk(incoming_root, topdown=False):
                     core._sync_directory(root)
                 core._sync_directory(transaction_root)
                 getattr(self.ui, "progress", lambda _message: None)(
@@ -997,7 +1033,8 @@ class RecoveryManager:
                 getattr(self.ui, "progress", lambda _message: None)(
                     "Verifying affected ownership, feature files and native readiness...")
                 verify_started = time.monotonic()
-                if self._verify_static_feature_preconditions(feature_id) != replacement:
+                if self._verify_feature_scope(
+                        feature_id, verify_recovery_support=False) != replacement:
                     raise RecoveryError("Optional feature publication could not be verified.")
                 getattr(self.ui, "progress", lambda _message: None)(
                     "[TIME] {} scoped post-verification: {:.3f}s".format(
@@ -1055,19 +1092,23 @@ class RecoveryManager:
                 "Complete Uninstall is blocked by preserved legacy bytecode artifacts; "
                 "review them separately before removing the recovery core.")
 
-    def _retained_bundle(self, *, audit_live=True):
-        history = self._verify_library_history()
+    def _retained_bundle(self, *, audit_live=True, installed_support_verified=False,
+                         history=None, identity=None):
+        history = self._verify_library_history() if history is None else history
+        identity = (self.bootstrap.load_approved_identity(self.app_root)
+                    if identity is None else identity)
         key = history[-1]["firmware_identity_sha256"]
-        build = self.bootstrap.load_approved_identity(self.app_root)["build_fingerprint"]
+        build = identity["build_fingerprint"]
         library = os.path.join(self.udisk_root, "stock-reference")
         bundle = self.bootstrap.retained_recovery_path(library, key)
         manifest = self.bootstrap.verify_retained_recovery(bundle, key, build)
         for name in self.bootstrap._retained_paths():
             if self.bootstrap.sha256_file(os.path.join(self.app_root, name)) != manifest["files"][name]:
                 raise RecoveryError("Permanent approved recovery differs from the installed bundle.")
-        for name in self.bootstrap.RECOVERY_SUPPORT:
-            if self.bootstrap.sha256_file(os.path.join(self.app_root, name)) != manifest["files"][name]:
-                raise RecoveryError("The installed and independent recovery versions differ.")
+        if not installed_support_verified:
+            for name in self.bootstrap.RECOVERY_SUPPORT:
+                if self.bootstrap.sha256_file(os.path.join(self.app_root, name)) != manifest["files"][name]:
+                    raise RecoveryError("The installed and independent recovery versions differ.")
         if audit_live and self._run_checker_bundle(bundle) != 0:
             raise RecoveryError("The independent stock integrity checker did not pass.")
         return bundle, manifest

@@ -339,6 +339,23 @@ requested allocation is implemented.
   Script-owned paths and verify recovery. Preserve unknown files/artifacts for
   review; do not silently delete them. Keep readers compatible with prior journal
   schemas during migration.
+- Recovery logic must recognize every valid durable intermediate layout created
+  by either the forward transaction or an earlier recovery attempt. After each
+  rename or registry publication, synchronize the affected parent directories
+  before proceeding. A retry must validate exact journal identities and content,
+  finish deterministically, and fail closed on missing, duplicate, or ambiguous
+  paths. Fault-injection coverage must interrupt recovery itself, then invoke a
+  fresh recovery attempt and verify the restored state.
+- `verify_files=False` is metadata-only: it may validate schema, exact keys,
+  types, allowed identifiers and receipt shape, but must not hash owned payloads,
+  import or execute optional feature helpers, or run feature-specific content
+  checks. Keep executable receipt validation in the explicit affected-feature,
+  comprehensive, and recovery paths that own that feature.
+- Avoid repeat work only when the earlier result covers the same immutable bytes
+  and scope within the serialized transaction. Preserve required file fsyncs and
+  synchronize affected directories; do not fsync the same written file again.
+  Measure package digests, affected-file hashing, retained recovery verification,
+  prerequisite checks, imports, and stale-stage scans before removing work.
 - Preserve the existing approved baseline and inventory byte-for-byte during core
   updates. Never regenerate an already-approved baseline during update.
 - Retain the approved schema-3 bundle and verified recovery support outside the

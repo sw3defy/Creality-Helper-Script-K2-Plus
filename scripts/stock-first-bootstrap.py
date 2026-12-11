@@ -377,11 +377,10 @@ def validate_registry_data(registry, app_root, verify_files=True):
                     (verify_files and (sha256_file(route_path) != helper_entry.get("sha256") or
                                        stat.S_IMODE(os.stat(route_path).st_mode) != helper_entry["mode"]))):
                 raise RuntimeError("Camera nginx recovery helper is not core-owned")
-            route_module = _import_module(route_path, "stock_first_camera_route_receipt")
-            try:
-                route_module.receipt_original(route)
-            except (RuntimeError, ValueError, TypeError) as error:
-                raise RuntimeError("Camera nginx original-state receipt is invalid") from error
+            _validate_camera_route_metadata(route)
+            if verify_files:
+                verify_camera_route_receipt(
+                    route, route_path, helper_entry, content_verified=True)
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
@@ -687,6 +686,58 @@ def validate_registry(path, app_root):
     registry = load_json_unique(path)
     validate_registry_data(registry, app_root)
     return registry
+
+
+def _validate_camera_route_metadata(route):
+    """Validate receipt shape without importing or executing feature code."""
+    keys = {"schema", "path", "original_b64", "original_sha256", "routed_sha256",
+            "mode", "uid", "gid", "atime_ns", "mtime_ns", "xattrs"}
+    if (not isinstance(route, dict) or set(route) != keys or
+            type(route.get("schema")) is not int or route["schema"] != 1 or
+            route.get("path") != "/etc/nginx/nginx.conf" or
+            not isinstance(route.get("original_b64"), str) or
+            len(route["original_b64"]) > 4 * 1024 * 1024 or
+            len(route["original_b64"]) % 4 != 0 or
+            not re.fullmatch(r"(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?",
+                             route["original_b64"]) or
+            any(not SHA_RE.fullmatch(str(route.get(key, ""))) for key in
+                ("original_sha256", "routed_sha256")) or
+            type(route.get("mode")) is not int or route["mode"] & ~0o777 or
+            any(type(route.get(key)) is not int or route[key] < 0 for key in
+                ("uid", "gid", "atime_ns", "mtime_ns")) or
+            not isinstance(route.get("xattrs"), list)):
+        raise RuntimeError("Camera nginx route metadata is invalid")
+    seen = set()
+    for pair in route["xattrs"]:
+        if (not isinstance(pair, list) or len(pair) != 2 or
+                not isinstance(pair[0], str) or not pair[0] or pair[0] in seen or
+                not isinstance(pair[1], str) or len(pair[1]) % 4 != 0 or
+                not re.fullmatch(r"(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?",
+                                 pair[1])):
+            raise RuntimeError("Camera nginx route metadata is invalid")
+        seen.add(pair[0])
+
+
+def verify_camera_route_receipt(route, helper_path, helper_entry=None, *,
+                                content_verified=False):
+    """Execute the pinned camera helper's content-bound receipt check."""
+    _validate_camera_route_metadata(route)
+    info = os.lstat(helper_path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+            info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) not in (0o600, 0o700) or
+            (helper_entry is not None and not content_verified and
+             (sha256_file(helper_path) != helper_entry.get("sha256") or
+              info.st_uid != helper_entry.get("uid") or
+              info.st_gid != helper_entry.get("gid") or
+              stat.S_IMODE(info.st_mode) != helper_entry.get("mode")))):
+        raise RuntimeError("Camera nginx recovery helper ownership is invalid")
+    route_module = _import_module(helper_path, "stock_first_camera_route_receipt")
+    try:
+        route_module.receipt_original(route)
+    except (RuntimeError, ValueError, TypeError) as error:
+        raise RuntimeError("Camera nginx original-state receipt is invalid") from error
+    return True
 
 
 def _registry_entry(app_root, relative):
@@ -1943,13 +1994,14 @@ def _update_tree_inode(path):
     return os.stat(path).st_ino
 
 
-def _feature_tree_digest(path):
-    """Hash only one owned feature tree, including exact paths and modes."""
+def _feature_tree_digest(path, *, verified_file_digests=None):
+    """Identify one feature tree; reuse hashes just verified by its ownership guard."""
     if not os.path.lexists(path):
         return None
     reject_symlink_components(path)
     secure_directory(path, exact_mode=0o700)
     records = []
+    seen_files = set()
     for root, dirs, files in os.walk(path, topdown=True, followlinks=False):
         dirs.sort()
         files.sort()
@@ -1968,14 +2020,23 @@ def _feature_tree_digest(path):
                     info.st_gid != 0 or info.st_nlink != 1):
                 raise RuntimeError("An affected feature file is unsafe.")
             relative = os.path.relpath(item, path).replace(os.sep, "/")
+            if verified_file_digests is not None and relative not in verified_file_digests:
+                raise RuntimeError("An unregistered file appeared in the affected feature tree.")
+            seen_files.add(relative)
             records.append({"path": relative, "type": "file",
                             "mode": stat.S_IMODE(info.st_mode),
-                            "sha256": sha256_file(item)})
+                            "sha256": (verified_file_digests[relative]
+                                       if verified_file_digests is not None
+                                       else sha256_file(item))})
+    if (verified_file_digests is not None and
+            seen_files != set(verified_file_digests)):
+        raise RuntimeError("An owned feature file is missing from its tree.")
     records.sort(key=lambda item: (item["path"], item["type"]))
     return hashlib.sha256(canonical(records)).hexdigest()
 
 
-def _restore_scoped_feature_transaction(udisk_root, install, journal_path):
+def _restore_scoped_feature_transaction(udisk_root, install, journal_path, *,
+                                        recovery_hook=None):
     """Roll back one feature-only journal without replacing the installation."""
     secure_file(journal_path)
     journal = load_json_unique(journal_path)
@@ -2004,7 +2065,13 @@ def _restore_scoped_feature_transaction(udisk_root, install, journal_path):
     transaction = os.path.join(udisk_root, journal["transaction_dir"])
     reject_symlink_components(transaction)
     secure_directory(transaction, exact_mode=0o700)
+    reject_symlink_components(install)
+    secure_directory(install, exact_mode=0o700)
     target = os.path.join(install, *journal["target"].split("/"))
+    feature_parent = os.path.dirname(target)
+    if os.path.lexists(feature_parent):
+        reject_symlink_components(feature_parent)
+        secure_directory(feature_parent, exact_mode=0o700)
     previous = os.path.join(transaction, "previous")
     incoming = os.path.join(transaction, "incoming", *journal["target"].split("/"))
     prior_registry = os.path.join(transaction, "registry.previous")
@@ -2028,10 +2095,17 @@ def _restore_scoped_feature_transaction(udisk_root, install, journal_path):
 
     # Keep a staged candidate for review instead of deleting it during recovery.
     rejected = os.path.join(transaction, "rejected")
+    def recovery_checkpoint(stage_name):
+        if recovery_hook is not None:
+            recovery_hook(stage_name)
+
     if current_tree == journal["incoming_tree"] and current_tree is not None:
         if os.path.lexists(rejected):
             raise RuntimeError("A prior failed feature candidate already exists.")
         os.rename(target, rejected)
+        _sync_directory(os.path.dirname(target))
+        _sync_directory(transaction)
+        recovery_checkpoint("incoming-feature-quarantined")
     elif current_tree == journal["prior_tree"] and previous_tree is not None:
         raise RuntimeError("Both original feature copies exist; recovery is ambiguous.")
     if journal["prior_tree"] is not None:
@@ -2040,6 +2114,9 @@ def _restore_scoped_feature_transaction(udisk_root, install, journal_path):
                 raise RuntimeError("The prior feature snapshot is unavailable.")
             os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
             os.rename(previous, target)
+            _sync_directory(os.path.dirname(target))
+            _sync_directory(transaction)
+            recovery_checkpoint("prior-feature-restored")
         elif _feature_tree_digest(target) != journal["prior_tree"]:
             raise RuntimeError("The prior feature could not be restored exactly.")
     elif os.path.lexists(target):
@@ -2058,9 +2135,10 @@ def _restore_scoped_feature_transaction(udisk_root, install, journal_path):
                 output.flush()
                 os.fsync(output.fileno())
         os.replace(temporary, current_registry_path)
+        _sync_directory(install)
+        recovery_checkpoint("prior-registry-restored")
     elif current_registry_digest != journal["prior_registry"]:
         raise RuntimeError("The prior ownership registry could not be identified.")
-    feature_parent = os.path.dirname(target)
     if journal["prior_tree"] is None and os.path.isdir(feature_parent):
         with contextlib.suppress(OSError):
             os.rmdir(feature_parent)
@@ -2088,7 +2166,8 @@ def _clear_core_update_journal(path):
     _sync_directory(os.path.dirname(path))
 
 
-def _recover_core_update_journal(udisk_root, install, checker, *, feature=False):
+def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
+                                 recovery_hook=None):
     name = FEATURE_UPDATE_JOURNAL if feature else CORE_UPDATE_JOURNAL
     prefix = ".stock-first-feature-" if feature else ".stock-first-update-"
     path = os.path.join(udisk_root, name)
@@ -2097,7 +2176,8 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
     secure_file(path)
     journal = load_json_unique(path)
     if feature and isinstance(journal, dict) and journal.get("schema") == 2:
-        return _restore_scoped_feature_transaction(udisk_root, install, path)
+        return _restore_scoped_feature_transaction(
+            udisk_root, install, path, recovery_hook=recovery_hook)
     core_v2 = isinstance(journal, dict) and journal.get("schema") == 2
     expected_keys = ({"schema", "stage", "previous", "incoming", "feature_tree"}
                      if core_v2 else {"stage", "previous", "incoming"})
@@ -2118,43 +2198,40 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
     staged_inode = _update_tree_inode(stage)
     current_features = os.path.join(install, "features")
     staged_features = os.path.join(stage, "features")
+    def recovery_checkpoint(stage_name):
+        if recovery_hook is not None:
+            recovery_hook(stage_name)
+
     if core_v2:
         tree = journal["feature_tree"]
-        if current_inode == journal["previous"]:
-            if tree is None:
-                if os.path.lexists(current_features) or os.path.lexists(staged_features):
-                    raise RuntimeError("Unregistered feature data appeared during core recovery.")
-            else:
-                locations = (os.path.lexists(current_features),
-                             os.path.lexists(staged_features))
-                if locations == (False, True):
-                    source, destination = staged_features, current_features
-                    if _feature_tree_digest(source) != tree:
-                        raise RuntimeError("Relocated feature data failed recovery identity checks.")
-                    os.rename(source, destination)
-                    _sync_directory(install)
-                    _sync_directory(stage)
-                elif locations != (True, False) or _feature_tree_digest(current_features) != tree:
-                    raise RuntimeError("Interrupted core feature-tree location is ambiguous.")
-        elif current_inode == journal["incoming"]:
-            if tree is None:
-                if os.path.lexists(current_features) or os.path.lexists(staged_features):
-                    raise RuntimeError("Unregistered feature data appeared during core recovery.")
-            else:
-                if (not os.path.lexists(current_features) or
-                        os.path.lexists(staged_features) or
-                        _feature_tree_digest(current_features) != tree):
-                    raise RuntimeError("Published feature data failed recovery identity checks.")
-                os.rename(current_features, staged_features)
+        if current_inode not in (journal["previous"], journal["incoming"]):
+            raise RuntimeError("Core recovery directory identities do not match the journal.")
+        locations = (os.path.lexists(current_features), os.path.lexists(staged_features))
+        if tree is None:
+            if any(locations):
+                raise RuntimeError("Unregistered feature data appeared during core recovery.")
+        else:
+            # The exact feature tree may be at either root while recovery is
+            # in progress. Its destination is determined by the root inode:
+            # previous root => install/features; incoming root => stage/features.
+            if locations not in ((True, False), (False, True)):
+                raise RuntimeError("Interrupted core feature-tree location is ambiguous.")
+            source = current_features if locations[0] else staged_features
+            if _feature_tree_digest(source) != tree:
+                raise RuntimeError("Relocated feature data failed recovery identity checks.")
+            destination = (current_features if current_inode == journal["previous"]
+                           else staged_features)
+            if source != destination:
+                os.rename(source, destination)
                 _sync_directory(install)
                 _sync_directory(stage)
-        else:
-            raise RuntimeError("Core recovery directory identities do not match the journal.")
+                recovery_checkpoint("features-relocated")
     if (current_inode, staged_inode) == (journal["incoming"], journal["previous"]):
         if not _verify_install_tree(stage, checker):
             raise RuntimeError("The previous installed tree cannot be verified for rollback.")
         _rename_exchange(install, stage)
         _sync_directory(udisk_root)
+        recovery_checkpoint("roots-restored")
     elif (current_inode, staged_inode) != (journal["previous"], journal["incoming"]):
         raise RuntimeError("Interrupted core update paths differ from the journal.")
     if not _verify_install_tree(install, checker):
@@ -2176,8 +2253,7 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
 def _recover_interrupted_updates(udisk_root, install, checker=None):
     if _recover_core_update_journal(udisk_root, install, checker):
         return True
-    backups = sorted(path for path in _glob_update_stages(udisk_root)
-                     if os.path.isdir(path) and not os.path.islink(path))
+    backups = sorted(_glob_update_stages(udisk_root))
     if not backups:
         return
     current_valid = _tree_valid_safely(install, checker)
@@ -2202,8 +2278,10 @@ def _tree_valid_safely(path, checker=None):
 
 def _glob_update_stages(udisk_root):
     prefix = ".stock-first-update-"
-    return [os.path.join(udisk_root, name) for name in os.listdir(udisk_root)
-            if name.startswith(prefix)]
+    with os.scandir(udisk_root) as entries:
+        return [entry.path for entry in entries
+                if entry.name.startswith(prefix) and
+                entry.is_dir(follow_symlinks=False)]
 
 
 def _resume_pending_camera_webcam_transaction(install, library, key,
@@ -2261,7 +2339,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         preflight_result = _timed_step(ui, "Automatic preflight", automatic_preflight,
             udisk_root, source_root, system_root=system_root,
             verified_identity=verified_identity)
-    if _source_package_digest(source_root) != package_before:
+    package_after_preflight = _timed_step(
+        ui, "Incoming component recheck after preflight",
+        _source_package_digest, source_root)
+    if package_after_preflight != package_before:
         raise RuntimeError("Incoming update package changed during preflight.")
 
     def check_with_incoming(path, event="incoming_integrity_check"):
@@ -2400,7 +2481,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             os.chown(directory, 0, 0)
             os.chmod(directory, 0o700)
         _copy_reference_state(install, stage, ui=ui, operation="Core update")
-        if _source_package_digest(source_root) != package_before:
+        package_after_staging = _timed_step(
+            ui, "Incoming component recheck after staging",
+            _source_package_digest, source_root)
+        if package_after_staging != package_before:
             raise RuntimeError("Incoming update package changed while staging.")
         for relative, expected in before_refs.items():
             target = os.path.join(stage, *relative.split("/"))
@@ -2499,8 +2583,6 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         _rename_exchange(install, stage)
         exchanged = True
         _sync_directory(udisk_root)
-        if _source_package_digest(source_root) != package_before:
-            raise RuntimeError("Incoming update package changed before publication.")
         if post_install_checker is not None:
             installed_check = post_install_checker
         elif staged_checker is not None:

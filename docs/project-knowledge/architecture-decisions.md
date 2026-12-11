@@ -1,5 +1,31 @@
 # Architecture decisions
 
+## Master Assignment 01A — restartable recovery and scoped verification — 11 December 2026
+
+Schema-2 core rollback treats the old and incoming installation roots plus the
+single registered feature-tree location as a state matrix. Recovery moves that
+tree only toward the previous root selected by the journaled root inode, then
+exchanges roots if required. Directory identities and tree digest are checked
+before each transition; duplicates, missing content, or mismatched identities
+fail closed. Scoped feature rollback also synchronizes both rename parents and
+is restartable after candidate quarantine, prior-tree restoration, and registry
+replacement.
+
+Metadata-only registry validation now checks receipt structure without loading
+the camera route helper. Exact receipt content validation runs only when the
+relevant feature is in scope or during full registry/recovery verification.
+Routine scoped publication reuses hashes already verified for the exact affected
+files and does not repeat unaffected prerequisite checks after publication.
+`write_exclusive()` remains the file durability boundary; the scoped transaction
+fsyncs affected directories and registry metadata, not payload files a second
+time. Core update keeps package checks before preflight, after preflight and
+after staging; the post-publication source-tree digest was removed because the
+staged copy has already been checked and the package source cannot change the
+published tree after exchange.
+
+These are source and offline-fixture decisions only. No target installation,
+filesystem/power-loss acceptance, or performance-limit claim is established.
+
 ## Master Assignment 01 — scoped engine and core publication — 11 December 2026
 
 Offline candidate decision: routine startup/menu presentation validates secure

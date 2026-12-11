@@ -10,7 +10,8 @@
   that WSL environment. GitHub Actions run 48732521746 passed all 408 tests
   without skips on Python 3.9.25 and 3.15.2. Neither result establishes
   compatibility with the printer's Python 3.9.12.
-- Core schema-2 recovery is covered offline before and after root exchange.
+- Core schema-2 recovery retry states, including interruption during feature
+  relocation and after root exchange, now pass offline fault-injection tests.
   Target storage power-loss behavior and renameat2/filesystem compatibility
   remain unverified.
 - All service-managed feature lifecycles should receive independent review to
