@@ -1,5 +1,34 @@
 # Verified findings
 
+## Master Assignment 02 — v41 target update and confirmed service-impact defect (11 December 2026)
+
+The v41 update installed core 0.3.39-dev / recovery v41 on the physical
+target. The operation completed but took 123.603 s, a performance FAIL against
+the 120 s maximum. Phase logs measured input component hashes 0.169 s, syntax
+4.793 s, preflight 1.664 s, initial ownership check 5.911 s, tree identity
+0.589 s, repeated metadata identity 1.093 s, live stock check before
+publication 20.532 s, staged components 0.348 s, reference staging 0.161 s,
+staged verification 0.237 s, reference identity 5.769 s, recovery publication
+1.395 s, feature relocation/metadata approximately 3.6 s, prepublication
+identity 0.699 s, staging durability 0.056 s, post-publication transaction
+verification 1.003 s, post-publication live stock check 16.896 s, reference
+comparison 0.012 s, permanent history 0.725 s, journal work 0.014 s, and
+cleanup 0.314 s. Service timers measured Fluidd stop 17.267 s, Fluidd route
+publication 16.262 s, Fluidd readiness 4.230 s, aggregate service start
+22.203 s, Mainsail readiness 5.240 s, and Camera readiness 6.002 s; aggregate
+and per-service timers overlap and must not be summed. The Fluidd work was
+unnecessary: the source-to-installed component mapping in
+`CORE_SERVICE_RUNTIME_IMPACTS` was keyed by the destination path, while its
+resolver expects source-relative keys from `SOURCE_COMPONENTS`.
+
+The correction uses `scripts/stock-first-mounts.py` as the map key and adds a
+focused test proving the mapping resolves and unchanged Fluidd/Mainsail/Camera
+runtime components produce an empty affected-service set. That test passed on
+Python 3.9.25 (0.023 s) and 3.15.2 (0.022 s). A separate read-only target
+check found core 0.3.39-dev / recovery v41, Moonraker print state `standby`,
+idle timeout `Ready`, and no core-update journal. This does not constitute a
+comprehensive stock audit or physical frontend/motion acceptance.
+
 ## Master Assignment 02 — v40 target outcome and v41 focused verification (11 December 2026)
 
 The v40 target update completed and left core `0.3.38-dev` installed. It
@@ -43,10 +72,15 @@ and Python 3.15.2 (2.198 s), including tamper, mount identity, exact post-exchan
 proof, interrupted-readiness rollback, recovery migration and service-impact
 coverage. Consolidated offline regression discovered 458 tests on Python
 3.9.25 (35.866 s) and 3.15.2 (36.843 s); 453 passed and five were skipped in
-each run: four require Node.js and one requires an isolated mount namespace,
-which container privileges prohibit. The Node-enabled GitHub workflow, package
-identity and target timing remain pending;
-v41 has not been packaged or installed.
+each local run (four require Node.js; one requires an isolated mount namespace,
+unavailable under container privileges). GitHub Actions run `48871389612`
+passed all 458 tests with no skips on both Python versions. The exact source
+archive was 5,396,480 bytes, SHA-256
+`c40ed699d6a9da4b54008e837fc1d642d903a0eef5240a1c8edbf834d279601e`; the
+remote staged copy matched and extracted source identified core 0.3.39-dev /
+recovery v41. A final fresh pre-install check timed out over SSH, so the update
+was not invoked. Target state is now unknown; performance acceptance remains
+pending and v40's 196.612-second update remains a performance FAIL.
 
 ## Master Assignment 02 — bytecode quarantine and restartable service recovery correction — 11 December 2026
 

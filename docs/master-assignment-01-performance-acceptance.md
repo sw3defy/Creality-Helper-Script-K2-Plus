@@ -1,6 +1,6 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
-## Master Assignment 02 addendum — measured v40 outcome and v41 candidate (11 December 2026)
+## Master Assignment 02 addendum — v41 physical result and v42 candidate (11 December 2026)
 
 The physical v40 invocation recovered the prior interrupted update journal in
 210.760 s and then completed the normal core update in 196.612 s; combined
@@ -12,25 +12,19 @@ republication/readiness (including concurrent subtimers), repeated ownership
 validation, and post-publication stock verification as the significant
 avoidable work; package digest and file-copy phases were negligible.
 
-Candidate core 0.3.39-dev/recovery-v41 removes repeated ownership hashing only
-within a valid locked transaction whose installation-tree and mount identity
-remain unchanged. It retains full incoming component hashes/syntax checks,
-operation-scoped live-stock validation before and after publication, complete
-staged owned-file hashes, content verification after feature relocation,
-durable recovery journaling, reference byte comparison, post-update service
-readiness, and exact rollback.
-Post-publication verification binds the atomic root exchange to the full staged
-tree metadata, mount, registry digest/content, and expected root inode without
-repeating the owned-file hash pass. The operation-scoped native stock check
-still runs after publication. Ten focused tests pass on Python 3.9.25 (2.320 s)
-and Python 3.15.2 (2.198 s). The consolidated offline suite discovered 458
-tests on each version (453 passed; four Node.js skips and one isolated mount
-namespace skip) in 35.866 s
-and 36.843 s respectively. Node-enabled CI, package identity, and a fresh target
-performance result are pending. The 120-second
-acceptance limit is not passed until the corrected physical update through
-return to `Select an option:` measures within limit. First-install timing stays
-pending; do not uninstall a healthy installation solely to measure it.
+Candidate core 0.3.39-dev/recovery-v41 was installed after its CI-passing
+package verification. The physical update completed but took 123.603 s, above
+the 120-second limit. The phase record is in the test register. Source tracing
+confirmed that a wrong destination-path key caused the runtime-impact resolver
+to treat the unchanged Fluidd mount helper as changed, triggering Fluidd stop
+and route publication. The correction maps the source path and has a focused
+test on both supported Python versions. Candidate 0.3.40-dev/recovery-v42
+passes the consolidated offline suite (459 discovered; 454 pass and five
+environment-dependent skips on each supported Python). Actions, exact package
+verification, and one fresh controlled update remain. No claim is made that the
+corrected update meets the limit until its measured return-to-menu duration
+passes. First-install timing stays pending; do not uninstall a healthy
+installation solely to measure it.
 
 All prior hardware restrictions still apply: no motion, heat, homing,
 calibration, printing, CFS actuation, firmware modification, or reboot.

@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 02 — v41 timing correction — 11 December 2026
+
+- The first physical core 0.3.39-dev / recovery-v41 update completed but took
+  123.603 s, exceeding the 120 s maximum by 3.603 s.
+- Source review found that `CORE_SERVICE_RUNTIME_IMPACTS` keyed the Fluidd
+  route helper by its installed destination path, although the resolver expects
+  a source-relative component path. This falsely marked unchanged Fluidd as
+  affected and triggered its stop and route republication. The map now uses
+  `scripts/stock-first-mounts.py`; a focused test verifies component mapping
+  and that unchanged service runtimes select no restart.
+- The focused test passes on Python 3.9.25 (0.023 s) and Python 3.15.2
+  (0.022 s). The consolidated suite passes 459 tests on each version (454
+  passed, five local environment-dependent skips; 36.816 s on Python 3.9.25
+  and 39.328 s on 3.15.2). Candidate 0.3.40-dev / recovery-v42 awaits CI,
+  package verification, and one fresh controlled target update. Other
+  measured phases and the next target result are recorded in the test register.
+
 ## Master Assignment 02 — transaction-scoped update verification candidate — 11 December 2026
 
 - The 0.3.38-dev/v40 physical update completed, but took 407.372 s including
@@ -20,15 +37,19 @@
   loaded runtime helpers are unchanged. Fluidd, Mainsail and Camera still
   receive bounded post-update readiness checks; native services are unaffected.
 - Focused offline tests pass 10/10 on Python 3.9.25 (2.320 s) and 3.15.2
-  (2.198 s). The consolidated offline suite has also passed; Node-enabled CI
-  and new physical timing remain pending. The installed v40 target was left
-  healthy; the v41 package has not
-  been transferred or installed.
+  (2.198 s). The installed v40 target was healthy at the last successful
+  pre-transfer read-only check.
 - Consolidated offline suite: 458 tests discovered on Python 3.9.25
   (35.866 s) and 3.15.2 (36.843 s); 453 passed and 5 environment-dependent
   tests skipped in each run: four Node.js fixtures and one isolated mount
-  namespace case unavailable under container privileges. Node-enabled GitHub CI
-  remains the full integration check.
+  namespace case unavailable under container privileges. GitHub Actions run
+  `48871389612` passed all 458 tests on both Python versions (3.9.25 in 27.511 s;
+  3.15.2 in 32.000 s), with no skips.
+- The exact v41 Git tar archive from commit
+  `4e2c65cc4194d612ca3e7428c793906d6a1480e2` is 5,396,480 bytes, SHA-256
+  `c40ed699d6a9da4b54008e837fc1d642d903a0eef5240a1c8edbf834d279601e`. The
+  staged copy matched; extracted source identifies core 0.3.39-dev/recovery v41.
+  SSH timed out before the required final preflight, so the updater was not run.
 
 ## Master Assignment 02 — restartable recovery and supervisor journal fix in progress — 11 December 2026
 

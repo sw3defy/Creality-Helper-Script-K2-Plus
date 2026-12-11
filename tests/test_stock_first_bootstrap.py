@@ -2399,6 +2399,30 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     registry, str(root)), set(),
                     "An updater-only change must leave unchanged add-on daemons running.")
 
+    def test_core_service_impact_map_uses_source_component_paths(self):
+        with tempfile.TemporaryDirectory(prefix="core-runtime-impact-map-") as temporary:
+            root = pathlib.Path(temporary)
+            owned_paths = []
+            for source_rel in bootstrap.CORE_SERVICE_RUNTIME_IMPACTS:
+                self.assertIn(source_rel, bootstrap.SOURCE_COMPONENTS)
+                target_rel = bootstrap.SOURCE_COMPONENTS[source_rel]
+                target = root / target_rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                content = (TESTS.parent / source_rel).read_bytes()
+                target.write_bytes(content)
+                owned_paths.append({
+                    "path": target_rel,
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                })
+            registry = {"features": {
+                bootstrap.CORE_FEATURE_ID: {"owned_paths": owned_paths},
+                "fluidd": {"transaction_state": "active"},
+                "mainsail": {"transaction_state": "active"},
+                "camera": {"transaction_state": "active"},
+            }}
+            self.assertEqual(bootstrap._core_update_affected_services(
+                registry, str(TESTS.parent)), set())
+
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
         self.install_first()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -2406,9 +2430,12 @@ class StockFirstBootstrapTests(unittest.TestCase):
         core = registry["features"][bootstrap.CORE_FEATURE_ID]
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = (bootstrap_path.read_bytes()
-                      .replace(b'APP_VERSION = "0.3.39-dev"',
+                      .replace(('APP_VERSION = "{}"'.format(
+                          bootstrap.APP_VERSION)).encode(),
                                b'APP_VERSION = "0.3.35-dev"')
-                      .replace(b'approved-recovery-v40', b'approved-recovery-v37'))
+                      .replace(('RECOVERY_STORE = "{}"'.format(
+                          bootstrap.RECOVERY_STORE)).encode(),
+                               b'RECOVERY_STORE = "approved-recovery-v37"'))
         self.assertNotEqual(old_source, bootstrap_path.read_bytes())
         bootstrap_path.write_bytes(old_source)
         bootstrap_path.chmod(0o600)

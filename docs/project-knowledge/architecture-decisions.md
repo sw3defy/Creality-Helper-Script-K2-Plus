@@ -1,5 +1,15 @@
 # Architecture decisions
 
+## Service-impact keys are source-component paths (11 December 2026)
+
+`_core_update_affected_services()` receives source-relative paths and resolves
+each through `SOURCE_COMPONENTS` to the independently owned installed path.
+Impact-map keys therefore must be source paths, never installed destinations.
+An invalid key must be exposed by a focused test that asserts every key exists
+in `SOURCE_COMPONENTS` and verifies unchanged registered service runtime files
+do not select an unnecessary stop/restart. This preserves restart-only-affected
+service behavior without skipping required update or readiness verification.
+
 ## Reuse transaction-scoped verification across a core exchange — 11 December 2026
 
 An ordinary core update verifies installed ownership and live native stock

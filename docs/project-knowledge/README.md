@@ -1,26 +1,30 @@
 # Project knowledge
 
-## Master Assignment 02 — transaction-scoped core update verification candidate (11 December 2026)
+## Master Assignment 02 — v41 physical result and service-impact correction (11 December 2026)
 
-The installed 0.3.38-dev/recovery-v40 update completed, but the measured
-invocation took 407.372 s because it first recovered a pending journal in
-210.760 s and then spent 196.612 s updating. The update-only time exceeds the
-120-second limit. The measured breakdown points to service stop/route
-restoration/restart/readiness and repeated ownership/stock checks, rather than
-package hashing or file copying. Candidate 0.3.39-dev/recovery-v41 reuses
-transaction-verified ownership only while its full metadata tree and mount
-identity remain unchanged, and checks exact staged-tree identity after atomic
-publication without repeating the owned-file hash pass. Registered staged
-content hashes, operation-scoped native stock checks before and after
-publication, protected reference comparison, journaled rollback and add-on
-readiness remain. A bootstrap-only update does
-not restart unchanged service processes. Ten focused offline tests pass on
-Python 3.9.25 (2.320 s) and 3.15.2 (2.198 s). The consolidated offline suite
-discovered 458 tests on Python 3.9.25 (35.866 s) and 3.15.2 (36.843 s): 453
-passed and 5 were skipped in each run: four Node.js fixtures and one isolated
-mount namespace case unavailable under container privileges. Node-enabled CI,
-package identity and target timing remain
-pending. See the current performance procedure and test register.
+Core 0.3.39-dev / recovery v41 was installed successfully after the previous
+transaction-scoped verification work. Its update took 123.603 s, exceeding the
+120 s maximum. The confirmed unnecessary service action was caused by
+`CORE_SERVICE_RUNTIME_IMPACTS` using
+`scripts/stock-first-feature-payload/fluidd-mounts.py`, an installed target
+path, as a key. `_core_update_affected_services()` resolves keys through
+`SOURCE_COMPONENTS`, whose matching source key is
+`scripts/stock-first-mounts.py`. The miss marked Fluidd affected despite an
+unchanged runtime component. Timed phases were Fluidd stop 17.267 s, route
+republication 16.262 s, and readiness 4.230 s. Native stock checks took
+20.532 s before publication and 16.896 s after publication. Other significant
+phases and service subtimers are recorded in `test-register.md`; overlapping
+timers must not be summed.
+
+The focused correction maps the source path and tests that all impact keys
+resolve through `SOURCE_COMPONENTS`; a byte-identical update selects no active
+service for restart. It passes 1/1 on Python 3.9.25 (0.023 s) and Python
+3.15.2 (0.022 s). The consolidated suite passes 459 tests on each Python
+version (454 passed, five environment-dependent skips; 36.816 s on 3.9.25 and
+39.328 s on 3.15.2). CI and a new exact package remain pending. A read-only
+target check now reports core 0.3.39-dev / recovery v41, printer state `standby` / `Ready`,
+and no core-update journal. The 120 s physical performance criterion remains
+failed pending a corrected update. See the register and detailed procedure.
 
 ## Master Assignment 02 — restartable service-aware core update correction (11 December 2026)
 

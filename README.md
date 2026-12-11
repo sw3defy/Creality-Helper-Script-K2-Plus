@@ -2,30 +2,30 @@
 
 ## Master Assignment 02 — current performance checkpoint (11 December 2026)
 
-The v40 core update recovered the previous journal and then completed. Its
-combined invocation took 407.372 s, including 210.760 s for the separate
-pending-journal recovery; the update portion was 196.612 s and therefore still
-failed the 120-second limit. The v40 phase breakdown identifies avoidable
-service restarts/readiness and repeated ownership/hash work as major costs.
-Candidate 0.3.39-dev/recovery-v41 binds verified ownership to a
-transaction snapshot of the install tree and Linux mount identity, reuses that
-proof through pre-publication and live-stock validation, and verifies the exact
-staged tree after atomic exchange. Operation-scoped native stock checks still
-run both before and after publication, without repeating the owned-file hash
-pass. Staged owned-file hashes, protected-reference byte comparison, journaled
-rollback and post-update service readiness remain.
-Bootstrap-only changes do not restart unchanged Fluidd, Mainsail or Camera
-services and checks their readiness once after the update. Ten focused offline
-tests pass on Python 3.9.25 (2.320 s) and Python 3.15.2 (2.198 s). The
-consolidated offline suite discovered 458 tests on each version: 453 passed and
-5 were skipped in each run: four Node.js fixtures and one isolated mount
-namespace test that container privileges do not permit. Node-enabled GitHub CI,
-package identity and a new target timing are
-pending. The physical
-installation remains on 0.3.38-dev/recovery-v40 until the candidate is
-published, CI-verified, packaged and installed. Motion, heat, homing,
-calibration, printing, CFS actuation, firmware changes and reboot remain
-prohibited. See the latest test-register entry and performance procedure.
+Core 0.3.39-dev / recovery v41 was installed successfully on the target, but
+the measured update duration was **123.603 s**, a **FAIL** against the 120 s
+maximum. The dominant confirmed avoidable work was an incorrect key in the
+core service-impact map: it used the installed Fluidd destination path where
+the updater expects a source-component path. This caused an unchanged Fluidd
+runtime to be stopped and its port-4408 route republished. The measured Fluidd
+stop, route and readiness phases were 17.267 s, 16.262 s and 4.230 s. Native
+stock checks also took 20.532 s before publication and 16.896 s after it; the
+next physical run must provide a complete phase distribution rather than
+assuming the service correction alone meets the limit.
+
+The focused regression now verifies every impact-map key resolves through
+`SOURCE_COMPONENTS` and that an update with byte-identical service runtime
+components selects no add-on service for restart. It passes on Python 3.9.25
+(0.023 s) and 3.15.2 (0.022 s). Candidate 0.3.40-dev / recovery v42 passes
+the consolidated suite: 459 tests discovered on Python 3.9.25 (36.816 s) and
+Python 3.15.2 (39.328 s), 454 passed and five environment-dependent tests
+skipped on each local run. GitHub Actions remains pending. The printer was
+most recently read-only observed at
+`standby` / `Ready`, core 0.3.39-dev / recovery v41, with no core-update
+journal. The performance limit remains failed until one corrected update is
+measured through menu readiness. No motion, heat, homing, calibration,
+printing, CFS actuation, firmware change or reboot is authorized. See the
+test register and performance procedure.
 
 ## Master Assignment 02 — current performance checkpoint (11 December 2026)
 
