@@ -27,8 +27,9 @@
   (40.108 seconds), with Node.js available. Target hardware timings remain
   unverified. After timing coverage was completed, the focused UI/bootstrap
   tests passed 141/141 in 8.225 seconds, and the final full local suite passed
-  408 tests with four Node.js bridge fixtures skipped in 23.004 seconds. CI on
-  the final revision is pending.
+  408 tests with four Node.js bridge fixtures skipped in 23.004 seconds.
+  GitHub Actions run 48732521746 passed all 408 tests without skips on Python
+  3.9.25 (29.271 seconds) and 3.15.2 (32.180 seconds).
 - Candidate source/recovery: 0.3.32-dev/v34. It is not deployed; the physical
   installation freeze remains in force.
 

@@ -7,10 +7,9 @@
   and first install remain unverified while the installation freeze is active.
 - The final local WSL Python 3.14.4 suite passed 408 tests and skipped four
   existing JavaScript auth-bridge fixtures because Node.js is unavailable in
-  that WSL environment. GitHub Actions passed the prior 406-test revision with
-  zero skips on Python 3.9.25 and 3.15.2; final-revision CI must execute all
-  408 tests on both configured versions before the source is ready for review.
-  Neither result establishes compatibility with the printer's Python 3.9.12.
+  that WSL environment. GitHub Actions run 48732521746 passed all 408 tests
+  without skips on Python 3.9.25 and 3.15.2. Neither result establishes
+  compatibility with the printer's Python 3.9.12.
 - Core schema-2 recovery is covered offline before and after root exchange.
   Target storage power-loss behavior and renameat2/filesystem compatibility
   remain unverified.

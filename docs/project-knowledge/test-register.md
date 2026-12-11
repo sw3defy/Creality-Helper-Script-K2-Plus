@@ -1521,9 +1521,12 @@ and Option 06 out of scope.
 | Check | Result | Scope and limitation |
 |---|---|---|
 | Focused UI and bootstrap tests | **PASS:** 141/141 tests in 8.225 seconds, WSL Ubuntu/Python 3.14.4. Covers menu/operation timing behavior and the affected bootstrap/update fixtures. | Synthetic local fixtures; no printer access. |
-| Final local regression | **PASS:** 408 tests passed, 4 skipped, 23.004 seconds, WSL Ubuntu/Python 3.14.4. | Four existing JavaScript auth-bridge fixtures require Node.js and were skipped locally; the previously passing CI for the prior 406-test revision had Node.js and zero skips. Final-revision CI is pending. |
+| Final local regression | **PASS:** 408 tests passed, 4 skipped, 23.004 seconds, WSL Ubuntu/Python 3.14.4. | Four existing JavaScript auth-bridge fixtures require Node.js and were skipped locally. |
+| Final GitHub Actions regression | **PASS:** run [48732521746](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/48732521746) passed all 408 tests without skips on Python 3.9.25 (29.271 seconds) and 3.15.2 (32.180 seconds), with Node.js bridge tests enabled. | CI verifies the source commit 723960641fe55061cc8cea420165b418166040c1; it does not verify physical behavior or target performance. |
 | Timing output | **PASS (offline fixture evidence):** startup/menu render, scoped prerequisite/stage/post-check/cleanup, operation-total through menu readiness, and return-to-menu are reported. Confirmation wait is excluded; Complete Uninstall reports through final exit. In synthetic update fixtures, core update totals were about 0.125–0.136 seconds on this workstation. | Fixture timings are diagnostic only. They are not comparable to the printer's storage, CPU, procd or filesystem behavior and do not pass any target limit. No pre-redesign physical timing baseline exists. |
 | Scope and protection | **PASS:** no printer contact, installation, service operation, native modification, motion, heating, CFS actuation or reboot. The unrelated untracked user artifact remains outside staging. | Candidate remains source 0.3.32-dev / recovery v34 and is not deployed. Physical installation freeze remains active. |
 
-Final CI, publication verification, and local/remote HEAD reconciliation must be
-recorded after the final commit is pushed.
+The source implementation and timing evidence were pushed and CI verified.
+The follow-up commit only records final CI evidence and the handover; its
+workflow is monitored separately. No physical deployment or target performance
+claim is made.
