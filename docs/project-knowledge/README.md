@@ -27,7 +27,9 @@ freeze remains active.
 Master Assignment 01B's consolidated offline suite subsequently passed 428
 tests with four existing Node.js-dependent skips on Ubuntu WSL/Python 3.14.4
 (24.367 seconds of test time). The new Mainsail feature-profile fixture is
-deterministic under full-suite ordering. Current-branch CI is pending publication.
+deterministic under full-suite ordering. GitHub Actions run 48758836204 then
+passed all 432 tests on Python 3.9.25 and 3.15.2 at commit
+`4265bd9a2aa5d09c526b3ab7727505a02332beb6`.
 
 The prepared, not-yet-authorized target timing procedure is
 [Master Assignment 01 performance acceptance](../master-assignment-01-performance-acceptance.md).

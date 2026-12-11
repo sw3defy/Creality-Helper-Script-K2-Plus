@@ -36,7 +36,8 @@
 - Final consolidated offline suite: 428 passed, four existing Node.js-dependent
   skips, 24.367 seconds on Ubuntu WSL/Python 3.14.4. A service-resource test now
   pins the Fluidd feature profile so another lifecycle test cannot change its
-  allowed path. Current-branch CI is pending publication.
+  allowed path. GitHub Actions run 48758836204 passed 432/432 tests with zero
+  skips on Python 3.9.25 and 3.15.2.
 
 ## Master Assignment 01 — core redesign candidate — 11 December 2026
 
