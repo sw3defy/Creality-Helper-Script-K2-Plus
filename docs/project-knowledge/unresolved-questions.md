@@ -5,11 +5,14 @@
 - Source 0.3.32-dev/recovery-v34 has not been installed on the printer.
   Physical maxima for startup, menus, health, feature operations, core update
   and first install remain unverified while the installation freeze is active.
-- WSL provided Python 3.14 for the recorded full suite. Python 3.9.25 and
-  3.15.2 require the post-publication CI result; no compatibility claim is made.
+- GitHub Actions run 48692421486 passed all 406 tests with zero skips on Python
+  3.9.25 and 3.15.2. The WSL Python 3.14 run skipped four JavaScript bridge
+  fixtures because Node.js was unavailable locally; CI installed Node.js and
+  ran them. This establishes offline test compatibility for those CI runtimes,
+  not compatibility with the printer's Python 3.9.12 runtime.
 - Four existing JavaScript auth-bridge tests were skipped locally because
-  Node.js is not available in the WSL test environment; CI must execute those
-  fixtures before this source milestone is fully verified across environments.
+  Node.js is not available in WSL. The cited CI run executed all four and the
+  full 406-test suite passed on both configured Python versions.
 - Core schema-2 recovery is covered offline before and after root exchange.
   Target storage power-loss behavior and renameat2/filesystem compatibility
   remain unverified.

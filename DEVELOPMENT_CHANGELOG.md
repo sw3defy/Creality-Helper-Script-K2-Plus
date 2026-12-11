@@ -15,10 +15,12 @@
 - Feature staging reports measured files, bytes, speed and elapsed time where
   those totals are known; other phases report elapsed time without inventing a
   percentage.
-- Offline suite: 406 passed, 4 skipped, 23.646 seconds on WSL Ubuntu/Python
-  3.14. The skips are the existing JavaScript auth-bridge fixtures because
-  Node.js is unavailable in that WSL environment. Target hardware timings and
-  Python 3.9/3.15 CI are not yet verified.
+- Local WSL suite: 406 passed, 4 skipped, 23.646 seconds on Python 3.14; the
+  skips were existing JavaScript auth-bridge fixtures because Node.js is not
+  installed in that WSL environment. GitHub Actions run 48692421486 passed
+  406 tests with zero skips on Python 3.9.25 (37.952 seconds) and 3.15.2
+  (40.108 seconds), with Node.js available. Target hardware timings remain
+  unverified.
 - Candidate source/recovery: 0.3.32-dev/v34. It is not deployed; the physical
   installation freeze remains in force.
 

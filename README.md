@@ -6,11 +6,12 @@ The active development branch contains an offline core architecture redesign
 candidate, source 0.3.32-dev / recovery v34. It uses metadata-only menu startup,
 operation-scoped ownership verification, feature-only journaled transactions,
 and feature-tree relocation instead of copying frontend/camera payloads during
-core update. The complete local offline suite passed on WSL Ubuntu with Python
-3.14 (406 passed; four existing Node.js bridge fixtures skipped because Node.js
-was unavailable in that WSL environment); see the project test register. This is not a
-physical deployment or target performance acceptance. The printer installation
-freeze remains active; do not install or update this candidate.
+core update. The local WSL Python 3.14 suite passed 406 tests with four existing
+Node.js bridge fixtures skipped. GitHub Actions run 48692421486 then passed all
+406 tests without skips on Python 3.9.25 and 3.15.2. See the project test
+register. This is not a physical deployment or target performance acceptance.
+The printer installation freeze remains active; do not install or update this
+candidate.
 
 The dated 9 December status below is historical; its source version and
 deployment checkpoint have been superseded.

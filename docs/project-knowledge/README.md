@@ -8,8 +8,10 @@ ordinary feature operations use affected-file and dependency scope; feature
 transactions stage one owned tree; core updates relocate the existing verified
 feature tree under a durable journal instead of copying frontend/camera payloads.
 The WSL Python 3.14 suite passed 406 tests; four JavaScript auth-bridge fixtures
-were skipped because Node.js was unavailable in WSL. No physical deployment or
-target performance acceptance occurred; the installation freeze remains active.
+were skipped because Node.js was unavailable in WSL. GitHub Actions run
+48692421486 passed 406 tests without skips on Python 3.9.25 and 3.15.2. No
+physical deployment or target performance acceptance occurred; the installation
+freeze remains active.
 
 This directory is the maintained, public-facing evidence index for the Stock
 First K2 Plus project. Read all six documents before starting a development
