@@ -5,8 +5,11 @@
 - The new frontend status and service-health paths are covered by focused Linux
   tests, but their elapsed time on the Creality K2 Plus has not been measured.
   The preferred 2-second and maximum 5-second normal health targets remain
-  unverified until the physical installation freeze is released and a separately
-  authorized passive check can be performed.
+  unverified pending this assignment's authorized passive target check.
+- The post-core-update readiness integration now routes all current managed
+  service profiles through the shared scoped probe in source, with focused
+  offline tests. This correction is local and has not been published or
+  physically installed; target timing and runtime behavior remain UNKNOWN.
 - Content drift that preserves the recorded owner, mode, regular-file/link
   metadata and live mount identity is intentionally outside a normal lightweight
   health check. Explicit integrity audit, a relevant transaction, recovery, or
@@ -14,9 +17,18 @@
 
 ## Master Assignment 01 acceptance gaps — 11 December 2026
 
-- Source 0.3.32-dev/recovery-v34 has not been installed on the printer.
+- Source 0.3.33-dev/recovery-v35 has not been installed on the printer.
   Physical maxima for startup, menus, health, feature operations, core update
-  and first install remain unverified while the installation freeze is active.
+  and first install remain unverified. The owner has lifted the freeze for
+  Master Assignment 02; deployment remains gated on publication, package
+  verification, and fresh target safety/transaction checks.
+- The first authorized update attempt measured the live stock-integrity phase
+  at 255.868 seconds and was safely canceled before mutation, beyond the
+  120-second core-update maximum. The specific checker bottleneck and a safe
+  descriptor-walk correction passes focused offline tests, but must be measured
+  against the target firmware tree before a later physical performance
+  acceptance. A retry is now authorized under Master Assignment 02 after the
+  corrected candidate is published, packaged, and freshly preflighted.
 - The final local WSL Python 3.14.4 suite passed 408 tests and skipped four
   existing JavaScript auth-bridge fixtures because Node.js is unavailable in
   that WSL environment. GitHub Actions run 48732521746 passed all 408 tests

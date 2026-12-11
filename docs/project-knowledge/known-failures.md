@@ -1070,3 +1070,23 @@ session/auth checks, bounded SDP forwarding, and no retry. Offline tests pass,
 but the correction has not yet been deployed; actual signaling, video, and
 target authorization remain unverified. Keep Option 05 incomplete until live
 frames are observed in both frontends.
+
+## Master Assignment 02 core-update timing exceeded — 11 December 2026
+
+In the authorized single update attempt, the incoming core's live stock
+integrity check took 255.868 seconds, exceeding the 120-second core-update
+maximum before the confirmation prompt. The owner-facing update was declined
+at that prompt; publication had not started, no transaction journal was
+created, and no installed files or services were changed. The target remained
+at the previously read-only verified core 0.3.31-dev/recovery v33 state. This
+confirmed a target performance failure, not evidence that native stock
+integrity failed. An offline source correction now walks directories using
+descriptor-relative, no-follow access and checks file identity before and
+after hashing; six focused synthetic checker tests pass. The measured target
+scan has not been repeated, so the 120-second limit is still unmet/unverified.
+The earlier 0.3.32-dev/v34 package digest predates this correction and is
+superseded; do not deploy it as containing the fix. Current source candidate is
+0.3.33-dev/recovery v35. The owner has since lifted the freeze and authorized a
+corrected candidate attempt under Master Assignment 02. Target measurements
+remain outstanding pending publication, package verification, and fresh
+preflight.

@@ -3,7 +3,7 @@
 ## Current development checkpoint — 11 December 2026
 
 The active development branch contains an offline core architecture redesign
-candidate, source 0.3.32-dev / recovery v34. It uses metadata-only menu startup,
+candidate, source 0.3.33-dev / recovery v35. It uses metadata-only menu startup,
 operation-scoped ownership verification, feature-only journaled transactions,
 and feature-tree relocation instead of copying frontend/camera payloads during
 core update. The final local WSL Python 3.14 suite passed 408 tests with four
@@ -12,9 +12,10 @@ existing Node.js bridge fixtures skipped in 23.004 seconds. GitHub Actions run
 seconds) and 3.15.2 (32.180 seconds).
 Startup/menu, operation-through-menu, and scoped transaction-cleanup timing are
 now reported, but workstation measurements do not establish printer targets.
-See the project test register. This is not a physical deployment or target
-performance acceptance. The printer installation freeze remains active; do
-not install or update this candidate.
+See the project test register. Physical performance acceptance is now
+authorized under Master Assignment 02. The 0.3.33-dev / recovery-v35 candidate
+still requires commit, CI verification, package identity verification, and a
+fresh target preflight before installation.
 
 The dated 9 December status below is historical; its source version and
 deployment checkpoint have been superseded.

@@ -1,5 +1,28 @@
 # Test and validation register
 
+> **Current authorization correction (11 December 2026):** the owner has
+> explicitly lifted the physical installation freeze for Master Assignment 02
+> and authorized corrected core deployment after commit, CI, package identity,
+> idle, and transaction-safety checks. Older entries below that say the freeze
+> remains active describe their original checkpoint and are superseded for this
+> assignment. Motion, heating, homing, calibration, printing, CFS actuation,
+> firmware modification, and reboot remain prohibited.
+
+## Master Assignment 02 — focused offline performance corrections — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Stock-integrity descriptor traversal | **PASS, offline Ubuntu WSL/Python 3.14.4:** 6/6 focused checker tests in 0.24 s wall (final retest). | Descriptor traversal produced the same file/type/metadata inventory as the legacy path walker; preserved symlink inventory without following links; rejected symlinked root components and detected a file changed while hashing. A focused assertion confirms fewer repeated `lstat` calls than the legacy walker. Synthetic fixtures do not establish the target 120-second limit. |
+| Shared post-core-update feature readiness | **PASS, offline Ubuntu WSL/Python 3.14.4:** 4/4 focused lifecycle tests in 0.23 s wall (final retest). | Current Fluidd, Mainsail and Camera service profiles use the shared bounded scoped probe after transaction verification. Strict legacy Fluidd fallback and legacy Mainsail HTTP compatibility remain covered. This local correction is not published or physically installed. |
+| MA02 target update attempt | **FAIL (performance limit), physical update safely canceled:** live stock-integrity phase 255.868 s, exceeding the 120-second maximum before confirmation. | No publication or journal began; no installed files or services changed. The owner has since authorized a corrected candidate attempt in this assignment after commit, CI, new package identity, and fresh preflight. The old 0.3.32-dev/v34 package is superseded. |
+| Windows 3.15 stock-baseline fixture probe | **NOT A VALID TEST ENVIRONMENT:** fixture setup stopped at `os.symlink` with Windows error 1314 because the invoking account lacks the required symlink privilege. | No checker assertion ran. The same candidate baseline test passes in Ubuntu WSL; no Windows security setting was changed. |
+
+The focused checks above are offline source/fixture evidence. The target stock
+scan must be measured again using the new package after the required publication
+and safety preflight. No full regression suite was run locally for these
+individual corrections; the required CI workflow will provide the consolidated
+regression run for the commit.
+
 ## Master Assignment 01B — bounded service readiness correction — 11 December 2026
 
 | Check | Result | Scope and limitation |
@@ -12,6 +35,7 @@
 | Klipper query absolute timeout | **PASS, offline Ubuntu WSL scratch:** 2/2 tests; 0.163 s. | Confirms the read-only local socket probe enforces one total deadline across connect, send, and chunked response reads. |
 | Native Windows invocation | **NOT A VALID TEST ENVIRONMENT:** 30/33 passed; two color/TTY assertions and one `os.chown` test failed because those cases require the supported POSIX environment. | Retried in root-owned Ubuntu WSL scratch; the final UI module passed 34/34. No printer was contacted. |
 | Focused confirmation retest | **PASS, Ubuntu WSL 26.04 / Python 3.14.4, root invocation:** UI/menu 34/34 in 0.011 s; service health subset 12/12 in 0.512 s. | Re-ran after the menu test fixture cleanup. Tests used offline fixtures; no printer was contacted. The non-root attempt on this checkout was not counted because its POSIX ownership fixture could not `chown` under the invoking WSL user. |
+| Assignment 02 readiness confirmation retest | **PASS, Ubuntu WSL / Python 3.14.4, root invocation:** UI/menu 34/34 (0.18 s wall); 10 focused readiness/ownership tests (0.23 s wall). | Reconfirmed the published normal-health path for Fluidd, Mainsail, and Camera, including metadata-only menu state, bounded live route/process probes, and no routine content hashing. The local post-update integration correction is separately recorded in the 4/4 row below. A native Windows run was not valid for POSIX-only color/TTY and `os.chown` expectations (31/34 passed); the Linux run passed. No printer was contacted. |
 | Recovery lifecycle regression | **PASS, offline Ubuntu WSL/Python 3.14.4:** recovery module 17/17 in 0.180 s after final progress-message review. | Includes the Complete Uninstall progress assertion: journaled owned-file counts resume at the durable cursor and reach 100% only after stock and native-service verification, plus Revert to Stock routing, idle gates, interrupted recovery, and independent recovery behavior. No printer was contacted. |
 | Complete service lifecycle module | **PASS, offline Ubuntu WSL/Python 3.14.4, root-owned Linux scratch:** 52/52 in 0.822 s. | Includes the added deterministic Fluidd profile scope for registered procd metadata verification; no payload content hashes are permitted in the normal health probe. |
 | Consolidated Master Assignment 01B suite | **PASS, offline Ubuntu WSL 26.04/Python 3.14.4, root-owned Linux scratch:** 428 passed, 4 existing Node.js-dependent skips; 24.367 s unittest-reported and 24.990 s wall time. | The scratch used a Git archive plus the current tracked diff and the new acceptance procedure, with Git metadata and POSIX-safe modes. Two earlier scratch attempts were invalid (missing Git metadata/POSIX directory permissions); their failures are not test results. No printer or desktop access occurred. |

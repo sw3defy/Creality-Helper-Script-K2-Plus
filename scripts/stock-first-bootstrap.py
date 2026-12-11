@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.32-dev"
+APP_VERSION = "0.3.33-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -575,26 +575,31 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             deadline = time.monotonic() + health_timeout
             while time.monotonic() < deadline:
                 try:
-                    if feature_id == "fluidd":
+                    scoped_health = getattr(
+                        service, "SCOPED_POST_TRANSACTION_HEALTH", False)
+                    if scoped_health:
+                        if (configure is None and
+                                getattr(service, "FEATURE_ID", None) != feature_id):
+                            raise RuntimeError("The retained {} service profile is incompatible".format(
+                                feature_id.capitalize()))
+                        service_bootstrap = service._load_bootstrap_module(install_root)
+                        # The update/recovery path has just verified the complete
+                        # installation tree and ownership registry. All current
+                        # service-managed features use the same bounded probe to
+                        # recheck exact metadata and live feature state without
+                        # rehashing payloads during the readiness poll.
+                        healthy = service.procd_health(
+                            install_root, service_bootstrap,
+                            verified_transaction=True)
+                    elif feature_id == "fluidd":
                         if (configure is None and
                                 getattr(service, "FEATURE_ID", None) != feature_id):
                             raise RuntimeError("The retained Fluidd service profile is incompatible")
+                        # Older retained Fluidd modules do not expose the scoped
+                        # probe; preserve their strict compatibility behavior.
                         service_bootstrap = service._load_bootstrap_module(install_root)
-                        # The update/recovery path has just verified the complete
-                        # installation tree and ownership registry. During this
-                        # bounded readiness poll, recheck registry metadata and
-                        # live service/route state without rehashing every frontend
-                        # asset every 100 ms.
-                        if getattr(service, "SCOPED_POST_TRANSACTION_HEALTH", False):
-                            healthy = service.procd_health(
-                                install_root, service_bootstrap,
-                                verified_transaction=True)
-                        else:
-                            # Older retained Fluidd service modules do not expose
-                            # the scoped post-transaction probe. Keep their strict
-                            # verification behavior during compatibility recovery.
-                            healthy = service.procd_health(
-                                install_root, service_bootstrap)
+                        healthy = service.procd_health(
+                            install_root, service_bootstrap)
                     else:
                         manifest_path = os.path.join(
                             install_root, "features", feature_id, "manifest.json")
@@ -1287,7 +1292,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v34"
+RECOVERY_STORE = "approved-recovery-v35"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",

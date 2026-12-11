@@ -728,6 +728,52 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             self.assertEqual(calls, [["/etc/init.d/stock-first-mainsail", "start"]])
             self.assertEqual(urls, [("http://127.0.0.1:4409/healthz", 1.0)])
 
+    def test_core_update_uses_shared_scoped_readiness_for_all_service_features(self):
+        for feature_id in ("fluidd", "mainsail", "camera"):
+            with self.subTest(feature=feature_id):
+                configured = []
+                health_calls = []
+                health_service = type("ScopedFeatureHealthService", (), {
+                    "PROCD_HEALTH_TIMEOUT": 2.0,
+                    "SCOPED_POST_TRANSACTION_HEALTH": True,
+                    "configure_feature": staticmethod(
+                        lambda selected: configured.append(selected)),
+                    "_load_bootstrap_module": staticmethod(
+                        lambda _root: "verified-bootstrap"),
+                    "procd_health": staticmethod(
+                        lambda root, core, **kwargs: health_calls.append(
+                            (root, core, kwargs)) or True),
+                })
+
+                class Loader:
+                    def create_module(self, _spec):
+                        return health_service
+
+                    def exec_module(self, _module):
+                        return None
+
+                spec = importlib.machinery.ModuleSpec(
+                    "{}_scoped_health".format(feature_id), Loader())
+                registry = {"features": {feature_id: {
+                    "transaction_state": "active",
+                    "service_resources": [{
+                        "path": "/etc/init.d/stock-first-{}".format(feature_id)}],
+                }}}
+                with (mock.patch.object(
+                        bootstrap.importlib.util, "spec_from_file_location",
+                        return_value=spec),
+                      mock.patch.object(
+                        bootstrap.urllib.request, "urlopen",
+                        side_effect=AssertionError("HTTP-only fallback used"))):
+                    bootstrap.manage_registered_addon_services(
+                        registry, "start", install_root="/tmp/scoped-health-" + feature_id,
+                        runner=lambda _argv, **_kwargs:
+                        type("Result", (), {"returncode": 0})())
+                self.assertEqual(configured, [feature_id])
+                self.assertEqual(health_calls, [(
+                    "/tmp/scoped-health-" + feature_id,
+                    "verified-bootstrap", {"verified_transaction": True})])
+
     def test_core_update_can_verify_legacy_fluidd_rollback_profile(self):
         legacy = type("LegacyFluiddService", (), {
             "FEATURE_ID": "fluidd",

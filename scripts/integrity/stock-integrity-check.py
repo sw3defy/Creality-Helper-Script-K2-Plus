@@ -274,7 +274,155 @@ def metadata(path):
 
     return entry
 
+def _stat_identity(info):
+    return tuple(getattr(info, field, None) for field in (
+        "st_dev", "st_ino", "st_mode", "st_uid", "st_gid", "st_nlink",
+        "st_size", "st_mtime_ns", "st_ctime_ns"))
+
+def _stat_object_identity(info):
+    return tuple(getattr(info, field, None) for field in (
+        "st_dev", "st_ino", "st_mode", "st_uid", "st_gid"))
+
+def _entry_metadata(info):
+    return {
+        "mode": stat.S_IMODE(info.st_mode),
+        "uid": info.st_uid,
+        "gid": info.st_gid,
+    }
+
+def _descriptor_walk_supported():
+    return (
+        os.name == "posix" and hasattr(os, "O_NOFOLLOW") and
+        hasattr(os, "O_DIRECTORY") and os.open in os.supports_dir_fd and
+        os.stat in os.supports_dir_fd and os.readlink in os.supports_dir_fd and
+        os.listdir in os.supports_fd)
+
+def _open_directory_chain(path):
+    """Open an absolute directory without following any path symlink."""
+    if not os.path.isabs(path):
+        raise RuntimeError("Invalid integrity scan root")
+    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
+    descriptors = [os.open("/", flags)]
+    links = []
+    try:
+        for component in (part for part in path.split(os.sep) if part):
+            parent_fd = descriptors[-1]
+            before = os.stat(component, dir_fd=parent_fd, follow_symlinks=False)
+            if not stat.S_ISDIR(before.st_mode):
+                raise RuntimeError("Invalid parent directory: " + path)
+            child_fd = os.open(component, flags | os.O_NOFOLLOW,
+                               dir_fd=parent_fd)
+            descriptors.append(child_fd)
+            opened = os.fstat(child_fd)
+            if _stat_identity(before) != _stat_identity(opened):
+                raise RuntimeError("Integrity scan directory changed during open")
+            links.append((parent_fd, component, _stat_object_identity(opened)))
+        return descriptors, links
+    except BaseException:
+        for descriptor in reversed(descriptors):
+            os.close(descriptor)
+        raise
+
+def _verify_directory_link(parent_fd, name, identity):
+    try:
+        current = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except OSError as error:
+        raise RuntimeError("Integrity scan directory changed during traversal") from error
+    if _stat_object_identity(current) != identity:
+        raise RuntimeError("Integrity scan directory changed during traversal")
+
+def _collect_descriptor_directory(path, dir_fd, entries, prefix):
+    before = os.fstat(dir_fd)
+    if not stat.S_ISDIR(before.st_mode):
+        raise RuntimeError("Invalid parent directory: " + path)
+    key = path[len(prefix):] if prefix else path
+    root_entry = _entry_metadata(before)
+    root_entry["type"] = "directory"
+    entries[key] = root_entry
+    _collect_descriptor_children(path, dir_fd, entries, prefix)
+    if _stat_identity(before) != _stat_identity(os.fstat(dir_fd)):
+        raise RuntimeError("Integrity scan directory changed during traversal")
+
+def _collect_descriptor_children(path, dir_fd, entries, prefix):
+    """Add a pre-opened directory's children without repeating ancestor stats."""
+    before = os.fstat(dir_fd)
+    for name in sorted(os.listdir(dir_fd)):
+        before_child = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+        child_path = os.path.join(path, name)
+        child_key = child_path[len(prefix):] if prefix else child_path
+        entry = _entry_metadata(before_child)
+        mode = before_child.st_mode
+        if stat.S_ISDIR(mode):
+            child_fd = os.open(
+                name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW |
+                getattr(os, "O_CLOEXEC", 0), dir_fd=dir_fd)
+            try:
+                opened = os.fstat(child_fd)
+                if _stat_identity(before_child) != _stat_identity(opened):
+                    raise RuntimeError("Integrity scan directory changed during open")
+                entry["type"] = "directory"
+                entries[child_key] = entry
+                _collect_descriptor_children(child_path, child_fd, entries, prefix)
+                _verify_directory_link(dir_fd, name, _stat_object_identity(opened))
+            finally:
+                os.close(child_fd)
+        elif stat.S_ISREG(mode):
+            flags = (os.O_RDONLY | os.O_NOFOLLOW |
+                     getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0))
+            file_fd = os.open(name, flags, dir_fd=dir_fd)
+            try:
+                opened = os.fstat(file_fd)
+                if (not stat.S_ISREG(opened.st_mode) or
+                        _stat_identity(before_child) != _stat_identity(opened)):
+                    raise RuntimeError("Integrity scan file changed during open")
+                hasher = hashlib.sha256()
+                for chunk in iter(lambda: os.read(file_fd, 1048576), b""):
+                    hasher.update(chunk)
+                after = os.fstat(file_fd)
+                if _stat_identity(opened) != _stat_identity(after):
+                    raise RuntimeError("Integrity scan file changed while hashing")
+                entry["type"] = "file"
+                entry["sha256"] = hasher.hexdigest()
+            finally:
+                os.close(file_fd)
+            entries[child_key] = entry
+        elif stat.S_ISLNK(mode):
+            target = os.readlink(name, dir_fd=dir_fd)
+            after = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+            if _stat_identity(before_child) != _stat_identity(after):
+                raise RuntimeError("Integrity scan symlink changed during read")
+            entry["type"] = "symlink"
+            entry["target"] = target
+            entries[child_key] = entry
+        else:
+            entry["type"] = "unsupported"
+            entries[child_key] = entry
+    if _stat_identity(before) != _stat_identity(os.fstat(dir_fd)):
+        raise RuntimeError("Integrity scan directory changed during traversal")
+
 def collect(path, entries, prefix=""):
+    check_parents(path)
+    root_info = os.lstat(path)
+    if not stat.S_ISDIR(root_info.st_mode):
+        entry = metadata(path)
+        key = path[len(prefix):] if prefix else path
+        entries[key] = entry
+        return
+    if _descriptor_walk_supported():
+        descriptors, links = _open_directory_chain(path)
+        try:
+            _collect_descriptor_directory(path, descriptors[-1], entries, prefix)
+            for parent_fd, component, identity in links:
+                _verify_directory_link(parent_fd, component, identity)
+        finally:
+            for descriptor in reversed(descriptors):
+                os.close(descriptor)
+        return
+
+    collect_path_based(path, entries, prefix)
+
+def collect_path_based(path, entries, prefix=""):
+    """Compatibility walker for platforms without safe descriptor APIs."""
     entry = metadata(path)
 
     key = path[len(prefix):] if prefix else path
@@ -282,7 +430,7 @@ def collect(path, entries, prefix=""):
 
     if entry["type"] == "directory":
         for name in sorted(os.listdir(path)):
-            collect(
+            collect_path_based(
                 os.path.join(path, name),
                 entries,
                 prefix

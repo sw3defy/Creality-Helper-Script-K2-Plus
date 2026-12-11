@@ -65,8 +65,16 @@ registry metadata only; it does not hash installed payloads or audit stock.
 Optional file lifecycle operations share RecoveryManager.transact_static_feature
 for install/update/remove, scoped pre/post checks, exact feature-tree journal,
 atomic registry publication and interruption recovery. Feature service classes
-retain feature-specific activation/health callbacks and use common service and
-ownership helpers.
+retain feature-specific activation callbacks, while normal user-requested
+health and post-core-update readiness use one shared lightweight service probe
+for Fluidd, Mainsail, Camera Support, and future service profiles. It checks
+secure registry metadata, exact registered service resources, and live feature
+identity/readiness without routine payload hashing. Post-transaction reuse is
+valid only after the encompassing transaction has verified the full install
+and ownership state. Legacy Fluidd profiles without the scoped-probe capability
+retain their strict compatibility path. Explicit audits, relevant operations,
+recovery, and evidence of identity/content change still require the appropriate
+full verification.
 
 Core update stages incoming core components and immutable reference state only.
 It validates the incoming checker and core tree before publication, stops exact
@@ -82,9 +90,13 @@ explicit audits, firmware changes, recovery, Complete Uninstall and escalation.
 Scoped success must never be represented as comprehensive stock verification.
 Core component and approved-reference staging report measured file/byte progress,
 elapsed time and throughput when available; the display never invents progress.
-Candidate identities are source 0.3.32-dev and recovery v34. Physical timings,
-target filesystem behavior and Python 3.9/3.15 are not verified; see the test
-register and unresolved questions.
+Candidate identities are source 0.3.33-dev and recovery v35. The stock
+integrity walk uses descriptor-relative, no-follow traversal where the runtime
+supports it, with file identity checked before and after hashing and a strict
+path-based compatibility fallback elsewhere. The previous 0.3.32-dev/v34
+package identity is superseded by this source correction and must not be used
+for deployment. Physical timings, target filesystem behavior and Python
+3.9/3.15 are not verified; see the test register and unresolved questions.
 
 Timing instrumentation is part of the shared operation path. Report menu render,
 operation-scoped prerequisite checks, measured feature staging, post-verification,

@@ -3,7 +3,7 @@
 ## Active architecture candidate — 11 December 2026
 
 Master Assignment 01 has an offline implementation candidate in source
-0.3.32-dev / recovery v34. Startup/menu presentation reads metadata only;
+0.3.33-dev / recovery v35. Startup/menu presentation reads metadata only;
 ordinary feature operations use affected-file and dependency scope; feature
 transactions stage one owned tree; core updates relocate the existing verified
 feature tree under a durable journal instead of copying frontend/camera payloads.
@@ -22,7 +22,9 @@ JavaScript auth-bridge fixtures were skipped because Node.js was unavailable in
 WSL. GitHub Actions run 48732521746 passed all 408 tests without skips on
 Python 3.9.25 and 3.15.2. No
 physical deployment or target performance acceptance occurred; the installation
-freeze remains active.
+freeze was active at that historical checkpoint. The owner has since lifted
+the freeze for Master Assignment 02; the corrected candidate still requires
+publication, package verification, and fresh target preflight.
 
 Master Assignment 01B's consolidated offline suite subsequently passed 428
 tests with four existing Node.js-dependent skips on Ubuntu WSL/Python 3.14.4

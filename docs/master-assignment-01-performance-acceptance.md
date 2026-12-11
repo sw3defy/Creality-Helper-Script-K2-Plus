@@ -1,9 +1,18 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
-**Preparation only.** The physical installation freeze remains active. This
-procedure does not authorize printer access or a reboot. Execute only after the
-owner separately releases the freeze and approves the exact prepared package
-and bounded operation list.
+> **Status update, 11 December 2026:** the exact 0.3.32-dev / recovery-v34
+> package described by this original procedure was superseded by offline
+> corrections to shared service readiness and the stock-integrity walker. Do
+> not deploy that old archive/digest as containing those corrections. Current
+> source candidate is 0.3.33-dev / recovery-v35; its package identity has not
+> yet been prepared. The owner subsequently lifted the installation freeze
+> and authorized controlled performance acceptance under Master Assignment 02.
+> Follow that assignment for current authorization and preconditions.
+
+**Historical procedure.** This document describes the original v34 preparation
+checkpoint. Its freeze/approval language is superseded by the owner's explicit
+Master Assignment 02 authorization; do not use its obsolete package identity.
+Execute only the bounded actions in the current assignment.
 
 ## Candidate identity
 

@@ -127,6 +127,58 @@ class StockBaselineTests(unittest.TestCase):
     def candidate(self):
         return sb.candidate(str(self.fx.root))
 
+    def test_descriptor_inventory_matches_path_reference_without_following_links(self):
+        root = self.fx.root / "rom/usr/share/klipper/klippy"
+        nested = root / "nested"
+        nested.mkdir()
+        (nested / "extra.py").write_bytes(b"fixture payload\n")
+        link = root / "nested-link"
+        link.symlink_to("nested", target_is_directory=True)
+        if not sb.checker._descriptor_walk_supported():
+            self.skipTest("descriptor-relative no-follow APIs are unavailable")
+        actual = {}
+        reference = {}
+        prefix = str(self.fx.root / "rom")
+        original_lstat = sb.checker.os.lstat
+        with mock.patch.object(sb.checker.os, "lstat", wraps=original_lstat) as fast_lstat:
+            sb.checker.collect(str(root), actual, prefix)
+        with mock.patch.object(sb.checker.os, "lstat", wraps=original_lstat) as path_lstat:
+            sb.checker.collect_path_based(str(root), reference, prefix)
+        self.assertEqual(actual, reference)
+        self.assertLess(fast_lstat.call_count, path_lstat.call_count)
+        self.assertEqual(actual["/usr/share/klipper/klippy/nested-link"]["type"],
+                         "symlink")
+        self.assertNotIn("/usr/share/klipper/klippy/nested-link/extra.py", actual)
+
+    def test_descriptor_inventory_rejects_symlinked_scan_root_components(self):
+        if not sb.checker._descriptor_walk_supported():
+            self.skipTest("descriptor-relative no-follow APIs are unavailable")
+        link = self.fx.root / "rom/usr/share/klipper/linked-parent"
+        link.symlink_to(".", target_is_directory=True)
+        with self.assertRaises(RuntimeError):
+            sb.checker.collect(str(link / "klippy"), {}, str(self.fx.root / "rom"))
+
+    def test_descriptor_inventory_fails_if_a_file_changes_while_hashing(self):
+        if not sb.checker._descriptor_walk_supported():
+            self.skipTest("descriptor-relative no-follow APIs are unavailable")
+        root = self.fx.root / "rom/usr/share/klipper/klippy"
+        target = root / "a-race"
+        target.write_bytes(b"x" * (2 * 1024 * 1024))
+        original_read = sb.checker.os.read
+        changed = [False]
+
+        def mutate_after_first_chunk(descriptor, size):
+            data = original_read(descriptor, size)
+            if not changed[0]:
+                changed[0] = True
+                target.write_bytes(b"changed")
+            return data
+
+        with mock.patch.object(sb.checker.os, "read",
+                               side_effect=mutate_after_first_chunk):
+            with self.assertRaisesRegex(RuntimeError, "changed while hashing"):
+                sb.checker.collect(str(root), {}, str(self.fx.root / "rom"))
+
     def test_clean_stock_and_expected_calibration(self):
         baseline, inventory, approvals = self.candidate()
         self.assertEqual(baseline["schema"], 3)
