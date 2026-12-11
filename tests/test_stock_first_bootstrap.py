@@ -2354,6 +2354,12 @@ class StockFirstBootstrapTests(unittest.TestCase):
             "install", "fluidd", version="1.38.1",
             files={fluidd_relative: (fluidd_bytes, fluidd_digest, 0o600)},
             confirm=approve))
+        transaction_output = ui.output.getvalue()
+        cleanup_position = transaction_output.index(
+            "[TIME] fluidd transaction cleanup:")
+        total_position = transaction_output.index(
+            "[TIME] fluidd total elapsed:")
+        self.assertLess(cleanup_position, total_position)
 
         registry_path = self.install / bootstrap.REGISTRY_NAME
         registry = bootstrap.validate_registry(str(registry_path), str(self.install))

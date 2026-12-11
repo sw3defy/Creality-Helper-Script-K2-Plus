@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import sys
+import time
 
 sys.dont_write_bytecode = True
 
@@ -170,6 +171,9 @@ class TerminalUI:
         self.width = max(20, min(int(width or default_width), 100))
         self.unicode = _supports_unicode(self.output)
         self._active_color = False
+        self.input_wait_seconds = 0.0
+        self.return_to_menu_started = None
+        self.pending_operation_timing = None
 
     def _write(self, text):
         self.output.write(str(text))
@@ -290,6 +294,7 @@ class TerminalUI:
         return DIM
 
     def menu(self, information, statuses=None):
+        render_started = time.perf_counter()
         statuses = statuses or {}
         self.header(information)
         for heading, numbers in SECTIONS:
@@ -310,17 +315,59 @@ class TerminalUI:
                 self.line(label, color)
             self.divider()
         self.line(" 0) Exit", CYAN)
+        render_elapsed = time.perf_counter() - render_started
+        message = "[TIME] Main menu render: {:.3f}s".format(render_elapsed)
+        if self.return_to_menu_started is not None:
+            returned = max(0.0, time.perf_counter() - self.return_to_menu_started)
+            message += " | Return to menu: {:.3f}s".format(returned)
+            self.return_to_menu_started = None
+        pending = self.pending_operation_timing
+        if pending is not None:
+            operation_started, input_wait_before, label = pending
+            total = max(0.0, time.perf_counter() - operation_started -
+                        (self.input_wait_seconds - input_wait_before))
+            message += " | {} total through menu ready: {:.3f}s (confirmation wait excluded)".format(
+                label, total)
+            self.pending_operation_timing = None
+        self.status("INFO", message)
         self._write(self._paint("Select an option: ", CYAN))
         return self.select_menu_option()
-        self._active_color = False
+
+    def begin_timed_operation(self):
+        return time.perf_counter(), self.input_wait_seconds
+
+    def finish_timed_operation(self, token, label):
+        started, input_wait_before = token
+        self.pending_operation_timing = (started, input_wait_before, label)
+        self.return_to_menu_started = time.perf_counter()
+        return max(0.0, time.perf_counter() - started -
+                   (self.input_wait_seconds - input_wait_before))
+
+    def report_timed_operation_without_menu(self):
+        """Report a terminal operation that intentionally removes its menu."""
+        pending = self.pending_operation_timing
+        if pending is None:
+            return None
+        started, input_wait_before, label = pending
+        elapsed = max(0.0, time.perf_counter() - started -
+                      (self.input_wait_seconds - input_wait_before))
+        self.progress("[TIME] {} total (no menu remains): {:.3f}s (confirmation wait excluded)".format(
+            label, elapsed))
+        self.pending_operation_timing = None
+        self.return_to_menu_started = None
+        return elapsed
 
     def _read(self):
-        if self.input_fn is not None:
-            return self.input_fn()
-        line = self.input_stream.readline()
-        if line == "":
-            return None
-        return line.rstrip("\n")
+        started = time.perf_counter()
+        try:
+            if self.input_fn is not None:
+                return self.input_fn()
+            line = self.input_stream.readline()
+            if line == "":
+                return None
+            return line.rstrip("\n")
+        finally:
+            self.input_wait_seconds += max(0.0, time.perf_counter() - started)
 
     def confirm(self, explanation, question="Do you want to proceed: yes (y) / no (n)?"):
         """Return False for all cancellation and invalid termination paths."""

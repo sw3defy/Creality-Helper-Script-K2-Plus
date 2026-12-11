@@ -2776,7 +2776,6 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
             ui.progress("Running the explicitly requested comprehensive integrity check...")
             checker_result = startup_checker(install)
             checker_elapsed = time.perf_counter() - checker_started
-        elapsed = time.perf_counter() - started
         if checker_result is not None and checker_result != 0:
             if logger:
                 logger.record("startup_integrity_failed", {"returncode": checker_result})
@@ -2799,6 +2798,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                     logger.record("firmware_history_write_failed", {
                         "error": repr(error)})
                 raise RuntimeError("The detected firmware identity change could not be recorded.") from error
+        elapsed = time.perf_counter() - started
+        ui.progress("[TIME] Bootstrap startup to menu-ready: {:.3f}s".format(elapsed))
         if logger:
             logger.record("detected_environment", display_information(
                 verified_identity=verified_identity))

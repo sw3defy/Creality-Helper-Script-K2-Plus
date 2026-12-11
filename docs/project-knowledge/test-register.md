@@ -1515,3 +1515,15 @@ This is a core architecture master assignment, not a numbered physical test;
 the project-wide HFR counter remains **0/3**. The printer installation freeze
 and Home-Z motion safety hold remain active. Keep Options 05 physical acceptance
 and Option 06 out of scope.
+
+## Master Assignment 01 — final timing coverage and offline acceptance — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Focused UI and bootstrap tests | **PASS:** 141/141 tests in 8.225 seconds, WSL Ubuntu/Python 3.14.4. Covers menu/operation timing behavior and the affected bootstrap/update fixtures. | Synthetic local fixtures; no printer access. |
+| Final local regression | **PASS:** 408 tests passed, 4 skipped, 23.004 seconds, WSL Ubuntu/Python 3.14.4. | Four existing JavaScript auth-bridge fixtures require Node.js and were skipped locally; the previously passing CI for the prior 406-test revision had Node.js and zero skips. Final-revision CI is pending. |
+| Timing output | **PASS (offline fixture evidence):** startup/menu render, scoped prerequisite/stage/post-check/cleanup, operation-total through menu readiness, and return-to-menu are reported. Confirmation wait is excluded; Complete Uninstall reports through final exit. In synthetic update fixtures, core update totals were about 0.125–0.136 seconds on this workstation. | Fixture timings are diagnostic only. They are not comparable to the printer's storage, CPU, procd or filesystem behavior and do not pass any target limit. No pre-redesign physical timing baseline exists. |
+| Scope and protection | **PASS:** no printer contact, installation, service operation, native modification, motion, heating, CFS actuation or reboot. The unrelated untracked user artifact remains outside staging. | Candidate remains source 0.3.32-dev / recovery v34 and is not deployed. Physical installation freeze remains active. |
+
+Final CI, publication verification, and local/remote HEAD reconciliation must be
+recorded after the final commit is pushed.

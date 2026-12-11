@@ -15,12 +15,20 @@
 - Feature staging reports measured files, bytes, speed and elapsed time where
   those totals are known; other phases report elapsed time without inventing a
   percentage.
-- Local WSL suite: 406 passed, 4 skipped, 23.646 seconds on Python 3.14; the
+- Timing now covers startup and metadata preparation, menu rendering, scoped
+  prerequisites/staging/post-verification/cleanup, total feature operations
+  through the returned menu prompt, and return-to-menu separately. User input
+  wait is excluded from operation totals; Complete Uninstall reports at final
+  exit because its menu is removed. The total is emitted after cleanup.
+- Earlier WSL baseline suite: 406 passed, 4 skipped, 23.646 seconds on Python 3.14; the
   skips were existing JavaScript auth-bridge fixtures because Node.js is not
   installed in that WSL environment. GitHub Actions run 48692421486 passed
   406 tests with zero skips on Python 3.9.25 (37.952 seconds) and 3.15.2
   (40.108 seconds), with Node.js available. Target hardware timings remain
-  unverified.
+  unverified. After timing coverage was completed, the focused UI/bootstrap
+  tests passed 141/141 in 8.225 seconds, and the final full local suite passed
+  408 tests with four Node.js bridge fixtures skipped in 23.004 seconds. CI on
+  the final revision is pending.
 - Candidate source/recovery: 0.3.32-dev/v34. It is not deployed; the physical
   installation freeze remains in force.
 

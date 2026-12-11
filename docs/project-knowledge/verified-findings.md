@@ -1,5 +1,17 @@
 # Verified findings
 
+## Master Assignment 01 timing correction — offline source/test evidence, 11 December 2026
+
+`TerminalUI` reports measured menu-render duration and time returning from a
+completed operation. Its shared operation timer excludes tracked user-input
+wait and emits the operation total after the next main menu is rendered, so
+cleanup and return-to-menu are included. Complete Uninstall reports its final
+duration at exit when no menu remains. Scoped feature transactions report
+cleanup after removing their exact stage and synchronizing the affected
+directory, followed by total transaction elapsed time. Focused UI and bootstrap
+fixtures passed on WSL Linux/Python 3.14; see `test-register.md` for exact runs.
+No target performance is independently verified.
+
 ## Master Assignment 01 offline findings — 11 December 2026
 
 - Source inspection confirms metadata-only startup/menu parsing that reports

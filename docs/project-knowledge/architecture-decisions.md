@@ -28,6 +28,14 @@ Candidate identities are source 0.3.32-dev and recovery v34. Physical timings,
 target filesystem behavior and Python 3.9/3.15 are not verified; see the test
 register and unresolved questions.
 
+Timing instrumentation is part of the shared operation path. Report menu render,
+operation-scoped prerequisite checks, measured feature staging, post-verification,
+transaction cleanup and operation total through the next usable menu prompt;
+report return-to-menu separately and exclude user-input wait. A terminal
+Complete Uninstall reports its total through cleanup/exit because it removes
+the menu. These measurements do not establish device performance; only
+physical K2 Plus runs can satisfy the hardware targets.
+
 ## Controlled native modification policy — 4 December 2026
 
 Stock First does not mean Stock Only. A native file or configuration change may

@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -340,6 +341,33 @@ class StockFirstUITests(unittest.TestCase):
         self.assertRegex(text, r"31\)\s+Revert to Stock Creality\s+\[AVAILABLE\]")
         self.assertIn("32) Complete Uninstall", text)
         self.assertIn(" 0) Exit", text)
+        self.assertIn("[TIME] Main menu render:", text)
+
+    def test_return_to_menu_timer_stops_before_reading_the_next_choice(self):
+        ui, output = self.make_ui(("0",))
+        ui.return_to_menu_started = time.perf_counter() - 0.02
+        self.assertEqual(ui.menu({"version": "test", "model": "UNKNOWN",
+                                  "firmware": "UNKNOWN", "architecture": "UNKNOWN",
+                                  "ip": "UNKNOWN", "state": "UNKNOWN",
+                                  "stock_integrity": "UNKNOWN"}), 0)
+        text = output.getvalue()
+        self.assertRegex(text, r"\| Return to menu: [0-9.]+s")
+
+    def test_operation_timer_subtracts_confirmation_input_wait(self):
+        ui, output = self.make_ui(("0",))
+        token = (time.perf_counter() - 2.0, 0.0)
+        ui.input_wait_seconds = 2.0
+        elapsed = ui.finish_timed_operation(token, "fixture operation")
+        self.assertLess(elapsed, 0.1)
+        self.assertNotIn("fixture operation total", output.getvalue())
+        self.assertIsNotNone(ui.return_to_menu_started)
+        ui.menu({"version": "test", "model": "UNKNOWN",
+                 "firmware": "UNKNOWN", "architecture": "UNKNOWN",
+                 "ip": "UNKNOWN", "state": "UNKNOWN",
+                 "stock_integrity": "UNKNOWN"})
+        text = output.getvalue()
+        self.assertRegex(text, r"fixture operation total through menu ready: [0-9.]+s")
+        self.assertNotIn("confirmation wait included", text)
 
     def test_narrow_terminal_and_invalid_selection(self):
         ui, output = self.make_ui(("33", "000"), width=28)

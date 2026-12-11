@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import re
+import time
 from collections import deque
 
 
@@ -55,6 +56,7 @@ def load(path, name):
 
 
 def run(app_root, already_verified=False, bootstrap_module=None):
+    startup_started = time.perf_counter()
     ui_module = load(os.path.join(app_root, "scripts", "stock-first-ui.py"),
                      "stock_first_ui")
     bootstrap = bootstrap_module if bootstrap_module is not None else load(
@@ -109,68 +111,115 @@ def run(app_root, already_verified=False, bootstrap_module=None):
         statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
         statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     logs = "/mnt/UDISK/printer_data/logs"
+    ui.progress("[TIME] Menu startup and metadata: {:.3f}s".format(
+        time.perf_counter() - startup_started))
     while True:
         choice = ui.menu(info, statuses)
         if choice == 0:
             ui.line("Goodbye.", ui_module.CYAN)
             return 0
         if choice in (31, 32):
-            manager = None
-            try:
-                recovery = load(recovery_path, "stock_first_recovery")
-                manager = recovery.RecoveryManager(
-                    app_root, ui, bootstrap_module=bootstrap)
-                if choice == 31:
-                    manager.revert_to_stock()
-                else:
-                    manager.complete_uninstall()
-                if not os.path.isdir(app_root):
-                    return 0
-                continue
-            except Exception as error:
+            def recovery_action():
+                manager = None
                 try:
-                    if manager is not None:
-                        manager._record_library_event("operation_failure", {
-                            "operation": "revert-to-stock" if choice == 31 else "complete-uninstall"})
-                except Exception:
-                    pass
-                ui.status("FAIL", "Recovery could not be verified; no success was reported.")
-                ui.status("WARN", str(error))
-                continue
+                    recovery = load(recovery_path, "stock_first_recovery")
+                    manager = recovery.RecoveryManager(
+                        app_root, ui, bootstrap_module=bootstrap)
+                    if choice == 31:
+                        manager.revert_to_stock()
+                    else:
+                        manager.complete_uninstall()
+                except Exception as error:
+                    try:
+                        if manager is not None:
+                            manager._record_library_event("operation_failure", {
+                                "operation": "revert-to-stock" if choice == 31
+                                else "complete-uninstall"})
+                    except Exception:
+                        pass
+                    ui.status("FAIL", "Recovery could not be verified; no success was reported.")
+                    ui.status("WARN", str(error))
+            label = "Revert to Stock" if choice == 31 else "Complete Uninstall"
+            _timed_operation(ui, label, recovery_action)
+            if not os.path.isdir(app_root):
+                report_timing = getattr(ui, "report_timed_operation_without_menu", None)
+                if callable(report_timing):
+                    report_timing()
+                return 0
+            continue
         if startup_error is not None:
             ui.status("FAIL", "Verify stock integrity before using other menu actions.")
             continue
         if choice == 1:
-            _reference_library(ui, app_root)
+            _timed_operation(ui, "Stock reference action",
+                             lambda: _reference_library(ui, app_root))
         elif choice == 2:
-            _stock_moonraker(ui, app_root)
+            _timed_operation(ui, "Stock Moonraker assessment",
+                             lambda: _stock_moonraker(ui, app_root))
         elif choice == 3:
-            _dispatch_frontend_action(choice, ui, app_root, bootstrap)
-            registry, statuses = _refresh_frontend_statuses(
-                ui_module, app_root, bootstrap, registry, statuses)
+            registry, statuses = _timed_operation(
+                ui, "Fluidd operation", lambda: _frontend_menu_action(
+                    choice, ui, app_root, bootstrap, ui_module,
+                    registry, statuses))
         elif choice == 4:
-            _dispatch_frontend_action(choice, ui, app_root, bootstrap)
-            registry, statuses = _refresh_frontend_statuses(
-                ui_module, app_root, bootstrap, registry, statuses)
+            registry, statuses = _timed_operation(
+                ui, "Mainsail operation", lambda: _frontend_menu_action(
+                    choice, ui, app_root, bootstrap, ui_module,
+                    registry, statuses))
         elif choice == 5:
-            _dispatch_frontend_action(choice, ui, app_root, bootstrap)
-            registry, statuses = _refresh_frontend_statuses(
-                ui_module, app_root, bootstrap, registry, statuses)
+            registry, statuses = _timed_operation(
+                ui, "Camera operation", lambda: _frontend_menu_action(
+                    choice, ui, app_root, bootstrap, ui_module,
+                    registry, statuses))
         elif choice == 24:
-            _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log")
+            _timed_operation(ui, "Klipper log viewer",
+                             lambda: _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log"))
         elif choice == 25:
-            _tail(ui, os.path.join(logs, "moonraker.log"), "Moonraker log")
+            _timed_operation(ui, "Moonraker log viewer",
+                             lambda: _tail(ui, os.path.join(logs, "moonraker.log"), "Moonraker log"))
         elif choice == 26:
-            _show_features(ui, registry)
+            _timed_operation(ui, "Installed feature display",
+                             lambda: _show_features(ui, registry))
         elif choice == 27:
             ui.status("INFO", "Update information is unavailable; no network check was made.")
         elif choice == 28:
-            _moonraker_audit(ui, app_root)
+            _timed_operation(ui, "Moonraker topology audit",
+                             lambda: _moonraker_audit(ui, app_root))
         elif choice == 29:
-            _firmware_summary(ui, app_root, bootstrap)
+            _timed_operation(ui, "Firmware inspector",
+                             lambda: _firmware_summary(ui, app_root, bootstrap))
         else:
             name = ui_module.FEATURES[choice]
             ui.status("WARN", name + " is locked pending individual validation.")
+
+
+def _timed_operation(ui, label, callback):
+    begin = getattr(ui, "begin_timed_operation", None)
+    finish = getattr(ui, "finish_timed_operation", None)
+    token = begin() if callable(begin) and callable(finish) else None
+    started = time.perf_counter() if token is None else None
+    input_before = getattr(ui, "input_wait_seconds", 0.0)
+    try:
+        return callback()
+    finally:
+        if token is not None:
+            finish(token, label)
+        else:
+            elapsed = max(0.0, time.perf_counter() - started -
+                          (getattr(ui, "input_wait_seconds", input_before) - input_before))
+            reporter = getattr(ui, "progress", None)
+            if callable(reporter):
+                reporter("[TIME] {}: {:.3f}s (confirmation wait excluded)".format(
+                    label, elapsed))
+            if hasattr(ui, "return_to_menu_started"):
+                ui.return_to_menu_started = time.perf_counter()
+
+
+def _frontend_menu_action(choice, ui, app_root, bootstrap, ui_module,
+                          registry, statuses):
+    _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+    return _refresh_frontend_statuses(
+        ui_module, app_root, bootstrap, registry, statuses)
 
 
 def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuses):

@@ -588,3 +588,27 @@ requested allocation is implemented.
 Stock First, Native First, Add-ons Second, Always Reversible, Remove Unnecessary Complexity.
 
 Routine feature operations must use operation-scoped verification of affected files, ownership, relevant native dependencies, transaction state and applicable idle/safety predicates. Retain the full stock integrity checker for initial reference validation, explicit audits, firmware changes, recovery when required, and escalation on unexpected integrity evidence. Do not repeatedly audit unrelated firmware references during normal feature operations. Do not replace existing guards until equivalent scoped protection and rollback behavior are implemented and tested. Read-only submenu navigation must not perform full audits. Provide truthful progress, current activity and elapsed time throughout long operations; use an activity indicator when a percentage is not measurable. Targets on physical hardware: startup <=3 s, submenu <=1 s, health <=5 s, feature install/update/repair/remove <=60 s excluding external downloads and user input, enable/disable <=15 s, first installation and core update <=120 s. These are acceptance targets, not verified results. Preserve native camera, Moonraker and motion safety. No deployment or interruption of an active transaction merely to apply these changes.
+
+## Mandatory performance instrumentation
+
+- Measure and report startup, main-menu render, submenu open/close, prerequisite
+  checks, ownership and relevant-file checks, firmware identity checks,
+  independent recovery preparation, package verification, extraction, staging,
+  publication, required storage synchronization, affected service actions,
+  post-operation verification, transaction cleanup, return-to-menu, and total
+  operation time wherever each phase occurs. Prefer separate phase timings when
+  they are available from the shared operation engine; do not infer one phase's
+  duration from a combined measurement.
+- The ordinary operation total includes all local work through the next usable
+  `Select an option:` prompt, including cleanup and return-to-menu. Exclude only
+  external download time and time spent waiting for user input. For an operation
+  that removes the menu, report through its final cleanup and exit instead.
+- Progress counts, bytes, speed, and percentages must be measured from completed
+  work; never invent completion. Use a bounded activity indicator for work with
+  no meaningful denominator. Keep output concise and do not add polling that
+  materially increases CPU use.
+- Treat workstation and synthetic fixture timings as preliminary diagnostic
+  data only. Do not mark any printer performance target passed until measured on
+  the target device under the approved test scope. Record the platform,
+  interpreter, exact operation, elapsed result, and exclusions in the test
+  register.

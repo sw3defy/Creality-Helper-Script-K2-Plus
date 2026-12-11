@@ -1007,14 +1007,20 @@ class RecoveryManager:
                     raise RecoveryError("The optional feature transaction could not be recorded.")
                 core._clear_core_update_journal(journal_path)
                 journal_created = False
-                getattr(self.ui, "progress", lambda _message: None)(
-                    "[TIME] {} total: {:.3f}s".format(
-                        feature_id, time.monotonic() - operation_started))
                 return True
             finally:
-                if not journal_created and not os.path.lexists(journal_path) and os.path.isdir(stage):
-                    shutil.rmtree(stage)
-                    core._sync_directory(self.udisk_root)
+                try:
+                    if not journal_created and not os.path.lexists(journal_path) and os.path.isdir(stage):
+                        cleanup_started = time.monotonic()
+                        shutil.rmtree(stage)
+                        core._sync_directory(self.udisk_root)
+                        getattr(self.ui, "progress", lambda _message: None)(
+                            "[TIME] {} transaction cleanup: {:.3f}s".format(
+                                feature_id, time.monotonic() - cleanup_started))
+                finally:
+                    getattr(self.ui, "progress", lambda _message: None)(
+                        "[TIME] {} total elapsed: {:.3f}s".format(
+                            feature_id, time.monotonic() - operation_started))
 
     def _resume_static_feature(self, independent_root, confirm):
         core = self.bootstrap
