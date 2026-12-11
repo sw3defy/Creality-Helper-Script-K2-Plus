@@ -15,6 +15,10 @@
 - The latest read-only native Moonraker query reports standby/Ready. Full
   Fluidd, Full Mainsail, and Camera Support health are not verified after the
   failed v39 transaction.
+- Can the Linux Actions rerun validate the corrected checker-migration test?
+  Run `48858251960` failed on an obsolete expectation for the removed staged
+  stock scan. The expectation has been corrected locally; CI and a new exact
+  package digest remain pending.
 
 ## Master Assignment 02 — pending Fluidd recovery and corrected update
 

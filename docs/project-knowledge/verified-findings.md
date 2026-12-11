@@ -31,11 +31,21 @@ checked without rerunning the native stock audit against the unchanged staged
 copy. These checks are synthetic; target recovery, service health, and corrected
 physical performance remain pending.
 
-Candidate identity for these unpublished changes is 0.3.38-dev / recovery v40.
+Candidate identity in commit `bdda2d7` is core 0.3.38-dev / recovery v40.
 The v39 target failure measured the staged verification scan at 18.432 seconds;
 the candidate removes that duplicate scan while retaining full staged
 ownership/file hashes and the operation-scoped live-stock checks both before
 and after publication.
+
+The first CI run for commit `bdda2d74f18ac3e61790b14df69633d04d0eb8d9`
+(Actions run `48858251960`) failed both Python jobs at the checker-migration
+test because its assertions still expected the removed staged native scan.
+That expectation is corrected locally to one post-publication installed
+checker call, with the incoming live check and staged ownership verification
+remaining. The focused test is blocked locally by the Windows-mounted source
+ownership guard; a new Linux CI result is pending. The archive produced from
+`bdda2d7` predates this test correction and must not be used as the deployment
+package.
 
 The measured v39 target attempt was **FAIL** at 793.458 s, including pending
 journal recovery and two failed recovery/rollback attempts. Event intervals

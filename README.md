@@ -25,8 +25,11 @@ core 0.3.38-dev/recovery v40. It prevents bytecode generation across launchers
 and dynamic imports, fixes journal/readiness recovery ordering, and removes one
 redundant staged stock scan while retaining staged ownership hashing and live
 pre/post stock checks. Seven focused tests pass on both Python versions. These
-are offline results only; the corrected source is not yet committed or
-CI-verified. The schema-2 journal
+are offline results only; the corrected source is pushed but not CI-verified.
+Actions run `48858251960` failed both Python jobs because a checker-migration
+test still expected the removed staged native scan. That expectation has been
+corrected locally to preserve the live checks before/after publication and
+verify staged ownership separately; a new CI run is pending. The schema-2 journal
 remains pending, Full Fluidd on 4408 and Mainsail on 4409 are not verified
 healthy, and the 120-second limit remains FAIL. A fresh read-only native API
 query reports standby/Ready. No motion, heat, CFS, firmware, or reboot action

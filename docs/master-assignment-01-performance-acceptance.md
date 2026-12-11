@@ -18,8 +18,13 @@
 > redundant 18.432-second staged native scan while retaining staged ownership
 > hashes and live stock checks before/after publication. Seven focused tests
 > pass on both Python versions; exact durations are in the test register.
-> Commit/CI and target recovery/update remain pending. Do not alter the
-> schema-2 journal manually.
+> Commit/CI and target recovery/update remain pending. The first Actions run
+> for commit `bdda2d7` (run `48858251960`) failed because a checker-migration
+> test asserted the deliberately removed staged stock scan. It now expects one
+> incoming precheck, staged ownership verification, and one post-publication
+> scan. Local execution is blocked by the Windows-mounted checkout's source
+> ownership guard; a Linux CI rerun is required before packaging/deployment.
+> Do not alter the schema-2 journal manually.
 
 > **Status update, 11 December 2026:** the exact 0.3.32-dev / recovery-v34
 > package described by this original procedure was superseded by offline

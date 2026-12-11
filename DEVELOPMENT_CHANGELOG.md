@@ -24,9 +24,13 @@
   live stock is still checked before and after publication. This removes the
   measured 18.432-second staged scan without weakening the native audit.
 - Seven focused offline tests pass on both Python versions; exact timing is in
-  the test register. Changes remain uncommitted and await CI. The 120-second
-  physical update requirement remains FAIL; corrected target recovery/update
-  is pending.
+  the test register. Actions run `48858251960` failed on both versions because
+  a checker-migration test expected the removed staged stock scan. Its obsolete
+  call-count/log assertions now expect one incoming precheck, staged ownership
+  verification, and one post-publication scan. The focused test cannot run from
+  the Windows-mounted checkout due the source ownership guard; rerun CI before
+  building a deployable package. The 120-second physical update requirement
+  remains FAIL; corrected target recovery/update is pending.
 
 ## Master Assignment 02 — Fluidd readiness-cycle correction in progress — 11 December 2026
 

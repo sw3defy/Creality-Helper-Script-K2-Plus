@@ -1744,7 +1744,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
             )
         self.assertEqual(result, str(self.install))
         self.assertEqual(len(incoming_calls), 1)
-        self.assertEqual(len(installed_calls), 2)
+        # The live stock checker runs before publication through the incoming
+        # checker and once after publication. Staged ownership hashes validate
+        # the copied package without a third native stock scan.
+        self.assertEqual(len(installed_calls), 1)
         self.assertTrue(all(operation_scoped
                             for _app_root, operation_scoped in installed_calls))
         self.assertEqual((self.install / "scripts/integrity/stock-integrity-check.py").read_bytes(),
@@ -1761,7 +1764,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         logs = "\n".join(path.read_text() for path in self.udisk.rglob("operations.log"))
         self.assertIn("installed_integrity_check_skipped_for_migration", logs)
         self.assertIn("incoming_integrity_check", logs)
-        self.assertIn("staged_incoming_integrity_check", logs)
+        self.assertNotIn("staged_incoming_integrity_check", logs)
         self.assertIn("installed_post_update_integrity_check", logs)
 
     def test_declined_migration_preserves_legacy_install_and_approved_reference(self):
