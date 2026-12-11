@@ -327,7 +327,14 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
         feature = registry["features"].get("fluidd", {})
         if "presentation" not in feature:
             raise FeatureError("Full Fluidd requires a verified native-nginx presentation record")
-        _activate_fluidd_route(app_root, registry, feature["presentation"])
+        # A core transaction may have already verified and prepared the exact
+        # registered route before starting this supervisor. Avoid re-reading
+        # and re-publishing the full Fluidd distribution when that route is
+        # already healthy; normal boot still activates it when the mount is
+        # absent or invalid.
+        if not _fluidd_route_is_healthy(
+                app_root, bootstrap, registry, verify_content=False):
+            _activate_fluidd_route(app_root, registry, feature["presentation"])
         while True:
             time.sleep(2.0)
             if not _fluidd_route_is_healthy(

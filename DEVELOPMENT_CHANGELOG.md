@@ -1,5 +1,21 @@
 # Development changelog
 
+## Master Assignment 02 — correct measured v43 update overhead — 11 December 2026
+
+- The 0.3.41-dev / recovery-v43 target update completed but took 156.791 s;
+  return to the ready menu took 158.204 s, exceeding the 120 s maximum.
+- Phase measurements identified avoidable Fluidd route republication and
+  Camera/Mainsail restarts after a helper-only core change. Candidate
+  0.3.42-dev / recovery-v44 limits those service impacts and skips Fluidd route
+  publication when the exact registered route is already healthy. Fallback
+  activation remains for missing or unhealthy routes.
+- Five focused tests pass on Python 3.9.25 and 3.15.2. The consolidated suite
+  passes 463 tests on both versions (459 passed, four Node-dependent skips;
+  23.821 s and 25.784 s test time). CI, package verification, and physical
+  timing retest remain pending.
+  The earlier reported `.pyc` paths are absent; no current artifact was
+  removed and its historical provenance remains unknown.
+
 ## Master Assignment 02 — correct measured Fluidd health overhead — 11 December 2026
 
 - The 0.3.40-dev / recovery-v42 physical update passed its duration limit:

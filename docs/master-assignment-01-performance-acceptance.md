@@ -1,5 +1,23 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+## Master Assignment 02 addendum — v43 update performance failure and v44 correction (11 December 2026)
+
+Core 0.3.41-dev / recovery v43 is installed. Its physical update completed,
+but took 156.791 seconds (158.204 seconds through the ready menu), failing the
+120-second limit. The largest measured costs were the Fluidd stop and route
+transaction, repeated Camera/Mainsail readiness after a helper-only change,
+and pre/post operation-scoped live-stock checks. Service sub-timers overlap.
+
+Candidate 0.3.42-dev / recovery v44 changes the core service-impact map so
+changes to the shared feature-service helper restart only Fluidd, whose
+persistent route supervisor uses that helper. Camera and Mainsail procd
+supervisors exec into independent servers. Fluidd startup also avoids
+re-publishing the route when the exact registered route is already healthy;
+it continues to activate an absent or unhealthy route. Five focused tests pass
+on both supported Python versions. Final offline suite, CI and target timing
+remain required before performance can be accepted. Do not weaken or omit
+operation-scoped stock verification to meet the time limit.
+
 ## Master Assignment 02 addendum — v42 update and scoped health correction (11 December 2026)
 
 Core 0.3.40-dev/recovery-v42 is installed on the target. Its update took

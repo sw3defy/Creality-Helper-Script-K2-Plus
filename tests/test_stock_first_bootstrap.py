@@ -2357,14 +2357,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_core_update_restarts_only_services_with_changed_runtime_dependencies(self):
         with tempfile.TemporaryDirectory(prefix="core-service-impact-") as temporary:
             root = pathlib.Path(temporary)
-            runtime = "scripts/runtime.py"
+            runtime = "scripts/stock-first-feature-service.py"
             fluidd = "scripts/fluidd.py"
             bootstrap_source = "scripts/stock-first-bootstrap.py"
             (root / "scripts").mkdir()
             (root / runtime).write_bytes(b"same runtime")
             (root / fluidd).write_bytes(b"same fluidd")
             (root / bootstrap_source).write_bytes(b"old updater")
-            impacts = {runtime: frozenset(("fluidd", "mainsail", "camera")),
+            impacts = {runtime: frozenset(("fluidd",)),
                        fluidd: frozenset(("fluidd",))}
             components = {runtime: "bin/runtime.py", fluidd: "bin/fluidd.py",
                           bootstrap_source: "bin/stock-first-bootstrap.py"}
@@ -2391,7 +2391,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     registry, str(root)), {"fluidd"})
                 (root / runtime).write_bytes(b"changed shared runtime")
                 self.assertEqual(bootstrap._core_update_affected_services(
-                    registry, str(root)), {"fluidd", "mainsail", "camera"})
+                    registry, str(root)), {"fluidd"},
+                    "Mainsail and Camera exec into independent servers after startup.")
                 (root / runtime).write_bytes(b"same runtime")
                 (root / fluidd).write_bytes(b"same fluidd")
                 (root / bootstrap_source).write_bytes(b"new updater")

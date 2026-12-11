@@ -8,6 +8,19 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — v43 physical performance result and targeted v44 correction (11 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| v43 physical update | **FAIL (performance):** core 0.3.41-dev / recovery v43 installed and returned normally, but transaction time was 156.791 s and ready-menu return was 158.204 s, exceeding the 120 s maximum. | The transaction completed atomically; it was not interrupted. Approved reference/recovery assets were preserved. |
+| v43 measured bottlenecks | **MEASURED:** Fluidd stop 17.957 s; route transaction 32.132 s; service readiness aggregate 52.851 s (Camera 17.428 s, Fluidd 15.183 s, Mainsail 13.904 s); live stock checks 23.062 s pre-publication and 17.604 s post-publication. | Service subtimers overlap aggregate timing. Other measured phases are recorded in `verified-findings.md`; do not sum overlapping phases. |
+| Confirmed unnecessary work | **SOURCE-VERIFIED:** the feature-service helper's runtime impact selected Camera and Mainsail even though their procd supervisors exec into independent server scripts. Fluidd's supervisor also reactivated/re-published its route although the core transaction had already prepared and verified that route. | Corrected candidate limits that helper's service impact to Fluidd and skips route publication only when the exact registered route passes its health predicate. |
+| Python bytecode finding | **READ-ONLY CHECK: PASS (absence):** the previously reported unregistered `scripts/stock-first-feature-service.pyc` and alternate `bin/` path are absent and unregistered; no managed-tree `.pyc` was found after v43. | No bytecode was quarantined or deleted in this checkpoint. The original artifact's provenance cannot be re-established from its absence. Existing `-B`/`PYTHONDONTWRITEBYTECODE` controls remain. |
+| Focused candidate tests | **PASS:** 5/5 focused service-impact, healthy-route, and bytecode-suppression tests on Python 3.9.25 (0.439 s) and Python 3.15.2 (0.422 s). | Offline unit tests; do not imply target performance acceptance. |
+| v44 consolidated offline suite | **PASS (local):** 463 tests discovered; 459 passed and four existing environment-dependent skips on Python 3.9.25 (23.821 s test time; 24.248 s wall) and Python 3.15.2 (25.784 s test time; 26.241 s wall). | Root-owned isolated Linux scratch copy initialized as a temporary Git repository so the tracked-source line-ending test ran. Four skipped Node-dependent tests require Node.js; CI remains required. |
+| Corrected physical update | **PENDING.** | Core 0.3.42-dev / recovery v44 candidate requires CI, exact package hash, and fresh read-only idle/state and transaction preflight. Existing authorization covers the corrective update. |
+| Remaining performance gaps | **PENDING:** update ≤120 s, normal Fluidd/Mainsail/Camera health limits, submenu timing, and first-install timing. | Do not remove the healthy installation to measure first install. No motion, heat, home, calibration, print, CFS actuation, firmware modification, or reboot. |
+
 ## Master Assignment 02 — v42 physical performance and scoped health correction (11 December 2026)
 
 | Check | Result | Scope and limitation |

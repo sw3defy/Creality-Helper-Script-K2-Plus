@@ -2,6 +2,20 @@
 
 ## Current Master Assignment 02 checkpoint — 11 December 2026
 
+Core 0.3.41-dev / recovery v43 is installed and its transaction is closed, but
+the physical update took 156.791 s (ready menu 158.204 s), exceeding the
+120-second limit. Source analysis identified avoidable Fluidd route
+republication and unnecessary Camera/Mainsail restarts. Candidate 0.3.42-dev /
+recovery v44 changes only those affected-service/startup behaviors; five
+focused tests pass on Python 3.9.25 and 3.15.2. The consolidated suite passes
+463 tests on both versions (459 passed, four Node-dependent skips). CI,
+replacement package, and physical retest remain pending. The previously
+reported `.pyc` paths are absent now; no artifact was changed and its original
+provenance remains unknown. See the register, verified findings, architecture
+decisions, known failures, and unresolved questions for precise evidence.
+
+## Current Master Assignment 02 checkpoint — 11 December 2026
+
 Core 0.3.40-dev / recovery v42 is physically installed. Its update took
 89.957 s (about 91.147 s to a ready menu), within the 120 s limit. The approved
 reference and recovery v41/v42 bundles were preserved, no transaction journal

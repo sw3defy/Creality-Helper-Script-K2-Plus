@@ -1,5 +1,23 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — 0.3.41-dev update exceeds the 120-second limit (11 December 2026)
+
+The physical core update completed and returned to the menu, but failed the
+mandatory duration: 156.791 s for the transaction and 158.204 s through the
+ready prompt. The major measured costs were unnecessary Fluidd stop and route
+work, repeated Camera/Mainsail readiness after a helper-only change, and two
+operation-scoped live-stock checks. Service sub-timers overlap and are not
+additive. The focused 0.3.42-dev / recovery-v44 correction targets only the
+confirmed redundant service restarts and healthy-route republication; it does
+not remove integrity checks. Its target timing is unverified until deployed.
+
+The v43 candidate archive also extracted with group/world write bits under the
+staging environment's permissions. The production updater correctly refused
+the unsafe stage before mutation. The exact task-owned stage was normalized
+and revalidated; archive bytes were not modified. Future deployment packaging
+must ensure restrictive extracted modes from the outset and let the normal
+updater validate them. No journal was manually changed.
+
 ## Master Assignment 02 — Fluidd health exceeded the five-second maximum (11 December 2026)
 
 On core 0.3.40-dev / recovery v42, the physical Fluidd health action took

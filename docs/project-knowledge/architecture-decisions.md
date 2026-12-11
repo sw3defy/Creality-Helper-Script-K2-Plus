@@ -1,5 +1,22 @@
 # Architecture decisions
 
+## Core update service impacts and idempotent Fluidd route startup (11 December 2026)
+
+Core updates restart only add-on services whose registered source components
+actually changed. `scripts/stock-first-feature-service.py` is the long-running
+Fluidd route supervisor dependency; Camera and Mainsail procd supervisors
+replace themselves with their own server scripts, so changing the helper does
+not require restarting those independent services. The impact map therefore
+targets Fluidd alone for this source component.
+
+During core publication, the transaction prepares and verifies the registered
+Fluidd presentation before starting its supervisor. The supervisor must not
+repeat that publication when the exact registered route is already healthy.
+It still activates an absent or unhealthy route on ordinary startup. This
+keeps boot recovery behavior while avoiding duplicate work on a core update.
+Focused offline tests cover both route states and affected-service selection;
+physical performance acceptance remains pending until measured after v44.
+
 ## Reuse one validated registry snapshot during scoped health (11 December 2026)
 
 A read-only service-health operation performs full structural metadata

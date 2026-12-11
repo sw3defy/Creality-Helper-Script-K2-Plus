@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.41-dev"
+APP_VERSION = "0.3.42-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1440,7 +1440,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v43"
+RECOVERY_STORE = "approved-recovery-v44"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1465,7 +1465,7 @@ RECOVERY_SUPPORT = (
 # update this impact map and its focused tests with that change.
 CORE_SERVICE_RUNTIME_IMPACTS = {
     "scripts/stock-first-feature-service.py": frozenset(
-        ("fluidd", "mainsail", "camera")),
+        ("fluidd",)),
     "scripts/stock-first-mounts.py": frozenset(
         ("fluidd",)),
 }

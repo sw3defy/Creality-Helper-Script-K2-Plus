@@ -1078,6 +1078,43 @@ class ProcdServiceContractTests(unittest.TestCase):
         process_record.assert_called_once_with(
             123, "/proc", verify_executable_content=False, argv=argv)
 
+    def test_fluidd_supervisor_skips_republishing_an_already_healthy_route(self):
+        class StopLoop(Exception):
+            pass
+
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active", "presentation": {"schema": 1}}}}
+        with (service.feature_profile("fluidd"),
+              mock.patch.object(service, "_fluidd_service_enabled", return_value=True),
+              mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=True),
+              mock.patch.object(service, "_load_bootstrap_module", return_value=object()),
+              mock.patch.object(service, "_read_registry", return_value=("registry", registry)),
+              mock.patch.object(service, "_fluidd_route_is_healthy", return_value=True),
+              mock.patch.object(service, "_activate_fluidd_route") as activate,
+              mock.patch.object(service.time, "sleep", side_effect=StopLoop)):
+            with self.assertRaises(StopLoop):
+                service.run_procd_fluidd()
+        activate.assert_not_called()
+
+    def test_fluidd_supervisor_activates_when_the_registered_route_is_unhealthy(self):
+        class StopLoop(Exception):
+            pass
+
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active", "presentation": {"schema": 1}}}}
+        with (service.feature_profile("fluidd"),
+              mock.patch.object(service, "_fluidd_service_enabled", return_value=True),
+              mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=True),
+              mock.patch.object(service, "_load_bootstrap_module", return_value=object()),
+              mock.patch.object(service, "_read_registry", return_value=("registry", registry)),
+              mock.patch.object(service, "_fluidd_route_is_healthy", return_value=False),
+              mock.patch.object(service, "_activate_fluidd_route") as activate,
+              mock.patch.object(service.time, "sleep", side_effect=StopLoop)):
+            with self.assertRaises(StopLoop):
+                service.run_procd_fluidd()
+        activate.assert_called_once_with(
+            service.INSTALL_ROOT, registry, registry["features"]["fluidd"]["presentation"])
+
     def test_init_definition_uses_native_procd_and_bounded_respawn(self):
         value = service.procd_init_bytes().decode("ascii")
         self.assertIn("#!/bin/sh /etc/rc.common", value)

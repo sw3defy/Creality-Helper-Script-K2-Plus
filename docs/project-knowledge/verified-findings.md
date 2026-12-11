@@ -1,5 +1,64 @@
 # Verified findings
 
+## Master Assignment 02 — v43 physical timing and targeted service correction (11 December 2026)
+
+The directly recorded update of core 0.3.41-dev / recovery v43 completed
+atomically, but failed the performance limit: update transaction 156.791 s and
+ready-menu return 158.204 s. It is not described as an interrupted or failed
+installation. The measured distribution included Fluidd stop 17.957 s, the
+Fluidd route transaction 32.132 s, service-readiness aggregate 52.851 s
+(Camera 17.428 s, Fluidd 15.183 s, Mainsail 13.904 s), and operation-scoped
+live stock checks 23.062 s before publication and 17.604 s after it. Aggregate
+and per-service timers overlap.
+
+Other measured transaction phases were incoming component hashing 0.122 s,
+syntax validation 5.150 s, preflight 1.852 s, ownership verification 4.813 s,
+tree identity 1.088 s, recovery identity 0.004 s, service comparison 0.018 s,
+transaction identity 0.794 s, route preparation 0.001 s, protected-reference
+check 0.017 s, core staging 0.496 s, reference staging 0.268 s, prepublication
+recheck 0.164 s, staged verification 0.192 s, reference identity 5.697 s,
+recovery publication 1.708 s, prepublication root identity 0.459 s, feature
+tree check 0.374 s, stage durability 0.066 s, relocated-feature verification
+2.792 s, registry metadata 1.066 s, incoming transaction identity 0.733 s,
+root exchange 0.006 s, postpublication transaction verification 1.358 s,
+reference comparison 0.020 s, service start calls Camera/Fluidd/Mainsail
+0.570/0.511/0.730 s, history append 1.192 s, journal work 0.009 s, and
+cleanup 0.316 s. These component timers are not guaranteed to be disjoint from
+aggregate stop/route/readiness timers; the updater's 156.791 s total is the
+authoritative elapsed transaction measurement.
+
+Source tracing found avoidable add-on work: the feature-service helper was
+declared a runtime dependency of Camera and Mainsail even though their procd
+supervisors exec into separate server programs; only Fluidd's persistent route
+supervisor depends on that helper. Also, the core transaction already prepares
+and verifies the registered Fluidd route before service startup, but the
+Fluidd supervisor republished it unconditionally. Candidate 0.3.42-dev / v44
+narrows the service-impact mapping to Fluidd and makes the supervisor skip
+publication only when the exact registered route passes its health predicate.
+If the route is absent or unhealthy, normal activation remains in place.
+
+Focused offline checks passed 5/5 on Python 3.9.25 (0.439 s) and Python 3.15.2
+(0.422 s). The checks cover changed service selection, the healthy/unhealthy
+Fluidd route startup branches, and existing bytecode suppression. This is not
+physical performance evidence for v44.
+
+The final consolidated local suite passed 463 tests on both supported Python
+versions: 459 passed, with four existing Node-dependent cases skipped because
+Node.js is unavailable in this local WSL session. Test-run times were 23.821 s
+on Python 3.9.25 and 25.784 s on Python 3.15.2 (wall times 24.248 s and
+26.241 s). The suite ran from a root-owned isolated scratch archive with a
+temporary Git index, so the tracked-source archive/line-ending test was
+included. CI remains necessary to run those Node cases.
+
+The earlier unregistered service `.pyc` report is not present at this
+checkpoint: both exact candidate paths are absent/unregistered and a managed
+tree read-only search found no `.pyc`. No artifact was changed in this
+checkpoint; its provenance cannot be independently established from current
+absence. Existing launchers and Python entry points set `-B`,
+`PYTHONDONTWRITEBYTECODE`, and/or `sys.dont_write_bytecode` before executing
+managed code. Do not claim a historical causal origin without the original
+artifact and execution trace.
+
 ## Master Assignment 02 — v42 physical result and scoped-health timing defect (11 December 2026)
 
 Commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784` passed GitHub Actions run

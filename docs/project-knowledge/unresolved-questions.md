@@ -1,5 +1,26 @@
 # Unresolved questions
 
+## Master Assignment 02 — v44 package and physical performance retest (11 December 2026)
+
+- Installed target is core 0.3.41-dev / recovery v43. Its update completed
+  consistently but took 156.791 s, with ready menu at 158.204 s (**FAIL** vs
+  120 s). Read-only checks after completion showed native Moonraker/Klipper
+  ready, frontends/camera active, no transaction journal, and no managed-tree
+  `.pyc`; approved references and recovery assets were preserved.
+- Source candidate is 0.3.42-dev / recovery v44. Focused five-test runs passed
+  on Python 3.9.25 and 3.15.2. The consolidated suite now passes 463 tests on
+  both (459 passed, four Node-dependent skips). CI, package identity, fresh
+  read-only preflight, target update, and post-update readiness remain
+  outstanding.
+- The earlier reported unregistered service bytecode path is currently absent
+  and unregistered; no current bytecode artifact was quarantined. Its original
+  provenance is unresolved and must not be inferred.
+- Remaining physical performance criteria include corrected core update
+  (maximum 120 s), startup/menu, submenu navigation, and ordinary Fluidd,
+  Mainsail, and Camera health. First-install timing remains pending and must
+  not be measured by removing the healthy system. Do not reboot or perform any
+  motion, heat, calibration, print, or CFS operation.
+
 ## Master Assignment 02 — corrected v42 update and remaining target performance (11 December 2026)
 
 - Commit `8680fc3e906a76899d7ddc6003a5ecb1e7de8784` passed Actions run
