@@ -1,5 +1,16 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+> **Master Assignment 02 checkpoint, 11 December 2026:** a 0.3.36-dev /
+> recovery-v38 target update failed Fluidd readiness after 570.219 seconds and
+> left a schema-2 core-update journal. The target's exact previous/incoming
+> directory identities match that journal; recovery is not verified and the
+> Full Fluidd route is currently inactive. Do not retry the v38 package or
+> alter the journal manually. Current local correction is 0.3.37-dev/recovery
+> v39, with eight focused offline tests passing in 0.589 seconds. Commit/CI,
+> package verification, journal recovery, and a fresh target update remain
+> pending. The 120-second performance maximum was not met; latest measured
+> total including menu return is 583.308 seconds. This is direct target evidence.
+
 > **Status update, 11 December 2026:** the exact 0.3.32-dev / recovery-v34
 > package described by this original procedure was superseded by offline
 > corrections to shared service readiness and the stock-integrity walker. Do

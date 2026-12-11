@@ -329,6 +329,32 @@ def _fluidd_route_is_healthy(app_root, bootstrap, registry, *,
         return False
 
 
+def ensure_registered_fluidd_route(app_root, registry):
+    """Publish the registered Fluidd route during a verified core transaction.
+
+    The procd supervisor deliberately waits while a core-update journal exists.
+    The transaction owner can still prepare the exact registered route after
+    verifying the published tree, then check the supervisor and route together.
+    This avoids making the supervisor bypass the journal safety gate.
+    """
+    feature = registry.get("features", {}).get("fluidd", {})
+    presentation = feature.get("presentation")
+    if feature.get("transaction_state") != "active" or not presentation:
+        raise FeatureError("Full Fluidd has no active, registered presentation")
+    mounts = _load_fluidd_mounts(app_root, registry, verify_content=False)
+    if not mounts.fluidd_mount_active(
+            presentation["native_view"], presentation["public_source"],
+            presentation["target"], expected_native_digest=None,
+            expected_full_digest=None):
+        _activate_fluidd_route(app_root, registry, presentation)
+    if not mounts.fluidd_mount_active(
+            presentation["native_view"], presentation["public_source"],
+            presentation["target"], expected_native_digest=None,
+            expected_full_digest=None):
+        raise FeatureError("The registered Full Fluidd route did not activate")
+    return True
+
+
 def _find_fluidd_route_supervisors(app_root, proc_root="/proc", *,
                                    verify_executable_content=True):
     expected = ["/usr/bin/python3", "-B",

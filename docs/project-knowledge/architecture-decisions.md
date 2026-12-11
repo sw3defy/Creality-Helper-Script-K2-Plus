@@ -1,5 +1,19 @@
 # Architecture decisions
 
+## Prepare registered Fluidd presentation within core-update transaction — 11 December 2026
+
+During a verified schema-2 core exchange, a Full Fluidd supervisor correctly
+waits for the durable core-update journal to clear. The transaction owner must
+not wait on that supervisor's HTTP readiness while the journal is present.
+Instead, after verifying the exact current/stage inode pair and starting the
+registered service, it may publish only the already registered Fluidd route
+using the feature's existing reversible route helper. The supervisor still
+does not bypass the journal gate; it becomes ready after the transaction
+completes. Mismatched journal/root identities fail closed. Recovery uses the
+same exact transaction proof and the installed version's verified route helper
+or legacy route publisher. Do not clear the journal until registered service
+readiness and recovery checks pass.
+
 ## Master Assignment 02 — scope core-update service actions by runtime impact
 
 Core updates now stop and restart only add-on services that consume a changed

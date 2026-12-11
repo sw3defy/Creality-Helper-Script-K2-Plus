@@ -1,5 +1,24 @@
 # Verified findings
 
+## Master Assignment 02 — Fluidd core-update readiness cycle — 11 December 2026
+
+**Physical failure, direct transaction record and read-only target evidence:**
+the 0.3.36-dev/recovery-v38 update spent 570.219 seconds and failed when
+registered Full Fluidd did not become healthy within 45 seconds. The update
+left a durable schema-2 journal; the installed tree and incoming stage inode
+identities matched its recorded previous/incoming values. Native Moonraker and
+Klipper remained standby/ready, while port 4408 served the native Fluidd tree
+because the owned Full Fluidd presentation was inactive. Recovery was not
+verified. No motion or protected native configuration was touched.
+
+**Root cause confirmed from implementation and live state:** the Fluidd procd
+supervisor waits while the core-update journal exists, while the updater waits
+for Fluidd readiness before clearing that same journal. This is a circular
+readiness dependency. The source correction prepares only the exact registered
+Fluidd route after verifying the journal's inode pair; it does not relax the
+supervisor gate. Eight focused offline Ubuntu WSL/Python 3.14.4 tests passed in
+0.589 seconds. Target recovery and corrected update remain unverified.
+
 ## Master Assignment 02 — update rollback boundary (11 December 2026)
 
 The failed 0.3.35-dev/v37 physical update cleared its durable core-update

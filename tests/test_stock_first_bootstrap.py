@@ -2304,9 +2304,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         core = registry["features"][bootstrap.CORE_FEATURE_ID]
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = (bootstrap_path.read_bytes()
-                      .replace(b'APP_VERSION = "0.3.36-dev"',
+                      .replace(b'APP_VERSION = "0.3.37-dev"',
                                b'APP_VERSION = "0.3.35-dev"')
-                      .replace(b'approved-recovery-v38', b'approved-recovery-v37'))
+                      .replace(b'approved-recovery-v39', b'approved-recovery-v37'))
         self.assertNotEqual(old_source, bootstrap_path.read_bytes())
         bootstrap_path.write_bytes(old_source)
         bootstrap_path.chmod(0o600)

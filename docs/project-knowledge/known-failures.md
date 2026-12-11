@@ -1,5 +1,24 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — 0.3.36 Fluidd readiness and rollback pending — 11 December 2026
+
+The 0.3.36-dev/recovery-v38 core update failed Fluidd readiness after atomic
+publication, took 570.219 seconds, and left the schema-2 core-update journal
+because recovery could not verify the old Full Fluidd presentation. Direct
+read-only evidence found the previous core root and incoming stage roots at
+the exact inode identities in the journal; the old core remains authoritative,
+but its Full Fluidd route is inactive and recovery is not verified. Do not
+delete the journal, relaunch the obsolete package, or bypass ownership and
+recovery checks.
+
+The cause is a circular readiness wait: the Fluidd supervisor waits for the
+core-update journal to clear, and the updater waits for Fluidd readiness before
+clearing it. Candidate 0.3.37-dev/recovery-v39 adds transaction-owner route
+preparation only after exact journal/root identity validation and retains the
+supervisor's journal gate. Eight focused offline tests pass; source review,
+consolidated regression, commit/CI, exact package verification, journal
+recovery, and a fresh target update remain pending.
+
 ## Master Assignment 02 — 0.3.35-dev update readiness failure
 
 The physical 0.3.35-dev/v37 update failed during Fluidd readiness after atomic

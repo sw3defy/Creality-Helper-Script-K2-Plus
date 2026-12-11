@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.36-dev"
+APP_VERSION = "0.3.37-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -508,7 +508,8 @@ def validate_registry_data(registry, app_root, verify_files=True):
 def manage_registered_addon_services(registry, action, *, install_root=None,
                                      runner=subprocess.run, timeout=20,
                                      fluidd_route_restorer=None, progress=None,
-                                     feature_ids=None):
+                                     feature_ids=None,
+                                     allow_pending_core_update=False):
     """Manage exact registered add-on services concurrently and verify each."""
     if action not in ("start", "stop", "verify"):
         raise RuntimeError("Invalid managed service action")
@@ -518,6 +519,38 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         raise RuntimeError("The selected managed service set is invalid")
     install_root = os.path.abspath(install_root or
                                   "/mnt/UDISK/stock-first-helper")
+    if (allow_pending_core_update and
+            action != "start"):
+        raise RuntimeError("Transaction route preparation is valid only when starting services")
+
+    def validate_core_update_exchange():
+        udisk_root = os.path.dirname(install_root)
+        journal_path = os.path.join(udisk_root, CORE_UPDATE_JOURNAL)
+        if not os.path.lexists(journal_path):
+            return False
+        secure_file(journal_path, exact_mode=0o600)
+        journal = load_json_unique(journal_path)
+        if (not isinstance(journal, dict) or set(journal) != {
+                "schema", "stage", "previous", "incoming", "feature_tree"} or
+                type(journal.get("schema")) is not int or journal["schema"] != 2 or
+                not isinstance(journal.get("stage"), str) or
+                not re.fullmatch(r"\.stock-first-update-[A-Za-z0-9_-]+",
+                                 journal["stage"]) or
+                any(type(journal.get(key)) is not int or journal[key] <= 0
+                    for key in ("previous", "incoming")) or
+                journal["previous"] == journal["incoming"]):
+            raise RuntimeError("The pending core-update journal is invalid")
+        stage = os.path.join(udisk_root, journal["stage"])
+        current_inode = _update_tree_inode(install_root)
+        stage_inode = _update_tree_inode(stage)
+        if ((current_inode, stage_inode) not in (
+                (journal["incoming"], journal["previous"]),
+                (journal["previous"], journal["incoming"]))):
+            raise RuntimeError("Core-update roots do not match the durable journal")
+        return True
+
+    transaction_route_authorized = (
+        validate_core_update_exchange() if allow_pending_core_update else False)
     active = []
     for feature_id, feature in registry.get("features", {}).items():
         if selected is not None and feature_id not in selected:
@@ -575,6 +608,49 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             for feature_id, elapsed in action_timings:
                 progress.progress("[TIME] Registered {} {}: {:.3f} s".format(
                     feature_id.capitalize(), action, elapsed))
+        if transaction_route_authorized and any(
+                feature_id == "fluidd" for feature_id, _init_path in active):
+            service_path = os.path.join(
+                install_root, "scripts", "stock-first-feature-service.py")
+            spec = importlib.util.spec_from_file_location(
+                "stock_first_transaction_fluidd_route", service_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("Fluidd transaction route support is unavailable")
+            service = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(service)
+            configure = getattr(service, "configure_feature", None)
+            prepare_route = getattr(
+                service, "ensure_registered_fluidd_route", None)
+            if configure is None:
+                raise RuntimeError("Fluidd cannot safely prepare its registered transaction route")
+            configure("fluidd")
+            prepare_started = time.monotonic()
+            if prepare_route is not None:
+                prepare_route(install_root, registry)
+            else:
+                # The currently installed service module may predate this
+                # helper. Reuse its original registered route publisher so a
+                # candidate recovery can safely repair that exact prior root.
+                feature = registry.get("features", {}).get("fluidd", {})
+                presentation = feature.get("presentation")
+                activate = getattr(service, "_activate_fluidd_route", None)
+                load_mounts = getattr(service, "_load_fluidd_mounts", None)
+                if not presentation or activate is None or load_mounts is None:
+                    raise RuntimeError("Fluidd cannot safely prepare its registered transaction route")
+                mounts = load_mounts(install_root, registry, verify_content=False)
+                if not mounts.fluidd_mount_active(
+                        presentation["native_view"], presentation["public_source"],
+                        presentation["target"], expected_native_digest=None,
+                        expected_full_digest=None):
+                    activate(install_root, registry, presentation)
+                if not mounts.fluidd_mount_active(
+                        presentation["native_view"], presentation["public_source"],
+                        presentation["target"], expected_native_digest=None,
+                        expected_full_digest=None):
+                    raise RuntimeError("The registered Full Fluidd route did not activate")
+            if progress is not None:
+                progress.progress("[TIME] Registered Fluidd transaction route: {:.3f} s".format(
+                    time.monotonic() - prepare_started))
     if action in ("start", "verify"):
         def verify_service(feature_id, _init_path):
             if feature_id not in ("fluidd", "mainsail", "camera"):
@@ -1364,7 +1440,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v38"
+RECOVERY_STORE = "approved-recovery-v39"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2365,7 +2441,8 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
             manage_registered_addon_services(
                 recovered_registry, "start" if restart_services else "verify",
                 install_root=install,
-                feature_ids=(service_feature_ids if service_feature_ids else None))
+                feature_ids=(service_feature_ids if service_feature_ids else None),
+                allow_pending_core_update=restart_services)
     _clear_core_update_journal(path)
     # Keep interrupted objects as evidence rather than deleting an unverified tree.
     return True
@@ -2779,7 +2856,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             _timed_step(ui, "Starting and checking registered add-on services",
                 manage_registered_addon_services,
                 start_registry, "start", install_root=install, progress=ui,
-                feature_ids=affected_service_ids)
+                feature_ids=affected_service_ids,
+                allow_pending_core_update=True)
         active_service_ids = {
             feature_id for feature_id, feature in registry.get("features", {}).items()
             if feature_id in PROCD_FEATURE_RESOURCES and
@@ -2841,14 +2919,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                     logger.record("update_recovery_failed", {"error": repr(recovery_error)})
         elif publication_known:
             recovery_ok = _tree_valid_safely(install, recovery_checker)
-        if recovery_ok and addon_services_stopped:
-            try:
-                manage_registered_addon_services(previous_registry, "start", install_root=install)
-            except Exception as service_error:
-                recovery_ok = False
-                if logger:
-                    logger.record("addon_service_recovery_failed", {
-                        "error": repr(service_error)})
+        # _recover_core_update_journal already verifies/starts the exact prior
+        # service set before clearing its durable journal. Repeating the start
+        # here duplicated service checks and could reintroduce a post-recovery
+        # failure after the recovery routine had completed successfully.
         if recovery_ok and os.path.lexists(stage):
             shutil.rmtree(stage)
         elif not journal_written and not exchanged and os.path.lexists(stage):

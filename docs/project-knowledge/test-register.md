@@ -8,6 +8,15 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — restartable Fluidd transaction-route readiness — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| 0.3.36-dev/v38 target update | **FAIL (readiness, recovery, performance):** after the package passed preflight and publication checks, Fluidd did not become healthy within 45 s. The update took 570.219 s and retained its schema-2 journal because recovery could not verify the old Fluidd presentation. | Target read-only state afterward: core 0.3.35-dev/v37; Mainsail and Camera processes remained active; the Fluidd registry was active but its route mount was inactive. Native printer standby/ready; Mainsail 4409 and Moonraker 7125 returned HTTP 200; port 4408 served native Fluidd. The old root and incoming stage inode identities matched the pending journal. Recovery is **not verified**; do not start another transaction until this journal is resolved. |
+| Failure root cause | **CONFIRMED by source and target evidence:** the Fluidd procd supervisor refuses to finish startup while the core-update journal exists, while core update waits for the service readiness check before clearing that journal. This circular wait caused the timeout. On rollback, the still-pending journal also kept the old supervisor waiting, so the prior Full Fluidd route was not restored and recovery correctly left the journal. | No native service or motion component was modified. Do not remove the journal or bypass the supervisor's journal gate. |
+| Corrected transaction route preparation | **PASS (offline Ubuntu WSL/Python 3.14.4):** eight focused route/readiness and core-recovery tests passed in 0.589 s. Tests cover exact root identities, rejection of mismatched journal roots, transaction-time route preparation, legacy installed route-publisher compatibility, core rollback, recovery journal retention, and interrupted feature relocation. | Synthetic fixtures only. Does not verify target recovery, physical performance, or power-loss behavior. |
+| 0.3.37-dev/recovery-v39 candidate | **PASS (offline):** the transaction owner prepares the exact registered Full Fluidd route only after the current/stage inode pair matches the durable journal; the supervisor retains its journal gate. Redundant post-recovery service start removed. | Focused tests 8/8 in 0.589 s. Final local suite 450 tests on Python 3.9.25 (25.089 s) and Python 3.15.2 (25.547 s), each with four existing Node-dependent skips because Node is unavailable in this WSL environment. CI, package identity, pending-journal recovery and a fresh target update remain outstanding. |
+
 ## Master Assignment 02 — rollback-safe runtime-scoped core update — 11 December 2026
 
 | Check | Result | Scope and limitation |

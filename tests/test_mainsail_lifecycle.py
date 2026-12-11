@@ -812,6 +812,155 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         self.assertEqual(configured, ["mainsail"])
         self.assertEqual(commands, [])
 
+    def test_core_transaction_start_prepares_only_the_verified_fluidd_route(self):
+        with tempfile.TemporaryDirectory(prefix="core-route-start-window-") as temporary:
+            udisk = pathlib.Path(temporary)
+            install = udisk / "stock-first-helper"
+            stage = udisk / ".stock-first-update-fixture"
+            install.mkdir(mode=0o700)
+            stage.mkdir(mode=0o700)
+            os.chmod(install, 0o700)
+            os.chmod(stage, 0o700)
+            journal = {
+                "schema": 2, "stage": stage.name,
+                "previous": bootstrap._update_tree_inode(str(install)),
+                "incoming": bootstrap._update_tree_inode(str(stage)),
+                "feature_tree": None,
+            }
+            journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
+            journal_path.write_text(json.dumps(journal), encoding="utf-8")
+            os.chmod(journal_path, 0o600)
+            actions = []
+            module = type("FluiddTransactionService", (), {
+                "PROCD_HEALTH_TIMEOUT": 1.0,
+                "SCOPED_POST_TRANSACTION_HEALTH": True,
+                "configure_feature": staticmethod(actions.append),
+                "ensure_registered_fluidd_route": staticmethod(
+                    lambda root, registry: actions.append(("route", root))),
+                "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
+                "procd_health": staticmethod(lambda *_args, **_kwargs: True),
+            })
+
+            class Loader:
+                def create_module(self, _spec):
+                    return module
+
+                def exec_module(self, _module):
+                    return None
+
+            spec = importlib.machinery.ModuleSpec("fluidd_transaction_service", Loader())
+            commands = []
+            registry = {"features": {"fluidd": {
+                "transaction_state": "active",
+                "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+            }}}
+            with mock.patch.object(bootstrap.importlib.util,
+                                   "spec_from_file_location", return_value=spec):
+                bootstrap.manage_registered_addon_services(
+                    registry, "start", install_root=str(install),
+                    feature_ids={"fluidd"}, allow_pending_core_update=True,
+                    runner=lambda argv, **_kwargs: commands.append(argv) or
+                    type("Result", (), {"returncode": 0})())
+            self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "start"]])
+            self.assertEqual(actions, ["fluidd", ("route", str(install)), "fluidd"])
+
+    def test_core_transaction_route_preparation_rejects_mismatched_root_identity(self):
+        with tempfile.TemporaryDirectory(prefix="core-route-mismatched-roots-") as temporary:
+            udisk = pathlib.Path(temporary)
+            install = udisk / "stock-first-helper"
+            stage = udisk / ".stock-first-update-fixture"
+            install.mkdir(mode=0o700)
+            stage.mkdir(mode=0o700)
+            os.chmod(install, 0o700)
+            os.chmod(stage, 0o700)
+            journal = {
+                "schema": 2, "stage": stage.name,
+                "previous": bootstrap._update_tree_inode(str(install)),
+                "incoming": bootstrap._update_tree_inode(str(stage)) + 100,
+                "feature_tree": None,
+            }
+            journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
+            journal_path.write_text(json.dumps(journal), encoding="utf-8")
+            os.chmod(journal_path, 0o600)
+            commands = []
+            registry = {"features": {"fluidd": {
+                "transaction_state": "active",
+                "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+            }}}
+            with self.assertRaisesRegex(RuntimeError, "do not match the durable journal"):
+                bootstrap.manage_registered_addon_services(
+                    registry, "start", install_root=str(install),
+                    feature_ids={"fluidd"}, allow_pending_core_update=True,
+                    runner=lambda argv, **_kwargs: commands.append(argv) or
+                    type("Result", (), {"returncode": 0})())
+            self.assertEqual(commands, [])
+
+    def test_core_recovery_reuses_legacy_fluidd_route_publisher(self):
+        with tempfile.TemporaryDirectory(prefix="core-route-legacy-recovery-") as temporary:
+            udisk = pathlib.Path(temporary)
+            install = udisk / "stock-first-helper"
+            stage = udisk / ".stock-first-update-fixture"
+            install.mkdir(mode=0o700)
+            stage.mkdir(mode=0o700)
+            os.chmod(install, 0o700)
+            os.chmod(stage, 0o700)
+            journal = {
+                "schema": 2, "stage": stage.name,
+                "previous": bootstrap._update_tree_inode(str(install)),
+                "incoming": bootstrap._update_tree_inode(str(stage)),
+                "feature_tree": None,
+            }
+            journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
+            journal_path.write_text(json.dumps(journal), encoding="utf-8")
+            os.chmod(journal_path, 0o600)
+            actions = []
+
+            class Mounts:
+                checks = 0
+
+                @classmethod
+                def fluidd_mount_active(cls, *_args, **_kwargs):
+                    cls.checks += 1
+                    return cls.checks > 1
+
+            presentation = {"native_view": "/native-view",
+                            "public_source": "/public-source",
+                            "target": "/usr/share/fluidd"}
+            module = type("LegacyFluiddRecoveryService", (), {
+                "PROCD_HEALTH_TIMEOUT": 1.0,
+                "SCOPED_POST_TRANSACTION_HEALTH": True,
+                "configure_feature": staticmethod(actions.append),
+                "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
+                "_load_fluidd_mounts": staticmethod(
+                    lambda *_args, **_kwargs: Mounts),
+                "_activate_fluidd_route": staticmethod(
+                    lambda *_args: actions.append("legacy-route-published")),
+                "procd_health": staticmethod(lambda *_args, **_kwargs: True),
+            })
+
+            class Loader:
+                def create_module(self, _spec):
+                    return module
+
+                def exec_module(self, _module):
+                    return None
+
+            spec = importlib.machinery.ModuleSpec("legacy_fluidd_recovery", Loader())
+            commands = []
+            registry = {"features": {"fluidd": {
+                "transaction_state": "active", "presentation": presentation,
+                "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
+            }}}
+            with mock.patch.object(bootstrap.importlib.util,
+                                   "spec_from_file_location", return_value=spec):
+                bootstrap.manage_registered_addon_services(
+                    registry, "start", install_root=str(install),
+                    feature_ids={"fluidd"}, allow_pending_core_update=True,
+                    runner=lambda argv, **_kwargs: commands.append(argv) or
+                    type("Result", (), {"returncode": 0})())
+            self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "start"]])
+            self.assertEqual(actions, ["fluidd", "legacy-route-published", "fluidd"])
+
     def test_core_update_uses_shared_scoped_readiness_for_all_service_features(self):
         for feature_id in ("fluidd", "mainsail", "camera"):
             with self.subTest(feature=feature_id):

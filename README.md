@@ -1,5 +1,21 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Master Assignment 02 — current performance checkpoint (11 December 2026)
+
+The 0.3.36-dev/recovery-v38 target update failed Fluidd readiness after atomic
+publication, took 570.219 seconds, and left its durable recovery journal. The
+confirmed cause is a readiness cycle between Fluidd's journal gate and the
+updater's health check. Core 0.3.37-dev/recovery v39 contains a focused route
+preparation correction, with eight focused offline tests passing in 0.589 s.
+The consolidated local suite passed 450 tests on Python 3.9.25 in 25.089 s and
+Python 3.15.2 in 25.547 s, with four existing Node-dependent skips per run
+(Node is unavailable in the local WSL test environment). The candidate is not
+yet committed, CI-verified, packaged, or installed. Target recovery and the
+120-second update limit remain unverified/failed. Native Moonraker and
+Klipper remained standby/ready; no motion, heat, CFS, firmware, or reboot
+operation occurred. See the latest test-register entry and performance
+acceptance procedure.
+
 ## Current development checkpoint — 11 December 2026
 
 **Master Assignment 02 is active.** The owner authorized controlled core

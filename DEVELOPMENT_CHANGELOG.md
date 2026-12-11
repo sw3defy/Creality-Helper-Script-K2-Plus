@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 02 — Fluidd readiness-cycle correction in progress — 11 December 2026
+
+- The 0.3.36-dev/recovery-v38 target update failed Full Fluidd readiness,
+  measured 570.219 s, and retained its schema-2 recovery journal. The cause is
+  a circular wait: Fluidd's supervisor waits for journal clearance while the
+  updater waits for Fluidd health.
+- The local 0.3.37-dev/recovery-v39 correction prepares only the exact
+  registered Fluidd route after verifying the journal's root inode identities;
+  the supervisor's transaction gate remains intact. Focused offline tests pass
+  8/8 in 0.589 s. The consolidated suite passed 450 tests on Python 3.9.25 in
+  25.089 s and Python 3.15.2 in 25.547 s; each run had four existing
+  Node-dependent skips because Node is unavailable in local WSL. Commit/CI,
+  package verification, target journal recovery and a corrected target update
+  remain pending.
+- The physical printer remained standby/ready in the latest read-only check.
+  No native motion/safety configuration or hardware operation was changed.
+
 ## Master Assignment 02 — journal-safe, runtime-scoped update correction — 11 December 2026
 
 - A physical core 0.3.35-dev/v37 update failed after publication when Fluidd

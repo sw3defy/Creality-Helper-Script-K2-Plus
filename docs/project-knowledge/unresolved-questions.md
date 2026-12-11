@@ -1,5 +1,19 @@
 # Unresolved questions
 
+## Master Assignment 02 — pending Fluidd recovery and corrected update
+
+- The 0.3.36-dev/recovery-v38 target update failed Fluidd readiness and left
+  the exact schema-2 core journal and stage intact. Can the 0.3.37-dev/v39
+  transaction-owner route preparation restore the exact registered Full
+  Fluidd presentation, complete journal recovery, and pass readiness? Not yet
+  verified on target.
+- Will the corrected core update meet the 120-second maximum through return to
+  the menu? The failed v38 update measured 570.219 seconds (583.308 seconds by
+  the local stopwatch), so performance remains FAIL until a corrected physical
+  measurement passes.
+- Target first-installation timing remains unmeasured; do not remove the
+  working installation solely to obtain this measurement.
+
 ## Master Assignment 02 — pending corrective target acceptance
 
 - The cause of the single Fluidd readiness timeout during core 0.3.35-dev/v37
