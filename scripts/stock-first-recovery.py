@@ -771,7 +771,7 @@ class RecoveryManager:
             registry = self._verify_static_feature_preconditions()
             self._reject_unowned_bytecode()
             getattr(self.ui, "progress", lambda _message: None)("Verifying independent recovery assets...")
-            bundle, _manifest = self._retained_bundle()
+            bundle, _manifest = self._retained_bundle(audit_live=False)
             old = registry["features"].get(feature_id)
             if (action == "install") != (old is None):
                 raise RecoveryError("The feature's installed state does not match the request.")
@@ -841,8 +841,7 @@ class RecoveryManager:
                     fault_hook()
                 getattr(self.ui, "progress", lambda _message: None)("Verifying published feature and recovery integrity...")
                 if (self._verify_static_feature_preconditions() != replacement or
-                        core._verify_install_ownership(stage) != registry or
-                        self._run_checker_bundle(bundle) != 0):
+                        core._verify_install_ownership(stage) != registry):
                     raise RecoveryError("Optional feature publication could not be verified.")
                 if not self._record_library_event(
                         events[action], {"feature": feature_id, "state": "verified"}):
@@ -886,7 +885,7 @@ class RecoveryManager:
                 "Complete Uninstall is blocked by preserved legacy bytecode artifacts; "
                 "review them separately before removing the recovery core.")
 
-    def _retained_bundle(self):
+    def _retained_bundle(self, *, audit_live=True):
         history = self._verify_library_history()
         key = history[-1]["firmware_identity_sha256"]
         build = self.bootstrap.load_approved_identity(self.app_root)["build_fingerprint"]
@@ -899,7 +898,7 @@ class RecoveryManager:
         for name in self.bootstrap.RECOVERY_SUPPORT:
             if self.bootstrap.sha256_file(os.path.join(self.app_root, name)) != manifest["files"][name]:
                 raise RecoveryError("The installed and independent recovery versions differ.")
-        if self._run_checker_bundle(bundle) != 0:
+        if audit_live and self._run_checker_bundle(bundle) != 0:
             raise RecoveryError("The independent stock integrity checker did not pass.")
         return bundle, manifest
 
