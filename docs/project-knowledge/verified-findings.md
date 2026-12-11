@@ -1,5 +1,23 @@
 # Verified findings
 
+## Master Assignment 02 — first controlled target update — direct target evidence — 11 December 2026
+
+The exact package built from CI-passing commit `b520d5fe33129abd2a50e365a844a88f314f05f2` installed core `0.3.33-dev` and recovery v35 on the authorized K2 Plus. The updater reported success, the approved reference comparison passed, and the incoming live, staged, and post-publication operation-scoped integrity checks passed. The post-update read-only query reported native Moonraker `standby`, idle timeout `Ready`, and Klipper `ready`; Full Fluidd 4408 and Mainsail 4409 returned HTTP 200. No transaction journal or updater remained. These scoped checks are not a comprehensive stock audit and do not establish camera playback.
+
+The update took 198.346 seconds (208.803 seconds through the ready menu), exceeding the 120-second core-update maximum. Timed checks were live integrity 27.431 s, staged verification 22.165 s, and post-publication verification 20.453 s; incoming hashes 0.214 s, syntax validation 4.225 s, preflight 1.543 s, and post-preflight hashes 0.241 s. The remaining update phases were not individually timed in this run, so a specific root cause for the remainder is not asserted. A source change now adds bounded subphase measurements for staging durability, feature relocation, add-on service stop/start/readiness, journal completion, history, and cleanup.
+
+Target menu measurements were startup/metadata 0.891 s, render 0.035 s, Fluidd submenu/return 0.192/0.022 s, and installed-feature display 0.008 s. Mainsail and Camera health actions took 4.182 s and 4.324 s through menu readiness; Fluidd took 5.101 s, exceeding the 5-second maximum by 0.101 s. The focused health correction removes a second Klipper readiness query because the required native Moonraker `/server/info` probe already requires `klippy_connected`, `klippy_state == ready`, and all required native components. Offline UI tests pass 34/34; corrected target timing remains pending.
+
+The focused `0.3.34-dev` / recovery-v36 source candidate passed the final
+consolidated offline Ubuntu WSL/Python 3.14.4 suite: 442 passed, four existing
+Node-dependent cases skipped, 24.199 s. The suite caught a keyword-name
+collision in the timing wrapper when staging functions received their existing
+`ui` and `operation` keywords. The wrapper now uses distinct neutral parameter
+names; the suite passed after that correction. This is offline evidence only;
+CI and target deployment remain pending.
+
+## Master Assignment 02 — incoming checker helper permissions — 11 December 2026
+
 ## Master Assignment 02 — incoming checker helper permissions — 11 December 2026
 
 **Direct target diagnosis (read-only):** the checker loaded the retained Fluidd

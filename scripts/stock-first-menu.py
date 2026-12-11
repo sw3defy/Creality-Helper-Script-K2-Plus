@@ -272,16 +272,28 @@ def _recorded_feature_status(registry, feature_id):
     return "UNKNOWN"
 
 
-def _feature_runtime_healthy(app_root, recovery, lifecycle):
-    """Use bounded live dependencies and the common scoped feature health path."""
+def _feature_runtime_healthy(app_root, lifecycle, ui=None):
+    """Probe native Moonraker/Klipper once, then the feature's scoped health."""
     try:
-        status = recovery.query_klipper_status(timeout=1.0)
-        if not isinstance(status, dict) or status.get("klipper_state") != "ready":
-            return False
+        started = time.perf_counter()
         moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
                          "stock_first_menu_live_moonraker")
-        return (moonraker.probe_native_runtime(timeout=1.0) and
-                lifecycle.health())
+        # server/info reports both klippy_connected and klippy_state, along
+        # with native component readiness. A second Klipper socket request
+        # duplicated that same readiness fact and added latency to every
+        # explicit frontend health action.
+        native_healthy = moonraker.probe_native_runtime(timeout=1.0)
+        if ui is not None:
+            ui.progress("[TIME] Native Moonraker/Klipper readiness: {:.3f}s".format(
+                time.perf_counter() - started))
+        if not native_healthy:
+            return False
+        feature_started = time.perf_counter()
+        feature_healthy = lifecycle.health()
+        if ui is not None:
+            ui.progress("[TIME] Owned feature health: {:.3f}s".format(
+                time.perf_counter() - feature_started))
+        return feature_healthy
     except Exception:
         return False
 
@@ -330,7 +342,7 @@ def _camera_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.CameraLifecycle(app_root, manager)
         if action == "health":
-            healthy = _feature_runtime_healthy(app_root, recovery, lifecycle)
+            healthy = _feature_runtime_healthy(app_root, lifecycle, ui)
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime, camera process and webcam ownership passed health checks."
                       if healthy else "Camera Support is not healthy.")
@@ -404,7 +416,7 @@ def _fluidd_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.FluiddLifecycle(app_root, manager)
         if action == "health":
-            healthy = _feature_runtime_healthy(app_root, recovery, lifecycle)
+            healthy = _feature_runtime_healthy(app_root, lifecycle, ui)
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime and Fluidd process health checks passed." if healthy
                       else "Fluidd is not healthy.")
@@ -469,7 +481,7 @@ def _mainsail_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.MainsailLifecycle(app_root, manager)
         if action == "health":
-            healthy = _feature_runtime_healthy(app_root, recovery, lifecycle)
+            healthy = _feature_runtime_healthy(app_root, lifecycle, ui)
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime and Mainsail process health checks passed." if healthy
                       else "Mainsail is not healthy.")

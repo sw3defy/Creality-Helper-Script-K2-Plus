@@ -86,17 +86,6 @@ class StockFirstUITests(unittest.TestCase):
     def test_explicit_feature_health_uses_bounded_shared_runtime_checks(self):
         calls = []
 
-        class Recovery:
-            @staticmethod
-            def query_klipper_status(*, timeout):
-                calls.append(("klipper", timeout))
-                return {"klipper_state": "ready"}
-
-            @staticmethod
-            def native_process_status():
-                calls.append(("native-processes",))
-                return True, ()
-
         class Moonraker:
             @staticmethod
             def probe_native_runtime(*, timeout):
@@ -115,9 +104,9 @@ class StockFirstUITests(unittest.TestCase):
 
         with mock.patch.object(menu_module, "load", return_value=Moonraker):
             self.assertTrue(menu_module._feature_runtime_healthy(
-                "/app", Recovery, Lifecycle()))
+                "/app", Lifecycle()))
         self.assertEqual(calls, [
-            ("klipper", 1.0), ("moonraker", 1.0), ("feature",),
+            ("moonraker", 1.0), ("feature",),
         ])
 
     def test_frontend_menu_status_refreshes_after_install_action(self):

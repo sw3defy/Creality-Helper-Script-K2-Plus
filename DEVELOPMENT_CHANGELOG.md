@@ -1,5 +1,32 @@
 # Development changelog
 
+## Master Assignment 02 — first target update and focused timing correction — 11 December 2026
+
+- Installed core `0.3.33-dev` / recovery v35 from CI-passing commit `b520d5f`.
+  The approved stock reference was preserved, operation-scoped live/staged/
+  post-publication integrity checks passed, and native Moonraker remained
+  standby/ready with Fluidd and Mainsail responding after publication.
+- **Performance FAIL:** the target update took 198.346 s and returned to the
+  ready menu after 208.803 s, above the 120 s maximum. Measured update phases
+  included 27.431 s for live stock integrity, 22.165 s for staged verification,
+  and 20.453 s for post-publication verification; other publication/service/
+  durability work was not yet separately measured.
+- Target menu: startup/metadata 0.891 s, render 0.035 s, Fluidd submenu/return
+  0.192/0.022 s, installed-feature display 0.008 s. Mainsail/Camera health
+  operations measured 4.182/4.324 s. Fluidd health measured 5.101 s, 0.101 s
+  above the 5 s maximum.
+- The pending focused candidate `0.3.34-dev` / recovery v36 reports update
+  publication, durability, service, history, and cleanup subphases; reuses the
+  post-check ownership registry rather than hashing/layout-validating it twice;
+  and uses Moonraker's bounded `/server/info` `klippy_state`/component readiness
+  result without a duplicate Klipper socket request for frontend health.
+  Its consolidated offline suite passes 442 tests with four existing skips in
+  24.199 s. That suite caught and verified correction of a timing-wrapper
+  keyword collision before publication. CI and the corrective target update
+  remain pending.
+
+## Master Assignment 01B — bounded service health checks — 11 December 2026
+
 ## Master Assignment 01B — bounded service health checks — 11 December 2026
 
 - Frontend menu status now reads metadata only and reports active features as

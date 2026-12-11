@@ -8,6 +8,21 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — first controlled target update — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Source and package | **PASS:** source commit `b520d5fe33129abd2a50e365a844a88f314f05f2`; Git archive 5,232,640 bytes, SHA-256 `02eb93d0148d2764d823a8424fe8e7b5fb82004cdd6df18d2d0e4dc475049261`; target copy and extracted component digest matched the prepared package. Actions run 48794928853 passed on Python 3.9.25 and 3.15.2. | The archive was staged in a new unique target directory; previous staging and recovery artifacts were preserved. |
+| Pre-update protection | **PASS:** fresh read-only state was standby, idle-timeout Ready and Klipper ready; core 0.3.31-dev/v33, Fluidd 1.38.1, Mainsail 2.19.0 and Camera 1.9.15 were recorded active. The exact incoming operation-scoped checker passed in 23.311 s. | A comprehensive independent recovery/stock audit had previously passed in 252 s; it was not repeated for this attempt. |
+| Core/recovery update | **PASS (installation and scoped post-checks):** core 0.3.33-dev / recovery v35 installed. The updater reported success, the approved reference remained byte-identical across its protected-reference comparison, and live, staged and post-publication scoped checks passed. No native files or motion controls were changed. | Update elapsed 198.346 s; ready menu elapsed 208.803 s. **Performance FAIL** against the 120 s maximum. No rollback occurred. |
+| Measured core-update checks | **PASS individually, not operation acceptance:** live stock integrity 27.431 s; staged installation verification 22.165 s; post-publication verification 20.453 s. Incoming hashes 0.214 s, syntax validation 4.225 s, preflight 1.543 s, and post-preflight hash 0.241 s. | Publication, durability, service restart/readiness, history and cleanup phases were not separately timed in this run. The total overrun root cause remains to be isolated. |
+| Post-update target state | **PASS (read-only):** Moonraker `standby`, idle timeout `Ready`, Klipper `ready`; Fluidd 4408 and Mainsail 4409 each returned HTTP 200; no core/feature/camera transaction journals or active updater were found. | This was not a comprehensive stock audit and does not establish camera playback or all frontend workflows. |
+| Startup/navigation/display | **PASS:** target menu startup/metadata 0.891 s, render 0.035 s; Fluidd submenu-to-ready 0.192 s, return-to-menu 0.022 s; installed feature view 0.008 s. | Remote wrapper exit times include SSH overhead; acceptance uses target-reported menu timing. |
+| Explicit service health | **PASS:** Mainsail 4.182 s and Camera 4.324 s through return to ready menu. **FAIL:** Fluidd 5.101 s, 0.101 s above the 5 s maximum. | Live read-only health operations only; no hardware action. The correction removes the duplicate Klipper socket readiness query and reports native/feature subphase timings. |
+| Focused corrections | **PASS (offline Ubuntu WSL/Python 3.14.4):** UI/menu module 34/34; focused bootstrap assertion for comparing the expected registry in the existing ownership-validation pass passed. The consolidated suite then caught a timing-wrapper keyword collision, corrected before publication. | Final consolidated suite below passed after the correction. |
+| Final consolidated offline regression | **PASS:** 442 tests in 24.199 s; four existing Node-dependent cases skipped in Ubuntu WSL/Python 3.14.4. | GitHub CI remains the Python 3.9.25/3.15.2 validation. |
+| Corrective candidate | **PENDING:** source `0.3.34-dev` / recovery v36 adds subphase timings, removes one redundant post-publication ownership pass while retaining comparison against the same freshly verified registry, and removes one duplicate frontend-health query whose Klippy-ready/component facts are already required by Moonraker `/server/info`. | CI, package identity, target preflight and corrective update remain pending. The 120 s core-update limit is not yet met. |
+
 ## Master Assignment 02 — incoming helper archive-mode correction — 11 December 2026
 
 | Check | Result | Scope and limitation |

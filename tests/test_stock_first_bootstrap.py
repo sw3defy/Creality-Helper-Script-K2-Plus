@@ -128,6 +128,24 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unregistered file appeared"):
             bootstrap._feature_tree_digest(str(tree), verified_file_digests={})
 
+    def test_install_tree_compares_expected_registry_in_the_ownership_pass(self):
+        expected = {"schema": 1, "transaction_state": "committed", "features": {}}
+        checker = mock.Mock(return_value=0)
+        with mock.patch.object(bootstrap, "_verify_install_ownership",
+                               return_value=expected) as verify:
+            self.assertTrue(bootstrap._verify_install_tree(
+                "/fixture/install", checker, expected_registry=expected))
+        verify.assert_called_once_with("/fixture/install")
+        checker.assert_called_once_with("/fixture/install")
+
+        checker.reset_mock()
+        with mock.patch.object(bootstrap, "_verify_install_ownership",
+                               return_value={"schema": 1}) as verify:
+            self.assertFalse(bootstrap._verify_install_tree(
+                "/fixture/install", checker, expected_registry=expected))
+        verify.assert_called_once_with("/fixture/install")
+        checker.assert_not_called()
+
     def test_journal_less_update_scan_does_not_audit_without_stages(self):
         self.install_first()
         with mock.patch.object(bootstrap, "_tree_valid_safely",

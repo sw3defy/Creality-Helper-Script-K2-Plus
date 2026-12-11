@@ -2,33 +2,36 @@
 
 ## Current development checkpoint — 11 December 2026
 
-**Master Assignment 02 is active.** The owner authorized controlled core
-performance acceptance with motion, heat, CFS actuation, firmware changes, and
-reboot still prohibited. The 0.3.33-dev/v35 update has not been installed: two
-attempts were safely canceled before mutation after live stock checks took
-255.868 s and 255.010 s. Source tracing found repeated full reference-library
-verification in the routine presentation check. An offline-tested scoped
-correction is now under review; no target timing has yet been established with
-it. The target remains on the last verified 0.3.31-dev/v33 state until a new
-package passes CI and fresh preflight.
+**Master Assignment 02 is active.** The owner authorized a controlled core
+update; motion, homing, heating, calibration, printing, CFS actuation, firmware
+changes, and reboot remain prohibited. Commit `b520d5f` passed CI on Python
+3.9.25 and 3.15.2 and was installed as core `0.3.33-dev` / recovery `v35`.
+The update preserved the approved reference and passed its operation-scoped
+live, staged, and post-publication integrity checks, but took 198.346 seconds
+(208.803 seconds through the ready menu), exceeding the 120-second maximum.
+Target menu measurements were startup/metadata 0.891 s, render 0.035 s,
+Fluidd submenu/return 0.192/0.022 s, and installed-feature display 0.008 s.
+Mainsail and Camera health actions took 4.182 and 4.324 s; Fluidd health took
+5.101 s and exceeded the 5-second maximum by 0.101 s. A focused corrective
+candidate (`0.3.34-dev` / recovery `v36`) removes one duplicate post-check
+ownership pass, removes a duplicate Klipper readiness request from frontend
+health, and adds target phase timing for the unmeasured update work. It is not
+yet published or deployed. Its final consolidated Ubuntu WSL/Python 3.14.4
+suite passes 442 tests with four existing Node-dependent skips (24.199 s).
+GitHub CI, package identity, and corrected target measurements remain pending.
+These are printer measurements; workstation tests do not establish target
+performance.
 
-The active development branch contains an offline core architecture redesign
-Published source at `50bc90b` is core 0.3.33-dev / recovery v35 and its Actions
-run `48776944361` passed on Python 3.9.25 and 3.15.2. The offline architecture
-uses metadata-only menu startup, scoped feature checks, feature-only journaled
-transactions, and feature-tree relocation during core update. The owner has
-authorized physical performance acceptance. Two target update checks using
-that earlier package took 255.868 s and 255.010 s and were safely canceled
-before mutation. The current uncommitted correction keeps the live native
-integrity checks but avoids rehashing the full captured reference library on
-routine update checks; it still needs publication, CI, package verification,
-and target measurement. See the project test register. Workstation timings do
-not establish printer performance.
+Earlier 0.3.33-dev candidates were safely stopped before publication after
+live stock checks exceeded 120 seconds. The accepted scoped-check correction
+from commit `b520d5f` was subsequently installed and measured as summarized
+above. Historical attempts and their distinct outcomes remain in the project
+test register; workstation timings do not establish printer performance.
 
 The dated 9 December status below is historical; its source version and
 deployment checkpoint have been superseded.
 
-## Development status — 9 December 2026
+## Historical development status — 9 December 2026
 
 **Public installation and release remain disabled.** The active branch is
 `development/stock-first`. No unfinished executable code has been merged into

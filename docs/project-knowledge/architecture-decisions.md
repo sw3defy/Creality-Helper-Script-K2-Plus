@@ -1,5 +1,31 @@
 # Architecture decisions
 
+## Timing wrappers must not reserve forwarded operation keywords — 11 December 2026
+
+The core-update timing helper accepts a progress reporter, timing label, and
+callable, then forwards the callable's keyword arguments unchanged. Generic
+parameter names such as `ui` or `operation` collide with valid staging-call
+keywords. The consolidated regression suite exposed this before publication;
+the helper now uses distinct names and its final 442-test offline suite passes.
+
+## Measure uninstrumented update phases before attributing an overrun — 11 December 2026
+
+The first authorized physical update to core 0.3.33-dev/recovery v35 completed
+and passed its scoped checks but took 198.346 seconds (208.803 seconds through
+the ready menu), above the 120-second limit. The timed live, staged, and
+post-publication integrity phases consumed 27.431, 22.165, and 20.453 seconds.
+Because publication, stage durability, add-on service handling/readiness,
+history, and cleanup did not yet have separate timings, the remaining latency
+must not be attributed to one of them without measurement. The next candidate
+adds those timings. It also removes one redundant post-publication ownership
+validation by comparing the expected registry in the same freshly performed
+ownership pass, and removes a duplicate Klipper status request from frontend
+health while retaining Moonraker `/server/info` requirements for connected,
+ready Klippy and native components. Update performance acceptance remains
+failed until a later physical update measures at or below 120 seconds.
+
+## Accept exact safe Git archive mode for the paired incoming helper — 11 December 2026
+
 ## Accept the exact safe Git archive mode for the paired incoming helper — 11 December 2026
 
 Git archives preserve a non-executable Python helper as mode `0644`; the core

@@ -1,5 +1,26 @@
 # Unresolved questions
 
+## Master Assignment 02 — correct core-update and Fluidd health timings — 11 December 2026
+
+- The first authorized target update to core 0.3.33-dev/recovery-v35 succeeded
+  but measured 198.346 s (208.803 s through menu readiness), above the 120 s
+  maximum. Three measured integrity phases account for 70.049 s; several
+  publication, durability, service, history, and cleanup subphases were not
+  timed. The next candidate adds phase measurements; the dominant remaining
+  bottleneck is **unknown** until those measurements exist.
+- Fluidd's explicit health operation took 5.101 s through menu readiness,
+  0.101 s above the 5 s maximum. A focused source correction removes the
+  duplicate Klipper status request while retaining the bounded Moonraker
+  readiness requirements. Corrected target timing is pending.
+- Core 0.3.34-dev/recovery v36 is currently an offline candidate. Focused UI
+  tests pass 34/34 and the consolidated suite passes 442 tests with four
+  existing skips. Corrected target health timing and update phase timings remain
+  unknown until a CI-passing package is installed and measured. CI, package
+  identity, target preflight/update, and outstanding physical operation timings
+  remain pending.
+
+## Master Assignment 02 — incoming helper mode correction — 11 December 2026
+
 ## Master Assignment 02 — incoming helper mode correction — 11 December 2026
 
 - The next candidate must confirm target operation-scope validation succeeds

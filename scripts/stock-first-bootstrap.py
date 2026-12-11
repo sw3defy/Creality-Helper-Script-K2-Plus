@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.33-dev"
+APP_VERSION = "0.3.34-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1292,7 +1292,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v35"
+RECOVERY_STORE = "approved-recovery-v36"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2008,8 +2008,10 @@ def _rename_exchange(left, right):
         raise OSError(error, os.strerror(error))
 
 
-def _verify_install_tree(path, checker=None):
-    _verify_install_ownership(path)
+def _verify_install_tree(path, checker=None, expected_registry=None):
+    registry = _verify_install_ownership(path)
+    if expected_registry is not None and registry != expected_registry:
+        return False
     result = checker(path) if checker else run_checker(path, print_output=False)
     return result == 0
 
@@ -2359,13 +2361,14 @@ def _resume_pending_camera_webcam_transaction(install, library, key,
     return True
 
 
-def _timed_step(ui, label, operation, *args, **kwargs):
+def _timed_step(progress_ui, timing_label, callable_obj, *args, **kwargs):
     """Report elapsed operation time without changing its result or exception."""
     started = time.monotonic()
     try:
-        return operation(*args, **kwargs)
+        return callable_obj(*args, **kwargs)
     finally:
-        ui.progress("[TIME] {}: {:.3f} s".format(label, time.monotonic() - started))
+        progress_ui.progress("[TIME] {}: {:.3f} s".format(
+            timing_label, time.monotonic() - started))
 
 
 def update_installation(source_root, udisk_root, install, system_root, ui,
@@ -2391,7 +2394,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
 
     def check_with_incoming(path, event="incoming_integrity_check", *,
                             operation_scoped=False):
-        _verify_install_ownership(path)
+        _timed_step(ui, "Affected installation ownership", _verify_install_ownership, path)
         reference = os.path.join(path, *APPROVED_DIR.split("/"))
         checker_path = os.path.join(source_root, "scripts", "integrity",
                                     "stock-integrity-check.py")
@@ -2419,7 +2422,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if not _append_library_history(source_root, udisk_root, "operation_failure", {
                 "operation": "interrupted_core_update", "recovery_verified": True}):
             raise RuntimeError("The interrupted core update recovery could not be recorded.")
-    previous_registry = _verify_install_ownership(install)
+    previous_registry = _timed_step(
+        ui, "Installed ownership before update", _verify_install_ownership, install)
     approved_identity = load_approved_identity(install)
     camera_webcam_journal = os.path.join(
         udisk_root, ".stock-first-camera-webcam-transaction.json")
@@ -2473,7 +2477,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     if _timed_step(ui, "Live stock integrity (operation-scoped)", check_with_incoming, install,
                    operation_scoped=True) != 0:
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
-    fluidd_presentation = _prepare_legacy_fluidd_presentation(
+    fluidd_presentation = _timed_step(
+        ui, "Fluidd presentation preparation", _prepare_legacy_fluidd_presentation,
         source_root, install, previous_registry, system_root=system_root)
     if fluidd_presentation is not None:
         if not ui.confirm(
@@ -2499,9 +2504,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     if (isinstance(preflight_result, dict) and
             preflight_result.get("firmware_validation") == "UNTESTED"):
         ui.status("WARN", "This firmware build has not been physically tested; core checks passed.")
+    before_refs_started = time.monotonic()
     before_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                    for relative in [os.path.join(APPROVED_DIR, name) for name in REFERENCE_FILES]
                    + [os.path.join(CANDIDATE_DIR, name) for name in CANDIDATE_FILES]}
+    ui.progress("[TIME] Protected reference snapshot: {:.3f} s".format(
+        time.monotonic() - before_refs_started))
     previous_inode = _update_tree_inode(install)
     if not (confirmation() if confirmation else ui.confirm(
             "This will update the Creality K2 Plus Helper Script.\n"
@@ -2521,13 +2529,15 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         os.chown(stage, 0, 0)
         os.chmod(stage, 0o700)
         ui.progress("Staging the Helper Script update...")
-        _copy_components(source_root, stage, ui=ui, operation="Core update")
+        _timed_step(ui, "Core component staging", _copy_components,
+                    source_root, stage, ui=ui, operation="Core update")
         for relative in ("references",):
             directory = os.path.join(stage, relative)
             os.makedirs(directory, mode=0o700, exist_ok=True)
             os.chown(directory, 0, 0)
             os.chmod(directory, 0o700)
-        _copy_reference_state(install, stage, ui=ui, operation="Core update")
+        _timed_step(ui, "Approved reference staging", _copy_reference_state,
+                    install, stage, ui=ui, operation="Core update")
         package_after_staging = _timed_step(
             ui, "Incoming component recheck after staging",
             _source_package_digest, source_root)
@@ -2563,7 +2573,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             incoming_bootstrap = _import_module(
                 os.path.join(stage, "bin", "stock-first-bootstrap.py"),
                 "stock_first_incoming_bootstrap")
-            incoming_bootstrap._publish_retained_recovery(
+            _timed_step(ui, "Independent recovery publication",
+                incoming_bootstrap._publish_retained_recovery,
                 stage, library, key, identity["build_fingerprint"],
                 incoming_bootstrap._import_baseline(stage)._rename_noreplace)
         if logger:
@@ -2577,19 +2588,25 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 "package_digest": package_before,
                 "transaction_state": "publishing",
             })
-        if _verify_install_ownership(install) != previous_registry:
+        if _timed_step(ui, "Pre-publication ownership recheck",
+                       _verify_install_ownership, install) != previous_registry:
             raise RuntimeError("Installed ownership changed while staging the core update.")
-        if _update_tree_inode(install) != previous_inode:
+        if _timed_step(ui, "Pre-publication installation identity",
+                       _update_tree_inode, install) != previous_inode:
             raise RuntimeError("The installed directory changed while staging the core update.")
-        incoming_inode = _update_tree_inode(stage)
+        incoming_inode = _timed_step(ui, "Incoming stage identity", _update_tree_inode, stage)
         feature_root = os.path.join(install, "features")
-        feature_tree = (_feature_tree_digest(feature_root)
+        feature_tree = (_timed_step(ui, "Installed feature-tree identity",
+                                    _feature_tree_digest, feature_root)
                         if feature_directories(previous_registry) else None)
+        durability_started = time.monotonic()
         for root, _dirs, files in os.walk(stage, topdown=False):
             for name in files:
                 with open(os.path.join(root, name), "rb") as stream:
                     os.fsync(stream.fileno())
             _sync_directory(root)
+        ui.progress("[TIME] Core stage file and directory durability: {:.3f} s".format(
+            time.monotonic() - durability_started))
         write_exclusive(journal_path, canonical({
             "schema": 2, "stage": os.path.basename(stage),
             "previous": previous_inode, "incoming": incoming_inode,
@@ -2608,11 +2625,13 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 _incoming_fluidd_route_restorer(source_root)
                 if (fluidd.get("transaction_state") == "active" and
                     isinstance(fluidd.get("presentation"), dict)) else None)
-            manage_registered_addon_services(
+            _timed_step(ui, "Stopping registered add-on services",
+                manage_registered_addon_services,
                 previous_registry, "stop", install_root=install,
                 fluidd_route_restorer=route_restorer)
-        features_to_publish, moved_tree = _relocate_installed_features(
-            install, stage, previous_registry, feature_tree)
+        features_to_publish, moved_tree = _timed_step(
+            ui, "Relocating and verifying installed features",
+            _relocate_installed_features, install, stage, previous_registry, feature_tree)
         if moved_tree != feature_tree or features_to_publish != _installed_feature_records(
                 previous_registry):
             raise RuntimeError("Installed feature state changed during core staging.")
@@ -2624,15 +2643,21 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             merged_registry, sort_keys=True, indent=2,
             ensure_ascii=True).encode("utf-8") + b"\n")
         secure_file(staged_registry_path, 0o600)
+        staged_registry_started = time.monotonic()
         staged_registry = load_json_unique(staged_registry_path)
         validate_registry_data(staged_registry, stage, verify_files=False)
         validate_install_layout(stage, staged_registry)
         if staged_registry != merged_registry:
             raise RuntimeError("The relocated features failed staged ownership verification.")
+        ui.progress("[TIME] Relocated ownership metadata validation: {:.3f} s".format(
+            time.monotonic() - staged_registry_started))
         registry = staged_registry
+        exchange_started = time.monotonic()
         _rename_exchange(install, stage)
         exchanged = True
         _sync_directory(udisk_root)
+        ui.progress("[TIME] Atomic root exchange and parent sync: {:.3f} s".format(
+            time.monotonic() - exchange_started))
         if post_install_checker is not None:
             installed_check = post_install_checker
         elif staged_checker is not None:
@@ -2642,16 +2667,21 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 path, print_output=False, logger=logger,
                 event="installed_post_update_integrity_check",
                 operation_scoped=True)
-        if not _timed_step(ui, "Post-publication verification", _verify_install_tree, install, installed_check):
+        if not _timed_step(ui, "Post-publication verification", _verify_install_tree,
+                            install, installed_check, registry):
             raise RuntimeError("The updated installation failed post-publication verification.")
-        if _verify_install_ownership(install) != registry:
-            raise RuntimeError("Installed feature ownership changed during core publication.")
+        references_check_started = time.monotonic()
         after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                       for relative in before_refs}
         if after_refs != before_refs:
             raise RuntimeError("Approved baseline or inventory changed during update.")
+        ui.progress("[TIME] Approved reference preservation comparison: {:.3f} s".format(
+            time.monotonic() - references_check_started))
+        journal_clear_started = time.monotonic()
         _clear_core_update_journal(journal_path)
         journal_written = False
+        ui.progress("[TIME] Core transaction journal completion: {:.3f} s".format(
+            time.monotonic() - journal_clear_started))
         if addon_services_stopped:
             start_registry = registry
             if pending_camera_removal:
@@ -2662,13 +2692,15 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 # after this core update.
                 start_registry = json.loads(json.dumps(registry))
                 start_registry["features"].pop("camera", None)
-            manage_registered_addon_services(
+            _timed_step(ui, "Starting and checking registered add-on services",
+                manage_registered_addon_services,
                 start_registry, "start", install_root=install)
-        if not _append_library_history(source_root, udisk_root, "core_update", {
+        if not _timed_step(ui, "Permanent history append", _append_library_history,
+                source_root, udisk_root, "core_update", {
                 "result": "verified", "version": APP_VERSION}):
             raise RuntimeError("The verified core update could not be recorded in the private history.")
         committed = True
-        shutil.rmtree(stage)
+        _timed_step(ui, "Previous core cleanup", shutil.rmtree, stage)
         operation_elapsed = time.monotonic() - operation_started
         ui.progress("[TIME] Core update total: {:.3f}s".format(operation_elapsed))
         if pending_camera_removal:

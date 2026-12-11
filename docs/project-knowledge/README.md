@@ -2,27 +2,22 @@
 
 ## Master Assignment 02 — current performance checkpoint (11 December 2026)
 
-The target update remains on the installed core 0.3.31-dev/recovery v33.
-Attempts using the earlier package measured 255.868 s and 255.010 s for the
-live stock check and were safely declined before transaction mutation. An
-instrumented read-only scan passed in 239.352 s; its enumerated native root
-walks totaled about 7.3 s. Source review traced the remaining dominant work to
-revalidating the complete captured reference library and repeated Fluidd tree
-hashing during the presentation check. The individual nested durations were
-not measured.
+The target now runs core 0.3.33-dev/recovery v35 from CI-passing commit
+`b520d5fe33129abd2a50e365a844a88f314f05f2`. Its update passed operation-scoped
+live, staged, and post-publication integrity checks and preserved the approved
+reference, but took 198.346 s (208.803 s through menu readiness), exceeding the
+120 s maximum. Target startup/metadata was 0.891 s, submenu/return 0.192/0.022 s,
+and installed-feature display 0.008 s. Fluidd/Mainsail/Camera health measured
+5.101/4.182/4.324 s; Fluidd exceeded the 5 s limit by 0.101 s. A focused
+0.3.34-dev/recovery-v36 candidate adds timings for previously unmeasured update
+phases, removes one redundant post-check ownership pass, and removes one
+duplicate Klipper readiness query from frontend health. UI tests pass 34/34 and
+the targeted registry-reuse test passes offline. Corrective CI/package/target
+acceptance are pending; the core-update performance limit remains failed.
 
-A local offline-tested correction separates reference-manifest identity from
-comprehensive reference content auditing and applies the operation-scoped path
-to core update checks. Live native roots and the relevant Fluidd presentation
-trees remain verified. Explicit integrity audits and recovery still verify
-complete reference contents. Focused offline results are in the test register;
-the corrected package and target timing are pending. The published baseline is
-`50bc90b399715bd8e719c8a0fbce855975775eb5` with passing Actions run
-`48776944361`; current edits are not yet published.
+## Core architecture candidate — 11 December 2026
 
-## Active architecture candidate — 11 December 2026
-
-Master Assignment 01 has an offline implementation candidate in source
+Master Assignment 01's installed implementation began from source
 0.3.33-dev / recovery v35. Startup/menu presentation reads metadata only;
 ordinary feature operations use affected-file and dependency scope; feature
 transactions stage one owned tree; core updates relocate the existing verified

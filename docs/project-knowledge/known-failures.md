@@ -1,5 +1,35 @@
 # Known failures and recovery findings
 
+## Corrected pre-publication timing-wrapper keyword collision — 11 December 2026
+
+The first consolidated run of the `0.3.34-dev` candidate found that the timing
+wrapper's formal parameter names collided with forwarded `ui` and `operation`
+keywords used by core staging calls. That caused update-fixture exceptions and
+two interrupted-recovery assertions to receive the wrong failure point. The
+wrapper parameters were renamed without changing the wrapped operations; the
+final consolidated suite then passed 442 tests with four existing skips. No
+package was published or installed with the defective wrapper.
+
+## Master Assignment 02 — first physical core update exceeded its maximum — 11 December 2026
+
+The authorized 0.3.33-dev/recovery-v35 update completed with its scoped
+pre-/post-publication checks passing and preserved the approved reference, but
+took 198.346 s; the ready menu was returned after 208.803 s. This exceeds the
+120 s core-update limit. Recorded subchecks were incoming live integrity
+27.431 s, staged verification 22.165 s, and post-publication verification
+20.453 s. Staging durability, active add-on service stop/start/readiness,
+history, and cleanup were not individually timed in that execution. Their
+contribution is unknown and must be measured, not inferred. No transaction
+remains active and no rollback occurred. A focused candidate adds those phase
+timings and removes one redundant ownership verification after the post-check.
+The performance failure remains open until a corrective target update passes.
+
+The first explicit target health measurement also found Fluidd at 5.101 s
+through menu readiness, 0.101 s above the 5 s maximum; Mainsail (4.182 s) and
+Camera (4.324 s) met the maximum. The candidate removes one duplicate Klipper
+status query and adds nested native/feature health timings. Target confirmation
+is pending.
+
 ## Master Assignment 02 — incoming checker helper archive mode — 11 December 2026
 
 The exact incoming operation-scoped checker ran read-only on the printer for
