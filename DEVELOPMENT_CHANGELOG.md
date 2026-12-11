@@ -1,5 +1,21 @@
 # Development changelog
 
+## Master Assignment 02 — measured service startup and concurrent readiness candidate — 11 December 2026
+
+- Commit `bbb553f` installed core `0.3.34-dev` / recovery v36 and passed
+  operation-scoped integrity and reference-preservation checks. The measured
+  core update took 184.841 s (195.990 s through menu exit), above the 120 s
+  limit. Service stop and start/check phases took 19.865 and 60.889 s.
+- After the update, read-only checks reported native Moonraker/Klipper ready,
+  printer standby, and Fluidd 4408/Mainsail 4409 HTTP 200. Scoped service health
+  took 3.578 s (Fluidd), 4.124 s (Mainsail), and 3.623 s (Camera).
+- The pending `0.3.35-dev` / v37 candidate concurrently manages the independent
+  owned services and their independent post-start readiness probes, retaining
+  Fluidd's exact route restoration behavior. Focused Mainsail lifecycle,
+  bootstrap and UI suites pass; the consolidated Ubuntu WSL/Python 3.14.4
+  suite passes 443 tests with four existing skips in 24.517 s. CI and target
+  performance are pending.
+
 ## Master Assignment 02 — first target update and focused timing correction — 11 December 2026
 
 - Installed core `0.3.33-dev` / recovery v35 from CI-passing commit `b520d5f`.

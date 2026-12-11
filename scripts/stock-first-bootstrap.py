@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.34-dev"
+APP_VERSION = "0.3.35-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -507,8 +507,8 @@ def validate_registry_data(registry, app_root, verify_files=True):
 
 def manage_registered_addon_services(registry, action, *, install_root=None,
                                      runner=subprocess.run, timeout=20,
-                                     fluidd_route_restorer=None):
-    """Stop/start only exact registered add-on procd definitions."""
+                                     fluidd_route_restorer=None, progress=None):
+    """Manage exact registered add-on services concurrently and verify each."""
     if action not in ("start", "stop"):
         raise RuntimeError("Invalid managed service action")
     install_root = os.path.abspath(install_root or
@@ -525,7 +525,8 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         if allowed.get(init_path, (None,))[0] != "file" or entry is None:
             raise RuntimeError("An active add-on service lacks exact registered procd ownership")
         active.append((feature_id, init_path))
-    for feature_id, init_path in active:
+    def run_service_action(feature_id, init_path):
+        started = time.monotonic()
         result = runner([init_path, action], check=False,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         text=True, timeout=timeout)
@@ -550,10 +551,25 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                 restore = getattr(service, "restore_registered_fluidd_route", None)
                 if restore is not None:
                     restore(install_root)
+        return feature_id, time.monotonic() - started
+
+    if active:
+        # These independently owned services use distinct processes and ports.
+        # Fluidd's route restoration remains bound to its own completed stop
+        # action; Moonraker, Klipper, and Creality services are not managed here.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=len(active)) as pool:
+            action_timings = list(pool.map(
+                lambda item: run_service_action(*item), active))
+        if progress is not None:
+            for feature_id, elapsed in action_timings:
+                progress.progress("[TIME] Registered {} {}: {:.3f} s".format(
+                    feature_id.capitalize(), action, elapsed))
     if action == "start":
-        for feature_id, _init_path in active:
+        def verify_service(feature_id, _init_path):
             if feature_id not in ("fluidd", "mainsail", "camera"):
-                continue
+                return feature_id, 0.0
+            started = time.monotonic()
             service_path = os.path.join(
                 install_root, "scripts", "stock-first-feature-service.py")
             spec = importlib.util.spec_from_file_location(
@@ -625,6 +641,19 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             else:
                 raise RuntimeError("{} did not recover after the core update".format(
                     feature_id.capitalize()))
+            return feature_id, time.monotonic() - started
+
+        # All services have been started before readiness checks begin. Probe
+        # their independent endpoints together so a slow frontend does not
+        # add its complete bounded timeout to every other feature's startup.
+        if active:
+            with ThreadPoolExecutor(max_workers=len(active)) as pool:
+                health_timings = list(pool.map(
+                    lambda item: verify_service(*item), active))
+            if progress is not None:
+                for feature_id, elapsed in health_timings:
+                    progress.progress("[TIME] Registered {} readiness: {:.3f} s".format(
+                        feature_id.capitalize(), elapsed))
 
 
 def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
@@ -1292,7 +1321,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v36"
+RECOVERY_STORE = "approved-recovery-v37"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2628,7 +2657,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             _timed_step(ui, "Stopping registered add-on services",
                 manage_registered_addon_services,
                 previous_registry, "stop", install_root=install,
-                fluidd_route_restorer=route_restorer)
+                fluidd_route_restorer=route_restorer, progress=ui)
         features_to_publish, moved_tree = _timed_step(
             ui, "Relocating and verifying installed features",
             _relocate_installed_features, install, stage, previous_registry, feature_tree)
@@ -2694,7 +2723,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 start_registry["features"].pop("camera", None)
             _timed_step(ui, "Starting and checking registered add-on services",
                 manage_registered_addon_services,
-                start_registry, "start", install_root=install)
+                start_registry, "start", install_root=install, progress=ui)
         if not _timed_step(ui, "Permanent history append", _append_library_history,
                 source_root, udisk_root, "core_update", {
                 "result": "verified", "version": APP_VERSION}):

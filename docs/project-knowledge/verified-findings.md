@@ -1,5 +1,27 @@
 # Verified findings
 
+## Master Assignment 02 — second controlled target update — direct target evidence — 11 December 2026
+
+Commit `bbb553f1b74028ddba151ddb98ccdfc1548f6ca1` installed core
+`0.3.34-dev` / recovery v36 after target-side package digest and Python 3.9
+syntax validation. Actions 48802194011 passed both configured Python jobs.
+The update preserved the approved reference, passed scoped live/staged/post
+integrity checks, completed without an active journal, and did not modify native
+files. Direct read-only state afterward: Moonraker/Klipper ready, print state
+standby, idle timeout Ready, Fluidd 4408 and Mainsail 4409 HTTP 200.
+
+Target update time was 184.841 s and menu exit time 195.990 s. The largest timed
+subphase was add-on service start/readiness at 60.889 s, with stop at 19.865 s;
+the previous code combined service timings and did not identify one slow
+feature. Live/staged/post integrity checks were 24.943/18.913/21.251 s. Current
+read-only feature health was Fluidd/Mainsail/Camera 3.578/4.124/3.623 s. A
+`0.3.35-dev` / v37 candidate now dispatches independent registered add-on
+service operations and readiness probes concurrently and emits each feature's
+duration. Focused offline results are Mainsail lifecycle 28/28, bootstrap
+118/118, and UI 34/34. The consolidated suite passed 443 tests in 24.517 s
+with four existing Node-dependent skips. This is offline evidence only; CI and
+target timing remain pending.
+
 ## Master Assignment 02 — first controlled target update — direct target evidence — 11 December 2026
 
 The exact package built from CI-passing commit `b520d5fe33129abd2a50e365a844a88f314f05f2` installed core `0.3.33-dev` and recovery v35 on the authorized K2 Plus. The updater reported success, the approved reference comparison passed, and the incoming live, staged, and post-publication operation-scoped integrity checks passed. The post-update read-only query reported native Moonraker `standby`, idle timeout `Ready`, and Klipper `ready`; Full Fluidd 4408 and Mainsail 4409 returned HTTP 200. No transaction journal or updater remained. These scoped checks are not a comprehensive stock audit and do not establish camera playback.

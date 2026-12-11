@@ -8,6 +8,19 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — second controlled core update and service timing — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Source/package and CI | **PASS:** commit `bbb553f1b74028ddba151ddb98ccdfc1548f6ca1`; Git ZIP 3,165,286 bytes, SHA-256 `d31e20ec3d1dd85f2000eda9e1171918f043dc96683171c555cca495033a5260`; target extracted component digest `0a98d28d7ea6d4011d3ddabd2e2d42c9b11cea2b4c41f55eb2a91de4755a6c2e`; target Python 3.9 syntax pass. Actions run 48802194011 passed Python 3.9.25 and 3.15.2. | Fresh target state and transaction gate passed before transfer/update. Previous stages and references were preserved. |
+| Core/recovery update | **PASS (installation and scoped checks):** core `0.3.34-dev`, recovery v36. Approved stock reference preserved; live, staged and post-publication checks passed; no native files changed. | Update took 184.841 s; through menu exit 195.990 s. **Performance FAIL** against 120 s. |
+| Measured update phases | **PASS individually, operation FAIL:** incoming hash .204 s; source syntax 4.812 s; automatic preflight 1.780 s; incoming recheck .190 s; initial ownership 4.460 s; live checker ownership 4.584 s; live stock check 24.943 s; staged verification 18.913 s; reference identity 5.071 s; retained recovery publication 1.320 s; prepublication ownership 4.412 s; feature-tree identity 2.311 s; stage durability .051 s; feature relocation/metadata 2.688/1.087 s; root exchange .006 s; post-publication check 21.251 s; service stop 19.865 s; service start/readiness 60.889 s; history .591 s; cleanup .340 s. | Startup/service phase prior to this correction did not expose per-service times; no individual service is asserted as the cause. |
+| Post-update target state | **PASS (read-only):** core v34/v36; Moonraker/Klipper ready, printer standby, idle-timeout Ready; Fluidd 4408 and Mainsail 4409 HTTP 200; no core/feature/camera transaction journal. | Menu's own printer-state presentation read `UNKNOWN` while the direct native API read-only state query returned standby; operation gate used the direct query. |
+| Startup/navigation/health | **PASS:** startup/metadata 0.505–1.360 s, render .014–.031 s; submenu/return earlier on the same architecture .192/.022 s, installed-feature display .008 s; current read-only health: Fluidd 3.578 s, Mainsail 4.124 s, Camera 3.623 s. | Startup and health are below 3 s/5 s limits; submenu and display values are earlier accepted target measurements. No hardware controls were used. |
+| Focused service-manager correction | **PASS (offline Ubuntu WSL/Python 3.14.4):** Mainsail lifecycle 28/28, bootstrap 118/118, UI 34/34. New barrier-based fixture verifies independent registered start actions and scoped readiness execute concurrently. | Offline evidence only; target concurrency timing remains unverified. |
+| Final consolidated offline regression | **PASS:** 443 tests in 24.517 s; four existing Node-dependent cases skipped in Ubuntu WSL/Python 3.14.4. | GitHub CI remains the Python 3.9.25/3.15.2 validation. |
+| Corrective candidate | **PENDING:** core `0.3.35-dev` / recovery v37 concurrently dispatches only exact registered add-on procd actions and checks each service's bounded readiness in parallel, with per-service timing output. Fluidd route restoration remains bound to Fluidd stop. | CI, fresh package, target preflight/update and target per-service timings remain pending. The 120 s limit is still failed. |
+
 ## Master Assignment 02 — first controlled target update — 11 December 2026
 
 | Check | Result | Scope and limitation |

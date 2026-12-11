@@ -824,6 +824,71 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                     "/tmp/scoped-health-" + feature_id,
                     "verified-bootstrap", {"verified_transaction": True})])
 
+    def test_core_update_manages_independent_services_concurrently(self):
+        action_barrier = threading.Barrier(2)
+        health_barrier = threading.Barrier(2)
+        configured = []
+        checked = []
+        modules = {}
+        for feature_id in ("mainsail", "camera"):
+            module = types.ModuleType("{}_parallel_health".format(feature_id))
+            module.PROCD_HEALTH_TIMEOUT = 2.0
+            module.SCOPED_POST_TRANSACTION_HEALTH = True
+            module.configure_feature = lambda selected: configured.append(selected)
+            module._load_bootstrap_module = lambda _root: "verified-bootstrap"
+
+            def health(_root, _bootstrap, *, verified_transaction, _id=feature_id):
+                self.assertTrue(verified_transaction)
+                health_barrier.wait(timeout=2.0)
+                checked.append(_id)
+                return True
+
+            module.procd_health = health
+            modules[feature_id] = module
+
+        class FixtureLoader:
+            def __init__(self, module):
+                self.module = module
+
+            def create_module(self, _spec):
+                return self.module
+
+            def exec_module(self, _module):
+                return None
+
+        def make_spec(name, _path):
+            feature_id = next(item for item in modules if item in name)
+            return importlib.machinery.ModuleSpec(
+                name, FixtureLoader(modules[feature_id]))
+
+        registry = {"features": {
+            feature_id: {
+                "transaction_state": "active",
+                "service_resources": [{
+                    "path": "/etc/init.d/stock-first-" + feature_id}],
+            }
+            for feature_id in modules
+        }}
+        actions = []
+
+        def runner(argv, **_kwargs):
+            action_barrier.wait(timeout=2.0)
+            actions.append(tuple(argv))
+            return type("Result", (), {"returncode": 0})()
+
+        with mock.patch.object(
+                bootstrap.importlib.util, "spec_from_file_location", make_spec):
+            bootstrap.manage_registered_addon_services(
+                registry, "start", install_root="/tmp/parallel-service-fixture",
+                runner=runner)
+
+        self.assertEqual(set(actions), {
+            ("/etc/init.d/stock-first-mainsail", "start"),
+            ("/etc/init.d/stock-first-camera", "start"),
+        })
+        self.assertEqual(set(configured), set(modules))
+        self.assertEqual(set(checked), set(modules))
+
     def test_core_update_can_verify_legacy_fluidd_rollback_profile(self):
         legacy = type("LegacyFluiddService", (), {
             "FEATURE_ID": "fluidd",

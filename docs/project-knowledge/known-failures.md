@@ -1,5 +1,17 @@
 # Known failures and recovery findings
 
+## Core 0.3.34 update remains over the 120-second maximum — 11 December 2026
+
+The target update completed and passed operation-scoped live, staged, and
+post-publication checks, but measured 184.841 s (195.990 s through menu exit).
+Measured live/staged/post checks were 24.943/18.913/21.251 s. The combined
+registered add-on service stop/start/readiness phases were 19.865/60.889 s.
+The previous candidate did not report timings per service, so no single
+service is yet identified as the cause. The `0.3.35-dev` / recovery-v37
+candidate runs the independent service commands and bounded health probes in
+parallel and emits per-feature timings. Performance remains FAIL until the
+corrective target update meets 120 s.
+
 ## Corrected pre-publication timing-wrapper keyword collision — 11 December 2026
 
 The first consolidated run of the `0.3.34-dev` candidate found that the timing

@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## Run independent add-on service actions and readiness checks concurrently — 11 December 2026
+
+The physical `0.3.34-dev` core update measured 60.889 s in the combined
+registered-service stop/start/readiness area. Fluidd, Mainsail, and Camera use
+separate owned procd definitions and ports, with native Moonraker/nginx already
+verified as prerequisites; they do not depend on one another. The next core
+candidate dispatches only those registered add-on actions concurrently and
+checks each service's own bounded readiness concurrently after all starts have
+completed. Fluidd's own stop still completes its exact native-route restoration
+before core publication. Native Creality services are never included. Per-
+feature elapsed times remain visible to identify any remaining slow component.
+
 ## Timing wrappers must not reserve forwarded operation keywords — 11 December 2026
 
 The core-update timing helper accepts a progress reporter, timing label, and

@@ -1,5 +1,17 @@
 # Unresolved questions
 
+## Master Assignment 02 — core update service-management overrun — 11 December 2026
+
+- Core `0.3.34-dev` / recovery v36 update measured 184.841 s (195.990 s
+  through menu exit), above the 120 s limit. The largest timed block was
+  registered add-on service start/readiness at 60.889 s, with service stop at
+  19.865 s. Per-feature timings were not emitted, so the exact slow service or
+  sub-step is unresolved.
+- The `0.3.35-dev` / v37 candidate manages independent add-on service actions
+  and readiness checks concurrently and records their individual durations.
+  Final suite, CI, target update, per-service timings and the 120 s acceptance
+  result remain pending.
+
 ## Master Assignment 02 — correct core-update and Fluidd health timings — 11 December 2026
 
 - The first authorized target update to core 0.3.33-dev/recovery-v35 succeeded

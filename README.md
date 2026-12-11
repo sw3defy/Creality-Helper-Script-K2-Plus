@@ -2,23 +2,23 @@
 
 ## Current development checkpoint — 11 December 2026
 
-**Master Assignment 02 is active.** The owner authorized a controlled core
-update; motion, homing, heating, calibration, printing, CFS actuation, firmware
-changes, and reboot remain prohibited. Commit `b520d5f` passed CI on Python
-3.9.25 and 3.15.2 and was installed as core `0.3.33-dev` / recovery `v35`.
-The update preserved the approved reference and passed its operation-scoped
-live, staged, and post-publication integrity checks, but took 198.346 seconds
-(208.803 seconds through the ready menu), exceeding the 120-second maximum.
-Target menu measurements were startup/metadata 0.891 s, render 0.035 s,
-Fluidd submenu/return 0.192/0.022 s, and installed-feature display 0.008 s.
-Mainsail and Camera health actions took 4.182 and 4.324 s; Fluidd health took
-5.101 s and exceeded the 5-second maximum by 0.101 s. A focused corrective
-candidate (`0.3.34-dev` / recovery `v36`) removes one duplicate post-check
-ownership pass, removes a duplicate Klipper readiness request from frontend
-health, and adds target phase timing for the unmeasured update work. It is not
-yet published or deployed. Its final consolidated Ubuntu WSL/Python 3.14.4
-suite passes 442 tests with four existing Node-dependent skips (24.199 s).
-GitHub CI, package identity, and corrected target measurements remain pending.
+**Master Assignment 02 is active.** The owner authorized controlled core
+updates; motion, homing, heating, calibration, printing, CFS actuation, firmware
+changes, and reboot remain prohibited. Commit `bbb553f` passed CI on Python
+3.9.25 and 3.15.2 and installed core `0.3.34-dev` / recovery `v36`. It
+preserved the approved reference and passed scoped integrity checks, but the
+update took 184.841 seconds and returned to the menu after 195.990 seconds,
+failing the 120-second maximum. The measured registered-service management
+phase was 60.889 s; stopping services took 19.865 s. Live, staged and
+post-publication integrity took 24.943, 18.913 and 21.251 s. Startup took
+0.505–1.360 s, menu rendering 0.014–0.031 s, and return after a health action
+0.079–0.104 s. Current Fluidd, Mainsail and Camera health checks took 3.578,
+4.124 and 3.623 s. A focused `0.3.35-dev` / recovery `v37` candidate runs the
+independent owned add-on service actions and readiness checks concurrently and
+reports each service's actual time. Its focused lifecycle/bootstrap/UI tests
+pass, and its final consolidated Ubuntu WSL/Python 3.14.4 suite passes 443
+tests with four existing Node-dependent skips (24.517 s). GitHub CI, package
+identity, and target timing remain pending.
 These are printer measurements; workstation tests do not establish target
 performance.
 

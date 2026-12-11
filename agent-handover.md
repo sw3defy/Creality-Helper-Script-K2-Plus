@@ -1,4 +1,16 @@
-## Current checkpoint — Master Assignment 02 physical performance acceptance (11 December 2026)
+## Current checkpoint — Master Assignment 02 service timing correction (11 December 2026)
+
+This checkpoint supersedes conflicting status in historical handover entries below.
+
+- **Writer slot: Codex active.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`. Published HEAD `bbb553f1b74028ddba151ddb98ccdfc1548f6ca1`; remote matched. Actions run 48802194011 passed Python 3.9.25 and 3.15.2. HFR 0/3. Preserve untracked user artifact `\357\201\234/` unchanged and unstaged.
+- Owner authorizes corrected core packages and controlled update; motion, homing, heating, calibration, printing, CFS actuation, firmware modification, and reboot remain prohibited. No desktop interaction. Read-only idle/transaction gate passed immediately before the completed update.
+- Target now runs core `0.3.34-dev` / recovery v36. Commit bbb553f package: 3,165,286 bytes, SHA-256 `d31e20ec3d1dd85f2000eda9e1171918f043dc96683171c555cca495033a5260`, extracted component digest `0a98d28d7ea6d4011d3ddabd2e2d42c9b11cea2b4c41f55eb2a91de4755a6c2e`. Unique stage `master-assignment-02-bbb553f` and every previous staging/reference/recovery artifact are preserved.
+- The update preserved the approved reference and passed scoped live/staged/post-publication checks, but **performance FAIL**: core 184.841 s, menu exit 195.990 s (>120 s). Service stop/start-readiness were 19.865/60.889 s; live/staged/post checks 24.943/18.913/21.251 s. No transaction or updater remains.
+- Post-update read-only state: Moonraker/Klipper ready, print standby, idle-timeout Ready; Fluidd 4408/Mainsail 4409 HTTP 200. Current feature health: Fluidd 3.578 s, Mainsail 4.124 s, Camera 3.623 s. Menu printer-state label is UNKNOWN although the direct native API read-only query reports standby.
+- Current local candidate is core `0.3.35-dev` / recovery v37. It concurrently dispatches exact registered add-on procd actions and bounded independent health checks, reporting individual timings; Fluidd route restoration remains associated with its own stop. Focused offline results: Mainsail lifecycle 28/28, bootstrap 118/118, UI 34/34. Final Ubuntu WSL/Python 3.14.4 suite passed 443 tests with four existing Node-dependent skips in 24.517 s.
+- **Next action:** verify source/archive line endings and the complete tracked diff; commit/push named tracked files only (never stage `\357\201\234/`), monitor CI for both versions, prepare/hash the package, then immediately repeat idle/transaction preflight before installation. Use per-service timings to confirm whether the 120 s limit is met; continue focused correction if needed. No motion, heater, homing, calibration, print, CFS, firmware or reboot action.
+
+## Historical checkpoint — first Master Assignment 02 target update (11 December 2026)
 
 This checkpoint supersedes conflicting status in historical handover entries below.
 

@@ -1,5 +1,21 @@
 # Project knowledge
 
+## Master Assignment 02 — current physical performance checkpoint (11 December 2026)
+
+The target currently has core `0.3.34-dev` / recovery v36 installed from
+CI-passing `bbb553f`. Its update passed scoped checks and preserved the
+reference, but took 184.841 s (195.990 s through menu exit), above the 120 s
+maximum. Service management took 60.889 s to start/check and 19.865 s to stop
+the active add-ons; live/staged/post-publication stock checks took 24.943,
+18.913 and 21.251 s. Afterward, Moonraker/Klipper were ready, printer state was
+standby, and Full Fluidd/Mainsail returned HTTP 200. Scoped Fluidd/Mainsail/
+Camera health took 3.578/4.124/3.623 s. Candidate `0.3.35-dev` / recovery v37
+concurrently manages independently owned services and checks while preserving
+Fluidd route restoration; the final Ubuntu WSL/Python 3.14.4 suite passes 443
+tests with four existing Node-dependent skips in 24.517 s. CI, corrective
+package and target timing remain pending. See the latest test-register entry;
+older checkpoint sections below remain historical.
+
 ## Master Assignment 02 — current performance checkpoint (11 December 2026)
 
 The target now runs core 0.3.33-dev/recovery v35 from CI-passing commit
