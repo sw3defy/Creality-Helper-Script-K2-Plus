@@ -1,6 +1,6 @@
 # Creality K2 Plus — Helper Script
 
-## Development status — 8 December 2026
+## Development status — 11 December 2026
 
 **Public installation and executable releases are disabled.** Do not run legacy installer commands or treat current development work as a production release. Existing installations are not automatically changed.
 
@@ -16,15 +16,17 @@ These are architectural requirements, not a declaration of physical feature acce
 
 ### Current development evidence
 
-**Development update — 8 December 2026**
+**Development update — 11 December 2026**
 
-Full Fluidd (4408) and Full Mainsail (4409) have demonstrated concurrent operation with Creality Print during an extended native print, as reported on 6 December. Broader acceptance remains pending.
+Full Fluidd (4408) and Full Mainsail (4409) have demonstrated concurrent operation with Creality Print during extended printing. Broader acceptance remains pending.
 
-Option 05 camera source integration is complete: the candidate core 0.3.22-dev / independent recovery v24 retains the proven Creality go2rtc source, restricts camera access, supports existing trusted clients without mandatory user accounts, and integrates reversible nginx routing on 4408 and 4409. Native Moonraker source, configuration and trust policy remain unchanged in the proposed correction. [CI run 48143001613](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/48143001613) passed 385 tests on each of Python 3.9.25 and 3.15.2; the [published checkpoint](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/008b9e87fe9710b172c4f31a966dc15e4d6afd33) also passed CI.
+The owner reports that core 0.3.31-dev / recovery v33 is installed, Mainsail live camera preview works after repair, and native Creality camera access remains functional. Fluidd camera preview and automatic dashboard integration are not accepted. The core update took approximately 22 minutes and camera repair approximately 45 minutes after confirmation; these timings are unacceptable.
 
-Physical acceptance is still pending. The next step is read-only target nginx inspection and exact route-diff review before deployment approval. Live video, snapshots, reconnect, simultaneous viewing, resource use and Fluidd camera profile persistence remain unverified. The OrcaSlicer upload HTTP 404 on Mainsail 4409 is queued for correction after camera acceptance; Fluidd upload remains unverified. Option 06 has not started. The Home-Z incident cause remains unresolved; physical motion testing remains suspended.
+**Development priority: complete core architecture redesign.** Physical installations, updates and repairs are suspended until performance is corrected and the owner authorizes validation. The new shared transaction engine must use scoped verification, feature-specific staging, reusable recovery assets, real progress reporting and targeted tests without compromising native behavior or independent recovery.
 
-Legacy support is discontinued. Public installation and executable releases remain disabled; no release date is announced. Thank you for your patience and contributions.
+Performance targets (preferred / maximum, excluding external download and user input time): startup 1/3 seconds; submenu and return 0.2/1 seconds; install/update/repair 15/60 seconds; core update 30/120 seconds; first installation including stock reference 60/120 seconds. These are requirements, not achieved benchmarks. Physical acceptance remains pending.
+
+Camera dashboard integration, OrcaSlicer upload compatibility and remaining menu options follow the redesign. Home-Z remains unresolved and motion testing suspended. Legacy support is discontinued; public installation and executable releases remain disabled. No release date is announced. Thank you for your patience and contributions.
 
 ### History and links
 
