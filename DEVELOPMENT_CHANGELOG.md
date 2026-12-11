@@ -1,5 +1,35 @@
 # Development changelog
 
+## Master Assignment 02 — transaction-scoped update verification candidate — 11 December 2026
+
+- The 0.3.38-dev/v40 physical update completed, but took 407.372 s including
+  210.760 s of pending-journal recovery. The clean update portion was
+  196.612 s, over the 120-second maximum. The phase record shows duplicated
+  service actions, duplicate ownership checks and post-publication owned-file
+  hashing as the main avoidable work; ordinary package copying and input
+  digests were negligible.
+- Core 0.3.39-dev / recovery v41 captures an inode-and-metadata identity for
+  the verified installation and its Linux mount, reuses the ownership result
+  through the exclusive transaction, and proves the post-exchange root,
+  registry and complete staged-tree identity without repeating owned-file
+  hashes. It reuses registry-verified feature hashes while retaining a content
+  digest after feature relocation, durable journaling, operation-scoped live
+  stock checks before and after publication, byte-identical reference
+  comparison, service readiness and rollback.
+- A core update that changes only the updater no longer triggers services whose
+  loaded runtime helpers are unchanged. Fluidd, Mainsail and Camera still
+  receive bounded post-update readiness checks; native services are unaffected.
+- Focused offline tests pass 10/10 on Python 3.9.25 (2.320 s) and 3.15.2
+  (2.198 s). The consolidated offline suite has also passed; Node-enabled CI
+  and new physical timing remain pending. The installed v40 target was left
+  healthy; the v41 package has not
+  been transferred or installed.
+- Consolidated offline suite: 458 tests discovered on Python 3.9.25
+  (35.866 s) and 3.15.2 (36.843 s); 453 passed and 5 environment-dependent
+  tests skipped in each run: four Node.js fixtures and one isolated mount
+  namespace case unavailable under container privileges. Node-enabled GitHub CI
+  remains the full integration check.
+
 ## Master Assignment 02 — restartable recovery and supervisor journal fix in progress — 11 December 2026
 
 - The v39 physical attempt failed after 793.458 seconds, including pending

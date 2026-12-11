@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.38-dev"
+APP_VERSION = "0.3.39-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1440,7 +1440,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v40"
+RECOVERY_STORE = "approved-recovery-v41"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2185,14 +2185,149 @@ def _verify_install_ownership(path):
 def _verify_staged_update_tree(path, checker=None):
     """Verify staged ownership without rescanning unchanged native stock.
 
-    Live stock is checked before staging and after publication. Staging copies
-    only the package and preserves the approved reference byte-for-byte, so a
-    third native scan is redundant. Registered staged files remain fully
-    hashed by _verify_install_ownership. Explicit test/caller checkers still
-    run after that scoped staged ownership verification.
+    Registered staged files remain fully hashed by _verify_install_ownership.
+    Live stock is checked by the scoped checker both before and after
+    publication; this function avoids a redundant native scan of the staged
+    copy. Explicit test/caller checkers still run after staged ownership.
     """
     _verify_install_ownership(path)
     return checker(path) == 0 if checker is not None else True
+
+
+def _update_mount_identity(path):
+    """Return the mount identity used to bind a core transaction to UDISK."""
+    path = os.path.realpath(path)
+    info = os.stat(path)
+    statvfs = os.statvfs(path)
+    mount = None
+    if sys.platform.startswith("linux"):
+        def decode_mount_field(value):
+            raw = value.encode(sys.getfilesystemencoding(), "surrogateescape")
+            raw = re.sub(rb"\\([0-7]{3})",
+                         lambda match: bytes((int(match.group(1), 8),)), raw)
+            return os.fsdecode(raw)
+
+        matches = []
+        try:
+            with open("/proc/self/mountinfo", "r", encoding="utf-8",
+                      errors="surrogateescape") as stream:
+                for line in stream:
+                    before, separator, after = line.rstrip("\n").partition(" - ")
+                    fields = before.split()
+                    filesystem = after.split()
+                    if not separator or len(fields) < 5 or len(filesystem) < 2:
+                        raise RuntimeError("The active mount table is malformed.")
+                    mountpoint = decode_mount_field(fields[4])
+                    if (path == mountpoint or
+                            path.startswith(mountpoint.rstrip(os.sep) + os.sep)):
+                        matches.append((len(mountpoint), {
+                            "mount_id": fields[0], "device": fields[2],
+                            "root": decode_mount_field(fields[3]),
+                            "mountpoint": mountpoint,
+                            "filesystem": filesystem[0],
+                            "source": decode_mount_field(filesystem[1]),
+                        }))
+        except OSError as error:
+            raise RuntimeError("The UDISK mount identity cannot be verified.") from error
+        if not matches:
+            raise RuntimeError("The installation path has no identifiable Linux mount.")
+        mount = max(matches, key=lambda item: item[0])[1]
+    return {
+        "device": info.st_dev,
+        "filesystem_id": getattr(statvfs, "f_fsid", None),
+        "block_size": statvfs.f_bsize,
+        "mount": mount,
+    }
+
+
+def _update_tree_metadata_identity(path):
+    """Fingerprint tree shape and inode metadata without rereading file bodies.
+
+    Call only after content ownership verification. The operation lock and this
+    snapshot let a core update reuse those verified hashes while detecting
+    replacement, metadata changes, new paths, mount changes, and registry edits
+    before publication and after the atomic root exchange.
+    """
+    path = os.path.abspath(path)
+    reject_symlink_components(path)
+    root = os.lstat(path)
+    if not stat.S_ISDIR(root.st_mode):
+        raise RuntimeError("The update tree is not a real directory.")
+    records = []
+
+    def record(item, relative):
+        info = os.lstat(item)
+        if stat.S_ISDIR(info.st_mode):
+            kind = "directory"
+            target = None
+        elif stat.S_ISREG(info.st_mode):
+            kind = "file"
+            target = None
+        elif stat.S_ISLNK(info.st_mode):
+            kind = "symlink"
+            target = os.readlink(item)
+        else:
+            raise RuntimeError("An unsupported file type exists in the update tree.")
+        records.append({
+            "path": relative.replace(os.sep, "/"), "type": kind,
+            "device": info.st_dev, "inode": info.st_ino,
+            "mode": stat.S_IMODE(info.st_mode), "uid": info.st_uid,
+            "gid": info.st_gid, "links": info.st_nlink,
+            "size": info.st_size if kind != "directory" else None,
+            "mtime_ns": info.st_mtime_ns if kind != "directory" else None,
+            "ctime_ns": info.st_ctime_ns if kind != "directory" else None,
+            "target": target,
+        })
+
+    record(path, "")
+
+    def walk_error(error):
+        raise RuntimeError("The update tree could not be enumerated.") from error
+
+    for current, directories, files in os.walk(
+            path, topdown=True, followlinks=False, onerror=walk_error):
+        directories.sort()
+        files.sort()
+        for name in directories + files:
+            item = os.path.join(current, name)
+            record(item, os.path.relpath(item, path))
+    registry = os.path.join(path, REGISTRY_NAME)
+    if os.path.lexists(registry):
+        secure_file(registry, 0o600)
+        registry_digest = sha256_file(registry)
+    else:
+        registry_digest = None
+    identity = {"mount": _update_mount_identity(path),
+                "records": records, "registry_sha256": registry_digest}
+    return hashlib.sha256(canonical(identity)).hexdigest()
+
+
+def _verify_published_update(path, expected_inode, expected_registry,
+                             expected_metadata_identity):
+    """Verify the exact staged tree after atomic publication without a stock rescan."""
+    if _update_tree_inode(path) != expected_inode:
+        return False
+    if _update_tree_metadata_identity(path) != expected_metadata_identity:
+        return False
+    registry_path = os.path.join(path, REGISTRY_NAME)
+    secure_file(registry_path, 0o600)
+    registry = load_json_unique(registry_path)
+    validate_registry_data(registry, path, verify_files=False)
+    validate_install_layout(path, registry)
+    return registry == expected_registry
+
+
+def _feature_owned_file_digests(registry):
+    """Return feature-file hashes already verified by the ownership guard."""
+    result = {}
+    for feature in registry.get("features", {}).values():
+        if not isinstance(feature, dict):
+            continue
+        for item in feature.get("owned_paths", ()):
+            relative = item.get("path") if isinstance(item, dict) else None
+            if isinstance(relative, str) and relative.startswith("features/"):
+                result[relative[len("features/"):]] = item["sha256"]
+    return result
 
 
 def _update_tree_inode(path):
@@ -2472,7 +2607,8 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
     return True
 
 
-def _recover_interrupted_updates(udisk_root, install, checker=None):
+def _recover_interrupted_updates(udisk_root, install, checker=None,
+                                 current_registry=None):
     if _recover_core_update_journal(udisk_root, install, checker):
         return True
     backups = sorted(_glob_update_stages(udisk_root))
@@ -2485,7 +2621,8 @@ def _recover_interrupted_updates(udisk_root, install, checker=None):
     # fails, keep the conservative legacy path: fully validate every possible
     # current/backup tree before any exchange, and fail closed on ambiguity.
     try:
-        _verify_install_ownership(install)
+        if current_registry is None:
+            _verify_install_ownership(install)
         return
     except Exception:
         pass
@@ -2581,7 +2718,14 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
 
     def check_with_incoming(path, event="incoming_integrity_check", *,
                             operation_scoped=False):
-        _timed_step(ui, "Affected installation ownership", _verify_install_ownership, path)
+        if (os.path.abspath(path) == os.path.abspath(install) and
+                previous_registry is not None):
+            if _timed_step(ui, "Verified install transaction identity",
+                           _update_tree_metadata_identity, path) != previous_tree_identity:
+                raise RuntimeError("The installed tree or mount changed after ownership verification.")
+        else:
+            _timed_step(ui, "Affected installation ownership",
+                        _verify_install_ownership, path)
         reference = os.path.join(path, *APPROVED_DIR.split("/"))
         checker_path = os.path.join(source_root, "scripts", "integrity",
                                     "stock-integrity-check.py")
@@ -2603,25 +2747,37 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         except Exception:
             return 2
 
-    # Recovery and live-stock validation use the incoming checker only after
-    # the fixed package component set has passed metadata and syntax checks.
+    # Verify a healthy root once, then carry that evidence through journal-less
+    # artifact inspection. If a durable journal exists, recover it first and
+    # verify the restored root afterwards.
+    pending_core_update = os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL))
+    previous_registry = None
+    previous_tree_identity = None
+    if not pending_core_update:
+        previous_registry = _timed_step(
+            ui, "Installed ownership before update", _verify_install_ownership, install)
+        previous_tree_identity = _timed_step(
+            ui, "Installed tree transaction identity",
+            _update_tree_metadata_identity, install)
     recovery_started = time.monotonic()
     recovered_update = _recover_interrupted_updates(
-        udisk_root, install, recovery_checker)
+        udisk_root, install, recovery_checker,
+        current_registry=previous_registry if not pending_core_update else None)
     ui.progress("[TIME] Pending transaction recovery: {:.3f} s".format(
         time.monotonic() - recovery_started))
     if recovered_update:
         if not _append_library_history(source_root, udisk_root, "operation_failure", {
                 "operation": "interrupted_core_update", "recovery_verified": True}):
             raise RuntimeError("The interrupted core update recovery could not be recorded.")
-    previous_registry = _timed_step(
-        ui, "Installed ownership before update", _verify_install_ownership, install)
+    if previous_registry is None or recovered_update:
+        previous_registry = _timed_step(
+            ui, "Installed ownership after recovery", _verify_install_ownership, install)
+        previous_tree_identity = _timed_step(
+            ui, "Recovered tree transaction identity",
+            _update_tree_metadata_identity, install)
     affected_service_ids = _timed_step(
         ui, "Affected add-on service comparison",
         _core_update_affected_services, previous_registry, source_root)
-    _timed_step(ui, "Existing add-on service readiness",
-        manage_registered_addon_services, previous_registry, "verify",
-        install_root=install, progress=ui)
     approved_identity = load_approved_identity(install)
     camera_webcam_journal = os.path.join(
         udisk_root, ".stock-first-camera-webcam-transaction.json")
@@ -2783,16 +2939,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 "package_digest": package_before,
                 "transaction_state": "publishing",
             })
-        if _timed_step(ui, "Pre-publication ownership recheck",
-                       _verify_install_ownership, install) != previous_registry:
-            raise RuntimeError("Installed ownership changed while staging the core update.")
+        if _timed_step(ui, "Pre-publication tree identity",
+                       _update_tree_metadata_identity, install) != previous_tree_identity:
+            raise RuntimeError("Installed files or mount identity changed while staging the core update.")
         if _timed_step(ui, "Pre-publication installation identity",
                        _update_tree_inode, install) != previous_inode:
             raise RuntimeError("The installed directory changed while staging the core update.")
         incoming_inode = _timed_step(ui, "Incoming stage identity", _update_tree_inode, stage)
         feature_root = os.path.join(install, "features")
+        verified_feature_digests = _feature_owned_file_digests(previous_registry)
         feature_tree = (_timed_step(ui, "Installed feature-tree identity",
-                                    _feature_tree_digest, feature_root)
+                                    _feature_tree_digest, feature_root,
+                                    verified_file_digests=verified_feature_digests)
                         if feature_directories(previous_registry) else None)
         durability_started = time.monotonic()
         for root, _dirs, files in os.walk(stage, topdown=False):
@@ -2844,24 +3002,36 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         ui.progress("[TIME] Relocated ownership metadata validation: {:.3f} s".format(
             time.monotonic() - staged_registry_started))
         registry = staged_registry
+        staged_metadata_identity = _timed_step(
+            ui, "Verified incoming tree transaction identity",
+            _update_tree_metadata_identity, stage)
         exchange_started = time.monotonic()
         _rename_exchange(install, stage)
         exchanged = True
         _sync_directory(udisk_root)
         ui.progress("[TIME] Atomic root exchange and parent sync: {:.3f} s".format(
             time.monotonic() - exchange_started))
-        if post_install_checker is not None:
-            installed_check = post_install_checker
-        elif staged_checker is not None:
-            installed_check = staged_checker
+        if post_install_checker is not None or staged_checker is not None:
+            installed_check = (post_install_checker if post_install_checker is not None
+                               else staged_checker)
+            if not _timed_step(ui, "Post-publication verification", _verify_install_tree,
+                               install, installed_check, registry):
+                raise RuntimeError("The updated installation failed post-publication verification.")
         else:
-            installed_check = lambda path: run_checker(
-                path, print_output=False, logger=logger,
-                event="installed_post_update_integrity_check",
-                operation_scoped=True)
-        if not _timed_step(ui, "Post-publication verification", _verify_install_tree,
-                            install, installed_check, registry):
-            raise RuntimeError("The updated installation failed post-publication verification.")
+            if not _timed_step(ui, "Post-publication transaction verification",
+                               _verify_published_update, install, incoming_inode,
+                               registry, staged_metadata_identity):
+                raise RuntimeError("The published core tree differs from its verified staged identity.")
+            if _timed_step(ui, "Post-publication live stock integrity", run_checker,
+                           install, print_output=False, logger=logger,
+                           event="installed_post_update_integrity_check",
+                           operation_scoped=True) != 0:
+                raise RuntimeError("The updated installation failed post-publication stock integrity.")
+            if logger:
+                logger.record("installed_post_update_transaction_verification", {
+                    "result": "verified",
+                    "stock_check": "operation-scoped check passed after atomic publication",
+                })
         references_check_started = time.monotonic()
         after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                       for relative in before_refs}
@@ -3110,16 +3280,9 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     if os.path.lexists(install):
         if update:
             ui.progress("Verifying existing installation ownership and references...")
-            pending_update = os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL))
-            if not pending_update:
-                _verify_install_ownership(install)
-                try:
-                    load_approved_identity(install)
-                except (OSError, RuntimeError):
-                    raise RuntimeError("The existing approved firmware identity is invalid.")
             if logger:
                 logger.record("installed_integrity_check_skipped_for_migration", {
-                    "reason": "incoming checker will validate live stock",
+                    "reason": "the update path validates ownership and approved identity once",
                 })
             verified_identity = None
             # startup_checker is retained as a legacy injection seam for the

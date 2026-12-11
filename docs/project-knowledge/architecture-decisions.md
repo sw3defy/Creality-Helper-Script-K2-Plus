@@ -1,5 +1,24 @@
 # Architecture decisions
 
+## Reuse transaction-scoped verification across a core exchange — 11 December 2026
+
+An ordinary core update verifies installed ownership and live native stock
+before staging. While the exclusive operation lock is held, it may reuse that
+ownership proof only when the exact installation tree shape, inode metadata,
+registry digest, device/filesystem identity and Linux mount identity remain
+unchanged. Incoming core files are still hashed and syntax-checked, the staged
+installation receives full registered-file verification, and the moved
+feature tree is content-digested after relocation. Atomic publication is then
+verified by matching the full staged-tree metadata identity, root inode,
+registry structure and exact registry contents. The operation-scoped native
+stock check still runs before and after publication, while the duplicate
+owned-file hash pass is avoided because no native path is published and the
+protected reference bytes are compared before and after. Any identity mismatch
+fails closed and retains journaled recovery. Updates that change a declared
+service runtime dependency still stop and restart only those exact services;
+updater-only changes retain running daemons but perform post-update readiness
+checks. Comprehensive recovery and explicit integrity audits remain unchanged.
+
 ## Prepare registered Fluidd presentation within core-update transaction — 11 December 2026
 
 During a verified schema-2 core exchange, a Full Fluidd supervisor correctly

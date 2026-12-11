@@ -8,6 +8,18 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — transaction-scoped integrity and performance correction (11 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| V40 target recovery/update | **PASS for recovery and installation; FAIL for performance:** v40 recovered the previous journal in 210.760 s and then updated core to 0.3.38-dev. Total invocation 407.372 s; update-only portion 196.612 s, over the 120-second limit. | The pending recovery and normal update are separately timed; the combined invocation also fails any end-to-end 120-second interpretation. The interrupted journal was resolved by the package's journaled recovery, not manual journal changes. |
+| V40 phase profile | **Measured:** input component hashes 0.181 s; syntax 3.711 s; preflight 1.791 s; installed ownership 6.233 s; add-on pre-readiness 7.573 s; operation-scoped live-stock integrity 23.025 s; reference identity 5.380 s; core stage 0.367 s; reference stage 0.151 s; independent recovery publication 0.974 s; prepublication ownership recheck 3.518 s; feature relocation/verification 3.066 s; relocated registry metadata validation 1.102 s; stage durability 0.059 s; stop phase 17.426 s; route activation 30.315 s; concurrent add-on readiness 53.820 s; post-publication verification 19.689 s; history append 1.157 s; atomic exchange 0.008 s. | Service timing includes concurrent subtimers and phases; do not sum overlapping/aggregate values. Package digest repeats were about 0.5 s combined. The primary total is the measured 196.612 s update-only timer. |
+| V40 post-update state | **PASS (read-only target checks):** core 0.3.38-dev; Fluidd 1.38.1, Mainsail 2.19.0, Camera 1.9.15 active; native Moonraker/Klipper ready; print state standby/idle timeout Ready; HTTP 200 on 4408/4409; feature health through menu return 4.068/4.451/3.429 s; no active transaction journal/updater. | Does not verify motion or printing. No reboot occurred. No `.pyc` was present in the checked managed installation tree. |
+| V41 transaction-scoped verification | **PASS (focused offline):** 10/10 tests on Python 3.9.25 (2.320 s) and Python 3.15.2 (2.198 s). | Includes full tree/mount metadata identity change detection, published-tree tamper rejection, one ownership validation across a normal update, preservation of a retained old-stage artifact, existing core rollback/readiness handling, unchanged feature content/identity, service runtime impact, and recovery-bundle migration. Synthetic only. |
+| V41 consolidated offline regression | **PASS:** 458 tests discovered on Python 3.15.2 (36.843 s) and Python 3.9.25 (35.866 s); 453 passed and 5 skipped in each run. | Four skips require Node.js; one requires creating an isolated mount namespace, which container privileges prohibit. The Node-enabled GitHub workflow remains the full integration run. |
+| V41 GitHub Actions / package | **PENDING.** | Do not transfer or install until commit, Actions pass on both Python jobs, exact deployment package SHA verification, and fresh target idle/transaction preflight. |
+| Corrected physical performance update | **PENDING.** | Target update-only must complete through menu return within 120 s. No physical deployment yet. First installation timing remains pending; do not uninstall the healthy target to benchmark it. |
+
 ## Master Assignment 02 — restartable Fluidd transaction-route readiness — 11 December 2026
 
 | Check | Result | Scope and limitation |

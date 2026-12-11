@@ -1,5 +1,53 @@
 # Verified findings
 
+## Master Assignment 02 — v40 target outcome and v41 focused verification (11 December 2026)
+
+The v40 target update completed and left core `0.3.38-dev` installed. It
+recovered the existing schema-2 journal in 210.760 s, then spent 196.612 s in
+the update itself; combined invocation time was 407.372 s. The update therefore
+failed the 120-second performance limit. Afterward the target reported idle
+`standby`/`Ready`, native Klipper ready, HTTP 200 on Full Fluidd 4408 and
+Mainsail 4409, and successful scoped health checks for Fluidd (4.068 s through
+menu return), Mainsail (4.451 s), and Camera (3.429 s). No `.pyc` was present
+under the managed installation at the checked paths; native camera, nginx,
+Moonraker and Klipper processes remained present. These are direct observations
+from that update window, not a new verification of motion or printing.
+
+The timing breakdown attributes the main avoidable update costs to registered
+service stop/restart and Fluidd-route restoration/readiness (17.426 s to stop,
+30.315 s route activation, and 53.820 s aggregate readiness), duplicated
+ownership checking (6.233 s initial, 3.518 s before publication, plus an
+ownership pass inside live-check handling), and post-publication verification
+(19.689 s). Operation-scoped live-stock integrity took 23.025 s; stock
+reference identity 5.380 s; package component digests about 0.5 s combined;
+core staging 0.367 s; approved-reference staging 0.151 s; independent recovery
+publication 0.974 s; feature relocation/verification 3.066 s; history append
+1.157 s; atomic root exchange 0.008 s. Other measured phases were syntax
+3.711 s, preflight 1.791 s, staged verification 0.175 s, prepublication
+ownership 3.518 s, registry metadata validation 1.102 s, core-stage durability
+0.059 s, service stop action 17.426 s, post-publication check 19.689 s, and
+journal/cleanup below 0.5 s each. Some service phase totals include concurrent
+per-service subphases and should not be added together. The authoritative timer
+remains 196.612 s excluding the distinct recovery invocation.
+
+Candidate `9767eb1` (core 0.3.38-dev/recovery-v40) CI passed, and the package
+was installed. Source now advances to core `0.3.39-dev` / recovery `v41`:
+metadata/mount identity is checked under the operation lock to reuse the
+initially verified ownership hashes, staged content and moved features remain
+hashed, the protected reference is compared byte-for-byte, and post-publication
+verifies exact staged tree/root/registry identity while retaining the
+operation-scoped native stock check before and after publication. A bootstrap-only change leaves feature runtime
+dependencies unchanged, so their daemons remain running with readiness checked
+after the exchange. Ten focused offline tests pass on Python 3.9.25 (2.320 s)
+and Python 3.15.2 (2.198 s), including tamper, mount identity, exact post-exchange
+proof, interrupted-readiness rollback, recovery migration and service-impact
+coverage. Consolidated offline regression discovered 458 tests on Python
+3.9.25 (35.866 s) and 3.15.2 (36.843 s); 453 passed and five were skipped in
+each run: four require Node.js and one requires an isolated mount namespace,
+which container privileges prohibit. The Node-enabled GitHub workflow, package
+identity and target timing remain pending;
+v41 has not been packaged or installed.
+
 ## Master Assignment 02 — bytecode quarantine and restartable service recovery correction — 11 December 2026
 
 The owner authorized preservation and quarantine of only

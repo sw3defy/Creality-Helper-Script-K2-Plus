@@ -1,5 +1,25 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — v40 update missed the 120-second limit; v41 correction pending (11 December 2026)
+
+The installed v40 update completed, but its combined invocation measured
+407.372 s: 210.760 s was recovery of the pre-existing interrupted v39 journal,
+and 196.612 s was the subsequent update. The clean update remains a **FAIL**
+against 120 s. Timing data identified repeated ownership checks and the
+post-publication ownership/hash pass, plus service restarts and Fluidd route
+republication, as major costs. The next package changes only the core updater;
+the impact map should leave Fluidd, Mainsail and Camera processes in place.
+Candidate v41 reuses ownership evidence only after transaction-bound tree and
+mount identity matches, proves the staged tree after atomic exchange, and
+retains operation-scoped live-stock checks before and after publication, full
+staged hashes, reference byte comparison, post-update readiness, and recoverable
+journaling. Ten focused offline tests pass on Python 3.9.25 (2.320 s) and
+3.15.2 (2.198 s). The consolidated offline suite discovered 458 tests on both
+versions (453 passed; four Node.js skips and one isolated mount namespace skip
+per run). CI
+and physical timing remain pending. Do not claim the performance objective passed until a fresh
+clean target update through menu return measures at most 120 s.
+
 ## Master Assignment 02 — bytecode integrity block resolved; core recovery remains pending — 11 December 2026
 
 The v39 attempt found the unregistered regular file

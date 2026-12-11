@@ -1,5 +1,40 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+## Master Assignment 02 addendum — measured v40 outcome and v41 candidate (11 December 2026)
+
+The physical v40 invocation recovered the prior interrupted update journal in
+210.760 s and then completed the normal core update in 196.612 s; combined
+duration was 407.372 s. The update-only and combined measurements both fail a
+120-second end-to-end interpretation. Do not combine the recovery duration
+with the update-only timer when describing phase attribution, but report both.
+The phase breakdown in the current test register shows service stop/route
+republication/readiness (including concurrent subtimers), repeated ownership
+validation, and post-publication stock verification as the significant
+avoidable work; package digest and file-copy phases were negligible.
+
+Candidate core 0.3.39-dev/recovery-v41 removes repeated ownership hashing only
+within a valid locked transaction whose installation-tree and mount identity
+remain unchanged. It retains full incoming component hashes/syntax checks,
+operation-scoped live-stock validation before and after publication, complete
+staged owned-file hashes, content verification after feature relocation,
+durable recovery journaling, reference byte comparison, post-update service
+readiness, and exact rollback.
+Post-publication verification binds the atomic root exchange to the full staged
+tree metadata, mount, registry digest/content, and expected root inode without
+repeating the owned-file hash pass. The operation-scoped native stock check
+still runs after publication. Ten focused tests pass on Python 3.9.25 (2.320 s)
+and Python 3.15.2 (2.198 s). The consolidated offline suite discovered 458
+tests on each version (453 passed; four Node.js skips and one isolated mount
+namespace skip) in 35.866 s
+and 36.843 s respectively. Node-enabled CI, package identity, and a fresh target
+performance result are pending. The 120-second
+acceptance limit is not passed until the corrected physical update through
+return to `Select an option:` measures within limit. First-install timing stays
+pending; do not uninstall a healthy installation solely to measure it.
+
+All prior hardware restrictions still apply: no motion, heat, homing,
+calibration, printing, CFS actuation, firmware modification, or reboot.
+
 > **Master Assignment 02 checkpoint, 11 December 2026:** the v39 attempt
 > failed after 793.458 seconds, including pending-journal recovery and two
 > failed recovery attempts. It is not a clean update benchmark; the measured

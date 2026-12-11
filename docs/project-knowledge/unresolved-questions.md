@@ -1,5 +1,27 @@
 # Unresolved questions
 
+## Master Assignment 02 — current candidate and physical timing (11 December 2026)
+
+- The target is on core 0.3.38-dev/recovery v40. The completed update took
+  407.372 s including 210.760 s to recover the earlier interrupted journal;
+  update-only time was 196.612 s and failed the 120-second maximum.
+- Core 0.3.39-dev/recovery v41 contains transaction-scoped identity reuse and
+  exact staged-tree post-publication verification, with native stock checks
+  both before and after publication and one post-update add-on readiness check.
+  Ten focused offline tests pass on Python 3.9.25 (2.320 s) and 3.15.2
+  (2.198 s). The consolidated offline suite discovered 458 tests on each
+  supported Python (453 passed; four Node.js skips and one isolated mount
+  namespace skip per run). The Node-enabled CI run and physical performance
+  acceptance are not yet complete.
+- Will the corrected clean target update finish within 120 s through return to
+  `Select an option:`? This requires one fresh idle and transaction preflight,
+  package from the CI-passing exact commit, and one controlled install.
+- Startup, menu navigation, feature health, and first-install performance are
+  not yet measured under the v41 candidate. First-install timing must remain
+  pending rather than uninstalling the healthy target solely to measure it.
+- All movement, heating, homing, calibration, printing, CFS actuation, firmware
+  modification, and reboot restrictions remain active.
+
 ## Master Assignment 02 — recovery, service health, and performance remain unresolved — 11 December 2026
 
 - The exact unregistered service bytecode path was quarantined under explicit

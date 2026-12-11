@@ -1732,11 +1732,25 @@ class StockFirstBootstrapTests(unittest.TestCase):
                               {"returncode": result})
             return result
 
+        retained_stage = self.udisk / ".stock-first-update-retained-review"
+        retained_stage.mkdir(mode=0o700)
+        retained_marker = retained_stage / "review.txt"
+        retained_marker.write_bytes(b"preserve this unrelated evidence\n")
+
         ui_module = bootstrap._load_ui(str(TESTS.parent))
         output = io.StringIO()
         ui = ui_module.TerminalUI(output, io.StringIO("yes\n"))
+        ownership_calls = []
+        verify_ownership = bootstrap._verify_install_ownership
+
+        def tracked_ownership(path):
+            ownership_calls.append(os.path.abspath(path))
+            return verify_ownership(path)
+
         with mock.patch.object(bootstrap, "run_checker",
-                               side_effect=installed_checker):
+                               side_effect=installed_checker), \
+             mock.patch.object(bootstrap, "_verify_install_ownership",
+                               side_effect=tracked_ownership):
             result = bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
                 update=True, incoming_checker=incoming,
@@ -1744,9 +1758,11 @@ class StockFirstBootstrapTests(unittest.TestCase):
             )
         self.assertEqual(result, str(self.install))
         self.assertEqual(len(incoming_calls), 1)
-        # The live stock checker runs before publication through the incoming
-        # checker and once after publication. Staged ownership hashes validate
-        # the copied package without a third native stock scan.
+        self.assertEqual(ownership_calls.count(os.path.abspath(self.install)), 1)
+        self.assertEqual(retained_marker.read_bytes(), b"preserve this unrelated evidence\n")
+        # Native stock is checked before and after publication. Staged ownership
+        # hashes and the exact post-exchange transaction proof avoid a second
+        # full ownership hash pass.
         self.assertEqual(len(installed_calls), 1)
         self.assertTrue(all(operation_scoped
                             for _app_root, operation_scoped in installed_calls))
@@ -1765,7 +1781,50 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertIn("installed_integrity_check_skipped_for_migration", logs)
         self.assertIn("incoming_integrity_check", logs)
         self.assertNotIn("staged_incoming_integrity_check", logs)
+        self.assertIn("installed_post_update_transaction_verification", logs)
         self.assertIn("installed_post_update_integrity_check", logs)
+
+    def test_update_tree_metadata_identity_detects_file_and_layout_changes(self):
+        with tempfile.TemporaryDirectory(prefix="update-tree-identity-") as temporary:
+            root = pathlib.Path(temporary)
+            owned = root / "owned.py"
+            owned.write_bytes(b"first")
+            owned.chmod(0o600)
+            initial = bootstrap._update_tree_metadata_identity(str(root))
+            self.assertEqual(initial,
+                             bootstrap._update_tree_metadata_identity(str(root)))
+            owned.write_bytes(b"other")
+            self.assertNotEqual(initial,
+                                bootstrap._update_tree_metadata_identity(str(root)))
+            after_content_change = bootstrap._update_tree_metadata_identity(str(root))
+            (root / "unexpected").write_bytes(b"new path")
+            self.assertNotEqual(after_content_change,
+                                bootstrap._update_tree_metadata_identity(str(root)))
+
+    def test_update_tree_metadata_identity_detects_mount_identity_change(self):
+        with tempfile.TemporaryDirectory(prefix="update-mount-identity-") as temporary:
+            initial_mount = bootstrap._update_mount_identity(temporary)
+            with mock.patch.object(bootstrap, "_update_mount_identity",
+                                   return_value=initial_mount):
+                original = bootstrap._update_tree_metadata_identity(temporary)
+            changed_mount = dict(initial_mount)
+            changed_mount["filesystem_id"] = "different mount"
+            with mock.patch.object(bootstrap, "_update_mount_identity",
+                                   return_value=changed_mount):
+                changed = bootstrap._update_tree_metadata_identity(temporary)
+            self.assertNotEqual(original, changed)
+
+    def test_published_update_proof_rejects_changed_tree(self):
+        self.install_first()
+        registry = bootstrap._verify_install_ownership(str(self.install))
+        identity = bootstrap._update_tree_metadata_identity(str(self.install))
+        inode = bootstrap._update_tree_inode(str(self.install))
+        self.assertTrue(bootstrap._verify_published_update(
+            str(self.install), inode, registry, identity))
+        owned = self.install / "bin/stock-first-menu.sh"
+        owned.write_bytes(owned.read_bytes() + b"# changed\n")
+        self.assertFalse(bootstrap._verify_published_update(
+            str(self.install), inode, registry, identity))
 
     def test_declined_migration_preserves_legacy_install_and_approved_reference(self):
         self.install_first()
@@ -2279,7 +2338,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap.validate_registry(str(registry_path), str(self.install))
         # This fixture proves that the core exchange preserves feature bytes;
         # exact service ownership and readiness are exercised separately.
-        with mock.patch.object(bootstrap, "manage_registered_addon_services"):
+        with (mock.patch.object(bootstrap, "manage_registered_addon_services"),
+              mock.patch.object(bootstrap, "_prepare_legacy_fluidd_presentation",
+                                return_value=None)):
             bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
                 startup_checker=lambda _path: 0, update=True,
@@ -2298,17 +2359,22 @@ class StockFirstBootstrapTests(unittest.TestCase):
             root = pathlib.Path(temporary)
             runtime = "scripts/runtime.py"
             fluidd = "scripts/fluidd.py"
+            bootstrap_source = "scripts/stock-first-bootstrap.py"
             (root / "scripts").mkdir()
             (root / runtime).write_bytes(b"same runtime")
             (root / fluidd).write_bytes(b"same fluidd")
+            (root / bootstrap_source).write_bytes(b"old updater")
             impacts = {runtime: frozenset(("fluidd", "mainsail", "camera")),
                        fluidd: frozenset(("fluidd",))}
-            components = {runtime: "bin/runtime.py", fluidd: "bin/fluidd.py"}
+            components = {runtime: "bin/runtime.py", fluidd: "bin/fluidd.py",
+                          bootstrap_source: "bin/stock-first-bootstrap.py"}
             core = {"owned_paths": [
                 {"path": components[runtime], "sha256": hashlib.sha256(
                     b"same runtime").hexdigest()},
                 {"path": components[fluidd], "sha256": hashlib.sha256(
                     b"same fluidd").hexdigest()},
+                {"path": components[bootstrap_source], "sha256": hashlib.sha256(
+                    b"old updater").hexdigest()},
             ]}
             registry = {"features": {
                 bootstrap.CORE_FEATURE_ID: core,
@@ -2326,6 +2392,12 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 (root / runtime).write_bytes(b"changed shared runtime")
                 self.assertEqual(bootstrap._core_update_affected_services(
                     registry, str(root)), {"fluidd", "mainsail", "camera"})
+                (root / runtime).write_bytes(b"same runtime")
+                (root / fluidd).write_bytes(b"same fluidd")
+                (root / bootstrap_source).write_bytes(b"new updater")
+                self.assertEqual(bootstrap._core_update_affected_services(
+                    registry, str(root)), set(),
+                    "An updater-only change must leave unchanged add-on daemons running.")
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
         self.install_first()
@@ -2334,7 +2406,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         core = registry["features"][bootstrap.CORE_FEATURE_ID]
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = (bootstrap_path.read_bytes()
-                      .replace(b'APP_VERSION = "0.3.38-dev"',
+                      .replace(b'APP_VERSION = "0.3.39-dev"',
                                b'APP_VERSION = "0.3.35-dev"')
                       .replace(b'approved-recovery-v40', b'approved-recovery-v37'))
         self.assertNotEqual(old_source, bootstrap_path.read_bytes())
@@ -2411,7 +2483,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)
         self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
-        self.assertEqual(actions, ["verify", "stop", "start", "start"])
+        self.assertEqual(actions, ["stop", "start", "start"])
 
     def test_core_update_preserves_optional_files_and_rolls_back_after_exchange(self):
         self.install_first()

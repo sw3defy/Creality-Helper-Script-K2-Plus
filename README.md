@@ -2,6 +2,33 @@
 
 ## Master Assignment 02 — current performance checkpoint (11 December 2026)
 
+The v40 core update recovered the previous journal and then completed. Its
+combined invocation took 407.372 s, including 210.760 s for the separate
+pending-journal recovery; the update portion was 196.612 s and therefore still
+failed the 120-second limit. The v40 phase breakdown identifies avoidable
+service restarts/readiness and repeated ownership/hash work as major costs.
+Candidate 0.3.39-dev/recovery-v41 binds verified ownership to a
+transaction snapshot of the install tree and Linux mount identity, reuses that
+proof through pre-publication and live-stock validation, and verifies the exact
+staged tree after atomic exchange. Operation-scoped native stock checks still
+run both before and after publication, without repeating the owned-file hash
+pass. Staged owned-file hashes, protected-reference byte comparison, journaled
+rollback and post-update service readiness remain.
+Bootstrap-only changes do not restart unchanged Fluidd, Mainsail or Camera
+services and checks their readiness once after the update. Ten focused offline
+tests pass on Python 3.9.25 (2.320 s) and Python 3.15.2 (2.198 s). The
+consolidated offline suite discovered 458 tests on each version: 453 passed and
+5 were skipped in each run: four Node.js fixtures and one isolated mount
+namespace test that container privileges do not permit. Node-enabled GitHub CI,
+package identity and a new target timing are
+pending. The physical
+installation remains on 0.3.38-dev/recovery-v40 until the candidate is
+published, CI-verified, packaged and installed. Motion, heat, homing,
+calibration, printing, CFS actuation, firmware changes and reboot remain
+prohibited. See the latest test-register entry and performance procedure.
+
+## Master Assignment 02 — current performance checkpoint (11 December 2026)
+
 Core 0.3.37-dev/recovery v39 was verified as commit `888e695` (Actions
 `48828518423`, both Python jobs passed; package SHA-256
 `3afefb2d554a79362e115ab35701e74918e0ff60f7d5504515137a0566a9e395`). Its

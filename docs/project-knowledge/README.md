@@ -1,5 +1,27 @@
 # Project knowledge
 
+## Master Assignment 02 — transaction-scoped core update verification candidate (11 December 2026)
+
+The installed 0.3.38-dev/recovery-v40 update completed, but the measured
+invocation took 407.372 s because it first recovered a pending journal in
+210.760 s and then spent 196.612 s updating. The update-only time exceeds the
+120-second limit. The measured breakdown points to service stop/route
+restoration/restart/readiness and repeated ownership/stock checks, rather than
+package hashing or file copying. Candidate 0.3.39-dev/recovery-v41 reuses
+transaction-verified ownership only while its full metadata tree and mount
+identity remain unchanged, and checks exact staged-tree identity after atomic
+publication without repeating the owned-file hash pass. Registered staged
+content hashes, operation-scoped native stock checks before and after
+publication, protected reference comparison, journaled rollback and add-on
+readiness remain. A bootstrap-only update does
+not restart unchanged service processes. Ten focused offline tests pass on
+Python 3.9.25 (2.320 s) and 3.15.2 (2.198 s). The consolidated offline suite
+discovered 458 tests on Python 3.9.25 (35.866 s) and 3.15.2 (36.843 s): 453
+passed and 5 were skipped in each run: four Node.js fixtures and one isolated
+mount namespace case unavailable under container privileges. Node-enabled CI,
+package identity and target timing remain
+pending. See the current performance procedure and test register.
+
 ## Master Assignment 02 — restartable service-aware core update correction (11 December 2026)
 
 The published 0.3.35-dev / recovery-v37 update failed after publication when
