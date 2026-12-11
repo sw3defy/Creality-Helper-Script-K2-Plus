@@ -767,8 +767,10 @@ class RecoveryManager:
                                      feature_id in ("fluidd", "mainsail", "camera")))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
+            getattr(self.ui, "progress", lambda _message: None)("Verifying printer state, ownership and stock integrity...")
             registry = self._verify_static_feature_preconditions()
             self._reject_unowned_bytecode()
+            getattr(self.ui, "progress", lambda _message: None)("Verifying independent recovery assets...")
             bundle, _manifest = self._retained_bundle()
             old = registry["features"].get(feature_id)
             if (action == "install") != (old is None):
@@ -779,6 +781,7 @@ class RecoveryManager:
             stage = tempfile.mkdtemp(prefix=".stock-first-feature-", dir=self.udisk_root)
             journal_path = os.path.join(self.udisk_root, core.FEATURE_UPDATE_JOURNAL)
             try:
+                getattr(self.ui, "progress", lambda _message: None)("Staging installed files...")
                 shutil.copytree(self.app_root, stage, symlinks=True, dirs_exist_ok=True)
                 if core._verify_install_ownership(stage) != registry:
                     raise RecoveryError("The installed feature tree changed during staging.")
@@ -816,10 +819,12 @@ class RecoveryManager:
                             json.loads(json.dumps(old["service_resources"])))
                     for directory in core.feature_directories(replacement):
                         os.chmod(os.path.join(stage, directory), 0o700)
+                getattr(self.ui, "progress", lambda _message: None)("Verifying staged feature and ownership records...")
                 _write_atomic(os.path.join(stage, core.REGISTRY_NAME), replacement)
                 if (core._verify_install_ownership(stage) != replacement or
                         core._verify_install_ownership(self.app_root) != registry):
                     raise RecoveryError("Optional feature ownership validation failed before publication.")
+                getattr(self.ui, "progress", lambda _message: None)("Synchronizing staged files to storage...")
                 for root, _dirs, names in os.walk(stage, topdown=False):
                     for name in names:
                         with open(os.path.join(root, name), "rb") as stream:
@@ -829,10 +834,12 @@ class RecoveryManager:
                     "stage": os.path.basename(stage), "previous": core._update_tree_inode(self.app_root),
                     "incoming": core._update_tree_inode(stage),
                 })
+                getattr(self.ui, "progress", lambda _message: None)("Publishing feature transaction...")
                 core._rename_exchange(self.app_root, stage)
                 core._sync_directory(self.udisk_root)
                 if fault_hook:
                     fault_hook()
+                getattr(self.ui, "progress", lambda _message: None)("Verifying published feature and recovery integrity...")
                 if (self._verify_static_feature_preconditions() != replacement or
                         core._verify_install_ownership(stage) != registry or
                         self._run_checker_bundle(bundle) != 0):
