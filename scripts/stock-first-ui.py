@@ -197,6 +197,27 @@ class TerminalUI:
     def progress(self, message):
         self.status("INFO", message)
 
+    def operation_progress(self, operation, component, stage, *, elapsed=0.0,
+                           completed=None, total=None, bytes_done=None,
+                           bytes_total=None, speed=None, finished=False):
+        """Show measured progress; never invent completion percentages."""
+        parts = [str(operation), str(component), str(stage)]
+        if (type(completed) is int and type(total) is int and total > 0):
+            percent = max(0, min(100 if finished else 99,
+                                 int(completed * 100 / total)))
+            width = 20
+            filled = min(width, int(percent * width / 100))
+            full = "\u2588" if self.unicode else "#"
+            empty = "\u2591" if self.unicode else "-"
+            parts.append("[{}{}] {}%".format(full * filled, empty * (width - filled), percent))
+            parts.append("Files: {} / {}".format(completed, total))
+        if (type(bytes_done) is int and type(bytes_total) is int):
+            parts.append("Bytes: {} / {}".format(bytes_done, bytes_total))
+        if speed is not None:
+            parts.append("Speed: {:.1f} MB/s".format(max(0.0, float(speed)) / (1024 * 1024)))
+        parts.append("Elapsed: {:.2f}s".format(max(0.0, float(elapsed))))
+        self.progress(" | ".join(parts))
+
     def error(self, message):
         self.status("FAIL", message)
 

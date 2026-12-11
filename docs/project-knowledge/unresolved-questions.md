@@ -1,5 +1,24 @@
 # Unresolved questions
 
+## Master Assignment 01 acceptance gaps — 11 December 2026
+
+- Source 0.3.32-dev/recovery-v34 has not been installed on the printer.
+  Physical maxima for startup, menus, health, feature operations, core update
+  and first install remain unverified while the installation freeze is active.
+- WSL provided Python 3.14 for the recorded full suite. Python 3.9.25 and
+  3.15.2 require the post-publication CI result; no compatibility claim is made.
+- Four existing JavaScript auth-bridge tests were skipped locally because
+  Node.js is not available in the WSL test environment; CI must execute those
+  fixtures before this source milestone is fully verified across environments.
+- Core schema-2 recovery is covered offline before and after root exchange.
+  Target storage power-loss behavior and renameat2/filesystem compatibility
+  remain unverified.
+- All service-managed feature lifecycles should receive independent review to
+  confirm the shared file transaction and service callbacks cover each feature
+  without broadening ownership or camera-native route scope.
+- The Home-Z motion safety hold remains; no motion or camera physical acceptance
+  is authorized by this architecture assignment.
+
 ## Fluidd physical recovery acceptance — 4 December 2026
 
 - Does the corrected update complete using the incoming route helper and

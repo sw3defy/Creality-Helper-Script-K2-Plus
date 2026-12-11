@@ -1,3 +1,13 @@
+## Active checkpoint — Master Assignment 01 core architecture redesign (11 December 2026)
+
+- **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, source base `133c13a69ee4e899537d393091cb410686455c55`. Current changes are tracked and unstaged; preserve unrelated untracked user artifact `\357\201\234/` unchanged and unstaged. HFR remains 0/3.
+- Owner authorized installer-source development. Physical printer contact, installation/update/repair, service changes, native changes and all hardware operations are frozen. No desktop interaction. Do not start camera acceptance, Option 06, or OrcaSlicer follow-up.
+- Candidate source is 0.3.32-dev / recovery v34. It is not deployed; the supervisor-supplied 0.3.31-dev/v33 installed-version report remains unverified in this assignment.
+- Implemented metadata-only startup/menu parsing; operation-scoped ownership and dependency checks; a shared feature-tree transaction/recovery path; core updates that relocate rather than copy installed features under a schema-2 journal; measured file/byte/elapsed progress; and scoped lifecycle/health wiring. Comprehensive integrity checks remain for explicit audits, recovery, firmware changes, Complete Uninstall and escalation.
+- **Local full regression PASS:** 406 tests passed, 4 skipped, 23.646 seconds on WSL Ubuntu/Python 3.14. Four existing JavaScript auth-bridge fixtures skipped because Node.js is unavailable in WSL. No Python 3.9.25/3.15.2 CI has run yet. No physical target timing or behavior is verified.
+- No printer contact, file/service change, reboot, native Creality change or feature deployment occurred. Approved baseline and reference data were not touched. Worktree includes implementation, tests, AGENTS/README/changelog, project-knowledge records and this handover; preserve every listed edit.
+- **Next action:** review complete source/docs diff and LF syntax/archive requirements, stage only named tracked files, commit and push to development/stock-first, monitor resulting CI on both supported Python versions, correct genuine failures, verify remote HEAD and tracked cleanliness, then release the writer slot in this handover. The untracked user artifact must remain untouched.
+
 ## Active checkpoint — Option 05 webcam signaling URL and recovery correction (9 December 2026)
 
 - **Active writer: Codex.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`. Published HEAD `f84c47125da1cdc800d9346bd5bd9cf63bc34179`; remote ref matched. Preserve untracked `\357\201\234/` unchanged and unstaged. HFR remains 0/3; Option 05 is incomplete.

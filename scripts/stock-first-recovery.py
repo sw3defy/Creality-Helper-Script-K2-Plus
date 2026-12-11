@@ -23,6 +23,7 @@ import socket
 import stat
 import subprocess
 import tempfile
+import time
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
@@ -489,17 +490,78 @@ class RecoveryManager:
             raise RecoveryError(reason)
         return registry
 
-    def _verify_static_feature_preconditions(self):
-        """Verify a static feature transaction without Complete Uninstall gates.
+    def _verify_feature_scope(self, feature_id):
+        """Verify registry structure and only the core/feature files in scope."""
+        core = self.bootstrap
+        core.secure_directory(self.app_root, exact_mode=0o700)
+        registry_path = os.path.join(self.app_root, core.REGISTRY_NAME)
+        core.secure_file(registry_path)
+        registry = core.load_json_unique(registry_path)
+        core.validate_registry_data(registry, self.app_root, verify_files=False)
+        prefix = "features/{}/".format(feature_id)
+        feature = registry["features"].get(feature_id)
+        expected = set()
+        if feature is not None:
+            expected = {item["path"] for item in feature["owned_paths"]
+                        if item["path"].startswith(prefix)}
+            if expected != {item["path"] for item in feature["owned_paths"]}:
+                raise RecoveryError("Feature ownership escapes its exact directory.")
+            for item in feature["owned_paths"]:
+                path = os.path.join(self.app_root, *item["path"].split("/"))
+                core.reject_symlink_components(path)
+                if core._registry_entry(self.app_root, item["path"]) != item:
+                    raise RecoveryError("An affected feature file differs from its ownership record.")
+        feature_root = os.path.join(self.app_root, "features", feature_id)
+        if os.path.lexists(feature_root):
+            core.reject_symlink_components(feature_root)
+            core.secure_directory(feature_root, exact_mode=0o700)
+            actual = set()
+            directories = set()
+            for root, dirs, names in os.walk(feature_root, followlinks=False):
+                for name in list(dirs):
+                    path = os.path.join(root, name)
+                    if os.path.islink(path):
+                        raise RecoveryError("An unregistered feature directory link was found.")
+                    directories.add(os.path.relpath(path, self.app_root).replace(os.sep, "/"))
+                for name in names:
+                    path = os.path.join(root, name)
+                    if os.path.islink(path):
+                        raise RecoveryError("An unregistered feature file link was found.")
+                    actual.add(os.path.relpath(path, self.app_root).replace(os.sep, "/"))
+            expected_dirs = set()
+            for relative in expected:
+                parent = os.path.dirname(relative)
+                while parent:
+                    expected_dirs.add(parent)
+                    parent = os.path.dirname(parent)
+            feature_root_rel = "features/" + feature_id
+            nested_dirs = expected_dirs - {"features", feature_root_rel}
+            if actual != expected or directories != nested_dirs:
+                raise RecoveryError("The affected feature contains missing or unowned files.")
+            for relative in nested_dirs | {"features", feature_root_rel}:
+                core.secure_directory(os.path.join(self.app_root, *relative.split("/")),
+                                      exact_mode=0o700)
+        elif expected:
+            raise RecoveryError("An owned feature directory is missing.")
+        elif os.path.lexists(feature_root):
+            raise RecoveryError("An unregistered feature directory already exists.")
 
-        Optional features may be installed, updated, or removed while another
-        registered add-on is active. The transaction stages the complete owned
-        tree and preserves the other feature records and resources. Keep the
-        same idle, ownership, history, stock-integrity, and native-health
-        checks, but do not require all add-ons to be disabled or stripped of
-        their service resources; those two conditions belong only to Complete
-        Uninstall.
-        """
+        # Recovery code is part of the safety boundary. Check the exact retained
+        # support components without hashing unrelated add-on payloads.
+        core_feature = registry["features"].get(CORE_FEATURE, {})
+        core_entries = {item["path"]: item for item in core_feature.get("owned_paths", [])}
+        for relative in core.RECOVERY_SUPPORT:
+            item = core_entries.get(relative)
+            if item is None:
+                raise RecoveryError("An independent recovery component is not registered.")
+            path = os.path.join(self.app_root, *relative.split("/"))
+            core.reject_symlink_components(path)
+            if core._registry_entry(self.app_root, relative) != item:
+                raise RecoveryError("An independent recovery component changed unexpectedly.")
+        return registry
+
+    def _verify_static_feature_preconditions(self, feature_id):
+        """Run operation-specific checks; full stock audits remain an escalation."""
         try:
             status = self.state_probe()
         except Exception as error:
@@ -508,14 +570,12 @@ class RecoveryManager:
         safe, reason = evaluate_static_uninstall_status(status)
         if not safe:
             raise RecoveryError(reason)
-        registry = self._validate_installation()
+        registry = self._verify_feature_scope(feature_id)
         reference_path = os.path.join(self.app_root, "scripts",
                                       "stock-first-reference.py")
         self._load_reference_module(reference_path)
         if not self._verify_library_history():
             raise RecoveryError("The device-specific operation history has no verified capture.")
-        if self.stock_check(self.app_root) != 0:
-            raise RecoveryError("Stock integrity is not verified; feature transaction is blocked.")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError(reason)
@@ -728,7 +788,8 @@ class RecoveryManager:
             self.bootstrap._sync_directory(self.udisk_root)
 
     def transact_static_feature(self, action, feature_id, *, version=None, files=None,
-                                confirm=None, fault_hook=None, feature_metadata=None):
+                                confirm=None, fault_hook=None, feature_metadata=None,
+                                phase_hook=None):
         """Publish only dormant files supplied by a verified development caller."""
         events = {"install": "feature_install", "update": "feature_update",
                   "remove": "feature_removal"}
@@ -761,17 +822,23 @@ class RecoveryManager:
                     hashlib.sha256(data).hexdigest() != digest):
                 raise RecoveryError("Optional package path, mode or digest is invalid.")
             payloads.append((relative, data, mode))
+        operation_started = time.monotonic()
         with core.operation_lock(self.udisk_root):
             self._require_no_owned_exchange(
                 allow_procd_removal=(action == "remove" and
                                      feature_id in ("fluidd", "mainsail", "camera")))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
-            getattr(self.ui, "progress", lambda _message: None)("Verifying printer state, ownership and stock integrity...")
-            registry = self._verify_static_feature_preconditions()
+            preflight_started = time.monotonic()
+            getattr(self.ui, "progress", lambda _message: None)(
+                "Checking idle state, affected ownership, native readiness and history...")
+            registry = self._verify_static_feature_preconditions(feature_id)
             self._reject_unowned_bytecode()
             getattr(self.ui, "progress", lambda _message: None)("Verifying independent recovery assets...")
             bundle, _manifest = self._retained_bundle(audit_live=False)
+            getattr(self.ui, "progress", lambda _message: None)(
+                "[TIME] {} prerequisites: {:.3f}s".format(
+                    feature_id, time.monotonic() - preflight_started))
             old = registry["features"].get(feature_id)
             if (action == "install") != (old is None):
                 raise RecoveryError("The feature's installed state does not match the request.")
@@ -780,26 +847,56 @@ class RecoveryManager:
                 return False
             stage = tempfile.mkdtemp(prefix=".stock-first-feature-", dir=self.udisk_root)
             journal_path = os.path.join(self.udisk_root, core.FEATURE_UPDATE_JOURNAL)
+            journal_created = False
             try:
-                getattr(self.ui, "progress", lambda _message: None)("Staging installed files...")
-                shutil.copytree(self.app_root, stage, symlinks=True, dirs_exist_ok=True)
-                if core._verify_install_ownership(stage) != registry:
-                    raise RecoveryError("The installed feature tree changed during staging.")
+                feature_prefix = "features/" + feature_id
+                target = os.path.join(self.app_root, *feature_prefix.split("/"))
+                prior_registry_path = os.path.join(self.app_root, core.REGISTRY_NAME)
+                with open(prior_registry_path, "rb") as stream:
+                    prior_registry_bytes = stream.read()
+                transaction_root = stage
+                incoming_root = os.path.join(transaction_root, "incoming")
+                os.mkdir(incoming_root, 0o700)
+                os.mkdir(os.path.join(incoming_root, "features"), 0o700)
+                incoming_feature = os.path.join(incoming_root, *feature_prefix.split("/"))
+                incoming_parent = os.path.dirname(incoming_feature)
+                os.makedirs(incoming_parent, mode=0o700, exist_ok=True)
+                stage_started = time.monotonic()
+                total_bytes = sum(len(data) for _relative, data, _mode in payloads)
+                bytes_done = 0
+                last_progress = stage_started
+                if files:
+                    getattr(self.ui, "progress", lambda _message: None)(
+                        "Staging {} v{}: {} scoped files...".format(
+                            feature_id, version, len(payloads)))
+                    entries = []
+                    for index, (relative, data, mode) in enumerate(sorted(payloads), 1):
+                        target_path = os.path.join(incoming_root, *relative.split("/"))
+                        os.makedirs(os.path.dirname(target_path), mode=0o700, exist_ok=True)
+                        core.write_exclusive(target_path, data, mode)
+                        entries.append(core._registry_entry(incoming_root, relative))
+                        bytes_done += len(data)
+                        now = time.monotonic()
+                        if now - last_progress >= 0.5 or index == len(payloads):
+                            reporter = getattr(self.ui, "operation_progress", None)
+                            if callable(reporter):
+                                elapsed = now - stage_started
+                                reporter(action.capitalize(), "{} v{}".format(feature_id, version),
+                                         "Staging owned files", elapsed=elapsed,
+                                         completed=index, total=len(payloads),
+                                         bytes_done=bytes_done, bytes_total=total_bytes,
+                                         speed=(bytes_done / elapsed if elapsed > 0 else None),
+                                         finished=index == len(payloads))
+                            last_progress = now
+                    for root, dirs, _names in os.walk(incoming_root, topdown=False):
+                        for name in dirs:
+                            path = os.path.join(root, name)
+                            os.chown(path, 0, 0)
+                            os.chmod(path, 0o700)
                 replacement = json.loads(json.dumps(registry))
                 if old:
-                    for entry in old["owned_paths"]:
-                        os.unlink(os.path.join(stage, entry["path"]))
                     del replacement["features"][feature_id]
-                    obsolete = core.feature_directories(registry) - core.feature_directories(replacement)
-                    for directory in sorted(obsolete, key=lambda value: (-value.count("/"), value)):
-                        os.rmdir(os.path.join(stage, directory))
                 if files:
-                    entries = []
-                    for relative, data, mode in sorted(payloads):
-                        target = os.path.join(stage, relative)
-                        os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
-                        core.write_exclusive(target, data, mode)
-                        entries.append(core._registry_entry(stage, relative))
                     replacement["features"][feature_id] = {
                         "version": version, "transaction_state": "disabled", "owned_paths": entries,
                     }
@@ -817,40 +914,107 @@ class RecoveryManager:
                     if old and "service_resources" in old:
                         replacement["features"][feature_id]["service_resources"] = (
                             json.loads(json.dumps(old["service_resources"])))
-                    for directory in core.feature_directories(replacement):
-                        os.chmod(os.path.join(stage, directory), 0o700)
-                getattr(self.ui, "progress", lambda _message: None)("Verifying staged feature and ownership records...")
-                _write_atomic(os.path.join(stage, core.REGISTRY_NAME), replacement)
-                if (core._verify_install_ownership(stage) != replacement or
-                        core._verify_install_ownership(self.app_root) != registry):
-                    raise RecoveryError("Optional feature ownership validation failed before publication.")
-                getattr(self.ui, "progress", lambda _message: None)("Synchronizing staged files to storage...")
-                for root, _dirs, names in os.walk(stage, topdown=False):
+                core.validate_registry_data(replacement, self.app_root, verify_files=False)
+                prior_tree = (core._feature_tree_digest(target) if os.path.lexists(target) else None)
+                incoming_tree = (core._feature_tree_digest(incoming_feature)
+                                 if files else None)
+                registry_incoming = os.path.join(transaction_root, "registry.incoming")
+                with open(registry_incoming, "xb") as stream:
+                    os.fchown(stream.fileno(), 0, 0)
+                    os.fchmod(stream.fileno(), 0o600)
+                    stream.write(core.canonical(replacement))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                registry_previous = os.path.join(transaction_root, "registry.previous")
+                with open(registry_previous, "xb") as stream:
+                    os.fchown(stream.fileno(), 0, 0)
+                    os.fchmod(stream.fileno(), 0o600)
+                    stream.write(prior_registry_bytes)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                with open(registry_previous, "rb") as stream:
+                    prior_snapshot_digest = hashlib.sha256(stream.read()).hexdigest()
+                if prior_snapshot_digest != hashlib.sha256(prior_registry_bytes).hexdigest():
+                    raise RecoveryError("The prior ownership registry snapshot failed verification.")
+                registry_digest = hashlib.sha256(prior_registry_bytes).hexdigest()
+                with open(registry_incoming, "rb") as stream:
+                    incoming_registry_digest = hashlib.sha256(stream.read()).hexdigest()
+                # Synchronize only the new feature tree and transaction metadata.
+                for root, _dirs, names in os.walk(incoming_root, topdown=False):
                     for name in names:
                         with open(os.path.join(root, name), "rb") as stream:
                             os.fsync(stream.fileno())
                     core._sync_directory(root)
-                _write_atomic(journal_path, {
-                    "stage": os.path.basename(stage), "previous": core._update_tree_inode(self.app_root),
-                    "incoming": core._update_tree_inode(stage),
-                })
-                getattr(self.ui, "progress", lambda _message: None)("Publishing feature transaction...")
-                core._rename_exchange(self.app_root, stage)
+                core._sync_directory(transaction_root)
+                getattr(self.ui, "progress", lambda _message: None)(
+                    "[TIME] {} staging and durable snapshots: {:.3f}s".format(
+                        feature_id, time.monotonic() - stage_started))
+                journal = {
+                    "schema": 2, "kind": "scoped-feature",
+                    "transaction_dir": os.path.basename(transaction_root),
+                    "feature_id": feature_id, "action": action,
+                    "target": feature_prefix, "prior_tree": prior_tree,
+                    "incoming_tree": incoming_tree,
+                    "prior_registry": registry_digest,
+                    "incoming_registry": incoming_registry_digest,
+                }
+                core.write_exclusive(journal_path, core.canonical(journal), 0o600)
+                journal_created = True
                 core._sync_directory(self.udisk_root)
+                if phase_hook:
+                    phase_hook("journal-published")
+                getattr(self.ui, "progress", lambda _message: None)(
+                    "Publishing {}-only transaction...".format(feature_id))
+                previous = os.path.join(transaction_root, "previous")
+                os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+                if prior_tree is not None:
+                    os.rename(target, previous)
+                    core._sync_directory(os.path.dirname(target))
+                    core._sync_directory(transaction_root)
+                    if phase_hook:
+                        phase_hook("previous-feature-moved")
+                if incoming_tree is not None:
+                    os.rename(incoming_feature, target)
+                    core._sync_directory(os.path.dirname(target))
+                    if phase_hook:
+                        phase_hook("new-feature-published")
+                elif os.path.isdir(os.path.join(self.app_root, "features")):
+                    with contextlib.suppress(OSError):
+                        os.rmdir(os.path.join(self.app_root, "features"))
+                registry_publish = os.path.join(transaction_root, "registry.publish")
+                with open(registry_incoming, "rb") as source, open(registry_publish, "xb") as output:
+                    os.fchown(output.fileno(), 0, 0)
+                    os.fchmod(output.fileno(), 0o600)
+                    shutil.copyfileobj(source, output)
+                    output.flush()
+                    os.fsync(output.fileno())
+                os.replace(registry_publish, prior_registry_path)
+                core._sync_directory(self.app_root)
+                if phase_hook:
+                    phase_hook("registry-published")
                 if fault_hook:
                     fault_hook()
-                getattr(self.ui, "progress", lambda _message: None)("Verifying published feature and recovery integrity...")
-                if (self._verify_static_feature_preconditions() != replacement or
-                        core._verify_install_ownership(stage) != registry):
+                getattr(self.ui, "progress", lambda _message: None)(
+                    "Verifying affected ownership, feature files and native readiness...")
+                verify_started = time.monotonic()
+                if self._verify_static_feature_preconditions(feature_id) != replacement:
                     raise RecoveryError("Optional feature publication could not be verified.")
+                getattr(self.ui, "progress", lambda _message: None)(
+                    "[TIME] {} scoped post-verification: {:.3f}s".format(
+                        feature_id, time.monotonic() - verify_started))
                 if not self._record_library_event(
                         events[action], {"feature": feature_id, "state": "verified"}):
                     raise RecoveryError("The optional feature transaction could not be recorded.")
                 core._clear_core_update_journal(journal_path)
+                journal_created = False
+                getattr(self.ui, "progress", lambda _message: None)(
+                    "[TIME] {} total: {:.3f}s".format(
+                        feature_id, time.monotonic() - operation_started))
                 return True
             finally:
-                if not os.path.lexists(journal_path) and os.path.isdir(stage):
+                if not journal_created and not os.path.lexists(journal_path) and os.path.isdir(stage):
                     shutil.rmtree(stage)
+                    core._sync_directory(self.udisk_root)
 
     def _resume_static_feature(self, independent_root, confirm):
         core = self.bootstrap

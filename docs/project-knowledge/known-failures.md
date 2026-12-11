@@ -1,5 +1,24 @@
 # Known failures and recovery findings
 
+## Master Assignment 01 offline transaction corrections — 11 December 2026
+
+An integration run rejected the staged core registry because it initially
+referenced feature files before the features/ tree moved. Publication was
+reordered: validate the core-only candidate, write the durable journal,
+relocate the existing feature tree, merge/validate its unchanged registry
+records, then exchange roots.
+
+A rollback fixture also exposed recovery attempting to start an active feature
+that had no registered procd resources. Recovery now restarts only active
+services with exact registered resources. The corrected full offline suite
+passed. No printer or native file/service was touched.
+
+A final activation-path review found the affected-feature ownership recheck was
+nested under the optional fault-injection hook. The recheck now runs
+unconditionally after registry publication; a focused regression passed with
+the hook absent, followed by the final full-suite pass. This was an offline
+source defect and correction, not a physical service test.
+
 ## Option 05 source address drift — corrected offline, 5 December 2026
 
 Historical `scripts/camera.sh` and the accepted source description use the

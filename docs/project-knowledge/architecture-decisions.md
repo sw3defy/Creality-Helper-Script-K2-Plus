@@ -1,5 +1,33 @@
 # Architecture decisions
 
+## Master Assignment 01 — scoped engine and core publication — 11 December 2026
+
+Offline candidate decision: routine startup/menu presentation validates secure
+registry metadata only; it does not hash installed payloads or audit stock.
+Optional file lifecycle operations share RecoveryManager.transact_static_feature
+for install/update/remove, scoped pre/post checks, exact feature-tree journal,
+atomic registry publication and interruption recovery. Feature service classes
+retain feature-specific activation/health callbacks and use common service and
+ownership helpers.
+
+Core update stages incoming core components and immutable reference state only.
+It validates the incoming checker and core tree before publication, stops exact
+registered add-on services, relocates the verified features/ tree once, then
+atomically exchanges core roots. A schema-2 journal binds both root inodes and
+the feature-tree digest. Recovery supports old journals and schema-2 relocation
+before and after root exchange; it returns the exact feature tree to the old
+installation before comprehensive verification. Ambiguous or changed paths fail
+closed.
+
+Comprehensive stock verification remains available for initial reference work,
+explicit audits, firmware changes, recovery, Complete Uninstall and escalation.
+Scoped success must never be represented as comprehensive stock verification.
+Core component and approved-reference staging report measured file/byte progress,
+elapsed time and throughput when available; the display never invents progress.
+Candidate identities are source 0.3.32-dev and recovery v34. Physical timings,
+target filesystem behavior and Python 3.9/3.15 are not verified; see the test
+register and unresolved questions.
+
 ## Controlled native modification policy — 4 December 2026
 
 Stock First does not mean Stock Only. A native file or configuration change may

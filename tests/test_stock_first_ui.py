@@ -138,6 +138,16 @@ class StockFirstUITests(unittest.TestCase):
     def test_frontend_menu_status_refreshes_after_install_action(self):
         class Bootstrap:
             REGISTRY_NAME = "ownership-registry.json"
+            CORE_UPDATE_JOURNAL = ".core-journal"
+            FEATURE_UPDATE_JOURNAL = ".feature-journal"
+
+            @staticmethod
+            def reject_symlink_components(_path):
+                return None
+
+            @staticmethod
+            def secure_file(_path):
+                return None
 
             @staticmethod
             def validate_registry(path, root):
@@ -145,19 +155,28 @@ class StockFirstUITests(unittest.TestCase):
                 self.assertEqual(root, "/app")
                 return {"features": {"mainsail": {"transaction_state": "active"}}}
 
+            @staticmethod
+            def load_json_unique(_path):
+                return {"schema": 1, "transaction_state": "committed",
+                        "features": {"mainsail": {"transaction_state": "active"}}}
+
+            @staticmethod
+            def validate_registry_data(_registry, _root, verify_files=False):
+                self.assertFalse(verify_files)
+
         with mock.patch.object(menu_module, "_fluidd_status", return_value="HEALTHY") as fluidd, \
                 mock.patch.object(menu_module, "_mainsail_status", return_value="HEALTHY") as mainsail, \
                 mock.patch.object(menu_module, "_camera_status", return_value="AVAILABLE") as camera:
             registry, statuses = menu_module._refresh_frontend_statuses(
                 ui_module, "/app", Bootstrap, {"features": {}},
                 {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
-        self.assertEqual(statuses[3], "HEALTHY")
-        self.assertEqual(statuses[4], "HEALTHY")
+        self.assertEqual(statuses[3], "AVAILABLE")
+        self.assertEqual(statuses[4], "INSTALLED")
         self.assertEqual(statuses[5], "AVAILABLE")
         self.assertIn("mainsail", registry["features"])
-        fluidd.assert_called_once()
-        mainsail.assert_called_once()
-        camera.assert_called_once()
+        fluidd.assert_not_called()
+        mainsail.assert_not_called()
+        camera.assert_not_called()
 
     def test_menu_option_04_dispatches_to_mainsail_lifecycle(self):
         with mock.patch.object(menu_module, "_mainsail_action") as action:
@@ -176,8 +195,25 @@ class StockFirstUITests(unittest.TestCase):
             REGISTRY_NAME = "ownership-registry.json"
 
             @staticmethod
+            def reject_symlink_components(_path):
+                return None
+
+            @staticmethod
+            def secure_file(_path):
+                return None
+
+            @staticmethod
             def validate_registry(_path, _root):
                 return {"features": {"camera": {"transaction_state": "disabled"}}}
+
+            @staticmethod
+            def load_json_unique(_path):
+                return {"schema": 1, "transaction_state": "committed",
+                        "features": {"camera": {"transaction_state": "disabled"}}}
+
+            @staticmethod
+            def validate_registry_data(_registry, _root, verify_files=False):
+                self.assertFalse(verify_files)
 
             @staticmethod
             def detect_ip_address():
@@ -213,8 +249,7 @@ class StockFirstUITests(unittest.TestCase):
         self.assertEqual(calls, [(
             "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm",
             "192.0.2.10")])
-        ui.status.assert_called_once()
-        self.assertEqual(ui.status.call_args.args[0], "OK")
+        self.assertEqual(ui.status.call_args_list[-1].args[0], "OK")
 
     def test_fluidd_action_selector_reprompts_on_invalid_choice(self):
         ui, output = self.make_ui(("unknown", "disable"))

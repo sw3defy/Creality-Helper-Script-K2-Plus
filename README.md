@@ -1,5 +1,20 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Current development checkpoint — 11 December 2026
+
+The active development branch contains an offline core architecture redesign
+candidate, source 0.3.32-dev / recovery v34. It uses metadata-only menu startup,
+operation-scoped ownership verification, feature-only journaled transactions,
+and feature-tree relocation instead of copying frontend/camera payloads during
+core update. The complete local offline suite passed on WSL Ubuntu with Python
+3.14 (406 passed; four existing Node.js bridge fixtures skipped because Node.js
+was unavailable in that WSL environment); see the project test register. This is not a
+physical deployment or target performance acceptance. The printer installation
+freeze remains active; do not install or update this candidate.
+
+The dated 9 December status below is historical; its source version and
+deployment checkpoint have been superseded.
+
 ## Development status — 9 December 2026
 
 **Public installation and release remain disabled.** The active branch is

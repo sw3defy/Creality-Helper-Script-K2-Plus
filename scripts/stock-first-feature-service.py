@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import urllib.request
 import uuid
 import zipfile
@@ -746,14 +747,49 @@ def _read_registry(bootstrap, app_root):
     return path, registry
 
 
+def _read_registry_metadata(bootstrap, app_root):
+    """Read menu/lifecycle metadata without hashing unrelated feature files."""
+    if not isinstance(bootstrap, types.ModuleType):
+        return _read_registry(bootstrap, app_root)
+    path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+    bootstrap.secure_directory(app_root, exact_mode=0o700)
+    bootstrap.secure_file(path)
+    registry = bootstrap.load_json_unique(path)
+    bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+    return path, registry
+
+
+def _verify_feature_scope(recovery_manager, feature_id):
+    core = recovery_manager.bootstrap
+    if not isinstance(core, types.ModuleType):
+        return
+    verifier = getattr(recovery_manager, "_verify_feature_scope", None)
+    if not callable(verifier):
+        raise FeatureError("Operation-specific ownership verification is unavailable")
+    verifier(feature_id)
+
+
 def _core_owned_source(registry, app_root, relative):
     core = registry.get("features", {}).get("stock-first-core")
-    if not isinstance(core, dict) or not any(
-            item.get("path") == relative for item in core.get("owned_paths", ())):
+    record = (next((item for item in core.get("owned_paths", ())
+                   if item.get("path") == relative), None)
+              if isinstance(core, dict) else None)
+    if record is None:
         raise FeatureError("The retained Fluidd server source is not core-owned")
     path = os.path.join(app_root, *relative.split("/"))
     if os.path.islink(path) or not os.path.isfile(path):
         raise FeatureError("The retained Fluidd server source is unavailable")
+    # Verify the exact core component being consumed; unrelated core and
+    # add-on payloads are outside this operation's integrity scope.
+    try:
+        info = os.lstat(path)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != record.get("uid") or info.st_gid != record.get("gid") or
+                stat.S_IMODE(info.st_mode) != record.get("mode") or
+                sha256_file(path) != record.get("sha256")):
+            raise FeatureError("The retained core component differs from its ownership record")
+    except OSError as error:
+        raise FeatureError("The retained core component could not be verified") from error
     return path
 
 
@@ -1074,9 +1110,8 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
     udisk_root = os.path.dirname(os.path.abspath(app_root))
     with core.operation_lock(udisk_root):
         recovery_manager._require_no_owned_exchange()
-        registry_path, registry = _read_registry(core, app_root)
-        if core.run_checker(app_root, print_output=False) != 0:
-            raise FeatureError("Native stock integrity failed; Fluidd remains unchanged")
+        registry_path, registry = _read_registry_metadata(core, app_root)
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         try:
             printer_state = recovery_manager.state_probe()
         except Exception as error:
@@ -1132,14 +1167,13 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         _replace_journal(core, journal_path, udisk_root, journal)
         if fault_hook:
             fault_hook("registry-enabled")
-        if core.run_checker(app_root, print_output=False) != 0:
-            raise FeatureError("Post-enable stock integrity failed")
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         _clear_procd_journal(core, journal_path, udisk_root)
         try:
             _call_procd("start", runner=runner)
             deadline = time.monotonic() + health_wait
             while time.monotonic() < deadline:
-                if procd_health(app_root, core):
+                if procd_health(app_root, core, recovery_manager):
                     return True
                 sleep_fn(0.1)
             raise FeatureError(_procd_health_timeout_message())
@@ -1149,9 +1183,13 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             raise
 
 
-def procd_health(app_root, bootstrap):
+def procd_health(app_root, bootstrap, recovery_manager=None):
     try:
-        _path, registry = _read_registry(bootstrap, app_root)
+        if recovery_manager is None:
+            _path, registry = _read_registry(bootstrap, app_root)
+        else:
+            _path, registry = _read_registry_metadata(bootstrap, app_root)
+            _verify_feature_scope(recovery_manager, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if not feature or feature.get("transaction_state") != "active":
             return False
@@ -1180,7 +1218,8 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
     with (contextlib.nullcontext() if _lock_held else core.operation_lock(udisk_root)):
         recovery_manager._require_no_owned_exchange(
             allow_camera_webcam_removal=_allow_camera_webcam_removal)
-        registry_path, registry = _read_registry(core, app_root)
+        registry_path, registry = _read_registry_metadata(core, app_root)
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Fluidd is not installed")
@@ -1220,8 +1259,7 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
         journal = core.load_json_unique(journal_path)
         journal["phase"] = "registry-disabled"
         _replace_journal(core, journal_path, udisk_root, journal)
-        if core.run_checker(app_root, print_output=False) != 0:
-            raise FeatureError("Post-disable stock integrity failed")
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         _clear_procd_journal(core, journal_path, udisk_root)
         return True
 
@@ -1929,9 +1967,8 @@ def activate(app_root, recovery_manager, *, feature_id=FEATURE_ID,
     udisk_root = os.path.dirname(os.path.abspath(app_root))
     with core.operation_lock(udisk_root):
         recovery_manager._require_no_owned_exchange()
-        registry_path, registry = _read_registry(core, app_root)
-        if core.run_checker(app_root, print_output=False) != 0:
-            raise FeatureError("Native stock integrity failed; Fluidd remains unchanged")
+        registry_path, registry = _read_registry_metadata(core, app_root)
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         try:
             printer_state = recovery_manager.state_probe()
         except Exception as error:
@@ -1994,8 +2031,7 @@ def activate(app_root, recovery_manager, *, feature_id=FEATURE_ID,
         _replace_journal(core, journal_path, udisk_root, journal)
         if fault_hook:
             fault_hook("registry-active")
-        if core.run_checker(app_root, print_output=False) != 0:
-            raise FeatureError("Post-activation stock integrity failed; recovery journal was preserved")
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         if not health(runtime, app_root):
             raise FeatureError("Fluidd lost readiness after activation")
         _record(reference, udisk_root, "feature_activation", {
@@ -2076,8 +2112,7 @@ def disable(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         _replace_journal(core, journal_path, udisk_root, journal)
         if fault_hook:
             fault_hook("registry-disabled")
-        if core.run_checker(app_root, print_output=False) != 0:
-            raise FeatureError("Post-disable stock integrity failed; recovery journal was preserved")
+        _verify_feature_scope(recovery_manager, FEATURE_ID)
         reference = recovery_manager.reference_module
         if reference is None:
             recovery_manager._load_reference_module(os.path.join(
@@ -2214,7 +2249,7 @@ class FluiddLifecycle:
         if expected_sha256 != EXPECTED_PACKAGE_SHA256:
             raise FeatureError("Only the pinned official {} v{} package is accepted".format(
                 FEATURE_LABEL, FEATURE_VERSION))
-        registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         if FEATURE_ID in registry["features"]:
             raise FeatureError("Fluidd is already installed; use its verified update flow")
         server_source = _core_owned_source(
@@ -2237,7 +2272,7 @@ class FluiddLifecycle:
                               fault_hook=fault_hook)
 
     def health(self, proc_root="/proc"):
-        return procd_health(self.app_root, self.bootstrap)
+        return procd_health(self.app_root, self.bootstrap, self.recovery)
 
     def activate(self, *, confirm=None, fault_hook=None):
         return activate_procd(self.app_root, self.recovery, confirm=confirm,
@@ -2252,7 +2287,8 @@ class FluiddLifecycle:
         if expected_sha256 != EXPECTED_PACKAGE_SHA256:
             raise FeatureError("Only the pinned official {} v{} package is accepted".format(
                 FEATURE_LABEL, FEATURE_VERSION))
-        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+        _verify_feature_scope(self.recovery, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Fluidd is not installed")
@@ -2292,7 +2328,8 @@ class FluiddLifecycle:
         return True
 
     def remove(self, *, confirm=None, fault_hook=None):
-        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+        _verify_feature_scope(self.recovery, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             return True
@@ -2303,7 +2340,8 @@ class FluiddLifecycle:
         was_active = feature.get("transaction_state") == "active"
         if was_active and not self.disable(confirm=lambda _message: True):
             return False
-        registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+        _verify_feature_scope(self.recovery, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if FEATURE_ID == "fluidd" and feature.get("presentation"):
             restore_registered_fluidd_route(self.app_root, registry=registry)

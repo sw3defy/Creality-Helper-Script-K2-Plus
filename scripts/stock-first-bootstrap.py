@@ -24,11 +24,12 @@ import struct
 import subprocess
 import tempfile
 import time
+import urllib.request
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.31-dev"
+APP_VERSION = "0.3.32-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1207,7 +1208,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v33"
+RECOVERY_STORE = "approved-recovery-v34"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1784,8 +1785,34 @@ def _validate_legacy_bytecode(path):
         raise RuntimeError("Legacy bytecode permissions, ownership, or link safety are invalid.")
 
 
-def _copy_components(source_root, stage):
-    for source_rel, target_rel in SOURCE_COMPONENTS.items():
+def _copy_stage_progress(ui, operation, component, stage, started, *,
+                        completed=None, total=None, bytes_done=None,
+                        bytes_total=None, finished=False):
+    if ui is None:
+        return
+    now = time.monotonic()
+    elapsed = now - started
+    reporter = getattr(ui, "operation_progress", None)
+    if callable(reporter):
+        reporter(operation, component, stage, elapsed=elapsed,
+                 completed=completed, total=total,
+                 bytes_done=bytes_done, bytes_total=bytes_total,
+                 speed=(bytes_done / elapsed if bytes_done is not None and elapsed > 0 else None),
+                 finished=finished)
+    else:
+        ui.progress("{} — {}: {} of {} files, {} bytes, {:.2f}s".format(
+            operation, component, completed or 0, total or 0,
+            bytes_done or 0, elapsed))
+
+
+def _copy_components(source_root, stage, *, ui=None, operation="Staging"):
+    components = tuple(SOURCE_COMPONENTS.items())
+    bytes_total = sum(os.path.getsize(os.path.join(source_root, *source_rel.split("/")))
+                      for source_rel, _target_rel in components)
+    bytes_done = 0
+    started = time.monotonic()
+    last_progress = started
+    for index, (source_rel, target_rel) in enumerate(components, 1):
         source = os.path.join(source_root, *source_rel.split("/"))
         if not os.path.isfile(source) or os.path.islink(source):
             raise RuntimeError("Required development component is missing or unsafe")
@@ -1794,11 +1821,31 @@ def _copy_components(source_root, stage):
         shutil.copyfile(source, target, follow_symlinks=False)
         os.chown(target, 0, 0)
         os.chmod(target, 0o700)
+        bytes_done += os.path.getsize(target)
+        now = time.monotonic()
+        if now - last_progress >= 0.5 or index == len(components):
+            _copy_stage_progress(ui, operation, "Core components",
+                                 "Copying verified source files", started,
+                                 completed=index, total=len(components),
+                                 bytes_done=bytes_done, bytes_total=bytes_total,
+                                 finished=index == len(components))
+            last_progress = now
     for relative in ("bin", "scripts", "scripts/integrity"):
         os.chmod(os.path.join(stage, *relative.split("/")), 0o700)
 
 
-def _copy_reference_state(install, stage):
+def _copy_reference_state(install, stage, *, ui=None, operation="Staging"):
+    references = []
+    for relative in (APPROVED_DIR, CANDIDATE_DIR):
+        names = REFERENCE_FILES if relative == APPROVED_DIR else CANDIDATE_FILES
+        references.extend((relative, name) for name in names)
+    bytes_total = sum(os.path.getsize(os.path.join(install, relative, name))
+                      for relative, name in references)
+    bytes_done = 0
+    started = time.monotonic()
+    last_progress = started
+    total = len(references)
+    completed = 0
     for relative in (APPROVED_DIR, CANDIDATE_DIR):
         source_dir = os.path.join(install, *relative.split("/"))
         target_dir = os.path.join(stage, *relative.split("/"))
@@ -1817,28 +1864,47 @@ def _copy_reference_state(install, stage):
             os.chmod(target, 0o600)
             if sha256_file(source) != sha256_file(target):
                 raise RuntimeError("Approved references changed while staging update.")
+            completed += 1
+            bytes_done += os.path.getsize(target)
+            now = time.monotonic()
+            if now - last_progress >= 0.5 or completed == total:
+                _copy_stage_progress(ui, operation, "Approved references",
+                                     "Copying and validating references", started,
+                                     completed=completed, total=total,
+                                     bytes_done=bytes_done, bytes_total=bytes_total,
+                                     finished=completed == total)
+                last_progress = now
 
 
-def _copy_installed_features(install, stage, registry):
-    for relative in sorted(feature_directories(registry)):
-        os.mkdir(os.path.join(stage, relative), mode=0o700)
-    features = {key: value for key, value in registry["features"].items()
-                if key != CORE_FEATURE_ID}
-    for feature in features.values():
-        for item in feature["owned_paths"]:
-            source = os.path.join(install, item["path"])
-            target = os.path.join(stage, item["path"])
-            reject_symlink_components(source)
-            secure_file(source, item["mode"])
-            # Stream large, verified assets without loading them into memory.
-            with open(source, "rb") as incoming, open(target, "xb") as outgoing:
-                os.fchmod(outgoing.fileno(), item["mode"])
-                shutil.copyfileobj(incoming, outgoing)
-                outgoing.flush()
-                os.fsync(outgoing.fileno())
-            if sha256_file(target) != item["sha256"]:
-                raise RuntimeError("An installed feature changed while staging the core update.")
-    return features
+def _installed_feature_records(registry):
+    return {key: value for key, value in registry["features"].items()
+            if key != CORE_FEATURE_ID}
+
+
+def _relocate_installed_features(install, stage, registry, expected_digest=None):
+    """Move the verified feature tree once; never copy large installed payloads."""
+    features = _installed_feature_records(registry)
+    source = os.path.join(install, "features")
+    target = os.path.join(stage, "features")
+    expected = feature_directories(registry)
+    if expected:
+        reject_symlink_components(source)
+        secure_directory(source, exact_mode=0o700)
+        if os.path.lexists(target):
+            raise RuntimeError("Incoming core unexpectedly contains installed features.")
+        if expected_digest is None:
+            raise RuntimeError("Registered installed features are missing.")
+        os.rename(source, target)
+        _sync_directory(install)
+        _sync_directory(stage)
+        tree_digest = _feature_tree_digest(target)
+        if tree_digest != expected_digest:
+            raise RuntimeError("Installed feature data changed during core staging.")
+    else:
+        if os.path.lexists(source) or os.path.lexists(target):
+            raise RuntimeError("Unregistered feature data blocks the core update.")
+        tree_digest = None
+    return features, tree_digest
 
 
 def _rename_exchange(left, right):
@@ -1877,6 +1943,146 @@ def _update_tree_inode(path):
     return os.stat(path).st_ino
 
 
+def _feature_tree_digest(path):
+    """Hash only one owned feature tree, including exact paths and modes."""
+    if not os.path.lexists(path):
+        return None
+    reject_symlink_components(path)
+    secure_directory(path, exact_mode=0o700)
+    records = []
+    for root, dirs, files in os.walk(path, topdown=True, followlinks=False):
+        dirs.sort()
+        files.sort()
+        for name in list(dirs):
+            item = os.path.join(root, name)
+            info = os.lstat(item)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0:
+                raise RuntimeError("An affected feature directory is unsafe.")
+            relative = os.path.relpath(item, path).replace(os.sep, "/")
+            records.append({"path": relative, "type": "directory",
+                            "mode": stat.S_IMODE(info.st_mode)})
+        for name in files:
+            item = os.path.join(root, name)
+            info = os.lstat(item)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or
+                    info.st_gid != 0 or info.st_nlink != 1):
+                raise RuntimeError("An affected feature file is unsafe.")
+            relative = os.path.relpath(item, path).replace(os.sep, "/")
+            records.append({"path": relative, "type": "file",
+                            "mode": stat.S_IMODE(info.st_mode),
+                            "sha256": sha256_file(item)})
+    records.sort(key=lambda item: (item["path"], item["type"]))
+    return hashlib.sha256(canonical(records)).hexdigest()
+
+
+def _restore_scoped_feature_transaction(udisk_root, install, journal_path):
+    """Roll back one feature-only journal without replacing the installation."""
+    secure_file(journal_path)
+    journal = load_json_unique(journal_path)
+    required = {"schema", "kind", "transaction_dir", "feature_id", "action",
+                "target", "prior_tree", "incoming_tree", "prior_registry",
+                "incoming_registry"}
+    if (not isinstance(journal, dict) or set(journal) != required or
+            journal.get("schema") != 2 or journal.get("kind") != "scoped-feature" or
+            journal.get("action") not in ("install", "update", "remove") or
+            not isinstance(journal.get("feature_id"), str) or
+            not FEATURE_ID_RE.fullmatch(journal["feature_id"]) or
+            journal["target"] != "features/" + journal["feature_id"] or
+            not isinstance(journal["transaction_dir"], str) or
+            not re.fullmatch(r"\.stock-first-feature-[a-z0-9_]+", journal["transaction_dir"])):
+        raise RuntimeError("The scoped feature journal is invalid.")
+    for key in ("prior_registry", "incoming_registry"):
+        if not isinstance(journal[key], str) or not re.fullmatch(r"[0-9a-f]{64}", journal[key]):
+            raise RuntimeError("The scoped feature registry identity is invalid.")
+    for key in ("prior_tree", "incoming_tree"):
+        if journal[key] is not None and (not isinstance(journal[key], str) or
+                                         not re.fullmatch(r"[0-9a-f]{64}", journal[key])):
+            raise RuntimeError("The scoped feature tree identity is invalid.")
+    if ((journal["action"] == "install") != (journal["prior_tree"] is None) or
+            (journal["action"] == "remove") != (journal["incoming_tree"] is None)):
+        raise RuntimeError("The scoped feature journal does not match its operation.")
+    transaction = os.path.join(udisk_root, journal["transaction_dir"])
+    reject_symlink_components(transaction)
+    secure_directory(transaction, exact_mode=0o700)
+    target = os.path.join(install, *journal["target"].split("/"))
+    previous = os.path.join(transaction, "previous")
+    incoming = os.path.join(transaction, "incoming", *journal["target"].split("/"))
+    prior_registry = os.path.join(transaction, "registry.previous")
+    incoming_registry = os.path.join(transaction, "registry.incoming")
+    for path in (prior_registry, incoming_registry):
+        secure_file(path, 0o600)
+    if sha256_file(prior_registry) != journal["prior_registry"] or \
+            sha256_file(incoming_registry) != journal["incoming_registry"]:
+        raise RuntimeError("The scoped feature registry snapshots do not match the journal.")
+    current_registry_path = os.path.join(install, REGISTRY_NAME)
+    current_registry_digest = sha256_file(current_registry_path)
+    if current_registry_digest not in (journal["prior_registry"], journal["incoming_registry"]):
+        raise RuntimeError("The current ownership registry is outside the feature transaction.")
+
+    current_tree = _feature_tree_digest(target) if os.path.lexists(target) else None
+    previous_tree = _feature_tree_digest(previous) if os.path.lexists(previous) else None
+    if current_tree not in (journal["prior_tree"], journal["incoming_tree"], None):
+        raise RuntimeError("The installed feature tree is outside the transaction.")
+    if previous_tree not in (journal["prior_tree"], None):
+        raise RuntimeError("The saved feature tree is outside the transaction.")
+
+    # Keep a staged candidate for review instead of deleting it during recovery.
+    rejected = os.path.join(transaction, "rejected")
+    if current_tree == journal["incoming_tree"] and current_tree is not None:
+        if os.path.lexists(rejected):
+            raise RuntimeError("A prior failed feature candidate already exists.")
+        os.rename(target, rejected)
+    elif current_tree == journal["prior_tree"] and previous_tree is not None:
+        raise RuntimeError("Both original feature copies exist; recovery is ambiguous.")
+    if journal["prior_tree"] is not None:
+        if not os.path.lexists(target):
+            if previous_tree != journal["prior_tree"]:
+                raise RuntimeError("The prior feature snapshot is unavailable.")
+            os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+            os.rename(previous, target)
+        elif _feature_tree_digest(target) != journal["prior_tree"]:
+            raise RuntimeError("The prior feature could not be restored exactly.")
+    elif os.path.lexists(target):
+        raise RuntimeError("An unexpected feature appeared during installation recovery.")
+    if current_registry_digest == journal["incoming_registry"]:
+        temporary = os.path.join(transaction, "registry.restore")
+        if os.path.lexists(temporary):
+            secure_file(temporary, 0o600)
+            if sha256_file(temporary) != journal["prior_registry"]:
+                raise RuntimeError("An interrupted registry restore differs from the prior state.")
+        else:
+            with open(prior_registry, "rb") as source, open(temporary, "xb") as output:
+                os.fchown(output.fileno(), 0, 0)
+                os.fchmod(output.fileno(), 0o600)
+                shutil.copyfileobj(source, output)
+                output.flush()
+                os.fsync(output.fileno())
+        os.replace(temporary, current_registry_path)
+    elif current_registry_digest != journal["prior_registry"]:
+        raise RuntimeError("The prior ownership registry could not be identified.")
+    feature_parent = os.path.dirname(target)
+    if journal["prior_tree"] is None and os.path.isdir(feature_parent):
+        with contextlib.suppress(OSError):
+            os.rmdir(feature_parent)
+    if os.path.isdir(feature_parent):
+        _sync_directory(feature_parent)
+    _sync_directory(install)
+    restored = validate_registry(current_registry_path, install)
+    validate_install_layout(install, restored)
+    if sha256_file(current_registry_path) != journal["prior_registry"]:
+        raise RuntimeError("The ownership registry rollback did not verify.")
+    if journal["prior_tree"] is not None and \
+            _feature_tree_digest(target) != journal["prior_tree"]:
+        raise RuntimeError("The prior feature tree rollback did not verify.")
+    if journal["prior_tree"] is None and os.path.lexists(target):
+        raise RuntimeError("The newly installed feature was not removed during rollback.")
+    _clear_core_update_journal(journal_path)
+    _sync_directory(udisk_root)
+    shutil.rmtree(transaction)
+    _sync_directory(udisk_root)
+    return True
+
+
 def _clear_core_update_journal(path):
     os.unlink(path)
     _sync_directory(os.path.dirname(path))
@@ -1890,7 +2096,17 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
         return False
     secure_file(path)
     journal = load_json_unique(path)
-    if (not isinstance(journal, dict) or set(journal) != {"stage", "previous", "incoming"} or
+    if feature and isinstance(journal, dict) and journal.get("schema") == 2:
+        return _restore_scoped_feature_transaction(udisk_root, install, path)
+    core_v2 = isinstance(journal, dict) and journal.get("schema") == 2
+    expected_keys = ({"schema", "stage", "previous", "incoming", "feature_tree"}
+                     if core_v2 else {"stage", "previous", "incoming"})
+    if (not isinstance(journal, dict) or set(journal) != expected_keys or
+            (core_v2 and (type(journal.get("schema")) is not int or
+                          (journal.get("feature_tree") is not None and
+                           (not isinstance(journal.get("feature_tree"), str) or
+                            not re.fullmatch(r"[0-9a-f]{64}",
+                                             journal.get("feature_tree")))))) or
             not isinstance(journal["stage"], str) or
             not re.fullmatch(re.escape(prefix) + r"[a-z0-9_]+", journal["stage"]) or
             any(type(journal[key]) is not int or journal[key] <= 0
@@ -1900,6 +2116,40 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
     stage = os.path.join(udisk_root, journal["stage"])
     current_inode = _update_tree_inode(install)
     staged_inode = _update_tree_inode(stage)
+    current_features = os.path.join(install, "features")
+    staged_features = os.path.join(stage, "features")
+    if core_v2:
+        tree = journal["feature_tree"]
+        if current_inode == journal["previous"]:
+            if tree is None:
+                if os.path.lexists(current_features) or os.path.lexists(staged_features):
+                    raise RuntimeError("Unregistered feature data appeared during core recovery.")
+            else:
+                locations = (os.path.lexists(current_features),
+                             os.path.lexists(staged_features))
+                if locations == (False, True):
+                    source, destination = staged_features, current_features
+                    if _feature_tree_digest(source) != tree:
+                        raise RuntimeError("Relocated feature data failed recovery identity checks.")
+                    os.rename(source, destination)
+                    _sync_directory(install)
+                    _sync_directory(stage)
+                elif locations != (True, False) or _feature_tree_digest(current_features) != tree:
+                    raise RuntimeError("Interrupted core feature-tree location is ambiguous.")
+        elif current_inode == journal["incoming"]:
+            if tree is None:
+                if os.path.lexists(current_features) or os.path.lexists(staged_features):
+                    raise RuntimeError("Unregistered feature data appeared during core recovery.")
+            else:
+                if (not os.path.lexists(current_features) or
+                        os.path.lexists(staged_features) or
+                        _feature_tree_digest(current_features) != tree):
+                    raise RuntimeError("Published feature data failed recovery identity checks.")
+                os.rename(current_features, staged_features)
+                _sync_directory(install)
+                _sync_directory(stage)
+        else:
+            raise RuntimeError("Core recovery directory identities do not match the journal.")
     if (current_inode, staged_inode) == (journal["incoming"], journal["previous"]):
         if not _verify_install_tree(stage, checker):
             raise RuntimeError("The previous installed tree cannot be verified for rollback.")
@@ -1913,8 +2163,12 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False)
     if not feature:
         recovered_registry = validate_registry(
             os.path.join(install, REGISTRY_NAME), install)
-        manage_registered_addon_services(recovered_registry, "start",
-                                         install_root=install)
+        if any(feature.get("transaction_state") == "active" and
+               feature.get("service_resources")
+               for feature_id, feature in recovered_registry.get("features", {}).items()
+               if feature_id != CORE_FEATURE_ID):
+            manage_registered_addon_services(recovered_registry, "start",
+                                             install_root=install)
     # Keep interrupted objects as evidence rather than deleting an unverified tree.
     return True
 
@@ -1997,6 +2251,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                         preflight=None, verified_identity=None,
                         incoming_checker=None, post_install_checker=None):
     """Stage and exchange the core while preserving reference bytes exactly."""
+    operation_started = time.monotonic()
     ui.progress("Verifying the incoming Helper Script package...")
     package_before = _timed_step(ui, "Incoming component hashes", _source_package_digest, source_root)
     _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root)
@@ -2138,13 +2393,13 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         os.chown(stage, 0, 0)
         os.chmod(stage, 0o700)
         ui.progress("Staging the Helper Script update...")
-        _copy_components(source_root, stage)
+        _copy_components(source_root, stage, ui=ui, operation="Core update")
         for relative in ("references",):
             directory = os.path.join(stage, relative)
             os.makedirs(directory, mode=0o700, exist_ok=True)
             os.chown(directory, 0, 0)
             os.chmod(directory, 0o700)
-        _copy_reference_state(install, stage)
+        _copy_reference_state(install, stage, ui=ui, operation="Core update")
         if _source_package_digest(source_root) != package_before:
             raise RuntimeError("Incoming update package changed while staging.")
         for relative, expected in before_refs.items():
@@ -2152,12 +2407,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             if read_bytes(target) != expected:
                 raise RuntimeError("Approved baseline or inventory changed during update staging.")
         registry = _registry_for_core(stage)
-        retained_features = _copy_installed_features(
-            install, stage, previous_registry)
+        retained_features = _installed_feature_records(previous_registry)
         if fluidd_presentation is not None:
             retained_features["fluidd"] = dict(retained_features["fluidd"])
             retained_features["fluidd"]["presentation"] = fluidd_presentation
-        registry["features"].update(retained_features)
         registry_path = os.path.join(stage, REGISTRY_NAME)
         write_exclusive(registry_path, json.dumps(
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
@@ -2195,13 +2448,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if _update_tree_inode(install) != previous_inode:
             raise RuntimeError("The installed directory changed while staging the core update.")
         incoming_inode = _update_tree_inode(stage)
+        feature_root = os.path.join(install, "features")
+        feature_tree = (_feature_tree_digest(feature_root)
+                        if feature_directories(previous_registry) else None)
         for root, _dirs, files in os.walk(stage, topdown=False):
             for name in files:
                 with open(os.path.join(root, name), "rb") as stream:
                     os.fsync(stream.fileno())
             _sync_directory(root)
         write_exclusive(journal_path, canonical({
-            "stage": os.path.basename(stage), "previous": previous_inode, "incoming": incoming_inode,
+            "schema": 2, "stage": os.path.basename(stage),
+            "previous": previous_inode, "incoming": incoming_inode,
+            "feature_tree": feature_tree,
         }))
         journal_written = True
         _sync_directory(udisk_root)
@@ -2219,6 +2477,25 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             manage_registered_addon_services(
                 previous_registry, "stop", install_root=install,
                 fluidd_route_restorer=route_restorer)
+        features_to_publish, moved_tree = _relocate_installed_features(
+            install, stage, previous_registry, feature_tree)
+        if moved_tree != feature_tree or features_to_publish != _installed_feature_records(
+                previous_registry):
+            raise RuntimeError("Installed feature state changed during core staging.")
+        merged_registry = _registry_for_core(stage)
+        merged_registry["features"].update(retained_features)
+        staged_registry_path = os.path.join(stage, REGISTRY_NAME)
+        os.unlink(staged_registry_path)
+        write_exclusive(staged_registry_path, json.dumps(
+            merged_registry, sort_keys=True, indent=2,
+            ensure_ascii=True).encode("utf-8") + b"\n")
+        secure_file(staged_registry_path, 0o600)
+        staged_registry = load_json_unique(staged_registry_path)
+        validate_registry_data(staged_registry, stage, verify_files=False)
+        validate_install_layout(stage, staged_registry)
+        if staged_registry != merged_registry:
+            raise RuntimeError("The relocated features failed staged ownership verification.")
+        registry = staged_registry
         _rename_exchange(install, stage)
         exchanged = True
         _sync_directory(udisk_root)
@@ -2259,6 +2536,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             raise RuntimeError("The verified core update could not be recorded in the private history.")
         committed = True
         shutil.rmtree(stage)
+        operation_elapsed = time.monotonic() - operation_started
+        ui.progress("[TIME] Core update total: {:.3f}s".format(operation_elapsed))
         if pending_camera_removal:
             ui.progress("Resuming the exact camera removal with independent recovery...")
             if not _resume_pending_camera_webcam_transaction(
@@ -2269,34 +2548,26 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                         success=True)
         if logger:
             logger.record("update_succeeded", {"version": APP_VERSION,
-                                                "baseline_preserved": True})
+                                                "baseline_preserved": True,
+                                                "elapsed_seconds": operation_elapsed})
         return install
     except BaseException as error:
         if committed:
             raise
         recovery_ok = False
         publication_known = True
-        if journal_written and not exchanged:
+        if journal_written:
             try:
-                current_inode = _update_tree_inode(install)
-                publication_known = current_inode in (previous_inode, incoming_inode)
-                exchanged = current_inode == incoming_inode
-            except Exception:
-                publication_known = False
-        if exchanged:
-            try:
-                if addon_services_stopped:
-                    manage_registered_addon_services(registry, "stop", install_root=install)
-                _rename_exchange(install, stage)
-                recovery_ok = _verify_install_tree(install, recovery_checker)
+                recovery_ok = _recover_core_update_journal(
+                    udisk_root, install, recovery_checker)
+                journal_written = False
+                addon_services_stopped = False
             except Exception as recovery_error:
+                publication_known = False
                 if logger:
                     logger.record("update_recovery_failed", {"error": repr(recovery_error)})
         elif publication_known:
             recovery_ok = _tree_valid_safely(install, recovery_checker)
-        if recovery_ok and journal_written:
-            _clear_core_update_journal(journal_path)
-            journal_written = False
         if recovery_ok and addon_services_stopped:
             try:
                 manage_registered_addon_services(previous_registry, "start", install_root=install)
@@ -2311,7 +2582,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             shutil.rmtree(stage, ignore_errors=True)
         if logger:
             logger.record("update_failed", {"error": repr(error),
-                                             "recovery_verified": recovery_ok})
+                                             "recovery_verified": recovery_ok,
+                                             "elapsed_seconds": time.monotonic() -
+                                                                operation_started})
         _append_library_history(source_root, udisk_root, "operation_failure", {
             "operation": "core_update", "recovery_verified": recovery_ok})
         ui.final_result("Update failed", "Previous installation recovery was {}.".format(
@@ -2492,23 +2765,26 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                     "operation": "interrupted_core_update", "recovery_verified": True}):
                 raise RuntimeError("The interrupted core update recovery could not be recorded.")
         secure_directory(install, exact_mode=0o700)
-        registry = validate_registry(os.path.join(install, REGISTRY_NAME), install)
-        validate_install_layout(install, registry)
-        checker_started = time.perf_counter()
-        ui.progress("Verifying original Creality firmware and configuration...")
-        if startup_checker is None:
-            checker_result = run_checker(install, print_output=False, logger=logger)
-        else:
+        registry_path = os.path.join(install, REGISTRY_NAME)
+        secure_file(registry_path)
+        registry = load_json_unique(registry_path)
+        validate_registry_data(registry, install, verify_files=False)
+        checker_elapsed = 0.0
+        checker_result = None
+        if startup_checker is not None:
+            checker_started = time.perf_counter()
+            ui.progress("Running the explicitly requested comprehensive integrity check...")
             checker_result = startup_checker(install)
-        checker_elapsed = time.perf_counter() - checker_started
+            checker_elapsed = time.perf_counter() - checker_started
         elapsed = time.perf_counter() - started
-        if checker_result != 0:
+        if checker_result is not None and checker_result != 0:
             if logger:
                 logger.record("startup_integrity_failed", {"returncode": checker_result})
             raise RuntimeError("Integrity guard failed; no feature operations are allowed")
-        ui.status("OK", "Stock firmware verified.")
-        ui.status("OK", "Configuration verified.")
-        ui.status("OK", "Helper Script integrity verified.")
+        if checker_result is None:
+            ui.status("INFO", "Installation metadata loaded; stock integrity was not audited during menu startup.")
+        else:
+            ui.status("OK", "Stock firmware, configuration and Helper Script integrity verified.")
         try:
             load_approved_identity(install)
             verified_identity = _live_firmware_identity(source_root, system_root)
@@ -2526,8 +2802,11 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         if logger:
             logger.record("detected_environment", display_information(
                 verified_identity=verified_identity))
-            logger.record("startup_verified", {"elapsed_seconds": elapsed,
-                                                "integrity_seconds": checker_elapsed})
+            logger.record("startup_ready", {
+                "elapsed_seconds": elapsed,
+                "integrity_seconds": checker_elapsed,
+                "integrity_scope": "comprehensive" if checker_result is not None else "metadata-only",
+            })
         return install
 
     if update:
@@ -2578,7 +2857,7 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     try:
         os.chown(stage, 0, 0)
         os.chmod(stage, 0o700)
-        _copy_components(source_root, stage)
+        _copy_components(source_root, stage, ui=ui, operation="First installation")
         for relative in ("references",):
             os.makedirs(os.path.join(stage, *relative.split("/")),
                         mode=0o700, exist_ok=True)
@@ -2587,7 +2866,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
 
         generator = _import_baseline(stage)
         if reuse_approved:
-            _copy_reference_state(retained, stage)
+            _copy_reference_state(retained, stage, ui=ui,
+                                  operation="First installation")
             ui.progress("Checking the retained original approved integrity bundle...")
             reference_dir = os.path.join(stage, APPROVED_DIR)
             baseline = load_json_unique(os.path.join(reference_dir, REFERENCE_FILES[0]))

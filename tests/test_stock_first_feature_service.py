@@ -488,9 +488,15 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.payload = self.app_root / pathlib.Path(service.RECOVERY_SERVER_REL)
         self.payload.parent.mkdir(parents=True, mode=0o700)
         self.payload.write_bytes((ROOT / service.SERVER_REL).read_bytes())
+        info = self.payload.stat()
         core_feature = {
             "version": "0.3.3-dev", "transaction_state": "committed",
-            "owned_paths": [{"path": service.RECOVERY_SERVER_REL}],
+            "owned_paths": [{
+                "path": service.RECOVERY_SERVER_REL,
+                "uid": info.st_uid, "gid": info.st_gid,
+                "mode": stat.S_IMODE(info.st_mode),
+                "sha256": service.sha256_file(str(self.payload)),
+            }],
         }
         self.registry = {"features": {"stock-first-core": core_feature}}
         self.recovery = mock.Mock()
@@ -763,12 +769,14 @@ class ProcdServiceContractTests(unittest.TestCase):
                 mock.patch.object(service, "_replace_journal"), \
                 mock.patch.object(service, "_clear_procd_journal"), \
                 mock.patch.object(service, "_call_procd"), \
+                mock.patch.object(service, "_verify_feature_scope") as verify_scope, \
                 mock.patch.object(service, "procd_health", return_value=True) as health:
             manager.bootstrap.load_json_unique.side_effect = lambda _: dict(write.call_args.args[2])
             self.assertTrue(service.activate_procd(service.INSTALL_ROOT, manager,
                                                   confirm=lambda _: True))
         self.assertEqual(publish.call_args.args[2], write.call_args.args[2]["transaction"])
-        health.assert_called_once_with(service.INSTALL_ROOT, manager.bootstrap)
+        verify_scope.assert_any_call(manager, "fluidd")
+        health.assert_any_call(service.INSTALL_ROOT, manager.bootstrap, manager)
 
     def test_supervised_command_matches_procd_process_lookup(self):
         definition = service.procd_init_bytes().decode("ascii")

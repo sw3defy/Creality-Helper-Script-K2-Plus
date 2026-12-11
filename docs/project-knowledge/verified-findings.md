@@ -1,5 +1,25 @@
 # Verified findings
 
+## Master Assignment 01 offline findings — 11 December 2026
+
+- Source inspection confirms metadata-only startup/menu parsing that reports
+  stock integrity as not audited; feature guards verify the selected owned tree,
+  exact retained recovery components and relevant native prerequisites.
+- Source inspection confirms ordinary optional file transactions stage one
+  feature tree with a durable schema-2 journal. Core update relocates the
+  verified installed features/ directory without copying its payload and binds
+  recovery to old/new root identities plus a feature-tree digest.
+- Core component and approved-reference staging emit measured file/byte
+  progress and elapsed throughput when data is available. Stock-reference
+  capture continues to reuse an identity-matched existing reference and emits
+  phase progress; no capture was repeated here.
+- The final local suite is recorded in test-register.md. It ran under root-owned
+  WSL/Linux scratch with Python 3.14 only; it does not verify physical behavior
+  or supported CI runtimes Python 3.9/3.15.
+- These are source and offline synthetic results only. The installed printer
+  core/recovery version is not independently confirmed in this assignment.
+  No printer contact, file changes or service actions occurred.
+
 ## Option 05 interrupted activation recovery — 5 December 2026
 
 Physical Option 05 activation registered the exact camera procd init and boot

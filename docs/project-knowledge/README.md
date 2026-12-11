@@ -1,5 +1,16 @@
 # Project knowledge
 
+## Active architecture candidate — 11 December 2026
+
+Master Assignment 01 has an offline implementation candidate in source
+0.3.32-dev / recovery v34. Startup/menu presentation reads metadata only;
+ordinary feature operations use affected-file and dependency scope; feature
+transactions stage one owned tree; core updates relocate the existing verified
+feature tree under a durable journal instead of copying frontend/camera payloads.
+The WSL Python 3.14 suite passed 406 tests; four JavaScript auth-bridge fixtures
+were skipped because Node.js was unavailable in WSL. No physical deployment or
+target performance acceptance occurred; the installation freeze remains active.
+
 This directory is the maintained, public-facing evidence index for the Stock
 First K2 Plus project. Read all six documents before starting a development
 assignment. Update the relevant records with each assignment; a test result is

@@ -316,25 +316,40 @@ requested allocation is implemented.
 
 ## Integrity, ownership, and transactions
 
-- Preserve the V3.1 checker and schema-3 approved references. Run mandatory stock,
-  configuration, calibration, ROM, ownership, and package checks before and after
-  relevant mutations. Fail closed; consent never bypasses a failed check.
+- Preserve the V3.1 checker and schema-3 approved references. Use three explicit
+  verification levels: metadata-only for startup/menu presentation; operation-
+  scoped ownership, dependency, native-state, package and rollback checks for a
+  routine feature operation; and comprehensive stock/configuration/calibration/
+  ROM audits for initial capture, explicit audits, firmware changes, recovery,
+  Complete Uninstall, or escalation after inconsistent evidence. Fail closed;
+  consent never bypasses a failed applicable check. A scoped check must never be
+  reported as a comprehensive stock-integrity result.
 - Never adopt an existing stock or unknown file into the add-on ownership registry.
   Registry paths must be exact, Helper Script-owned paths with verified content,
   permissions, and ownership. Registry updates need independent validation and
   atomic publication.
-- Serialize operations with a secure transaction lock. Stage and verify complete
-  changes before publication. Preserve a recoverable prior state through post-checks.
-  Roll back only exact Helper Script-owned paths and verify the recovery. Preserve
-  unknown files and artifacts for review; do not silently delete them.
+- Serialize operations with a secure transaction lock. Stage and verify only the
+  affected component set before publication. Optional feature transactions must
+  journal exact prior/incoming feature-tree and registry identities, publish by
+  same-filesystem rename, and recover only those exact paths. Core updates must
+  not copy installed frontend/camera payloads: they may relocate the verified
+  features/ tree under a schema-versioned durable journal, and recovery must
+  return it to the old root before validating or exchanging core trees. Preserve
+  a recoverable prior state through post-checks. Roll back only exact Helper
+  Script-owned paths and verify recovery. Preserve unknown files/artifacts for
+  review; do not silently delete them. Keep readers compatible with prior journal
+  schemas during migration.
 - Preserve the existing approved baseline and inventory byte-for-byte during core
   updates. Never regenerate an already-approved baseline during update.
 - Retain the approved schema-3 bundle and verified recovery support outside the
   removable installation and outside the committed capture tree. Reinstall on
   the same identity must reuse the byte-identical bundle. Missing, invalid or
   mismatched retained data blocks reinstall.
-- Normal startup and feature guards must use the verified installed integrity
-  checker. A core update that replaces a checker must first verify the existing
+- Normal startup/menu presentation validates secure registry metadata only; it
+  must not label a feature healthy or imply stock integrity. A feature guard
+  verifies the exact affected feature, required recovery components and relevant
+  native dependencies. Explicit integrity actions and escalation use the
+  comprehensive installed checker. A core update that replaces a checker must first verify the existing
   ownership registry, installed-file hashes, secure metadata, and approved
   reference bundle, then validate live stock with the syntax-checked incoming
   checker before confirmation. Do not require the obsolete installed checker to

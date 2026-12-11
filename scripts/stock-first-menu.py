@@ -316,12 +316,10 @@ def _camera_action(ui, app_root, bootstrap):
         if action in (None, "cancel"):
             return
         ui.status("INFO", "Verifying selected operation...")
-        verified = bootstrap.validate_registry(registry_path, app_root)
-        bootstrap.validate_install_layout(app_root, verified)
+        verified = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
-        if bootstrap.run_checker(app_root, print_output=False) != 0:
-            raise RuntimeError("Stock integrity verification failed")
         service = load(service_path, "stock_first_camera_lifecycle")
         recovery = load(recovery_path, "stock_first_camera_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -392,12 +390,10 @@ def _fluidd_action(ui, app_root, bootstrap):
         if action in (None, "cancel"):
             return
         ui.status("INFO", "Verifying selected operation...")
-        verified = bootstrap.validate_registry(registry_path, app_root)
-        bootstrap.validate_install_layout(app_root, verified)
+        verified = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
-        if bootstrap.run_checker(app_root, print_output=False) != 0:
-            raise RuntimeError("Stock integrity verification failed")
         service = load(service_path, "stock_first_fluidd_lifecycle")
         recovery = load(recovery_path, "stock_first_fluidd_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -459,12 +455,10 @@ def _mainsail_action(ui, app_root, bootstrap):
         if action in (None, "cancel"):
             return
         ui.status("INFO", "Verifying selected operation...")
-        verified = bootstrap.validate_registry(registry_path, app_root)
-        bootstrap.validate_install_layout(app_root, verified)
+        verified = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(verified, app_root, verify_files=False)
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
-        if bootstrap.run_checker(app_root, print_output=False) != 0:
-            raise RuntimeError("Stock integrity verification failed")
         service = load(service_path, "stock_first_mainsail_lifecycle")
         recovery = load(recovery_path, "stock_first_mainsail_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -476,7 +470,7 @@ def _mainsail_action(ui, app_root, bootstrap):
                       else "Mainsail is not healthy.")
             return
         if action in ("install", "activate"):
-            _native_feature_preflight(ui, app_root, bootstrap, manager)
+            _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
             if action == "install":
                 result = lifecycle.install_and_activate(archive)
@@ -484,7 +478,7 @@ def _mainsail_action(ui, app_root, bootstrap):
                 result = lifecycle.activate()
         elif action == "update":
             if state == "active":
-                _native_feature_preflight(ui, app_root, bootstrap, manager)
+                _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
             result = lifecycle.update(archive)
         elif action == "disable":
@@ -516,12 +510,11 @@ def _read_feature_action(ui, choices):
 
 
 def _fluidd_native_preflight(ui, app_root, bootstrap, manager):
-    return _native_feature_preflight(ui, app_root, bootstrap, manager)
+    return _native_feature_preflight(ui, app_root, bootstrap, manager, "fluidd")
 
 
-def _native_feature_preflight(ui, app_root, bootstrap, manager):
-    if bootstrap.run_checker(app_root, print_output=False) != 0:
-        raise RuntimeError("Native stock integrity failed; the frontend was not changed.")
+def _native_feature_preflight(ui, app_root, bootstrap, manager, feature_id="camera"):
+    manager._verify_feature_scope(feature_id)
     status = manager.state_probe()
     recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
                     "stock_first_fluidd_preflight_recovery")

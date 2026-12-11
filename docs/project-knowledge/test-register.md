@@ -1497,3 +1497,20 @@ HFR remains **0/3** while the current Option 05 assignment is in progress.
 | Next | **PENDING:** commit/push source and tests; advance core/recovery payload; transactionally update core, repair Camera Support, update Mainsail, then verify WHEP/ICE/video in both frontends. | Keep native Moonraker/auth settings, motion configuration and native services unchanged; preserve all recovery/reference data and the OrcaSlicer/Mainsail upload 404 follow-up. |
 
 HFR remains **0/3**; Option 05 is still in progress.
+
+## Master Assignment 01 — core redesign offline acceptance — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Current source | **PASS (source review):** candidate identity 0.3.32-dev / recovery v34. Startup/menu loading is metadata-only; ordinary feature operations use exact feature/recovery scope; optional feature publication uses the shared scoped transaction/recovery path; core updates relocate the verified features tree under schema-2 journal rather than copying the full frontend/camera payloads. | Uncommitted candidate on development/stock-first at the point of this entry. No target install, repair, update, contact, native file change or service action. |
+| Targeted activation regression | **PASS:** `test_activation_uses_written_journal_id_and_verifies_owned_process`; confirms feature-scope ownership verification executes when the optional fault-injection hook is absent. | Linux/WSL Python 3.14. One test, synthetic service fixture; no target service action. |
+| Full offline suite | **PASS:** 406 tests passed, 4 skipped, 23.646 seconds on WSL Ubuntu with Python 3.14, in root-owned Linux scratch copied from a Git archive with CRLF conversion disabled plus changed source/test files. | Linux/WSL fixture evidence only. The four skipped tests are existing JavaScript auth-bridge fixtures because Node.js is unavailable in this WSL environment. Python 3.9.25 and 3.15.2 require CI; no physical printer behavior was exercised. A direct run from Windows-mounted WSL was not used for acceptance because DrvFS ownership and archive line-ending behavior differ from the Linux test filesystem. |
+| Recovery boundaries | **PASS (covered by full suite):** scoped feature publication interruption boundaries; core update feature relocation interruption before root exchange and rollback after root exchange; prior active add-on state and bytes restored. | Synthetic fixtures. Does not verify power loss on the printer storage medium or actual procd/frontend behavior. |
+| Regression fixes during implementation | **RESOLVED:** corrected staged registry publication order so it does not point at feature paths before relocation; recovery no longer starts active fixtures lacking registered service resources; metadata-only startup tamper tests now call explicit ownership verification instead of expecting routine startup to hash payloads. | These changes preserve explicit comprehensive checks and fail-closed scoped guards. |
+| Performance evidence | **PRELIMINARY:** the complete local suite took 23.646 seconds. Staging no longer copies installed frontend/camera trees during a core update, and core/reference copy phases report measured progress. | No representative printer timing is available; none of the assignment's physical maxima is verified. Full stock audits and first reference capture were not benchmarked as routine feature operations. |
+| Environment and safety | **PASS (offline boundary):** tests used WSL Linux/Python 3.14; no physical printer, owner desktop, native Creality files, Moonraker, motion controls, camera service, or hardware state was contacted or changed. | Python 3.9.25/3.15.2 CI, target update, target filesystem/power-loss recovery, actual feature health and all target timings remain pending. |
+
+This is a core architecture master assignment, not a numbered physical test;
+the project-wide HFR counter remains **0/3**. The printer installation freeze
+and Home-Z motion safety hold remain active. Keep Options 05 physical acceptance
+and Option 06 out of scope.

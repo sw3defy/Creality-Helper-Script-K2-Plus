@@ -1,5 +1,27 @@
 # Development changelog
 
+## Master Assignment 01 — core redesign candidate — 11 December 2026
+
+- Startup and menu display now read secure registry metadata only, report that
+  stock integrity was not audited, and defer file hashing/health checks until
+  the selected operation requires them.
+- Feature install/update/removal use one scoped transaction and recovery path:
+  affected tree staging, prior/incoming registry snapshots, durable schema-2
+  journal, same-filesystem publication and interruption recovery.
+- Core updates stage core files and reference state, then relocate the verified
+  installed features/ tree rather than copying Fluidd, Mainsail and camera
+  payloads. Core schema-2 recovery restores this tree to the prior root before
+  verification and remains compatible with prior journal records.
+- Feature staging reports measured files, bytes, speed and elapsed time where
+  those totals are known; other phases report elapsed time without inventing a
+  percentage.
+- Offline suite: 406 passed, 4 skipped, 23.646 seconds on WSL Ubuntu/Python
+  3.14. The skips are the existing JavaScript auth-bridge fixtures because
+  Node.js is unavailable in that WSL environment. Target hardware timings and
+  Python 3.9/3.15 CI are not yet verified.
+- Candidate source/recovery: 0.3.32-dev/v34. It is not deployed; the physical
+  installation freeze remains in force.
+
 ## 0.3.28-dev / recovery v30 — 9 December 2026 (camera signaling URL)
 
 - Corrected the owned Moonraker webcam stream URL to the official go2rtc

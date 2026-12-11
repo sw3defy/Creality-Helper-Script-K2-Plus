@@ -1716,12 +1716,36 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual({path.relative_to(self.install).as_posix(): path.read_bytes()
                           for path in self.install.rglob("*") if path.is_file()}, before)
 
-    def test_normal_startup_still_runs_installed_checker(self):
+    def test_normal_startup_is_metadata_only_and_does_not_run_full_checker(self):
         self.install_first()
         self.install_rejecting_legacy_checker()
-        with self.assertRaisesRegex(RuntimeError, "Integrity guard failed"):
-            bootstrap.bootstrap(str(TESTS.parent), str(self.udisk),
-                                system_root=str(self.fx.root))
+        with mock.patch.object(bootstrap, "run_checker",
+                               side_effect=AssertionError("full stock scan on startup")):
+            result = bootstrap.bootstrap(str(TESTS.parent), str(self.udisk),
+                                         system_root=str(self.fx.root))
+        self.assertEqual(result, str(self.install))
+
+    def test_core_component_staging_reports_measured_completion(self):
+        stage = self.udisk / "progress-stage"
+        stage.mkdir(mode=0o700)
+
+        class Progress:
+            def __init__(self):
+                self.events = []
+
+            def operation_progress(self, *args, **kwargs):
+                self.events.append((args, kwargs))
+
+        ui = Progress()
+        with mock.patch.object(bootstrap.os, "chown"):
+            bootstrap._copy_components(str(TESTS.parent), str(stage),
+                                       ui=ui, operation="Core update")
+        self.assertTrue(ui.events)
+        _args, event = ui.events[-1]
+        self.assertTrue(event["finished"])
+        self.assertEqual(event["completed"], event["total"])
+        self.assertEqual(event["bytes_done"], event["bytes_total"])
+        self.assertGreaterEqual(event["elapsed"], 0)
 
     def test_post_publication_failure_recovers_using_incoming_checker(self):
         self.install_first()
@@ -2088,6 +2112,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             "version": "1.38.1", "package_sha256": "d" * 64,
         }), encoding="ascii")
         manifest_file.chmod(0o600)
+        prior_fluidd_inode = feature_file.stat().st_ino
         registry["features"]["fluidd"] = {
             "version": "1.38.1", "transaction_state": "active",
             "owned_paths": [
@@ -2117,6 +2142,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(actual["features"]["fluidd"], expected)
         self.assertEqual(feature_file.read_bytes(),
                          b"<html><head></head><body>Fluidd fixture</body></html>")
+        self.assertEqual(feature_file.stat().st_ino, prior_fluidd_inode,
+                         "Core updates must relocate, not copy, installed frontend assets.")
 
     def test_core_update_preserves_optional_files_and_rolls_back_after_exchange(self):
         self.install_first()
@@ -2165,6 +2192,46 @@ class StockFirstBootstrapTests(unittest.TestCase):
             "features"]["test-camera"], expected)
         self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
         self.assertEqual(feature_file.read_bytes(), b"synthetic configuration")
+
+    def test_core_update_recovers_feature_relocation_before_exchange(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        relative = "features/test-camera/runtime/settings"
+        feature_file = self.install / relative
+        feature_file.parent.mkdir(parents=True)
+        for directory in list(feature_file.parents)[:3]:
+            directory.chmod(0o700)
+        feature_file.write_bytes(b"synthetic configuration")
+        feature_file.chmod(0o600)
+        feature = {"version": "fixture-1", "transaction_state": "disabled",
+                   "owned_paths": [bootstrap._registry_entry(str(self.install), relative)]}
+        registry["features"]["test-camera"] = feature
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        update = dict(update=True, incoming_checker=lambda *_args: 0,
+                      update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                      preflight=lambda *_args: None, system_root=str(self.fx.root))
+        if not hasattr(os, "fork"):
+            self.skipTest("Hard interruption fixture needs Linux fork")
+        real_exchange = bootstrap._rename_exchange
+        pid = os.fork()
+        if pid == 0:
+            try:
+                def stop_before_exchange(_left, _right):
+                    os._exit(73)
+                with mock.patch.object(bootstrap, "_rename_exchange", stop_before_exchange):
+                    bootstrap.bootstrap(str(TESTS.parent), str(self.udisk), **update)
+            finally:
+                os._exit(74)
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 73)
+        self.assertTrue((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+        self.assertFalse((self.install / "features").exists())
+        update["update_confirmation"] = lambda: False
+        bootstrap.bootstrap(str(TESTS.parent), str(self.udisk), **update)
+        actual = bootstrap._verify_install_ownership(str(self.install))
+        self.assertEqual(actual["features"]["test-camera"], feature)
+        self.assertEqual(feature_file.read_bytes(), b"synthetic configuration")
+        self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
 
     def test_feature_registry_rejects_paths_outside_its_directory(self):
         entry = {"path": "features/test-camera/runtime.dat", "mode": 0o600,
@@ -2319,6 +2386,52 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Disable all registered add-ons"):
             manager._verify_static_uninstall_preconditions()
         self.assertTrue(retained.is_dir())
+
+    def test_scoped_feature_recovery_at_each_publication_boundary(self):
+        self.install_first()
+        retained = self.retained_bundle()
+        recovery = bootstrap._import_module(
+            str(retained / "scripts/stock-first-recovery.py"),
+            "scoped_feature_boundary_recovery")
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(
+            io.StringIO(), io.StringIO())
+        manager = recovery.RecoveryManager(
+            str(self.install), ui, bootstrap_module=bootstrap,
+            native_check=lambda: (True, "fixture"),
+            state_probe=lambda: {
+                "klipper_state": "ready", "print_state": "standby",
+                "idle_timeout_state": "ready", "is_paused": False,
+                "manual_probe_active": False, "cfs_activity": "unknown",
+            })
+        manager._run_checker_bundle = lambda _bundle: 0
+        approve = lambda _message: True
+        relative = "features/test-camera/data/settings"
+        old = b"previous feature bytes"
+        new = b"replacement feature bytes"
+        digest = bootstrap.hashlib.sha256(old).hexdigest()
+        manager.transact_static_feature("install", "test-camera", version="old", files={
+            relative: (old, digest, 0o600)}, confirm=approve)
+        feature_path = self.install / relative
+        manager.stock_check = lambda _root: self.fail(
+            "Routine feature operations must not run a comprehensive stock audit")
+        for phase in ("journal-published", "previous-feature-moved",
+                      "new-feature-published", "registry-published"):
+            with self.subTest(phase=phase):
+                def interrupt(current, expected=phase):
+                    if current == expected:
+                        raise RuntimeError("simulated power loss at " + current)
+                with self.assertRaisesRegex(RuntimeError, "simulated power loss"):
+                    manager.transact_static_feature(
+                        "update", "test-camera", version="new", files={
+                            relative: (new, bootstrap.hashlib.sha256(new).hexdigest(), 0o600)},
+                        confirm=approve, phase_hook=interrupt)
+                self.assertTrue(manager.run(
+                    independent_root=str(retained), complete_confirm=approve))
+                self.assertEqual(feature_path.read_bytes(), old)
+                registry = bootstrap.validate_registry(
+                    str(self.install / bootstrap.REGISTRY_NAME), str(self.install))
+                self.assertEqual(registry["features"]["test-camera"]["version"], "old")
+                self.assertFalse((self.udisk / bootstrap.FEATURE_UPDATE_JOURNAL).exists())
 
     def test_update_postcheck_failure_rolls_back_verified_previous_install(self):
         self.install_first()
@@ -2487,20 +2600,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
         target = self.install / "bin/stock-first-menu.sh"
         target.write_text(target.read_text() + "# tamper\n")
         with self.assertRaisesRegex(RuntimeError, "hash differs"):
-            bootstrap.bootstrap(
-                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
-                startup_checker=lambda _path: 0,
-            )
+            bootstrap._verify_install_ownership(str(self.install))
 
     def test_invalid_approved_baseline_is_rejected(self):
         self.install_first()
         baseline = self.install / bootstrap.APPROVED_DIR / bootstrap.REFERENCE_FILES[0]
         baseline.write_text('{"schema": 3, "firmware": {}}\n')
         with self.assertRaisesRegex(RuntimeError, "hash differs"):
-            bootstrap.bootstrap(
-                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
-                startup_checker=lambda _path: 0,
-            )
+            bootstrap._verify_install_ownership(str(self.install))
 
     def test_registry_rejects_unauthorized_paths_and_stock_locations(self):
         registry = {
