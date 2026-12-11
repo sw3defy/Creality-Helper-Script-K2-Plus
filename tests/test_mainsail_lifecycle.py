@@ -762,9 +762,11 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         service_module = type("FluiddService", (), {
             "FEATURE_ID": "fluidd",
             "PROCD_HEALTH_TIMEOUT": 20.0,
+            "SCOPED_POST_TRANSACTION_HEALTH": True,
             "configure_feature": staticmethod(lambda _feature: None),
             "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
-            "procd_health": staticmethod(lambda _root, _bootstrap: clock[0] >= 16.0),
+            "procd_health": staticmethod(lambda _root, _bootstrap, **kwargs: (
+                kwargs == {"verified_transaction": True} and clock[0] >= 16.0)),
         })
 
         class Loader:

@@ -7,6 +7,11 @@ Master Assignment 01 has an offline implementation candidate in source
 ordinary feature operations use affected-file and dependency scope; feature
 transactions stage one owned tree; core updates relocate the existing verified
 feature tree under a durable journal instead of copying frontend/camera payloads.
+Menu presentation reads recorded feature metadata only; an installed feature is
+not presented as healthy until a user requests its scoped live health check.
+These health checks share a bounded readiness path and avoid full Moonraker,
+frontend-payload, recovery-bundle, process-image, or unrelated-file hashing; see
+the 11 December 2026 entry in the test register and verified findings.
 Master Assignment 01A adds restartable schema-2 core and scoped-feature recovery,
 non-executable metadata validation, and measured reductions in repeated fsync,
 file hashing, prerequisite checks and package verification. Its final offline
@@ -18,6 +23,16 @@ WSL. GitHub Actions run 48732521746 passed all 408 tests without skips on
 Python 3.9.25 and 3.15.2. No
 physical deployment or target performance acceptance occurred; the installation
 freeze remains active.
+
+Master Assignment 01B's consolidated offline suite subsequently passed 428
+tests with four existing Node.js-dependent skips on Ubuntu WSL/Python 3.14.4
+(24.367 seconds of test time). The new Mainsail feature-profile fixture is
+deterministic under full-suite ordering. Current-branch CI is pending publication.
+
+The prepared, not-yet-authorized target timing procedure is
+[Master Assignment 01 performance acceptance](../master-assignment-01-performance-acceptance.md).
+Its source commit and archive digest are added to the final handover after the
+development commit is published.
 
 This directory is the maintained, public-facing evidence index for the Stock
 First K2 Plus project. Read all six documents before starting a development

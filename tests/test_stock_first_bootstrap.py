@@ -49,6 +49,29 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def tearDown(self):
         self.fx.close()
 
+    def test_bootstrap_loads_ui_module_once_for_terminal_and_logger(self):
+        logger = mock.Mock()
+        ui_module = types.SimpleNamespace(
+            TerminalUI=mock.Mock(return_value=mock.Mock()),
+            DiagnosticLogger=mock.Mock(return_value=logger))
+        with mock.patch.object(bootstrap.os, "geteuid", return_value=0), \
+                mock.patch.object(bootstrap, "reject_symlink_components"), \
+                mock.patch.object(bootstrap, "secure_directory"), \
+                mock.patch.object(bootstrap, "_diagnostic_root",
+                                  return_value="/fixture/diagnostics"), \
+                mock.patch.object(bootstrap, "_load_ui",
+                                  return_value=ui_module) as load_ui, \
+                mock.patch.object(bootstrap, "operation_lock",
+                                  return_value=test_stock_baseline.contextlib.nullcontext()), \
+                mock.patch.object(bootstrap, "_bootstrap_locked",
+                                  return_value="fixture-install"):
+            result = bootstrap.bootstrap("/fixture/source", "/fixture/udisk")
+        self.assertEqual(result, "fixture-install")
+        load_ui.assert_called_once_with("/fixture/source")
+        ui_module.TerminalUI.assert_called_once_with()
+        ui_module.DiagnosticLogger.assert_called_once()
+        logger.close.assert_called_once_with()
+
     def test_update_checker_accepts_previous_core_layout_before_migration(self):
         self.install_first()
         registry_path = self.install / bootstrap.REGISTRY_NAME

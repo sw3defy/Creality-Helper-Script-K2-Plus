@@ -56,85 +56,69 @@ class StockFirstUITests(unittest.TestCase):
             "features": {"camera": {"transaction_state": "disabled"}},
         }), "INSTALLED")
 
-    def test_active_mainsail_status_requires_owned_service_and_native_health(self):
-        test_case = self
+    def test_active_fluidd_menu_status_is_recorded_state_only(self):
+        with mock.patch.object(menu_module, "load",
+                                side_effect=AssertionError("Menu status loaded health code")) as load:
+            status = menu_module._fluidd_status("/app", object(), {
+                "features": {"fluidd": {"transaction_state": "active"}},
+            })
+        self.assertEqual(status, "INSTALLED")
+        load.assert_not_called()
 
-        class Service:
+    def test_active_mainsail_menu_status_is_not_a_health_check(self):
+        with mock.patch.object(menu_module, "load",
+                                side_effect=AssertionError("Menu status loaded health code")) as load:
+            status = menu_module._mainsail_status("/app", object(), {
+                "features": {"mainsail": {"transaction_state": "active"}},
+            })
+        self.assertEqual(status, "INSTALLED")
+        load.assert_not_called()
+
+    def test_active_camera_menu_status_is_recorded_state_only(self):
+        with mock.patch.object(menu_module, "load",
+                                side_effect=AssertionError("Menu status loaded health code")) as load:
+            status = menu_module._camera_status("/app", object(), {
+                "features": {"camera": {"transaction_state": "active"}},
+            })
+        self.assertEqual(status, "INSTALLED")
+        load.assert_not_called()
+
+    def test_explicit_feature_health_uses_bounded_shared_runtime_checks(self):
+        calls = []
+
+        class Recovery:
             @staticmethod
-            def configure_feature(feature_id):
-                self.assertEqual(feature_id, "mainsail")
+            def query_klipper_status(*, timeout):
+                calls.append(("klipper", timeout))
+                return {"klipper_state": "ready"}
 
             @staticmethod
-            def procd_health(_root, _bootstrap):
+            def native_process_status():
+                calls.append(("native-processes",))
+                return True, ()
+
+        class Moonraker:
+            @staticmethod
+            def probe_native_runtime(*, timeout):
+                calls.append(("moonraker", timeout))
                 return True
 
-        class Recovery:
-            class RecoveryManager:
-                def __init__(self, _root, _ui, bootstrap_module=None):
-                    test_case.assertIsNotNone(bootstrap_module)
-
-                @staticmethod
-                def native_check():
-                    return True, "verified"
-
-        class Moonraker:
-            STOCK = "ORIGINAL STOCK AND VERIFIED"
-
             @staticmethod
             def inspect_installed(_root):
-                return {"classification": "ORIGINAL STOCK AND VERIFIED"}
+                raise AssertionError("Routine health must not hash the native source tree")
 
-        modules = {
-            "stock_first_menu_mainsail_service": Service,
-            "stock_first_menu_mainsail_recovery": Recovery,
-            "stock_first_menu_mainsail_moonraker": Moonraker,
-        }
-        with mock.patch.object(menu_module, "load",
-                               side_effect=lambda _path, name: modules[name]):
-            status = menu_module._mainsail_status("/app", object(), {
-                "features": {"mainsail": {"transaction_state": "active"}},
-            })
-        self.assertEqual(status, "HEALTHY")
-        self.assertNotEqual(status, "AVAILABLE")
-
-    def test_active_mainsail_with_failed_service_is_not_available(self):
-        class Service:
+        class Lifecycle:
             @staticmethod
-            def configure_feature(_feature_id):
-                return None
+            def health():
+                calls.append(("feature",))
+                return True
 
-            @staticmethod
-            def procd_health(_root, _bootstrap):
-                return False
-
-        class Recovery:
-            class RecoveryManager:
-                def __init__(self, _root, _ui, bootstrap_module=None):
-                    return None
-
-                @staticmethod
-                def native_check():
-                    return True, "verified"
-
-        class Moonraker:
-            STOCK = "ORIGINAL STOCK AND VERIFIED"
-
-            @staticmethod
-            def inspect_installed(_root):
-                return {"classification": "ORIGINAL STOCK AND VERIFIED"}
-
-        modules = {
-            "stock_first_menu_mainsail_service": Service,
-            "stock_first_menu_mainsail_recovery": Recovery,
-            "stock_first_menu_mainsail_moonraker": Moonraker,
-        }
-        with mock.patch.object(menu_module, "load",
-                               side_effect=lambda _path, name: modules[name]):
-            status = menu_module._mainsail_status("/app", object(), {
-                "features": {"mainsail": {"transaction_state": "active"}},
-            })
-        self.assertEqual(status, "NEEDS REPAIR")
-        self.assertNotEqual(status, "AVAILABLE")
+        with mock.patch.object(menu_module, "load", return_value=Moonraker):
+            self.assertTrue(menu_module._feature_runtime_healthy(
+                "/app", Recovery, Lifecycle()))
+        self.assertEqual(calls, [
+            ("klipper", 1.0), ("moonraker", 1.0), ("feature",),
+        ])
 
     def test_frontend_menu_status_refreshes_after_install_action(self):
         class Bootstrap:
@@ -165,19 +149,13 @@ class StockFirstUITests(unittest.TestCase):
             def validate_registry_data(_registry, _root, verify_files=False):
                 self.assertFalse(verify_files)
 
-        with mock.patch.object(menu_module, "_fluidd_status", return_value="HEALTHY") as fluidd, \
-                mock.patch.object(menu_module, "_mainsail_status", return_value="HEALTHY") as mainsail, \
-                mock.patch.object(menu_module, "_camera_status", return_value="AVAILABLE") as camera:
-            registry, statuses = menu_module._refresh_frontend_statuses(
-                ui_module, "/app", Bootstrap, {"features": {}},
-                {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
+        registry, statuses = menu_module._refresh_frontend_statuses(
+            ui_module, "/app", Bootstrap, {"features": {}},
+            {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
         self.assertEqual(statuses[3], "AVAILABLE")
         self.assertEqual(statuses[4], "INSTALLED")
         self.assertEqual(statuses[5], "AVAILABLE")
         self.assertIn("mainsail", registry["features"])
-        fluidd.assert_not_called()
-        mainsail.assert_not_called()
-        camera.assert_not_called()
 
     def test_menu_option_04_dispatches_to_mainsail_lifecycle(self):
         with mock.patch.object(menu_module, "_mainsail_action") as action:

@@ -580,7 +580,21 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                                 getattr(service, "FEATURE_ID", None) != feature_id):
                             raise RuntimeError("The retained Fluidd service profile is incompatible")
                         service_bootstrap = service._load_bootstrap_module(install_root)
-                        healthy = service.procd_health(install_root, service_bootstrap)
+                        # The update/recovery path has just verified the complete
+                        # installation tree and ownership registry. During this
+                        # bounded readiness poll, recheck registry metadata and
+                        # live service/route state without rehashing every frontend
+                        # asset every 100 ms.
+                        if getattr(service, "SCOPED_POST_TRANSACTION_HEALTH", False):
+                            healthy = service.procd_health(
+                                install_root, service_bootstrap,
+                                verified_transaction=True)
+                        else:
+                            # Older retained Fluidd service modules do not expose
+                            # the scoped post-transaction probe. Keep their strict
+                            # verification behavior during compatibility recovery.
+                            healthy = service.procd_health(
+                                install_root, service_bootstrap)
                     else:
                         manifest_path = os.path.join(
                             install_root, "features", feature_id, "manifest.json")
@@ -750,6 +764,20 @@ def _registry_entry(app_root, relative):
         raise RuntimeError("Owned file has insecure metadata")
     return {"path": relative.replace(os.sep, "/"),
             "sha256": sha256_file(path), "mode": mode,
+            "uid": info.st_uid, "gid": info.st_gid}
+
+
+def _registry_entry_metadata(app_root, relative):
+    """Check one owned file's type and ownership metadata without hashing it."""
+    path = os.path.join(app_root, relative)
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+            info.st_uid != 0 or info.st_gid != 0):
+        raise RuntimeError("Owned file type, link count or owner is invalid")
+    mode = stat.S_IMODE(info.st_mode)
+    if mode & 0o022:
+        raise RuntimeError("Owned file has insecure metadata")
+    return {"path": relative.replace(os.sep, "/"), "mode": mode,
             "uid": info.st_uid, "gid": info.st_gid}
 
 
@@ -2786,8 +2814,9 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
     udisk_root = os.path.abspath(udisk_root)
     reject_symlink_components(udisk_root)
     secure_directory(udisk_root)
-    ui = ui or _load_ui(source_root).TerminalUI()
-    logger = _load_ui(source_root).DiagnosticLogger(_diagnostic_root(udisk_root))
+    ui_module = _load_ui(source_root)
+    ui = ui or ui_module.TerminalUI()
+    logger = ui_module.DiagnosticLogger(_diagnostic_root(udisk_root))
     try:
         with operation_lock(udisk_root):
             return _bootstrap_locked(source_root, udisk_root, consent_provider,

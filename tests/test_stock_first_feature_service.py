@@ -3,6 +3,7 @@
 import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -718,6 +719,284 @@ class FluiddPackageBindingTests(unittest.TestCase):
 
 
 class ProcdServiceContractTests(unittest.TestCase):
+    def test_normal_health_metadata_probe_does_not_hash_service_contents(self):
+        observations = {
+            "/etc": service.types.SimpleNamespace(
+                st_mode=service.stat.S_IFDIR | 0o755, st_uid=0, st_gid=0),
+            "/etc/init.d": service.types.SimpleNamespace(
+                st_mode=service.stat.S_IFDIR | 0o755, st_uid=0, st_gid=0),
+            "/etc/init.d/stock-first-fluidd": service.types.SimpleNamespace(
+                st_mode=service.stat.S_IFREG | 0o755, st_uid=0, st_gid=0,
+                st_nlink=1),
+        }
+        entry = {"path": "/etc/init.d/stock-first-fluidd", "type": "file",
+                 "mode": 0o755, "uid": 0, "gid": 0, "sha256": "a" * 64}
+        # Other lifecycle tests select feature profiles on this shared module;
+        # pin Fluidd here so the exact registered path is deterministic under
+        # full-suite ordering as well as when this test runs alone.
+        with service.feature_profile("fluidd"), \
+                mock.patch.object(service.os, "lstat",
+                                  side_effect=lambda path: observations[path]), \
+                mock.patch.object(service, "sha256_file",
+                                  side_effect=AssertionError("health hashed service")):
+            self.assertTrue(service._verify_procd_entry_metadata(entry))
+
+    def test_feature_process_scan_reads_full_identity_only_for_matching_command(self):
+        app_root = "/verified/install"
+        expected = service._expected_argv(app_root, 4408)
+        argv_by_pid = {"101": ["/usr/bin/unrelated-daemon"], "202": expected}
+        record = {"pid": 202, "argv": expected, "uid": 0,
+                  "executable": expected[0], "executable_sha256": None}
+        with mock.patch.object(service.os, "listdir", return_value=["101", "202"]), \
+                mock.patch.object(service, "_proc_argv",
+                                  side_effect=lambda pid, _root: argv_by_pid[str(pid)]) as read_argv, \
+                mock.patch.object(service, "_proc_record", return_value=record) as read_identity:
+            matches = service._find_processes(
+                app_root, 4408, verify_executable_content=False)
+        self.assertEqual(matches, [record])
+        self.assertEqual(read_argv.call_count, 2)
+        read_identity.assert_called_once_with(
+            202, "/proc", verify_executable_content=False, argv=expected)
+
+    def test_metadata_process_record_does_not_hash_executable_image(self):
+        stat_fields = ["0"] * 20
+        stat_fields[0] = "S"
+        stat_fields[19] = "42"
+        files = {
+            "/fixture/proc/202/stat": "202 (python3) " + " ".join(stat_fields),
+            "/fixture/proc/202/status": "Name:\tpython3\nUid:\t0\t0\t0\t0\n",
+            "/fixture/proc/sys/kernel/random/boot_id":
+                "01234567-89ab-cdef-0123-456789abcdef\n",
+        }
+
+        def open_fixture(path, mode="r", **_kwargs):
+            value = files[path]
+            return io.BytesIO(value) if "b" in mode else io.StringIO(value)
+
+        with mock.patch.object(service, "_proc_argv",
+                                return_value=["/usr/bin/python3"]), \
+                mock.patch.object(service.os.path, "realpath",
+                                  return_value="/usr/bin/python3"), \
+                mock.patch("builtins.open", side_effect=open_fixture), \
+                mock.patch.object(service, "sha256_file",
+                                  side_effect=AssertionError("process image hash")) as digest:
+            record = service._proc_record(
+                202, "/fixture/proc", verify_executable_content=False)
+        self.assertEqual(record["executable"], "/usr/bin/python3")
+        self.assertIsNone(record["executable_sha256"])
+        digest.assert_not_called()
+
+    def test_fluidd_route_health_uses_live_mount_identity_without_tree_hashes(self):
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "presentation": {"native_view": "/native-view",
+                             "public_source": "/full-fluidd",
+                             "target": "/usr/share/fluidd",
+                             "native_tree_sha256": "a" * 64,
+                             "public_tree_sha256": "b" * 64},
+        }}}
+        mounts = mock.Mock()
+        mounts.fluidd_mount_active.return_value = True
+        response = mock.MagicMock()
+        response.status = 200
+        response.headers = {"Content-Type": "text/html"}
+        response.__enter__.return_value = response
+        with mock.patch.object(service, "_load_fluidd_mounts",
+                                return_value=mounts) as load_mounts, \
+                mock.patch.object(service, "_find_fluidd_route_supervisors",
+                                  return_value=[{"pid": 1}]) as route_processes, \
+                mock.patch.object(service.urllib.request, "urlopen",
+                                  return_value=response):
+            self.assertTrue(service._fluidd_route_is_healthy(
+                service.INSTALL_ROOT, object(), registry, verify_content=False))
+        route_processes.assert_called_once_with(
+            service.INSTALL_ROOT, verify_executable_content=False)
+        load_mounts.assert_called_once_with(
+            service.INSTALL_ROOT, registry, verify_content=False)
+        mounts.fluidd_mount_active.assert_called_once_with(
+            "/native-view", "/full-fluidd", "/usr/share/fluidd",
+            expected_native_digest=None, expected_full_digest=None)
+
+    def test_metadata_health_checks_owned_helper_without_hashing_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_root = pathlib.Path(directory)
+            owned = app_root / "scripts" / "stock-first-reference.py"
+            owned.parent.mkdir()
+            owned.write_bytes(b"verified earlier in the transaction")
+            info = owned.lstat()
+            registry = {"features": {"stock-first-core": {"owned_paths": [{
+                "path": "scripts/stock-first-reference.py",
+                "mode": service.stat.S_IMODE(info.st_mode),
+                "uid": info.st_uid, "gid": info.st_gid,
+                "sha256": "a" * 64,
+            }]}}}
+            with mock.patch.object(service, "sha256_file",
+                                    side_effect=AssertionError("unexpected content hash")) as digest:
+                result = service._core_owned_source(
+                    registry, str(app_root), "scripts/stock-first-reference.py",
+                    verify_content=False)
+            self.assertEqual(result, str(owned))
+            digest.assert_not_called()
+
+    def test_metadata_health_checks_reject_symlinked_core_helper_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            app_root = root / "app"
+            outside = root / "outside"
+            app_root.mkdir()
+            outside.mkdir()
+            helper = outside / "helper.py"
+            helper.write_bytes(b"not followed")
+            (app_root / "scripts").symlink_to(outside, target_is_directory=True)
+            info = helper.lstat()
+            registry = {"features": {"stock-first-core": {"owned_paths": [{
+                "path": "scripts/helper.py", "mode": service.stat.S_IMODE(info.st_mode),
+                "uid": info.st_uid, "gid": info.st_gid, "sha256": "a" * 64,
+            }]}}}
+            with self.assertRaises(service.FeatureError):
+                service._core_owned_source(
+                    registry, str(app_root), "scripts/helper.py",
+                    verify_content=False)
+
+    def test_camera_user_health_uses_metadata_registry_and_helper_scope(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = service.INSTALL_ROOT
+        lifecycle.bootstrap = service.types.ModuleType("fixture_bootstrap")
+        webcam = mock.Mock()
+        webcam.verify_owned.return_value = True
+        registry = {"features": {"camera": {"webcam": {"name": "k2plus"}}}}
+        with mock.patch.object(service.FluiddLifecycle, "health", return_value=True), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  return_value=("registry", registry)) as read_metadata, \
+                mock.patch.object(service, "_read_registry",
+                                  side_effect=AssertionError("full registry audit on health")), \
+                mock.patch.object(service.CameraLifecycle, "_camera_identity",
+                                  return_value={"owner_id": "owner"}), \
+                mock.patch.object(service.CameraLifecycle, "_webcam_client",
+                                  return_value=webcam) as webcam_client:
+            with service.feature_profile("camera"):
+                self.assertTrue(lifecycle._camera_health())
+        read_metadata.assert_called_once_with(lifecycle.bootstrap, lifecycle.app_root)
+        webcam_client.assert_called_once_with(
+            registry, verify_content=False, timeout=0.75)
+        webcam.verify_owned.assert_called_once_with("owner", {"name": "k2plus"})
+
+    def test_activation_readiness_uses_lightweight_feature_and_mount_checks(self):
+        manager = mock.Mock()
+        manager.bootstrap = object()
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [
+                {"path": path} for path in service.procd_resource_paths(True)],
+        }}}
+        with mock.patch.object(service, "_read_registry_metadata",
+                                return_value=("registry", registry)), \
+                mock.patch.object(service, "_verify_feature_scope") as verify_scope, \
+                mock.patch.object(service, "_verify_procd_entry_metadata",
+                                  return_value=True) as verify_resources, \
+                mock.patch.object(service, "_fluidd_route_is_healthy",
+                                  return_value=True) as route_health:
+            self.assertTrue(service.procd_health(
+                service.INSTALL_ROOT, manager.bootstrap, manager))
+        verify_scope.assert_called_once_with(
+            manager, "fluidd", verify_content=False,
+            verify_recovery_support=False)
+        self.assertEqual(verify_resources.call_count, 3)
+        route_health.assert_called_once_with(
+            service.INSTALL_ROOT, manager.bootstrap, registry,
+            verify_content=False)
+
+    def test_user_health_check_is_lightweight_and_checks_live_route(self):
+        manager = mock.Mock()
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [
+                {"path": path} for path in service.procd_resource_paths(True)],
+        }}}
+        with mock.patch.object(service, "_read_registry_metadata",
+                                return_value=("registry", registry)), \
+                mock.patch.object(service, "_verify_feature_scope") as verify_scope, \
+                mock.patch.object(service, "_verify_procd_entry_metadata",
+                                  return_value=True) as verify_resources, \
+                mock.patch.object(service, "_fluidd_route_is_healthy",
+                                  return_value=True) as route_health:
+            self.assertTrue(service.procd_health(
+                service.INSTALL_ROOT, manager.bootstrap, manager))
+        verify_scope.assert_called_once_with(
+            manager, "fluidd", verify_content=False,
+            verify_recovery_support=False)
+        self.assertEqual(verify_resources.call_count, 3)
+        route_health.assert_called_once_with(
+            service.INSTALL_ROOT, manager.bootstrap, registry,
+            verify_content=False)
+
+    def test_post_transaction_health_reuses_verified_content_and_checks_live_route(self):
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [
+                {"path": path} for path in service.procd_resource_paths(True)],
+        }}}
+        with mock.patch.object(service, "_read_registry_metadata",
+                                return_value=("registry", registry)) as metadata, \
+                mock.patch.object(service, "_read_registry") as full_registry, \
+                mock.patch.object(service, "_verify_procd_entry_metadata",
+                                  return_value=True) as verify_resources, \
+                mock.patch.object(service, "_fluidd_route_is_healthy",
+                                  return_value=True) as route_health:
+            self.assertTrue(service.procd_health(
+                service.INSTALL_ROOT, object(), verified_transaction=True))
+        metadata.assert_called_once()
+        full_registry.assert_not_called()
+        self.assertEqual(verify_resources.call_count, 3)
+        route_health.assert_called_once_with(
+            service.INSTALL_ROOT, mock.ANY, registry, verify_content=False)
+
+    def test_all_service_managed_features_use_the_same_light_health_scope(self):
+        for feature_id in ("fluidd", "mainsail", "camera"):
+            with self.subTest(feature=feature_id), service.feature_profile(feature_id):
+                manager = mock.Mock()
+                manager.bootstrap = service.types.ModuleType("fixture_bootstrap")
+                registry = {"features": {feature_id: {
+                    "transaction_state": "active",
+                    "service_resources": [
+                        {"path": path} for path in service.procd_resource_paths(True)],
+                }}}
+                scope_patch = mock.patch.object(service, "_verify_feature_scope")
+                process_scan_mock = None
+                patches = [
+                    mock.patch.object(service, "_read_registry_metadata",
+                                      return_value=("registry", registry)),
+                    mock.patch.object(service, "_verify_procd_entry_metadata",
+                                      return_value=True),
+                ]
+                if feature_id == "fluidd":
+                    patches.append(mock.patch.object(
+                        service, "_fluidd_route_is_healthy", return_value=True))
+                else:
+                    process_scan_mock = mock.Mock(return_value=[{
+                        "argv": ["server", str(service.RUNTIME_PORT)],
+                        "executable": os.path.realpath(sys.executable),
+                    }])
+                    patches.extend((
+                        mock.patch.object(service, "_package_sha_from_feature",
+                                          return_value="a" * 64),
+                        mock.patch.object(service, "_find_processes",
+                                          new=process_scan_mock),
+                        mock.patch.object(service, "probe_health", return_value=True),
+                    ))
+                with contextlib.ExitStack() as stack:
+                    entered = [stack.enter_context(item) for item in patches]
+                    scope = stack.enter_context(scope_patch)
+                    self.assertTrue(service.procd_health(
+                        service.INSTALL_ROOT, manager.bootstrap, manager))
+                scope.assert_called_once_with(
+                    manager, feature_id, verify_content=False,
+                    verify_recovery_support=False)
+                if process_scan_mock is not None:
+                    process_scan_mock.assert_called_once_with(
+                        service.INSTALL_ROOT, None, "/proc", procd=True,
+                        verify_executable_content=False)
+
     def test_disable_publishes_registry_before_removing_verified_resources(self):
         manager = mock.Mock()
         manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()
@@ -785,10 +1064,16 @@ class ProcdServiceContractTests(unittest.TestCase):
                 os.path.join(service.INSTALL_ROOT, "scripts",
                              "stock-first-feature-service.py"),
                 "--supervise-fluidd"]
+        record = {"argv": argv, "uid": 0,
+                  "executable": os.path.realpath("/usr/bin/python3")}
         with mock.patch.object(service.os, "listdir", return_value=["123"]), \
-                mock.patch.object(service, "_proc_record", return_value={"argv": argv, "uid": 0}):
+                mock.patch.object(service, "_proc_argv", return_value=argv) as process_argv, \
+                mock.patch.object(service, "_proc_record", return_value=record) as process_record:
             self.assertEqual(len(service._find_fluidd_route_supervisors(
-                service.INSTALL_ROOT)), 1)
+                service.INSTALL_ROOT, verify_executable_content=False)), 1)
+        process_argv.assert_called_once_with(123, "/proc")
+        process_record.assert_called_once_with(
+            123, "/proc", verify_executable_content=False, argv=argv)
 
     def test_init_definition_uses_native_procd_and_bounded_respawn(self):
         value = service.procd_init_bytes().decode("ascii")

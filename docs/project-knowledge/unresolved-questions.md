@@ -1,5 +1,17 @@
 # Unresolved questions
 
+## Master Assignment 01B — bounded health-check acceptance — 11 December 2026
+
+- The new frontend status and service-health paths are covered by focused Linux
+  tests, but their elapsed time on the Creality K2 Plus has not been measured.
+  The preferred 2-second and maximum 5-second normal health targets remain
+  unverified until the physical installation freeze is released and a separately
+  authorized passive check can be performed.
+- Content drift that preserves the recorded owner, mode, regular-file/link
+  metadata and live mount identity is intentionally outside a normal lightweight
+  health check. Explicit integrity audit, a relevant transaction, recovery, or
+  evidence of changed identity remains the route for content hashing.
+
 ## Master Assignment 01 acceptance gaps — 11 December 2026
 
 - Source 0.3.32-dev/recovery-v34 has not been installed on the printer.
@@ -19,6 +31,11 @@
   without broadening ownership or camera-native route scope.
 - The Home-Z motion safety hold remains; no motion or camera physical acceptance
   is authorized by this architecture assignment.
+- The bounded physical performance procedure is prepared in
+  `docs/master-assignment-01-performance-acceptance.md`. Its exact source commit
+  and archive SHA-256 will be recorded after publication. No target measurements
+  may be taken until the physical freeze is separately released and the owner
+  authorizes the exact run.
 
 ## Fluidd physical recovery acceptance — 4 December 2026
 

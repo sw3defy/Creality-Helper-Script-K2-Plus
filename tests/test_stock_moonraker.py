@@ -51,6 +51,36 @@ class StockMoonrakerAssessmentTests(unittest.TestCase):
         options.update(overrides)
         return moonraker.assess(**options)
 
+    def test_lightweight_native_runtime_probe_checks_live_api_without_tree_audit(self):
+        calls = []
+
+        def reader():
+            calls.append("api")
+            return self.healthy
+
+        self.assertTrue(moonraker.probe_native_runtime(
+            timeout=1.0, api_info_reader=reader))
+        self.assertEqual(calls, ["api"])
+
+    def test_lightweight_native_runtime_probe_rejects_unready_or_failed_api(self):
+        for update in (
+                {"klippy_connected": False},
+                {"klippy_state": "shutdown"},
+                {"failed_components": ["authorization"]},
+                {"components": []},
+                {"components": None}):
+            with self.subTest(update=update):
+                info = dict(self.healthy)
+                info.update(update)
+                self.assertFalse(moonraker.probe_native_runtime(
+                    api_info_reader=lambda: info))
+
+    def test_lightweight_native_runtime_probe_rejects_unbounded_timeouts(self):
+        for timeout in (True, 0, -1, 1.01, "1"):
+            with self.subTest(timeout=timeout):
+                self.assertFalse(moonraker.probe_native_runtime(
+                    timeout=timeout, api_info_reader=lambda: self.healthy))
+
     def test_exact_native_source_and_runtime_is_original_stock(self):
         result = self.assess()
         self.assertEqual(result["classification"], moonraker.STOCK)

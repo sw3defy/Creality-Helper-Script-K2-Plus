@@ -1,5 +1,37 @@
 # Architecture decisions
 
+## Lightweight normal service health — 11 December 2026
+
+Normal user-requested readiness checks use one shared, bounded path for Fluidd,
+Mainsail, Camera Support, and future service-managed features. It validates
+secure registry and relevant owned-file metadata, exact live feature service
+state and registered procd-resource metadata, Fluidd mount identity where
+applicable, bounded native Klipper status,
+and the live native Moonraker/API dependency. It does not inspect unrelated
+native process lists or hash the Moonraker source tree, add-on payloads,
+recovery bundle, service-file contents, executable images, or unrelated files.
+It checks the affected process command line, owner, and resolved executable
+path. Camera health
+uses metadata-only ownership checks and a bounded read-only native webcam API
+check; Fluidd's route watchdog also checks live mount identity without repeatedly
+hashing the mounted trees. The comprehensive source comparison remains available
+for operations and explicit audits. A health status is not a stock-integrity
+claim. Target timing remains unverified under the installation freeze.
+
+Main-menu presentation uses metadata only: an active or disabled registry entry
+is shown as `INSTALLED`, not `HEALTHY`. It does not import feature health code,
+contact native services, or trigger payload verification. The live helper is
+invoked only by the explicit per-feature health action.
+
+## Recovery progress reporting — 11 December 2026
+
+Revert to Stock and Complete Uninstall now announce their verified preflight,
+stock audit, native-service checks, and recovery stages. Complete Uninstall
+reports measured journal-owned file counts during removal and resumes those
+counts from its durable cursor. The progress display does not claim that
+unregistered or unknown files were removed. Interruption and ownership guards
+remain unchanged.
+
 ## Master Assignment 01A — restartable recovery and scoped verification — 11 December 2026
 
 Schema-2 core rollback treats the old and incoming installation roots plus the

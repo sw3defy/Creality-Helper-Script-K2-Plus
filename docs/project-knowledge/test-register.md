@@ -1,5 +1,27 @@
 # Test and validation register
 
+## Master Assignment 01B — bounded service readiness correction — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| `test_stock_first_ui.py` | **PASS, offline Ubuntu WSL scratch:** 34/34 tests; unittest-reported 0.006 s. | Includes metadata-only main-menu presentation and explicit health-flow checks proving routine health uses bounded native readiness without the comprehensive Moonraker source-tree classifier or duplicate Camera Support checks. |
+| `test_stock_first_feature_service.py -k health` | **PASS, offline Ubuntu WSL scratch:** 12/12 selected tests; 0.503 s. | Exercises shared metadata-only readiness for Fluidd, Mainsail and Camera Support, exact procd-resource metadata without file hashing, camera webcam ownership, post-transaction no-rehash readiness, and symlink/path safety. |
+| `test_stock_moonraker.py -k lightweight` | **PASS, offline Ubuntu WSL scratch:** 3/3 tests; 0.002 s. | The bounded live-runtime probe accepts ready native API facts and rejects disconnected, unready, failed-component, malformed-component and overlong-timeout cases. |
+| Post-transaction readiness integration | **PASS, offline Ubuntu WSL scratch:** 2/2 focused tests; unittest-reported 0.000 s. | Proves core-update readiness uses scoped metadata/live checks after full install verification and keeps legacy Fluidd fallback strict. |
+| Additional service-health assertions | **PASS, offline Ubuntu WSL scratch:** 7/7 focused tests; 0.003 s. | Proves regular service-definition contents and enumerated process executable images are not hashed by normal health; service path, owner, resolved executable, metadata, and route scope remain checked. |
+| Klipper query absolute timeout | **PASS, offline Ubuntu WSL scratch:** 2/2 tests; 0.163 s. | Confirms the read-only local socket probe enforces one total deadline across connect, send, and chunked response reads. |
+| Native Windows invocation | **NOT A VALID TEST ENVIRONMENT:** 30/33 passed; two color/TTY assertions and one `os.chown` test failed because those cases require the supported POSIX environment. | Retried in root-owned Ubuntu WSL scratch; the final UI module passed 34/34. No printer was contacted. |
+| Focused confirmation retest | **PASS, Ubuntu WSL 26.04 / Python 3.14.4, root invocation:** UI/menu 34/34 in 0.011 s; service health subset 12/12 in 0.512 s. | Re-ran after the menu test fixture cleanup. Tests used offline fixtures; no printer was contacted. The non-root attempt on this checkout was not counted because its POSIX ownership fixture could not `chown` under the invoking WSL user. |
+| Recovery lifecycle regression | **PASS, offline Ubuntu WSL/Python 3.14.4:** recovery module 17/17 in 0.180 s after final progress-message review. | Includes the Complete Uninstall progress assertion: journaled owned-file counts resume at the durable cursor and reach 100% only after stock and native-service verification, plus Revert to Stock routing, idle gates, interrupted recovery, and independent recovery behavior. No printer was contacted. |
+| Complete service lifecycle module | **PASS, offline Ubuntu WSL/Python 3.14.4, root-owned Linux scratch:** 52/52 in 0.822 s. | Includes the added deterministic Fluidd profile scope for registered procd metadata verification; no payload content hashes are permitted in the normal health probe. |
+| Consolidated Master Assignment 01B suite | **PASS, offline Ubuntu WSL 26.04/Python 3.14.4, root-owned Linux scratch:** 428 passed, 4 existing Node.js-dependent skips; 24.367 s unittest-reported and 24.990 s wall time. | The scratch used a Git archive plus the current tracked diff and the new acceptance procedure, with Git metadata and POSIX-safe modes. Two earlier scratch attempts were invalid (missing Git metadata/POSIX directory permissions); their failures are not test results. No printer or desktop access occurred. This workstation suite does not establish Python 3.9/3.15 or target performance. |
+
+The focused checks totalled less than one second of unittest execution, excluding
+WSL process launch and fixture copying. The consolidated workstation run is also
+offline evidence only. Target health latency (preferred 2 seconds, maximum 5
+seconds) and all target operation limits remain unverified while the physical
+installation freeze remains active.
+
 ## Option 05 proven-source alignment — 5 December 2026
 
 - **PASS, offline, Python 3.15.2, focused:** package preparation emits the

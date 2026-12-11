@@ -66,6 +66,9 @@ MAX_FILE_BYTES = 32 * 1024 * 1024
 PROCESS_STOP_TIMEOUT = 5.0
 HEALTH_TIMEOUT = 12.0
 PROCD_HEALTH_TIMEOUT = 45.0
+# Capability used only after core-update/recovery has completed its full tree
+# and ownership verification, never for a user-requested health check.
+SCOPED_POST_TRANSACTION_HEALTH = True
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 EXPECTED_RUNTIME_KEYS = frozenset((
     "pid", "start_ticks", "boot_id", "executable", "executable_sha256",
@@ -275,7 +278,8 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
         _activate_fluidd_route(app_root, registry, feature["presentation"])
         while True:
             time.sleep(2.0)
-            if not _fluidd_route_is_healthy(app_root, bootstrap, registry):
+            if not _fluidd_route_is_healthy(
+                    app_root, bootstrap, registry, verify_content=False):
                 _activate_fluidd_route(app_root, registry, feature["presentation"])
         return 0
     server = os.path.join(app_root, SERVER_REL)
@@ -287,28 +291,35 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
     return 127
 
 
-def _load_fluidd_mounts(app_root, registry=None):
+def _load_fluidd_mounts(app_root, registry=None, *, verify_content=True):
     bootstrap = _load_bootstrap_module(app_root)
     if registry is None:
-        _path, registry = _read_registry(bootstrap, app_root)
-    path = _core_owned_source(registry, app_root, RECOVERY_MOUNTS_REL)
+        reader = _read_registry if verify_content else _read_registry_metadata
+        _path, registry = reader(bootstrap, app_root)
+    path = _core_owned_source(
+        registry, app_root, RECOVERY_MOUNTS_REL, verify_content=verify_content)
     return _import(path, "stock_first_{}_mounts".format(FEATURE_ID))
 
 
-def _fluidd_route_is_healthy(app_root, bootstrap, registry):
+def _fluidd_route_is_healthy(app_root, bootstrap, registry, *,
+                             verify_content=True):
     feature = registry.get("features", {}).get("fluidd", {})
     presentation = feature.get("presentation")
     if feature.get("transaction_state") != "active" or not presentation:
         return False
     try:
-        mounts = _load_fluidd_mounts(app_root, registry)
+        mounts = _load_fluidd_mounts(
+            app_root, registry, verify_content=verify_content)
         if not mounts.fluidd_mount_active(
                 presentation["native_view"], presentation["public_source"],
                 presentation["target"],
-                expected_native_digest=presentation["native_tree_sha256"],
-                expected_full_digest=presentation["public_tree_sha256"]):
+                expected_native_digest=(presentation["native_tree_sha256"]
+                                        if verify_content else None),
+                expected_full_digest=(presentation["public_tree_sha256"]
+                                      if verify_content else None)):
             return False
-        matches = _find_fluidd_route_supervisors(app_root)
+        matches = _find_fluidd_route_supervisors(
+            app_root, verify_executable_content=False)
         if len(matches) != 1:
             return False
         with urllib.request.urlopen("http://127.0.0.1:4408/", timeout=1.0) as response:
@@ -318,7 +329,8 @@ def _fluidd_route_is_healthy(app_root, bootstrap, registry):
         return False
 
 
-def _find_fluidd_route_supervisors(app_root, proc_root="/proc"):
+def _find_fluidd_route_supervisors(app_root, proc_root="/proc", *,
+                                   verify_executable_content=True):
     expected = ["/usr/bin/python3", "-B",
                 os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
                 "--supervise-fluidd"]
@@ -327,13 +339,19 @@ def _find_fluidd_route_supervisors(app_root, proc_root="/proc"):
         if not pid_text.isdigit():
             continue
         try:
-            record = _proc_record(int(pid_text, 10), proc_root)
+            pid = int(pid_text, 10)
+            argv = _proc_argv(pid, proc_root)
+            if argv != expected:
+                continue
+            record = _proc_record(
+                pid, proc_root, verify_executable_content=verify_executable_content,
+                argv=argv)
         except FeatureError:
             continue
-        if record["argv"] == expected:
-            if record["uid"] != 0:
-                raise FeatureError("A Fluidd route supervisor has unexpected ownership")
-            results.append(record)
+        if (record["uid"] != 0 or
+                record["executable"] != os.path.realpath("/usr/bin/python3")):
+            raise FeatureError("A Fluidd route supervisor has an unexpected identity")
+        results.append(record)
     return results
 
 
@@ -759,34 +777,54 @@ def _read_registry_metadata(bootstrap, app_root):
     return path, registry
 
 
-def _verify_feature_scope(recovery_manager, feature_id):
+def _verify_feature_scope(recovery_manager, feature_id, *,
+                          verify_content=True, verify_recovery_support=True):
     core = recovery_manager.bootstrap
     if not isinstance(core, types.ModuleType):
         return
     verifier = getattr(recovery_manager, "_verify_feature_scope", None)
     if not callable(verifier):
         raise FeatureError("Operation-specific ownership verification is unavailable")
-    verifier(feature_id)
+    verifier(feature_id, verify_recovery_support=verify_recovery_support,
+             verify_content=verify_content)
 
 
-def _core_owned_source(registry, app_root, relative):
+def _core_owned_source(registry, app_root, relative, *, verify_content=True):
+    parts = relative.split("/") if isinstance(relative, str) else []
+    if (not parts or relative.startswith("/") or "\\" in relative or
+            any(part in ("", ".", "..") for part in parts)):
+        raise FeatureError("The retained core component path is unsafe")
     core = registry.get("features", {}).get("stock-first-core")
     record = (next((item for item in core.get("owned_paths", ())
                    if item.get("path") == relative), None)
               if isinstance(core, dict) else None)
     if record is None:
-        raise FeatureError("The retained Fluidd server source is not core-owned")
-    path = os.path.join(app_root, *relative.split("/"))
-    if os.path.islink(path) or not os.path.isfile(path):
-        raise FeatureError("The retained Fluidd server source is unavailable")
+        raise FeatureError("The retained component source is not core-owned")
+    root = os.path.abspath(app_root)
+    path = root
+    try:
+        for index, part in enumerate(parts):
+            path = os.path.join(path, part)
+            component = os.lstat(path)
+            if stat.S_ISLNK(component.st_mode):
+                raise FeatureError("The retained core component path contains a symlink")
+            if index < len(parts) - 1 and not stat.S_ISDIR(component.st_mode):
+                raise FeatureError("The retained core component parent is not a directory")
+        if not stat.S_ISREG(component.st_mode):
+            raise FeatureError("The retained core component is not a regular file")
+    except OSError as error:
+        raise FeatureError("The retained core component is unavailable") from error
     # Verify the exact core component being consumed; unrelated core and
     # add-on payloads are outside this operation's integrity scope.
     try:
         info = os.lstat(path)
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
-                info.st_uid != record.get("uid") or info.st_gid != record.get("gid") or
-                stat.S_IMODE(info.st_mode) != record.get("mode") or
-                sha256_file(path) != record.get("sha256")):
+        metadata_matches = (
+            stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
+            info.st_uid == record.get("uid") and info.st_gid == record.get("gid") and
+            stat.S_IMODE(info.st_mode) == record.get("mode"))
+        content_matches = (not verify_content or
+                           sha256_file(path) == record.get("sha256"))
+        if not metadata_matches or not content_matches:
             raise FeatureError("The retained core component differs from its ownership record")
     except OSError as error:
         raise FeatureError("The retained core component could not be verified") from error
@@ -994,6 +1032,45 @@ def _verify_procd_entry(entry):
         raise FeatureError("A registered procd resource changed; it was not modified")
 
 
+def _verify_procd_entry_metadata(entry):
+    """Verify exact startup-resource metadata without hashing regular files."""
+    path = entry.get("path") if isinstance(entry, dict) else None
+    if not isinstance(path, str) or path not in procd_resource_paths(True):
+        raise FeatureError("A registered procd resource path is invalid")
+    parent = os.path.dirname(path)
+    current = "/"
+    for part in parent.strip("/").split("/"):
+        if not part:
+            continue
+        current = os.path.join(current, part)
+        info = os.lstat(current)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or
+                info.st_gid != 0 or stat.S_IMODE(info.st_mode) & 0o022):
+            raise FeatureError("Native procd resource directory is not secure")
+    info = os.lstat(path)
+    common = {"path": path, "mode": stat.S_IMODE(info.st_mode),
+              "uid": info.st_uid, "gid": info.st_gid}
+    if info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1:
+        raise FeatureError("Registered procd resource metadata is unsafe")
+    if entry.get("type") == "file":
+        if not stat.S_ISREG(info.st_mode) or common["mode"] & 0o022:
+            raise FeatureError("Registered procd definition is not a regular file")
+        observed = {**common, "type": "file"}
+        expected = {key: entry.get(key) for key in observed}
+    elif entry.get("type") == "symlink":
+        if not stat.S_ISLNK(info.st_mode):
+            raise FeatureError("Registered procd boot resource is not a symlink")
+        target = os.readlink(path)
+        observed = {**common, "type": "symlink", "target": target,
+                    "sha256": sha256_bytes(target.encode("utf-8"))}
+        expected = {key: entry.get(key) for key in observed}
+    else:
+        raise FeatureError("Registered procd resource type is invalid")
+    if observed != expected:
+        raise FeatureError("Registered procd resource metadata changed")
+    return True
+
+
 def _service_directory(path):
     info = os.lstat(path)
     if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
@@ -1183,27 +1260,37 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             raise
 
 
-def procd_health(app_root, bootstrap, recovery_manager=None):
+def procd_health(app_root, bootstrap, recovery_manager=None, *,
+                 verified_transaction=False):
     try:
-        if recovery_manager is None:
+        if recovery_manager is None and not verified_transaction:
             _path, registry = _read_registry(bootstrap, app_root)
         else:
             _path, registry = _read_registry_metadata(bootstrap, app_root)
-            _verify_feature_scope(recovery_manager, FEATURE_ID)
+            if recovery_manager is not None:
+                _verify_feature_scope(
+                    recovery_manager, FEATURE_ID, verify_content=False,
+                    verify_recovery_support=False)
         feature = registry["features"].get(FEATURE_ID)
         if not feature or feature.get("transaction_state") != "active":
             return False
         if set(item["path"] for item in feature.get("service_resources", [])) != set(
                 procd_resource_paths(True)):
             return False
+        for item in feature["service_resources"]:
+            _verify_procd_entry_metadata(item)
         if FEATURE_ID == "fluidd":
-            return _fluidd_route_is_healthy(app_root, bootstrap, registry)
+            return _fluidd_route_is_healthy(
+                app_root, bootstrap, registry, verify_content=False)
         package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
-        matches = _find_processes(app_root, None, "/proc", procd=True)
+        matches = _find_processes(
+            app_root, None, "/proc", procd=True,
+            verify_executable_content=False)
         if len(matches) != 1:
             return False
         record = matches[0]
-        return (int(record["argv"][-1], 10) == RUNTIME_PORT and
+        return (record["executable"] == os.path.realpath(sys.executable) and
+                int(record["argv"][-1], 10) == RUNTIME_PORT and
                 probe_health(RUNTIME_PORT, package))
     except (FeatureError, OSError, ValueError, RuntimeError, KeyError):
         return False
@@ -1627,11 +1714,21 @@ def _proc_status_uid(status_text):
     raise FeatureError("The process owner cannot be verified")
 
 
-def _proc_record(pid, proc_root="/proc"):
+def _proc_argv(pid, proc_root="/proc"):
+    try:
+        with open(os.path.join(proc_root, str(pid), "cmdline"), "rb") as stream:
+            return [os.fsdecode(item) for item in
+                    stream.read(65536).split(b"\0") if item]
+    except (OSError, UnicodeError) as error:
+        raise FeatureError("The process command line is unavailable") from error
+
+
+def _proc_record(pid, proc_root="/proc", *, verify_executable_content=True,
+                 argv=None):
     root = os.path.join(proc_root, str(pid))
     try:
-        with open(os.path.join(root, "cmdline"), "rb") as stream:
-            argv = [os.fsdecode(item) for item in stream.read(65536).split(b"\0") if item]
+        if argv is None:
+            argv = _proc_argv(pid, proc_root)
         with open(os.path.join(root, "stat"), "r", encoding="ascii") as stream:
             start_ticks = _proc_start_ticks(stream.read(8192))
         with open(os.path.join(root, "status"), "r", encoding="ascii") as stream:
@@ -1640,7 +1737,8 @@ def _proc_record(pid, proc_root="/proc"):
         boot_path = os.path.join(proc_root, "sys", "kernel", "random", "boot_id")
         with open(boot_path, "r", encoding="ascii") as stream:
             boot_id = stream.read(128).strip()
-        executable_sha = sha256_file(os.path.join(root, "exe"))
+        executable_sha = (sha256_file(os.path.join(root, "exe"))
+                          if verify_executable_content else None)
     except (OSError, UnicodeError) as error:
         raise FeatureError("The recorded process is no longer verifiable") from error
     return {
@@ -1663,7 +1761,8 @@ def _expected_argv(app_root, port):
             "--host", "0.0.0.0", "--port", str(port)]
 
 
-def _find_processes(app_root, port, proc_root="/proc", *, procd=False):
+def _find_processes(app_root, port, proc_root="/proc", *, procd=False,
+                    verify_executable_content=True):
     expected = _expected_argv(app_root, port or RUNTIME_PORT)
     if procd:
         expected.insert(1, "-B")
@@ -1677,15 +1776,22 @@ def _find_processes(app_root, port, proc_root="/proc", *, procd=False):
     for pid_text in pids:
         pid = int(pid_text, 10)
         try:
-            record = _proc_record(pid, proc_root)
+            argv = _proc_argv(pid, proc_root)
         except FeatureError:
             continue
-        matches = (record["argv"] == expected if port is not None else
-                   record["argv"][:-1] == expected and
-                   len(record["argv"]) == len(expected) + 1 and
-                   record["argv"][-1].isdigit() and
-                   1 <= int(record["argv"][-1], 10) <= 65535)
+        matches = (argv == expected if port is not None else
+                   argv[:-1] == expected and
+                   len(argv) == len(expected) + 1 and
+                   argv[-1].isdigit() and
+                   1 <= int(argv[-1], 10) <= 65535)
         if matches:
+            try:
+                record = _proc_record(
+                    pid, proc_root,
+                    verify_executable_content=verify_executable_content,
+                    argv=argv)
+            except FeatureError:
+                continue
             if record["uid"] != 0:
                 raise FeatureError("A matching Fluidd process has unexpected ownership")
             results.append(record)
@@ -2445,12 +2551,13 @@ class CameraLifecycle(FluiddLifecycle):
             raise FeatureError("The installed camera identity is malformed")
         return value
 
-    def _webcam_client(self, registry):
+    def _webcam_client(self, registry, *, verify_content=True, timeout=3.0):
         source = _core_owned_source(
             registry, self.app_root,
-            "scripts/stock-first-feature-payload/camera-webcam-registry.py")
+            "scripts/stock-first-feature-payload/camera-webcam-registry.py",
+            verify_content=verify_content)
         module = _import(source, "stock_first_camera_webcam_registry")
-        return module.MoonrakerWebcamRegistry()
+        return module.MoonrakerWebcamRegistry(timeout=timeout)
 
     def _camera_route_module(self, registry):
         source = _core_owned_source(
@@ -2573,12 +2680,13 @@ class CameraLifecycle(FluiddLifecycle):
         if not super(CameraLifecycle, self).health(*args, **kwargs):
             return False
         try:
-            _path, registry = _read_registry(self.bootstrap, self.app_root)
+            _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
             feature = registry["features"].get(FEATURE_ID)
             if not isinstance(feature, dict) or not isinstance(feature.get("webcam"), dict):
                 return False
             identity = self._camera_identity()
-            return self._webcam_client(registry).verify_owned(
+            return self._webcam_client(
+                registry, verify_content=False, timeout=0.75).verify_owned(
                 identity["owner_id"], feature["webcam"])
         except (FeatureError, OSError, RuntimeError, ValueError, KeyError):
             return False

@@ -323,7 +323,24 @@ requested allocation is implemented.
   ROM audits for initial capture, explicit audits, firmware changes, recovery,
   Complete Uninstall, or escalation after inconsistent evidence. Fail closed;
   consent never bypasses a failed applicable check. A scoped check must never be
-  reported as a comprehensive stock-integrity result.
+  reported as a comprehensive stock-integrity result. Main-menu presentation
+  and installed-feature lists use registry metadata only; run live feature health
+  probes only when the user explicitly requests a health check or an operation
+  requires readiness verification.
+- Normal user-requested health checks for Fluidd, Mainsail, Camera Support, and
+  future service-managed features must use the shared lightweight scoped health
+  path. Check secure registry structure, relevant ownership metadata, required
+  mount identity, the affected service/process, and its live dependency/API only;
+  do not hash the native Moonraker tree, feature payloads, recovery bundle, or
+  unrelated ownership records. Aim for 2 seconds and never exceed 5 seconds;
+  bound each network or native-status probe to fit that limit. Prefer UNKNOWN or
+  unhealthy when a bounded live probe cannot complete. Full content hashing is
+  reserved for explicit integrity audits, relevant transaction verification,
+  recovery, or evidence that previously verified content may have changed. Reuse
+  a content-verification result only inside the same valid serialized transaction
+  while ownership and mount identities remain unchanged; if either identity is
+  invalid or changes, perform the necessary scoped verification again. A live
+  health result does not assert comprehensive stock integrity.
 - Never adopt an existing stock or unknown file into the add-on ownership registry.
   Registry paths must be exact, Helper Script-owned paths with verified content,
   permissions, and ownership. Registry updates need independent validation and

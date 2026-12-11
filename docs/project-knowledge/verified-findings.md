@@ -1,5 +1,43 @@
 # Verified findings
 
+## Master Assignment 01B — bounded service readiness — offline source/test evidence — 11 December 2026
+
+- Main-menu feature status now reads registry metadata only; it reports active
+  entries as `INSTALLED` without implying runtime health or triggering service
+  checks. The explicit Fluidd/Mainsail/Camera health actions use one shared
+  helper that no longer invokes the comprehensive native Moonraker source-tree
+  classifier. The helper performs a one-second live `/server/info` readiness probe, bounded
+  native Klipper readiness, and the affected frontend lifecycle health check.
+- Fluidd, Mainsail, and Camera Support share the lightweight metadata-only
+  affected-feature health path. Camera health reads its webcam ownership record
+  structurally and verifies the exact native Moonraker webcam row with bounded
+  requests; it does not hash the retained helper or unrelated feature tree.
+  The exact registered procd resources are also checked for safe parent
+  directories, type, owner, mode, link count, and symlink target without hashing
+  regular-file contents.
+  Process identity checks use the exact command line, effective owner, and
+  resolved executable path; routine health scans no longer hash each process's
+  executable image.
+  Fluidd watchdog/readiness uses live route/mount identity and HTTP checks without
+  repeated mounted-tree content hashes. Core-update/recovery post-start polling
+  uses scoped metadata/live checks only after the installation tree and ownership
+  passed full transaction verification; legacy service modules retain the strict
+  fallback. Transaction and explicit integrity paths retain full verification.
+- **PASS (offline, Ubuntu WSL root scratch, Python 3.14.4):** UI/menu module
+  34/34 (0.006 s); service-health-focused feature module 12/12 (0.503 s);
+  lightweight Moonraker probe cases 3/3 (0.001 s); post-transaction readiness
+  integration 2/2 (0.000 s), plus 7/7 service-health assertions (0.003 s).
+  Absolute Klipper query deadline tests passed 2/2 (0.163 s).
+  This is not a physical K2 Plus latency measurement; the 2-second preferred
+  and 5-second maximum target remains unverified on hardware.
+
+- Recovery progress review found no active phase output during Revert to Stock
+  audits or Complete Uninstall. The recovery path now announces preflight and
+  stock/native verification stages; Complete Uninstall emits a measured count
+  for its journal-bound files and resumes from the durable cursor. The focused
+  recovery lifecycle module passed 17/17 in 0.180 s on Ubuntu WSL/Python 3.14.4.
+  This verifies offline output semantics only, not target recovery time.
+
 ## Master Assignment 01A — focused source and Linux fixture findings — 11 December 2026
 
 - The core schema-2 recovery retry now handles the post-feature-relocation,

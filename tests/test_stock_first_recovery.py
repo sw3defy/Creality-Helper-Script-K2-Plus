@@ -7,6 +7,7 @@ import pathlib
 import socket
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -16,6 +17,11 @@ RECOVERY_PATH = ROOT / "scripts" / "stock-first-recovery.py"
 spec = importlib.util.spec_from_file_location("stock_first_recovery", RECOVERY_PATH)
 recovery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recovery)
+BOOTSTRAP_PATH = ROOT / "scripts" / "stock-first-bootstrap.py"
+bootstrap_spec = importlib.util.spec_from_file_location(
+    "stock_first_recovery_bootstrap", BOOTSTRAP_PATH)
+bootstrap = importlib.util.module_from_spec(bootstrap_spec)
+bootstrap_spec.loader.exec_module(bootstrap)
 reference_spec = importlib.util.spec_from_file_location(
     "stock_first_recovery_reference", ROOT / "scripts" / "stock-first-reference.py")
 reference_history = importlib.util.module_from_spec(reference_spec)
@@ -30,6 +36,8 @@ class FakeUI:
     def __init__(self):
         self.confirmations = []
         self.results = []
+        self.progress_messages = []
+        self.operation_progress_updates = []
 
     def confirm(self, message):
         self.confirmations.append(message)
@@ -37,6 +45,13 @@ class FakeUI:
 
     def final_result(self, *args, **kwargs):
         self.results.append((args, kwargs))
+
+    def progress(self, message):
+        self.progress_messages.append(message)
+
+    def operation_progress(self, operation, component, stage, **details):
+        self.operation_progress_updates.append(
+            (operation, component, stage, details))
 
 
 class MenuUI(FakeUI):
@@ -97,6 +112,45 @@ class FakeBootstrap:
 
 
 class StockFirstRecoveryTests(unittest.TestCase):
+    def test_feature_health_scope_checks_metadata_without_hashing_payloads(self):
+        with tempfile.TemporaryDirectory(prefix="feature-health-scope-") as temp:
+            app_root = pathlib.Path(temp) / bootstrap.APP_NAME
+            feature_root = app_root / "features" / "fluidd"
+            feature_root.mkdir(parents=True)
+            os.chmod(app_root, 0o700)
+            os.chmod(app_root / "features", 0o700)
+            os.chmod(feature_root, 0o700)
+            payload = feature_root / "index.html"
+            payload.write_bytes(b"fixture")
+            os.chmod(payload, 0o600)
+            relative = "features/fluidd/index.html"
+            entry = bootstrap._registry_entry(str(app_root), relative)
+            registry = {"schema": 1, "transaction_state": "committed",
+                        "features": {
+                            bootstrap.CORE_FEATURE_ID: {
+                                "version": bootstrap.APP_VERSION,
+                                "transaction_state": "committed",
+                                "owned_paths": []},
+                            "fluidd": {"version": "1.38.1",
+                                       "transaction_state": "active",
+                                       "owned_paths": [entry]}}}
+            registry_path = app_root / bootstrap.REGISTRY_NAME
+            registry_path.write_text(json.dumps(registry), encoding="ascii")
+            os.chmod(registry_path, 0o600)
+            manager = recovery.RecoveryManager(
+                str(app_root), FakeUI(), bootstrap_module=bootstrap,
+                state_probe=lambda: {})
+            with mock.patch.object(bootstrap, "validate_registry_data"), \
+                    mock.patch.object(bootstrap, "RECOVERY_SUPPORT", ()), \
+                    mock.patch.object(bootstrap, "sha256_file",
+                                      side_effect=AssertionError("payload hash")), \
+                    mock.patch.object(bootstrap, "_registry_entry",
+                                      side_effect=AssertionError("payload hash")):
+                verified = manager._verify_feature_scope(
+                    "fluidd", verify_recovery_support=False,
+                    verify_content=False)
+            self.assertEqual(verified, registry)
+
     def test_camera_journal_recovery_completes_pending_service_disable_first(self):
         with tempfile.TemporaryDirectory(prefix="camera-webcam-procd-recovery-") as temp:
             root = pathlib.Path(temp)
@@ -452,6 +506,41 @@ class StockFirstRecoveryTests(unittest.TestCase):
             self.assertNotIn("sn", json.dumps(result))
             self.assertNotIn("uuid", json.dumps(result))
 
+    def test_klipper_query_enforces_one_total_deadline_across_slow_response_chunks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "slow-klippy.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(1)
+
+            def serve():
+                try:
+                    client, _ = listener.accept()
+                    with client:
+                        wire = bytearray()
+                        while b"\x03" not in wire:
+                            wire.extend(client.recv(4096))
+                        request = json.loads(bytes(wire).split(b"\x03", 1)[0])
+                        response = json.dumps({
+                            "id": request["id"],
+                            "result": {"status": {"webhooks": {"state": "ready"}}},
+                        }).encode() + b"\x03"
+                        for offset in range(0, len(response), 12):
+                            try:
+                                client.sendall(response[offset:offset + 12])
+                            except OSError:
+                                break
+                            time.sleep(0.04)
+                finally:
+                    listener.close()
+
+            worker = threading.Thread(target=serve)
+            worker.start()
+            with self.assertRaisesRegex(recovery.RecoveryError, "unavailable"):
+                recovery.query_klipper_status(path, timeout=0.12)
+            worker.join(timeout=2)
+            self.assertFalse(worker.is_alive())
+
     def test_active_unhandled_feature_blocks_before_confirmation(self):
         manager = object.__new__(recovery.RecoveryManager)
         manager.handlers = {}
@@ -583,6 +672,16 @@ class StockFirstRecoveryTests(unittest.TestCase):
             self.assertFalse(journal_path.exists())
             self.assertTrue(bundle.exists())
             self.assertTrue(manager.ui.results[-1][1]["success"])
+            removal_updates = [item for item in manager.ui.operation_progress_updates
+                               if item[0] == "Complete Uninstall" and
+                               item[2] == "Removing registered files"]
+            self.assertTrue(removal_updates)
+            self.assertEqual(removal_updates[-1][3]["completed"], len(entries))
+            self.assertEqual(removal_updates[-1][3]["total"], len(entries))
+            self.assertFalse(removal_updates[-1][3]["finished"])
+            final_update = manager.ui.operation_progress_updates[-1]
+            self.assertEqual(final_update[2], "Stock integrity and native services verified")
+            self.assertTrue(final_update[3]["finished"])
 
 
 if __name__ == "__main__":

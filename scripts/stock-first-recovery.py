@@ -118,13 +118,23 @@ def query_klipper_status(socket_path=KLIPPY_SOCKET, timeout=2.0):
     }
     payload = (json.dumps(request, separators=(",", ":"), sort_keys=True)
                .encode("utf-8") + b"\x03")
+    deadline = time.monotonic() + timeout
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    client.settimeout(timeout)
+
+    def set_remaining_timeout():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise socket.timeout("Klipper status deadline expired")
+        client.settimeout(remaining)
+
     try:
+        set_remaining_timeout()
         client.connect(socket_path)
+        set_remaining_timeout()
         client.sendall(payload)
         data = bytearray()
         while len(data) <= MAX_RESPONSE_BYTES:
+            set_remaining_timeout()
             chunk = client.recv(4096)
             if not chunk:
                 break
@@ -142,6 +152,7 @@ def query_klipper_status(socket_path=KLIPPY_SOCKET, timeout=2.0):
                 status = message["result"].get("status")
                 if not isinstance(status, dict):
                     raise RecoveryError("Klipper status is incomplete.")
+                set_remaining_timeout()
                 return _sanitize_status(status)
         raise RecoveryError("Klipper status response was incomplete or too large.")
     except (OSError, ValueError, UnicodeError) as error:
@@ -431,23 +442,28 @@ class RecoveryManager:
         return registry
 
     def _verify_preconditions(self):
+        self._progress("Checking printer activity before Revert to Stock...")
         idle, reason = self._activity_status()
         if not idle:
             raise RecoveryError(reason)
+        self._progress("Checking owned installation and device reference...")
         registry = self._validate_installation()
         reference_path = os.path.join(self.app_root, "scripts",
                                       "stock-first-reference.py")
         self._load_reference_module(reference_path)
         if not self._verify_library_history():
             raise RecoveryError("The device-specific operation history has no verified capture.")
+        self._progress("Auditing stock integrity before recovery...")
         if self.stock_check(self.app_root) != 0:
             raise RecoveryError("Stock integrity is not verified; recovery is blocked.")
+        self._progress("Checking native Creality services...")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError(reason)
         return registry
 
     def _verify_static_uninstall_preconditions(self):
+        self._progress("Checking printer activity before Complete Uninstall...")
         try:
             status = self.state_probe()
         except Exception as error:
@@ -455,6 +471,7 @@ class RecoveryManager:
         safe, reason = evaluate_static_uninstall_status(status)
         if not safe:
             raise RecoveryError(reason)
+        self._progress("Checking owned installation and device reference...")
         registry = self._validate_installation()
         reference_path = os.path.join(self.app_root, "scripts",
                                       "stock-first-reference.py")
@@ -483,15 +500,23 @@ class RecoveryManager:
                 raise RecoveryError("Camera route state could not be verified.") from error
             if route_state != "original":
                 raise RecoveryError("Restore the registered native nginx state before Complete Uninstall.")
+        self._progress("Auditing stock integrity before Complete Uninstall...")
         if self.stock_check(self.app_root) != 0:
             raise RecoveryError("Stock integrity is not verified; uninstall is blocked.")
+        self._progress("Checking native Creality services and preserved stock data...")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError(reason)
         return registry
 
-    def _verify_feature_scope(self, feature_id, *, verify_recovery_support=True):
-        """Verify registry structure and only the core/feature files in scope."""
+    def _progress(self, message):
+        reporter = getattr(self.ui, "progress", None)
+        if callable(reporter):
+            reporter(message)
+
+    def _verify_feature_scope(self, feature_id, *, verify_recovery_support=True,
+                              verify_content=True):
+        """Verify one feature's structure and optionally hash its owned files."""
         core = self.bootstrap
         core.secure_directory(self.app_root, exact_mode=0o700)
         registry_path = os.path.join(self.app_root, core.REGISTRY_NAME)
@@ -512,9 +537,12 @@ class RecoveryManager:
                 if (verify_recovery_support and
                         core._registry_entry(self.app_root, helper_rel) != helper_entry):
                     raise RecoveryError("Camera route recovery helper differs from ownership.")
-                core.verify_camera_route_receipt(
-                    route, os.path.join(self.app_root, helper_rel), helper_entry,
-                    content_verified=not verify_recovery_support)
+                if verify_content:
+                    core.verify_camera_route_receipt(
+                        route, os.path.join(self.app_root, helper_rel), helper_entry,
+                        content_verified=not verify_recovery_support)
+                else:
+                    core._validate_camera_route_metadata(route)
                 verified_route_helper = helper_rel
         prefix = "features/{}/".format(feature_id)
         feature = registry["features"].get(feature_id)
@@ -527,7 +555,12 @@ class RecoveryManager:
             for item in feature["owned_paths"]:
                 path = os.path.join(self.app_root, *item["path"].split("/"))
                 core.reject_symlink_components(path)
-                if core._registry_entry(self.app_root, item["path"]) != item:
+                observed = (core._registry_entry(self.app_root, item["path"])
+                            if verify_content else
+                            core._registry_entry_metadata(self.app_root, item["path"]))
+                expected_entry = (item if verify_content else
+                                  {key: item[key] for key in ("path", "mode", "uid", "gid")})
+                if observed != expected_entry:
                     raise RecoveryError("An affected feature file differs from its ownership record.")
         feature_root = os.path.join(self.app_root, "features", feature_id)
         if os.path.lexists(feature_root):
@@ -576,7 +609,12 @@ class RecoveryManager:
                 raise RecoveryError("An independent recovery component is not registered.")
             path = os.path.join(self.app_root, *relative.split("/"))
             core.reject_symlink_components(path)
-            if core._registry_entry(self.app_root, relative) != item:
+            observed = (core._registry_entry(self.app_root, relative)
+                        if verify_content else
+                        core._registry_entry_metadata(self.app_root, relative))
+            expected_entry = (item if verify_content else
+                              {key: item[key] for key in ("path", "mode", "uid", "gid")})
+            if observed != expected_entry:
                 raise RecoveryError("An independent recovery component changed unexpectedly.")
         return registry
 
@@ -626,7 +664,9 @@ class RecoveryManager:
             if not self._record_library_event("recovery", {"state": "started",
                                                              "mode": "revert-to-stock"}):
                 raise RecoveryError("The Revert operation could not be recorded in private history.")
-            for feature_id, feature in active:
+            operation_started = time.monotonic()
+            for index, (feature_id, feature) in enumerate(active):
+                self._progress("Disabling registered {} feature...".format(feature_id))
                 lifecycle = {
                     "schema": 1, "transaction": secrets.token_hex(16),
                     "operation": "disable", "feature": feature_id,
@@ -667,6 +707,11 @@ class RecoveryManager:
                 self.bootstrap.atomic_registry_update(registry_path, self.app_root,
                                                       replacement, digest)
                 registry = replacement
+                reporter = getattr(self.ui, "operation_progress", None)
+                if callable(reporter):
+                    reporter("Revert to Stock", feature_id, "Feature disabled",
+                             elapsed=time.monotonic() - operation_started,
+                             completed=index + 1, total=len(active), finished=True)
             camera = registry["features"].get("camera")
             if camera is not None and camera.get("transaction_state") == "disabled":
                 service_path = os.path.join(
@@ -695,9 +740,11 @@ class RecoveryManager:
             return True
 
     def _verify_postconditions(self):
+        self._progress("Verifying restored stock integrity...")
         registry = self._validate_installation()
         if self.stock_check(self.app_root) != 0:
             raise RecoveryError("Stock integrity verification failed after recovery.")
+        self._progress("Verifying native Creality services...")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError("Native recovery could not be verified: " + reason)
@@ -725,6 +772,7 @@ class RecoveryManager:
             self._require_no_owned_exchange()
             registry = self._verify_static_uninstall_preconditions()
             self._reject_unowned_bytecode()
+            self._progress("Verifying the independent recovery bundle...")
             bundle, manifest = self._retained_bundle()
             if not (confirm or self.ui.confirm)(UNINSTALL_CONFIRMATION):
                 self.ui.final_result("Operation cancelled", "The verified Stock Creality recovery remains installed.")
@@ -1260,6 +1308,8 @@ class RecoveryManager:
         return True
 
     def _resume_uninstall(self, journal, fault_hook=None):
+        operation_started = time.monotonic()
+        self._progress("Verifying independent recovery, printer state and stock integrity...")
         bundle = self._verify_checker_bundle(journal)
         self._load_reference_module(os.path.join(bundle, "scripts",
                                                   "stock-first-reference.py"))
@@ -1272,9 +1322,11 @@ class RecoveryManager:
         safe, reason = evaluate_static_uninstall_status(status)
         if not safe:
             raise RecoveryError(reason)
+        self._progress("Checking native Creality services before removal...")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError(reason)
+        self._progress("Auditing stock integrity before removing owned files...")
         if self._run_checker_bundle(bundle) != 0:
             raise RecoveryError("Stock integrity is not verified; removal is blocked.")
         app_root = self.app_root
@@ -1322,6 +1374,7 @@ class RecoveryManager:
             if any(os.path.relpath(os.path.join(root, name), app_root) not in known_files
                    for name in files):
                 raise RecoveryError("An unowned installation file blocks uninstall.")
+        self._progress("Removing only registered Helper Script records and files...")
         self._remove_owned_camera_record(journal, bundle)
         # A committed cursor is the only evidence that an earlier unlink was
         # intentional. Missing future files or reappeared prior files fail shut.
@@ -1336,6 +1389,13 @@ class RecoveryManager:
             if exists:
                 self.bootstrap.reject_symlink_components(path)
                 _secure_regular(path, item)
+        reporter = getattr(self.ui, "operation_progress", None)
+        last_progress = time.monotonic()
+        if callable(reporter) and cursor:
+            reporter("Complete Uninstall", "Helper Script",
+                     "Resuming registered file removal",
+                     elapsed=last_progress - operation_started,
+                     completed=cursor, total=len(ordered))
         for index in range(cursor, len(ordered)):
             item = ordered[index]
             path = os.path.join(app_root, *item["path"].split("/"))
@@ -1351,10 +1411,21 @@ class RecoveryManager:
             self._write_journal(journal)
             if fault_hook is not None:
                 fault_hook(index, item)
+            now = time.monotonic()
+            completed = index + 1
+            if callable(reporter) and (now - last_progress >= 0.5 or
+                                       completed == len(ordered)):
+                reporter("Complete Uninstall", "Helper Script",
+                         "Removing registered files", elapsed=now - operation_started,
+                         completed=completed, total=len(ordered),
+                         finished=False)
+                last_progress = now
         journal["phase"] = "verifying"
         self._write_journal(journal)
+        self._progress("Verifying stock integrity after removal...")
         if self._run_checker_bundle(bundle) != 0:
             raise RecoveryError("Post-recovery stock integrity verification failed.")
+        self._progress("Verifying native Creality services after removal...")
         healthy, reason = self.native_check()
         if not healthy:
             raise RecoveryError("Native Creality services could not be verified after recovery: " + reason)
@@ -1396,6 +1467,11 @@ class RecoveryManager:
             raise RecoveryError("The completed uninstall could not be recorded in private history.")
         os.unlink(self.journal_path)
         self.bootstrap._sync_directory(self.udisk_root)
+        if callable(reporter):
+            reporter("Complete Uninstall", "Helper Script",
+                     "Stock integrity and native services verified",
+                     elapsed=time.monotonic() - operation_started,
+                     completed=len(ordered), total=len(ordered), finished=True)
         self.ui.final_result(
             "Complete Uninstall verified",
             "Registered Helper Script files were removed; native services and stock integrity verified.",

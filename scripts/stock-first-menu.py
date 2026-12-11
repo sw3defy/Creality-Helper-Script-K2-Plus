@@ -239,12 +239,10 @@ def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuse
                 raise RuntimeError("An interrupted transaction requires recovery")
         registry = current
         statuses.update(ui_module.safe_status_from_registry(registry))
-        for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
-            feature = registry["features"].get(name)
-            statuses[number] = ("AVAILABLE" if feature is None else
-                                "INSTALLED" if isinstance(feature, dict) and
-                                feature.get("transaction_state") in ("active", "disabled")
-                                else "UNKNOWN")
+        for number, status_reader in ((3, _fluidd_status),
+                                      (4, _mainsail_status),
+                                      (5, _camera_status)):
+            statuses[number] = status_reader(app_root, bootstrap, registry)
     except Exception:
         registry = {}
         for number in (3, 4, 5):
@@ -253,81 +251,39 @@ def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuse
 
 
 def _fluidd_status(app_root, bootstrap, registry):
-    feature = registry.get("features", {}).get("fluidd")
-    if feature is None:
-        return "AVAILABLE"
-    if feature.get("transaction_state") == "disabled":
-        return "INSTALLED"
-    if feature.get("transaction_state") != "active":
-        return "UNKNOWN"
-    try:
-        service = load(os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
-                       "stock_first_menu_fluidd_service")
-        recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
-                        "stock_first_menu_fluidd_recovery")
-        manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
-        moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
-                         "stock_first_menu_fluidd_moonraker")
-        assessment = moonraker.inspect_installed(app_root)
-        native_healthy, _reason = manager.native_check()
-        if (service.procd_health(app_root, bootstrap) and native_healthy and
-                assessment.get("classification") == moonraker.STOCK):
-            return "HEALTHY"
-        return "NEEDS REPAIR"
-    except Exception:
-        return "UNKNOWN"
+    return _recorded_feature_status(registry, "fluidd")
 
 
 def _mainsail_status(app_root, bootstrap, registry):
-    feature = registry.get("features", {}).get("mainsail")
-    if feature is None:
-        return "AVAILABLE"
-    if feature.get("transaction_state") == "disabled":
-        return "INSTALLED"
-    if feature.get("transaction_state") != "active":
-        return "UNKNOWN"
-    try:
-        service = load(os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
-                       "stock_first_menu_mainsail_service")
-        service.configure_feature("mainsail")
-        recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
-                        "stock_first_menu_mainsail_recovery")
-        manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
-        moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
-                         "stock_first_menu_mainsail_moonraker")
-        assessment = moonraker.inspect_installed(app_root)
-        native_healthy, _reason = manager.native_check()
-        if (service.procd_health(app_root, bootstrap) and native_healthy and
-                assessment.get("classification") == moonraker.STOCK):
-            return "HEALTHY"
-        return "NEEDS REPAIR"
-    except Exception:
-        return "UNKNOWN"
+    return _recorded_feature_status(registry, "mainsail")
 
 
 def _camera_status(app_root, bootstrap, registry):
-    feature = registry.get("features", {}).get("camera")
+    return _recorded_feature_status(registry, "camera")
+
+
+def _recorded_feature_status(registry, feature_id):
+    feature = registry.get("features", {}).get(feature_id)
     if feature is None:
         return "AVAILABLE"
-    if feature.get("transaction_state") == "disabled":
+    if (isinstance(feature, dict) and
+            feature.get("transaction_state") in ("active", "disabled")):
         return "INSTALLED"
-    if feature.get("transaction_state") != "active":
-        return "UNKNOWN"
+    return "UNKNOWN"
+
+
+def _feature_runtime_healthy(app_root, recovery, lifecycle):
+    """Use bounded live dependencies and the common scoped feature health path."""
     try:
-        service = load(os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
-                       "stock_first_menu_camera_service")
-        service.configure_feature("camera")
-        recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
-                        "stock_first_menu_camera_recovery")
-        manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
-        lifecycle = service.CameraLifecycle(app_root, manager)
-        native_healthy, _reason = manager.native_check()
-        if (service.procd_health(app_root, bootstrap) and native_healthy and
-                lifecycle.health()):
-            return "HEALTHY"
-        return "NEEDS REPAIR"
+        status = recovery.query_klipper_status(timeout=1.0)
+        if not isinstance(status, dict) or status.get("klipper_state") != "ready":
+            return False
+        moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
+                         "stock_first_menu_live_moonraker")
+        return (moonraker.probe_native_runtime(timeout=1.0) and
+                lifecycle.health())
     except Exception:
-        return "UNKNOWN"
+        return False
 
 
 def _dispatch_frontend_action(choice, ui, app_root, bootstrap):
@@ -374,9 +330,9 @@ def _camera_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.CameraLifecycle(app_root, manager)
         if action == "health":
-            healthy = lifecycle.health()
+            healthy = _feature_runtime_healthy(app_root, recovery, lifecycle)
             ui.status("OK" if healthy else "FAIL",
-                      "Camera process and native webcam ownership passed health checks."
+                      "Native runtime, camera process and webcam ownership passed health checks."
                       if healthy else "Camera Support is not healthy.")
             return
         if action in ("install", "activate"):
@@ -448,9 +404,9 @@ def _fluidd_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.FluiddLifecycle(app_root, manager)
         if action == "health":
-            healthy = lifecycle.health()
+            healthy = _feature_runtime_healthy(app_root, recovery, lifecycle)
             ui.status("OK" if healthy else "FAIL",
-                      "Fluidd process identity and health check passed." if healthy
+                      "Native runtime and Fluidd process health checks passed." if healthy
                       else "Fluidd is not healthy.")
             return
         if action in ("install", "activate"):
@@ -513,9 +469,9 @@ def _mainsail_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.MainsailLifecycle(app_root, manager)
         if action == "health":
-            healthy = lifecycle.health()
+            healthy = _feature_runtime_healthy(app_root, recovery, lifecycle)
             ui.status("OK" if healthy else "FAIL",
-                      "Mainsail process identity and health check passed." if healthy
+                      "Native runtime and Mainsail process health checks passed." if healthy
                       else "Mainsail is not healthy.")
             return
         if action in ("install", "activate"):

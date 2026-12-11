@@ -231,6 +231,26 @@ def _native_api_info(url="http://127.0.0.1:7125/server/info", timeout=3):
         return None
 
 
+def probe_native_runtime(*, timeout=1.0, api_info_reader=None):
+    """Check only live native Moonraker readiness; do not audit its source tree."""
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or
+            not 0 < timeout <= 1.0):
+        return False
+    try:
+        info = (api_info_reader or
+                (lambda: _native_api_info(timeout=timeout)))()
+    except Exception:
+        return False
+    components = info.get("components") if isinstance(info, dict) else None
+    return (isinstance(info, dict) and
+            info.get("klippy_connected") is True and
+            info.get("klippy_state") == "ready" and
+            info.get("failed_components") == [] and
+            isinstance(components, list) and
+            all(isinstance(item, str) for item in components) and
+            REQUIRED_COMPONENTS.issubset(set(components)))
+
+
 def _verified_upstream_manifest(path):
     try:
         with open(path, "rb") as binary_stream:

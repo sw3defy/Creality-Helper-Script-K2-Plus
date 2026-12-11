@@ -1,5 +1,43 @@
 # Development changelog
 
+## Master Assignment 01B — bounded service health checks — 11 December 2026
+
+- Frontend menu status now reads metadata only and reports active features as
+  `INSTALLED`; explicit health actions use bounded live native Moonraker
+  readiness instead of comparing and hashing its complete source tree. Fluidd,
+  Mainsail and Camera Support use shared scoped service/ownership metadata
+  checks. Camera Support verifies its exact native webcam row with bounded API
+  requests.
+- Removed a duplicate Camera Support service health request. Fluidd route health
+  and its watchdog verify the current mount identity without recurring full-tree
+  hashes. Full content verification remains in applicable transactions,
+  recovery, and explicit integrity audits.
+- Core-update/recovery readiness polling reuses scoped metadata and live route
+  checks only after the installation tree and ownership have passed full
+  transaction verification. Older retained Fluidd service modules retain their
+  strict fallback.
+- Normal health also verifies exact registered procd resource types, metadata,
+  secure parents and symlink targets without hashing service-file contents or
+  enumerated process executable images; process command, owner and resolved
+  executable path are still checked.
+- The Klipper status request now enforces a single total deadline across socket
+  connect, send and response reads.
+- Revert to Stock and Complete Uninstall announce verified recovery stages;
+  Complete Uninstall reports measured progress over only its journal-registered
+  files and resumes the count from the durable recovery cursor.
+- Prepared a bounded physical performance acceptance procedure for a future
+  separately authorized run; no printer timing, installation or reboot was
+  performed.
+- Focused offline results: UI/menu 34/34; service health 12/12; post-transaction
+  readiness 2/2; service-health assertions 7/7; Moonraker live readiness probe
+  3/3; absolute-deadline query 2/2; recovery lifecycle module 17/17 after the
+  progress correction. Physical health-check and recovery timing remain
+  unverified on hardware.
+- Final consolidated offline suite: 428 passed, four existing Node.js-dependent
+  skips, 24.367 seconds on Ubuntu WSL/Python 3.14.4. A service-resource test now
+  pins the Fluidd feature profile so another lifecycle test cannot change its
+  allowed path. Current-branch CI is pending publication.
+
 ## Master Assignment 01 — core redesign candidate — 11 December 2026
 
 - Startup and menu display now read secure registry metadata only, report that

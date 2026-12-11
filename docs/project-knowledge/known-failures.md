@@ -1,5 +1,26 @@
 # Known failures and recovery findings
 
+## Master Assignment 01B — excessive normal health work corrected — 11 December 2026
+
+Menu status for active Fluidd and Mainsail previously called the full native
+Moonraker classifier, which verifies reference history and hashes/compares the
+Moonraker source tree. Normal Camera Support status also ran a duplicate
+service-health request, and its lifecycle path performed full registry/helper
+hashing. The corrected source uses bounded live native API readiness and shared
+feature-scoped metadata checks; Camera Support checks its exact native webcam
+row with bounded requests. Fluidd's periodic route watchdog now checks live
+mount identity without recurring tree hashes. Focused offline regressions pass;
+physical timing remains unverified. Full source and stock audits are retained
+for operations and explicit verification, so this is not a reduction in their
+integrity guarantees.
+
+The architecture review also found that Revert to Stock and Complete Uninstall
+could spend time in stock audits and registered-file removal without showing
+the active phase. Both paths now announce verification stages, and the
+journal-resumed Complete Uninstall reports measured progress over its exact
+owned-file manifest. A focused offline interruption/resume test verifies the
+count and completion signal; target-time behavior remains unverified.
+
 ## Master Assignment 01A review corrections — 11 December 2026
 
 The schema-2 core recovery path rejected a valid state if interrupted after it
