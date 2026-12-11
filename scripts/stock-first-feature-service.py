@@ -39,6 +39,7 @@ EXPECTED_PACKAGE_SHA256 = (
 LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
 CAMERA_WEBCAM_JOURNAL = ".stock-first-camera-webcam-transaction.json"
+CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
 INSTALL_ROOT = "/mnt/UDISK/stock-first-helper"
 PROCD_INIT = "/etc/init.d/stock-first-fluidd"
 PROCD_START_LINK = "/etc/rc.d/S95stock-first-fluidd"
@@ -217,8 +218,7 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
             return False
         try:
             udisk_root = os.path.dirname(app_root)
-            pending = (".stock-first-core-update-transaction.json",
-                       ".stock-first-feature-transaction.json",
+            pending = (".stock-first-feature-transaction.json",
                        ".stock-first-recovery.json",
                        LIFECYCLE_JOURNAL, PROCD_JOURNAL)
             if FEATURE_ID == "camera":
@@ -228,7 +228,11 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
                 pending += (CAMERA_WEBCAM_JOURNAL,)
             if any(os.path.lexists(os.path.join(udisk_root, name)) for name in pending):
                 raise FeatureError("A core transaction is in progress")
-            _read_registry(_load_bootstrap_module(app_root), app_root)
+            bootstrap = _load_bootstrap_module(app_root)
+            if (os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL)) and
+                    not _core_update_runtime_root_is_verified(bootstrap, app_root)):
+                raise FeatureError("The core-update installation tree is not ready")
+            _read_registry(bootstrap, app_root)
             feature_root = os.path.join(app_root, FEATURE_REL)
             load_distribution = _import(
                 source, "stock_first_procd_{}_server".format(FEATURE_ID)).load_distribution
@@ -246,6 +250,54 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
         except (OSError, ValueError, FeatureError, RuntimeError, KeyError):
             sleep_fn(delay)
             delay = min(delay * 2.0, 30.0)
+
+
+def _core_update_runtime_root_is_verified(bootstrap, app_root):
+    """Permit service startup only from an exact, intact core-update root.
+
+    Core updates keep their durable journal through post-publication service
+    checks. Blocking every supervised service on that journal creates a cycle:
+    the updater waits for readiness while the supervisor waits for the updater
+    to clear the journal. The journal's exact root identities and relocated
+    feature-tree digest, followed by the normal scoped registry/distribution
+    verification below, let services start from either verified atomic root.
+    During the feature-tree relocation gap this returns False and supervision
+    remains fail-closed.
+    """
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    path = os.path.join(udisk_root, CORE_UPDATE_JOURNAL)
+    if not os.path.lexists(path):
+        return True
+    bootstrap.secure_file(path, exact_mode=0o600)
+    journal = bootstrap.load_json_unique(path)
+    if (not isinstance(journal, dict) or set(journal) != {
+            "schema", "stage", "previous", "incoming", "feature_tree"} or
+            type(journal.get("schema")) is not int or journal["schema"] != 2 or
+            not isinstance(journal.get("stage"), str) or
+            not re.fullmatch(r"\.stock-first-update-[A-Za-z0-9_-]+",
+                             journal["stage"]) or
+            any(type(journal.get(key)) is not int or journal[key] <= 0
+                for key in ("previous", "incoming")) or
+            journal["previous"] == journal["incoming"] or
+            (journal["feature_tree"] is not None and
+             (not isinstance(journal["feature_tree"], str) or
+              not SHA_RE.fullmatch(journal["feature_tree"])))):
+        raise FeatureError("The core-update journal is invalid")
+    stage = os.path.join(udisk_root, journal["stage"])
+    current_inode = bootstrap._update_tree_inode(app_root)
+    stage_inode = bootstrap._update_tree_inode(stage)
+    if ((current_inode, stage_inode) not in (
+            (journal["incoming"], journal["previous"]),
+            (journal["previous"], journal["incoming"]))):
+        raise FeatureError("Core-update roots do not match the durable journal")
+    current_features = os.path.join(app_root, "features")
+    staged_features = os.path.join(stage, "features")
+    locations = (os.path.lexists(current_features), os.path.lexists(staged_features))
+    if journal["feature_tree"] is None:
+        return locations == (False, False)
+    if locations != (True, False):
+        return False
+    return bootstrap._feature_tree_digest(current_features) == journal["feature_tree"]
 
 
 def _load_bootstrap_module(app_root):

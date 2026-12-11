@@ -6,7 +6,10 @@ import importlib.util
 import json
 import os
 import stat
+import sys
 import urllib.request
+
+sys.dont_write_bytecode = True
 
 
 STOCK = "ORIGINAL STOCK AND VERIFIED"

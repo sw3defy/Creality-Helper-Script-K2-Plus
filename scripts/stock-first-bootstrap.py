@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.37-dev"
+APP_VERSION = "0.3.38-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1440,7 +1440,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v39"
+RECOVERY_STORE = "approved-recovery-v40"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2182,6 +2182,19 @@ def _verify_install_ownership(path):
     return registry
 
 
+def _verify_staged_update_tree(path, checker=None):
+    """Verify staged ownership without rescanning unchanged native stock.
+
+    Live stock is checked before staging and after publication. Staging copies
+    only the package and preserves the approved reference byte-for-byte, so a
+    third native scan is redundant. Registered staged files remain fully
+    hashed by _verify_install_ownership. Explicit test/caller checkers still
+    run after that scoped staged ownership verification.
+    """
+    _verify_install_ownership(path)
+    return checker(path) == 0 if checker is not None else True
+
+
 def _update_tree_inode(path):
     reject_symlink_components(path)
     secure_directory(path, exact_mode=0o700)
@@ -2431,9 +2444,21 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
         raise RuntimeError("Interrupted core update paths differ from the journal.")
     if not _verify_install_tree(install, checker):
         raise RuntimeError("Previous installation recovery could not be verified.")
+    recovered_registry = None
     if not feature:
         recovered_registry = validate_registry(
             os.path.join(install, REGISTRY_NAME), install)
+    # The exact prior root, relocated feature tree, ownership registry, and
+    # registered files are now verified. Retire the core exchange journal
+    # before asking procd to start restored services: older installed
+    # supervisors intentionally wait while this journal exists, so waiting
+    # for their readiness before clearing it deadlocks recovery. If interrupted
+    # after this durable boundary, the complete prior installation is restored
+    # and its registered boot services will start normally; recovery still
+    # reports failure unless service checks pass.
+    _clear_core_update_journal(path)
+    recovery_checkpoint("journal-cleared")
+    if recovered_registry is not None:
         if any(feature.get("transaction_state") == "active" and
                feature.get("service_resources")
                for feature_id, feature in recovered_registry.get("features", {}).items()
@@ -2443,7 +2468,6 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
                 install_root=install,
                 feature_ids=(service_feature_ids if service_feature_ids else None),
                 allow_pending_core_update=restart_services)
-    _clear_core_update_journal(path)
     # Keep interrupted objects as evidence rather than deleting an unverified tree.
     return True
 
@@ -2581,7 +2605,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
 
     # Recovery and live-stock validation use the incoming checker only after
     # the fixed package component set has passed metadata and syntax checks.
-    if _recover_interrupted_updates(udisk_root, install, recovery_checker):
+    recovery_started = time.monotonic()
+    recovered_update = _recover_interrupted_updates(
+        udisk_root, install, recovery_checker)
+    ui.progress("[TIME] Pending transaction recovery: {:.3f} s".format(
+        time.monotonic() - recovery_started))
+    if recovered_update:
         if not _append_library_history(source_root, udisk_root, "operation_failure", {
                 "operation": "interrupted_core_update", "recovery_verified": True}):
             raise RuntimeError("The interrupted core update recovery could not be recorded.")
@@ -2724,12 +2753,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         registry_path = os.path.join(stage, REGISTRY_NAME)
         write_exclusive(registry_path, json.dumps(
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
-        staged_check = staged_checker or (
-            lambda path: run_checker(path, print_output=False, logger=logger,
-                                     event="staged_incoming_integrity_check",
-                                     operation_scoped=True))
-        if not _timed_step(ui, "Staged installation verification", _verify_install_tree, stage, staged_check):
-            raise RuntimeError("The staged update failed ownership or stock integrity verification.")
+        if not _timed_step(ui, "Staged installation verification",
+                           _verify_staged_update_tree, stage, staged_checker):
+            raise RuntimeError("The staged update failed ownership or package verification.")
         if os.path.isdir(os.path.join(udisk_root, "stock-reference")):
             ui.progress("Verifying the device reference and retaining independent recovery...")
             ref, library, key, identity = _reference_context(

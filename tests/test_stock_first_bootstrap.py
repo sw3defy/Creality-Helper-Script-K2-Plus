@@ -512,6 +512,33 @@ class StockFirstBootstrapTests(unittest.TestCase):
             caches.append(path)
         return caches
 
+    def test_managed_python_launchers_and_dynamic_imports_suppress_bytecode(self):
+        launchers = ("stock-first-start.sh", "stock-first-menu.sh",
+                     "stock-first-recovery.sh")
+        for name in launchers:
+            text = (TESTS.parent / "scripts" / name).read_text(encoding="utf-8")
+            with self.subTest(launcher=name):
+                self.assertIn("PYTHONDONTWRITEBYTECODE=1", text)
+                self.assertIn("python3 -B", text)
+
+        dynamic_importers = [path for path in
+                             (TESTS.parent / "scripts").rglob("*.py")
+                             if ".exec_module(" in path.read_text(encoding="utf-8")]
+        self.assertTrue(dynamic_importers)
+        for path in dynamic_importers:
+            text = path.read_text(encoding="utf-8")
+            flag = text.find("sys.dont_write_bytecode = True")
+            first_import = text.find(".exec_module(")
+            with self.subTest(importer=str(path.relative_to(TESTS.parent))):
+                self.assertGreaterEqual(flag, 0)
+                self.assertLess(flag, first_import)
+
+        service_source = (TESTS.parent / "scripts/stock-first-feature-service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("exec /usr/bin/python3 -B", service_source)
+        self.assertIn('executable, "-B", server,', service_source)
+        self.assertIn('"PYTHONDONTWRITEBYTECODE": "1"', service_source)
+
     def install_rejecting_legacy_checker(self):
         relative = "scripts/integrity/stock-integrity-check.py"
         checker_path = self.install / relative
@@ -2304,9 +2331,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         core = registry["features"][bootstrap.CORE_FEATURE_ID]
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = (bootstrap_path.read_bytes()
-                      .replace(b'APP_VERSION = "0.3.37-dev"',
+                      .replace(b'APP_VERSION = "0.3.38-dev"',
                                b'APP_VERSION = "0.3.35-dev"')
-                      .replace(b'approved-recovery-v39', b'approved-recovery-v37'))
+                      .replace(b'approved-recovery-v40', b'approved-recovery-v37'))
         self.assertNotEqual(old_source, bootstrap_path.read_bytes())
         bootstrap_path.write_bytes(old_source)
         bootstrap_path.chmod(0o600)
@@ -2355,8 +2382,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 self.assertTrue((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
                 raise RuntimeError("simulated candidate service readiness failure")
             if action == "start":
-                self.assertTrue((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists(),
-                                "Rollback must remain journaled through old-service readiness")
+                self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists(),
+                                 "Verified prior root must clear the exchange journal before old supervisors start")
 
         impacts = dict(bootstrap.CORE_SERVICE_RUNTIME_IMPACTS)
         impacts["scripts/stock-first-bootstrap.py"] = frozenset(("mainsail",))
@@ -2939,7 +2966,25 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 registry["features"]["camera"]["nginx_route"], helper_path,
                 helper_entry)
 
-    def test_core_update_recovery_keeps_journal_until_old_services_are_ready(self):
+    def test_staged_core_update_skips_redundant_live_stock_rescan(self):
+        with (mock.patch.object(bootstrap, "_verify_install_ownership",
+                                return_value={"features": {}}) as ownership,
+              mock.patch.object(bootstrap, "run_checker",
+                                side_effect=AssertionError(
+                                    "the default staged check must not rerun live stock")) as checker):
+            self.assertTrue(bootstrap._verify_staged_update_tree(
+                "/synthetic/stage"))
+        ownership.assert_called_once_with("/synthetic/stage")
+        checker.assert_not_called()
+
+        injected = mock.Mock(return_value=0)
+        with mock.patch.object(bootstrap, "_verify_install_ownership",
+                              return_value={"features": {}}):
+            self.assertTrue(bootstrap._verify_staged_update_tree(
+                "/synthetic/stage", injected))
+        injected.assert_called_once_with("/synthetic/stage")
+
+    def test_core_update_recovery_clears_journal_before_restarting_old_services(self):
         with tempfile.TemporaryDirectory(prefix="core-recovery-readiness-") as temporary:
             udisk = pathlib.Path(temporary) / "udisk"
             install = udisk / "stock-first-helper"
@@ -2951,46 +2996,94 @@ class StockFirstBootstrapTests(unittest.TestCase):
             (stage / "new-core").write_bytes(b"new core")
             (stage / "features").mkdir(mode=0o700)
             (stage / "features" / "payload").write_bytes(b"retained feature")
-            tree_digest = bootstrap._feature_tree_digest(str(stage / "features"))
-            previous_inode = bootstrap._update_tree_inode(str(install))
-            incoming_inode = bootstrap._update_tree_inode(str(stage))
+            tree_digest = "a" * 64
+            previous_inode = install.stat().st_ino
+            incoming_inode = stage.stat().st_ino
             journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
-            bootstrap.write_exclusive(str(journal_path), bootstrap.canonical({
+            journal_path.write_bytes(bootstrap.canonical({
                 "schema": 2, "stage": stage.name,
                 "previous": previous_inode, "incoming": incoming_inode,
                 "feature_tree": tree_digest,
             }))
+            journal_path.chmod(0o600)
             old_registry = {"features": {"fluidd": {
                 "transaction_state": "active", "service_resources": [{
                     "path": "/etc/init.d/stock-first-fluidd"}]}}}
             attempts = []
 
             def start_old_services(_registry, action, **_kwargs):
-                self.assertEqual(action, "verify")
-                self.assertTrue(journal_path.exists(),
-                                "Recovery journal must survive until services are ready")
+                self.assertEqual(action, "start")
+                self.assertFalse(journal_path.exists(),
+                                 "Restored services must not wait on a completed exchange journal")
                 attempts.append(action)
-                if len(attempts) == 1:
-                    raise RuntimeError("simulated old-service startup failure")
 
-            with (mock.patch.object(bootstrap, "_verify_install_tree", return_value=True),
+            inode_lookup = lambda path: (previous_inode if path == str(install)
+                                         else incoming_inode)
+            with (mock.patch.object(bootstrap, "secure_file"),
+                  mock.patch.object(bootstrap, "_update_tree_inode", side_effect=inode_lookup),
+                  mock.patch.object(bootstrap, "_feature_tree_digest", return_value=tree_digest),
+                  mock.patch.object(bootstrap, "_verify_install_tree", return_value=True),
                   mock.patch.object(bootstrap, "validate_registry",
                                     return_value=old_registry),
                   mock.patch.object(bootstrap, "manage_registered_addon_services",
                                     side_effect=start_old_services)):
-                with self.assertRaisesRegex(RuntimeError, "simulated old-service startup"):
-                    bootstrap._recover_core_update_journal(
-                        str(udisk), str(install), lambda _path: 0,
-                        service_feature_ids=set(), restart_services=False)
-                self.assertTrue(journal_path.exists())
-                self.assertTrue((install / "features" / "payload").is_file())
-                self.assertTrue((install / "old-core").is_file())
-                self.assertFalse((install / "new-core").exists())
                 self.assertTrue(bootstrap._recover_core_update_journal(
                     str(udisk), str(install), lambda _path: 0,
-                    service_feature_ids=set(), restart_services=False))
-            self.assertEqual(attempts, ["verify", "verify"])
+                    service_feature_ids={"fluidd"}, restart_services=True))
+            self.assertEqual(attempts, ["start"])
+            self.assertTrue((install / "features" / "payload").is_file())
+            self.assertTrue((install / "old-core").is_file())
+            self.assertFalse((install / "new-core").exists())
             self.assertFalse(journal_path.exists())
+
+    def test_core_update_recovery_interruption_after_journal_clear_leaves_old_tree_valid(self):
+        with tempfile.TemporaryDirectory(prefix="core-recovery-journal-clear-") as temporary:
+            udisk = pathlib.Path(temporary) / "udisk"
+            install = udisk / "stock-first-helper"
+            stage = udisk / ".stock-first-update-recovery"
+            udisk.mkdir(mode=0o700)
+            install.mkdir(mode=0o700)
+            stage.mkdir(mode=0o700)
+            (install / "old-core").write_bytes(b"old core")
+            (stage / "new-core").write_bytes(b"new core")
+            (stage / "features").mkdir(mode=0o700)
+            (stage / "features" / "payload").write_bytes(b"retained feature")
+            tree_digest = "a" * 64
+            prior_inode = install.stat().st_ino
+            incoming_inode = stage.stat().st_ino
+            journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
+            journal_path.write_bytes(bootstrap.canonical({
+                "schema": 2, "stage": stage.name,
+                "previous": prior_inode, "incoming": incoming_inode,
+                "feature_tree": tree_digest,
+            }))
+            journal_path.chmod(0o600)
+
+            def interrupt(phase):
+                if phase == "journal-cleared":
+                    raise RuntimeError("simulated interruption after durable recovery")
+
+            inode_lookup = lambda path: (prior_inode if path == str(install)
+                                         else incoming_inode)
+            with (mock.patch.object(bootstrap, "secure_file"),
+                  mock.patch.object(bootstrap, "_update_tree_inode", side_effect=inode_lookup),
+                  mock.patch.object(bootstrap, "_feature_tree_digest", return_value=tree_digest),
+                  mock.patch.object(bootstrap, "_verify_install_tree", return_value=True),
+                  mock.patch.object(bootstrap, "validate_registry",
+                                    return_value={"features": {}})):
+                with self.assertRaisesRegex(RuntimeError, "after durable recovery"):
+                    bootstrap._recover_core_update_journal(
+                        str(udisk), str(install), lambda _path: 0,
+                        recovery_hook=interrupt)
+            self.assertFalse(journal_path.exists())
+            # The next recovery attempt must treat the durably restored old
+            # installation as complete instead of rejecting its retained
+            # stage directory or trying to exchange roots again.
+            self.assertFalse(bootstrap._recover_core_update_journal(
+                str(udisk), str(install), lambda _path: 0))
+            self.assertTrue((install / "old-core").is_file())
+            self.assertTrue((install / "features" / "payload").is_file())
+            self.assertFalse((install / "new-core").exists())
 
     def test_core_update_recovery_restarts_after_feature_relocation(self):
         self.install_first()

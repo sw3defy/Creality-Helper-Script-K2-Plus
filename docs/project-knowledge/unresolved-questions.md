@@ -1,5 +1,21 @@
 # Unresolved questions
 
+## Master Assignment 02 — recovery, service health, and performance remain unresolved — 11 December 2026
+
+- The exact unregistered service bytecode path was quarantined under explicit
+  owner authorization. Its provenance remains unknown, but the original bytes
+  and metadata are preserved in root-only review storage. No owner action is
+  currently required for that path.
+- Can the corrected journal recovery verify and restore the old root, start the
+  registered Fluidd/Mainsail/Camera services, and leave the printer in a
+  recoverable state? This has not yet been tested on target.
+- Will the corrected core update complete within the 120-second maximum? The
+  v39 attempt failed at 793.458 seconds. A clean update result, startup,
+  submenu, health-check, and first-install timings remain unverified/pending.
+- The latest read-only native Moonraker query reports standby/Ready. Full
+  Fluidd, Full Mainsail, and Camera Support health are not verified after the
+  failed v39 transaction.
+
 ## Master Assignment 02 — pending Fluidd recovery and corrected update
 
 - The 0.3.36-dev/recovery-v38 target update failed Fluidd readiness and left

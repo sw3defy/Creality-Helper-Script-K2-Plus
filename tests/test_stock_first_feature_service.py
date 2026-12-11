@@ -1155,6 +1155,108 @@ class ProcdServiceContractTests(unittest.TestCase):
         self.assertEqual(delays, [1.0])
         self.assertEqual(len(procd_checks), 2)
 
+    def test_dependency_wait_allows_only_verified_atomic_core_update_root(self):
+        journal_path = os.path.join(os.path.dirname(service.INSTALL_ROOT),
+                                    service.CORE_UPDATE_JOURNAL)
+        stage_name = ".stock-first-update-fixture"
+        stage_path = os.path.join(os.path.dirname(service.INSTALL_ROOT), stage_name)
+        feature_digest = "a" * 64
+
+        class VerifiedBootstrap:
+            @staticmethod
+            def secure_file(_path, exact_mode=None):
+                if exact_mode != 0o600:
+                    raise AssertionError("the core journal must be mode 0600")
+
+            @staticmethod
+            def load_json_unique(_path):
+                return {"schema": 2, "stage": stage_name,
+                        "previous": 101, "incoming": 202,
+                        "feature_tree": feature_digest}
+
+            @staticmethod
+            def _update_tree_inode(path):
+                return 101 if path == service.INSTALL_ROOT else 202
+
+            @staticmethod
+            def _feature_tree_digest(path):
+                if path == os.path.join(service.INSTALL_ROOT, "features"):
+                    return feature_digest
+                return "b" * 64
+
+        def fake_exists(path):
+            return path in (journal_path,
+                            os.path.join(service.INSTALL_ROOT, "features"))
+
+        server = type("Server", (), {"load_distribution": staticmethod(
+            lambda _root: (None, {}, {}))})
+        response = type("Response", (), {
+            "status": 200, "read": staticmethod(lambda _size: b'{"result":{}}')})()
+        delays = []
+        with mock.patch.object(service, "_load_bootstrap_module",
+                                return_value=VerifiedBootstrap()), \
+                mock.patch.object(service, "_read_registry", return_value=(
+                    "registry", {"features": {"fluidd": {
+                        "transaction_state": "active"}}})), \
+                mock.patch.object(service, "_import", return_value=server), \
+                mock.patch.object(service.urllib.request, "urlopen",
+                                  return_value=contextlib.nullcontext(response)), \
+                mock.patch.object(service.os.path, "lexists", side_effect=fake_exists), \
+                mock.patch.object(service.os.path, "normpath", side_effect=lambda value: value):
+            self.assertTrue(service._wait_for_fluidd_dependencies(
+                service.INSTALL_ROOT, sleep_fn=delays.append))
+        self.assertEqual(delays, [])
+        self.assertEqual(stage_path, os.path.join(
+            os.path.dirname(service.INSTALL_ROOT), stage_name))
+
+    def test_core_update_dependency_wait_rejects_mismatched_root_identity(self):
+        class InvalidBootstrap:
+            @staticmethod
+            def secure_file(_path, exact_mode=None):
+                return None
+
+            @staticmethod
+            def load_json_unique(_path):
+                return {"schema": 2, "stage": ".stock-first-update-fixture",
+                        "previous": 101, "incoming": 202,
+                        "feature_tree": "a" * 64}
+
+            @staticmethod
+            def _update_tree_inode(path):
+                return 999 if path == service.INSTALL_ROOT else 202
+
+            @staticmethod
+            def _feature_tree_digest(_path):
+                return "a" * 64
+
+        with tempfile.TemporaryDirectory(prefix="core-update-journal-gate-") as temp:
+            install = pathlib.Path(temp) / "stock-first-helper"
+            stage = pathlib.Path(temp) / ".stock-first-update-fixture"
+            install.mkdir()
+            stage.mkdir()
+            (install / "features").mkdir()
+            journal_path = pathlib.Path(temp) / service.CORE_UPDATE_JOURNAL
+            journal_path.write_text("fixture", encoding="ascii")
+            delays = []
+            checks = []
+
+            def exists(path):
+                return path == os.path.join(
+                    os.path.dirname(str(install)), service.CORE_UPDATE_JOURNAL)
+
+            def stop_after_retry():
+                checks.append(True)
+                return len(checks) > 1
+
+            with mock.patch.object(service, "INSTALL_ROOT", str(install)), \
+                    mock.patch.object(service, "_load_bootstrap_module",
+                                      return_value=InvalidBootstrap()), \
+                    mock.patch.object(service.os.path, "lexists", side_effect=exists):
+                self.assertFalse(service._wait_for_fluidd_dependencies(
+                    str(install), sleep_fn=delays.append,
+                    stop_requested=stop_after_retry))
+            self.assertEqual(delays, [1.0])
+
     def test_webcam_removal_journal_blocks_camera_but_not_frontends(self):
         webcam_path = os.path.join(os.path.dirname(service.INSTALL_ROOT),
                                    service.CAMERA_WEBCAM_JOURNAL)

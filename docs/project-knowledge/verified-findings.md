@@ -1,5 +1,69 @@
 # Verified findings
 
+## Master Assignment 02 — bytecode quarantine and restartable service recovery correction — 11 December 2026
+
+The owner authorized preservation and quarantine of only
+`scripts/stock-first-feature-service.pyc` after exact type, owner, mode, size,
+link count, timestamps, digest, registry absence, process absence, and recovery
+manifest checks. The original path is absent; root-only review and quarantine
+copies both match SHA-256
+`db669059093f18277eb3224ce4226f8834b87d5b015725ffdc59aed5fd40f91a`. The
+unknown artifact's provenance remains unverified. A fresh read-only native
+Moonraker query reports print state `standby` and idle timeout `Ready`; no
+updater process is active. The schema-2 transaction journal remains intact.
+
+Source review and target failure evidence show a circular wait: services
+blocked on a pending core-update journal while the updater/recovery path waited
+for registered service readiness before retiring that journal. Corrected
+source verifies the exact old installation, ownership registry, root identities,
+and feature-tree digest before clearing the journal; it then starts registered
+services. The incoming supervisor permits startup only when root identities and
+the feature-tree digest match the durable journal, while rejecting ambiguous
+states. An interruption after journal clearance leaves the fully restored old
+installation in place and the next recovery attempt sees no pending exchange.
+
+Focused offline checks passed 7/7 on Python 3.15.2 and Python 3.9.25. They
+cover exact journal/root checks, mismatch
+rejection, other-journal gating, bytecode suppression in launchers/importers,
+recovery ordering, and a second recovery call after interruption at the durable
+clearance boundary. They also verify that staged package ownership remains
+checked without rerunning the native stock audit against the unchanged staged
+copy. These checks are synthetic; target recovery, service health, and corrected
+physical performance remain pending.
+
+Candidate identity for these unpublished changes is 0.3.38-dev / recovery v40.
+The v39 target failure measured the staged verification scan at 18.432 seconds;
+the candidate removes that duplicate scan while retaining full staged
+ownership/file hashes and the operation-scoped live-stock checks both before
+and after publication.
+
+The measured v39 target attempt was **FAIL** at 793.458 s, including pending
+journal recovery and two failed recovery/rollback attempts. Event intervals
+recorded 177 s before the incoming recovery check, 67 s through preflight, 19 s
+for staged verification, 10 s through publication, 52 s through post-publication
+checks, and 243 s plus 171 s in recovery-integrity windows. The operation log
+does not attribute every second in those windows to one checker. The 120-second
+core-update maximum remains unmet; a clean corrected update is pending.
+
+## Master Assignment 02 — corrected candidate accepted by CI; target update blocked by unknown file — 11 December 2026
+
+Commit `888e695458cf3533a4b27be64edf298dd5d5622f` passed Actions run
+`48828518423` on Python 3.9.25 and 3.15.2. Its exact source ZIP is 3,187,443
+bytes with SHA-256
+`3afefb2d554a79362e115ab35701e74918e0ff60f7d5504515137a0566a9e395`; target
+transfer SHA matched. The candidate declares 0.3.37-dev / recovery v39.
+
+The subsequent target attempt stopped at the installed ownership/layout guard,
+before beginning a new core transaction, because
+`scripts/stock-first-feature-service.pyc` is present but unregistered. Read-only
+state still reported native standby/ready, the installed core remained
+0.3.35-dev/v37, and the previous schema-2 core journal's root inode pair and
+inactive Full Fluidd route remained unchanged. This is a genuine integrity
+block, not a package failure. The unknown bytecode was neither executed nor
+modified. The complete local consolidated suite passed 450 tests on Python
+3.9.25 (25.089 s) and 3.15.2 (25.547 s), with four existing Node-dependent
+skips per local run; CI supplies Node and passed both jobs.
+
 ## Master Assignment 02 — Fluidd core-update readiness cycle — 11 December 2026
 
 **Physical failure, direct transaction record and read-only target evidence:**

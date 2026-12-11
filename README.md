@@ -2,19 +2,36 @@
 
 ## Master Assignment 02 — current performance checkpoint (11 December 2026)
 
-The 0.3.36-dev/recovery-v38 target update failed Fluidd readiness after atomic
-publication, took 570.219 seconds, and left its durable recovery journal. The
-confirmed cause is a readiness cycle between Fluidd's journal gate and the
-updater's health check. Core 0.3.37-dev/recovery v39 contains a focused route
-preparation correction, with eight focused offline tests passing in 0.589 s.
-The consolidated local suite passed 450 tests on Python 3.9.25 in 25.089 s and
-Python 3.15.2 in 25.547 s, with four existing Node-dependent skips per run
-(Node is unavailable in the local WSL test environment). The candidate is not
-yet committed, CI-verified, packaged, or installed. Target recovery and the
-120-second update limit remain unverified/failed. Native Moonraker and
-Klipper remained standby/ready; no motion, heat, CFS, firmware, or reboot
-operation occurred. See the latest test-register entry and performance
-acceptance procedure.
+Core 0.3.37-dev/recovery v39 was verified as commit `888e695` (Actions
+`48828518423`, both Python jobs passed; package SHA-256
+`3afefb2d554a79362e115ab35701e74918e0ff60f7d5504515137a0566a9e395`). Its
+physical update attempt failed after 793.458 s; this includes pending-journal
+recovery and two failed rollback/recovery attempts, so it is not a clean update
+benchmark. The confirmed new deadlock was that candidate procd supervisors
+waited on the core-update journal while the updater waited for those same
+services to become ready. Significant timing windows were 177 s before the
+incoming recovery check, 67 s through preflight, 19 s for staged verification,
+10 s through publication, 52 s through post-publication checks, and 243 s plus
+171 s in repeated recovery-integrity windows. The operation log does not
+attribute every second within those windows; do not treat them as individual
+checker durations. The update ended in FAIL at 793.458 s, exceeding the
+120-second limit.
+
+The exact unregistered service bytecode path was inspected and quarantined only
+after owner authorization. A root-only review copy and metadata record are
+preserved outside the installation; no other unknown artifact or transaction
+journal was changed. Its provenance remains unknown. The local candidate is
+core 0.3.38-dev/recovery v40. It prevents bytecode generation across launchers
+and dynamic imports, fixes journal/readiness recovery ordering, and removes one
+redundant staged stock scan while retaining staged ownership hashing and live
+pre/post stock checks. Seven focused tests pass on both Python versions. These
+are offline results only; the corrected source is not yet committed or
+CI-verified. The schema-2 journal
+remains pending, Full Fluidd on 4408 and Mainsail on 4409 are not verified
+healthy, and the 120-second limit remains FAIL. A fresh read-only native API
+query reports standby/Ready. No motion, heat, CFS, firmware, or reboot action
+occurred. See the test register and performance procedure for the next recovery
+and measurement steps.
 
 ## Current development checkpoint — 11 December 2026
 

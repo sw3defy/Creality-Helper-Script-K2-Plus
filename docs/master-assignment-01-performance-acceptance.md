@@ -1,15 +1,25 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
-> **Master Assignment 02 checkpoint, 11 December 2026:** a 0.3.36-dev /
-> recovery-v38 target update failed Fluidd readiness after 570.219 seconds and
-> left a schema-2 core-update journal. The target's exact previous/incoming
-> directory identities match that journal; recovery is not verified and the
-> Full Fluidd route is currently inactive. Do not retry the v38 package or
-> alter the journal manually. Current local correction is 0.3.37-dev/recovery
-> v39, with eight focused offline tests passing in 0.589 seconds. Commit/CI,
-> package verification, journal recovery, and a fresh target update remain
-> pending. The 120-second performance maximum was not met; latest measured
-> total including menu return is 583.308 seconds. This is direct target evidence.
+> **Master Assignment 02 checkpoint, 11 December 2026:** the v39 attempt
+> failed after 793.458 seconds, including pending-journal recovery and two
+> failed recovery attempts. It is not a clean update benchmark; the measured
+> update result is **FAIL** against the 120-second maximum. Timestamped event
+> windows were 177 s before the incoming recovery check, 67 s through
+> preflight, 19 s for staged verification, 10 s through publication, 52 s
+> through post-publication checks, and 243 s plus 171 s in repeated recovery
+> integrity windows. The available operation log does not attribute every
+> second to an individual checker. The confirmed cycle was that procd
+> supervisors waited for the core journal to clear while the updater waited
+> for their readiness. A service bytecode artifact was inspected and, after
+> the owner's exact-path authorization, copied to root-only review storage and
+> quarantined; no other unknown file or journal was changed. A fresh read-only
+> native API query reports standby/Ready, but add-on recovery and health remain
+> unverified. Local core 0.3.38-dev/recovery-v40 source also removes the
+> redundant 18.432-second staged native scan while retaining staged ownership
+> hashes and live stock checks before/after publication. Seven focused tests
+> pass on both Python versions; exact durations are in the test register.
+> Commit/CI and target recovery/update remain pending. Do not alter the
+> schema-2 journal manually.
 
 > **Status update, 11 December 2026:** the exact 0.3.32-dev / recovery-v34
 > package described by this original procedure was superseded by offline

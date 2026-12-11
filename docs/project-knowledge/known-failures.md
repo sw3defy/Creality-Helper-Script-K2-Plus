@@ -1,5 +1,33 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — bytecode integrity block resolved; core recovery remains pending — 11 December 2026
+
+The v39 attempt found the unregistered regular file
+`scripts/stock-first-feature-service.pyc` (SHA-256
+`db669059093f18277eb3224ce4226f8834b87d5b015725ffdc59aed5fd40f91a`, 97,015
+bytes, root:root, mode 0600, one link). The owner authorized quarantine of
+that exact path. A root-only review copy with the original metadata and a
+separate root-only quarantine copy are preserved outside the managed
+installation; both have the original digest. The artifact's provenance remains
+unknown. No other unknown artifact or journal was altered.
+
+The source prevention gap was that bytecode suppression was not enforced
+consistently across managed Python launchers, direct service execution and
+dynamic `exec_module` import paths. All managed shell launchers now set
+`PYTHONDONTWRITEBYTECODE=1` and use `python3 -B`; direct procd/subprocess paths
+use `-B`/the environment, and dynamic importers set `sys.dont_write_bytecode`
+before executing imported source. A focused static regression covers these
+paths. Physical confirmation that no new bytecode appears is pending.
+
+The remaining physical failure is the schema-2 core-update journal left by
+v39, with the old core root active and the owned Full Fluidd route not
+restored. A v39 rollback/recovery path also created a service/update deadlock:
+the old supervisor waited for journal removal before becoming ready, while
+recovery waited for it before clearing the journal. Corrected source clears
+the journal only after the previous installation and registry verify, then
+starts the registered services. Target recovery has not yet been rerun with the
+corrected implementation.
+
 ## Master Assignment 02 — 0.3.36 Fluidd readiness and rollback pending — 11 December 2026
 
 The 0.3.36-dev/recovery-v38 core update failed Fluidd readiness after atomic
@@ -13,11 +41,11 @@ recovery checks.
 
 The cause is a circular readiness wait: the Fluidd supervisor waits for the
 core-update journal to clear, and the updater waits for Fluidd readiness before
-clearing it. Candidate 0.3.37-dev/recovery-v39 adds transaction-owner route
-preparation only after exact journal/root identity validation and retains the
-supervisor's journal gate. Eight focused offline tests pass; source review,
-consolidated regression, commit/CI, exact package verification, journal
-recovery, and a fresh target update remain pending.
+clearing it. Candidate v39's route preparation did not fix rollback startup.
+Corrected local source validates exact schema-2 root identities and feature-tree
+digest before allowing incoming service startup; rollback verifies the prior
+installation, then durably clears the journal before starting old supervisors.
+Target recovery, service restoration, and a corrected update remain pending.
 
 ## Master Assignment 02 — 0.3.35-dev update readiness failure
 

@@ -1,5 +1,33 @@
 # Development changelog
 
+## Master Assignment 02 — restartable recovery and supervisor journal fix in progress — 11 December 2026
+
+- The v39 physical attempt failed after 793.458 seconds, including pending
+  journal recovery and two failed rollback/recovery attempts. A fresh read-only
+  Moonraker query reports standby/Ready; the schema-2 journal remains and no
+  updater process is active. Frontend health is not verified.
+- Source review confirmed a service/update deadlock: the updated supervisor
+  waited for a valid durable core-update root, but rollback also started the
+  previous supervisor before clearing the journal it waits on. Recovery now
+  clears the journal only after the previous tree and registry pass verification,
+  then starts services; interruption at that durable boundary leaves the old
+  verified root and feature tree in place. The incoming supervisor permits
+  startup only when journal root identities and the relocated feature-tree
+  digest match exactly.
+- The authorized unregistered service `.pyc` was copied to root-only review
+  storage with metadata and quarantined at its exact path. Its provenance is
+  still unknown. Python bytecode generation is now disabled in managed launch
+  paths and before dynamic imports. No other unknown artifact or journal was
+  altered.
+- Candidate core 0.3.38-dev / recovery v40 also removes a redundant staged
+  native stock scan. Staged ownership and package-file hashes remain checked;
+  live stock is still checked before and after publication. This removes the
+  measured 18.432-second staged scan without weakening the native audit.
+- Seven focused offline tests pass on both Python versions; exact timing is in
+  the test register. Changes remain uncommitted and await CI. The 120-second
+  physical update requirement remains FAIL; corrected target recovery/update
+  is pending.
+
 ## Master Assignment 02 — Fluidd readiness-cycle correction in progress — 11 December 2026
 
 - The 0.3.36-dev/recovery-v38 target update failed Full Fluidd readiness,
@@ -11,9 +39,15 @@
   the supervisor's transaction gate remains intact. Focused offline tests pass
   8/8 in 0.589 s. The consolidated suite passed 450 tests on Python 3.9.25 in
   25.089 s and Python 3.15.2 in 25.547 s; each run had four existing
-  Node-dependent skips because Node is unavailable in local WSL. Commit/CI,
-  package verification, target journal recovery and a corrected target update
-  remain pending.
+  Node-dependent skips because Node is unavailable in local WSL. Commit
+  `888e695` passed Actions run `48828518423` on both versions, and the exact
+  3,187,443-byte package transferred with matching SHA-256
+  `3afefb2d554a79362e115ab35701e74918e0ff60f7d5504515137a0566a9e395`. The
+  target attempt then stopped before a new core transaction because an
+  unregistered `scripts/stock-first-feature-service.pyc` blocks the integrity
+  guard. Its provenance is unknown and it remains untouched. Existing journal
+  recovery and a corrected target update remain blocked pending resolution of
+  that exact file.
 - The physical printer remained standby/ready in the latest read-only check.
   No native motion/safety configuration or hardware operation was changed.
 
