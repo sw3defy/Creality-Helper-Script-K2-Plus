@@ -32,10 +32,10 @@
 - The Home-Z motion safety hold remains; no motion or camera physical acceptance
   is authorized by this architecture assignment.
 - The bounded physical performance procedure is prepared in
-  `docs/master-assignment-01-performance-acceptance.md`. Its exact source commit
-  and archive SHA-256 will be recorded after publication. No target measurements
-  may be taken until the physical freeze is separately released and the owner
-  authorizes the exact run.
+  `docs/master-assignment-01-performance-acceptance.md` for source commit
+  `0bd7dacfb40bbc5d2976e344143b2c8ec1fef90e` and its exact archive SHA-256.
+  No target measurements may be taken until the physical freeze is separately
+  released and the owner authorizes the exact run.
 
 ## Fluidd physical recovery acceptance — 4 December 2026
 

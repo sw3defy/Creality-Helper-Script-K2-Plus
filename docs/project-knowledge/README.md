@@ -31,8 +31,9 @@ deterministic under full-suite ordering. Current-branch CI is pending publicatio
 
 The prepared, not-yet-authorized target timing procedure is
 [Master Assignment 01 performance acceptance](../master-assignment-01-performance-acceptance.md).
-Its source commit and archive digest are added to the final handover after the
-development commit is published.
+It identifies source commit `0bd7dacfb40bbc5d2976e344143b2c8ec1fef90e` and its
+3,144,055-byte Git ZIP archive digest; it is preparation only, not physical
+authorization.
 
 This directory is the maintained, public-facing evidence index for the Stock
 First K2 Plus project. Read all six documents before starting a development

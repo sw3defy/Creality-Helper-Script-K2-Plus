@@ -9,9 +9,10 @@ and bounded operation list.
 
 - Core: `0.3.32-dev`
 - Independent recovery: `v34`
-- Source commit: recorded in the final development handover after publication.
-- Source-package SHA-256: recorded in the final development handover from the
-  archive of that exact source commit. Verify the archive digest before transfer.
+- Source commit: `0bd7dacfb40bbc5d2976e344143b2c8ec1fef90e`.
+- Source-package SHA-256: `6268d6328218a6296b154443257feac46036cac0765c3afe1f990ca1b842c79e`
+  (Git ZIP archive of the exact source commit above; 3,144,055 bytes).
+  Recompute and compare this identity before any later transfer.
 - Reference: reuse the existing device-specific approved reference and manifest;
   do not recapture or regenerate them.
 - Previously reported target baseline `0.3.31-dev` / recovery `v33` is historical
