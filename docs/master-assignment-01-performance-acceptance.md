@@ -1,5 +1,31 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+## Master Assignment 02 addendum — v45 physical result (12 December 2026)
+
+Core 0.3.43-dev / recovery v45 was installed from commit
+`99ffac24d7b6369f1220c95add7336872e558e00`, Actions run `48894329267` passed
+on Python 3.9.25 and 3.15.2, and the deployed 5,457,920-byte package matched
+SHA-256 `cce4c6b31f6132c145e6ec979b8c8a09a189646078e4f27737ccfd3f4f710433`.
+The update took 91.814 seconds; subsequent emitted menu-startup and render
+timers were 1.152 and .036 seconds (approximately 93.002 seconds through the
+ready prompt). The 120-second maximum passed; the preferred 30-second target
+was not met.
+
+Target menu measurements passed their maximums: startup .370–.438 seconds,
+main render .025–.067 seconds, installed-feature display .096 seconds,
+Mainsail submenu open/cancel/return .063 seconds, and return after cancel .029
+seconds. The scoped Mainsail health check took 1.274 seconds (native readiness
+.144 seconds and owned-feature health 1.130 seconds), or 2.432 seconds through
+the main prompt. The submenu measurement combines open, cancel and return; its
+open-only duration was not separately instrumented.
+
+Operation-scoped stock verification passed before and after publication;
+ownership, reference-manifest identity, retained v45/v44 recovery, native
+readiness and HTTP checks on 4408/4409/7125 passed. This is not a comprehensive
+ROM audit or camera/video, motion, reboot, or printing acceptance. Enable/
+disable, feature installation/update/repair/removal and first-install timings
+remain unmeasured. Preserve the active physical-operation restrictions.
+
 ## Master Assignment 02 addendum — v44 target result and v45 timing correction (11 December 2026)
 
 Core 0.3.42-dev / recovery v44 was installed and the transaction completed, but

@@ -2634,3 +2634,25 @@ Its own timers attribute 17.811 seconds to Fluidd stop and 20.607 seconds to
 starting/checking affected services, including a 16.285-second route operation;
 6.759 seconds were spent checking unaffected Camera/Mainsail. Phase timers are
 nested. See `test-register.md` for the recorded breakdown and provenance.
+
+
+## Master Assignment 02 — v45 physical update and menu timing (12 December 2026)
+
+Direct target results after the CI-verified 0.3.43-dev / recovery-v45 update:
+transaction completion 91.814 seconds; menu-ready total approximately 93.002
+seconds; startup 0.370–0.438 seconds; main render 0.025–0.067 seconds;
+installed-feature display 0.096 seconds; Mainsail submenu open/cancel/return
+0.063 seconds; scoped Mainsail health 1.274 seconds (2.432 seconds through
+return to the main prompt). Each measured path met its stated maximum. The core
+update passed the 120-second maximum but missed the preferred 30-second target.
+
+The 5,457,920-byte package from commit
+`99ffac24d7b6369f1220c95add7336872e558e00` had SHA-256
+`cce4c6b31f6132c145e6ec979b8c8a09a189646078e4f27737ccfd3f4f710433`; Actions
+run `48894329267` passed both configured Python versions. The target's approved
+reference manifest remained unchanged, retained v44/v45 recovery verified,
+operation-scoped stock checks passed before and after publication, add-on health
+passed, all expected ports returned HTTP 200, and no transaction/updater or
+managed bytecode remained. These are point-in-time physical and scoped results;
+they do not establish comprehensive ROM audit, video/browser acceptance,
+reboot persistence, motion safety, or unmeasured lifecycle timings.

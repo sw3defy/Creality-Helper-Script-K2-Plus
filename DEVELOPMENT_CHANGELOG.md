@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 02 — v45 physical performance acceptance — 12 December 2026
+
+- Core 0.3.43-dev / recovery v45 installed from CI-passed commit `99ffac2`
+  (Actions run 48894329267; Python 3.9.25 and 3.15.2 jobs passed). Package
+  SHA-256: `cce4c6b31f6132c145e6ec979b8c8a09a189646078e4f27737ccfd3f4f710433`.
+- Core update completed in 91.814 s and returned to the menu in approximately
+  93.002 s, passing the 120 s maximum while missing the preferred 30 s target.
+  The updater-only package caused no add-on restart. Approved reference,
+  retained v44/v45 recovery, ownership, scoped stock verification and frontend
+  health passed; no transaction or updater remained.
+- Target timings: menu startup 0.370–0.438 s; render 0.025–0.067 s; installed
+  feature display 0.096 s; Mainsail submenu open/cancel/return 0.063 s; scoped
+  Mainsail readiness and owned-feature health 1.274 s, 2.432 s through the main
+  prompt. No motion, heat, print, CFS, or reboot operation occurred.
+- Feature enable/disable, install/update/removal, and first-install timings are
+  still unmeasured. Keep camera/browser and motion acceptance separate.
+
 ## Master Assignment 02 — avoid restarting unchanged add-ons — 11 December 2026
 
 - The 0.3.42-dev / recovery-v44 update completed, but took 134.508 seconds,

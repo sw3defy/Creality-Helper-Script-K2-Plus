@@ -1102,3 +1102,16 @@ acceptance remain unresolved. Keep Option 06 out of scope.
   each listed menu navigation operation. Record those only through the
   assignment's actual measurement method; do not claim the target performance
   table is fully accepted from the update alone.
+
+
+## Master Assignment 02 — status after v45 physical timing (12 December 2026)
+
+Resolved since the previous entry: CI/package identity, fresh target preflight,
+0.3.43-dev/v45 installation, core-update maximum timing, post-update ownership,
+reference/recovery/scoped stock checks, native readiness, port checks, menu
+startup/navigation/feature-display timing, and scoped Mainsail health. See the
+12 December test-register entry for evidence and scope. Still unresolved: the
+origin of the historical `.pyc`, actual enable/disable and feature install/
+update/repair/removal durations, and first-install/reference-capture timing.
+Do not repeat the successful update or remove working features solely to fill
+these remaining timing rows.

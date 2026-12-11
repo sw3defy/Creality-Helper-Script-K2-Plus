@@ -1328,3 +1328,15 @@ managed tree, and the current target-wide managed-tree scan found no bytecode.
 Current launchers/import paths set Python bytecode suppression. Available
 evidence does not establish how the old artifact was created; do not claim a
 specific root cause or quarantine a different path.
+
+
+## Master Assignment 02 — remaining bytecode and performance limits (12 December 2026)
+
+The earlier reported unregistered `scripts/stock-first-feature-service.pyc`
+was not present after the 0.3.43-dev/v45 update; the managed tree contained no
+`.pyc`, and current launch/import paths suppress bytecode generation. Its
+historical provenance remains UNKNOWN. No new or unrelated artifact was
+quarantined. The v45 core update passed the 120-second maximum (91.814 seconds,
+approximately 93.002 seconds through the menu prompt) but missed the 30-second
+preferred target. Other feature lifecycle and first-install target timings are
+still unmeasured, not failures or passes.

@@ -1,35 +1,33 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Master Assignment 02 — current physical performance checkpoint (11 December 2026)
+## Master Assignment 02 — current physical performance checkpoint (12 December 2026)
 
-Core 0.3.40-dev / recovery v42 is installed on the target. Its transactional
-update completed in **89.957 s** and returned to a ready menu in approximately
-**91.147 s**, passing the 120 s maximum. The update preserved the approved
-reference, retained v41 and v42 recovery bundles, and left no update journal.
-Full Fluidd, Mainsail, and Camera stayed active; native Moonraker/Klipper
-reported ready and ports 4408/4409 returned HTTP 200 after the update. These
-are read-only service and transaction checks, not a new comprehensive stock,
-motion, printing, reboot, or camera-viewing acceptance.
+Core **0.3.43-dev / recovery v45** is installed. The transactional update
+completed in **91.814 s**; including the measured post-operation menu startup
+and render, it returned to `Select an option:` in approximately **93.002 s**.
+This passes the 120-second maximum but exceeds the 30-second preferred target.
+The exact package came from commit `99ffac24d7b6369f1220c95add7336872e558e00`,
+was 5,457,920 bytes, and had SHA-256
+`cce4c6b31f6132c145e6ec979b8c8a09a189646078e4f27737ccfd3f4f710433`.
+GitHub Actions run 48894329267 passed on Python 3.9.25 and 3.15.2. The update
+preserved the approved reference and retained recovery v44/v45. Post-update
+ownership, reference, retained recovery, scoped stock checks and add-on health
+passed; no transaction journal, updater, or managed `.pyc` remained. Moonraker
+and Klipper were ready, and ports 4408, 4409, and 7125 returned HTTP 200.
 
-GitHub Actions run 48877557236 passed all 459 tests on Python 3.9.25 and
-Python 3.15.2 with zero skips. The exact source archive from commit
-`8680fc3e906a76899d7ddc6003a5ecb1e7de8784` was 5,406,720 bytes with
-SHA-256 `bb223c53e82d3fb8c43e55c4ed32a6977184996a6276e431042234cd745ab40a`.
-Local runs passed 454 tests with five environment-dependent skips per version.
+Measured on the printer: normal menu startup was 0.370–0.438 s, main-menu
+render 0.025–0.067 s, installed-feature display 0.096 s, a Mainsail submenu
+open/cancel/return path 0.063 s, and Mainsail health 1.274 s for the native and
+owned-feature checks (2.432 s including return to the main prompt). These pass
+the corresponding maximums. Timings and provenance are in the permanent test
+register. Enable/disable, feature installation/update/removal, and first-install
+timings remain unmeasured; do not remove working features just to time first
+installation. This is operation-scoped evidence, not a new comprehensive ROM
+audit or camera/browser acceptance. The historical motion incident hold and
+all motion, heat, calibration, printing, CFS, firmware, and reboot restrictions
+remain in force.
 
-Measured menu startup was 0.497 s with 0.038 s main-menu rendering; during
-the update invocation it was 1.174 s / 0.016 s. Mainsail health returned to
-the ready menu in 4.638 s (PASS). Fluidd health took 5.552 s (FAIL by 0.552 s)
-despite native readiness at 0.169 s and owned-feature health at 2.638 s. Source
-review found duplicate whole-registry metadata walks within the read-only
-health path. Core 0.3.41-dev / recovery v43 removes redundant walks within the
-same health action; six focused tests and the consolidated 461-test suite pass
-on both supported local Python versions (four environment-dependent skips per
-run). CI, package verification, and a target timing retest remain pending; the
-physical Fluidd health result remains failed until retested. Submenu-open and
-first-install timings remain unmeasured; do not remove a working installation
-solely to measure first install. No motion, heating, homing, calibration,
-printing, CFS actuation, firmware modification, or reboot is authorized.
+The preceding 0.3.40/v42 checkpoint below is retained as historical evidence.
 
 ## Historical checkpoint — Master Assignment 02 v39 timing profile (11 December 2026)
 

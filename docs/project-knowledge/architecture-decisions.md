@@ -1165,3 +1165,15 @@ caused route stop and rebuild costs and put its operation at 134.508 seconds.
 The next candidate changes only core/recovery version metadata so no runtime
 component is impacted. Its target timing is required before accepting the
 performance correction.
+
+
+## Master Assignment 02 — target evidence for scoped core-update impact (12 December 2026)
+
+The 0.3.43-dev/recovery-v45 package changed only core/recovery version
+metadata. Its physical transaction completed in 91.814 seconds and the
+add-on impact logic did not stop/restart Fluidd, Mainsail, or Camera; the
+registered frontends and camera passed post-update health checks. This confirms
+on this target the existing rule that unchanged runtime components do not
+trigger add-on service work. The result does not authorize skipping checks when
+runtime-impact, ownership, journal, or recovery evidence is incomplete, and its
+single-run timing does not establish a general update-duration guarantee.
