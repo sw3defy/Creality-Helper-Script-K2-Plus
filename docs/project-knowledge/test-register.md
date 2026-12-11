@@ -8,6 +8,40 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — healthy-install update-stage scan correction — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Healthy install with retained old update directory | **PASS, focused offline:** journal-less recovery returned without full-tree validation and preserved the directory and its contents. | This tests the corrected fast path only; it does not delete or adopt any retained target staging object. |
+| Damaged install with a recoverable old stage | **PASS, focused offline:** the existing conservative path remains active and restores the previous tree only after validation. | Confirms the fast path does not bypass the legacy recovery branch when current ownership verification fails. |
+| No-stage journal-less recovery | **PASS, focused offline:** existing guard still returns without a full tree audit. | No printer contact. |
+| Incoming checker paired-reference correction | **PASS, focused offline:** 2/2 Mainsail lifecycle assertions on Ubuntu WSL/Python 3.14.4. | Verifies the operation-scoped checker loads its paired incoming helper; target verification is pending corrected package deployment. |
+| Corrected update candidate | **PENDING:** commit, CI, package identity, target check, and new timing. | The previous 0.3.33-dev/v35 update attempt failed before transaction mutation and took 311 s; do not retry that package. |
+
+The source-path review identified full journal-less candidate-tree audits as a
+possible source of time outside the earlier emitted phase measurements. The
+historical 311-second total is not fully attributed; the next target run must
+measure every emitted phase and total independently.
+
+## Master Assignment 02 — first corrected target update attempt — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| CI for source commit `cae1fad2ff7053ba8b28449ce2e1292a18d16ccb` | **PASS:** Actions run 48785004740 completed successfully on Python 3.9.25 and 3.15.2. | The candidate passed CI before physical staging. |
+| Package identity | **PASS:** Git archive of the exact commit, 5,232,640 bytes, SHA-256 `bb8a4bd6637da54bff56f14c26b186ed15d2db7f89342524263da3b8b28a9540`; target copy matched. | Core 0.3.33-dev / recovery v35. Extraction preserved group-write bits from the shared-repository archive; only the staged source tree was corrected with `chmod go-w` before use. |
+| Target recovery and comprehensive stock audit | **PASS:** retained independent recovery `--verify` passed; elapsed 252 s. | Physical target, read-only. This is a comprehensive audit, distinct from routine operation-scoped checks; it is not included in the core-update timing target. No native files or services changed. |
+| First package invocation | **FAIL, safely pre-mutation:** the updater rejected the extracted source directory because its mode was 0775. | No journal or installed change. Staging source directory permissions alone were corrected; package bytes were not modified. |
+| Corrected core update attempt | **FAIL, before transaction journal/publication:** total 311 s; incoming live-stock checker phase 16.054 s, exit 1. | Root cause: the incoming checker imported the old installed core's reference helper, which lacked `validate_reference_manifest()`. The existing independent comprehensive audit had passed. Core remained 0.3.31-dev/recovery v33; no journal, installed file, or service change. |
+| Focused diagnosis | **PASS as diagnosis:** executing the exact incoming checker read-only reproduced `ERROR: module 'stock_first_integrity_reference' has no attribute 'validate_reference_manifest'`. | This established a checker/helper version-pairing defect, not a native stock difference. |
+| Menu startup timing probe | **INVALID MEASUREMENT:** menu rendered, but the target's BusyBox `date` did not support `%N`, causing the wrapper arithmetic to fail. | Do not use the 7.278 s SSH wall time as device startup timing. The legacy menu also displayed printer state `UNKNOWN` while direct read-only Moonraker state was `standby`; recheck after the corrected core is installed. |
+| Active transaction status | **PASS:** after the failed attempt, installed core and features were unchanged, no updater process or transaction journal remained, Moonraker reported `standby`, and Klipper reported `ready`. | Read-only direct target check; no motion, reboot, heat, CFS operation, or printing. |
+| Checker pairing correction | **PASS, focused offline:** operation-scoped Fluidd verification now loads `stock-first-reference.py` adjacent to the checker, pairing incoming checker and helper versions. Targeted Ubuntu WSL/Python 3.14.4 tests passed 2/2 (0.002 s). | The correction is not yet committed or deployed; new CI, package identity, target check, and update attempt are pending. |
+
+The source correction and this target evidence are in progress. Do not retry
+until the correction has been committed, CI verified, packaged, and freshly
+preflighted. Preserve the target staging directory for commit `cae1fad` and all
+pre-existing reference, recovery, and staging data.
+
 ## Master Assignment 02 — focused offline performance corrections — 11 December 2026
 
 | Check | Result | Scope and limitation |

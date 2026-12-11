@@ -1,5 +1,29 @@
 # Architecture decisions
 
+## Preserve journal-less update stages without auditing them on a healthy install — 11 December 2026
+
+The journal-less legacy update-recovery path keeps all `.stock-first-update-*`
+directories as evidence and must not remove them automatically. If the current
+installation passes the exact ownership/layout guard, there is no recovery
+action to take; preserve those directories without running full stock-tree
+checks over each one. If the current ownership guard fails, retain the previous
+fail-closed behavior: validate the current installation and every candidate
+backup comprehensively, restore only one unambiguous verified backup, and
+preserve all artifacts. This avoids unrelated historical-stage audits during a
+healthy core update without weakening damaged-install recovery. Focused offline
+tests pass; target timing after deployment remains pending.
+
+## Pair each incoming integrity checker with its incoming reference helper — 11 December 2026
+
+During a core update, an incoming checker can run while the installed core is
+still the prior version. Any helper required by that checker must therefore be
+loaded from the verified incoming package, not implicitly from the prior app
+root. Operation-scoped Fluidd validation now pairs the checker with its adjacent
+`stock-first-reference.py`. Missing paired support fails closed. Comprehensive
+audits and recovery retain full reference-content validation. This correction
+addresses an observed 0.3.33-dev/v35 pre-journal update failure; it is not yet
+published or physically verified.
+
 ## Lightweight normal service health — 11 December 2026
 
 Normal user-requested readiness checks use one shared, bounded path for Fluidd,

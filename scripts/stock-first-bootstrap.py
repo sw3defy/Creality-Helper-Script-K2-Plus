@@ -2289,6 +2289,17 @@ def _recover_interrupted_updates(udisk_root, install, checker=None):
     backups = sorted(_glob_update_stages(udisk_root))
     if not backups:
         return
+    # A healthy, ownership-verified installation needs no journal-less
+    # recovery. Historical update directories are deliberately retained for
+    # review, so do not run a comprehensive stock audit over every such
+    # directory during an ordinary update. If the current ownership guard
+    # fails, keep the conservative legacy path: fully validate every possible
+    # current/backup tree before any exchange, and fail closed on ambiguity.
+    try:
+        _verify_install_ownership(install)
+        return
+    except Exception:
+        pass
     current_valid = _tree_valid_safely(install, checker)
     valid_backups = [path for path in backups if _tree_valid_safely(path, checker)]
     if not current_valid:

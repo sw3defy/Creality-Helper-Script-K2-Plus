@@ -1,5 +1,19 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — retained update-stage audit overhead — 11 December 2026
+
+The failed 0.3.33-dev/v35 update took 311 seconds overall, but the recorded
+subphase timings did not account for that total. Source review found that
+journal-less startup recovery comprehensively checked every retained
+`.stock-first-update-*` directory even when the current install was ownership
+valid. These directories must remain preserved for review. The fast path now
+uses the scoped installed-ownership guard and returns without auditing retained
+stages when the install is valid; a failed guard still enters the original
+comprehensive, fail-closed recovery. This is a plausible contributor to
+unmeasured overhead, not a proven attribution of the prior elapsed time. The
+new physical update measurement will determine whether further correction is
+needed.
+
 ## Master Assignment 01B — excessive normal health work corrected — 11 December 2026
 
 Menu status for active Fluidd and Mainsail previously called the full native
@@ -1109,3 +1123,25 @@ explicit comprehensive checks and recovery retain full content verification.
 Focused offline tests pass, but target timing and deployment remain pending.
 The earlier attempt caused no filesystem transaction and changed no installed
 files or services.
+
+## Master Assignment 02 — incoming checker/helper version mismatch — 11 December 2026
+
+The first corrected physical update attempt used source commit
+`cae1fad2ff7053ba8b28449ce2e1292a18d16ccb`. It safely stopped before journal
+creation because the operation-scoped incoming integrity checker imported
+`stock-first-reference.py` from the still-installed core 0.3.31-dev. That older
+module does not define `validate_reference_manifest()`, which the new checker
+requires for its scoped Fluidd reference validation. The exact incoming checker
+reproduced this error in a read-only target invocation. Separately, the
+retained independent recovery v33 completed its comprehensive stock audit
+successfully in 252 seconds, so the scoped failure was a code-version pairing
+defect, not evidence of a stock difference.
+
+The failed update took 311 seconds through the error, including a 16.054-second
+scoped checker phase; it exceeded the operation maximum and did not publish.
+The prior installed core, ownership registry, services, and native files stayed
+unchanged; no transaction journal or updater process remained. A focused source
+correction now loads the reference helper adjacent to the checker, ensuring
+incoming checker/helper versions stay paired. This change is not yet published
+or deployed. Do not retry before CI, exact package verification, and fresh
+read-only preflight pass.

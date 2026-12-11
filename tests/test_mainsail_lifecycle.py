@@ -369,10 +369,14 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             "firmware_identity_sha256": "4" * 64,
         }
         with mock.patch.object(integrity, "_load_owned_module",
-                               side_effect=[mount_module, reference_module]):
+                               side_effect=[mount_module, reference_module]) as loader:
             self.assertEqual(integrity.verify_fluidd_presentation(
                 {"presentation": presentation}, str(ROOT / "synthetic-app"),
                 reference_scope="operation"), "native-visible")
+        expected_reference = os.path.abspath(os.path.join(
+            os.path.dirname(integrity.__file__), os.pardir,
+            "stock-first-reference.py"))
+        self.assertEqual(loader.call_args_list[1].args[0], expected_reference)
         reference_module.validate_reference_manifest.assert_called_once()
         reference_module.validate_reference.assert_not_called()
         self.assertEqual(mount_module.tree_digest.call_count, 2)

@@ -135,6 +135,20 @@ class StockFirstBootstrapTests(unittest.TestCase):
             self.assertIsNone(bootstrap._recover_interrupted_updates(
                 str(self.udisk), str(self.install)))
 
+    def test_journal_less_update_preserves_old_stages_without_full_audit_when_current_is_owned(self):
+        self.install_first()
+        old_stage = self.udisk / ".stock-first-update-retained-review"
+        old_stage.mkdir(mode=0o700)
+        (old_stage / "review.txt").write_text("preserve for review\n")
+        with mock.patch.object(bootstrap, "_tree_valid_safely",
+                               side_effect=AssertionError(
+                                   "healthy current install must not audit retained stages")):
+            self.assertIsNone(bootstrap._recover_interrupted_updates(
+                str(self.udisk), str(self.install)))
+        self.assertTrue(old_stage.is_dir())
+        self.assertEqual("preserve for review\n",
+                         (old_stage / "review.txt").read_text())
+
     def test_feature_tree_digest_rejects_missing_registered_paths(self):
         tree = self.install / "features" / "fixture"
         tree.mkdir(parents=True, mode=0o700)

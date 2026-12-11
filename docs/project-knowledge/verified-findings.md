@@ -1,5 +1,40 @@
 # Verified findings
 
+## Master Assignment 02 — restart-safe retained-stage fast path — 11 December 2026
+
+- **Source correction:** journal-less recovery first attempts the exact
+  installed ownership/layout validation. If that passes, the current tree is
+  already safe to continue with and all old update-stage folders remain
+  untouched; no full integrity check is run against each folder. If ownership
+  fails, the existing comprehensive validation of the current tree and all
+  possible backups remains mandatory before any restoration.
+- **Focused offline results:** six bootstrap update/recovery tests plus two
+  incoming-checker/Fluidd scope tests passed in a root-owned Ubuntu WSL scratch.
+  This includes healthy-install old-stage preservation, damaged-install backup
+  recovery, no-stage behavior, candidate migration, post-publication recovery,
+  incoming reference-helper pairing, and operation-scoped verification.
+- This establishes the source behavior and regression coverage only. It does
+  not establish that this was the sole cause of the earlier 311-second failed
+  physical attempt; precise elapsed time per recovery-stage candidate was not
+  captured then. A new physical update measurement is still required.
+
+## Master Assignment 02 — incoming operation checker pairing — 11 December 2026
+
+**Direct target result:** the 0.3.33-dev/v35 update's operation-scoped checker
+failed before transaction creation with
+`module 'stock_first_integrity_reference' has no attribute
+'validate_reference_manifest'`. A direct read-only run of the exact staged
+checker reproduced the failure. The target's retained independent recovery v33
+then separately passed its comprehensive stock/reference audit in 252 seconds.
+This evidence distinguishes the false scoped-check failure from native stock
+integrity.
+
+**Source correction, focused offline result:** when operation-scoped Fluidd
+verification runs from an incoming package, the checker now loads the
+`stock-first-reference.py` next to that checker instead of importing the older
+helper from the installed app root. Two focused Ubuntu WSL/Python 3.14.4 tests
+passed. This source is not yet published or target-verified.
+
 ## Master Assignment 02 — live update-check timing attribution — physical diagnostic/source review — 11 December 2026
 
 - The incoming 0.3.33-dev/v35 update attempt measured its live stock check at

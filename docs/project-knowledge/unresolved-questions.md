@@ -1,5 +1,32 @@
 # Unresolved questions
 
+## Master Assignment 02 — corrected update performance — 11 December 2026
+
+- The incoming checker/helper pairing and retained-stage fast path have focused
+  offline coverage. They require a new commit, passing CI, new package identity,
+  and target execution before acceptance.
+- The old 311-second attempt did not capture elapsed time for each
+  journal-less candidate backup. The retained-stage audit is a source-identified
+  possible contributor, not a proven root cause. The next controlled update
+  must use its phase timers to identify any remaining unattributed delay.
+- Target operation-scoped stock scan, end-to-end update through menu-ready,
+  startup, submenu/return, installed-feature display, and explicit health-check
+  times remain unmeasured on a corrected package.
+
+## Master Assignment 02 — corrected incoming checker update — 11 December 2026
+
+- The checker/reference pairing correction passed two focused offline tests but
+  still requires commit, green CI, a new exact archive digest, and a read-only
+  target checker run before another update attempt.
+- After a corrected update, measure actual operation-scoped stock validation,
+  core update through return to the menu, startup, submenu/return, installed
+  feature display, and explicit health check. The failed 311-second attempt is
+  not an accepted timing; the comprehensive recovery scan took 252 seconds.
+- The pre-update legacy menu reported printer state `UNKNOWN` while direct
+  read-only Moonraker and Klipper checks returned `standby` and `ready`. Recheck
+  this informational discrepancy on the corrected core. The first menu timing
+  wrapper was invalid because target BusyBox `date` lacked nanosecond `%N`.
+
 ## Master Assignment 02 — target performance after scoped correction (11 December 2026)
 
 - The target's 0.3.33-dev/recovery-v35 update has not yet been rerun with the

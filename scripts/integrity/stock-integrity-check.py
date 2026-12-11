@@ -707,6 +707,17 @@ def verify_fluidd_presentation(feature, app_root, *,
     helper_path = os.path.join(app_root, "scripts", "stock-first-feature-payload",
                                "fluidd-mounts.py")
     reference_path = os.path.join(app_root, "scripts", "stock-first-reference.py")
+    if reference_scope == "operation":
+        # During a core update, this checker runs from the verified incoming
+        # package while app_root still contains the previous core. Pair the
+        # checker with its incoming reference helper; an older installed
+        # helper may not implement manifest-only validation and would turn a
+        # safe scoped check into a false stock-integrity failure.
+        incoming_reference_path = os.path.abspath(os.path.join(
+            os.path.dirname(__file__), os.pardir, "stock-first-reference.py"))
+        if not os.path.isfile(incoming_reference_path):
+            raise RuntimeError("The operation-scoped reference helper is unavailable")
+        reference_path = incoming_reference_path
     mounts = _load_owned_module(helper_path, "stock_first_integrity_fluidd_mounts")
     reference = _load_owned_module(reference_path, "stock_first_integrity_reference")
     identity = presentation["reference_identity_sha256"]
