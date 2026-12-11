@@ -1,10 +1,11 @@
 ## Active handover — Master Assignment 01A independent review corrections (11 December 2026)
 
-- **Writer slot: Codex active.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, base and current HEAD `fa4c068a9cada4d33cbfe72308a65e764abdd153`; `origin/development/stock-first` matches. Preserve unrelated untracked artifact `\357\201\234/` unchanged and unstaged. HFR remains 0/3.
-- Physical installation freeze remains active. No printer contact, desktop interaction, native or printer changes. Scope is restartable core/scoped-feature recovery, metadata-only validation, redundant fsync removal, measured review of confirmed performance work, focused tests and one final consolidated offline suite.
-- Candidate source remains 0.3.32-dev / recovery v34, not deployed. Historical target state 0.3.31-dev/v33 is not verified by this assignment.
-- **Current checkpoint:** final consolidated offline suite PASS: 413 tests passed, 4 skipped, 24.260 seconds, Ubuntu WSL/Python 3.14.4 in a root-owned Git scratch checkout. The four skips are existing JavaScript auth-bridge fixtures absent in this WSL environment; configured CI enables them. Focused suite PASS: 8/8 in 0.655 seconds. No printer or desktop access occurred. The initial full run found and caused reversion of an unsafe legacy recovery optimization; the final run passed after preserving the recovery path.
-- **Next action:** review all diffs and archive line endings, commit named tracked files only, push, monitor GitHub Actions, verify remote HEAD and tracked worktree, then release the writer slot.
+- **Writer slot: released.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`. Completed commit `86fdd489528e203e7320edb2c21f53d3c5388e4a` is on `origin/development/stock-first`; tracked checkout is clean. Preserve unrelated untracked artifact `\357\201\234/` unchanged and unstaged. HFR remains 0/3.
+- Physical installation freeze remains active. No printer or desktop access, native or printer changes occurred. Do not start camera dashboard or other installation options under this assignment.
+- Restartable schema-2 core recovery, scoped-feature recovery, metadata-only registry validation, redundant payload fsync removal, and focused performance checks are committed. Ambiguous filesystem layouts fail closed. Existing journal-less staged-install recovery remains because final regression evidence showed it is required.
+- **Focused Linux tests PASS:** 8/8 in 0.655 seconds. **Final consolidated local suite PASS:** 413 tests, 4 skipped, 24.260 seconds, Ubuntu WSL/Python 3.14.4 in a root-owned Git scratch checkout. Four skips are existing JavaScript auth-bridge fixtures because Node.js is unavailable in that WSL environment. **GitHub Actions PASS:** Development regression suite run [48738233462](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/48738233462), both Python 3.9.25 and 3.15.2 jobs successful, zero CI skips.
+- Workstation/scratch measurements do not establish physical K2 Plus performance limits. Physical performance and target-filesystem power-loss behavior remain unverified under the installation freeze.
+- The Codex writer slot is released.
 
 ## Handover — Master Assignment 01 core architecture redesign (11 December 2026)
 
