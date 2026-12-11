@@ -174,18 +174,32 @@ def run(app_root, already_verified=False, bootstrap_module=None):
 
 
 def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuses):
-    """Refresh frontend menu states after an install, update, disable, or removal."""
+    """Refresh recorded state only; health checks are explicit menu actions."""
+    statuses = dict(statuses)
     try:
-        registry = bootstrap.validate_registry(
-            os.path.join(app_root, bootstrap.REGISTRY_NAME), app_root)
-        statuses = ui_module.safe_status_from_registry(registry)
-        statuses[3] = _fluidd_status(app_root, bootstrap, registry)
-        statuses[4] = _mainsail_status(app_root, bootstrap, registry)
-        statuses[5] = _camera_status(app_root, bootstrap, registry)
+        path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.reject_symlink_components(path)
+        bootstrap.secure_file(path)
+        current = bootstrap.load_json_unique(path)
+        if (current.get("schema") != 1 or
+                current.get("transaction_state") != "committed" or
+                not isinstance(current.get("features"), dict)):
+            raise RuntimeError("Installation metadata is invalid")
+        for journal in (bootstrap.CORE_UPDATE_JOURNAL, bootstrap.FEATURE_UPDATE_JOURNAL):
+            if os.path.lexists(os.path.join(os.path.dirname(app_root), journal)):
+                raise RuntimeError("An interrupted transaction requires recovery")
+        registry = current
+        statuses.update(ui_module.safe_status_from_registry(registry))
+        for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
+            feature = registry["features"].get(name)
+            statuses[number] = ("AVAILABLE" if feature is None else
+                                "INSTALLED" if isinstance(feature, dict) and
+                                feature.get("transaction_state") in ("active", "disabled")
+                                else "UNKNOWN")
     except Exception:
-        statuses = dict(statuses)
-        statuses[3] = "UNKNOWN"
-        statuses[4] = "UNKNOWN"
+        registry = {}
+        for number in (3, 4, 5):
+            statuses[number] = "UNKNOWN"
     return registry, statuses
 
 
