@@ -32,6 +32,7 @@
 | Core-update routing of scoped verification | **PASS, offline Ubuntu WSL/Python 3.14.4:** 5/5 focused core-update recovery/lifecycle tests; synthetic update examples completed in 0.125–0.153 s. | Synthetic filesystem timings are not printer performance. The incoming live-stock, staged, and post-publication checks use operation scope and report that the full reference-library audit was not run. Interrupted-update recovery remains comprehensive. |
 | Stock-baseline checker regression | **PASS, offline Ubuntu WSL/Python 3.14.4:** 45/45 tests. | Confirms current native inventory, calibration handling and explicit checker behavior remain covered. |
 | Target rerun | **PENDING:** no corrected package has yet been published or run on target. | Core remains 0.3.31-dev/recovery v33 until a fresh target preflight and approved transaction completes. Do not treat workstation timings as target acceptance. |
+| Actions run 48784630023 | **FAIL, both Python 3.9.25 and 3.15.2:** 438 passed; one test fixture callback rejected the new operation-scoped keyword during staged update verification. | This was a test adapter signature mismatch; production update behavior reached the intended scoped call. The fixture now accepts and asserts the scope flag. Focused reproduction passed 1/1 on Ubuntu WSL/Python 3.14.4; complete CI rerun is pending. |
 
 The focused checks above are offline source/fixture evidence. The target stock
 scan must be measured again using the new package after the required publication

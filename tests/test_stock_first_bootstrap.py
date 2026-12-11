@@ -1661,8 +1661,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
             incoming_calls.append((checker_path, reference))
             return self.incoming_checker_callback(checker_path, reference)
 
-        def installed_checker(app_root, print_output=True, logger=None, event=None):
-            installed_calls.append(app_root)
+        def installed_checker(app_root, print_output=True, logger=None, event=None,
+                              *, operation_scoped=False):
+            installed_calls.append((app_root, operation_scoped))
             checker_path = os.path.join(
                 app_root, "scripts", "integrity", "stock-integrity-check.py")
             reference = os.path.join(app_root, bootstrap.APPROVED_DIR)
@@ -1685,6 +1686,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(result, str(self.install))
         self.assertEqual(len(incoming_calls), 1)
         self.assertEqual(len(installed_calls), 2)
+        self.assertTrue(all(operation_scoped
+                            for _app_root, operation_scoped in installed_calls))
         self.assertEqual((self.install / "scripts/integrity/stock-integrity-check.py").read_bytes(),
                          (TESTS.parent / "scripts/integrity/stock-integrity-check.py").read_bytes())
         self.assertEqual({name: (self.install / bootstrap.APPROVED_DIR / name).read_bytes()
