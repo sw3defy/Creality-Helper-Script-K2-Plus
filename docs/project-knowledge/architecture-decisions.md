@@ -1,5 +1,18 @@
 # Architecture decisions
 
+## Master Assignment 02 — scope core-update service actions by runtime impact
+
+Core updates now stop and restart only add-on services that consume a changed
+registered runtime component, using an explicit impact map maintained with
+tests. Other active features receive scoped read-only readiness checks and are
+not restarted. The core-update journal remains durable until all affected
+services pass readiness and the private history append succeeds. On failure,
+recovery restores the exact previous installation and feature tree, then
+verifies or starts the previous services before journal removal. A service
+recovery failure leaves the journal for a subsequent idempotent retry. This
+preserves fail-closed ownership and recovery while removing unrelated daemon
+restarts from ordinary core updates.
+
 ## Run independent add-on service actions and readiness checks concurrently — 11 December 2026
 
 The physical `0.3.34-dev` core update measured 60.889 s in the combined

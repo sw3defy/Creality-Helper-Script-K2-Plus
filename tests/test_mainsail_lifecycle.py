@@ -778,6 +778,40 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             self.assertEqual(calls, [["/etc/init.d/stock-first-mainsail", "start"]])
             self.assertEqual(urls, [("http://127.0.0.1:4409/healthz", 1.0)])
 
+    def test_scoped_service_verification_does_not_restart_unaffected_features(self):
+        configured = []
+        module = type("MainsailVerifyService", (), {
+            "PROCD_HEALTH_TIMEOUT": 1.0,
+            "SCOPED_POST_TRANSACTION_HEALTH": True,
+            "configure_feature": staticmethod(configured.append),
+            "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
+            "procd_health": staticmethod(lambda _root, _bootstrap, **_kwargs: True),
+        })
+
+        class Loader:
+            def create_module(self, _spec):
+                return module
+
+            def exec_module(self, _module):
+                return None
+
+        spec = importlib.machinery.ModuleSpec("mainsail_verify_only", Loader())
+        registry = {"features": {
+            "fluidd": {"transaction_state": "active", "service_resources": [{
+                "path": "/etc/init.d/stock-first-fluidd"}]},
+            "mainsail": {"transaction_state": "active", "service_resources": [{
+                "path": "/etc/init.d/stock-first-mainsail"}]},
+        }}
+        commands = []
+        with mock.patch.object(bootstrap.importlib.util,
+                               "spec_from_file_location", return_value=spec):
+            bootstrap.manage_registered_addon_services(
+                registry, "verify", feature_ids={"mainsail"},
+                install_root="/tmp/verify-only",
+                runner=lambda argv, **_kwargs: commands.append(argv))
+        self.assertEqual(configured, ["mainsail"])
+        self.assertEqual(commands, [])
+
     def test_core_update_uses_shared_scoped_readiness_for_all_service_features(self):
         for feature_id in ("fluidd", "mainsail", "camera"):
             with self.subTest(feature=feature_id):

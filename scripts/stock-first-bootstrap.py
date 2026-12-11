@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.35-dev"
+APP_VERSION = "0.3.36-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -507,14 +507,21 @@ def validate_registry_data(registry, app_root, verify_files=True):
 
 def manage_registered_addon_services(registry, action, *, install_root=None,
                                      runner=subprocess.run, timeout=20,
-                                     fluidd_route_restorer=None, progress=None):
+                                     fluidd_route_restorer=None, progress=None,
+                                     feature_ids=None):
     """Manage exact registered add-on services concurrently and verify each."""
-    if action not in ("start", "stop"):
+    if action not in ("start", "stop", "verify"):
         raise RuntimeError("Invalid managed service action")
+    selected = None if feature_ids is None else set(feature_ids)
+    if (selected is not None and
+            (not selected or not selected.issubset(PROCD_FEATURE_RESOURCES))):
+        raise RuntimeError("The selected managed service set is invalid")
     install_root = os.path.abspath(install_root or
                                   "/mnt/UDISK/stock-first-helper")
     active = []
     for feature_id, feature in registry.get("features", {}).items():
+        if selected is not None and feature_id not in selected:
+            continue
         if feature.get("transaction_state") != "active":
             continue
         resources = feature.get("service_resources", [])
@@ -554,10 +561,13 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         return feature_id, time.monotonic() - started
 
     if active:
+        # Keep the executor import lazy for startup/menu, but share it between
+        # lifecycle actions and read-only scoped verification.
+        from concurrent.futures import ThreadPoolExecutor
+    if active and action != "verify":
         # These independently owned services use distinct processes and ports.
         # Fluidd's route restoration remains bound to its own completed stop
         # action; Moonraker, Klipper, and Creality services are not managed here.
-        from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=len(active)) as pool:
             action_timings = list(pool.map(
                 lambda item: run_service_action(*item), active))
@@ -565,32 +575,32 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             for feature_id, elapsed in action_timings:
                 progress.progress("[TIME] Registered {} {}: {:.3f} s".format(
                     feature_id.capitalize(), action, elapsed))
-    if action == "start":
+    if action in ("start", "verify"):
         def verify_service(feature_id, _init_path):
             if feature_id not in ("fluidd", "mainsail", "camera"):
-                return feature_id, 0.0
+                return feature_id, 0.0, None
             started = time.monotonic()
-            service_path = os.path.join(
-                install_root, "scripts", "stock-first-feature-service.py")
-            spec = importlib.util.spec_from_file_location(
-                "stock_first_bootstrap_{}_health".format(feature_id), service_path)
-            if spec is None or spec.loader is None:
-                raise RuntimeError("{} service health support is unavailable".format(
-                    feature_id.capitalize()))
-            service = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(service)
-            configure = getattr(service, "configure_feature", None)
-            if configure is not None:
-                configure(feature_id)
-            health_timeout = getattr(service, "PROCD_HEALTH_TIMEOUT", 15.0)
-            if (isinstance(health_timeout, bool) or
-                    not isinstance(health_timeout, (int, float)) or
-                    not 1.0 <= health_timeout <= 120.0):
-                raise RuntimeError("{} service health timeout is invalid".format(
-                    feature_id.capitalize()))
-            deadline = time.monotonic() + health_timeout
-            while time.monotonic() < deadline:
-                try:
+            try:
+                service_path = os.path.join(
+                    install_root, "scripts", "stock-first-feature-service.py")
+                spec = importlib.util.spec_from_file_location(
+                    "stock_first_bootstrap_{}_health".format(feature_id), service_path)
+                if spec is None or spec.loader is None:
+                    raise RuntimeError("{} service health support is unavailable".format(
+                        feature_id.capitalize()))
+                service = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(service)
+                configure = getattr(service, "configure_feature", None)
+                if configure is not None:
+                    configure(feature_id)
+                health_timeout = getattr(service, "PROCD_HEALTH_TIMEOUT", 15.0)
+                if (isinstance(health_timeout, bool) or
+                        not isinstance(health_timeout, (int, float)) or
+                        not 1.0 <= health_timeout <= 120.0):
+                    raise RuntimeError("{} service health timeout is invalid".format(
+                        feature_id.capitalize()))
+                deadline = time.monotonic() + health_timeout
+                while time.monotonic() < deadline:
                     scoped_health = getattr(
                         service, "SCOPED_POST_TRANSACTION_HEALTH", False)
                     if scoped_health:
@@ -634,14 +644,12 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                             value = json.loads(response.read(4096).decode("ascii"))
                         healthy = response.status == 200 and value == expected
                     if healthy:
-                        break
-                except (OSError, ValueError, UnicodeError):
-                    pass
-                time.sleep(0.1)
-            else:
-                raise RuntimeError("{} did not recover after the core update".format(
-                    feature_id.capitalize()))
-            return feature_id, time.monotonic() - started
+                        return feature_id, time.monotonic() - started, None
+                    time.sleep(0.1)
+                raise RuntimeError("{} did not become healthy within {:.1f} seconds".format(
+                    feature_id.capitalize(), health_timeout))
+            except Exception as error:
+                return feature_id, time.monotonic() - started, error
 
         # All services have been started before readiness checks begin. Probe
         # their independent endpoints together so a slow frontend does not
@@ -650,10 +658,45 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             with ThreadPoolExecutor(max_workers=len(active)) as pool:
                 health_timings = list(pool.map(
                     lambda item: verify_service(*item), active))
+            failures = []
             if progress is not None:
-                for feature_id, elapsed in health_timings:
+                for feature_id, elapsed, error in health_timings:
                     progress.progress("[TIME] Registered {} readiness: {:.3f} s".format(
                         feature_id.capitalize(), elapsed))
+                    if error is not None:
+                        failures.append((feature_id, error))
+            else:
+                failures = [(feature_id, error) for feature_id, _elapsed, error
+                            in health_timings if error is not None]
+            if failures:
+                raise RuntimeError("Registered add-on readiness failed: {}".format(
+                    "; ".join("{}: {}".format(name.capitalize(), error)
+                              for name, error in failures)))
+
+
+def _core_update_affected_services(previous_registry, source_root):
+    """Return active services whose declared, independently loaded code changed."""
+    core = previous_registry.get("features", {}).get(CORE_FEATURE_ID)
+    if not isinstance(core, dict) or not isinstance(core.get("owned_paths"), list):
+        raise RuntimeError("The prior core registry cannot establish service dependencies")
+    installed = {item.get("path"): item.get("sha256")
+                 for item in core["owned_paths"] if isinstance(item, dict)}
+    affected = set()
+    for source_rel, service_ids in CORE_SERVICE_RUNTIME_IMPACTS.items():
+        target_rel = SOURCE_COMPONENTS.get(source_rel)
+        if target_rel is None or target_rel not in installed:
+            affected.update(service_ids)
+            continue
+        source_path = os.path.join(source_root, *source_rel.split("/"))
+        if (not os.path.isfile(source_path) or
+                sha256_file(source_path) != installed[target_rel]):
+            affected.update(service_ids)
+    active = {
+        feature_id for feature_id, feature in previous_registry.get("features", {}).items()
+        if feature_id in PROCD_FEATURE_RESOURCES and isinstance(feature, dict) and
+        feature.get("transaction_state") == "active"
+    }
+    return active.intersection(affected)
 
 
 def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
@@ -1321,7 +1364,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v37"
+RECOVERY_STORE = "approved-recovery-v38"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1339,6 +1382,17 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-feature-payload/camera-nginx-routes.py",
     "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
 )
+
+# Only these core-owned components are loaded as live add-on service code.
+# Updating the operation engine or menu does not by itself require restarting
+# frontend/camera daemons. If a core change alters a service-facing helper,
+# update this impact map and its focused tests with that change.
+CORE_SERVICE_RUNTIME_IMPACTS = {
+    "scripts/stock-first-feature-service.py": frozenset(
+        ("fluidd", "mainsail", "camera")),
+    "scripts/stock-first-feature-payload/fluidd-mounts.py": frozenset(
+        ("fluidd",)),
+}
 
 
 def _retained_paths():
@@ -2231,7 +2285,8 @@ def _clear_core_update_journal(path):
 
 
 def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
-                                 recovery_hook=None):
+                                 recovery_hook=None, service_feature_ids=None,
+                                 restart_services=True):
     name = FEATURE_UPDATE_JOURNAL if feature else CORE_UPDATE_JOURNAL
     prefix = ".stock-first-feature-" if feature else ".stock-first-update-"
     path = os.path.join(udisk_root, name)
@@ -2300,7 +2355,6 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
         raise RuntimeError("Interrupted core update paths differ from the journal.")
     if not _verify_install_tree(install, checker):
         raise RuntimeError("Previous installation recovery could not be verified.")
-    _clear_core_update_journal(path)
     if not feature:
         recovered_registry = validate_registry(
             os.path.join(install, REGISTRY_NAME), install)
@@ -2308,8 +2362,11 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
                feature.get("service_resources")
                for feature_id, feature in recovered_registry.get("features", {}).items()
                if feature_id != CORE_FEATURE_ID):
-            manage_registered_addon_services(recovered_registry, "start",
-                                             install_root=install)
+            manage_registered_addon_services(
+                recovered_registry, "start" if restart_services else "verify",
+                install_root=install,
+                feature_ids=(service_feature_ids if service_feature_ids else None))
+    _clear_core_update_journal(path)
     # Keep interrupted objects as evidence rather than deleting an unverified tree.
     return True
 
@@ -2453,6 +2510,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             raise RuntimeError("The interrupted core update recovery could not be recorded.")
     previous_registry = _timed_step(
         ui, "Installed ownership before update", _verify_install_ownership, install)
+    affected_service_ids = _timed_step(
+        ui, "Affected add-on service comparison",
+        _core_update_affected_services, previous_registry, source_root)
+    _timed_step(ui, "Existing add-on service readiness",
+        manage_registered_addon_services, previous_registry, "verify",
+        install_root=install, progress=ui)
     approved_identity = load_approved_identity(install)
     camera_webcam_journal = os.path.join(
         udisk_root, ".stock-first-camera-webcam-transaction.json")
@@ -2643,11 +2706,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         }))
         journal_written = True
         _sync_directory(udisk_root)
-        addon_services_stopped = any(
-            feature.get("transaction_state") == "active" and
-            feature.get("service_resources")
-            for feature_id, feature in previous_registry.get("features", {}).items()
-            if feature_id != CORE_FEATURE_ID)
+        addon_services_stopped = bool(affected_service_ids)
         if addon_services_stopped:
             fluidd = previous_registry.get("features", {}).get("fluidd", {})
             route_restorer = (
@@ -2657,7 +2716,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             _timed_step(ui, "Stopping registered add-on services",
                 manage_registered_addon_services,
                 previous_registry, "stop", install_root=install,
-                fluidd_route_restorer=route_restorer, progress=ui)
+                fluidd_route_restorer=route_restorer, progress=ui,
+                feature_ids=affected_service_ids)
         features_to_publish, moved_tree = _timed_step(
             ui, "Relocating and verifying installed features",
             _relocate_installed_features, install, stage, previous_registry, feature_tree)
@@ -2706,11 +2766,6 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             raise RuntimeError("Approved baseline or inventory changed during update.")
         ui.progress("[TIME] Approved reference preservation comparison: {:.3f} s".format(
             time.monotonic() - references_check_started))
-        journal_clear_started = time.monotonic()
-        _clear_core_update_journal(journal_path)
-        journal_written = False
-        ui.progress("[TIME] Core transaction journal completion: {:.3f} s".format(
-            time.monotonic() - journal_clear_started))
         if addon_services_stopped:
             start_registry = registry
             if pending_camera_removal:
@@ -2723,11 +2778,33 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 start_registry["features"].pop("camera", None)
             _timed_step(ui, "Starting and checking registered add-on services",
                 manage_registered_addon_services,
-                start_registry, "start", install_root=install, progress=ui)
+                start_registry, "start", install_root=install, progress=ui,
+                feature_ids=affected_service_ids)
+        active_service_ids = {
+            feature_id for feature_id, feature in registry.get("features", {}).items()
+            if feature_id in PROCD_FEATURE_RESOURCES and
+            feature.get("transaction_state") == "active" and
+            feature.get("service_resources")
+        }
+        unaffected_service_ids = active_service_ids - set(affected_service_ids)
+        if unaffected_service_ids:
+            _timed_step(ui, "Verifying unaffected add-on services",
+                manage_registered_addon_services, registry, "verify",
+                install_root=install, progress=ui,
+                feature_ids=unaffected_service_ids)
+        elif not addon_services_stopped:
+            _timed_step(ui, "Verifying registered add-on services",
+                manage_registered_addon_services, registry, "verify",
+                install_root=install, progress=ui)
         if not _timed_step(ui, "Permanent history append", _append_library_history,
                 source_root, udisk_root, "core_update", {
                 "result": "verified", "version": APP_VERSION}):
             raise RuntimeError("The verified core update could not be recorded in the private history.")
+        journal_clear_started = time.monotonic()
+        _clear_core_update_journal(journal_path)
+        journal_written = False
+        ui.progress("[TIME] Core transaction journal completion: {:.3f} s".format(
+            time.monotonic() - journal_clear_started))
         committed = True
         _timed_step(ui, "Previous core cleanup", shutil.rmtree, stage)
         operation_elapsed = time.monotonic() - operation_started
@@ -2753,7 +2830,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if journal_written:
             try:
                 recovery_ok = _recover_core_update_journal(
-                    udisk_root, install, recovery_checker)
+                    udisk_root, install, recovery_checker,
+                    service_feature_ids=affected_service_ids,
+                    restart_services=addon_services_stopped)
                 journal_written = False
                 addon_services_stopped = False
             except Exception as recovery_error:

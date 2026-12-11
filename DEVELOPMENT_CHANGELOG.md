@@ -1,5 +1,23 @@
 # Development changelog
 
+## Master Assignment 02 — journal-safe, runtime-scoped update correction — 11 December 2026
+
+- A physical core 0.3.35-dev/v37 update failed after publication when Fluidd
+  readiness timed out. It took 395.610 seconds and, because the journal had
+  been cleared too early, did not restore the old core. Later read-only checks
+  found the target standby/ready, all three add-ons healthy, and no pending
+  transaction. The transient timeout cause remains unknown.
+- Candidate 0.3.36-dev/recovery-v38 retains rollback state until registered
+  add-on readiness and permanent history complete. It restarts only services
+  whose explicitly registered runtime components changed, while keeping
+  unaffected services under scoped health verification.
+- Eleven focused Ubuntu WSL/Python 3.14.4 tests pass in 1.993 seconds,
+  including candidate readiness failure, complete previous feature/core
+  restoration, interrupted recovery retry, and no-restart verification.
+- The final local suite ran 447 tests: 443 passed and four existing
+  Node-dependent tests skipped, in 25.452 seconds on Ubuntu WSL/Python 3.14.4.
+  Python 3.9.25/3.15.2 CI and target performance acceptance are pending.
+
 ## Master Assignment 02 — measured service startup and concurrent readiness candidate — 11 December 2026
 
 - Commit `bbb553f` installed core `0.3.34-dev` / recovery v36 and passed

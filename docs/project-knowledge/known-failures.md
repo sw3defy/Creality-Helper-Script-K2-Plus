@@ -1,5 +1,16 @@
 # Known failures and recovery findings
 
+## Master Assignment 02 — 0.3.35-dev update readiness failure
+
+The physical 0.3.35-dev/v37 update failed during Fluidd readiness after atomic
+publication, ran 395.610 seconds, and did not roll back because the source
+removed the core-update journal too early. The printer remained on 0.3.35-dev;
+later read-only status showed standby/ready and Fluidd, Mainsail and Camera
+health all passed in under two seconds. The transient Fluidd timeout's cause
+is unknown. The 0.3.36-dev/v38 correction is intended to keep rollback
+available through readiness and history and to avoid restarting service
+runtimes untouched by the update; target proof is pending.
+
 ## Core 0.3.34 update remains over the 120-second maximum — 11 December 2026
 
 The target update completed and passed operation-scoped live, staged, and

@@ -22,6 +22,17 @@ identity, and target timing remain pending.
 These are printer measurements; workstation tests do not establish target
 performance.
 
+The 0.3.35-dev/v37 attempt then failed on a Fluidd readiness timeout after
+publication. It took 395.610 seconds and did not roll back because its update
+journal had been cleared before add-on readiness. Later read-only checks found
+the target standby/ready and all three add-ons healthy; the timeout cause is
+unknown. Candidate 0.3.36-dev/recovery-v38 keeps the journal through service
+readiness and history, retries recovery safely, and avoids restarting services
+when their loaded runtime components are unchanged. Eleven focused offline
+tests pass. The final local suite ran 447 tests: 443 passed and four existing
+Node-dependent tests skipped, in 25.452 seconds on Ubuntu WSL/Python 3.14.4.
+GitHub CI, package and target performance acceptance remain pending.
+
 Earlier 0.3.33-dev candidates were safely stopped before publication after
 live stock checks exceeded 120 seconds. The accepted scoped-check correction
 from commit `b520d5f` was subsequently installed and measured as summarized

@@ -2247,18 +2247,141 @@ class StockFirstBootstrapTests(unittest.TestCase):
         registry_path.write_bytes(bootstrap.canonical(registry))
         expected = json.loads(json.dumps(registry["features"]["fluidd"]))
         bootstrap.validate_registry(str(registry_path), str(self.install))
-        bootstrap.bootstrap(
-            str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
-            startup_checker=lambda _path: 0, update=True,
-            update_confirmation=lambda: True, staged_checker=lambda _path: 0,
-            preflight=lambda *_args: None,
-        )
+        # This fixture proves that the core exchange preserves feature bytes;
+        # exact service ownership and readiness are exercised separately.
+        with mock.patch.object(bootstrap, "manage_registered_addon_services"):
+            bootstrap.bootstrap(
+                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                startup_checker=lambda _path: 0, update=True,
+                update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                preflight=lambda *_args: None,
+            )
         actual = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(actual["features"]["fluidd"], expected)
         self.assertEqual(feature_file.read_bytes(),
                          b"<html><head></head><body>Fluidd fixture</body></html>")
         self.assertEqual(feature_file.stat().st_ino, prior_fluidd_inode,
                          "Core updates must relocate, not copy, installed frontend assets.")
+
+    def test_core_update_restarts_only_services_with_changed_runtime_dependencies(self):
+        with tempfile.TemporaryDirectory(prefix="core-service-impact-") as temporary:
+            root = pathlib.Path(temporary)
+            runtime = "scripts/runtime.py"
+            fluidd = "scripts/fluidd.py"
+            (root / "scripts").mkdir()
+            (root / runtime).write_bytes(b"same runtime")
+            (root / fluidd).write_bytes(b"same fluidd")
+            impacts = {runtime: frozenset(("fluidd", "mainsail", "camera")),
+                       fluidd: frozenset(("fluidd",))}
+            components = {runtime: "bin/runtime.py", fluidd: "bin/fluidd.py"}
+            core = {"owned_paths": [
+                {"path": components[runtime], "sha256": hashlib.sha256(
+                    b"same runtime").hexdigest()},
+                {"path": components[fluidd], "sha256": hashlib.sha256(
+                    b"same fluidd").hexdigest()},
+            ]}
+            registry = {"features": {
+                bootstrap.CORE_FEATURE_ID: core,
+                "fluidd": {"transaction_state": "active"},
+                "mainsail": {"transaction_state": "active"},
+                "camera": {"transaction_state": "active"},
+            }}
+            with (mock.patch.object(bootstrap, "CORE_SERVICE_RUNTIME_IMPACTS", impacts),
+                  mock.patch.object(bootstrap, "SOURCE_COMPONENTS", components)):
+                self.assertEqual(bootstrap._core_update_affected_services(
+                    registry, str(root)), set())
+                (root / fluidd).write_bytes(b"changed fluidd runtime")
+                self.assertEqual(bootstrap._core_update_affected_services(
+                    registry, str(root)), {"fluidd"})
+                (root / runtime).write_bytes(b"changed shared runtime")
+                self.assertEqual(bootstrap._core_update_affected_services(
+                    registry, str(root)), {"fluidd", "mainsail", "camera"})
+
+    def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        core = registry["features"][bootstrap.CORE_FEATURE_ID]
+        bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
+        old_source = (bootstrap_path.read_bytes()
+                      .replace(b'APP_VERSION = "0.3.36-dev"',
+                               b'APP_VERSION = "0.3.35-dev"')
+                      .replace(b'approved-recovery-v38', b'approved-recovery-v37'))
+        self.assertNotEqual(old_source, bootstrap_path.read_bytes())
+        bootstrap_path.write_bytes(old_source)
+        bootstrap_path.chmod(0o600)
+        core["version"] = "0.3.35-dev"
+        for item in core["owned_paths"]:
+            if item["path"] == "bin/stock-first-bootstrap.py":
+                item.update(bootstrap._registry_entry(str(self.install), item["path"]))
+                break
+        feature_path = self.install / "features/mainsail/preserved/settings.json"
+        feature_path.parent.mkdir(parents=True, mode=0o700)
+        feature_path.parent.parent.chmod(0o700)
+        feature_path.parents[2].chmod(0o700)
+        feature_path.parent.chmod(0o700)
+        feature_path.write_bytes(b"previous feature state")
+        feature_path.chmod(0o600)
+        service_dir_fixture = tempfile.TemporaryDirectory(
+            prefix="stock-first-test-service-", dir="/run")
+        self.addCleanup(service_dir_fixture.cleanup)
+        service_dir = pathlib.Path(service_dir_fixture.name)
+        service_dir.chmod(0o700)
+        service_path = service_dir / "stock-first-mainsail"
+        service_path.write_bytes(b"synthetic service definition")
+        service_path.chmod(0o600)
+        prior_feature = {
+            "version": "2.19.0", "transaction_state": "active",
+            "owned_paths": [bootstrap._registry_entry(
+                str(self.install), "features/mainsail/preserved/settings.json")],
+            "service_resources": [{
+                "path": str(service_path), "type": "file",
+                "sha256": hashlib.sha256(service_path.read_bytes()).hexdigest(),
+                "mode": 0o600, "uid": 0, "gid": 0,
+            }],
+        }
+        registry["features"]["mainsail"] = prior_feature
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        service_allowlist = dict(bootstrap.PROCD_FEATURE_RESOURCES)
+        service_allowlist["mainsail"] = {str(service_path): ("file", 0o600)}
+        with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
+            bootstrap.validate_registry(str(registry_path), str(self.install))
+
+        actions = []
+
+        def fake_services(_registry, action, **_kwargs):
+            actions.append(action)
+            if action == "start" and len([item for item in actions if item == "start"]) == 1:
+                self.assertTrue((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+                raise RuntimeError("simulated candidate service readiness failure")
+            if action == "start":
+                self.assertTrue((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists(),
+                                "Rollback must remain journaled through old-service readiness")
+
+        impacts = dict(bootstrap.CORE_SERVICE_RUNTIME_IMPACTS)
+        impacts["scripts/stock-first-bootstrap.py"] = frozenset(("mainsail",))
+        with (mock.patch.object(bootstrap, "manage_registered_addon_services",
+                                side_effect=fake_services),
+              mock.patch.object(bootstrap, "CORE_SERVICE_RUNTIME_IMPACTS", impacts),
+              mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist)):
+            with self.assertRaisesRegex(RuntimeError, "candidate service readiness failure"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True,
+                    update_confirmation=lambda: True, staged_checker=lambda _path: 0,
+                    incoming_checker=lambda *_args: 0,
+                    preflight=lambda *_args: None,
+                )
+
+        with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
+            restored = bootstrap._verify_install_ownership(str(self.install))
+        self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
+                         "0.3.35-dev")
+        self.assertEqual(restored["features"]["mainsail"], prior_feature)
+        self.assertEqual(feature_path.read_bytes(), b"previous feature state")
+        self.assertEqual(bootstrap_path.read_bytes(), old_source)
+        self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+        self.assertEqual(actions, ["verify", "stop", "start", "start"])
 
     def test_core_update_preserves_optional_files_and_rolls_back_after_exchange(self):
         self.install_first()
@@ -2611,12 +2734,15 @@ class StockFirstBootstrapTests(unittest.TestCase):
             return 2 if len(checks) == 2 else 0
 
         with self.assertRaisesRegex(RuntimeError, "post-publication verification"):
-            bootstrap.bootstrap(
-                str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
-                startup_checker=lambda _path: 0, update=True,
-                update_confirmation=lambda: True, staged_checker=checker,
-                preflight=lambda *_args: None,
-            )
+            # Keep this fixture focused on journal rollback and exact add-on
+            # bytes; real service behavior is covered by lifecycle tests.
+            with mock.patch.object(bootstrap, "manage_registered_addon_services"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
+                    startup_checker=lambda _path: 0, update=True,
+                    update_confirmation=lambda: True, staged_checker=checker,
+                    preflight=lambda *_args: None,
+                )
 
         restored = bootstrap.validate_registry(str(registry_path), str(self.install))
         self.assertEqual(restored["features"]["mainsail"], prior_addon)
@@ -2812,6 +2938,59 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap.verify_camera_route_receipt(
                 registry["features"]["camera"]["nginx_route"], helper_path,
                 helper_entry)
+
+    def test_core_update_recovery_keeps_journal_until_old_services_are_ready(self):
+        with tempfile.TemporaryDirectory(prefix="core-recovery-readiness-") as temporary:
+            udisk = pathlib.Path(temporary) / "udisk"
+            install = udisk / "stock-first-helper"
+            stage = udisk / ".stock-first-update-recovery"
+            udisk.mkdir(mode=0o700)
+            install.mkdir(mode=0o700)
+            stage.mkdir(mode=0o700)
+            (install / "old-core").write_bytes(b"old core")
+            (stage / "new-core").write_bytes(b"new core")
+            (stage / "features").mkdir(mode=0o700)
+            (stage / "features" / "payload").write_bytes(b"retained feature")
+            tree_digest = bootstrap._feature_tree_digest(str(stage / "features"))
+            previous_inode = bootstrap._update_tree_inode(str(install))
+            incoming_inode = bootstrap._update_tree_inode(str(stage))
+            journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
+            bootstrap.write_exclusive(str(journal_path), bootstrap.canonical({
+                "schema": 2, "stage": stage.name,
+                "previous": previous_inode, "incoming": incoming_inode,
+                "feature_tree": tree_digest,
+            }))
+            old_registry = {"features": {"fluidd": {
+                "transaction_state": "active", "service_resources": [{
+                    "path": "/etc/init.d/stock-first-fluidd"}]}}}
+            attempts = []
+
+            def start_old_services(_registry, action, **_kwargs):
+                self.assertEqual(action, "verify")
+                self.assertTrue(journal_path.exists(),
+                                "Recovery journal must survive until services are ready")
+                attempts.append(action)
+                if len(attempts) == 1:
+                    raise RuntimeError("simulated old-service startup failure")
+
+            with (mock.patch.object(bootstrap, "_verify_install_tree", return_value=True),
+                  mock.patch.object(bootstrap, "validate_registry",
+                                    return_value=old_registry),
+                  mock.patch.object(bootstrap, "manage_registered_addon_services",
+                                    side_effect=start_old_services)):
+                with self.assertRaisesRegex(RuntimeError, "simulated old-service startup"):
+                    bootstrap._recover_core_update_journal(
+                        str(udisk), str(install), lambda _path: 0,
+                        service_feature_ids=set(), restart_services=False)
+                self.assertTrue(journal_path.exists())
+                self.assertTrue((install / "features" / "payload").is_file())
+                self.assertTrue((install / "old-core").is_file())
+                self.assertFalse((install / "new-core").exists())
+                self.assertTrue(bootstrap._recover_core_update_journal(
+                    str(udisk), str(install), lambda _path: 0,
+                    service_feature_ids=set(), restart_services=False))
+            self.assertEqual(attempts, ["verify", "verify"])
+            self.assertFalse(journal_path.exists())
 
     def test_core_update_recovery_restarts_after_feature_relocation(self):
         self.install_first()

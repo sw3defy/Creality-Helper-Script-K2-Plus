@@ -1,5 +1,18 @@
 # Unresolved questions
 
+## Master Assignment 02 — pending corrective target acceptance
+
+- The cause of the single Fluidd readiness timeout during core 0.3.35-dev/v37
+  update is unknown; later read-only checks passed, so do not ascribe it to a
+  lasting service defect.
+- Core 0.3.36-dev/recovery-v38 must pass consolidated offline regression, CI,
+  exact package verification and a fresh idle/no-journal target update. Its
+  measured target core-update duration, startup/menu timings and post-update
+  health remain pending.
+- First-install timing remains pending unless it can be safely measured without
+  removing the working installation. No reboot is authorized by Master
+  Assignment 02.
+
 ## Master Assignment 02 — core update service-management overrun — 11 December 2026
 
 - Core `0.3.34-dev` / recovery v36 update measured 184.841 s (195.990 s

@@ -1,5 +1,22 @@
 # Project knowledge
 
+## Master Assignment 02 — restartable service-aware core update correction (11 December 2026)
+
+The published 0.3.35-dev / recovery-v37 update failed after publication when
+Fluidd readiness timed out and took 395.610 seconds, including a roughly
+256-second fallback audit. The journal had already been cleared, so the
+candidate remained installed rather than rolling back. Subsequent read-only
+checks found the printer standby/ready, all three add-on health checks passing
+in 1.682/1.683/1.730 seconds, and no active journal. The initiating timeout
+cause remains unknown. The corrected 0.3.36-dev / recovery-v38 candidate keeps
+the journal until service readiness and history complete, restarts only
+services whose declared loaded runtime components changed, and retries old
+service recovery while the journal remains present. Eleven focused offline
+transaction/service tests pass. The final local suite ran 447 tests: 443
+passed and four existing Node-dependent tests skipped, in 25.452 seconds.
+GitHub CI and a new controlled target update remain pending; do not retry the
+v35 package.
+
 ## Master Assignment 02 — current physical performance checkpoint (11 December 2026)
 
 The target currently has core `0.3.34-dev` / recovery v36 installed from

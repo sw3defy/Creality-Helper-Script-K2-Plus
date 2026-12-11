@@ -1,5 +1,27 @@
 # Verified findings
 
+## Master Assignment 02 — update rollback boundary (11 December 2026)
+
+The failed 0.3.35-dev/v37 physical update cleared its durable core-update
+journal before registered add-on readiness completed. When Fluidd readiness
+failed, the old core could therefore not be restored; the candidate remained
+installed. This is confirmed by the updater record and later read-only target
+state, not inferred from the error message. The root cause of the one-off
+Fluidd timeout is still unknown. The 0.3.36-dev/v38 source now keeps that
+journal through affected service readiness and private history, and recovery
+verifies or starts the prior registered services before clearing the journal.
+Offline failure-injection tests verify the prior core and entire feature tree
+are restored and a failed recovery can be retried. Physical verification is
+pending.
+
+The corrected update compares changed, registered core components against an
+explicit service-runtime impact map. Menu/transaction-engine-only changes do
+not restart Fluidd, Mainsail or Camera; the service supervisor affects all
+three, while Fluidd mount code affects Fluidd. Unknown/missing mapped ownership
+fails conservatively by marking declared services affected. This comparison
+does not claim runtime health; bounded live checks still run for current
+services and after publication.
+
 ## Master Assignment 02 — second controlled target update — direct target evidence — 11 December 2026
 
 Commit `bbb553f1b74028ddba151ddb98ccdfc1548f6ca1` installed core

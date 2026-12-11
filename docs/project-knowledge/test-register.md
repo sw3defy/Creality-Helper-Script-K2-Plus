@@ -8,6 +8,17 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 02 — rollback-safe runtime-scoped core update — 11 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| 0.3.35-dev/v37 target update | **FAIL (performance and rollback):** installed after scoped checks, but the operation failed at Fluidd service readiness and reported 395.610 s. The old core journal had already been cleared, so the candidate did not roll back. | Current core remained 0.3.35-dev/v37. Fresh read-only checks afterward found standby/ready native state, all add-ons active, no journal/updater, and scoped health 1.682/1.683/1.730 s. Initial Fluidd timeout cause is unknown. |
+| Focused service/transaction correction | **PASS (offline Ubuntu WSL/Python 3.14.4):** 11 tests passed in 1.993 s. Tests cover service dependency impact selection, verification without restart, full old-core/feature-tree restoration after candidate readiness failure, journal retention across recovery service failure, and a successful second recovery attempt. | Synthetic transaction fixtures only. Does not verify target performance or power-loss behavior. |
+| Final consolidated local regression | **PASS:** 447 run; 443 passed and four existing Node-dependent tests skipped, 25.452 s on Ubuntu WSL/Python 3.14.4. | GitHub Actions remains the required Python 3.9.25/3.15.2 validation. |
+| 0.3.36-dev/recovery-v38 candidate | **PENDING:** update journal remains until post-publication service readiness and permanent history pass; recovery is retryable; unchanged add-on runtime services are verified without stop/start. | CI, package identity and corrected target update are pending. Fresh native idle/no-transaction preflight is required before transfer and again before installation. |
+
+No native files, motion controls, reference contents or retained target staging artifacts were changed during source work.
+
 ## Master Assignment 02 — second controlled core update and service timing — 11 December 2026
 
 | Check | Result | Scope and limitation |
