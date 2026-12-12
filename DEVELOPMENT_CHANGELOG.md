@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 04 — menu metadata and performance diagnostics (12 December 2026)
+
+- The 0.3.50-dev candidate restores validated cached-reference firmware build
+  classification and live printer/CFS status and capacity in one bounded
+  read-only query. Startup continues to say `NOT AUDITED` for stock integrity;
+  no cache is allowed to bypass a mandatory gate.
+- Added timing phases through the first menu prompt and removed a redundant
+  outer Mainsail affected-feature hash while retaining the serialized
+  transaction's scoped verification. The previous 5.739-second startup has no
+  retained phase trace, and target timing remains pending.
+- The prior core (166.432 s) and Mainsail (101.537 s) operations remain recorded
+  as timing failures until measured otherwise. OrcaSlicer-specific upload
+  compatibility remains unresolved; standard multipart uploads through 4408
+  and 4409 passed.
+- Current target is still 0.3.49-dev / recovery v51. The candidate has not yet
+  been installed; no printer files or services were changed for this entry.
+
 ## Master Assignment 03 — camera dashboard integration (12 December 2026)
 
 - Installed core 0.3.49-dev / recovery v51 and updated the independently owned

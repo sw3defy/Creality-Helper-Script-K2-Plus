@@ -1,5 +1,16 @@
 # Project knowledge
 
+## Master Assignment 04 — metadata restored; target timing pending (12 December 2026)
+
+Core 0.3.49-dev / recovery v51 is the last observed target version. Source
+commit `8d3a40a3cbeb3e5d191735d6def0649356824248` passed both configured CI
+jobs. The follow-on 0.3.50-dev candidate versions the restored menu metadata
+and startup/operation timing instrumentation; its deployment and target timing
+remain pending. Core update (166.432 s) and Mainsail update (101.537 s) remain
+historical performance failures. The OrcaSlicer-specific 4409 upload 404 is
+unresolved; successful standard API uploads do not establish OrcaSlicer
+compatibility.
+
 ## Master Assignment 03 — final dashboard acceptance (12 December 2026)
 
 Core 0.3.49-dev / recovery v51 and the required Mainsail server update are
