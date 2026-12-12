@@ -6,6 +6,9 @@ import sys
 # Set this before importing any non-built-in modules. The launchers also pass
 # -B and this environment variable so child Python processes inherit the rule.
 sys.dont_write_bytecode = True
+import time
+
+BOOTSTRAP_IMPORT_STARTED = time.perf_counter()
 import argparse
 import contextlib
 import ctypes
@@ -23,7 +26,6 @@ import stat
 import struct
 import subprocess
 import tempfile
-import time
 import urllib.request
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -1641,44 +1643,25 @@ def detect_printer_state(timeout=2.0):
     return "UNKNOWN"
 
 
-def detect_cfs_hardware(timeout=2.0):
-    """Read and summarize the native Creality ``box`` status without actions.
+def _unknown_cfs_status(api="UNAVAILABLE"):
+    return {"status": "UNKNOWN", "units": "UNKNOWN",
+            "filament_slots": "UNKNOWN", "api": api,
+            "disconnected_units": 0, "unused_entries": 0,
+            "unknown_entries": 0, "contradictory_entries": 0}
 
-    Only the verified connection/sentinel fields and per-unit slot-array
-    lengths are interpreted. The raw payload, including serial, UUID, and RFID
-    properties, is never returned, logged, or persisted.
-    """
-    unknown = {"status": "UNKNOWN", "units": "UNKNOWN",
-               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE",
-               "disconnected_units": 0, "unused_entries": 0,
-               "unknown_entries": 0, "contradictory_entries": 0}
-    import urllib.error
-    import urllib.request
-    request = urllib.request.Request(
-        "http://127.0.0.1:7125/printer/objects/query?box",
-        headers={"Accept": "application/json"}, method="GET")
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read(65537)
-        if len(raw) > 65536:
-            return dict(unknown, api="AVAILABLE", detail="native response too large")
-        payload = json.loads(raw.decode("utf-8"))
-        object_status = payload["result"]["status"]
-        if not isinstance(object_status, dict):
-            return dict(unknown, api="AVAILABLE", detail="invalid native status object")
-        status = object_status.get("box")
-        if not isinstance(status, dict):
-            return dict(unknown, api="AVAILABLE", detail="native box object unavailable")
-    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
-        return unknown
 
+def _summarize_cfs_status(status):
+    """Return bounded, non-identifying CFS facts from a native status object."""
+    unknown = _unknown_cfs_status("AVAILABLE")
+    if not isinstance(status, dict):
+        return dict(unknown, detail="native box object unavailable")
     unit_entries = [(key, value) for key, value in status.items()
                     if CFS_UNIT_KEY_RE.fullmatch(key)]
     if not unit_entries:
         if _native_false(status.get("enable")):
-            return dict(unknown, status="DISABLED", api="AVAILABLE",
+            return dict(unknown, status="DISABLED",
                         detail="native CFS object disabled; no unit entries")
-        return dict(unknown, api="AVAILABLE", detail="native unit entries unavailable")
+        return dict(unknown, detail="native unit entries unavailable")
 
     connected = 0
     disconnected = 0
@@ -1742,6 +1725,69 @@ def detect_cfs_hardware(timeout=2.0):
             "disconnected_units": disconnected, "unused_entries": unused,
             "unknown_entries": unknown_units,
             "contradictory_entries": contradictory}
+
+
+def detect_menu_runtime(timeout=0.8):
+    """Read live printer and CFS status in one bounded, read-only API query."""
+    import urllib.error
+    import urllib.request
+    unknown = {"state": "UNKNOWN", "cfs": _unknown_cfs_status(),
+               "source": "UNAVAILABLE"}
+    request = urllib.request.Request(
+        "http://127.0.0.1:7125/printer/objects/query?print_stats=state&box",
+        headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read(65537)
+        if len(raw) > 65536:
+            return unknown
+        payload = json.loads(raw.decode("utf-8"))
+        object_status = payload["result"]["status"]
+        if not isinstance(object_status, dict):
+            return unknown
+    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+        return unknown
+
+    state = "UNKNOWN"
+    print_stats = object_status.get("print_stats")
+    if isinstance(print_stats, dict):
+        candidate = print_stats.get("state")
+        if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z _-]{1,32}", candidate):
+            state = candidate.upper().replace(" ", "_")
+    return {"state": state,
+            "cfs": _summarize_cfs_status(object_status.get("box")),
+            "source": "LIVE_MOONRAKER"}
+
+
+def detect_cfs_hardware(timeout=2.0):
+    """Read and summarize the native Creality ``box`` status without actions.
+
+    Only the verified connection/sentinel fields and per-unit slot-array
+    lengths are interpreted. The raw payload, including serial, UUID, and RFID
+    properties, is never returned, logged, or persisted.
+    """
+    unknown = _unknown_cfs_status()
+    import urllib.error
+    import urllib.request
+    request = urllib.request.Request(
+        "http://127.0.0.1:7125/printer/objects/query?box",
+        headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read(65537)
+        if len(raw) > 65536:
+            return dict(unknown, api="AVAILABLE", detail="native response too large")
+        payload = json.loads(raw.decode("utf-8"))
+        object_status = payload["result"]["status"]
+        if not isinstance(object_status, dict):
+            return dict(unknown, api="AVAILABLE", detail="invalid native status object")
+        status = object_status.get("box")
+        if not isinstance(status, dict):
+            return dict(unknown, api="AVAILABLE", detail="native box object unavailable")
+    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+        return unknown
+
+    return _summarize_cfs_status(status)
 
 
 def _native_text(value):
@@ -3647,6 +3693,9 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
 
 
 def main(argv=None):
+    startup_started = BOOTSTRAP_IMPORT_STARTED
+    bootstrap_import_elapsed = time.perf_counter() - startup_started
+    main_started = time.perf_counter()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", default=os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
@@ -3665,8 +3714,16 @@ def main(argv=None):
         menu_path = os.path.join(existing, "scripts", "stock-first-menu.py")
         reject_symlink_components(menu_path)
         secure_file(menu_path, exact_mode=0o700)
-        return _import_module(menu_path, "stock_first_menu").run(
-            existing, bootstrap_module=sys.modules[__name__])
+        bootstrap_dispatch_elapsed = time.perf_counter() - main_started
+        menu_import_started = time.perf_counter()
+        menu_module = _import_module(menu_path, "stock_first_menu")
+        menu_import_elapsed = time.perf_counter() - menu_import_started
+        return menu_module.run(
+            existing, bootstrap_module=sys.modules[__name__],
+            startup_started=startup_started,
+            bootstrap_import_elapsed=bootstrap_import_elapsed,
+            bootstrap_dispatch_elapsed=bootstrap_dispatch_elapsed,
+            menu_import_elapsed=menu_import_elapsed)
     install = bootstrap(args.source_root, args.udisk_root, update=args.update)
     if install is None:
         return 0
@@ -3674,7 +3731,9 @@ def main(argv=None):
         menu_path = os.path.join(install, "scripts", "stock-first-menu.py")
         if os.path.isfile(menu_path):
             menu_module = _import_module(menu_path, "stock_first_menu")
-            return menu_module.run(install, already_verified=True)
+            return menu_module.run(install, already_verified=True,
+                                   startup_started=startup_started,
+                                   bootstrap_import_elapsed=bootstrap_import_elapsed)
         # A recovered pre-UI installation retains its original read-only menu.
         legacy_menu = os.path.join(install, "bin", "stock-first-menu.sh")
         return subprocess.call(["/bin/sh", legacy_menu])

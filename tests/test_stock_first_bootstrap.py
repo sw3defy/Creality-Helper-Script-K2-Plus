@@ -1035,6 +1035,33 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def cfs_response(self, box):
         return io.BytesIO(json.dumps({"result": {"status": {"box": box}}}).encode())
 
+    def test_menu_runtime_queries_live_printer_and_cfs_in_one_bounded_request(self):
+        box = {"enable": 1, "state": "connect", "T1": self.cfs_connected_unit()}
+        payload = {"result": {"status": {
+            "print_stats": {"state": "printing"}, "box": box}}}
+        response = io.BytesIO(json.dumps(payload).encode())
+        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                               return_value=response) as urlopen:
+            result = bootstrap.detect_menu_runtime(timeout=0.8)
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url,
+                         "http://127.0.0.1:7125/printer/objects/query?print_stats=state&box")
+        self.assertEqual(urlopen.call_args.kwargs["timeout"], 0.8)
+        self.assertEqual(result["source"], "LIVE_MOONRAKER")
+        self.assertEqual(result["state"], "PRINTING")
+        self.assertEqual(result["cfs"]["status"], "CONNECTED")
+        self.assertEqual(result["cfs"]["filament_slots"], 4)
+
+    def test_menu_runtime_fails_closed_when_native_query_is_unavailable(self):
+        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+                               side_effect=OSError("offline")) as urlopen:
+            result = bootstrap.detect_menu_runtime(timeout=0.8)
+        self.assertEqual(urlopen.call_count, 1)
+        self.assertEqual(result["source"], "UNAVAILABLE")
+        self.assertEqual(result["state"], "UNKNOWN")
+        self.assertEqual(result["cfs"]["status"], "UNKNOWN")
+        self.assertEqual(result["cfs"]["filament_slots"], "UNKNOWN")
+
     def test_cfs_detection_matches_recorded_physical_box_response(self):
         box = {"enable": 1, "state": "connect", "filament": 1,
                "auto_refill": 1, "filament_useup": 1,

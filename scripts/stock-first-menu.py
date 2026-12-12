@@ -4,13 +4,14 @@
 import sys
 
 sys.dont_write_bytecode = True
+import time
+
+MENU_IMPORT_STARTED = time.perf_counter()
 import importlib.util
 import json
 import os
 import re
-import time
 from collections import deque
-
 
 _LOG_SECRET_VALUE = re.compile(
     r"(?i)([\"']?\b(?:password|passwd|secret|credential|api[ _-]?key|"
@@ -56,16 +57,25 @@ def load(path, name):
     return module
 
 
-def run(app_root, already_verified=False, bootstrap_module=None):
-    startup_started = time.perf_counter()
+def run(app_root, already_verified=False, bootstrap_module=None,
+        startup_started=None, bootstrap_import_elapsed=None,
+        bootstrap_dispatch_elapsed=None, menu_import_elapsed=None):
+    run_started = time.perf_counter()
+    if startup_started is None:
+        startup_started = MENU_IMPORT_STARTED
+    if menu_import_elapsed is None:
+        menu_import_elapsed = run_started - MENU_IMPORT_STARTED
+    phase_started = run_started
     ui_module = load(os.path.join(app_root, "scripts", "stock-first-ui.py"),
                      "stock_first_ui")
     bootstrap = bootstrap_module if bootstrap_module is not None else load(
         os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
         "stock_first_bootstrap")
+    module_load_elapsed = time.perf_counter() - phase_started
     ui = ui_module.TerminalUI()
     startup_error = None
     registry = {}
+    phase_started = time.perf_counter()
     # Presentation only: do not hash installed payloads or audit live stock.
     try:
         bootstrap.secure_directory(app_root, exact_mode=0o700)
@@ -84,17 +94,40 @@ def run(app_root, already_verified=False, bootstrap_module=None):
         startup_error = str(error)
         registry = {}
         ui.status("WARN", "Installation metadata unavailable; ordinary actions blocked.")
+    registry_elapsed = time.perf_counter() - phase_started
     info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED"}
+    phase_started = time.perf_counter()
     try:
         approved = bootstrap.load_approved_identity(app_root)
         observed = bootstrap.detect_device_identity(approved)
         for key in ("model", "model_code", "firmware", "architecture",
                     "platform", "os", "openwrt_version", "firmware_warning"):
             info[key] = observed.get(key, "UNKNOWN")
-        info["firmware_validation"] = "NOT AUDITED"
+        info["firmware_validation"] = observed.get(
+            "firmware_build_validation", "UNKNOWN")
+        info["firmware_validation_source"] = "APPROVED_REFERENCE"
     except (OSError, RuntimeError, ValueError):
         pass
-    # Avoid network service probes on presentation. Health is on demand.
+    identity_elapsed = time.perf_counter() - phase_started
+    # One bounded, read-only native query restores live state and CFS metadata.
+    # Failure remains UNKNOWN and never changes safety decisions or operation guards.
+    phase_started = time.perf_counter()
+    try:
+        runtime = bootstrap.detect_menu_runtime(timeout=0.8)
+    except Exception:
+        runtime = {"state": "UNKNOWN", "cfs": {"status": "UNKNOWN",
+                   "units": "UNKNOWN", "filament_slots": "UNKNOWN",
+                   "api": "UNAVAILABLE"}, "source": "UNAVAILABLE"}
+    info["state"] = runtime.get("state", "UNKNOWN")
+    info["cfs"] = runtime.get("cfs", {"status": "UNKNOWN",
+                     "units": "UNKNOWN", "filament_slots": "UNKNOWN",
+                     "api": "UNAVAILABLE"})
+    info["runtime_metadata_source"] = runtime.get("source", "UNAVAILABLE")
+    runtime_elapsed = time.perf_counter() - phase_started
+    # The current session has not run a stock audit. Historical integrity events
+    # lack a reliably reusable scope/identity cache, so do not present one as current.
+    info["stock_integrity_source"] = "NOT_RUN_THIS_SESSION"
+    # Avoid adding an IP discovery subprocess to routine menu startup.
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
     statuses = ui_module.safe_status_from_registry(registry)
@@ -112,8 +145,21 @@ def run(app_root, already_verified=False, bootstrap_module=None):
         statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
         statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     logs = "/mnt/UDISK/printer_data/logs"
-    ui.progress("[TIME] Menu startup and metadata: {:.3f}s".format(
+    ui.progress("[TIME] Menu module loading: {:.3f}s".format(module_load_elapsed))
+    if bootstrap_import_elapsed is not None:
+        ui.progress("[TIME] Bootstrap initialization to menu dispatch: {:.3f}s".format(
+            max(0.0, bootstrap_import_elapsed)))
+    if bootstrap_dispatch_elapsed is not None:
+        ui.progress("[TIME] Bootstrap menu preparation: {:.3f}s".format(
+            max(0.0, bootstrap_dispatch_elapsed)))
+    ui.progress("[TIME] Menu script import: {:.3f}s".format(
+        max(0.0, menu_import_elapsed)))
+    ui.progress("[TIME] Registry metadata: {:.3f}s".format(registry_elapsed))
+    ui.progress("[TIME] Firmware/build identity: {:.3f}s".format(identity_elapsed))
+    ui.progress("[TIME] Live printer/CFS metadata: {:.3f}s".format(runtime_elapsed))
+    ui.progress("[TIME] Menu startup to first render: {:.3f}s".format(
         time.perf_counter() - startup_started))
+    ui.startup_started = startup_started
     while True:
         choice = ui.menu(info, statuses)
         if choice == 0:
@@ -452,6 +498,7 @@ def _fluidd_action(ui, app_root, bootstrap):
 def _mainsail_action(ui, app_root, bootstrap):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    phase_started = time.perf_counter()
     try:
         registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
         bootstrap.reject_symlink_components(registry_path)
@@ -463,6 +510,7 @@ def _mainsail_action(ui, app_root, bootstrap):
         state = feature.get("transaction_state") if feature else "absent"
         if state not in ("absent", "disabled", "active"):
             raise RuntimeError("Mainsail ownership state is not safe to manage.")
+        _report_phase(ui, "Mainsail initial registry metadata", phase_started)
         if state == "active":
             ui.line("Mainsail actions: health, disable, update, remove, cancel")
             action = _read_feature_action(ui, ("health", "disable", "update", "remove"))
@@ -475,20 +523,24 @@ def _mainsail_action(ui, app_root, bootstrap):
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
         ui.status("INFO", "Verifying selected operation...")
+        phase_started = time.perf_counter()
         service = load(service_path, "stock_first_mainsail_lifecycle")
         recovery = load(recovery_path, "stock_first_mainsail_lifecycle_recovery")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         lifecycle = service.MainsailLifecycle(app_root, manager)
+        _report_phase(ui, "Mainsail lifecycle loading", phase_started)
         if action == "health":
             healthy = _feature_runtime_healthy(app_root, lifecycle, ui)
             ui.status("OK" if healthy else "FAIL",
                       "Native runtime and Mainsail process health checks passed." if healthy
                       else "Mainsail is not healthy.")
             return _NO_STATE_CHANGE
+        phase_started = time.perf_counter()
         verified = bootstrap.load_json_unique(registry_path)
         bootstrap.validate_registry_data(verified, app_root, verify_files=False)
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
+        _report_phase(ui, "Mainsail operation metadata recheck", phase_started)
         if action in ("install", "activate"):
             _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
@@ -534,16 +586,25 @@ def _fluidd_native_preflight(ui, app_root, bootstrap, manager):
 
 
 def _native_feature_preflight(ui, app_root, bootstrap, manager, feature_id="camera"):
-    manager._verify_feature_scope(feature_id)
+    # The lifecycle performs exact scoped ownership verification under its
+    # serialized operation guard. Hashing the feature here duplicates that
+    # work before confirmation and outside the transaction; keep this preflight
+    # limited to live safety/native prerequisites.
+    phase_started = time.perf_counter()
     status = manager.state_probe()
     recovery = load(os.path.join(app_root, "scripts", "stock-first-recovery.py"),
                     "stock_first_fluidd_preflight_recovery")
     safe, reason = recovery.evaluate_static_uninstall_status(status)
     if not safe:
         raise RuntimeError("Printer must be idle before frontend activation: " + reason)
+    _report_phase(ui, "{} idle-state preflight".format(feature_id.capitalize()),
+                  phase_started)
+    phase_started = time.perf_counter()
     native_healthy, reason = manager.native_check()
     if not native_healthy:
         raise RuntimeError("Native services are not verified: " + reason)
+    _report_phase(ui, "{} native-service preflight".format(feature_id.capitalize()),
+                  phase_started)
     moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
                      "stock_first_fluidd_preflight_moonraker")
     # This operation changes only the independently owned frontend tree. The
@@ -551,8 +612,18 @@ def _native_feature_preflight(ui, app_root, bootstrap, manager, feature_id="came
     # verify the dependency without rescanning Moonraker's entire ROM source
     # tree. Comprehensive source/integrity audits remain explicit/escalation
     # actions; the feature transaction retains its scoped ownership checks.
+    phase_started = time.perf_counter()
     if not moonraker.probe_native_runtime(timeout=1.0):
         raise RuntimeError("The native Moonraker API and required components are not ready.")
+    _report_phase(ui, "{} Moonraker API preflight".format(feature_id.capitalize()),
+                  phase_started)
+
+
+def _report_phase(ui, label, phase_started):
+    reporter = getattr(ui, "progress", None) if ui is not None else None
+    if callable(reporter):
+        reporter("[TIME] {}: {:.3f}s".format(
+            label, time.perf_counter() - phase_started))
 
 
 def _tail(ui, path, title):

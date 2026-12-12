@@ -131,7 +131,7 @@ class StockFirstUITests(unittest.TestCase):
         class Manager:
             @staticmethod
             def _verify_feature_scope(feature_id):
-                calls.append(("feature", feature_id))
+                raise AssertionError("Scoped ownership is verified by the lifecycle under lock")
 
             @staticmethod
             def state_probe():
@@ -151,7 +151,6 @@ class StockFirstUITests(unittest.TestCase):
             menu_module._native_feature_preflight(
                 None, "/app", object(), Manager(), "fluidd")
         self.assertEqual(calls, [
-            ("feature", "fluidd"),
             ("idle", {"print_state": "standby"}),
             ("native",),
             ("api", 1.0),
@@ -430,6 +429,7 @@ class StockFirstUITests(unittest.TestCase):
 
     def test_menu_groups_numbering_status_and_leading_zero(self):
         ui, output = self.make_ui(("02",))
+        ui.startup_started = time.perf_counter() - 0.02
         choice = ui.menu({"version": "test", "model": "UNKNOWN",
                           "firmware": "UNKNOWN", "architecture": "UNKNOWN",
                           "ip": "UNKNOWN", "state": "UNKNOWN",
@@ -456,6 +456,7 @@ class StockFirstUITests(unittest.TestCase):
         self.assertIn("32) Complete Uninstall", text)
         self.assertIn(" 0) Exit", text)
         self.assertIn("[TIME] Main menu render:", text)
+        self.assertRegex(text, r"Startup through prompt: [0-9.]+s")
 
     def test_return_to_menu_timer_stops_before_reading_the_next_choice(self):
         ui, output = self.make_ui(("0",))
@@ -549,6 +550,100 @@ class StockFirstUITests(unittest.TestCase):
         self.assertIn("CFS: 1 CONNECTED", output_text)
         self.assertIn("CFS slots (capacity): 4", output_text)
         self.assertNotIn("LOADED", output_text)
+
+    def test_header_labels_live_runtime_and_unaudited_stock_separately(self):
+        ui, output = self.make_ui()
+        ui.header({"version": "0.3.49-dev", "model": "Creality K2 Plus",
+                   "firmware": "1.1.8.0", "firmware_validation": "PHYSICALLY VERIFIED",
+                   "firmware_validation_source": "APPROVED_REFERENCE",
+                   "architecture": "armv7l", "ip": "UNKNOWN",
+                   "state": "STANDBY", "runtime_metadata_source": "LIVE_MOONRAKER",
+                   "cfs": {"status": "CONNECTED", "units": 1,
+                           "filament_slots": 4},
+                   "stock_integrity": "NOT AUDITED",
+                   "stock_integrity_source": "NOT_RUN_THIS_SESSION"})
+        text = output.getvalue()
+        self.assertIn("Firmware build validation (cached reference): PHYSICALLY VERIFIED", text)
+        self.assertIn("Printer state (live): STANDBY", text)
+        self.assertIn("CFS (live): 1 CONNECTED", text)
+        self.assertIn("CFS slots (capacity): 4", text)
+        self.assertIn("Stock integrity: NOT AUDITED (no live scan at startup)", text)
+
+    def test_menu_restores_detected_build_and_live_native_metadata(self):
+        captured = {}
+
+        class FakeBootstrap:
+            APP_VERSION = "0.3.49-dev"
+            REGISTRY_NAME = "registry.json"
+            CORE_UPDATE_JOURNAL = ".core-journal"
+            FEATURE_UPDATE_JOURNAL = ".feature-journal"
+
+            @staticmethod
+            def secure_directory(*_args, **_kwargs):
+                return None
+
+            @staticmethod
+            def reject_symlink_components(*_args, **_kwargs):
+                return None
+
+            @staticmethod
+            def secure_file(*_args, **_kwargs):
+                return None
+
+            @staticmethod
+            def load_json_unique(_path):
+                return {"schema": 1, "transaction_state": "committed",
+                        "features": {}}
+
+            @staticmethod
+            def load_approved_identity(_root):
+                return {"approved": True}
+
+            @staticmethod
+            def detect_device_identity(_identity):
+                return {"model": "Creality K2 Plus", "model_code": "F008",
+                        "firmware": "1.1.8.0", "architecture": "armv7l",
+                        "platform": "sun8iw20", "os": "OpenWrt",
+                        "openwrt_version": "21.02-SNAPSHOT",
+                        "firmware_build_validation": "PHYSICALLY VERIFIED"}
+
+            @staticmethod
+            def detect_menu_runtime(*, timeout):
+                captured["timeout"] = timeout
+                return {"state": "STANDBY", "source": "LIVE_MOONRAKER",
+                        "cfs": {"status": "CONNECTED", "units": 1,
+                                "filament_slots": 4}}
+
+        class FakeUI:
+            def __init__(self):
+                self.messages = []
+
+            def progress(self, message):
+                self.messages.append(message)
+
+            def status(self, *_args):
+                return None
+
+            def line(self, *_args):
+                return None
+
+            def menu(self, information, _statuses):
+                captured["information"] = information
+                return 0
+
+        with tempfile.TemporaryDirectory() as temp_dir, \
+                mock.patch.object(menu_module, "load", return_value=ui_module), \
+                mock.patch.object(ui_module, "TerminalUI", FakeUI):
+            self.assertEqual(menu_module.run(
+                temp_dir, bootstrap_module=FakeBootstrap), 0)
+        information = captured["information"]
+        self.assertEqual(information["firmware_validation"], "PHYSICALLY VERIFIED")
+        self.assertEqual(information["firmware_validation_source"], "APPROVED_REFERENCE")
+        self.assertEqual(information["state"], "STANDBY")
+        self.assertEqual(information["cfs"]["filament_slots"], 4)
+        self.assertEqual(information["stock_integrity"], "NOT AUDITED")
+        self.assertEqual(information["stock_integrity_source"], "NOT_RUN_THIS_SESSION")
+        self.assertEqual(captured["timeout"], 0.8)
 
     def test_terminal_renderer_contains_no_hardcoded_printer_ip(self):
         for path in (ROOT / "scripts/stock-first-bootstrap.py",

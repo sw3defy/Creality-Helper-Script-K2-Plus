@@ -1,5 +1,36 @@
 # Verified findings
 
+## Master Assignment 04 — restore truthful menu metadata (12 December 2026)
+
+Source history shows that commit `f7ce0f8` deliberately separated menu
+presentation from operation integrity checks: it replaced the startup full
+checker and dynamic state probes with registry metadata and `NOT AUDITED`.
+Commit `8266cc0` restored detected device facts, but then explicitly replaced
+the detector's firmware build classification with `NOT AUDITED` and left
+printer state/CFS absent. The removal was motivated by startup responsiveness;
+the expensive startup stock scan must stay removed.
+
+The corrected menu displays the validated firmware build classification from
+the approved reference as a **cached reference** and retains the native
+firmware conflict/untested behavior. It makes one bounded read-only native
+Moonraker query for `print_stats.state` and `box`, then displays live printer
+state, CFS status, and capacity using the existing CFS validator. It does not
+use these presentation values for an operation's safety gate. If the query is
+unavailable, oversized, malformed, or missing a field, that value remains
+`UNKNOWN`.
+
+Stock integrity remains `NOT AUDITED (no live scan at startup)`. The older
+chained history stores an integrity-check return code but does not reliably
+store its scope or a cache freshness/invalidation key. Therefore no historical
+result is presented as current and no cache participates in any mandatory
+integrity guard.
+
+A read-only query against the printer accepted the combined `print_stats.state`
+and `box` request in 372 ms and returned `standby`; it confirmed the `box`
+object was available. This query did not independently verify the parsed slot
+capacity. Synthetic parser/UI coverage passed separately as recorded in the
+test register.
+
 ## Master Assignment 03 — active Fluidd overlay caused a false stock mismatch (12 December 2026)
 
 The target attempt of Core 0.3.48-dev / recovery v50 stopped before

@@ -1,5 +1,27 @@
 # Unresolved questions
 
+## Master Assignment 04 — acceptance work still open (12 December 2026)
+
+- The new menu timing phases have not been collected from a deployed candidate;
+  the approximately 5.739-second earlier startup result had no retained phase
+  breakdown. Current measurements exclude interpreter/shell startup before the
+  earliest in-process timer.
+- The live combined Moonraker query succeeded in 372 ms, but this direct target
+  probe only confirmed `standby` and an available `box` object. The candidate
+  parser's actual target-reported CFS slot capacity has not yet been observed.
+- No safe current stock-integrity cache exists. Historical integrity events do
+  not consistently identify comprehensive versus operation-scoped checks or
+  prove current freshness. Continue displaying `NOT AUDITED` at startup; never
+  reuse such a result for mandatory guards.
+- The source-confirmed duplicate outer Mainsail feature-scope hash has been
+  removed, but the measured savings and 60-second physical operation limit
+  await a later necessary deployment/operation. Do not repeat an update only
+  to profile it.
+- Standard upload API tests succeeded on both ports, but OrcaSlicer's exact
+  HTTP request and the previously reported 4409 404 remain unobserved. Keep
+  this client-specific acceptance pending until the client can be tested or
+  its precise request is supplied through authorized evidence.
+
 ## Master Assignment 03 — remaining acceptance gaps (12 December 2026)
 
 - The installed Full Fluidd 1.38.1 and Full Mainsail 2.19.0 dashboards both

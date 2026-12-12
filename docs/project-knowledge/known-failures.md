@@ -1,5 +1,37 @@
 # Known failures and recovery findings
 
+## Master Assignment 04 — timing limits and OrcaSlicer-specific upload report (12 December 2026)
+
+Core update duration remains **FAIL** at the last measured physical result of
+166.432 seconds against the 120-second maximum. Recorded contributors include
+two required operation-scoped live-stock checks and Fluidd route/service work
+when its owned dashboard assets changed. Those are historical timing facts;
+nested timers overlap, and no additive total is claimed. The MA04 candidate has
+not been deployed for a new timing measurement.
+
+The recorded Mainsail feature update took 101.537 seconds through menu return,
+while its inner lifecycle transaction reported 12.714 seconds. Source review
+found an unmeasured, full Mainsail affected-feature/recovery hash in the outer
+native preflight, followed by scoped verification in the serialized lifecycle
+transaction. The preflight hash was redundant for mutation safety because the
+transaction revalidates the affected scope under the operation lock. It has
+been removed from preflight; live idle/native/Moonraker prerequisites and the
+transaction's ownership/integrity checks remain. No target retiming has
+confirmed the savings, and the 60-second feature limit remains unverified.
+
+The OrcaSlicer-reported HTTP 404 was not reproduced through the standard native
+Moonraker multipart upload API on either Full Fluidd 4408 or Full Mainsail
+4409. Both actual port tests accepted a harmless upload, reported no print
+start/queue, and removed only the test fixture afterward. Because the actual
+OrcaSlicer application's exact request was not captured, retain its client-
+specific 404 as unresolved rather than declaring OrcaSlicer accepted.
+
+The previous approximately 5.739-second startup figure has no retained
+phase-level record. Instrumentation now splits bootstrap initialization and
+dispatch, menu import/loading, metadata, native query, rendering, and elapsed
+time through the first prompt. These phases have not yet been observed on a
+deployed printer build.
+
 ## Master Assignment 03 — physical frontend operation timing limits failed (12 December 2026)
 
 The camera dashboard function passed in the installed desktop frontends, but the

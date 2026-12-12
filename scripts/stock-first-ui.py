@@ -254,7 +254,10 @@ class TerminalUI:
         self.line("Firmware: {firmware}  |  Architecture: {architecture}".format(
             firmware=information.get("firmware", "UNKNOWN"),
             architecture=information.get("architecture", "UNKNOWN")))
-        self.line("Firmware build validation: " + information.get(
+        build_label = "Firmware build validation"
+        if information.get("firmware_validation_source") == "APPROVED_REFERENCE":
+            build_label += " (cached reference)"
+        self.line(build_label + ": " + information.get(
             "firmware_validation", "UNKNOWN"))
         firmware_warning = information.get("firmware_warning")
         if firmware_warning:
@@ -263,8 +266,12 @@ class TerminalUI:
             os=information.get("os", "UNKNOWN"),
             os_version=information.get("openwrt_version", "UNKNOWN"),
             platform=information.get("platform", "UNKNOWN")))
-        self.line("IP address: {ip}  |  Printer state: {state}".format(
+        state_label = "Printer state"
+        if information.get("runtime_metadata_source") == "LIVE_MOONRAKER":
+            state_label += " (live)"
+        self.line("IP address: {ip}  |  {state_label}: {state}".format(
             ip=information.get("ip", "UNKNOWN"),
+            state_label=state_label,
             state=information.get("state", "UNKNOWN")))
         cfs = information.get("cfs", {})
         cfs_status = cfs.get("status", "UNKNOWN")
@@ -275,11 +282,18 @@ class TerminalUI:
                                             cfs_status.replace("_", " "))
         else:
             cfs_display = cfs_status.replace("_", " ")
-        self.line("CFS: {status}  |  CFS slots (capacity): {slots}".format(
+        cfs_label = "CFS"
+        if information.get("runtime_metadata_source") == "LIVE_MOONRAKER":
+            cfs_label += " (live)"
+        self.line("{cfs_label}: {status}  |  CFS slots (capacity): {slots}".format(
+            cfs_label=cfs_label,
             status=cfs_display, slots=cfs.get("filament_slots", "UNKNOWN")),
             GREEN if cfs_status == "CONNECTED" else YELLOW)
         stock = information.get("stock_integrity", "UNKNOWN")
-        self.line("Stock integrity: " + stock,
+        stock_label = "Stock integrity"
+        if information.get("stock_integrity_source") == "NOT_RUN_THIS_SESSION":
+            stock += " (no live scan at startup)"
+        self.line(stock_label + ": " + stock,
                   GREEN if stock == "VERIFIED" else YELLOW)
         self.divider()
 
@@ -317,6 +331,10 @@ class TerminalUI:
         self.line(" 0) Exit", CYAN)
         render_elapsed = time.perf_counter() - render_started
         message = "[TIME] Main menu render: {:.3f}s".format(render_elapsed)
+        startup_started = getattr(self, "startup_started", None)
+        if isinstance(startup_started, (int, float)):
+            message += " | Startup through prompt: {:.3f}s".format(
+                max(0.0, time.perf_counter() - startup_started))
         if self.return_to_menu_started is not None:
             returned = max(0.0, time.perf_counter() - self.return_to_menu_started)
             message += " | Return to menu: {:.3f}s".format(returned)

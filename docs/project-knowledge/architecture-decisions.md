@@ -1,5 +1,22 @@
 # Architecture decisions
 
+## Lightweight truthful startup metadata
+
+Routine menu startup must not run a comprehensive stock scan or probe every
+add-on service. It displays the firmware build classification only as a
+cached, validated-reference result; native version-source conflicts retain
+the existing `UNTESTED`/warning behavior. Current printer state and CFS
+capacity are obtained together through one bounded read-only native Moonraker
+query and labeled live; failure remains `UNKNOWN`. These display values never
+substitute for a fresh operation safety or integrity gate. Stock integrity is
+shown as not audited unless a scope-, identity-, and freshness-validated cache
+is available. Historical chained return codes without scope metadata are not
+such a cache and must not be presented as current verification.
+
+Startup timing instrumentation must separate module initialization, registry
+metadata, firmware/build lookup, native status query, rendering, and elapsed
+time through the first prompt. Development-host timing is not target acceptance.
+
 ## Enable the exact camera row in owned frontend response state
 
 The owned Fluidd and Mainsail HTTP servers inject one namespaced activation
