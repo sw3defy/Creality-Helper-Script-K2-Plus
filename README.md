@@ -2,6 +2,35 @@
 
 ## Master Assignment 04 — performance recovery and menu metadata (12 December 2026)
 
+The current offline candidate advances the core to `0.3.54-dev` and the
+independent recovery bundle to `v55`. It reuses fully verified ownership only
+within a locked transaction, checks that the UDISK mount identity remains the
+same during service readiness polling, and avoids a second full ownership hash
+while preparing an active Fluidd presentation. Focused Linux tests pass
+87/87 in 0.321 seconds; the final local suite passed 493 tests with 8
+environment-dependent skips in 30.814 seconds. The candidate is not yet
+committed, CI-verified, packaged, or installed; no target timing improvement
+is claimed.
+
+Main-menu information remains intact: firmware build classification is
+reference-derived and labeled accordingly, printer state and CFS connection /
+capacity are queried live with one bounded read-only native request, and stock
+integrity remains `NOT AUDITED` until a valid scoped audit has run. The historic
+5.739-second startup interval has no retained phase record. Git history
+identifies why fields were omitted, but does not support attribution of that
+old timing gap. The latest instrumented target startup was 2.900 seconds
+through the first prompt; its phases did not form a complete additive timing
+breakdown.
+
+Core update and Mainsail lifecycle limits remain under investigation. The
+latest physical core update was 123.645 seconds and Mainsail activation was
+39.333 seconds, both over their respective maximums. A corrected candidate
+requires CI, exact package verification, a fresh read-only idle/transaction
+preflight, and one bounded target measurement. OrcaSlicer-specific HTTP 404
+on 4409 remains unverified at the client request level.
+
+## Master Assignment 04 — performance recovery and menu metadata (12 December 2026)
+
 Core 0.3.52-dev / recovery v53 is installed and Mainsail remains active. The
 latest core update took 138.333 seconds (FAIL against the 120-second maximum).
 The latest Mainsail no-op update took 7.478 seconds (PASS); a controlled

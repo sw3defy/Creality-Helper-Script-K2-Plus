@@ -1,5 +1,33 @@
 # Project knowledge
 
+## Master Assignment 04 — current performance correction candidate (12 December 2026)
+
+Candidate core `0.3.54-dev` / recovery `v55` passes focused offline testing
+87/87 on Ubuntu WSL/Python 3.14.4 (0.321 s). Its readiness fast path is limited
+to the locked activation transaction, reuses the post-publication feature
+verification, and rejects a changed UDISK mount identity. Core update reuses
+the previously verified registry for Fluidd presentation only while the
+verified tree and mount assumptions hold; the helper still checks route,
+assets, reference identity, and public-tree digest. CI, packaging, target
+installation, and measured savings remain pending.
+
+The final consolidated local suite passed 493 tests with eight existing
+Node.js-dependent skips in 30.814 seconds under the same WSL/Python runtime and
+root-owned ext4 archive fixture. This is offline validation only; configured
+GitHub Actions on Python 3.9.25 and 3.15.2 remain pending.
+
+The prior installed menu already restored metadata: approved-reference
+firmware build classification, live printer/CFS information, and
+`NOT AUDITED` stock integrity. Git history explains why the fields disappeared
+and returned. The historic 5.739-second startup lacks a phase trace, so its
+unaccounted interval remains unresolved; the separate instrumented .53/v54
+first-prompt result was 2.900 seconds.
+
+Latest measured failures remain the .53/v54 core update at 123.645 seconds
+(120-second maximum) and Mainsail activation at 39.333 seconds (15-second
+maximum). The OrcaSlicer-specific 4409 HTTP 404 still lacks the exact client
+request. Full acceptance state and evidence are in `test-register.md`.
+
 ## Master Assignment 04 — metadata and performance acceptance (12 December 2026)
 
 Core 0.3.51-dev / recovery v52 is installed. The normal target launcher

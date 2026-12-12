@@ -31,7 +31,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.53-dev"
+APP_VERSION = "0.3.54-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -779,7 +779,8 @@ def _core_update_affected_services(previous_registry, source_root):
 
 
 def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
-                                         system_root="/"):
+                                         system_root="/", *,
+                                         verified_mount_identity=None):
     """Prepare verified route metadata for an active Fluidd presentation."""
     fluidd = registry.get("features", {}).get("fluidd")
     if not fluidd or fluidd.get("transaction_state") != "active":
@@ -814,9 +815,14 @@ def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
         files[relative] = (data, digest, item.get("mode"))
     feature_server = service._feature_owned_source(
         registry, install_root, "fluidd", service.SERVER_REL)
+    verified_registry_args = ({
+        "validated_registry": registry,
+        "verified_mount_identity": verified_mount_identity,
+    } if verified_mount_identity is not None else {})
     presentation = service.fluidd_presentation_metadata(
         files, install_root, system_root=system_root,
-        mounts_module=mounts_module, server_source=feature_server)
+        mounts_module=mounts_module, server_source=feature_server,
+        **verified_registry_args)
     if (not isinstance(presentation, dict) or
             not isinstance(presentation.get("presentation"), dict) or
             set(presentation["presentation"]) != FLUIDD_PRESENTATION_KEYS or
@@ -1455,7 +1461,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v54"
+RECOVERY_STORE = "approved-recovery-v55"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2782,6 +2788,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             if _timed_step(ui, "Verified install transaction identity",
                            _update_tree_metadata_identity, path) != previous_tree_identity:
                 raise RuntimeError("The installed tree or mount changed after ownership verification.")
+            if _timed_step(ui, "Verified install mount identity",
+                           _update_mount_identity, path) != previous_mount_identity:
+                raise RuntimeError("The installed UDISK mount changed after ownership verification.")
         else:
             _timed_step(ui, "Affected installation ownership",
                         _verify_install_ownership, path)
@@ -2812,12 +2821,16 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     pending_core_update = os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL))
     previous_registry = None
     previous_tree_identity = None
+    previous_mount_identity = None
     if not pending_core_update:
         previous_registry = _timed_step(
             ui, "Installed ownership before update", _verify_install_ownership, install)
         previous_tree_identity = _timed_step(
             ui, "Installed tree transaction identity",
             _update_tree_metadata_identity, install)
+        previous_mount_identity = _timed_step(
+            ui, "Installed mount transaction identity",
+            _update_mount_identity, install)
     recovery_started = time.monotonic()
     recovered_update = _recover_interrupted_updates(
         udisk_root, install, recovery_checker,
@@ -2834,6 +2847,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         previous_tree_identity = _timed_step(
             ui, "Recovered tree transaction identity",
             _update_tree_metadata_identity, install)
+        previous_mount_identity = _timed_step(
+            ui, "Recovered mount transaction identity",
+            _update_mount_identity, install)
     affected_service_ids = _timed_step(
         ui, "Affected add-on service comparison",
         _core_update_affected_services, previous_registry, source_root)
@@ -2892,7 +2908,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         raise RuntimeError("The incoming integrity checker rejected live stock; update is blocked.")
     fluidd_presentation = _timed_step(
         ui, "Fluidd presentation preparation", _prepare_legacy_fluidd_presentation,
-        source_root, install, previous_registry, system_root=system_root)
+        source_root, install, previous_registry, system_root=system_root,
+        verified_mount_identity=previous_mount_identity)
     fluidd_record = previous_registry.get("features", {}).get("fluidd", {})
     needs_fluidd_route_migration = (
         fluidd_record.get("transaction_state") == "active" and

@@ -580,6 +580,73 @@ class FluiddPackageBindingTests(unittest.TestCase):
                                 "stock_first_fluidd_presentation_server"),
                       import_module.call_args_list)
 
+    def test_presentation_reuses_verified_registry_only_on_same_mount(self):
+        identity = "4" * 64
+        package = "5" * 64
+        mount_identity = {"device": 77, "mount": {"mount_id": "42"}}
+        registry = {"features": {"stock-first-core": {
+            "transaction_state": "committed", "owned_paths": []}}}
+        reference = mock.Mock()
+        reference.validate_history.return_value = [
+            {"firmware_identity_sha256": identity}]
+        reference.validate_reference_manifest.return_value = {
+            "firmware_identity_sha256": identity,
+            "firmware_identity": {"build_fingerprint": "approved-build"},
+            "manifest_sha256": "8" * 64,
+        }
+        bootstrap_module = mock.Mock()
+        bootstrap_module._update_mount_identity.return_value = mount_identity
+        bootstrap_module.load_approved_identity.return_value = {
+            "build_fingerprint": "approved-build"}
+        mounts = mock.Mock()
+        mounts.tree_digest.return_value = "6" * 64
+        mounts.public_tree_path.return_value = "/tmp/stock-first-fluidd-" + package
+        mounts.public_tree_digest.return_value = "7" * 64
+        server = type("Server", (), {
+            "AUTH_BRIDGE_PATH": "/__stock_first__/bridge.js",
+            "AUTH_BRIDGE_JS": "bridge fixture",
+            "DASHBOARD_CAMERA_PATH": "/__stock_first__/camera-dashboard.js",
+            "DASHBOARD_CAMERA_JS": "camera fixture"})
+        files = {
+            "features/fluidd/www/index.html": (
+                b"<html><head></head></html>",
+                service.sha256_bytes(b"<html><head></head></html>"), 0o600),
+            service.MANIFEST_REL: (json.dumps({
+                "package_sha256": package}).encode("ascii"),
+                "a" * 64, 0o600),
+        }
+        with mock.patch.object(service, "_load_bootstrap_module",
+                               return_value=bootstrap_module), \
+                mock.patch.object(service, "_read_registry",
+                                  side_effect=AssertionError("verified registry was reread")), \
+                mock.patch.object(service, "_core_owned_source",
+                                  return_value="core-source"), \
+                mock.patch.object(service, "_import",
+                                  side_effect=[reference, server]), \
+                mock.patch.object(service, "_load_fluidd_mounts",
+                                  return_value=mounts):
+            result = service.fluidd_presentation_metadata(
+                files, str(self.app_root), server_source="registered-server",
+                validated_registry=registry,
+                verified_mount_identity=mount_identity)
+        bootstrap_module.validate_registry_data.assert_called_once_with(
+            registry, str(self.app_root), verify_files=False)
+        bootstrap_module._update_mount_identity.assert_called_once_with(
+            os.path.dirname(os.path.abspath(self.app_root)))
+        self.assertEqual(result["presentation"]["public_tree_sha256"], "7" * 64)
+        bootstrap_module._update_mount_identity.return_value = {
+            "device": 78, "mount": {"mount_id": "43"}}
+        with mock.patch.object(service, "_load_bootstrap_module",
+                               return_value=bootstrap_module), \
+                mock.patch.object(service, "_read_registry",
+                                  side_effect=AssertionError("no fallback after mismatch")):
+            with self.assertRaisesRegex(service.FeatureError, "mount changed"):
+                service.fluidd_presentation_metadata(
+                    files, str(self.app_root), server_source="registered-server",
+                    validated_registry=registry,
+                    verified_mount_identity=mount_identity)
+        bootstrap_module.validate_registry_data.assert_called_once()
+
     def test_active_full_fluidd_overlay_uses_registered_native_view(self):
         reference_digest = "6" * 64
         native_root = "/target/usr/share/fluidd"
@@ -1033,25 +1100,105 @@ class ProcdServiceContractTests(unittest.TestCase):
             verify_content=False)
 
     def test_post_transaction_health_reuses_verified_content_and_checks_live_route(self):
+        mount_identity = {"device": 77, "mount": {"mount_id": "42"}}
         registry = {"features": {"fluidd": {
             "transaction_state": "active",
             "service_resources": [
                 {"path": path} for path in service.procd_resource_paths(True)],
         }}}
+        manager = mock.Mock()
+        manager.bootstrap._update_mount_identity.return_value = mount_identity
         with mock.patch.object(service, "_read_registry_metadata",
-                                return_value=("registry", registry)) as metadata, \
+                                side_effect=AssertionError("verified snapshot must be reused")) as metadata, \
                 mock.patch.object(service, "_read_registry") as full_registry, \
+                mock.patch.object(service, "_verify_feature_scope",
+                                  side_effect=AssertionError("scope was verified before readiness")), \
                 mock.patch.object(service, "_verify_procd_entry_metadata",
                                   return_value=True) as verify_resources, \
                 mock.patch.object(service, "_fluidd_route_is_healthy",
                                   return_value=True) as route_health:
             self.assertTrue(service.procd_health(
-                service.INSTALL_ROOT, object(), verified_transaction=True))
-        metadata.assert_called_once()
+                service.INSTALL_ROOT, manager.bootstrap, manager,
+                verified_transaction=True, validated_registry=registry,
+                verified_mount_identity=mount_identity))
+        metadata.assert_not_called()
         full_registry.assert_not_called()
-        self.assertEqual(verify_resources.call_count, 3)
+        verify_resources.assert_not_called()
         route_health.assert_called_once_with(
             service.INSTALL_ROOT, mock.ANY, registry, verify_content=False)
+        manager.bootstrap._update_mount_identity.assert_called_once_with(
+            os.path.dirname(os.path.abspath(service.INSTALL_ROOT)))
+
+    def test_post_transaction_health_rejects_changed_mount_identity(self):
+        mount_identity = {"device": 77, "mount": {"mount_id": "42"}}
+        manager = mock.Mock()
+        manager.bootstrap._update_mount_identity.return_value = {
+            "device": 78, "mount": {"mount_id": "43"}}
+        registry = {"features": {"mainsail": {
+            "transaction_state": "active",
+            "service_resources": [
+                {"path": path} for path in service.procd_resource_paths(True)],
+        }}}
+        with service.feature_profile("mainsail"), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  side_effect=AssertionError("stale snapshot must not be used")), \
+                mock.patch.object(service, "_find_processes",
+                                  side_effect=AssertionError("stale snapshot must not be probed")):
+            self.assertFalse(service.procd_health(
+                service.INSTALL_ROOT, manager.bootstrap, manager,
+                verified_transaction=True, validated_registry=registry,
+                verified_mount_identity=mount_identity))
+
+    def test_verified_transaction_health_requires_transaction_context(self):
+        cases = ((None, {}, {"device": 1}),
+                 (mock.Mock(), None, {"device": 1}),
+                 (mock.Mock(), {}, None))
+        for recovery_manager, registry, mount_identity in cases:
+            with self.subTest(recovery_manager=recovery_manager is not None,
+                              registry=registry is not None,
+                              mount_identity=mount_identity is not None):
+                with mock.patch.object(service, "_read_registry_metadata",
+                                       side_effect=AssertionError("no read is needed")), \
+                        mock.patch.object(service, "_read_registry",
+                                          side_effect=AssertionError("full read is forbidden")):
+                    self.assertFalse(service.procd_health(
+                        service.INSTALL_ROOT, object(), recovery_manager,
+                        verified_transaction=True, validated_registry=registry,
+                        verified_mount_identity=mount_identity))
+
+    def test_activation_health_reuses_post_verified_registry_with_live_process_probe(self):
+        manager = mock.Mock()
+        mount_identity = {"device": 77, "mount": {"mount_id": "42"}}
+        manager.bootstrap._update_mount_identity.return_value = mount_identity
+        with service.feature_profile("mainsail"):
+            registry = {"features": {"mainsail": {
+                "transaction_state": "active",
+                "service_resources": [
+                    {"path": path} for path in service.procd_resource_paths(True)],
+            }}}
+            processes = [{
+                "argv": ["server", str(service.RUNTIME_PORT)],
+                "executable": os.path.realpath(sys.executable),
+            }]
+        with service.feature_profile("mainsail"), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  side_effect=AssertionError("activation snapshot must be reused")), \
+                mock.patch.object(service, "_verify_feature_scope",
+                                  side_effect=AssertionError("scope was verified before readiness")), \
+                mock.patch.object(service, "_verify_procd_entry_metadata",
+                                  side_effect=AssertionError("resources were verified before polling")), \
+                mock.patch.object(service, "_package_sha_from_feature",
+                                  return_value="a" * 64), \
+                mock.patch.object(service, "_find_processes", return_value=processes) as find, \
+                mock.patch.object(service, "probe_health", return_value=True) as probe:
+            self.assertTrue(service.procd_health(
+                service.INSTALL_ROOT, manager.bootstrap, manager,
+                verified_transaction=True, validated_registry=registry,
+                verified_mount_identity=mount_identity))
+        find.assert_called_once_with(
+            service.INSTALL_ROOT, None, "/proc", procd=True,
+            verify_executable_content=False)
+        probe.assert_called_once_with(4409, "a" * 64)
 
     def test_all_service_managed_features_use_the_same_light_health_scope(self):
         for feature_id in ("fluidd", "mainsail", "camera"):
@@ -1156,14 +1303,22 @@ class ProcdServiceContractTests(unittest.TestCase):
                 mock.patch.object(service, "_replace_journal"), \
                 mock.patch.object(service, "_clear_procd_journal"), \
                 mock.patch.object(service, "_call_procd"), \
-                mock.patch.object(service, "_verify_feature_scope") as verify_scope, \
+                mock.patch.object(service, "_verify_feature_scope", return_value={
+                    "features": {"fluidd": {"service_resources": [
+                        {"path": path} for path in service.procd_resource_paths(True)]}}
+                }) as verify_scope, \
+                mock.patch.object(service, "_verify_procd_entry_metadata"), \
                 mock.patch.object(service, "procd_health", return_value=True) as health:
             manager.bootstrap.load_json_unique.side_effect = lambda _: dict(write.call_args.args[2])
             self.assertTrue(service.activate_procd(install_path, manager,
                                                   confirm=lambda _: True))
         self.assertEqual(publish.call_args.args[2], write.call_args.args[2]["transaction"])
         verify_scope.assert_any_call(manager, "fluidd")
-        health.assert_any_call(install_path, manager.bootstrap, manager)
+        health.assert_called_once_with(
+            install_path, manager.bootstrap, manager,
+            verified_transaction=True,
+            validated_registry=verify_scope.return_value,
+            verified_mount_identity=manager.bootstrap._update_mount_identity.return_value)
         progress = [call.args[0] for call in manager.ui.progress.call_args_list]
         self.assertTrue(any("procd start command" in item for item in progress))
         self.assertTrue(any("service readiness" in item and "health checks" in item

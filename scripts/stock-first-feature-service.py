@@ -769,12 +769,29 @@ def prepare_camera_files(binary_path, printer_host, *, expected_sha256=None,
 
 
 def fluidd_presentation_metadata(files, app_root, *, system_root="/",
-                                 mounts_module=None, server_source=None):
+                                 mounts_module=None, server_source=None,
+                                 validated_registry=None,
+                                 verified_mount_identity=None):
     """Bind a Fluidd package to the verified native ROM/reference and route."""
     if FEATURE_ID != "fluidd":
         raise FeatureError("Only the Full Fluidd profile owns the native route")
     bootstrap = _load_bootstrap_module(app_root)
-    registry_path, registry = _read_registry(bootstrap, app_root)
+    if validated_registry is None:
+        if verified_mount_identity is not None:
+            raise FeatureError("A mount identity requires a verified ownership snapshot")
+        _registry_path, registry = _read_registry(bootstrap, app_root)
+    else:
+        # Core update may pass the registry it fully verified under its
+        # operation lock, after checking the unchanged installation-tree and
+        # mount identities. Revalidate its structure here, while avoiding a
+        # second content hash of every unrelated core and feature file.
+        if (not isinstance(verified_mount_identity, dict) or
+                bootstrap._update_mount_identity(os.path.dirname(
+                    os.path.abspath(app_root))) != verified_mount_identity):
+            raise FeatureError("The verified Fluidd presentation mount changed")
+        bootstrap.validate_registry_data(
+            validated_registry, app_root, verify_files=False)
+        registry = validated_registry
     core_entry = registry["features"].get("stock-first-core", {})
     if core_entry.get("transaction_state") != "committed":
         raise FeatureError("The installed core and approved reference are unavailable")
@@ -923,9 +940,9 @@ def _verify_feature_scope(recovery_manager, feature_id, *,
     verifier = getattr(recovery_manager, "_verify_feature_scope", None)
     if not callable(verifier):
         raise FeatureError("Operation-specific ownership verification is unavailable")
-    verifier(feature_id, verify_recovery_support=verify_recovery_support,
-             verify_content=verify_content,
-             validated_registry=validated_registry)
+    return verifier(feature_id, verify_recovery_support=verify_recovery_support,
+                    verify_content=verify_content,
+                    validated_registry=validated_registry)
 
 
 def _core_owned_source(registry, app_root, relative, *, verify_content=True):
@@ -1365,6 +1382,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
     udisk_root = os.path.dirname(os.path.abspath(app_root))
     with core.operation_lock(udisk_root):
         recovery_manager._require_no_owned_exchange()
+        transaction_mount_identity = core._update_mount_identity(udisk_root)
         registry_path, registry = _read_registry_metadata(core, app_root)
         _verify_feature_scope(recovery_manager, FEATURE_ID)
         try:
@@ -1429,7 +1447,14 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         _replace_journal(core, journal_path, udisk_root, journal)
         if fault_hook:
             fault_hook("registry-enabled")
-        _verify_feature_scope(recovery_manager, FEATURE_ID)
+        verified_registry = _verify_feature_scope(recovery_manager, FEATURE_ID)
+        if core._update_mount_identity(udisk_root) != transaction_mount_identity:
+            raise FeatureError("The UDISK mount changed during feature activation")
+        verified_feature = verified_registry.get("features", {}).get(FEATURE_ID)
+        if not isinstance(verified_feature, dict):
+            raise FeatureError("The enabled feature registry was not verified")
+        for item in verified_feature.get("service_resources", []):
+            _verify_procd_entry_metadata(item)
         _clear_procd_journal(core, journal_path, udisk_root)
         try:
             start_command_started = time.perf_counter()
@@ -1444,7 +1469,11 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             health_checks = 0
             while time.monotonic() < deadline:
                 health_checks += 1
-                if procd_health(app_root, core, recovery_manager):
+                if procd_health(
+                        app_root, core, recovery_manager,
+                        verified_transaction=True,
+                        validated_registry=verified_registry,
+                        verified_mount_identity=transaction_mount_identity):
                     _report_procd_timing(
                         recovery_manager, "service readiness",
                         time.perf_counter() - health_started,
@@ -1466,25 +1495,42 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
 
 
 def procd_health(app_root, bootstrap, recovery_manager=None, *,
-                 verified_transaction=False):
+                 verified_transaction=False, validated_registry=None,
+                 verified_mount_identity=None):
     try:
-        if recovery_manager is None and not verified_transaction:
+        if verified_transaction:
+            # Activation holds the operation lock and passes the registry
+            # returned by a full post-publication feature verification. The
+            # activation path also verifies the exact service resources once
+            # before polling. Re-reading every owned feature path on every
+            # readiness retry adds repeated UDISK metadata I/O without adding
+            # protection; live process and HTTP readiness are still checked on
+            # every poll. Ordinary/user health checks never pass this snapshot.
+            if (recovery_manager is None or
+                    not isinstance(validated_registry, dict) or
+                    not isinstance(verified_mount_identity, dict)):
+                return False
+            udisk_root = os.path.dirname(os.path.abspath(app_root))
+            if bootstrap._update_mount_identity(udisk_root) != verified_mount_identity:
+                return False
+            registry = validated_registry
+        elif recovery_manager is None:
             _path, registry = _read_registry(bootstrap, app_root)
         else:
             _path, registry = _read_registry_metadata(bootstrap, app_root)
-            if recovery_manager is not None:
-                _verify_feature_scope(
-                    recovery_manager, FEATURE_ID, verify_content=False,
-                    verify_recovery_support=False,
-                    validated_registry=registry)
+            _verify_feature_scope(
+                recovery_manager, FEATURE_ID, verify_content=False,
+                verify_recovery_support=False,
+                validated_registry=registry)
         feature = registry["features"].get(FEATURE_ID)
         if not feature or feature.get("transaction_state") != "active":
             return False
         if set(item["path"] for item in feature.get("service_resources", [])) != set(
                 procd_resource_paths(True)):
             return False
-        for item in feature["service_resources"]:
-            _verify_procd_entry_metadata(item)
+        if not verified_transaction:
+            for item in feature["service_resources"]:
+                _verify_procd_entry_metadata(item)
         if FEATURE_ID == "fluidd":
             return _fluidd_route_is_healthy(
                 app_root, bootstrap, registry, verify_content=False)

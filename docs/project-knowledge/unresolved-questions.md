@@ -1,5 +1,21 @@
 # Unresolved questions
 
+## Master Assignment 04 — outstanding performance evidence (12 December 2026)
+
+- Candidate .54-dev/recovery-v55 has not yet passed CI, been packaged, or run
+  on target. Will its complete update and Mainsail activation totals meet 120 s
+  and 15 s, respectively, and what exact phase durations will be emitted?
+- The old 5.739-second startup's unaccounted portion remains unknown because
+  there is no retained raw invocation or phase trace. The separately measured
+  .53/v54 startup was 2.900 s; it does not explain the old measurement.
+- The current approved-reference classification has explicit provenance and
+  conflicts produce untested status; stock integrity has no reusable
+  freshness-aware cache. Keep it `NOT AUDITED` unless a defensible cache
+  contract is implemented and validated. Dynamic printer/CFS data remains live.
+- The exact OrcaSlicer request producing the reported 4409 HTTP 404 remains
+  unknown; standard multipart upload compatibility does not reproduce that
+  client-specific failure.
+
 ## Master Assignment 04 — candidate performance verification (12 December 2026)
 
 - Does core .53/recovery v54 pass the complete 120-second physical core-update

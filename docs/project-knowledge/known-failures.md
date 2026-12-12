@@ -1,5 +1,22 @@
 # Known failures and recovery findings
 
+## Master Assignment 04 — current performance limits (12 December 2026)
+
+Physical .53/v54 core update took 123.645 s (**FAIL**, 120 s maximum); Mainsail
+activation took 39.333 s (**FAIL**, 15 s maximum). Candidate .54/v55 removes a
+repeated feature-scope walk from the activation readiness loop after the
+feature and registered service resources have been verified, while retaining
+live process and HTTP health probes and checking the UDISK mount identity.
+The target improvement is not yet measured. Exact target timing distribution
+must be read from candidate operation output; no duration is inferred from the
+old 5.739-second startup interval.
+
+History review found the missing menu fields were an accidental consequence
+of splitting display presentation away from expensive startup guards. The old
+5.739-second measurement cannot be decomposed: the repository retains neither
+the original command/session record nor phase timings. Current source timing
+can measure future launches but cannot reconstruct that old result.
+
 ## Master Assignment 04 — remaining measured lifecycle limits (12 December 2026)
 
 On installed core .52/recovery v53, the complete core update returned to the

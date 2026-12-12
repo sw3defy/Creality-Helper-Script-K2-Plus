@@ -1,5 +1,49 @@
 # Architecture decisions
 
+## Retain truthful startup metadata without startup audits
+
+The menu is a presentation path, not an integrity decision. It may show the
+build classification derived from the validated approved identity, but must
+label it reference-derived and compare it with currently detected native
+firmware facts; a conflict or changed/unrecognized firmware must invalidate
+that classification to `UNTESTED`. Printer state and CFS connection/capacity
+are dynamic and come from one bounded read-only native query; failed or
+contradictory data remains `UNKNOWN`. Do not reuse stale runtime results.
+Stock integrity remains `NOT AUDITED` unless a scope-, checker-, identity-,
+freshness-, and invalidation-aware result exists. Existing historical events
+do not meet that bar, and menu metadata must never satisfy or bypass a safety
+or integrity precondition.
+
+## Reuse readiness verification only inside the verified activation transaction
+
+After activation has fully verified the affected feature and published its
+exact registered service resources, readiness polling may reuse that in-memory
+registry snapshot only while the activation operation lock is held and the
+UDISK mount identity is unchanged. The lock prevents concurrent Helper Script
+ownership changes; the activation path checks its mount identity on each
+readiness attempt before using the snapshot. Check registered service resources
+once before polling, then check live process identity and the service's live
+health endpoint on every readiness attempt. A caller cannot request this fast
+path without a recovery manager, validated transaction snapshot, and mount
+identity.
+Ordinary/user health checks continue to load metadata and verify the affected
+feature scope; boot-time service startup continues to verify the installation
+and actual distribution before binding its listener. This scopes repeated
+poll work without weakening startup or mutation guards.
+
+## Reuse the core-update registry snapshot for Fluidd presentation preparation
+
+The core update may pass the registry it fully verified under its operation
+lock into Fluidd presentation metadata preparation only after the operation-
+scoped live-stock check confirms that the installation-tree and UDISK mount
+identities are unchanged. The presentation helper revalidates registry
+structure and the current mount identity, and still checks the exact Fluidd
+assets, native ROM/reference relationship, route, and derived public-tree
+digest. It skips only the second full content hash of unrelated installed
+files. Missing or changed mount identity fails closed. This snapshot is
+transaction-local and cannot be used for menu status, future operations, or
+mandatory integrity/safety checks.
+
 ## Journal-bound scope for procd enable/disable registry publication
 
 Only a single exact Fluidd or Mainsail transition between active and disabled

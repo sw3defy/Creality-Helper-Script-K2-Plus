@@ -477,6 +477,16 @@ requested allocation is implemented.
   transaction, independent recovery, and hardware safety gates all pass.
   Options 03–05 remain locked until their own package, lifecycle, recovery, and
   physical acceptance requirements pass.
+- Preserve the required main-menu device metadata during performance work:
+  firmware build classification from the validated approved-reference identity
+  (clearly labeled as cached/reference-derived), current printer state and CFS
+  connection/capacity from a bounded read-only native query, and stock integrity
+  as `NOT AUDITED` unless a valid, scoped, freshness-aware cached audit exists.
+  Unavailable or contradictory facts remain `UNKNOWN` or untested. Invalidate
+  reference-derived results when the approved identity or current native
+  firmware facts conflict. Never reuse menu metadata to bypass a safety,
+  ownership, compatibility, or integrity check. Do not remove these fields to
+  meet a startup target; optimize their queries while retaining truthful status.
 
 ## Runtime and validation
 

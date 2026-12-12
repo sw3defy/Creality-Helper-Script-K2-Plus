@@ -1,5 +1,32 @@
 # Development changelog
 
+## Master Assignment 04 continuation — readiness scope and metadata retention (12 December 2026)
+
+- Candidate core `0.3.54-dev` / recovery `v55` passes focused offline tests
+  87/87 in Ubuntu WSL/Python 3.14.4 (0.321 s). Activation readiness reuses its
+  full post-publication feature verification only inside the locked
+  transaction and checks the UDISK mount identity; Fluidd presentation
+  preparation reuses the already verified registry only after the tree/mount
+  checks and continues validating its exact route, assets, reference and
+  public-tree digest.
+- Menu metadata remains available and truthful: cached/reference-derived
+  firmware build classification, live state and CFS capacity from one bounded
+  native query, and stock integrity `NOT AUDITED`. History review found
+  `f7ce0f8` removed the fields during the metadata-only startup split,
+  `8266cc0` restored device facts while leaving validation as `NOT AUDITED`
+  and omitting live runtime facts, and `269058b` restored the full presentation.
+- The earlier 5.739-second startup has no saved invocation or phase trace; its
+  unaccounted interval remains unknown. The latest installed .53/v54 prompt
+  measurement was 2.900 seconds, within the 3-second maximum but above the
+  1-second preferred goal.
+- Candidate .54/v55 has not yet been committed, passed CI, packaged or measured
+  on target. The measured .53/v54 core update (123.645 s) and Mainsail
+  activation (39.333 s) remain FAIL against 120 s and 15 s limits. No change
+  removes or bypasses operation safety/integrity checks.
+- Final consolidated local regression passed 493 tests with 8 existing
+  Node.js-dependent skips in 30.814 s on Ubuntu WSL/Python 3.14.4 using a
+  root-owned ext4 archive fixture. This is offline evidence only.
+
 ## Master Assignment 04 continuation — scoped registry validation (12 December 2026)
 
 - Candidate core 0.3.53-dev / recovery v54 recognizes only a precise

@@ -1,5 +1,42 @@
 # Verified findings
 
+## Master Assignment 04 — performance continuation (12 December 2026)
+
+Current source candidate core `0.3.54-dev` / recovery `v55` passes the focused
+service, Fluidd presentation/update, and menu metadata regressions 87/87 in
+0.321 s on Ubuntu WSL/Python 3.14.4 from a root-owned ext4 Git-archive fixture.
+Readiness reuse occurs only after complete affected-feature verification while
+the operation lock is held, and the fast path checks the current UDISK mount
+identity before reusing the snapshot. Core update presentation consumes the
+already verified registry only after unchanged install-tree and mount checks;
+its exact Fluidd asset, route, native-reference, and derived public-tree
+validation remains in place. These are source/test findings, not measured
+target savings.
+
+The consolidated local suite also passed 493 tests with eight existing
+Node.js-dependent skips in 30.814 seconds on Ubuntu WSL/Python 3.14.4 from a
+root-owned ext4 archive fixture. The skips are environment-dependent; they are
+not reported as passes. GitHub Actions on the project's two configured Python
+versions have not yet run for this candidate.
+
+The source-history review confirms: `f7ce0f8` separated menu presentation
+from startup integrity scans and removed live state probes; `8266cc0` restored
+device facts but explicitly set firmware build validation to `NOT AUDITED`
+and left printer/CFS runtime facts absent; `269058b` reintroduced approved-
+reference build classification, a single bounded live Moonraker query, and
+explicitly unaudited stock status. `7cdca2e` routed an existing installed
+launch directly to the read-only menu path. The historical 5.739-second
+startup has no raw invocation or phase trace, so the exact unaccounted interval
+cannot be attributed. A separate .53/v54 target observation reached the first
+prompt in 2.900 s and emitted registry, identity, live-query, and render phase
+timings; they were not a complete additive decomposition.
+
+Menu fields retain distinct provenance: reference-derived build class is
+labeled cached; printer/CFS status is live and becomes `UNKNOWN` on failed or
+malformed native responses; stock integrity remains `NOT AUDITED` because the
+available historical records lack reliable scope/freshness/invalidation
+metadata. None of these display values satisfy or bypass transaction guards.
+
 ## Master Assignment 04 — scoped procd registry transition (12 December 2026)
 
 Source review of the .52 production disable path found that `atomic_registry_update`
