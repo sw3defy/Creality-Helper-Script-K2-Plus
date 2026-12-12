@@ -1,5 +1,16 @@
 # Architecture decisions
 
+## Measure service lifecycle phases before optimizing bounded waits
+
+Physical operation totals include the complete menu lifecycle; an inner file
+transaction timer cannot stand in for the user-visible operation duration.
+When procd-managed feature timings exceed limits, separately report the procd
+stop/start call, start-to-healthy interval, health-attempt count, and complete
+enable/disable operation time. Preserve native service supervision and current
+fail-closed health/readiness bounds until target timings identify a safe,
+specific optimization. Do not reduce a timeout simply to force an operation
+under its timing target.
+
 ## Pre-publication core-update failure verification
 
 If a core update fails before its durable journal/publication boundary, the

@@ -35,6 +35,15 @@ CAMERA_SPEC.loader.exec_module(camera_gateway)
 
 
 class CameraLifecycleOrderingTests(unittest.TestCase):
+    def test_procd_disable_confirmation_names_selected_feature(self):
+        for feature_id, label in (("fluidd", "Fluidd"),
+                                  ("mainsail", "Mainsail"),
+                                  ("camera", "Camera Support")):
+            with service.feature_profile(feature_id):
+                self.assertEqual(
+                    service._disable_procd_confirmation(),
+                    "Disable and stop the independently owned {} service?".format(label))
+
     def test_procd_health_timeout_names_the_selected_feature(self):
         with service.feature_profile("camera"):
             self.assertEqual(
@@ -1113,6 +1122,9 @@ class ProcdServiceContractTests(unittest.TestCase):
         self.assertEqual([x[0] for x in changes.mock_calls],
                          ["procd", "publish", "remove", "remove", "remove"])
         self.assertEqual(changes.publish.call_args.args[-2:], (False, []))
+        progress = [call.args[0] for call in manager.ui.progress.call_args_list]
+        self.assertTrue(any("procd stop command" in item for item in progress))
+        self.assertTrue(any("disable total" in item for item in progress))
 
     def test_procd_loads_bootstrap_from_production_install_layout(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1152,6 +1164,11 @@ class ProcdServiceContractTests(unittest.TestCase):
         self.assertEqual(publish.call_args.args[2], write.call_args.args[2]["transaction"])
         verify_scope.assert_any_call(manager, "fluidd")
         health.assert_any_call(install_path, manager.bootstrap, manager)
+        progress = [call.args[0] for call in manager.ui.progress.call_args_list]
+        self.assertTrue(any("procd start command" in item for item in progress))
+        self.assertTrue(any("service readiness" in item and "health checks" in item
+                            for item in progress))
+        self.assertTrue(any("enable total" in item for item in progress))
         moonraker.probe_native_runtime.assert_called_once_with(timeout=1.0)
         moonraker.inspect_installed.assert_not_called()
 

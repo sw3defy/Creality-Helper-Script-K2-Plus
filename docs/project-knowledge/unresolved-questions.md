@@ -17,6 +17,13 @@
   removed, but the measured savings and 60-second physical operation limit
   await a later necessary deployment/operation. Do not repeat an update only
   to profile it.
+- The latest physical Mainsail update is 95.119 s (**FAIL**); disable is 24.753
+  s (**FAIL**), while activation is 53.274 s (**PASS at maximum**). A source
+  candidate now emits procd stop/start and readiness timings and skips an
+  update only when its pinned package and every owned file/mode are unchanged.
+  It has not been deployed. Measure an exact no-op update and inspect phase
+  timings from a changed-package or enable/disable action before proposing a
+  timeout or lifecycle optimization.
 - Standard upload API tests succeeded on both ports, but OrcaSlicer's exact
   HTTP request and the previously reported 4409 404 remain unobserved. Keep
   this client-specific acceptance pending until the client can be tested or

@@ -1,5 +1,42 @@
 # Verified findings
 
+## Master Assignment 04 — Mainsail lifecycle timing (12 December 2026)
+
+During a controlled non-motion target test, the production Mainsail disable
+operation returned to the menu in 24.753 seconds and reactivation in 53.274
+seconds. Disable exceeded its 15-second maximum; activation met the 60-second
+maximum. Mainsail was left active. A separately measured update took 95.119
+seconds, including a 13.782-second static transaction. The 78.027-second sum
+of separately measured disable and activation is close to, but does not exactly
+partition, the update's 81.337 seconds outside its inner timer.
+
+Read-only checks on the target measured native state/API probes below 0.2
+seconds, feature-scope verification at 1.734 seconds, Mainsail distribution
+validation at 1.517 seconds for 193 files, and the Mainsail process probe at
+0.183 seconds. Registry content validation was 4.117 seconds; metadata-only
+validation was 0.565 seconds. These timings show that the named probes do not
+individually account for the operation duration. The procd stop command is
+bounded to 20 seconds in source and post-start readiness to 45 seconds; exact
+target consumption was not captured in the preceding run.
+
+Candidate .52-dev/v53 adds operation-level procd stop/start and readiness timing
+with attempt counts, and uses the selected feature name in the disable prompt.
+72 focused offline procd, lifecycle, and Mainsail tests passed on Ubuntu WSL
+Python 3.14.4 in 0.717 seconds on a root-owned ext4 scratch checkout. This is
+source/test evidence only; the candidate is not yet installed and no target
+performance gain is established.
+
+The candidate additionally skips Mainsail lifecycle mutation only when its
+verified pinned incoming payload exactly equals the active ownership record by
+version, complete path set, digest, and mode. It repeats relevant ownership
+validation while holding the operation lock and refuses to skip with a pending
+transaction. The consolidated focused run passed 75 tests in 0.945 seconds.
+Read-only target evidence reports Mainsail 2.19.0 active, the installed
+manifest's package digest equal to the pinned official digest, 193 assets, and
+the installed server source hash equal to both its ownership entry and the
+candidate source. These observations support applying the exact no-op guard;
+the actual no-op menu timing has not yet been measured.
+
 ## Master Assignment 04 — restore truthful menu metadata (12 December 2026)
 
 Source history shows that commit `f7ce0f8` deliberately separated menu

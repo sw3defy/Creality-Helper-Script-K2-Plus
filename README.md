@@ -2,6 +2,15 @@
 
 ## Master Assignment 04 — performance and upload follow-up (12 December 2026)
 
+The latest physical Mainsail update measured 95.119 seconds (FAIL against the
+60-second maximum); a separate disable measured 24.753 seconds (FAIL against
+15 seconds) and reactivation 53.274 seconds (within the 60-second maximum).
+The target currently has Mainsail active. Source candidate 0.3.52-dev / recovery
+v53 adds procd phase timings, fixes the Mainsail disable prompt label, and
+avoids lifecycle mutation only when the pinned Mainsail payload exactly matches
+all installed owned file digests and modes. It is not installed, and no target
+performance gain is claimed.
+
 Core 0.3.51-dev / recovery v52 is installed. A normal target launcher run
 reported 2.543 seconds from startup through the first prompt, within the
 3-second maximum; the first-render phase was 2.527 seconds. The rendered menu included cached approved-reference firmware

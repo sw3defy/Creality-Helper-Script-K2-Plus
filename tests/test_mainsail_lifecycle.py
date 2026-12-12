@@ -229,6 +229,58 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
     def setUp(self):
         service.configure_feature("mainsail")
 
+    def test_exact_pinned_payload_comparison_is_path_digest_and_mode_scoped(self):
+        payload = {
+            "features/mainsail/server.py": (b"server", hashlib.sha256(b"server").hexdigest(), 0o600),
+            "features/mainsail/www/index.html": (b"index", hashlib.sha256(b"index").hexdigest(), 0o600),
+        }
+        feature = {"version": "2.19.0", "owned_paths": [
+            {"path": path, "sha256": entry[1], "mode": entry[2]}
+            for path, entry in payload.items()]}
+        self.assertTrue(service._feature_payload_matches_registry(
+            feature, "mainsail", "2.19.0", payload))
+        self.assertFalse(service._feature_payload_matches_registry(
+            feature, "mainsail", "2.20.0", payload))
+        altered = dict(payload)
+        altered["features/mainsail/www/index.html"] = (
+            b"changed", hashlib.sha256(b"changed").hexdigest(), 0o600)
+        self.assertFalse(service._feature_payload_matches_registry(
+            feature, "mainsail", "2.19.0", altered))
+        altered_path = dict(payload)
+        altered_path["features/mainsail/extra.js"] = (
+            b"extra", hashlib.sha256(b"extra").hexdigest(), 0o600)
+        self.assertFalse(service._feature_payload_matches_registry(
+            feature, "mainsail", "2.19.0", altered_path))
+
+    def test_identical_pinned_update_skips_stop_and_republication(self):
+        payload = {
+            "features/mainsail/server.py": (b"server", hashlib.sha256(b"server").hexdigest(), 0o600),
+            "features/mainsail/manifest.json": (b"manifest", hashlib.sha256(b"manifest").hexdigest(), 0o600),
+        }
+        feature = {"version": "2.19.0", "transaction_state": "active",
+                   "owned_paths": [
+                       {"path": path, "sha256": entry[1], "mode": entry[2]}
+                       for path, entry in payload.items()]}
+        registry = {"features": {"mainsail": feature}}
+        recovery = mock.Mock()
+        recovery.bootstrap.operation_lock.return_value = mock.MagicMock()
+        lifecycle = service.MainsailLifecycle(service.INSTALL_ROOT, recovery)
+        with mock.patch.object(service, "_read_registry_metadata",
+                                return_value=("registry", registry)), \
+                mock.patch.object(service, "_verify_feature_scope"), \
+                mock.patch.object(service, "_core_owned_source", return_value="recovery-server"), \
+                mock.patch.object(service, "prepare_fluidd_files", return_value=payload), \
+                mock.patch.object(service, "disable_procd") as disable, \
+                mock.patch.object(service, "activate_procd") as activate:
+            self.assertTrue(lifecycle.update("pinned-mainsail.zip",
+                                             confirm=lambda _message: True))
+        disable.assert_not_called()
+        activate.assert_not_called()
+        recovery.bootstrap.operation_lock.assert_called_once_with(recovery.udisk_root)
+        recovery._require_no_owned_exchange.assert_called_once_with()
+        recovery.transact_static_feature.assert_not_called()
+        recovery.ui.progress.assert_called_once()
+
     def test_exact_service_identity_and_resources(self):
         self.assertEqual(service.FEATURE_ID, "mainsail")
         self.assertEqual(service.FEATURE_VERSION, "2.19.0")

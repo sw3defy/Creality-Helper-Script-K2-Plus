@@ -1304,6 +1304,45 @@ def _clear_procd_journal(bootstrap, path, udisk_root):
     bootstrap._sync_directory(udisk_root)
 
 
+def _report_procd_timing(recovery_manager, stage, elapsed, *, detail=None):
+    reporter = getattr(getattr(recovery_manager, "ui", None), "progress", None)
+    if not callable(reporter):
+        return
+    suffix = " ({})".format(detail) if detail else ""
+    reporter("[TIME] {} {}: {:.3f}s{}".format(
+        FEATURE_LABEL, stage, elapsed, suffix))
+
+
+def _disable_procd_confirmation():
+    return "Disable and stop the independently owned {} service?".format(FEATURE_LABEL)
+
+
+def _feature_payload_matches_registry(feature, feature_id, version, files):
+    """Return true only when an incoming pinned payload exactly matches ownership."""
+    if (not isinstance(feature, dict) or feature.get("version") != version or
+            not isinstance(feature.get("owned_paths"), list) or
+            not isinstance(files, dict) or not files):
+        return False
+    prefix = "features/{}/".format(feature_id)
+    installed = {}
+    for item in feature["owned_paths"]:
+        if (not isinstance(item, dict) or
+                not isinstance(item.get("path"), str) or
+                not item["path"].startswith(prefix) or
+                item["path"] in installed):
+            return False
+        installed[item["path"]] = (item.get("sha256"), item.get("mode"))
+    incoming = {}
+    for path, entry in files.items():
+        if (not isinstance(path, str) or not path.startswith(prefix) or
+                not isinstance(entry, tuple) or len(entry) != 3 or
+                path in incoming):
+            return False
+        _data, digest, mode = entry
+        incoming[path] = (digest, mode)
+    return bool(incoming) and installed == incoming
+
+
 def _call_procd(action, *, runner=subprocess.run):
     result = runner([PROCD_INIT, action], check=False,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -1368,6 +1407,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                 "Enable and start official {} v{} under native procd?".format(
                     FEATURE_LABEL, FEATURE_VERSION)):
             return False
+        operation_started = time.perf_counter()
         prior = list(feature.get("service_resources", []))
         journal = {
             "schema": 1, "feature": FEATURE_ID,
@@ -1392,12 +1432,32 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         _verify_feature_scope(recovery_manager, FEATURE_ID)
         _clear_procd_journal(core, journal_path, udisk_root)
         try:
-            _call_procd("start", runner=runner)
+            start_command_started = time.perf_counter()
+            try:
+                _call_procd("start", runner=runner)
+            finally:
+                _report_procd_timing(
+                    recovery_manager, "procd start command",
+                    time.perf_counter() - start_command_started)
             deadline = time.monotonic() + health_wait
+            health_started = time.perf_counter()
+            health_checks = 0
             while time.monotonic() < deadline:
+                health_checks += 1
                 if procd_health(app_root, core, recovery_manager):
+                    _report_procd_timing(
+                        recovery_manager, "service readiness",
+                        time.perf_counter() - health_started,
+                        detail="{} health checks".format(health_checks))
+                    _report_procd_timing(
+                        recovery_manager, "enable total",
+                        time.perf_counter() - operation_started)
                     return True
                 sleep_fn(0.1)
+            _report_procd_timing(
+                recovery_manager, "service readiness timeout",
+                time.perf_counter() - health_started,
+                detail="{} health checks".format(health_checks))
             raise FeatureError(_procd_health_timeout_message())
         except BaseException:
             disable_procd(app_root, recovery_manager, confirm=lambda _message: True,
@@ -1462,8 +1522,9 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             raise FeatureError("Legacy process state requires explicit lifecycle migration")
         resources = feature.get("service_resources", [])
         if not (confirm or recovery_manager.ui.confirm)(
-                "Disable and stop the independently owned Fluidd service?"):
+                _disable_procd_confirmation()):
             return False
+        operation_started = time.perf_counter()
         for item in resources:
             _verify_procd_entry(item)
         journal_path = _write_procd_journal(core, udisk_root, {
@@ -1473,7 +1534,13 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             "prior_registry_digest": core.registry_digest(registry),
             "prior_feature": json.loads(json.dumps(feature)),
         })
-        _call_procd("stop", runner=runner)
+        stop_started = time.perf_counter()
+        try:
+            _call_procd("stop", runner=runner)
+        finally:
+            _report_procd_timing(
+                recovery_manager, "procd stop command",
+                time.perf_counter() - stop_started)
         if FEATURE_ID == "fluidd" and feature.get("presentation"):
             restore_registered_fluidd_route(app_root, registry=registry)
         # The registry publisher validates the current live ownership records.
@@ -1494,6 +1561,9 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
         _replace_journal(core, journal_path, udisk_root, journal)
         _verify_feature_scope(recovery_manager, FEATURE_ID)
         _clear_procd_journal(core, journal_path, udisk_root)
+        _report_procd_timing(
+            recovery_manager, "disable total",
+            time.perf_counter() - operation_started)
         return True
 
 
@@ -2540,7 +2610,8 @@ class FluiddLifecycle:
             raise FeatureError("Only the pinned official {} v{} package is accepted".format(
                 FEATURE_LABEL, FEATURE_VERSION))
         _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
-        _verify_feature_scope(self.recovery, FEATURE_ID)
+        if FEATURE_ID != "mainsail":
+            _verify_feature_scope(self.recovery, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Fluidd is not installed")
@@ -2549,15 +2620,39 @@ class FluiddLifecycle:
                     FEATURE_LABEL)):
             return False
         was_active = feature.get("transaction_state") == "active"
+        files = None
+        feature_metadata = None
+        if FEATURE_ID == "mainsail":
+            with self.bootstrap.operation_lock(self.recovery.udisk_root):
+                self.recovery._require_no_owned_exchange()
+                _registry_path, registry = _read_registry_metadata(
+                    self.bootstrap, self.app_root)
+                _verify_feature_scope(self.recovery, FEATURE_ID)
+                feature = registry["features"].get(FEATURE_ID)
+                if not feature:
+                    raise FeatureError("Mainsail is not installed")
+                server_source = _core_owned_source(
+                    registry, self.app_root, RECOVERY_SERVER_REL)
+                files = prepare_fluidd_files(
+                    archive_path, expected_sha256, server_source=server_source)
+                if _feature_payload_matches_registry(
+                        feature, FEATURE_ID, FEATURE_VERSION, files):
+                    reporter = getattr(self.recovery.ui, "progress", None)
+                    if callable(reporter):
+                        reporter("{} is already at the verified v{} package; no files changed.".format(
+                            FEATURE_LABEL, FEATURE_VERSION))
+                    return True
+                was_active = feature.get("transaction_state") == "active"
         if was_active:
             disabled = self.disable(confirm=lambda _message: True)
             if not disabled:
                 return False
         try:
-            server_source = _core_owned_source(
-                registry, self.app_root, RECOVERY_SERVER_REL)
-            files = prepare_fluidd_files(
-                archive_path, expected_sha256, server_source=server_source)
+            if files is None:
+                server_source = _core_owned_source(
+                    registry, self.app_root, RECOVERY_SERVER_REL)
+                files = prepare_fluidd_files(
+                    archive_path, expected_sha256, server_source=server_source)
             # An active Full Fluidd presentation overlays /usr/share/fluidd.
             # Verify its replacement metadata only after the owned route is
             # disabled and native Fluidd is visible again.

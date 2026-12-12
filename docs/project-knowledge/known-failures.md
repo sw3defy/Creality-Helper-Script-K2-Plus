@@ -9,6 +9,24 @@ when its owned dashboard assets changed. Those are historical timing facts;
 nested timers overlap, and no additive total is claimed. The MA04 candidate has
 not been deployed for a new timing measurement.
 
+The latest target Mainsail update took 95.119 seconds against the 60-second
+feature-update maximum. Its static transaction took 13.782 seconds; the other
+81.337 seconds were outside that timer. A separate production disable took
+24.753 seconds (15-second maximum) and reactivation took 53.274 seconds (60-
+second maximum). Their separate sum is 78.027 seconds, close to the update's
+outside-transaction interval, but it is not an exact same-run decomposition.
+Mainsail remained active after the test. The next candidate adds internal
+procd stop/start/readiness timers to identify the consumed intervals. Do not
+claim the source instrumentation reduced target time or lower safety/readiness
+timeouts without those measurements.
+
+Candidate .52-dev/v53 also avoids service disruption when a requested Mainsail
+update is already the exact installed pinned package. It performs package
+verification, then compares the full owned path/digest/mode set under the
+operation lock and returns early only on exact equality. This is a safe
+no-change optimization, not a fix for genuinely changed-package updates or the
+separate 24.753-second disable operation. Physical timing remains pending.
+
 The 0.3.50-dev / recovery-v51 candidate was attempted once on the target and
 failed closed before publication because the changed bootstrap component no
 longer matched the retained recovery-v51 support manifest. The updater

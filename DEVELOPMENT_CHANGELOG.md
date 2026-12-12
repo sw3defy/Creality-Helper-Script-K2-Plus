@@ -2,6 +2,20 @@
 
 ## Master Assignment 04 — metadata, update recovery, and performance (12 December 2026)
 
+- Latest physical Mainsail update measured 95.119 s (FAIL, 60 s limit). A
+  separate disable/reactivation measured 24.753 s (FAIL, 15 s) and 53.274 s
+  (PASS, 60 s maximum), respectively. Mainsail remains active. A focused .52-dev
+  / recovery-v53 candidate adds exact procd stop/start/readiness timing, fixes
+  the feature name in the disable confirmation, and skips lifecycle mutation
+  for an exact pinned-payload no-op update. It is not deployed; no target
+  performance improvement is claimed yet.
+- The 72 focused shared procd/lifecycle/Mainsail tests passed on Ubuntu WSL
+  Python 3.14.4 in 0.717 s in a root-owned ext4 scratch checkout. Targeted
+  Windows and WSL `/mnt/c` runs are unsuitable for POSIX ownership fixtures;
+  these environment failures were not treated as product regressions.
+- After the exact no-op update guard, the focused suite passed 75/75 in 0.945 s
+  on the same WSL/Python version and root-owned scratch fixture.
+
 - Core 0.3.51-dev / recovery v52 is installed. The target's regular menu launch
   reached the first prompt in 2.543 seconds (first-render phase 2.527 s) and
   showed cached approved-reference build
