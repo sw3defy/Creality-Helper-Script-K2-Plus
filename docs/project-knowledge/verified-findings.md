@@ -1,5 +1,46 @@
 # Verified findings
 
+## Master Assignment 03 — dashboard activation root cause and target-browser evidence (11 December 2026)
+
+Read-only inspection of the installed target showed that the Fluidd dashboard's
+camera card and Mainsail's webcam dashboard panel were already visible in their
+respective saved layouts. Both frontends received the same native Moonraker
+`Stock First Camera` webcam row. The row did not include the frontend-only
+`enabled` field because Creality Moonraker normalizes its webcam responses; the
+frontend therefore did not instantiate the dashboard player by default.
+
+Fluidd v1.38.1 had an additional URL-shape incompatibility. With the row's
+`/go2rtc/api/webrtc?src=k2plus`, the browser requested
+`/go2rtc/api/api/ws?src=k2plus` and the target returned 404. In a headless
+browser against the live target, the client-side base
+`/go2rtc/?src=k2plus` generated `/go2rtc/api/ws?src=k2plus`, upgraded with HTTP
+101, and played advancing 1920x1080 video. Mainsail v2.19.0 retained the
+registered `/go2rtc/api/webrtc?src=k2plus` URL, generated
+`/go2rtc/api/ws?src=k2plus&media=video`, upgraded with HTTP 101, and played
+advancing 1920x1080 video.
+
+The candidate activates only the unique reserved `Stock First Camera` row with
+the exact `webrtc-go2rtc` service and fixed `k2plus` snapshot/source. It sets
+the missing `enabled` flag in frontend memory. It applies the base-URL change
+only to Fluidd's client-side copy; it does not change Moonraker's record, any
+official Fluidd/Mainsail file, camera transport, or authentication. When the
+two dashboards ran in separate active headless Chrome processes, both streams
+continued advancing simultaneously over the same six-second sample (6.012 s
+and 6.014 s at 1920x1080). The first same-process multi-tab probe left Fluidd
+backgrounded and it did not create its WebRTC socket; separate active headless
+contexts removed that test artifact. The UI-only browser test does not yet
+verify the candidate HTTP script served by the printer; that remains pending
+after transactional frontend updates.
+
+The correction is served as a small same-origin script from the independently
+owned frontend response server, injected into a derived entry document before
+the official application bundle. The official assets remain byte-identical.
+This depends on the tested Vuex store paths in Fluidd 1.38.1 and Mainsail
+2.19.0; a future frontend release must retest the store shape and fail closed
+if it changes. Source and focused offline tests are candidate evidence; target
+installation and native camera coexistence remain pending.
+
+
 ## Master Assignment 02 — v43 physical timing and targeted service correction (11 December 2026)
 
 The directly recorded update of core 0.3.41-dev / recovery v43 completed

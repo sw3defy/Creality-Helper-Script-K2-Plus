@@ -22,6 +22,7 @@ MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 64 * 1024 * 1024
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
+DASHBOARD_CAMERA_PATH = "/__stock_first__/camera-dashboard-activation.js"
 DEFAULT_PORT = 4409
 MOONRAKER_HOST = "127.0.0.1"
 MOONRAKER_PORT = 7125
@@ -214,6 +215,84 @@ window.__stockFirstMoonrakerAuthBridge = true;
 })();
 '''
 
+# Creality Moonraker omits the frontend-only `enabled` bit from database rows.
+# Restore it only in the browser's derived state for the unique reserved camera
+# row. No native webcam/database data or official Mainsail asset is changed.
+DASHBOARD_CAMERA_JS = r'''(() => {
+"use strict";
+if (window.__stockFirstCameraDashboardActivation) return;
+const port = window.location.port;
+if (port !== "4408" && port !== "4409") return;
+const cameraName = "Stock First Camera";
+const expectedStream = "/go2rtc/api/webrtc?src=k2plus";
+const fluiddStream = "/go2rtc/?src=k2plus";
+let attachedStore = null;
+
+function activate(store) {
+  try {
+    const state = store && store.state;
+    const webcamState = port === "4408"
+      ? state && state.webcams
+      : state && state.gui && state.gui.webcams;
+    const webcams = webcamState && webcamState.webcams;
+    if (!Array.isArray(webcams)) return;
+    const matches = [];
+    webcams.forEach((camera, index) => {
+      if (camera && camera.name === cameraName &&
+          camera.service === "webrtc-go2rtc" &&
+          camera.snapshot_url === "/go2rtc/api/frame.jpeg?src=k2plus") {
+        matches.push({camera, index});
+      }
+    });
+    if (matches.length !== 1) return;
+    const {camera, index} = matches[0];
+    if (camera.stream_url !== expectedStream &&
+        !(port === "4408" && camera.stream_url === fluiddStream)) return;
+    const stream = port === "4408" ? fluiddStream : expectedStream;
+    if (camera.enabled === true && camera.stream_url === stream) return;
+    const replacement = Object.assign({}, camera, {
+      enabled: true,
+      stream_url: stream
+    });
+    if (port === "4408") webcams.splice(index, 1, replacement);
+    else webcamState.webcams = webcams.map((item, itemIndex) =>
+      itemIndex === index ? replacement : item);
+  } catch (_error) {
+    // Frontend internals may change; fail closed and leave native data intact.
+  }
+}
+
+function attach() {
+  const app = document.querySelector("#app");
+  const store = app && app.__vue__ && app.__vue__.$store;
+  if (!store || store === attachedStore || typeof store.subscribe !== "function") return;
+  attachedStore = store;
+  store.subscribe(() => activate(store));
+  activate(store);
+}
+
+window.__stockFirstCameraDashboardActivation = true;
+let attempts = 0;
+const timer = window.setInterval(() => {
+  attempts += 1;
+  attach();
+  if (attachedStore || attempts >= 120) window.clearInterval(timer);
+}, 250);
+})();
+'''
+
+
+def inject_frontend_scripts(page):
+    """Return a derived entry document with owned scripts, leaving assets intact."""
+    if not isinstance(page, bytes) or len(page) > MAX_INDEX_BYTES:
+        raise MainsailError("Mainsail entry document exceeds its limit")
+    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
+    if match is None:
+        raise MainsailError("Mainsail entry document has no head close tag")
+    tag = ("<script src=\"{}\"></script><script src=\"{}\"></script>".format(
+        AUTH_BRIDGE_PATH, DASHBOARD_CAMERA_PATH)).encode("ascii")
+    return page[:match.start()] + tag + page[match.start():]
+
 
 class MainsailError(RuntimeError):
     pass
@@ -347,6 +426,12 @@ def make_handler(root, manifest, files):
                 return
             if raw_path in CAMERA_HTTP_PATHS:
                 self._proxy_camera_http(head_only=head_only)
+                return
+            if raw_path == DASHBOARD_CAMERA_PATH:
+                if self.command not in ("GET", "HEAD"):
+                    self.send_error(405)
+                    return
+                self._serve(head_only=head_only)
                 return
             if (raw_path.startswith("/go2rtc/") or
                     raw_path.startswith("/__stock_first__/camera-")):
@@ -676,6 +761,17 @@ def make_handler(root, manifest, files):
                 if not head_only:
                     self.wfile.write(payload)
                 return
+            if decoded == DASHBOARD_CAMERA_PATH:
+                payload = DASHBOARD_CAMERA_JS.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if not head_only:
+                    self.wfile.write(payload)
+                return
             if ("\\" in decoded or "\x00" in decoded or
                     any(part == ".." for part in decoded.split("/"))):
                 self.send_error(404)
@@ -702,12 +798,7 @@ def make_handler(root, manifest, files):
                         page = stream.read(MAX_INDEX_BYTES + 1)
                     if len(page) > MAX_INDEX_BYTES:
                         raise MainsailError("Mainsail entry document exceeds its limit")
-                    match = re.search(rb"</head\s*>", page, re.IGNORECASE)
-                    if match is None:
-                        raise MainsailError("Mainsail entry document has no head close tag")
-                    tag = ("<script src=\"{}\"></script>".format(
-                        AUTH_BRIDGE_PATH)).encode("ascii")
-                    page = page[:match.start()] + tag + page[match.start():]
+                    page = inject_frontend_scripts(page)
                 self.send_response(200)
                 self.send_header("Content-Type", mimetypes.guess_type(target)[0] or
                                  "application/octet-stream")

@@ -1,5 +1,27 @@
 # Project knowledge
 
+## Current checkpoint — Master Assignment 03 camera dashboard integration (11 December 2026)
+
+The target currently runs Core 0.3.43-dev/recovery v45 with active Full Fluidd,
+Full Mainsail, and Camera Support. Read-only printer state is standby/Ready and
+Klipper ready; no owned transaction journal was found. The dashboard gap is
+reproduced in both installed frontends. Moonraker returns the reserved webcam
+row without the frontend-only `enabled` property, and Fluidd 1.38.1 derives a
+broken `/go2rtc/api/api/ws` route from the row's `/go2rtc/api/webrtc` URL.
+
+The candidate 0.3.44-dev/recovery v46 adapts only the exact reserved camera row
+in the independently owned Fluidd/Mainsail response servers. Mainsail keeps its
+working stream URL and gains the frontend-only `enabled` value; Fluidd gains
+that value plus `/go2rtc/?src=k2plus`, which its camera component maps to the
+owned `/go2rtc/api/ws` route. The native Moonraker webcam record and official
+frontend distribution remain unchanged. Focused offline tests pass; headless
+browser tests of the candidate script on the actual target demonstrated
+simultaneous advancing 1920x1080 video. Candidate source publication, CI,
+transactional feature updates, and browser verification through the installed
+response servers are pending. The core update is required because the current
+core owns the frontend server payload used by the normal feature update path.
+See the latest register, findings, known failures, and handover for evidence.
+
 ## Current Master Assignment 02 checkpoint — 11 December 2026
 
 Core 0.3.42-dev / recovery v44 is installed and its transaction is closed.

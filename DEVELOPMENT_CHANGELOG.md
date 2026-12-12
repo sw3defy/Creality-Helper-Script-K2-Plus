@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 03 — camera dashboard integration candidate — 11 December 2026
+
+- Confirmed why camera previews did not appear on the installed dashboards:
+  Creality Moonraker omits the frontend-only `enabled` webcam flag, and Fluidd
+  1.38.1 derives `/go2rtc/api/api/ws` from the existing stream URL.
+- Added a narrowly scoped script to the independently owned Fluidd and Mainsail
+  response servers. It activates only the reserved Stock First webcam in
+  browser state, fixes Fluidd's base path, and leaves Moonraker, official
+  frontend assets, camera transport, and user camera records unchanged.
+- Focused tests pass: 7 dashboard activation tests (1.264 s) and 8 existing
+  Fluidd auth-bridge tests (2.267 s). A headless test on the target demonstrated
+  simultaneous advancing 1920x1080 dashboard video in both frontends.
+- Source candidate is Core 0.3.44-dev / recovery v46. It is not yet installed;
+  CI, package identity, target preflight, transactional frontend updates, and
+  acceptance through the installed response servers remain pending.
+
+
 ## Master Assignment 02 — v45 physical performance acceptance — 12 December 2026
 
 - Core 0.3.43-dev / recovery v45 installed from CI-passed commit `99ffac2`

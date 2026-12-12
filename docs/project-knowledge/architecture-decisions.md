@@ -1,5 +1,25 @@
 # Architecture decisions
 
+## Master Assignment 03 — adapt dashboard camera state in owned response servers (11 December 2026)
+
+Use the existing independently owned Fluidd and Mainsail HTTP servers to add
+one same-origin activation script to their derived entry documents. Keep both
+official frontend distributions and the native Moonraker webcam database
+unchanged. The script recognizes only one exact reserved `Stock First Camera`
+row, restores its client-only `enabled` flag after Vuex webcam-list mutations,
+and changes only Fluidd's client-side go2rtc base URL to the path shape
+Fluidd 1.38.1 requires. Mainsail keeps its existing working stream URL. Do not
+rewrite user camera rows or alter camera selection/layout preferences.
+
+The current core owns these frontend response-server payloads and supplies
+them during feature updates. A confirmed, headless target-browser failure in
+the installed frontend stack cannot be corrected through Moonraker records or
+an ordinary dashboard preference, so the scoped Core 0.3.44-dev/recovery v46
+update is the supported route to deliver the new server payload, followed by
+transactional updates of only Fluidd and Mainsail. Do not reinstall go2rtc or
+change native Moonraker.
+
+
 ## Core update service impacts and idempotent Fluidd route startup (11 December 2026)
 
 Core updates restart only add-on services whose registered source components

@@ -8,6 +8,18 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
+## Master Assignment 03 — camera dashboard activation (11 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Read-only target preflight | **PASS:** Core 0.3.43-dev/recovery v45; Fluidd 1.38.1, Mainsail 2.19.0, Camera 1.9.15 active; no known feature/core journal; native print state standby, idle timeout Ready, Klipper ready. | Read-only state and ownership metadata. No file mutation, service operation, motion, heat, CFS actuation, or reboot. |
+| Dashboard cause | **CONFIRMED:** both dashboards had their camera panels visible and selected, but no media element. Native Moonraker returns the owned row without `enabled`. Fluidd additionally attempted `ws://<printer>:4408/go2rtc/api/api/ws?src=k2plus` and received 404 from the canonical `/go2rtc/api/webrtc?src=k2plus` row. | Live inspection of installed Fluidd v1.38.1 and Mainsail v2.19.0 through separate headless browser contexts. |
+| Candidate URL behavior | **PASS (headless target browser):** Fluidd base `/go2rtc/?src=k2plus` produced the expected `/go2rtc/api/ws?src=k2plus` and an HTTP 101 upgrade. Mainsail's existing URL produced `/go2rtc/api/ws?src=k2plus&media=video` and an HTTP 101 upgrade. | The candidate activation script was injected only into browser contexts. It has not yet been published or installed on the printer. |
+| Simultaneous dashboard video | **PASS (headless target browser, candidate script):** Fluidd and Mainsail each displayed advancing 1920x1080 video at the same time. Over the same six-second sample, Fluidd `currentTime` advanced 6.012 s and Mainsail advanced 6.014 s. | Separate headless Chrome processes avoided background-tab throttling. This is target-browser evidence, not yet proof that the printer serves the candidate script after installation. |
+| Focused candidate suite | **PASS:** 7 dashboard-activation tests in 1.264 s and 8 existing Fluidd auth-bridge tests in 2.267 s on Python 3.15.2/Node. | Covers derived HTML injection, safe script serving, exact-row matching, late webcam-list arrival, duplicate-row fail-closed behavior, Fluidd URL adaptation, and unchanged Mainsail URL. GitHub CI remains required. |
+| Candidate architecture | **PENDING DEPLOYMENT:** Core 0.3.44-dev/recovery v46 adds a derived frontend script through the owned Fluidd/Mainsail servers. It modifies only client-side state for the exact `Stock First Camera` entry. | Required because installed core 0.3.43 owns the server payload used by normal Fluidd/Mainsail feature updates. No go2rtc reinstall, native database write, Moonraker change, or official frontend file change is planned. |
+| Physical feature updates and acceptance | **PENDING.** | Requires CI-passed package, exact identity checks, fresh idle/ownership/reference/recovery/journal checks, transactional core update and scoped Fluidd/Mainsail updates. Then verify installed script delivery, simultaneous live video and native camera service coexistence. No Home-Z or other hardware command is allowed. |
+
 ## Master Assignment 02 — v43 physical performance result and targeted v44 correction (11 December 2026)
 
 | Check | Result | Scope and limitation |

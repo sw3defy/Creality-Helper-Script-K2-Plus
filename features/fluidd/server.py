@@ -18,6 +18,7 @@ MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 64 * 1024 * 1024
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
+DASHBOARD_CAMERA_PATH = "/__stock_first__/camera-dashboard-activation.js"
 
 # Creality Moonraker exposes these authorization methods over HTTP only.
 # This browser-side bridge invokes the same native endpoints from the original
@@ -196,6 +197,74 @@ window.__stockFirstMoonrakerAuthBridge = true;
 })();
 '''
 
+# Creality Moonraker normalizes webcam rows and omits the frontend-only
+# ``enabled`` flag. Fluidd also appends its own ``/api/ws`` path to the
+# configured go2rtc base URL, so its derived client-side record must use the
+# proxy prefix rather than `/api/webrtc`. Keep the native database row and the
+# official distribution unchanged; adapt only the one reserved owned row.
+DASHBOARD_CAMERA_JS = r'''(() => {
+"use strict";
+if (window.__stockFirstCameraDashboardActivation) return;
+const port = window.location.port;
+if (port !== "4408" && port !== "4409") return;
+const cameraName = "Stock First Camera";
+const expectedStream = "/go2rtc/api/webrtc?src=k2plus";
+const fluiddStream = "/go2rtc/?src=k2plus";
+let attachedStore = null;
+
+function activate(store) {
+  try {
+    const state = store && store.state;
+    const webcamState = port === "4408"
+      ? state && state.webcams
+      : state && state.gui && state.gui.webcams;
+    const webcams = webcamState && webcamState.webcams;
+    if (!Array.isArray(webcams)) return;
+    const matches = [];
+    webcams.forEach((camera, index) => {
+      if (camera && camera.name === cameraName &&
+          camera.service === "webrtc-go2rtc" &&
+          camera.snapshot_url === "/go2rtc/api/frame.jpeg?src=k2plus") {
+        matches.push({camera, index});
+      }
+    });
+    if (matches.length !== 1) return;
+    const {camera, index} = matches[0];
+    if (camera.stream_url !== expectedStream &&
+        !(port === "4408" && camera.stream_url === fluiddStream)) return;
+    const stream = port === "4408" ? fluiddStream : expectedStream;
+    if (camera.enabled === true && camera.stream_url === stream) return;
+    const replacement = Object.assign({}, camera, {
+      enabled: true,
+      stream_url: stream
+    });
+    if (port === "4408") webcams.splice(index, 1, replacement);
+    else webcamState.webcams = webcams.map((item, itemIndex) =>
+      itemIndex === index ? replacement : item);
+  } catch (_error) {
+    // Frontend internals may change; fail closed and leave native data intact.
+  }
+}
+
+function attach() {
+  const app = document.querySelector("#app");
+  const store = app && app.__vue__ && app.__vue__.$store;
+  if (!store || store === attachedStore || typeof store.subscribe !== "function") return;
+  attachedStore = store;
+  store.subscribe(() => activate(store));
+  activate(store);
+}
+
+window.__stockFirstCameraDashboardActivation = true;
+let attempts = 0;
+const timer = window.setInterval(() => {
+  attempts += 1;
+  attach();
+  if (attachedStore || attempts >= 120) window.clearInterval(timer);
+}, 250);
+})();
+'''
+
 
 class FluiddError(RuntimeError):
     pass
@@ -229,15 +298,15 @@ def _safe_regular(path):
     return info
 
 
-def inject_auth_bridge(page):
-    """Return a derived entry document without changing the official asset."""
+def inject_frontend_scripts(page):
+    """Return a derived entry document with owned scripts, leaving assets intact."""
     if not isinstance(page, bytes) or len(page) > MAX_INDEX_BYTES:
         raise FluiddError("Fluidd entry document exceeds its limit")
     match = re.search(rb"</head\s*>", page, re.IGNORECASE)
     if match is None:
         raise FluiddError("Fluidd entry document has no head close tag")
-    tag = ("<script src=\"{}\"></script>".format(
-        AUTH_BRIDGE_PATH)).encode("ascii")
+    tag = ("<script src=\"{}\"></script><script src=\"{}\"></script>".format(
+        AUTH_BRIDGE_PATH, DASHBOARD_CAMERA_PATH)).encode("ascii")
     return page[:match.start()] + tag + page[match.start():]
 
 
@@ -349,6 +418,17 @@ def make_handler(root, manifest, files):
                 if not head_only:
                     self.wfile.write(payload)
                 return
+            if decoded == DASHBOARD_CAMERA_PATH:
+                payload = DASHBOARD_CAMERA_JS.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if not head_only:
+                    self.wfile.write(payload)
+                return
             if ("\\" in decoded or "\x00" in decoded or
                     any(part == ".." for part in decoded.split("/"))):
                 self.send_error(404)
@@ -371,7 +451,7 @@ def make_handler(root, manifest, files):
                 if relative == "index.html":
                     with open(target, "rb") as stream:
                         page = stream.read(MAX_INDEX_BYTES + 1)
-                    page = inject_auth_bridge(page)
+                    page = inject_frontend_scripts(page)
                 self.send_response(200)
                 self.send_header("Content-Type", mimetypes.guess_type(target)[0] or
                                  "application/octet-stream")

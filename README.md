@@ -1,5 +1,16 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Master Assignment 03 — camera dashboard integration in progress
+
+The verified target remains Core 0.3.43-dev/recovery v45. Candidate Core
+0.3.44-dev/recovery v46 adds automatic dashboard activation for the already
+working camera bridge: client-side only for the reserved webcam in Fluidd and
+Mainsail. Headless target-browser testing demonstrated simultaneous advancing
+1920x1080 dashboard video, but the candidate has not yet been published or
+installed. See `DEVELOPMENT_CHANGELOG.md` and the project-knowledge records for
+the exact root cause, test provenance, and remaining acceptance checks.
+
+
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)
 
 Core **0.3.43-dev / recovery v45** is installed. The transactional update

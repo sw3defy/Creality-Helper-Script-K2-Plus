@@ -1,5 +1,18 @@
 # Known failures and recovery findings
 
+## Master Assignment 03 — dashboard camera panel absent in current integrations (11 December 2026)
+
+The installed target had visible camera dashboard panels but no camera media.
+Creality Moonraker omitted the client-only `enabled` field from its webcam-list
+response. Fluidd 1.38.1 also derived a doubled `/api/api/ws` signaling path from
+the canonical `/go2rtc/api/webrtc` stream URL, causing a 404. Mainsail's direct
+preview path was otherwise compatible, but its dashboard also required the
+`enabled` flag. The candidate corrects these mismatches in derived browser
+state only; the fixed rows and verified current URL transformation passed
+headless target-browser tests. The candidate is not yet installed, so installed
+dashboard acceptance is pending.
+
+
 ## Master Assignment 02 — 0.3.41-dev update exceeds the 120-second limit (11 December 2026)
 
 The physical core update completed and returned to the menu, but failed the
