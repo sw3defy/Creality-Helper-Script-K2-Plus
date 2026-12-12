@@ -1,5 +1,22 @@
 # Unresolved questions
 
+## Master Assignment 03 — camera dashboard activation after verifier correction (12 December 2026)
+
+- Does the CI-verified 0.3.49-dev / recovery-v51 package pass fresh read-only
+  target checks and complete core update without rehashing the full reference
+  tree or misclassifying the active Fluidd overlay? Record total time through
+  menu return; the preceding .48/v50 attempt's 188.111 s preparation phase was
+  a FAIL against the 120 s maximum.
+- After delivery, does Full Fluidd 4408 load the owned activation script and
+  show advancing live video? Does Mainsail 4409 load the same integration and
+  show advancing video, including simultaneous playback, snapshots, recovery,
+  and native camera coexistence? No installed-server dashboard playback has
+  passed yet.
+- Two old updater menu processes were observed sleeping from existing staging
+  paths after the failed attempt. They were not changed; verify they remain
+  non-transactional before future installation and preserve their staging
+  artifacts.
+
 ## Master Assignment 03 — remaining dashboard acceptance (12 December 2026)
 
 - After focused source review, commit, CI, package verification and fresh

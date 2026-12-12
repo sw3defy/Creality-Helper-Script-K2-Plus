@@ -1,5 +1,26 @@
 # Development changelog
 
+## Master Assignment 03 — Fluidd overlay verification correction (12 December 2026)
+
+- The 0.3.48-dev / recovery-v50 update was rejected before publication. Its
+  Fluidd preparation phase took 188.111 s and compared the live
+  `/usr/share/fluidd` path, currently presenting Full Fluidd through the
+  registered bind mount, against the native reference. The mismatch was an
+  incorrect comparison target, not evidence that native files changed.
+- The verifier now checks ROM against the reference and, when the complete
+  registered Full Fluidd mount pair is active, verifies its read-only native
+  view and exact source/digest identities instead of hashing the overlay as
+  stock. An incomplete pair fails closed; when unmounted, the visible native
+  tree is still compared directly.
+- Routine presentation preparation now uses the reference manifest-only
+  validator. The incoming stock check and retained recovery verification stay
+  in the update transaction; explicit audits and recovery retain full content
+  verification.
+- Core/recovery candidate advanced to 0.3.49-dev / v51. The focused Fluidd
+  presentation suite passed 9/9 on Python 3.15.2 in 0.042 s. CI, package
+  identity, target timing, script delivery, and actual dashboard playback are
+  pending. The printer remains on 0.3.45-dev / v47.
+
 ## Master Assignment 03 — installed dashboard delivery correction
 
 - Read-only target requests showed that the installed Fluidd page did not

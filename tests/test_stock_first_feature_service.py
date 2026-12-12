@@ -515,7 +515,7 @@ class FluiddPackageBindingTests(unittest.TestCase):
         reference = mock.Mock()
         reference.validate_history.return_value = [
             {"firmware_identity_sha256": identity}]
-        reference.validate_reference.return_value = {
+        reference.validate_reference_manifest.return_value = {
             "firmware_identity_sha256": identity,
             "firmware_identity": {"build_fingerprint": "approved-build"},
             "manifest_sha256": manifest_digest,
@@ -560,6 +560,8 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.assertEqual(record["public_tree_sha256"], public)
         self.assertEqual(record["package_sha256"], package)
         self.assertEqual(record["public_source"], mounts.public_tree_path.return_value)
+        reference.validate_reference_manifest.assert_called_once()
+        reference.validate_reference.assert_not_called()
         mounts.public_tree_digest.assert_called_once_with(
             {"index.html": b"<html><head></head></html>"},
             "__stock_first__/bridge.js", b"bridge fixture", uid=0, gid=0,
@@ -568,6 +570,86 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.assertIn(mock.call("registered-feature-fluidd-server",
                                 "stock_first_fluidd_presentation_server"),
                       import_module.call_args_list)
+
+    def test_active_full_fluidd_overlay_uses_registered_native_view(self):
+        reference_digest = "6" * 64
+        native_root = "/target/usr/share/fluidd"
+        rom_root = "/target/rom/usr/share/fluidd"
+        view = "/mnt/UDISK/.stock-first-fluidd-native-view"
+        target = "/usr/share/fluidd"
+        presentation = {
+            "native_root": target,
+            "native_view": view,
+            "target": target,
+            "public_source": "/mnt/UDISK/.stock-first-fluidd-" + "7" * 64,
+            "native_tree_sha256": reference_digest,
+            "public_tree_sha256": "8" * 64,
+        }
+        registry = {"features": {"fluidd": {"presentation": presentation}}}
+        mounts = mock.Mock()
+        mounts._read_mountinfo.return_value = ["fixture mountinfo"]
+        mounts.mount_targets.return_value = [{"fixture": True}]
+        mounts.tree_digest.side_effect = lambda path: (
+            reference_digest if path == rom_root else "9" * 64)
+        mounts.fluidd_mount_active.return_value = True
+
+        service._verify_fluidd_native_reference(
+            mounts, registry, native_root, rom_root, reference_digest)
+
+        mounts.tree_digest.assert_called_once_with(rom_root)
+        mounts.fluidd_mount_active.assert_called_once_with(
+            view, presentation["public_source"], target,
+            expected_native_digest=reference_digest,
+            expected_full_digest=presentation["public_tree_sha256"])
+
+    def test_unmounted_fluidd_route_verifies_visible_native_tree(self):
+        reference_digest = "6" * 64
+        native_root = "/target/usr/share/fluidd"
+        rom_root = "/target/rom/usr/share/fluidd"
+        presentation = {
+            "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": "/mnt/UDISK/.stock-first-fluidd-" + "7" * 64,
+            "native_tree_sha256": reference_digest,
+            "public_tree_sha256": "8" * 64,
+        }
+        registry = {"features": {"fluidd": {"presentation": presentation}}}
+        mounts = mock.Mock()
+        mounts._read_mountinfo.return_value = []
+        mounts.mount_targets.return_value = []
+        mounts.tree_digest.return_value = reference_digest
+
+        service._verify_fluidd_native_reference(
+            mounts, registry, native_root, rom_root, reference_digest)
+
+        self.assertEqual(mounts.tree_digest.call_args_list,
+                         [mock.call(rom_root), mock.call(native_root)])
+        mounts.fluidd_mount_active.assert_not_called()
+
+    def test_incomplete_registered_fluidd_mount_pair_fails_closed(self):
+        reference_digest = "6" * 64
+        presentation = {
+            "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": "/mnt/UDISK/.stock-first-fluidd-" + "7" * 64,
+            "native_tree_sha256": reference_digest,
+            "public_tree_sha256": "8" * 64,
+        }
+        registry = {"features": {"fluidd": {"presentation": presentation}}}
+        mounts = mock.Mock()
+        mounts.tree_digest.return_value = reference_digest
+        mounts._read_mountinfo.return_value = ["partial mountinfo"]
+        mounts.mount_targets.side_effect = lambda _info, path: (
+            [{"fixture": True}] if path == presentation["native_view"] else [])
+
+        with self.assertRaisesRegex(
+                service.FeatureError, "incomplete mount pair"):
+            service._verify_fluidd_native_reference(
+                mounts, registry, "/target/usr/share/fluidd",
+                "/target/rom/usr/share/fluidd", reference_digest)
+        mounts.fluidd_mount_active.assert_not_called()
 
     def test_initial_install_uses_core_owned_recovery_server_source(self):
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)

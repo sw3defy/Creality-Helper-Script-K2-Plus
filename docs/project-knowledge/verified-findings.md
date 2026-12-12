@@ -1,5 +1,26 @@
 # Verified findings
 
+## Master Assignment 03 — active Fluidd overlay caused a false stock mismatch (12 December 2026)
+
+The target attempt of Core 0.3.48-dev / recovery v50 stopped before
+publication after the Fluidd presentation phase took 188.111 s. The error
+“Active and ROM native Fluidd differ from the approved reference” came from
+comparing `/usr/share/fluidd` while Full Fluidd was intentionally bind-mounted
+there. The ROM tree and the registered read-only native-view mount are the
+valid native evidence while that presentation is active. This identifies a
+verifier defect; it does not establish a native Fluidd file change.
+
+The correction verifies the active Full Fluidd source/target pair and the
+registered native-view digest; partial mount pairs fail closed. When no route
+mount is active, it compares the visible native tree and ROM to the same
+reference digest. Routine metadata preparation now calls
+`validate_reference_manifest()` rather than rehashing all reference trees;
+the update's operation-scoped incoming stock check and retained recovery
+verification remain mandatory, while explicit integrity audits and recovery
+retain full content hashing. Nine focused Fluidd lifecycle/presentation tests
+passed on workstation Python 3.15.2 in 0.042 s. No correction has yet been
+installed on the printer, and target update timing remains unknown.
+
 ## Master Assignment 03 — Fluidd presentation digest refresh defect (12 December 2026)
 
 The 0.3.47-dev / recovery-v49 target update failed closed with the updater's

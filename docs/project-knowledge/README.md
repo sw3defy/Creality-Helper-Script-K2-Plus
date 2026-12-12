@@ -1,5 +1,25 @@
 # Project knowledge
 
+## Master Assignment 03 — Fluidd overlay verification correction (12 December 2026)
+
+Direct target output showed Core 0.3.48-dev / recovery v50 spent 188.111 s in
+Fluidd presentation preparation and then stopped before publication. The
+checker compared the Full Fluidd bind-mounted tree visible at
+`/usr/share/fluidd` to the approved native tree. This was an incorrect
+comparison for the active route, not confirmed native-file modification. The
+installed state remained .45-dev/v47; Moonraker reported standby/Ready and
+Klipper ready, expected frontend/API ports returned HTTP 200, no transaction
+journal remained, and Fluidd/Mainsail/Camera stayed recorded active.
+
+The focused correction verifies the active route's registered read-only native
+view, the ROM digest, and exact mount pair; without mounts it still checks the
+visible native tree directly. Routine presentation preparation now validates
+the reference manifest identity without rehashing the full reference tree,
+after the operation-scoped incoming stock check and retained recovery
+verification. Core 0.3.49-dev / recovery v51 passes nine focused tests on
+Python 3.15.2 (0.042 s). CI and physical deployment are pending; installed
+dashboard script delivery and live dashboard playback remain unverified.
+
 ## Current checkpoint — Master Assignment 03 camera dashboard integration (12 December 2026)
 
 Core 0.3.45-dev / recovery v47 remains installed after the 0.3.47-dev / v49

@@ -1,5 +1,17 @@
 # Known failures and recovery findings
 
+## Master Assignment 03 — active Fluidd overlay rejected as native mismatch (12 December 2026)
+
+Core 0.3.48-dev / recovery v50 failed before publication. Its presentation
+preparation compared the active `/usr/share/fluidd` route, intentionally
+overlaid by Full Fluidd, with the approved native reference and raised a false
+stock mismatch. That single phase took 188.111 s. The correction verifies the
+registered read-only native view and exact route mounts while the overlay is
+active, keeps direct native-root checking when unmounted, and uses the
+manifest-only reference validator after the transaction's stock/recovery
+checks. Core 0.3.49-dev / recovery v51 passes nine focused tests on Python
+3.15.2; CI and target timing are pending. Do not retry the .48/v50 package.
+
 ## Master Assignment 03 — stale Fluidd presentation digest caused v49 rollback
 
 The physical 0.3.47-dev / recovery-v49 core update safely rolled back after

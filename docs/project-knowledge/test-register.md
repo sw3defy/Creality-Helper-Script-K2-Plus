@@ -1,5 +1,15 @@
 # Test and validation register
 
+## Master Assignment 03 — Fluidd presentation preflight correction (12 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Candidate .48/v50 target attempt | **FAIL before publication:** Fluidd presentation preparation took 188.111 s and rejected the intentional Full Fluidd overlay at `/usr/share/fluidd` as a native/reference mismatch. | The candidate did not publish. No complete operation total was reported, but this phase alone exceeded the 120 s core-update maximum. |
+| Target post-attempt state | **PASS (read-only):** registry remained committed at core .45-dev; Fluidd 1.38.1, Mainsail 2.19.0, Camera 1.9.15 remained active; Moonraker reported standby/Ready and Klipper ready; ports 4408/4409/7125 returned HTTP 200; the four known transaction journals were absent. | The scan found two older menu-mode bootstrap processes under existing staging paths; they were not the candidate process. They were left untouched. No native file/service was changed. |
+| Focused correction | **PASS 9/9**, Python 3.15.2, 0.042 s: initial reference binding, active overlay/native-view verification, unmounted native verification, incomplete-mount fail-closed behavior, and related Fluidd lifecycle cases. | Workstation unit tests only; no full suite and no physical performance claim. |
+| POSIX bootstrap focused tests | **NOT RUN locally:** the Windows Python process could not import the POSIX-only bootstrap because the standard-library `fcntl` module is unavailable on Windows. | This is an environment limitation, not a test failure; Linux CI is required to exercise the core-update transaction tests. |
+| New candidate | **PENDING:** Core 0.3.49-dev / recovery v51, CI, package identity, fresh read-only target gates, corrected update timing, installed script delivery, and actual dashboard video. | Preserve installed .45/v47 and all target staging/recovery artifacts until the next verified transaction. |
+
 > **Current authorization correction (11 December 2026):** the owner has
 > explicitly lifted the physical installation freeze for Master Assignment 02
 > and authorized corrected core deployment after commit, CI, package identity,

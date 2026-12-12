@@ -2,21 +2,21 @@
 
 ## Master Assignment 03 — camera dashboard integration in progress
 
-Core 0.3.45-dev / recovery v47 remains installed; Full Fluidd 1.38.1, Full
-Mainsail 2.19.0 and Camera Support 1.9.15 were reported active after the last
-verified rollback. Source commit `21f3d9ac111d54974f57e4d7ecb8eebff05660f7`
-and Actions run `48913188420` passed. Its 0.3.47-dev / recovery-v49 target
-update failed closed because the staged Fluidd public tree no longer matched
-the stale digest retained in its registry presentation record; the updater
-verified rollback to the previous core. The 0.3.48-dev / v50 correction
-refreshes only that digest when all native and approved-reference identity
-fields match. The first Actions run `48916885270` exposed one stale synthetic
-fixture; the full metadata fixture was corrected without production-code
-changes. Corrective commit `4cfd2592087220cf25d60843fe9d8d324f4eee40` passed
-run `48917334017` with 475 tests on each configured Python version. Package
-identity, target installation, dashboard script delivery and live dashboard
-video through the installed services remain unverified. No native Moonraker
-or native configuration change is part of this correction.
+Core 0.3.45-dev / recovery v47 remains installed; Fluidd 1.38.1, Mainsail
+2.19.0 and Camera Support 1.9.15 remain recorded active. The 0.3.48-dev / v50
+update attempt failed before publication: its new Fluidd metadata preparation
+compared the Full Fluidd bind-mounted tree at `/usr/share/fluidd` to the native
+reference and falsely treated the intentional overlay as a stock difference.
+That phase took 188.111 seconds, so the update did not meet its 120-second
+maximum. The focused correction verifies the registered read-only native view
+and exact route mounts when Full Fluidd is active, uses the lightweight
+reference-manifest validator during this routine transaction, and preserves
+full audits for explicit integrity checks and recovery. The corrected
+0.3.49-dev / recovery-v51 candidate passes nine focused Fluidd lifecycle tests
+on Python 3.15.2 (0.042 s); CI, deployment, actual script delivery, and live
+dashboard camera acceptance remain pending. The failed attempt left the
+installed core and frontends unchanged. No native Moonraker or motion-related
+configuration was changed.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

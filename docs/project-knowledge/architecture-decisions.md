@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## Verify Fluidd's underlying native tree through its registered view
+
+When Full Fluidd is active on its required native presentation path, the live
+`/usr/share/fluidd` directory is the Helper Script-owned overlay. Do not compare
+that path to the native stock reference. Verify ROM against the reference and
+verify the exact registered read-only native-view and Full Fluidd source/target
+mounts against their pinned digests. Reject partial or ambiguous mount pairs.
+When the Full Fluidd route is absent, verify the visible native tree and ROM
+directly. During a routine update, use the reference manifest-only validator
+after the operation-scoped stock check and retained recovery verification;
+reserve full reference tree hashing for explicit audits and recovery.
+
 ## Refresh an existing Fluidd presentation digest transactionally
 
 When a core update changes Helper Script-owned files injected into Fluidd's

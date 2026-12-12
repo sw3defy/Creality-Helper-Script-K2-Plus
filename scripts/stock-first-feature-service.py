@@ -791,7 +791,14 @@ def fluidd_presentation_metadata(files, app_root, *, system_root="/",
     if not SHA_RE.fullmatch(str(identity)):
         raise FeatureError("The latest stock reference identity is invalid")
     reference_root = os.path.join(library, identity)
-    manifest = reference.validate_reference(reference_root)
+    # This is an ordinary component-presentation operation. The transaction's
+    # incoming stock check and retained recovery verification establish the
+    # approved content; bind the route to the immutable manifest identity here
+    # without rehashing the complete device reference tree.
+    validate_manifest = getattr(reference, "validate_reference_manifest", None)
+    if not callable(validate_manifest):
+        raise FeatureError("Lightweight approved-reference validation is unavailable")
+    manifest = validate_manifest(reference_root)
     if manifest.get("firmware_identity_sha256") != identity:
         raise FeatureError("The approved native reference identity does not match history")
     approved = bootstrap.load_approved_identity(app_root)
@@ -806,9 +813,8 @@ def fluidd_presentation_metadata(files, app_root, *, system_root="/",
     rom_root = os.path.join(system_root, "rom", "usr", "share", "fluidd")
     reference_native = os.path.join(reference_root, "original-rom", "usr", "share", "fluidd")
     native_digest = mounts.tree_digest(reference_native)
-    if (mounts.tree_digest(native_root) != native_digest or
-            mounts.tree_digest(rom_root) != native_digest):
-        raise FeatureError("Active and ROM native Fluidd differ from the approved reference")
+    _verify_fluidd_native_reference(
+        mounts, registry, native_root, rom_root, native_digest)
 
     prefix = "features/fluidd/www/"
     assets = {}
@@ -851,6 +857,42 @@ def fluidd_presentation_metadata(files, app_root, *, system_root="/",
         "reference_identity_sha256": identity,
         "reference_manifest_sha256": manifest["manifest_sha256"],
     }}
+
+
+def _verify_fluidd_native_reference(mounts, registry, native_root, rom_root,
+                                    reference_digest):
+    """Verify native Fluidd without hashing the active Full Fluidd overlay."""
+    if mounts.tree_digest(rom_root) != reference_digest:
+        raise FeatureError("ROM native Fluidd differs from the approved reference")
+
+    presentation = registry.get("features", {}).get("fluidd", {}).get("presentation")
+    if not isinstance(presentation, dict):
+        if mounts.tree_digest(native_root) != reference_digest:
+            raise FeatureError("Active native Fluidd differs from the approved reference")
+        return
+
+    native_view = "/mnt/UDISK/.stock-first-fluidd-native-view"
+    target = "/usr/share/fluidd"
+    if (presentation.get("native_root") != target or
+            presentation.get("native_view") != native_view or
+            presentation.get("target") != target or
+            presentation.get("native_tree_sha256") != reference_digest):
+        raise FeatureError("The registered Fluidd native view does not match the approved reference")
+
+    mountinfo = mounts._read_mountinfo()
+    view_records = mounts.mount_targets(mountinfo, native_view)
+    target_records = mounts.mount_targets(mountinfo, target)
+    if bool(view_records) != bool(target_records):
+        raise FeatureError("The registered Fluidd presentation has an incomplete mount pair")
+    if not view_records:
+        if mounts.tree_digest(native_root) != reference_digest:
+            raise FeatureError("Active native Fluidd differs from the approved reference")
+        return
+    if not mounts.fluidd_mount_active(
+            native_view, presentation.get("public_source"), target,
+            expected_native_digest=reference_digest,
+            expected_full_digest=presentation.get("public_tree_sha256")):
+        raise FeatureError("The registered Full Fluidd presentation is not verified")
 
 
 def _read_registry(bootstrap, app_root):
