@@ -2848,3 +2848,21 @@ passed, all expected ports returned HTTP 200, and no transaction/updater or
 managed bytecode remained. These are point-in-time physical and scoped results;
 they do not establish comprehensive ROM audit, video/browser acceptance,
 reboot persistence, motion safety, or unmeasured lifecycle timings.
+# Master Assignment 04 — menu metadata and upload routing (12 December 2026)
+
+A read-only invocation of the installed `bin/stock-first-start.sh` on the K2
+Plus reached its first prompt in 2.543 seconds; the first-render phase was
+2.527 seconds. The menu displayed the approved
+reference's cached firmware build classification, live `STANDBY`, live CFS
+connection and four-slot capacity, and `Stock integrity: NOT AUDITED`. No
+startup stock scan was performed. The wrapper's full wall clock was 3.69 s
+through normal exit; this includes process exit and is not the first-prompt
+measurement. The older 5.739 s report has no retained phase record.
+
+Focused offline regression: the Mainsail server forwards a multipart
+`POST /server/files/upload?root=gcodes` to native Moonraker exactly once,
+preserving path, content type, body, returned status, and response body. Test
+`test_native_moonraker_upload_route_forwards_multipart_request_once` passed
+under the Ubuntu WSL Python runtime. Earlier authorized physical standard API
+uploads through both 4408 and 4409 returned 201 without queuing or starting a
+print; these were not OrcaSlicer application UI tests.

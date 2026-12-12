@@ -1283,3 +1283,13 @@ on this target the existing rule that unchanged runtime components do not
 trigger add-on service work. The result does not authorize skipping checks when
 runtime-impact, ownership, journal, or recovery evidence is incomplete, and its
 single-run timing does not establish a general update-duration guarantee.
+# Master Assignment 04 — no Orca compatibility shim for client-mode 404s
+
+Keep Mainsail's native `/server/...` HTTP proxy transparent: forward the
+request once and relay Moonraker's actual response. Do not synthesize
+Creality Print API responses or rewrite unknown endpoints. A reported 404
+must be traced to the requesting client's host mode and path before changing
+the server. The documented K2 OrcaSlicer 2.4.2 `host_type=crealityprint`
+problem is client-profile behavior, not evidence that the Mainsail proxy should
+impersonate Creality Print. The target's exact OrcaSlicer version and selected
+host mode remain unverified.

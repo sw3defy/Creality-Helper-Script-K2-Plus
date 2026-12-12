@@ -1212,3 +1212,21 @@ origin of the historical `.pyc`, actual enable/disable and feature install/
 update/repair/removal durations, and first-install/reference-capture timing.
 Do not repeat the successful update or remove working features solely to fill
 these remaining timing rows.
+# Master Assignment 04 — OrcaSlicer client identification
+
+To close the Orca-specific upload report, the exact OrcaSlicer version, active
+physical-printer preset, effective `host_type`, URL, and failing request path
+are needed. The expected Moonraker upload route through Mainsail is covered by
+a focused proxy regression and earlier target HTTP uploads, but those do not
+identify which URL an Orca client selected. The local Orca system-preset path
+was not present, and no desktop UI/configuration was changed or inspected
+beyond checking that path. If the Orca client is 2.4.2 using the K2 preset's
+forced `crealityprint` host type, the upstream issue describes the matching
+404; a transparent Mainsail proxy cannot make unsupported Creality-only
+endpoints valid without implementing a separate API shim, which is not
+justified by current evidence.
+
+Stock-integrity history still does not support a safe startup cache: it lacks
+an auditable record of checker version, audit scope, firmware/reference
+identity, and invalidation events. Keep startup status `NOT AUDITED`; never
+show historical PASS as current or use it to bypass the operation guard.

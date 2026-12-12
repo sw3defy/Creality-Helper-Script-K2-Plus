@@ -1469,3 +1469,21 @@ quarantined. The v45 core update passed the 120-second maximum (91.814 seconds,
 approximately 93.002 seconds through the menu prompt) but missed the 30-second
 preferred target. Other feature lifecycle and first-install target timings are
 still unmeasured, not failures or passes.
+# Master Assignment 04 — OrcaSlicer upload 404 remains client-specific
+
+The user's reported OrcaSlicer upload HTTP 404 through Mainsail 4409 was not
+reproduced through the standard Moonraker upload endpoint. Existing authorized
+uploads through the standard API on 4408 and 4409 returned HTTP 201; a new
+offline Mainsail proxy test confirms the multipart request reaches native
+Moonraker once and its response is passed through unchanged. No Mainsail
+production-code defect is demonstrated. An official OrcaSlicer K2 issue
+reports that version 2.4.2's Creality K2 preset forces `host_type=crealityprint`
+and then calls endpoints absent from local Moonraker, producing 404s. This is
+a strong matching external explanation, but not confirmed for the owner's
+local Orca version or selected profile. See unresolved questions and the
+official issue: https://github.com/OrcaSlicer/OrcaSlicer/issues/15065.
+
+The historical 101.537-second Mainsail update remains a performance FAIL.
+It was not repeated solely to collect a new measurement. The current MA04
+core update took 116.014 seconds through the menu, under the 120-second
+maximum but above the 30-second preferred goal.

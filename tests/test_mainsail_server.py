@@ -210,6 +210,67 @@ class MainsailServerTests(unittest.TestCase):
         with self.assertRaises(mainsail.MainsailError):
             mainsail.load_distribution(str(self.feature_root))
 
+    def test_native_moonraker_upload_route_forwards_multipart_request_once(self):
+        received = []
+        response_body = b'{"result":{"item":{"path":"gcodes/fixture.gcode"}}}'
+
+        class MoonrakerFixture(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(length)
+                received.append((self.path, self.headers.get("Content-Type"), body))
+                self.send_response(201)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(response_body)))
+                self.end_headers()
+                self.wfile.write(response_body)
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), MoonrakerFixture)
+        upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        upstream_thread.start()
+        self.addCleanup(upstream.server_close)
+        self.addCleanup(upstream.shutdown)
+        self.addCleanup(upstream_thread.join, 2)
+
+        root = str(self.feature_root)
+        manifest = json.loads((self.feature_root / "manifest.json").read_text(
+            encoding="ascii"))
+        files = {"index.html": str(self.web_root / "index.html")}
+        server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), mainsail.make_handler(root, manifest, files))
+        server.daemon_threads = True
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server_thread.join, 2)
+
+        boundary = "----stock-first-upload-fixture"
+        body = ("--{}\r\nContent-Disposition: form-data; name=\"file\"; "
+                "filename=\"fixture.gcode\"\r\nContent-Type: "
+                "application/octet-stream\r\n\r\n; harmless fixture\n"
+                "--{}--\r\n".format(boundary, boundary)).encode("ascii")
+        content_type = "multipart/form-data; boundary={}".format(boundary)
+        request = http.client.HTTPConnection(
+            "127.0.0.1", server.server_port, timeout=3)
+        self.addCleanup(request.close)
+        with mock.patch.object(mainsail, "MOONRAKER_PORT",
+                               upstream.server_address[1]):
+            request.request("POST", "/server/files/upload?root=gcodes",
+                            body=body,
+                            headers={"Content-Type": content_type,
+                                     "Content-Length": str(len(body))})
+            response = request.getresponse()
+            returned = response.read()
+
+        self.assertEqual(response.status, 201)
+        self.assertEqual(returned, response_body)
+        self.assertEqual(received, [(
+            "/server/files/upload?root=gcodes", content_type, body)])
+
 
 if __name__ == "__main__":
     unittest.main()

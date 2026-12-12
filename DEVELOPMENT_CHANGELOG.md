@@ -2,18 +2,22 @@
 
 ## Master Assignment 04 — metadata, update recovery, and performance (12 December 2026)
 
-- The 0.3.51-dev / recovery-v52 candidate restores validated cached-reference firmware build
-  classification and live printer/CFS status and capacity in one bounded
-  read-only query. Startup continues to say `NOT AUDITED` for stock integrity;
-  no cache is allowed to bypass a mandatory gate.
-- Added timing phases through the first menu prompt and removed a redundant
-  outer Mainsail affected-feature hash while retaining the serialized
-  transaction's scoped verification. The previous 5.739-second startup has no
-  retained phase trace, and target timing remains pending.
-- The prior core (166.432 s) and Mainsail (101.537 s) operations remain recorded
-  as timing failures until measured otherwise. OrcaSlicer-specific upload
-  compatibility remains unresolved; standard multipart uploads through 4408
-  and 4409 passed.
+- Core 0.3.51-dev / recovery v52 is installed. The target's regular menu launch
+  reached the first prompt in 2.543 seconds (first-render phase 2.527 s) and
+  showed cached approved-reference build
+  classification, live printer state, live CFS state/capacity (four slots),
+  and `NOT AUDITED` stock integrity. It performs no startup stock scan and no
+  cached result bypasses operation checks. The old 5.739-second startup report
+  has no retained phase trace.
+- Core update returned to the menu in 116.014 seconds (PASS against 120 s,
+  above the 30 s preferred goal). Mainsail update's earlier 101.537-second
+  result remains a historical FAIL; no unnecessary repeat update was done.
+- Added a focused regression proving the Mainsail `/server/files/upload` proxy
+  forwards a multipart request once and returns native Moonraker's response.
+  The reported OrcaSlicer 404 is not reproduced on that route. OrcaSlicer's
+  K2 2.4.2 preset issue #15065 describes a matching client-side forced
+  `crealityprint` host type; the local Orca version/host mode is unavailable,
+  so that explanation remains likely, not target-confirmed.
 - Core 0.3.50-dev / recovery v51 was rejected before publication: the changed
   bootstrap bytes were part of the retained recovery support, but the candidate
   had not advanced the recovery bundle version. The updater verified the prior

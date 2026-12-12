@@ -1,20 +1,26 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Master Assignment 04 — metadata and performance recovery (12 December 2026)
+## Master Assignment 04 — performance and upload follow-up (12 December 2026)
 
-The current target remains core 0.3.49-dev / recovery v51. The offline-verified
-0.3.51-dev / recovery-v52 candidate restores cached firmware-build classification and live
-printer/CFS menu metadata without reintroducing a startup stock scan. It also
-adds phase timings through the first menu prompt and removes a redundant outer
-Mainsail ownership hash. The candidate is not yet installed; target timing and
-the previously reported 5.739-second startup still need phase-level evidence.
-Core update timing (166.432 s) and Mainsail update timing (101.537 s) remain
-failed until a necessary operation demonstrates otherwise. Standard uploads
-through ports 4408 and 4409 passed; the OrcaSlicer-specific 404 is unresolved.
-The 0.3.50-dev / recovery-v51 update was rejected before publication because
-its recovery-support bytes did not match the retained v51 bundle; the current
-candidate advances the retained recovery version and fixes the costly
-pre-publication failure verification path.
+Core 0.3.51-dev / recovery v52 is installed. A normal target launcher run
+reported 2.543 seconds from startup through the first prompt, within the
+3-second maximum; the first-render phase was 2.527 seconds. The rendered menu included cached approved-reference firmware
+build classification, live standby state, live CFS connection and four-slot
+capacity, and `Stock integrity: NOT AUDITED`; no integrity result is cached or
+used to satisfy an operation guard. The historical 5.739-second figure has no
+phase trace, and cannot be compared directly with this measured run.
+
+The latest core update returned to the menu in 116.014 seconds, within the
+120-second maximum but above the 30-second preferred target. Required scoped
+stock checks and preservation of the active Fluidd route dominate several
+phases; they were retained. Mainsail's earlier 101.537-second update remains a
+historical failure pending a technically necessary future update; no repeat
+was run solely for profiling. The Mainsail HTTP server's `/server/...` proxy
+is covered by a focused test that forwards multipart upload data once and
+returns native Moonraker's response unchanged. The OrcaSlicer-specific 404 is
+not reproduced by the supported upload path. An official OrcaSlicer K2 report
+documents a matching 2.4.2 preset issue that forces Creality Print host mode;
+the exact local OrcaSlicer version and selected host mode remain unverified.
 
 ## Master Assignment 03 — camera dashboard integration in progress
 

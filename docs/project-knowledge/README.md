@@ -1,28 +1,25 @@
 # Project knowledge
 
-## Master Assignment 04 — metadata restored; target timing pending (12 December 2026)
+## Master Assignment 04 — metadata and performance acceptance (12 December 2026)
 
-Core 0.3.49-dev / recovery v51 is the last observed target version. Source
-commit `8d3a40a3cbeb3e5d191735d6def0649356824248` passed both configured CI
-jobs. The 0.3.50-dev / recovery-v51 package was rejected before publication
-because its bootstrap bytes changed retained recovery support without advancing
-the bundle version. It took 282.003 s because the failure path redundantly
-reverified the unchanged installation. Candidate 0.3.51-dev / recovery v52
-corrects that branch; its deployment and target timing remain pending. Core
-update (166.432 s) and Mainsail update (101.537 s) remain
-historical performance failures. The OrcaSlicer-specific 4409 upload 404 is
-unresolved; successful standard API uploads do not establish OrcaSlicer
-compatibility.
+Core 0.3.51-dev / recovery v52 is installed. The normal target launcher
+reported 2.543 seconds through the first prompt (first-render phase 2.527 s),
+meeting the 3-second maximum. The menu showed firmware 1.1.8.0 with cached approved-reference build
+classification, live `STANDBY`, connected CFS with four slots, and stock
+integrity `NOT AUDITED`. The old 5.739-second result has no phase trace.
+Stock audit results are intentionally not cached because the available history
+lacks a freshness and invalidation contract; operation checks remain mandatory.
 
-Menu metadata restoration follows source history: `f7ce0f8` removed the
-startup integrity scan and live service probes to keep menu presentation
-lightweight; `8266cc0` restored device identity but left build validation
-`NOT AUDITED` and omitted live printer/CFS fields. The current candidate uses
-the approved reference for explicitly labeled cached build classification and
-one bounded native Moonraker query for live printer state and CFS metadata.
-Stock integrity remains `NOT AUDITED` at startup because historical results do
-not have enough scope, checker-identity, and invalidation evidence to form a
-safe cache. Display metadata never replaces operation checks.
+The latest core update returned to the menu in 116.014 seconds, under the
+120-second maximum but above the 30-second preferred goal. The 101.537-second
+Mainsail update remains a historical fail and was not repeated for profiling.
+The focused Mainsail test passes for one multipart upload routed to native
+Moonraker with its status/body relayed unchanged. Official OrcaSlicer issue
+15065 reports a matching K2 2.4.2 forced `crealityprint` host type causing
+Moonraker API 404s; the current machine's Orca version and host selection are
+not available, so exact client attribution remains unresolved. See the latest
+entries in `test-register.md`, `verified-findings.md`, `known-failures.md`, and
+`unresolved-questions.md`.
 
 ## Master Assignment 03 — final dashboard acceptance (12 December 2026)
 
