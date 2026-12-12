@@ -1,5 +1,22 @@
 # Verified findings
 
+## Master Assignment 03 — dashboard activation and readiness correction (12 December 2026)
+
+The dashboard activation correction is published in commit
+`145257446a664239072442f1a0e7cd6ed085e70f`; Actions run `48905249763` passed
+470 tests on Python 3.9.25 and 3.15.2. The target runs core 0.3.44-dev / recovery
+v46 after a 90.839-second transactional update that preserved the approved
+reference.
+
+The subsequent Fluidd update preflight took 171.946 seconds through the
+confirmation prompt and was cancelled before mutation. Source review found a
+duplicate full Moonraker source-tree inspection in the menu preflight. The
+local 0.3.45-dev / recovery-v47 correction uses a bounded native API readiness
+probe after retaining idle, native-service, and feature-scope ownership checks.
+Five focused tests passed locally in 0.029 seconds. Correction CI and target
+installation are pending; no claim is made that the feature preflight now
+meets its physical time limit.
+
 ## Master Assignment 03 — dashboard activation root cause and target-browser evidence (11 December 2026)
 
 Read-only inspection of the installed target showed that the Fluidd dashboard's

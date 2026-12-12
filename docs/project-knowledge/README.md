@@ -1,26 +1,28 @@
 # Project knowledge
 
-## Current checkpoint — Master Assignment 03 camera dashboard integration (11 December 2026)
+## Current checkpoint — Master Assignment 03 camera dashboard integration (12 December 2026)
 
-The target currently runs Core 0.3.43-dev/recovery v45 with active Full Fluidd,
-Full Mainsail, and Camera Support. Read-only printer state is standby/Ready and
-Klipper ready; no owned transaction journal was found. The dashboard gap is
-reproduced in both installed frontends. Moonraker returns the reserved webcam
-row without the frontend-only `enabled` property, and Fluidd 1.38.1 derives a
-broken `/go2rtc/api/api/ws` route from the row's `/go2rtc/api/webrtc` URL.
+Core 0.3.44-dev / recovery v46 is installed with Full Fluidd, Full Mainsail,
+and Camera Support active. Its update completed in 90.839 s and preserved the
+approved reference; Actions run 48905249763 passed 470 tests on both supported
+Python versions. A Fluidd update preflight then took 171.946 s and was
+cancelled before transaction mutation, exceeding the 60 s maximum. Source
+tracing identified a redundant full Moonraker source-tree scan in menu
+preflight. Candidate 0.3.45-dev / recovery v47 replaces that scan with a
+bounded live API readiness probe while retaining idle, native-service, and
+feature-scoped ownership checks; five focused tests pass locally. CI, package
+verification, and the next feature update remain pending. The dashboard
+correction is not accepted until delivered by installed Fluidd/Mainsail and
+observed as advancing video there.
 
-The candidate 0.3.44-dev/recovery v46 adapts only the exact reserved camera row
-in the independently owned Fluidd/Mainsail response servers. Mainsail keeps its
+The published candidate adapts only the exact reserved camera row in the
+independently owned Fluidd/Mainsail response servers. Mainsail keeps its
 working stream URL and gains the frontend-only `enabled` value; Fluidd gains
-that value plus `/go2rtc/?src=k2plus`, which its camera component maps to the
-owned `/go2rtc/api/ws` route. The native Moonraker webcam record and official
-frontend distribution remain unchanged. Focused offline tests pass; headless
+that value plus `/go2rtc/?src=k2plus`, mapped to the owned `/go2rtc/api/ws`
+route. Moonraker and official frontend distributions remain unchanged. Headless
 browser tests of the candidate script on the actual target demonstrated
-simultaneous advancing 1920x1080 video. Candidate source publication, CI,
-transactional feature updates, and browser verification through the installed
-response servers are pending. The core update is required because the current
-core owns the frontend server payload used by the normal feature update path.
-See the latest register, findings, known failures, and handover for evidence.
+simultaneous advancing 1920x1080 video, but the script has not yet been served
+by the installed feature servers. See the latest test register and handover.
 
 ## Current Master Assignment 02 checkpoint — 11 December 2026
 

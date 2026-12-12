@@ -1,6 +1,24 @@
 # Unresolved questions
 
-## Master Assignment 03 — remaining dashboard acceptance (11 December 2026)
+## Master Assignment 03 — remaining dashboard acceptance (12 December 2026)
+
+- After CI/package verification and the corrected Core 0.3.45-dev / recovery
+  v47 update, do the registered Fluidd and Mainsail feature transactions
+  deliver the dashboard script without changing official frontend files or
+  the native webcam record? Verify the script route and source hashes directly.
+- After those updates, do both installed dashboards display advancing live
+  video simultaneously while the native Creality camera service remains
+  healthy? The headless candidate-script test passed, but installed delivery
+  and target-side coexistence remain pending.
+- The activation script uses private Vuex store paths observed in Fluidd
+  v1.38.1 and Mainsail v2.19.0. Revalidate it when either official frontend
+  version changes; unsupported store shapes must leave existing state alone.
+- Does the focused readiness correction bring the physical Fluidd update
+  preflight and complete operation within the 60-second maximum? A prior
+  attempt took 171.946 s through the prompt and was cancelled before mutation;
+  the corrected candidate is not yet deployed.
+
+## Historical unresolved questions — dashboard activation (11 December 2026)
 
 - After CI and package identity verification, does the installed Core 0.3.44-dev
   deliver the dashboard script through the registered Fluidd and Mainsail

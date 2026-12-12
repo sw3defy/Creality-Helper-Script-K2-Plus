@@ -12,9 +12,19 @@
 - Focused tests pass: 7 dashboard activation tests (1.264 s) and 8 existing
   Fluidd auth-bridge tests (2.267 s). A headless test on the target demonstrated
   simultaneous advancing 1920x1080 dashboard video in both frontends.
-- Source candidate is Core 0.3.44-dev / recovery v46. It is not yet installed;
-  CI, package identity, target preflight, transactional frontend updates, and
-  acceptance through the installed response servers remain pending.
+- Core 0.3.44-dev / recovery v46 is installed. Actions run 48905249763 passed
+  470 tests on Python 3.9.25 and 3.15.2 for commit
+  `145257446a664239072442f1a0e7cd6ed085e70f`.
+- A Fluidd update preflight took 171.946 s and was cancelled before mutation,
+  exceeding the 60 s maximum. Source tracing found the duplicate full native
+  Moonraker source-tree scan in menu preflight. The 0.3.45-dev / recovery v47
+  candidate keeps feature-scoped ownership, idle and native-service checks,
+  but uses the bounded native API readiness probe instead of rescanning the
+  Moonraker source tree. Five focused tests pass locally; CI and package
+  verification remain pending.
+- Dashboard script delivery through the installed feature servers, actual
+  installed Fluidd/Mainsail dashboard video, and target coexistence checks
+  remain pending.
 
 
 ## Master Assignment 02 — v45 physical performance acceptance — 12 December 2026

@@ -546,9 +546,13 @@ def _native_feature_preflight(ui, app_root, bootstrap, manager, feature_id="came
         raise RuntimeError("Native services are not verified: " + reason)
     moonraker = load(os.path.join(app_root, "scripts", "stock-moonraker.py"),
                      "stock_first_fluidd_preflight_moonraker")
-    assessment = moonraker.inspect_installed(app_root)
-    if assessment.get("classification") != moonraker.STOCK:
-        raise RuntimeError("The frontend requires healthy, verified stock Moonraker.")
+    # This operation changes only the independently owned frontend tree. The
+    # native service/process checks above plus the bounded API readiness probe
+    # verify the dependency without rescanning Moonraker's entire ROM source
+    # tree. Comprehensive source/integrity audits remain explicit/escalation
+    # actions; the feature transaction retains its scoped ownership checks.
+    if not moonraker.probe_native_runtime(timeout=1.0):
+        raise RuntimeError("The native Moonraker API and required components are not ready.")
 
 
 def _tail(ui, path, title):

@@ -1,5 +1,17 @@
 # Known failures and recovery findings
 
+## Master Assignment 03 — dashboard delivery and preflight performance (12 December 2026)
+
+The dashboard activation source is CI-passing, but actual installed-server
+delivery remains unverified. A Fluidd feature update preflight took 171.946 s,
+above the 60-second maximum, and was cancelled before mutation. Source review
+identified a redundant full Moonraker source-tree classification scan in the
+menu preflight, after service and API readiness checks. Candidate 0.3.45-dev /
+recovery v47 uses the bounded native API readiness probe while retaining
+feature-scoped ownership verification and fail-closed idle/native readiness
+gates. Five focused tests pass locally; corrected CI and physical update remain
+pending. No feature or native state was changed by the cancelled operation.
+
 ## Master Assignment 03 — dashboard camera panel absent in current integrations (11 December 2026)
 
 The installed target had visible camera dashboard panels but no camera media.
@@ -11,9 +23,10 @@ preview path was otherwise compatible, but its dashboard also required the
 state only; the fixed rows and verified current URL transformation passed
 headless target-browser tests. Initial Actions run 48904706622 exposed a
 Python 3.9 test-fixture API mismatch and two stale response expectations; the
-fixtures were corrected without changing runtime behavior. The corrective
-Actions run is pending. The candidate is not yet installed, so installed
-dashboard acceptance is pending.
+fixtures were corrected without changing runtime behavior. Corrective Actions
+run 48905249763 passed on both supported Python versions. Core 0.3.44/recovery
+v46 has since been installed; the frontend feature update remains pending, so
+installed dashboard acceptance is pending.
 
 
 ## Master Assignment 02 — 0.3.41-dev update exceeds the 120-second limit (11 December 2026)

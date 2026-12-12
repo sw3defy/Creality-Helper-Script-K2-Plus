@@ -2,13 +2,15 @@
 
 ## Master Assignment 03 — camera dashboard integration in progress
 
-The verified target remains Core 0.3.43-dev/recovery v45. Candidate Core
-0.3.44-dev/recovery v46 adds automatic dashboard activation for the already
-working camera bridge: client-side only for the reserved webcam in Fluidd and
-Mainsail. Headless target-browser testing demonstrated simultaneous advancing
-1920x1080 dashboard video, but the candidate has not yet been published or
-installed. See `DEVELOPMENT_CHANGELOG.md` and the project-knowledge records for
-the exact root cause, test provenance, and remaining acceptance checks.
+Core 0.3.44-dev / recovery v46 is installed. The dashboard activation source
+is published and passed Actions run 48905249763 (470 tests on Python 3.9.25
+and 3.15.2). The correction still needs delivery through the installed
+Fluidd/Mainsail response servers and practical browser acceptance. A Fluidd
+feature update was cancelled before mutation when its preflight took 171.946
+seconds, above the 60-second limit. A focused 0.3.45-dev / recovery v47
+correction replaces a duplicate full Moonraker source-tree scan with the
+bounded live API readiness probe; five focused tests pass locally. See the
+project-knowledge records and handover for remaining steps.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

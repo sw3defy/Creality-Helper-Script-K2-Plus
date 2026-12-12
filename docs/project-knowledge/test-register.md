@@ -8,7 +8,23 @@
 > assignment. Motion, heating, homing, calibration, printing, CFS actuation,
 > firmware modification, and reboot remain prohibited.
 
-## Master Assignment 03 — camera dashboard activation (11 December 2026)
+## Master Assignment 03 — camera dashboard activation and preflight correction (12 December 2026)
+
+### Corrective readiness preflight — 12 December 2026
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Dashboard source and CI | **PASS:** commit `145257446a664239072442f1a0e7cd6ed085e70f`; Actions run `48905249763` passed 470 tests on Python 3.9.25 and 3.15.2. | Verifies published dashboard source/tests, not installed target delivery. |
+| Core update | **PASS:** core 0.3.44-dev / recovery v46 installed transactionally in 90.839 s; approved reference preserved and operation-scoped live stock checks passed. | Printer measurement; below 120 s but above preferred 30 s. No frontend feature update occurred in this transaction. |
+| Fluidd update preflight | **FAIL (performance, no mutation):** preflight plus confirmation prompt took 171.946 s, exceeding the 60 s maximum. The operation was declined before any transaction journal or feature mutation. | Existing Fluidd, Mainsail, Camera and native services remained active. No feature rollback was needed. |
+| Root cause | **CONFIRMED by source tracing:** frontend menu preflight performed `moonraker.inspect_installed()`, repeating a full native Moonraker source-tree scan after native service readiness had already been checked. | The target timer measures the whole preflight-through-prompt path; it does not isolate scan duration. |
+| Focused correction tests | **PASS:** 5 tests in 0.029 s: two frontend-preflight tests plus three native runtime-probe tests. Confirms bounded API readiness, fail-closed behavior, required native component checks, and no full source-tree scan. | Local Windows Python fixtures; corrected Linux CI is pending. |
+| Candidate | **PENDING:** core 0.3.45-dev / recovery v47; commit, CI, exact package, and fresh target gates remain required. | Preserve v46 and all retained recovery/reference data. |
+
+The target-browser candidate test injected the dashboard activation script
+through CDP, not through installed feature servers. It observed simultaneous
+advancing 1920x1080 video; this is not acceptance of installed dashboard
+delivery. Do not repeat unless served implementation changes.
 
 | Check | Result | Scope and limitation |
 |---|---|---|

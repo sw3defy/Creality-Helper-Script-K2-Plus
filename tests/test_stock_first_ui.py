@@ -109,6 +109,92 @@ class StockFirstUITests(unittest.TestCase):
             ("moonraker", 1.0), ("feature",),
         ])
 
+    def test_native_frontend_preflight_uses_bounded_moonraker_readiness(self):
+        calls = []
+
+        class Recovery:
+            @staticmethod
+            def evaluate_static_uninstall_status(status):
+                calls.append(("idle", status))
+                return True, "ready"
+
+        class Moonraker:
+            @staticmethod
+            def probe_native_runtime(*, timeout):
+                calls.append(("api", timeout))
+                return True
+
+            @staticmethod
+            def inspect_installed(_root):
+                raise AssertionError("Frontend preflight must not rescan the native source tree")
+
+        class Manager:
+            @staticmethod
+            def _verify_feature_scope(feature_id):
+                calls.append(("feature", feature_id))
+
+            @staticmethod
+            def state_probe():
+                return {"print_state": "standby"}
+
+            @staticmethod
+            def native_check():
+                calls.append(("native",))
+                return True, "ready"
+
+        modules = {
+            "stock_first_fluidd_preflight_recovery": Recovery,
+            "stock_first_fluidd_preflight_moonraker": Moonraker,
+        }
+        with mock.patch.object(menu_module, "load",
+                                side_effect=lambda _path, name: modules[name]):
+            menu_module._native_feature_preflight(
+                None, "/app", object(), Manager(), "fluidd")
+        self.assertEqual(calls, [
+            ("feature", "fluidd"),
+            ("idle", {"print_state": "standby"}),
+            ("native",),
+            ("api", 1.0),
+        ])
+
+    def test_native_frontend_preflight_fails_closed_when_moonraker_api_is_unready(self):
+        class Recovery:
+            @staticmethod
+            def evaluate_static_uninstall_status(_status):
+                return True, "ready"
+
+        class Moonraker:
+            @staticmethod
+            def probe_native_runtime(*, timeout):
+                return False
+
+            @staticmethod
+            def inspect_installed(_root):
+                raise AssertionError("A failed readiness check must not start a tree audit")
+
+        class Manager:
+            @staticmethod
+            def _verify_feature_scope(_feature_id):
+                return None
+
+            @staticmethod
+            def state_probe():
+                return {"print_state": "standby"}
+
+            @staticmethod
+            def native_check():
+                return True, "ready"
+
+        modules = {
+            "stock_first_fluidd_preflight_recovery": Recovery,
+            "stock_first_fluidd_preflight_moonraker": Moonraker,
+        }
+        with mock.patch.object(menu_module, "load",
+                                side_effect=lambda _path, name: modules[name]):
+            with self.assertRaisesRegex(RuntimeError, "API and required components"):
+                menu_module._native_feature_preflight(
+                    None, "/app", object(), Manager(), "fluidd")
+
     def test_read_only_health_action_skips_redundant_menu_registry_refresh(self):
         registry = {"features": {"fluidd": {"transaction_state": "active"}}}
         statuses = {3: "INSTALLED"}
