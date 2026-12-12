@@ -1,5 +1,12 @@
 # Test and validation register
 
+## Master Assignment 04 — recovery readiness CI correction (12 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Delayed CI run 49018886103 on commit `184ffdd` | **FAIL (test fixture):** `test_core_recovery_reuses_legacy_fluidd_route_publisher` called scoped service readiness without the now-required verified registry and mount identity. Production core-recovery code already supplies both values; the older fixture had not been updated when the shared scoped-readiness contract was introduced. | Both Python 3.9.25 and 3.15.2 jobs failed at this same test; 492 other tests completed successfully in the Python 3.15.2 job. This is not a production-path defect. |
+| Recovery-readiness fixture correction | **PASS (focused offline):** the legacy route-recovery fixture now supplies verified registry/mount snapshots and mocks only the registry read/structural validation while retaining the real durable journal validation. | Ubuntu WSL/Python 3.14.4, root-owned ext4 Git-archive fixture; three affected readiness/recovery tests passed in 0.011 s. A Windows run was unavailable because CPython on Windows has no `fcntl`; a WSL run directly from `/mnt/c` failed the intentional POSIX ownership guard. Neither environment failure indicates a product failure. GitHub rerun is pending. |
+
 ## Master Assignment 04 — readiness, update, and menu metadata continuation (12 December 2026)
 
 | Check | Result | Scope and limitation |

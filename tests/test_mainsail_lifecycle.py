@@ -1029,11 +1029,24 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 "transaction_state": "active", "presentation": presentation,
                 "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
             }}}
+            verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
+            load_json = bootstrap.load_json_unique
             with mock.patch.object(bootstrap.importlib.util,
-                                   "spec_from_file_location", return_value=spec):
+                                   "spec_from_file_location", return_value=spec), \
+                    mock.patch.object(bootstrap, "secure_file"), \
+                    mock.patch.object(bootstrap, "load_json_unique",
+                                      side_effect=lambda path: (
+                                          registry if str(path).endswith(
+                                              bootstrap.REGISTRY_NAME)
+                                          else load_json(path))), \
+                    mock.patch.object(bootstrap, "validate_registry_data"), \
+                    mock.patch.object(bootstrap, "_update_mount_identity",
+                                      return_value=verified_mount):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install),
                     feature_ids={"fluidd"}, allow_pending_core_update=True,
+                    verified_registry=registry,
+                    verified_mount_identity=verified_mount,
                     runner=lambda argv, **_kwargs: commands.append(argv) or
                     type("Result", (), {"returncode": 0})())
             self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "start"]])
