@@ -1307,3 +1307,15 @@ Stock-integrity history still does not support a safe startup cache: it lacks
 an auditable record of checker version, audit scope, firmware/reference
 identity, and invalidation events. Keep startup status `NOT AUDITED`; never
 show historical PASS as current or use it to bypass the operation guard.
+
+## Master Assignment 04 — client-side Orca upload retest
+
+Local read-only evidence now confirms the 4409 Orca entry uses
+`printer_agent_id=crealityprint`, and retained logs record Creality-specific
+upload/server-info requests returning 404. This resolves uncertainty about the
+requesting API dialect, but the client-side correction is not verified. The
+owner must select a Moonraker/Klipper agent for the Mainsail connection if
+build `02.00.00.31` offers it. Then perform one harmless upload-only test
+through 4409, verify the expected file result, and remove only that uniquely
+named fixture. Do not start a print. No server-side Creality API shim is
+authorized or justified by these observations.

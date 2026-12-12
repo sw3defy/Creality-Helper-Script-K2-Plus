@@ -1588,3 +1588,24 @@ The historical 101.537-second Mainsail update remains a performance FAIL.
 It was not repeated solely to collect a new measurement. The current MA04
 core update took 116.014 seconds through the menu, under the 120-second
 maximum but above the 30-second preferred goal.
+
+## Master Assignment 04 — installed Orca profile uses Creality API mode (12 December 2026)
+
+The client-specific 4409 404 is now attributable from local read-only evidence.
+The Orca printer setting for the Mainsail connection has
+`printer_agent_id=crealityprint`; its retained log shows Creality-specific
+`/upload/...` and server-info calls receiving 404. Mainsail's port 4409
+transparently proxies Moonraker endpoints, including `/server/files/upload`,
+and must not impersonate Creality Print or fabricate unsupported success
+responses. Earlier uploads via the standard Moonraker API succeeded on 4408
+and 4409. Therefore the confirmed failure is the configured client protocol
+against the selected endpoint, not a demonstrated Mainsail upload-proxy defect.
+
+No owner Orca settings were modified and no desktop UI was opened. Resolution
+requires the user to select a Moonraker/Klipper agent in Orca for this
+connection, if supported by build `02.00.00.31`, and then perform a harmless
+upload-only retest. Exact host-mode availability and a fresh Orca upload remain
+**PENDING**. Upstream issue [OrcaSlicer #15065](https://github.com/OrcaSlicer/OrcaSlicer/issues/15065)
+describes the same Creality-K2 `crealityprint` versus local Moonraker API
+mismatch for a different Orca version (2.4.2); it corroborates the API-mode
+interpretation but does not establish this installed build's UI behavior.

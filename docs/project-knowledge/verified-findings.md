@@ -3035,3 +3035,35 @@ preserving path, content type, body, returned status, and response body. Test
 under the Ubuntu WSL Python runtime. Earlier authorized physical standard API
 uploads through both 4408 and 4409 returned 201 without queuing or starting a
 print; these were not OrcaSlicer application UI tests.
+
+## Master Assignment 04 — v57 target and Orca client configuration (12 December 2026)
+
+The exact package built from `7d16988c7731ec9bf528bbb753a27a4bcccebc9d`
+installed Core 0.3.54-dev and recovery v57. GitHub Actions run `49024132359`
+passed Python 3.9.25 and 3.15.2. Core update measured 107.716 seconds
+internally and 112.989 seconds through the ready menu prompt. Full phase
+timings are in the private transcript recorded in `test-register.md`.
+
+The menu showed the five requested metadata fields: approved-reference build
+classification `PHYSICALLY VERIFIED`; live printer `STANDBY`; live CFS
+`1 CONNECTED`; capacity 4; stock integrity `NOT AUDITED`. First standalone
+startup was 3.415 seconds (over the 3-second maximum); the immediate warm
+repeat was 2.603 seconds. Both were retained. No full startup audit ran.
+Operation-scoped stock checks passed before and after the core update; the
+approved reference remained preserved. Registered Fluidd, Mainsail and camera
+were active, native Moonraker/Klipper ready, print standby, idle timeout Ready,
+and ports 4408/4409/7125 returned HTTP 200. Both frontend snapshot endpoints
+returned valid JPEG responses. Advancing video and Creality Print were not
+re-observed during this core-only update.
+
+Read-only inspection of the local OrcaSlicer settings found the printer entry
+for Mainsail 4409 configured with `printer_agent_id=crealityprint`. Its
+retained application log records Creality-specific upload `/upload/...` and
+server-info calls returning 404 from the Moonraker endpoint. This directly
+identifies an API-dialect mismatch: Mainsail exposes the standard Moonraker
+upload route `/server/files/upload`, not the Creality Print `/upload/...` API.
+Prior physical uploads through the standard Moonraker API on both 4408 and
+4409 returned HTTP 201; the focused Mainsail proxy regression confirms
+single forwarding and response preservation. No Orca UI session or config
+change was made. An actual Orca upload using a Moonraker/Klipper host agent
+remains unverified until the owner selects that mode in the client.

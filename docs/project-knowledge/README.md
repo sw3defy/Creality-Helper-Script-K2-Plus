@@ -1,5 +1,20 @@
 # Project knowledge
 
+## Latest Master Assignment 04 checkpoint — 12 December 2026
+
+Core 0.3.54-dev / recovery v57 update and its 120-second performance limit
+passed: 107.716 seconds internally and 112.989 seconds through the ready menu
+prompt. Five metadata fields displayed, feature/native readiness and
+operation-scoped integrity checks passed, and both frontend snapshot paths
+returned JPEGs. Standalone startup timings were 3.415 seconds (first-run FAIL)
+and 2.603 seconds (warm PASS). Orca's retained local configuration/logs
+identify `printer_agent_id=crealityprint` and Creality-specific requests
+returning 404 through Mainsail; the standard Moonraker proxy path is separately
+verified. Exact Orca host-mode support and an upload retest after changing it
+remain pending. Full evidence and provenance are appended to the other five
+knowledge records below. The private timing transcript's SHA-256 is
+`ba6805e74160f721ed80fad94faebacf4d66388388046b4234193aee2c1d9f59`.
+
 ## Master Assignment 04 — physical update and timing result (12 December 2026)
 
 Core `0.3.54-dev` / recovery `v56` was installed from published commit

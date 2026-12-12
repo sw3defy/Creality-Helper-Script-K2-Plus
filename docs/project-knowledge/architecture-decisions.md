@@ -1395,3 +1395,15 @@ the server. The documented K2 OrcaSlicer 2.4.2 `host_type=crealityprint`
 problem is client-profile behavior, not evidence that the Mainsail proxy should
 impersonate Creality Print. The target's exact OrcaSlicer version and selected
 host mode remain unverified.
+
+## Master Assignment 04 — preserve Moonraker protocol transparency (12 December 2026)
+
+The installed Orca profile's 4409 connection is configured as
+`printer_agent_id=crealityprint`, and its retained log shows Creality-specific
+upload requests receiving 404 from Mainsail. Do not add a `/upload`
+compatibility shim or synthesize Creality Print server-info responses. Keep
+Mainsail's HTTP proxy transparent to the native Moonraker API. For Orca use
+through 4409, the client must use a supported Moonraker/Klipper agent. This
+preserves native authentication and avoids claiming a 404 was a successful
+upload. The installed Orca build's selectable agent list and post-change upload
+remain unverified; do not modify the user's local Orca profile without direction.
