@@ -14,13 +14,14 @@
 
 | Check | Result | Scope and limitation |
 |---|---|---|
-| Candidate source/CI | **PASS:** commit `21f3d9ac111d54974f57e4d7ecb8eebff05660f7`; Actions run `48913188420` passed for Python 3.9.25 and 3.15.2. | Exact source revision used for the target package. |
+| .47 candidate source/CI | **PASS:** commit `21f3d9ac111d54974f57e4d7ecb8eebff05660f7`; Actions run `48913188420` passed for Python 3.9.25 and 3.15.2. | Exact source revision used for the failed/rolled-back v49 target package. |
 | Physical core update | **FAIL (safe rollback):** update stopped when the staged public Fluidd tree did not match the presentation digest retained in its registry. The updater verified restoration of the previous installation. | Candidate .47/v49 was not accepted. The full wall-time was not preserved in the available operation record; no duration claim is made. |
 | Failure root cause | **CONFIRMED by source/runtime error and code review:** `_prepare_legacy_fluidd_presentation()` returned early whenever an active Fluidd record already contained presentation metadata. The candidate then published a changed derived tree containing the dashboard script while retaining the old `public_tree_sha256`; the exact staged-tree check correctly rejected it. | No integrity guard was bypassed; native Moonraker/configuration were not changed. |
 | Post-rollback state | **PASS (last direct read-only check):** core .45-dev/recovery v47, Fluidd/Mainsail/Camera records active, native Moonraker/Klipper ready, expected ports responding, no core/feature/procd journal. | Point-in-time state after rollback. Repeat the required lightweight idle, journal, ownership, reference and recovery preflight before another transfer/install. |
 | First CI attempt | **FAIL:** run `48916885270`; both Python 3.9.25 and 3.15.2 jobs failed on one outdated `test_core_update_prepares_verified_legacy_fluidd_presentation` fixture which returned only `schema` and `target`. | Production metadata validation correctly requires the complete registered presentation schema. This was a fixture mismatch, not a runtime failure. |
 | Focused regressions after fixture correction | **PASS 4/4:** core-update fixture publishes the refreshed digest and preserves Fluidd bytes/inode (0.232 s test, 0.149 s synthetic updater transaction); refresh/no-op/identity rejection (0.003 s); legacy metadata fixture (0.002 s); Mainsail legacy-presentation fixture (0.001 s). | Offline Linux synthetic tests only; no target performance claim. Full CI must be rerun on the corrective commit. |
-| Candidate | **PENDING:** Core 0.3.48-dev / recovery v50; corrected-fixture commit, Actions, package identity, and fresh target gates remain. | Preserve installed .45/v47 until all gates pass. |
+| Corrective candidate CI | **PASS:** commit `4cfd2592087220cf25d60843fe9d8d324f4eee40`; Actions run `48917334017` passed 475 tests on Python 3.9.25 (41.712 s) and Python 3.15.2 (43.636 s). | The preceding run 48916885270 failed only on the outdated synthetic fixture; the correction changed no production code. |
+| Candidate | **PENDING:** Core 0.3.48-dev / recovery v50 package identity, fresh target preflight, physical update/timing and installed dashboard acceptance remain. | Preserve installed .45/v47 until transfer/install gates pass. |
 
 ### Earlier .45 preflight checkpoint — superseded by the v49 rollback above
 

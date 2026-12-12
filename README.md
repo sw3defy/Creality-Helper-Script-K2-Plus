@@ -10,12 +10,13 @@ update failed closed because the staged Fluidd public tree no longer matched
 the stale digest retained in its registry presentation record; the updater
 verified rollback to the previous core. The 0.3.48-dev / v50 correction
 refreshes only that digest when all native and approved-reference identity
-fields match. Its source commit's Actions run `48916885270` exposed one stale
-synthetic fixture that modeled only a schema field; the full metadata fixture
-is corrected and targeted tests pass. Replacement CI and target installation
-are pending. Dashboard script delivery and live dashboard video through the
-installed services remain unverified. No native Moonraker or native
-configuration change is part of this correction.
+fields match. The first Actions run `48916885270` exposed one stale synthetic
+fixture; the full metadata fixture was corrected without production-code
+changes. Corrective commit `4cfd2592087220cf25d60843fe9d8d324f4eee40` passed
+run `48917334017` with 475 tests on each configured Python version. Package
+identity, target installation, dashboard script delivery and live dashboard
+video through the installed services remain unverified. No native Moonraker
+or native configuration change is part of this correction.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

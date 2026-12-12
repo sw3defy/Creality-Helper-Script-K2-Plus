@@ -24,9 +24,10 @@ legacy metadata fixture (0.001 s). These workstation fixture times are not
 printer performance evidence. Initial Actions run `48916885270` failed on both
 Python jobs only because the latter fixture still returned incomplete
 presentation metadata; that fixture now models the complete validated shape.
-The corrective CI run is pending. No new physical update has run for this
-correction. Installed dashboard delivery and live camera playback remain
-unverified.
+Corrective commit `4cfd2592087220cf25d60843fe9d8d324f4eee40` passed Actions run
+`48917334017` with 475 tests on both configured Python versions. No new
+physical update has run for this correction. Installed dashboard delivery and
+live camera playback remain unverified.
 
 ## Master Assignment 03 — installed dashboard delivery and correction
 

@@ -14,7 +14,9 @@ correction failed on both Python jobs because a separate Mainsail lifecycle
 fixture mocked presentation metadata with only two fields. The production
 validator intentionally requires its complete schema. The fixture was corrected
 without changing production code; the targeted test passes, and four focused
-Linux tests now pass. Corrective Actions and target installation/timing remain
+Linux tests now pass. Corrective commit
+`4cfd2592087220cf25d60843fe9d8d324f4eee40` passed Actions run `48917334017`
+with 475 tests on both Python versions. Target installation and timing remain
 pending.
 
 ## Master Assignment 03 — dashboard delivery and preflight performance (12 December 2026)
