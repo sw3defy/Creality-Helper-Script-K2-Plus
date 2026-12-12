@@ -29,9 +29,12 @@
 - Candidate 0.3.48-dev / recovery-v50 refreshes the Fluidd public-tree digest
   only when all other route and approved-reference identity fields are equal.
   Unchanged records remain a no-op, and unexpected identity changes fail
-  closed. Focused refresh, no-op, mismatch, and synthetic core-update
-  publication tests pass 3/3; commit, CI, package and target retest remain
-  pending.
+  closed. Commit `d6985ed1c70e8fe194aa46ab35aa645103ad3d85` triggered Actions
+  run `48916885270`, which failed on both Python jobs because an older Mainsail
+  lifecycle fixture returned incomplete presentation metadata. The fixture
+  now models the validated metadata and its targeted test passes. The three
+  updater-focused tests also pass; corrective commit/CI, package and target
+  retest remain pending.
 
 ## Master Assignment 03 — camera dashboard integration candidate — 11 December 2026
 

@@ -1225,7 +1225,8 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             www_root.mkdir(parents=True)
             assets = {
                 "features/fluidd/manifest.json": json.dumps({
-                    "version": "1.38.1", "package_sha256": "a" * 64,
+                    "schema": 1, "version": "1.38.1",
+                    "package_sha256": "a" * 64,
                 }).encode("ascii"),
                 "features/fluidd/server.py": b"registered Fluidd bridge fixture",
                 "features/fluidd/www/index.html": b"<html>fluidd</html>",
@@ -1242,8 +1243,18 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             registry = {"features": {"fluidd": {
                 "transaction_state": "active", "owned_paths": owned,
             }}}
+            package_digest = "a" * 64
             expected = {"presentation": {
-                "schema": 1, "target": "/usr/share/fluidd",
+                "schema": 1,
+                "native_root": "/usr/share/fluidd",
+                "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+                "target": "/usr/share/fluidd",
+                "public_source": bootstrap.FLUIDD_PUBLIC_PREFIX + package_digest,
+                "native_tree_sha256": "b" * 64,
+                "public_tree_sha256": "c" * 64,
+                "package_sha256": package_digest,
+                "reference_identity_sha256": "d" * 64,
+                "reference_manifest_sha256": "e" * 64,
             }}
             captured = {}
 

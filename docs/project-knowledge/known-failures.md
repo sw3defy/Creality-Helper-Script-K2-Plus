@@ -9,9 +9,13 @@ already had presentation metadata, so the registry digest was not recomputed
 after the candidate added its dashboard activation script. Retaining the
 staged-tree guard was correct. Candidate 0.3.48-dev / recovery-v50 recalculates
 the derived presentation and permits only the public-tree digest to differ;
-native/reference identity drift still blocks. Its focused tests pass 3/3,
-including a synthetic core-update registry-publication fixture. Target
-installation and end-to-end timing are pending.
+native/reference identity drift still blocks. The first Actions run on the
+correction failed on both Python jobs because a separate Mainsail lifecycle
+fixture mocked presentation metadata with only two fields. The production
+validator intentionally requires its complete schema. The fixture was corrected
+without changing production code; the targeted test passes, and four focused
+Linux tests now pass. Corrective Actions and target installation/timing remain
+pending.
 
 ## Master Assignment 03 — dashboard delivery and preflight performance (12 December 2026)
 

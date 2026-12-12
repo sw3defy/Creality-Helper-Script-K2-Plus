@@ -8,12 +8,14 @@ verified rollback. Source commit `21f3d9ac111d54974f57e4d7ecb8eebff05660f7`
 and Actions run `48913188420` passed. Its 0.3.47-dev / recovery-v49 target
 update failed closed because the staged Fluidd public tree no longer matched
 the stale digest retained in its registry presentation record; the updater
-verified rollback to the previous core. The corrected 0.3.48-dev / v50 source
-refreshes only that derived-tree digest when all native and approved-reference
-identity fields match. Focused refresh/no-op/fail-closed tests pass 2/2; new
-commit, CI and target installation are pending. Dashboard script delivery and
-live dashboard video through the installed services remain unverified. No
-native Moonraker or native configuration change is part of this correction.
+verified rollback to the previous core. The 0.3.48-dev / v50 correction
+refreshes only that digest when all native and approved-reference identity
+fields match. Its source commit's Actions run `48916885270` exposed one stale
+synthetic fixture that modeled only a schema field; the full metadata fixture
+is corrected and targeted tests pass. Replacement CI and target installation
+are pending. Dashboard script delivery and live dashboard video through the
+installed services remain unverified. No native Moonraker or native
+configuration change is part of this correction.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

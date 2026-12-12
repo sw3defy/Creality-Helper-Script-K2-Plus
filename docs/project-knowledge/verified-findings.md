@@ -16,13 +16,17 @@ elapsed time for this failed attempt.
 Candidate 0.3.48-dev / recovery-v50 recalculates the presentation during core
 update. It accepts a change only to `public_tree_sha256` when every other
 presentation identity field matches; otherwise it fails closed. An identical
-presentation remains a no-op. Three focused Linux tests passed in a root-owned
-WSL scratch archive: the core-update transaction/registry fixture (0.224 s,
-including a 0.147 s synthetic updater transaction), digest-refresh/no-op test
-(0.002 s), and legacy migration path (0.002 s). These workstation fixture times
-are not printer performance evidence. No full regression suite or new physical
-update has run for this correction. Installed dashboard delivery and live
-camera playback remain unverified.
+presentation remains a no-op. Four focused Linux tests passed in a root-owned
+WSL scratch archive: the core-update transaction/registry fixture (0.232 s,
+including a 0.149 s synthetic updater transaction), digest-refresh/no-op test
+(0.003 s), legacy migration metadata (0.002 s), and the Mainsail lifecycle
+legacy metadata fixture (0.001 s). These workstation fixture times are not
+printer performance evidence. Initial Actions run `48916885270` failed on both
+Python jobs only because the latter fixture still returned incomplete
+presentation metadata; that fixture now models the complete validated shape.
+The corrective CI run is pending. No new physical update has run for this
+correction. Installed dashboard delivery and live camera playback remain
+unverified.
 
 ## Master Assignment 03 — installed dashboard delivery and correction
 
