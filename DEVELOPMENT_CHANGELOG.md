@@ -16,6 +16,11 @@
   live printer/CFS fields, and truthful `NOT AUDITED` stock integrity. The
   .52 target prompt was 2.705 seconds. The historical 5.739-second result has
   no retained phase breakdown.
+- Focused offline checks passed 5/5 in 0.263 s; final consolidated WSL/Python
+  3.14.4 suite passed 489 tests with 8 existing Node-dependent skips in
+  31.388 s. The first scratch attempt had invalid archive permissions and was
+  discarded as a fixture setup failure before rerunning under CI-equivalent
+  root/private modes.
 
 ## Master Assignment 04 — metadata, update recovery, and performance (12 December 2026)
 

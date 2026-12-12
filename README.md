@@ -10,7 +10,8 @@ disable took 24.665 seconds (FAIL against 15 seconds), and reactivation took
 limits registry content hashing to the affected feature only for an exact,
 durably journal-bound Fluidd/Mainsail enable/disable transition. Every other
 registry update keeps full validation. Five focused offline tests passed in
-0.263 seconds. The candidate has not yet been deployed; target timing
+0.263 seconds. The consolidated offline suite passed 489 tests with 8 skips in
+31.388 seconds. The candidate has not yet been deployed; target timing
 improvement is unverified.
 
 Menu metadata is restored: firmware build status is labeled as an approved
