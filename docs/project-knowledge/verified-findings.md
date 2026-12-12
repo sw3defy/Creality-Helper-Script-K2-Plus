@@ -1,5 +1,33 @@
 # Verified findings
 
+## Master Assignment 04 — .54/v55 rollback and readiness correction (12 December 2026)
+
+The owner-authorized .54-dev/v55 physical update safely rolled back after
+Fluidd scoped readiness timed out. The actual defect was a missing transaction
+context: `manage_registered_addon_services()` called the scoped
+`procd_health()` path with `verified_transaction=True` but omitted the already
+verified ownership-registry and mount-identity snapshot. That path correctly
+failed closed and reported unhealthy until its 45-second bound; it was not a
+Fluidd runtime defect. The correction securely reloads/validates the live
+registry, requires equality with the transaction snapshot, checks selected
+feature state, verifies mount identity, and passes the snapshot into each live
+health probe. The previous RecoveryManager-only condition was unnecessary when
+those validated transaction values are present.
+
+Nine focused tests pass in 0.321 seconds on Ubuntu WSL/Python 3.14.4 in a
+root-owned ext4 Git-archive checkout. The tests cover affected/unaffected
+service handling, required transaction context, shared scoped health, bounded
+Fluidd readiness, and restart after recovery. An initial run from `/mnt/c`
+failed the package ownership guard as expected; that invalid test environment
+was not used for results. No source package containing the correction has yet
+passed CI or been redeployed.
+
+After target rollback, read-only status showed the prior .53-dev/v54 core,
+standby/Ready/Klipper-ready, CFS connected with four slots, and HTTP 200 on
+4408/4409/7125. Both frontend snapshot routes returned valid JPEG images. This
+did not newly verify advancing video in a browser. The prior accepted
+simultaneous live-video result remains historical evidence.
+
 ## Master Assignment 04 — performance continuation (12 December 2026)
 
 Current source candidate core `0.3.54-dev` / recovery `v55` passes the focused

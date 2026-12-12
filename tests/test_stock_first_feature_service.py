@@ -1106,8 +1106,8 @@ class ProcdServiceContractTests(unittest.TestCase):
             "service_resources": [
                 {"path": path} for path in service.procd_resource_paths(True)],
         }}}
-        manager = mock.Mock()
-        manager.bootstrap._update_mount_identity.return_value = mount_identity
+        bootstrap = mock.Mock()
+        bootstrap._update_mount_identity.return_value = mount_identity
         with mock.patch.object(service, "_read_registry_metadata",
                                 side_effect=AssertionError("verified snapshot must be reused")) as metadata, \
                 mock.patch.object(service, "_read_registry") as full_registry, \
@@ -1118,7 +1118,7 @@ class ProcdServiceContractTests(unittest.TestCase):
                 mock.patch.object(service, "_fluidd_route_is_healthy",
                                   return_value=True) as route_health:
             self.assertTrue(service.procd_health(
-                service.INSTALL_ROOT, manager.bootstrap, manager,
+                service.INSTALL_ROOT, bootstrap,
                 verified_transaction=True, validated_registry=registry,
                 verified_mount_identity=mount_identity))
         metadata.assert_not_called()
@@ -1126,7 +1126,7 @@ class ProcdServiceContractTests(unittest.TestCase):
         verify_resources.assert_not_called()
         route_health.assert_called_once_with(
             service.INSTALL_ROOT, mock.ANY, registry, verify_content=False)
-        manager.bootstrap._update_mount_identity.assert_called_once_with(
+        bootstrap._update_mount_identity.assert_called_once_with(
             os.path.dirname(os.path.abspath(service.INSTALL_ROOT)))
 
     def test_post_transaction_health_rejects_changed_mount_identity(self):
@@ -1150,19 +1150,17 @@ class ProcdServiceContractTests(unittest.TestCase):
                 verified_mount_identity=mount_identity))
 
     def test_verified_transaction_health_requires_transaction_context(self):
-        cases = ((None, {}, {"device": 1}),
-                 (mock.Mock(), None, {"device": 1}),
-                 (mock.Mock(), {}, None))
-        for recovery_manager, registry, mount_identity in cases:
-            with self.subTest(recovery_manager=recovery_manager is not None,
-                              registry=registry is not None,
+        cases = ((None, {"device": 1}),
+                 ({}, None))
+        for registry, mount_identity in cases:
+            with self.subTest(registry=registry is not None,
                               mount_identity=mount_identity is not None):
                 with mock.patch.object(service, "_read_registry_metadata",
                                        side_effect=AssertionError("no read is needed")), \
                         mock.patch.object(service, "_read_registry",
                                           side_effect=AssertionError("full read is forbidden")):
                     self.assertFalse(service.procd_health(
-                        service.INSTALL_ROOT, object(), recovery_manager,
+                        service.INSTALL_ROOT, object(),
                         verified_transaction=True, validated_registry=registry,
                         verified_mount_identity=mount_identity))
 

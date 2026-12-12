@@ -1506,8 +1506,7 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
             # readiness retry adds repeated UDISK metadata I/O without adding
             # protection; live process and HTTP readiness are still checked on
             # every poll. Ordinary/user health checks never pass this snapshot.
-            if (recovery_manager is None or
-                    not isinstance(validated_registry, dict) or
+            if (not isinstance(validated_registry, dict) or
                     not isinstance(verified_mount_identity, dict)):
                 return False
             udisk_root = os.path.dirname(os.path.abspath(app_root))

@@ -1,5 +1,23 @@
 # Unresolved questions
 
+## Master Assignment 04 — update correction and performance still pending (12 December 2026)
+
+- The corrected .54-dev/v55 readiness-context source has nine focused tests
+  passing, but needs commit/CI, a rebuilt package, and one guarded target retry.
+  Will the successful transaction return to the menu in 120 seconds or less?
+- The failed attempt's pre-readiness work already consumed substantial time.
+  Record the complete successful timing and assess the 120-second limit; do
+  not count failed rollback time as a successful update measurement.
+- After target recovery, both frontend ports returned valid JPEG snapshots,
+  but advancing video was not freshly observed. Prior simultaneous browser
+  streaming is accepted historical evidence and need not be repeated unless a
+  post-update regression or discrepancy appears.
+- The exact OrcaSlicer request producing HTTP 404 on port 4409 remains
+  unknown. Resume that focused client-specific investigation only after core
+  update/performance acceptance passes.
+- Historical 5.739-second startup remains unattributed. The later .53 menu
+  first prompt was 2.606 seconds with phases recorded in the test register.
+
 ## Master Assignment 04 — outstanding performance evidence (12 December 2026)
 
 - Candidate .54-dev/recovery-v55 has not yet passed CI, been packaged, or run

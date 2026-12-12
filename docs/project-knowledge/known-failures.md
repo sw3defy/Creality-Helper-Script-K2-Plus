@@ -1,5 +1,28 @@
 # Known failures and recovery findings
 
+## Master Assignment 04 — .54/v55 target update failure (12 December 2026)
+
+**FAIL:** the authorized Core 0.3.54-dev / recovery-v55 update did not reach a
+successful menu return. All reported scoped stock checks and atomic publication
+completed; Fluidd startup then timed out at the 45-second readiness bound.
+Journaled recovery restored the previous installation and reported verified.
+The installed target remains .53-dev/v54.
+
+**Confirmed root cause:** the new transaction-scoped readiness path required
+the validated ownership registry and mount-identity snapshot, but the core
+update's service-manager call omitted both. `procd_health()` returned false on
+each attempt, producing a false negative and eventual timeout. The source
+correction now passes the snapshot and checks registry/mount identity before
+polling. Target retest is pending; neither the failure nor its correction is
+an acceptance pass.
+
+Updater timer: 733.688 seconds; external SSH launch-to-failure window:
+770.558 seconds (**FAIL**, 120-second maximum). The long duration includes the
+readiness timeout and journaled rollback; the exact per-phase emitted trace is
+in the corresponding test-register entry. Nested timer values overlap and
+must not be summed. The 45-second false-health wait was avoidable; successful
+updated-core timing and remaining overhead are not yet known.
+
 ## Master Assignment 04 — current performance limits (12 December 2026)
 
 Physical .53/v54 core update took 123.645 s (**FAIL**, 120 s maximum); Mainsail

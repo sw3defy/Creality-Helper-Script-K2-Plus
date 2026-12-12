@@ -2,41 +2,50 @@
 
 ## Master Assignment 04 — current performance correction candidate (12 December 2026)
 
-Candidate core `0.3.54-dev` / recovery `v55` passes focused offline testing
-87/87 on Ubuntu WSL/Python 3.14.4 (0.321 s). Its readiness fast path is limited
-to the locked activation transaction, reuses the post-publication feature
-verification, and rejects a changed UDISK mount identity. Core update reuses
-the previously verified registry for Fluidd presentation only while the
-verified tree and mount assumptions hold; the helper still checks route,
-assets, reference identity, and public-tree digest. Commit `573c3d5` passed
-both configured GitHub Actions Python jobs. Its exact source archive is
-verified (3,289,973 bytes; SHA-256
-`149521a5b63bee7077cec2b20e37f4e2a028cfd50bca5b04f82de02faa427b07`). Target
-installation and measured savings remain pending.
+Candidate core `0.3.54-dev` / recovery `v55` from commit `573c3d5` was
+attempted on target and safely rolled back. The update failed because its
+scoped Fluidd readiness call omitted the verified registry and mount snapshot;
+`procd_health()` therefore returned unhealthy until the bounded 45-second
+timeout. The correction now passes the transaction-verified snapshot through
+the service manager and independently rechecks registry equality and mount
+identity. Nine focused offline readiness/recovery tests pass in 0.321 seconds
+on Ubuntu WSL/Python 3.14.4. The original source commit's Actions run
+`48999884659` passed both configured Python jobs; this corrective source has
+not yet been committed or run through CI.
 
 The final consolidated local suite passed 493 tests with eight existing
 Node.js-dependent skips in 30.814 seconds under the same WSL/Python runtime and
 root-owned ext4 archive fixture. This is offline validation only; configured
 GitHub Actions on Python 3.9.25 and 3.15.2 also passed for commit `573c3d5`.
 
-A fresh read-only target preflight found core .53/v54, matching primary and
-cross-check firmware values, standby/Ready/Klipper-ready, connected CFS with
-four slot entries, no transaction journals, and HTTP 200 on ports 4408, 4409,
-and 7125. A pre-existing interactive menu process is attached to a printer
-terminal; ownership of that session has not been established, so no package
-was transferred or installation started.
+After recovery, the target remains on core .53-dev / recovery v54. The update
+failure's recovery verification passed. A post-recovery read-only observation
+found standby/Ready/Klipper-ready, connected CFS with four slots, and HTTP 200
+on 4408, 4409, and 7125. Direct JPEG snapshot requests on both frontend ports
+returned valid images; this is not a new visual live-video acceptance. The
+previously accepted simultaneous live-video result remains historical evidence.
 
-The prior installed menu already restored metadata: approved-reference
-firmware build classification, live printer/CFS information, and
-`NOT AUDITED` stock integrity. Git history explains why the fields disappeared
-and returned. The historic 5.739-second startup lacks a phase trace, so its
-unaccounted interval remains unresolved; the separate instrumented .53/v54
-first-prompt result was 2.900 seconds.
+The .53 menu displayed all five requested fields: approved-reference firmware
+build `PHYSICALLY VERIFIED`, live printer `STANDBY`, CFS `1 CONNECTED`, capacity
+`4`, and stock integrity `NOT AUDITED`. Its complete startup phases were:
+module load .210 s; bootstrap dispatch .1.247 s; menu preparation .031 s;
+menu import .433 s; registry .070 s; firmware classification .229 s; live
+printer/CFS query .280 s; and first render .097 s. First render was 2.507 s;
+the ready prompt appeared at 2.606 s. The historical 5.739-second startup
+still has no retained trace and remains unattributed.
 
-Latest measured failures remain the .53/v54 core update at 123.645 seconds
-(120-second maximum) and Mainsail activation at 39.333 seconds (15-second
-maximum). The OrcaSlicer-specific 4409 HTTP 404 still lacks the exact client
-request. Full acceptance state and evidence are in `test-register.md`.
+The failed .54/v55 attempt took 733.688 s on the updater timer (770.558 s from
+the external SSH launch window), so it is a **FAIL** against the 120-second
+maximum. Its detailed overlapping phase trace and rollback are recorded in
+`test-register.md`; do not interpret nested durations as additive. The
+OrcaSlicer-specific 4409 HTTP 404 remains the next acceptance item after a
+successful core/performance update.
+
+Earlier measured failures remain the .53/v54 update at 123.645 seconds and
+Mainsail activation at 39.333 seconds. The later .54/v55 attempt is the latest
+core-update failure at 733.688 seconds including rollback. The OrcaSlicer-
+specific 4409 HTTP 404 still lacks the exact client request. Full acceptance
+state and evidence are in `test-register.md`.
 
 ## Master Assignment 04 — metadata and performance acceptance (12 December 2026)
 

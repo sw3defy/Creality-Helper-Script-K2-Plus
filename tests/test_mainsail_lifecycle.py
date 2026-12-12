@@ -832,12 +832,15 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
 
     def test_scoped_service_verification_does_not_restart_unaffected_features(self):
         configured = []
+        health_calls = []
         module = type("MainsailVerifyService", (), {
             "PROCD_HEALTH_TIMEOUT": 1.0,
             "SCOPED_POST_TRANSACTION_HEALTH": True,
             "configure_feature": staticmethod(configured.append),
             "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
-            "procd_health": staticmethod(lambda _root, _bootstrap, **_kwargs: True),
+            "procd_health": staticmethod(
+                lambda _root, _bootstrap, **kwargs:
+                health_calls.append(kwargs) or True),
         })
 
         class Loader:
@@ -855,14 +858,27 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 "path": "/etc/init.d/stock-first-mainsail"}]},
         }}
         commands = []
+        verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
         with mock.patch.object(bootstrap.importlib.util,
-                               "spec_from_file_location", return_value=spec):
+                               "spec_from_file_location", return_value=spec), \
+                mock.patch.object(bootstrap, "secure_file"), \
+                mock.patch.object(bootstrap, "load_json_unique", return_value=registry), \
+                mock.patch.object(bootstrap, "validate_registry_data"), \
+                mock.patch.object(bootstrap, "_update_mount_identity",
+                                  return_value=verified_mount):
             bootstrap.manage_registered_addon_services(
                 registry, "verify", feature_ids={"mainsail"},
                 install_root="/tmp/verify-only",
-                runner=lambda argv, **_kwargs: commands.append(argv))
+                runner=lambda argv, **_kwargs: commands.append(argv),
+                verified_registry=registry,
+                verified_mount_identity=verified_mount)
         self.assertEqual(configured, ["mainsail"])
         self.assertEqual(commands, [])
+        self.assertEqual(health_calls, [{
+            "verified_transaction": True,
+            "validated_registry": registry,
+            "verified_mount_identity": verified_mount,
+        }])
 
     def test_core_transaction_start_prepares_only_the_verified_fluidd_route(self):
         with tempfile.TemporaryDirectory(prefix="core-route-start-window-") as temporary:
@@ -906,11 +922,21 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 "transaction_state": "active",
                 "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
             }}}
+            registry_path = install / bootstrap.REGISTRY_NAME
+            registry_path.write_bytes(bootstrap.canonical(registry))
+            registry_path.chmod(0o600)
+            verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
             with mock.patch.object(bootstrap.importlib.util,
-                                   "spec_from_file_location", return_value=spec):
+                                   "spec_from_file_location", return_value=spec), \
+                    mock.patch.object(bootstrap, "secure_file"), \
+                    mock.patch.object(bootstrap, "validate_registry_data"), \
+                    mock.patch.object(bootstrap, "_update_mount_identity",
+                                      return_value=verified_mount):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install),
                     feature_ids={"fluidd"}, allow_pending_core_update=True,
+                    verified_registry=registry,
+                    verified_mount_identity=verified_mount,
                     runner=lambda argv, **_kwargs: commands.append(argv) or
                     type("Result", (), {"returncode": 0})())
             self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "start"]])
@@ -1044,20 +1070,33 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                     "service_resources": [{
                         "path": "/etc/init.d/stock-first-{}".format(feature_id)}],
                 }}}
+                verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
                 with (mock.patch.object(
                         bootstrap.importlib.util, "spec_from_file_location",
                         return_value=spec),
                       mock.patch.object(
                         bootstrap.urllib.request, "urlopen",
-                        side_effect=AssertionError("HTTP-only fallback used"))):
+                        side_effect=AssertionError("HTTP-only fallback used")),
+                      mock.patch.object(bootstrap, "secure_file"),
+                      mock.patch.object(bootstrap, "load_json_unique",
+                                        return_value=registry),
+                      mock.patch.object(bootstrap, "validate_registry_data"),
+                      mock.patch.object(bootstrap, "_update_mount_identity",
+                                        return_value=verified_mount)):
                     bootstrap.manage_registered_addon_services(
                         registry, "start", install_root="/tmp/scoped-health-" + feature_id,
                         runner=lambda _argv, **_kwargs:
-                        type("Result", (), {"returncode": 0})())
+                        type("Result", (), {"returncode": 0})(),
+                        verified_registry=registry,
+                        verified_mount_identity=verified_mount)
                 self.assertEqual(configured, [feature_id])
                 self.assertEqual(health_calls, [(
                     "/tmp/scoped-health-" + feature_id,
-                    "verified-bootstrap", {"verified_transaction": True})])
+                    "verified-bootstrap", {
+                        "verified_transaction": True,
+                        "validated_registry": registry,
+                        "verified_mount_identity": verified_mount,
+                    })])
 
     def test_core_update_manages_independent_services_concurrently(self):
         action_barrier = threading.Barrier(2)
@@ -1072,8 +1111,11 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             module.configure_feature = lambda selected: configured.append(selected)
             module._load_bootstrap_module = lambda _root: "verified-bootstrap"
 
-            def health(_root, _bootstrap, *, verified_transaction, _id=feature_id):
+            def health(_root, _bootstrap, *, verified_transaction,
+                       validated_registry, verified_mount_identity, _id=feature_id):
                 self.assertTrue(verified_transaction)
+                self.assertIsInstance(validated_registry, dict)
+                self.assertIsInstance(verified_mount_identity, dict)
                 health_barrier.wait(timeout=2.0)
                 checked.append(_id)
                 return True
@@ -1111,11 +1153,18 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             actions.append(tuple(argv))
             return type("Result", (), {"returncode": 0})()
 
-        with mock.patch.object(
-                bootstrap.importlib.util, "spec_from_file_location", make_spec):
+        verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
+        with (mock.patch.object(
+                  bootstrap.importlib.util, "spec_from_file_location", make_spec),
+              mock.patch.object(bootstrap, "secure_file"),
+              mock.patch.object(bootstrap, "load_json_unique", return_value=registry),
+              mock.patch.object(bootstrap, "validate_registry_data"),
+              mock.patch.object(bootstrap, "_update_mount_identity",
+                                return_value=verified_mount)):
             bootstrap.manage_registered_addon_services(
                 registry, "start", install_root="/tmp/parallel-service-fixture",
-                runner=runner)
+                runner=runner, verified_registry=registry,
+                verified_mount_identity=verified_mount)
 
         self.assertEqual(set(actions), {
             ("/etc/init.d/stock-first-mainsail", "start"),
@@ -1144,6 +1193,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             "transaction_state": "active",
             "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
         }}}
+        verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
         calls = []
         with mock.patch.object(bootstrap.importlib.util,
                                "spec_from_file_location", return_value=spec):
@@ -1162,7 +1212,10 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             "configure_feature": staticmethod(lambda _feature: None),
             "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
             "procd_health": staticmethod(lambda _root, _bootstrap, **kwargs: (
-                kwargs == {"verified_transaction": True} and clock[0] >= 16.0)),
+                kwargs.get("verified_transaction") is True and
+                isinstance(kwargs.get("validated_registry"), dict) and
+                isinstance(kwargs.get("verified_mount_identity"), dict) and
+                clock[0] >= 16.0)),
         })
 
         class Loader:
@@ -1177,6 +1230,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             "transaction_state": "active",
             "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
         }}}
+        verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
 
         def advance(_seconds):
             clock[0] += 1.0
@@ -1184,11 +1238,18 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         with (mock.patch.object(bootstrap.importlib.util,
                                 "spec_from_file_location", return_value=spec),
               mock.patch.object(bootstrap.time, "monotonic", lambda: clock[0]),
-              mock.patch.object(bootstrap.time, "sleep", advance)):
+              mock.patch.object(bootstrap.time, "sleep", advance),
+              mock.patch.object(bootstrap, "secure_file"),
+              mock.patch.object(bootstrap, "load_json_unique", return_value=registry),
+              mock.patch.object(bootstrap, "validate_registry_data"),
+              mock.patch.object(bootstrap, "_update_mount_identity",
+                                return_value=verified_mount)):
             bootstrap.manage_registered_addon_services(
                 registry, "start", install_root="/tmp/fluidd-health-timeout",
                 runner=lambda _argv, **_kwargs:
-                type("Result", (), {"returncode": 0})())
+                type("Result", (), {"returncode": 0})(),
+                verified_registry=registry,
+                verified_mount_identity=verified_mount)
         self.assertEqual(clock[0], 16.0)
 
     def test_stopping_fluidd_restores_only_the_registered_route(self):

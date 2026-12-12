@@ -512,7 +512,9 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                                      runner=subprocess.run, timeout=20,
                                      fluidd_route_restorer=None, progress=None,
                                      feature_ids=None,
-                                     allow_pending_core_update=False):
+                                     allow_pending_core_update=False,
+                                     verified_registry=None,
+                                     verified_mount_identity=None):
     """Manage exact registered add-on services concurrently and verify each."""
     if action not in ("start", "stop", "verify"):
         raise RuntimeError("Invalid managed service action")
@@ -568,6 +570,27 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         if allowed.get(init_path, (None,))[0] != "file" or entry is None:
             raise RuntimeError("An active add-on service lacks exact registered procd ownership")
         active.append((feature_id, init_path))
+
+    verified_health_registry = None
+    verified_health_mount = None
+    if verified_registry is not None or verified_mount_identity is not None:
+        if (not isinstance(verified_registry, dict) or
+                not isinstance(verified_mount_identity, dict)):
+            raise RuntimeError("The scoped service health context is incomplete")
+        registry_path = os.path.join(install_root, REGISTRY_NAME)
+        secure_file(registry_path, 0o600)
+        live_registry = load_json_unique(registry_path)
+        validate_registry_data(live_registry, install_root, verify_files=False)
+        if live_registry != verified_registry:
+            raise RuntimeError("The ownership registry changed after transaction verification")
+        for feature_id, _init_path in active:
+            if live_registry.get("features", {}).get(feature_id) != \
+                    registry.get("features", {}).get(feature_id):
+                raise RuntimeError("The selected service state differs from the verified registry")
+        if _update_mount_identity(install_root) != verified_mount_identity:
+            raise RuntimeError("The installation mount changed after transaction verification")
+        verified_health_registry = live_registry
+        verified_health_mount = verified_mount_identity
     def run_service_action(feature_id, init_path):
         started = time.monotonic()
         result = runner([init_path, action], check=False,
@@ -683,6 +706,11 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                     scoped_health = getattr(
                         service, "SCOPED_POST_TRANSACTION_HEALTH", False)
                     if scoped_health:
+                        if (verified_health_registry is None or
+                                verified_health_mount is None):
+                            raise RuntimeError(
+                                "{} scoped readiness requires a verified transaction snapshot".format(
+                                    feature_id.capitalize()))
                         if (configure is None and
                                 getattr(service, "FEATURE_ID", None) != feature_id):
                             raise RuntimeError("The retained {} service profile is incompatible".format(
@@ -695,7 +723,9 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                         # rehashing payloads during the readiness poll.
                         healthy = service.procd_health(
                             install_root, service_bootstrap,
-                            verified_transaction=True)
+                            verified_transaction=True,
+                            validated_registry=verified_health_registry,
+                            verified_mount_identity=verified_health_mount)
                     elif feature_id == "fluidd":
                         if (configure is None and
                                 getattr(service, "FEATURE_ID", None) != feature_id):
@@ -2667,7 +2697,9 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
                 recovered_registry, "start" if restart_services else "verify",
                 install_root=install,
                 feature_ids=(service_feature_ids if service_feature_ids else None),
-                allow_pending_core_update=restart_services)
+                allow_pending_core_update=restart_services,
+                verified_registry=recovered_registry,
+                verified_mount_identity=_update_mount_identity(install))
     # Keep interrupted objects as evidence rather than deleting an unverified tree.
     return True
 
@@ -3129,11 +3161,16 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 # after this core update.
                 start_registry = json.loads(json.dumps(registry))
                 start_registry["features"].pop("camera", None)
+            verified_service_mount = _timed_step(
+                ui, "Post-publication service mount identity",
+                _update_mount_identity, install)
             _timed_step(ui, "Starting and checking registered add-on services",
                 manage_registered_addon_services,
                 start_registry, "start", install_root=install, progress=ui,
                 feature_ids=affected_service_ids,
-                allow_pending_core_update=True)
+                allow_pending_core_update=True,
+                verified_registry=registry,
+                verified_mount_identity=verified_service_mount)
         active_service_ids = {
             feature_id for feature_id, feature in registry.get("features", {}).items()
             if feature_id in PROCD_FEATURE_RESOURCES and
@@ -3142,14 +3179,25 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         }
         unaffected_service_ids = active_service_ids - set(affected_service_ids)
         if unaffected_service_ids:
+            if not addon_services_stopped:
+                verified_service_mount = _timed_step(
+                    ui, "Verified service mount identity",
+                    _update_mount_identity, install)
             _timed_step(ui, "Verifying unaffected add-on services",
                 manage_registered_addon_services, registry, "verify",
                 install_root=install, progress=ui,
-                feature_ids=unaffected_service_ids)
+                feature_ids=unaffected_service_ids,
+                verified_registry=registry,
+                verified_mount_identity=verified_service_mount)
         elif not addon_services_stopped:
+            verified_service_mount = _timed_step(
+                ui, "Verified service mount identity",
+                _update_mount_identity, install)
             _timed_step(ui, "Verifying registered add-on services",
                 manage_registered_addon_services, registry, "verify",
-                install_root=install, progress=ui)
+                install_root=install, progress=ui,
+                verified_registry=registry,
+                verified_mount_identity=verified_service_mount)
         if not _timed_step(ui, "Permanent history append", _append_library_history,
                 source_root, udisk_root, "core_update", {
                 "result": "verified", "version": APP_VERSION}):
