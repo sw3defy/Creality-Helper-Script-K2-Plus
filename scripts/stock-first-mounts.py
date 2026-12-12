@@ -29,12 +29,23 @@ def public_tree_path(package_sha256):
     return "/tmp/stock-first-fluidd-" + package_sha256
 
 
-def _derived_public_files(files, bridge_path, bridge_source):
+def _helper_script_path_is_safe(path):
+    if not isinstance(path, str) or not path.startswith("__stock_first__/"):
+        return False
+    parts = path.split("/")
+    return (len(parts) > 1 and parts[0] == "__stock_first__" and
+            all(part not in ("", ".", "..") and
+                re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", part)
+                for part in parts[1:]))
+
+
+def _derived_public_files(files, bridge_path, bridge_source, additional_files=None):
     files = dict(files)
-    if "index.html" not in files or bridge_path in files:
+    additional_files = {} if additional_files is None else additional_files
+    if (not isinstance(additional_files, dict) or
+            "index.html" not in files or bridge_path in files):
         raise MountError("The verified Fluidd asset set is incomplete or conflicting")
-    if (not isinstance(bridge_path, str) or not bridge_path.startswith("__stock_first__/") or
-            not isinstance(bridge_source, bytes)):
+    if not _helper_script_path_is_safe(bridge_path) or not isinstance(bridge_source, bytes):
         raise MountError("The independently owned Fluidd bridge is invalid")
     page = files["index.html"]
     if not isinstance(page, bytes) or len(page) > 2 * 1024 * 1024:
@@ -42,9 +53,19 @@ def _derived_public_files(files, bridge_path, bridge_source):
     match = re.search(rb"</head\s*>", page, re.IGNORECASE)
     if match is None:
         raise MountError("The official Fluidd entry document has no head close tag")
-    tag = ("<script src=\"/" + bridge_path + "\"></script>").encode("ascii")
+    script_paths = [bridge_path]
+    for relative, data in additional_files.items():
+        if (not _helper_script_path_is_safe(relative) or
+                relative in files or relative == bridge_path or
+                not isinstance(data, bytes)):
+            raise MountError("An independently owned Fluidd script is invalid")
+        script_paths.append(relative)
+    tags = "".join("<script src=\"/{}\"></script>".format(path)
+                   for path in script_paths)
+    tag = tags.encode("ascii")
     files["index.html"] = page[:match.start()] + tag + page[match.start():]
     files[bridge_path] = bridge_source
+    files.update(additional_files)
     for relative, data in files.items():
         if (not isinstance(relative, str) or not relative or relative.startswith("/") or
                 "\\" in relative or "\x00" in relative or
@@ -54,9 +75,11 @@ def _derived_public_files(files, bridge_path, bridge_source):
     return files
 
 
-def public_tree_digest(files, bridge_path, bridge_source, *, uid=0, gid=0):
+def public_tree_digest(files, bridge_path, bridge_source, *, uid=0, gid=0,
+                       additional_files=None):
     """Compute the expected public tree digest before publishing any files."""
-    derived = _derived_public_files(files, bridge_path, bridge_source)
+    derived = _derived_public_files(files, bridge_path, bridge_source,
+                                   additional_files=additional_files)
     records = {}
     directories = set()
     for relative, data in derived.items():
@@ -180,7 +203,8 @@ def tree_digest(root):
 
 
 def publish_public_tree(files, destination, bridge_path, bridge_source, *,
-                        expected_digest=None, uid=None, gid=None):
+                        expected_digest=None, uid=None, gid=None,
+                        additional_files=None):
     """Atomically publish a public static tree from verified in-memory assets.
 
     The caller must pass assets already checked against the official release
@@ -199,7 +223,8 @@ def publish_public_tree(files, destination, bridge_path, bridge_source, *,
         gid = os.getegid()
     if type(uid) is not int or type(gid) is not int:
         raise MountError("Public tree ownership is invalid")
-    files = _derived_public_files(files, bridge_path, bridge_source)
+    files = _derived_public_files(files, bridge_path, bridge_source,
+                                  additional_files=additional_files)
 
     if os.path.lexists(destination):
         if os.path.islink(destination) or not os.path.isdir(destination):

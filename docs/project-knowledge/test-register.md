@@ -10,6 +10,23 @@
 
 ## Master Assignment 03 — camera dashboard activation and preflight correction (12 December 2026)
 
+### Installed delivery correction — current checkpoint
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Target idle/native readiness | **PASS (read-only):** Moonraker returned standby, idle timeout Ready, Klipper ready, no failed components. | Point-in-time state query only; no service or hardware operation. |
+| Installed core and ownership | **PASS (read-only):** installed bootstrap source is ownership-registry matched and declares Core 0.3.45-dev / recovery v47. Fluidd 1.38.1, Mainsail 2.19.0, Camera 1.9.15 metadata are active; no core, feature, or procd journal was present. | Scoped reads; no comprehensive stock audit was run in this dashboard check. |
+| Actual script delivery | **FAIL:** Fluidd 4408 returned its HTML entry document for the dashboard-script request, and the entry had no script reference. Mainsail 4409 returned 404 for that script. | Direct target HTTP; this confirms the manually injected browser result did not establish installed delivery. |
+| Confirmed source cause | **PASS (source review):** Fluidd's independent static-tree publisher injected only the authentication bridge; its expected tree digest did not include the dashboard script. Mainsail serves the script from its owned server code, which is not yet installed by a feature update. | Does not modify native nginx, Moonraker, official frontend distributions, or the webcam record. |
+| .45 Fluidd update duration | **FAIL:** transaction 14.887 s; complete operation through menu prompt 424.201 s against the 60 s maximum. | Internal subphase responsible for the excess was not separately measured. Do not attribute the full overrun to a specific stage. |
+| Focused candidate regression | **PASS 8/8 in 0.014 s:** three public-tree tests, two Fluidd route/presentation tests, and three bounded service-activation tests on Ubuntu WSL/Python 3.14.4. | Focused offline checks only; no full suite was rerun. |
+| Candidate | **PENDING:** Core 0.3.47-dev / recovery v49; commit, CI, package, target update, timing retest, and dashboard playback acceptance remain open. | Preserve installed .45/v47 until candidate gates pass. |
+
+Earlier target-browser evidence in this section manually injected the activation
+script and is not installed-server acceptance. The latest direct target
+responses above supersede any implication that .45 Fluidd/Mainsail updates had
+already delivered it.
+
 ### Corrective readiness preflight — 12 December 2026
 
 | Check | Result | Scope and limitation |

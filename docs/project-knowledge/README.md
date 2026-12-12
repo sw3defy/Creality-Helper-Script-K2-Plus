@@ -2,18 +2,20 @@
 
 ## Current checkpoint — Master Assignment 03 camera dashboard integration (12 December 2026)
 
-Core 0.3.44-dev / recovery v46 is installed with Full Fluidd, Full Mainsail,
-and Camera Support active. Its update completed in 90.839 s and preserved the
-approved reference; Actions run 48905249763 passed 470 tests on both supported
-Python versions. A Fluidd update preflight then took 171.946 s and was
-cancelled before transaction mutation, exceeding the 60 s maximum. Source
-tracing identified a redundant full Moonraker source-tree scan in menu
-preflight. Candidate 0.3.45-dev / recovery v47 replaces that scan with a
-bounded live API readiness probe while retaining idle, native-service, and
-feature-scoped ownership checks; five focused tests pass locally. CI, package
-verification, and the next feature update remain pending. The dashboard
-correction is not accepted until delivered by installed Fluidd/Mainsail and
-observed as advancing video there.
+Core 0.3.45-dev / recovery v47 and Fluidd 1.38.1 are installed; Full Mainsail
+2.19.0 and Camera Support 1.9.15 remain active. The published dashboard source
+passed Actions run 48905249763 (470 tests on Python 3.9.25 and 3.15.2). The
+.45 core update passed its 120 s maximum. A Fluidd feature transaction itself
+took 14.887 s, but the total action through the ready menu took 424.201 s,
+failing the 60 s maximum; the excess subphase is not yet isolated. Read-only
+HTTP inspection confirms the activation script is absent from the installed
+Fluidd index and returns 404 on Mainsail. Source tracing found the Fluidd
+public-tree publisher did not copy or inject the dashboard script, and Mainsail
+still needs its feature-owned server update. Candidate 0.3.47-dev / recovery
+v49 now adds the dashboard script to Fluidd's exact digest-verified owned tree
+and uses bounded native API readiness during service activation. Eight focused
+tests pass in 0.014 s on Ubuntu WSL/Python 3.14.4. Commit/CI, target update,
+re-measured operation time, and live dashboard acceptance remain pending.
 
 The published candidate adapts only the exact reserved camera row in the
 independently owned Fluidd/Mainsail response servers. Mainsail keeps its

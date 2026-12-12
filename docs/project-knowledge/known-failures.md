@@ -2,15 +2,20 @@
 
 ## Master Assignment 03 — dashboard delivery and preflight performance (12 December 2026)
 
-The dashboard activation source is CI-passing, but actual installed-server
-delivery remains unverified. A Fluidd feature update preflight took 171.946 s,
-above the 60-second maximum, and was cancelled before mutation. Source review
-identified a redundant full Moonraker source-tree classification scan in the
-menu preflight, after service and API readiness checks. Candidate 0.3.45-dev /
-recovery v47 uses the bounded native API readiness probe while retaining
-feature-scoped ownership verification and fail-closed idle/native readiness
-gates. Five focused tests pass locally; corrected CI and physical update remain
-pending. No feature or native state was changed by the cancelled operation.
+The installed .45 Fluidd feature update transaction took 14.887 s, while the
+complete operation through menu readiness took 424.201 s, failing the 60 s
+maximum. The internal phase responsible for the excess was not separately
+timed. A bounded native API probe replaced a repeated full Moonraker source
+classification during service activation; whether this correction reduces the
+measured total remains unverified on the target.
+
+The dashboard activation script was also absent from actual installed delivery:
+Fluidd 4408 served an index without its script reference and Mainsail 4409
+returned 404 for the script. Source review traced the Fluidd gap to the public
+static-tree publisher adding only the authentication bridge. The candidate
+adds the fixed activation script to that tree and includes it in the owned
+digest. Mainsail requires its normal feature update to receive the new server
+implementation. Candidate .47/v49, CI, and target acceptance remain pending.
 
 ## Master Assignment 03 — dashboard camera panel absent in current integrations (11 December 2026)
 

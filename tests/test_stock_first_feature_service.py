@@ -529,7 +529,9 @@ class FluiddPackageBindingTests(unittest.TestCase):
         mounts.public_tree_digest.return_value = public
         server = type("Server", (), {
             "AUTH_BRIDGE_PATH": "/__stock_first__/bridge.js",
-            "AUTH_BRIDGE_JS": "bridge fixture"})
+            "AUTH_BRIDGE_JS": "bridge fixture",
+            "DASHBOARD_CAMERA_PATH": "/__stock_first__/camera-dashboard.js",
+            "DASHBOARD_CAMERA_JS": "camera fixture"})
         files = {
             "features/fluidd/www/index.html": (
                 b"<html><head></head></html>",
@@ -560,7 +562,9 @@ class FluiddPackageBindingTests(unittest.TestCase):
         self.assertEqual(record["public_source"], mounts.public_tree_path.return_value)
         mounts.public_tree_digest.assert_called_once_with(
             {"index.html": b"<html><head></head></html>"},
-            "__stock_first__/bridge.js", b"bridge fixture", uid=0, gid=0)
+            "__stock_first__/bridge.js", b"bridge fixture", uid=0, gid=0,
+            additional_files={"__stock_first__/camera-dashboard.js":
+                              b"camera fixture"})
         self.assertIn(mock.call("registered-feature-fluidd-server",
                                 "stock_first_fluidd_presentation_server"),
                       import_module.call_args_list)
@@ -697,6 +701,8 @@ class FluiddPackageBindingTests(unittest.TestCase):
             str(feature_root), {}, {"index.html": str(asset_path)})
         server.AUTH_BRIDGE_PATH = "/__stock_first__/moonraker-http-auth-bridge.js"
         server.AUTH_BRIDGE_JS = "preserved feature bridge"
+        server.DASHBOARD_CAMERA_PATH = "/__stock_first__/camera-dashboard-activation.js"
+        server.DASHBOARD_CAMERA_JS = "camera activation fixture"
         mounts = mock.Mock()
         mounts.publish_public_tree.return_value = expected_tree
 
@@ -711,7 +717,10 @@ class FluiddPackageBindingTests(unittest.TestCase):
             presentation["public_source"],
             "__stock_first__/moonraker-http-auth-bridge.js",
             b"preserved feature bridge", expected_digest=expected_tree,
-            uid=0, gid=0)
+            uid=0, gid=0,
+            additional_files={
+                "__stock_first__/camera-dashboard-activation.js":
+                    b"camera activation fixture"})
         mounts.activate_fluidd.assert_called_once_with(
             presentation["native_root"], presentation["native_view"],
             presentation["public_source"], presentation["target"],
@@ -1040,9 +1049,11 @@ class ProcdServiceContractTests(unittest.TestCase):
         recovery = mock.Mock()
         recovery.evaluate_static_uninstall_status.return_value = (True, "")
         moonraker = mock.Mock()
-        moonraker.inspect_installed.return_value = {"classification": moonraker.STOCK}
+        moonraker.probe_native_runtime.return_value = True
         registry = {"features": {"fluidd": {"transaction_state": "disabled"}}}
-        with mock.patch.object(service, "_read_registry", return_value=("registry", registry)), \
+        install_path = os.path.normpath(service.INSTALL_ROOT)
+        with mock.patch.object(service, "INSTALL_ROOT", install_path), \
+                mock.patch.object(service, "_read_registry", return_value=("registry", registry)), \
                 mock.patch.object(service, "_import", side_effect=[recovery, moonraker]), \
                 mock.patch.object(service, "_write_procd_journal", return_value="journal") as write, \
                 mock.patch.object(service, "_write_procd_definition") as publish, \
@@ -1054,11 +1065,34 @@ class ProcdServiceContractTests(unittest.TestCase):
                 mock.patch.object(service, "_verify_feature_scope") as verify_scope, \
                 mock.patch.object(service, "procd_health", return_value=True) as health:
             manager.bootstrap.load_json_unique.side_effect = lambda _: dict(write.call_args.args[2])
-            self.assertTrue(service.activate_procd(service.INSTALL_ROOT, manager,
+            self.assertTrue(service.activate_procd(install_path, manager,
                                                   confirm=lambda _: True))
         self.assertEqual(publish.call_args.args[2], write.call_args.args[2]["transaction"])
         verify_scope.assert_any_call(manager, "fluidd")
-        health.assert_any_call(service.INSTALL_ROOT, manager.bootstrap, manager)
+        health.assert_any_call(install_path, manager.bootstrap, manager)
+        moonraker.probe_native_runtime.assert_called_once_with(timeout=1.0)
+        moonraker.inspect_installed.assert_not_called()
+
+    def test_activation_fails_closed_when_native_api_is_unready(self):
+        manager = mock.Mock()
+        manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()
+        manager.native_check.return_value = (True, "")
+        recovery = mock.Mock()
+        recovery.evaluate_static_uninstall_status.return_value = (True, "")
+        moonraker = mock.Mock()
+        moonraker.probe_native_runtime.return_value = False
+        registry = {"features": {"fluidd": {"transaction_state": "disabled"}}}
+        install_path = os.path.normpath(service.INSTALL_ROOT)
+        with mock.patch.object(service, "INSTALL_ROOT", install_path), \
+                mock.patch.object(service, "_read_registry", return_value=("registry", registry)), \
+                mock.patch.object(service, "_import", side_effect=[recovery, moonraker]), \
+                mock.patch.object(service, "_write_procd_journal") as write_journal:
+            with self.assertRaisesRegex(service.FeatureError, "ready native Moonraker API"):
+                service.activate_procd(install_path, manager,
+                                       confirm=lambda _: True)
+        moonraker.probe_native_runtime.assert_called_once_with(timeout=1.0)
+        moonraker.inspect_installed.assert_not_called()
+        write_journal.assert_not_called()
 
     def test_supervised_command_matches_procd_process_lookup(self):
         definition = service.procd_init_bytes().decode("ascii")

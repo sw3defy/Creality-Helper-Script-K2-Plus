@@ -1,5 +1,26 @@
 # Development changelog
 
+## Master Assignment 03 — installed dashboard delivery correction
+
+- Read-only target requests showed that the installed Fluidd page did not
+  reference the camera activation script, while Mainsail returned 404 for the
+  same owned path. This disproved the earlier assumption that frontend feature
+  update alone had delivered it.
+- Source review found Fluidd's transactional public-tree publisher added only
+  the authentication bridge even though the derived Fluidd/Mainsail server
+  implementations define the dashboard script. The focused correction adds
+  that exact fixed helper-owned script to the Fluidd public tree and includes
+  it in the tree digest; the Mainsail response server will be delivered through
+  its normal feature update.
+- The installed .45 Fluidd update transaction took 14.887 s, but the entire
+  action through the ready menu took 424.201 s (**FAIL**, 60 s maximum). The
+  subphase causing the excess has not yet been isolated. Do not describe the
+  bounded activation probe as resolving this separate measured overrun until a
+  target result confirms it.
+- Focused offline mount, route-publication, and activation tests pass 8/8 in
+  0.014 s on Ubuntu WSL/Python 3.14.4. Candidate core 0.3.47-dev / recovery
+  v49 has not yet been committed, run through CI, or installed.
+
 ## Master Assignment 03 — camera dashboard integration candidate — 11 December 2026
 
 - Confirmed why camera previews did not appear on the installed dashboards:

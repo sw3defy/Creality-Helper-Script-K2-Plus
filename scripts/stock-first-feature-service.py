@@ -457,10 +457,15 @@ def _activate_fluidd_route(app_root, registry, presentation):
             raise FeatureError("A Fluidd asset exceeds its verified size limit")
     mounts = _load_fluidd_mounts(app_root, registry)
     bridge_path = server.AUTH_BRIDGE_PATH.lstrip("/")
+    additional_files = {
+        server.DASHBOARD_CAMERA_PATH.lstrip("/"):
+            server.DASHBOARD_CAMERA_JS.encode("utf-8"),
+    }
     digest = mounts.publish_public_tree(
         assets, presentation["public_source"], bridge_path,
         server.AUTH_BRIDGE_JS.encode("utf-8"),
-        expected_digest=presentation["public_tree_sha256"], uid=0, gid=0)
+        expected_digest=presentation["public_tree_sha256"], uid=0, gid=0,
+        additional_files=additional_files)
     if digest != presentation["public_tree_sha256"]:
         raise FeatureError("The staged public Fluidd tree differs from its manifest")
     mounts.activate_fluidd(
@@ -826,9 +831,14 @@ def fluidd_presentation_metadata(files, app_root, *, system_root="/",
     if not SHA_RE.fullmatch(str(package_sha)):
         raise FeatureError("The official Fluidd package identity is invalid")
     public_source = mounts.public_tree_path(package_sha)
+    additional_files = {
+        server.DASHBOARD_CAMERA_PATH.lstrip("/"):
+            server.DASHBOARD_CAMERA_JS.encode("utf-8"),
+    }
     public_digest = mounts.public_tree_digest(
         assets, server.AUTH_BRIDGE_PATH.lstrip("/"),
-        server.AUTH_BRIDGE_JS.encode("utf-8"), uid=0, gid=0)
+        server.AUTH_BRIDGE_JS.encode("utf-8"), uid=0, gid=0,
+        additional_files=additional_files)
     return {"presentation": {
         "schema": 1,
         "native_root": "/usr/share/fluidd",
@@ -1290,8 +1300,14 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             raise FeatureError("Native services are not verified: " + reason)
         moonraker = _import(os.path.join(app_root, "scripts", "stock-moonraker.py"),
                             "stock_first_procd_{}_moonraker".format(FEATURE_ID))
-        if moonraker.inspect_installed(app_root).get("classification") != moonraker.STOCK:
-            raise FeatureError("{} requires healthy, verified stock Moonraker".format(FEATURE_LABEL))
+        probe_started = time.perf_counter()
+        if not moonraker.probe_native_runtime(timeout=1.0):
+            raise FeatureError("{} requires a ready native Moonraker API".format(
+                FEATURE_LABEL))
+        reporter = getattr(recovery_manager.ui, "progress", None)
+        if callable(reporter):
+            reporter("[TIME] {} native API readiness: {:.3f}s".format(
+                FEATURE_LABEL, time.perf_counter() - probe_started))
         if recovery_manager.reference_module is None:
             recovery_manager._load_reference_module(os.path.join(
                 app_root, "scripts", "stock-first-reference.py"))

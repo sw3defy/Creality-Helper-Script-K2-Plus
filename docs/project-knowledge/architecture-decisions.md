@@ -1,5 +1,18 @@
 # Architecture decisions
 
+## Publish Fluidd dashboard activation from its owned static tree
+
+The Full Fluidd listener serves a static tree through the registered route, so
+the dynamic script route in its Python server is not sufficient. During route
+publication, add the exact camera dashboard activation script beside the
+existing authentication bridge, add its script tag to the derived `index.html`,
+and include both in the deterministic public-tree digest. Publish no arbitrary
+caller paths: additional entries must remain under the fixed
+`__stock_first__/` namespace, contain bytes, and reject collisions or traversal.
+Keep the official distribution and native Moonraker/webcam record unchanged.
+Mainsail continues to serve the same script through its independently owned
+HTTP server and receives that code through its feature lifecycle update.
+
 ## Master Assignment 03 — adapt dashboard camera state in owned response servers (11 December 2026)
 
 Use the existing independently owned Fluidd and Mainsail HTTP servers to add

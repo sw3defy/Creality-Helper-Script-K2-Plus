@@ -1,5 +1,31 @@
 # Verified findings
 
+## Master Assignment 03 — installed dashboard delivery and correction
+
+Direct read-only HTTP checks on the target found that port 4408 served a Fluidd
+index referencing only the authentication bridge; requesting the camera
+activation script returned that same HTML fallback. Port 4409 returned 404 for
+the activation script. These responses show the candidate dashboard script was
+not being delivered by the installed services, despite earlier browser tests
+that had manually injected it.
+
+Source review found `_activate_fluidd_route()` published the derived static
+tree with only `AUTH_BRIDGE_PATH` and `AUTH_BRIDGE_JS`; the owned server module
+also defines the camera dashboard script, but the mount helper had no way to
+publish additional fixed helper scripts. The pending correction passes that
+specific script as an additional owned file, inserts its same-origin script
+tag into the derived index, and includes the bytes in the precomputed tree
+digest and exact publisher verification. It does not modify official Fluidd,
+native nginx, Moonraker, the webcam record, or camera transport.
+
+The recorded .45 Fluidd feature transaction took 14.887 s; complete operation
+through the menu prompt took 424.201 s and failed the 60 s maximum. The logs do
+not isolate the excess. The service activation source change removes a repeated
+full Moonraker source classification in favor of bounded API readiness after
+native process/state and feature-scope checks, but this is not yet measured on
+the target. Eight focused offline tests pass in 0.014 s on Ubuntu WSL/Python
+3.14.4. Candidate .47/v49 is pending CI and target verification.
+
 ## Master Assignment 03 — dashboard activation and readiness correction (12 December 2026)
 
 The dashboard activation correction is published in commit

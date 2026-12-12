@@ -202,24 +202,47 @@ class BindMountTests(unittest.TestCase):
             "assets/app.js": b"official-app",
         }
         original = dict(assets)
+        extra_files = {
+            "__stock_first__/camera-dashboard-activation.js": b"dashboard-activation",
+        }
         digest = mounts.publish_public_tree(
-            assets, destination, "__stock_first__/auth.js", b"bridge-source")
+            assets, destination, "__stock_first__/auth.js", b"bridge-source",
+            additional_files=extra_files)
         self.assertEqual(mounts.public_tree_digest(
             assets, "__stock_first__/auth.js", b"bridge-source",
-            uid=os.geteuid(), gid=os.getegid()), digest)
+            uid=os.geteuid(), gid=os.getegid(),
+            additional_files=extra_files), digest)
         self.assertEqual(mounts.public_tree_path(identity), destination)
         self.assertEqual(assets, original)
         self.assertEqual(mounts.tree_digest(destination), digest)
         self.assertEqual(mounts.publish_public_tree(
             assets, destination, "__stock_first__/auth.js", b"bridge-source",
-            expected_digest=digest), digest)
+            expected_digest=digest, additional_files=extra_files), digest)
         index = pathlib.Path(destination, "index.html").read_bytes()
         self.assertIn(b"<script src=\"/__stock_first__/auth.js\"></script>", index)
+        self.assertIn(b"<script src=\"/__stock_first__/camera-dashboard-activation.js\"></script>", index)
         self.assertIn(b"official-app", pathlib.Path(destination, "assets/app.js").read_bytes())
         self.assertEqual(pathlib.Path(destination, "__stock_first__/auth.js").read_bytes(),
                          b"bridge-source")
+        self.assertEqual(pathlib.Path(
+            destination, "__stock_first__/camera-dashboard-activation.js").read_bytes(),
+            b"dashboard-activation")
         self.assertTrue(mounts.remove_public_tree(destination, digest))
         self.assertFalse(os.path.lexists(destination))
+
+    def test_public_tree_extra_script_rejects_non_helper_paths_and_collisions(self):
+        assets = {"index.html": b"<head></head>"}
+        for additional_files in (
+                {"/etc/stock-first.js": b"x"},
+                {"__stock_first__/auth.js": b"collision"},
+                {"__stock_first__/../escape.js": b"x"},
+                {"__stock_first__/bad\"><script.js": b"x"},
+                {"__stock_first__/bad.js": "not-bytes"}):
+            with self.subTest(additional_files=additional_files):
+                with self.assertRaises(mounts.MountError):
+                    mounts.public_tree_digest(
+                        assets, "__stock_first__/auth.js", b"bridge",
+                        additional_files=additional_files)
 
     @unittest.skipUnless(os.name == "posix", "public staging requires POSIX metadata")
     def test_public_tree_tamper_is_preserved(self):

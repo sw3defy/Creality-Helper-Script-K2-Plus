@@ -2,15 +2,23 @@
 
 ## Master Assignment 03 — camera dashboard integration in progress
 
-Core 0.3.44-dev / recovery v46 is installed. The dashboard activation source
-is published and passed Actions run 48905249763 (470 tests on Python 3.9.25
-and 3.15.2). The correction still needs delivery through the installed
-Fluidd/Mainsail response servers and practical browser acceptance. A Fluidd
-feature update was cancelled before mutation when its preflight took 171.946
-seconds, above the 60-second limit. A focused 0.3.45-dev / recovery v47
-correction replaces a duplicate full Moonraker source-tree scan with the
-bounded live API readiness probe; five focused tests pass locally. See the
-project-knowledge records and handover for remaining steps.
+Core 0.3.45-dev / recovery v47 and Fluidd 1.38.1 are installed; Full Mainsail
+2.19.0 and Camera Support 1.9.15 remain active. The dashboard activation
+source correction passed Actions run 48905249763 (470 tests on Python 3.9.25
+and 3.15.2), and the .45 target update passed the 120-second core limit. A
+Fluidd update transaction completed in 14.887 seconds, but the complete action
+through the menu prompt took 424.201 seconds (**FAIL** against the 60-second
+limit). That duration's internal cause has not been measured. Direct read-only
+HTTP inspection now confirms the camera activation script is not delivered:
+Fluidd 4408 serves an index without its activation-script reference, and
+Mainsail 4409 returns 404 for that script. Source review found Fluidd's
+independent public-tree publisher injected only the authentication bridge;
+Mainsail needs its registered feature server updated. A focused source
+correction adds the exact dashboard script to Fluidd's derived owned tree,
+keeps its digest/ownership checks, and replaces a repeated full Moonraker
+classification scan with bounded API readiness at service activation. Local
+focused tests pass 8/8 in 0.014 seconds. Core 0.3.47-dev / recovery v49,
+commit/CI, target update, and actual dashboard video acceptance are pending.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

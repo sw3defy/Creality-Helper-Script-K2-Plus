@@ -2,14 +2,19 @@
 
 ## Master Assignment 03 — remaining dashboard acceptance (12 December 2026)
 
-- After CI/package verification and the corrected Core 0.3.45-dev / recovery
-  v47 update, do the registered Fluidd and Mainsail feature transactions
-  deliver the dashboard script without changing official frontend files or
-  the native webcam record? Verify the script route and source hashes directly.
-- After those updates, do both installed dashboards display advancing live
-  video simultaneously while the native Creality camera service remains
-  healthy? The headless candidate-script test passed, but installed delivery
-  and target-side coexistence remain pending.
+- After CI/package verification and Core 0.3.47-dev / recovery v49, does the
+  derived Fluidd tree serve the activation script and does the Mainsail feature
+  update serve it from its owned response server, without changing official
+  frontend files or the native webcam record? Verify response content, MIME,
+  and registered source hashes.
+- Does the target Fluidd update finish within 60 seconds end-to-end? The .45
+  transaction portion was 14.887 seconds, but the complete operation took
+  424.201 seconds; the excess subphase is not isolated. Do not claim the new
+  bounded activation probe fixes that total without measured target evidence.
+- After both updates, do the installed dashboards display advancing live video
+  simultaneously while snapshots, auto-reconnect and native Creality camera
+  access remain healthy? Earlier video tests injected the script manually and
+  do not satisfy installed-server acceptance.
 - The activation script uses private Vuex store paths observed in Fluidd
   v1.38.1 and Mainsail v2.19.0. Revalidate it when either official frontend
   version changes; unsupported store shapes must leave existing state alone.
