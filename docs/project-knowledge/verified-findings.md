@@ -1,5 +1,23 @@
 # Verified findings
 
+## Master Assignment 04 — physical .54/v56 update and metadata (12 December 2026)
+
+The authorized archive from commit `24f12e47b311c23f5094285154f4d14bf1f42685`
+installed Core 0.3.54-dev and recovery v56. The update completed and returned
+to the menu; operation-scoped native integrity checks passed before and after,
+and the approved reference remained unchanged. The installation then reported
+Fluidd 1.38.1, Mainsail 2.19.0, Camera/go2rtc 1.9.15 active; native Moonraker
+and Klipper ready; printer standby/idle Ready; HTTP 200 on 4408, 4409, and
+7125; no known transaction journal.
+
+The interactive menu showed all requested metadata: firmware build status
+`PHYSICALLY VERIFIED` from the approved reference, printer `STANDBY`, CFS
+`1 CONNECTED`, capacity `4`, and stock integrity `NOT AUDITED`. The `NOT
+AUDITED` label is not an integrity pass. Live video was not freshly observed
+after this update; prior simultaneous browser acceptance remains historical
+evidence. The complete update exceeded the performance limit (see known
+failures and the test register); it is not an accepted performance result.
+
 ## Master Assignment 04 — .54/v55 rollback and readiness correction (12 December 2026)
 
 The owner-authorized .54-dev/v55 physical update safely rolled back after

@@ -1,5 +1,26 @@
 # Unresolved questions
 
+## Master Assignment 04 — corrective performance update pending (12 December 2026)
+
+- The .54/v56 physical core update completed but failed the 120-second limit
+  (162.873 s through the ready menu prompt); startup also narrowly failed at
+  3.063 s. The focused route-preservation/startup correction passes 5/5 offline
+  tests in 0.177 s. It still needs commit, CI, an exact package, and one
+  measured target update/startup before the performance criteria can pass.
+- The last target state after .54/v56 was read-only healthy with Fluidd 1.38.1,
+  Mainsail 2.19.0, and Camera 1.9.15 active; the correction package has not
+  been transferred or installed. Fresh lightweight state and transaction
+  preflight is required before that transfer.
+- Automatic startup, feature state, metadata, native integrity, and service
+  availability were verified as recorded in `test-register.md`; advancing
+  camera video was not freshly checked after .54/v56.
+- Investigate the client-specific OrcaSlicer upload HTTP 404 through port 4409
+  only after the corrected core update meets its performance limits. The exact
+  failing client request remains unknown; preserve native Moonraker and its
+  authentication policy.
+- Historical 5.739-second startup remains unattributed. The .54/v56 measured
+  startup trace is available, and its ready-prompt total was 3.063 seconds.
+
 ## Master Assignment 04 — update correction and performance still pending (12 December 2026)
 
 - The .54-dev/v56 immutable-recovery retention test passes 1/1 locally. The

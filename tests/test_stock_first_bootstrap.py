@@ -1950,8 +1950,11 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_normal_startup_is_metadata_only_and_does_not_run_full_checker(self):
         self.install_first()
         self.install_rejecting_legacy_checker()
-        with mock.patch.object(bootstrap, "run_checker",
-                               side_effect=AssertionError("full stock scan on startup")):
+        with (mock.patch.object(bootstrap, "run_checker",
+                                side_effect=AssertionError("full stock scan on startup")),
+              mock.patch.object(bootstrap, "_recover_interrupted_updates",
+                                side_effect=AssertionError(
+                                    "legacy-stage recovery scan on ordinary startup"))):
             result = bootstrap.bootstrap(str(TESTS.parent), str(self.udisk),
                                          system_root=str(self.fx.root))
         self.assertEqual(result, str(self.install))
@@ -2404,7 +2407,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 "reference_manifest_sha256": "e" * 64,
             }
 
-            def invoke(previous, candidate=None):
+            def invoke(previous, candidate=None, *, reuse_verified=False):
                 registry = {"features": {"fluidd": {
                     "transaction_state": "active",
                     "owned_paths": [bootstrap._registry_entry(str(install), relative)],
@@ -2430,11 +2433,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
                                         "module_from_spec",
                                         side_effect=[service_module, mounts_module])):
                     return bootstrap._prepare_legacy_fluidd_presentation(
-                        str(TESTS.parent), str(install), registry)
+                        str(TESTS.parent), str(install), registry,
+                        verified_existing_presentation=reuse_verified)
 
             previous = dict(prepared, public_tree_sha256="b" * 64)
             self.assertEqual(invoke(previous), prepared)
             self.assertIsNone(invoke(prepared))
+            self.assertIsNone(invoke(previous, reuse_verified=True))
             changed_identity = dict(prepared, native_tree_sha256="9" * 64)
             with self.assertRaisesRegex(RuntimeError, "identity changed unexpectedly"):
                 invoke(previous, changed_identity)

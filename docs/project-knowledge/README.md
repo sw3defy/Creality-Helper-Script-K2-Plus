@@ -1,6 +1,36 @@
 # Project knowledge
 
-## Master Assignment 04 — current performance correction candidate (12 December 2026)
+## Master Assignment 04 — physical update and timing result (12 December 2026)
+
+Core `0.3.54-dev` / recovery `v56` was installed from published commit
+`24f12e47b311c23f5094285154f4d14bf1f42685`; CI run `49021207899` passed. The
+update completed and returned to the menu, but failed the 120-second maximum:
+the updater reported 152.122 s and the measured SSH start-to-menu interval was
+162.873 s. Startup after update measured 3.063 s, 0.063 s over the 3-second
+maximum. The approved stock reference was preserved; operation-scoped native
+integrity checks passed before and after publication. Fluidd 1.38.1, Mainsail
+2.19.0, and Camera/go2rtc 1.9.15 remained active; native Moonraker and Klipper
+reported ready; the printer reported standby and idle timeout Ready. The menu
+displayed firmware 1.1.8.0, cached approved-reference build status, live
+standby, live CFS connected, four slots, and stock integrity `NOT AUDITED`.
+
+Measured contributors were repeated Full Fluidd presentation work (19.790 s),
+Fluidd stop/route restoration (20.427 s), route republication (19.568 s), and
+the two required live stock checks (24.857 s and 18.194 s). Candidate source
+changes reuse only the already verified Fluidd presentation inside the core
+transaction, preserve its exact mounted route while restarting the supervisor,
+and avoid journal-less legacy-stage scans during normal metadata-only startup.
+These corrections have focused offline coverage (5/5 in 0.177 s); physical
+timing and CI for the correction remain pending. Recovery store advances to
+v57 so the retained v56 bundle is never overwritten. OrcaSlicer 4409 remains
+queued until update and performance acceptance pass.
+
+The complete target update/startup transcript is retained in the private
+development records as “MA04 core 0.3.54/v56 complete update and startup trace”;
+its SHA-256 is `162f2a79aef232c4ed9444e6197920c4e18068d8767afa815469fb952c12e6f0`.
+It is not committed because it contains device-specific runtime details.
+
+## Historical checkpoint — pre-retry candidate (12 December 2026)
 
 Candidate core `0.3.54-dev` / recovery `v56` is in preparation. The first
 `.54/v55` attempt from commit `573c3d5` timed out on a missing transaction

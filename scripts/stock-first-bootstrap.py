@@ -513,6 +513,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                                      fluidd_route_restorer=None, progress=None,
                                      feature_ids=None,
                                      allow_pending_core_update=False,
+                                     preserve_fluidd_route=False,
                                      verified_registry=None,
                                      verified_mount_identity=None):
     """Manage exact registered add-on services concurrently and verify each."""
@@ -527,6 +528,11 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
     if (allow_pending_core_update and
             action != "start"):
         raise RuntimeError("Transaction route preparation is valid only when starting services")
+    if (type(preserve_fluidd_route) is not bool or
+            (preserve_fluidd_route and
+             (action != "stop" or selected is None or "fluidd" not in selected or
+              verified_registry is None or verified_mount_identity is None))):
+        raise RuntimeError("Fluidd route preservation requires verified stop context")
 
     def validate_core_update_exchange():
         udisk_root = os.path.dirname(install_root)
@@ -571,6 +577,10 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             raise RuntimeError("An active add-on service lacks exact registered procd ownership")
         active.append((feature_id, init_path))
 
+    if (preserve_fluidd_route and
+            not any(feature_id == "fluidd" for feature_id, _path in active)):
+        raise RuntimeError("The verified Fluidd service is not active for route preservation")
+
     verified_health_registry = None
     verified_health_mount = None
     if verified_registry is not None or verified_mount_identity is not None:
@@ -593,6 +603,30 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         verified_health_mount = verified_mount_identity
     def run_service_action(feature_id, init_path):
         started = time.monotonic()
+        if action == "stop" and feature_id == "fluidd" and preserve_fluidd_route:
+            service_path = os.path.join(
+                install_root, "scripts", "stock-first-feature-service.py")
+            spec = importlib.util.spec_from_file_location(
+                "stock_first_verified_fluidd_route_preservation", service_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("Fluidd route verification support is unavailable")
+            service = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(service)
+            configure = getattr(service, "configure_feature", None)
+            load_mounts = getattr(service, "_load_fluidd_mounts", None)
+            if configure is None or load_mounts is None:
+                raise RuntimeError("Fluidd route cannot be verified for preservation")
+            configure("fluidd")
+            feature = registry.get("features", {}).get("fluidd", {})
+            presentation = feature.get("presentation")
+            if not isinstance(presentation, dict):
+                raise RuntimeError("The verified Fluidd presentation is unavailable")
+            mounts = load_mounts(install_root, registry, verify_content=False)
+            if not mounts.fluidd_mount_active(
+                    presentation["native_view"], presentation["public_source"],
+                    presentation["target"], expected_native_digest=None,
+                    expected_full_digest=None):
+                raise RuntimeError("The registered Fluidd route is not active before service stop")
         result = runner([init_path, action], check=False,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         text=True, timeout=timeout)
@@ -600,7 +634,17 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             raise RuntimeError("Registered add-on service {} failed to {}".format(
                 feature_id, action))
         if action == "stop" and feature_id == "fluidd":
-            if fluidd_route_restorer is not None:
+            if preserve_fluidd_route:
+                if not mounts.fluidd_mount_active(
+                        presentation["native_view"], presentation["public_source"],
+                        presentation["target"], expected_native_digest=None,
+                        expected_full_digest=None):
+                    raise RuntimeError("The verified Full Fluidd route changed while stopping its supervisor")
+                with urllib.request.urlopen(
+                        "http://127.0.0.1:4408/", timeout=1.0) as response:
+                    if response.status != 200:
+                        raise RuntimeError("The preserved Full Fluidd route is not responding")
+            elif fluidd_route_restorer is not None:
                 fluidd_route_restorer(install_root, registry)
             else:
                 service_path = os.path.join(
@@ -810,12 +854,25 @@ def _core_update_affected_services(previous_registry, source_root):
 
 def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
                                          system_root="/", *,
-                                         verified_mount_identity=None):
+                                         verified_mount_identity=None,
+                                         verified_existing_presentation=False):
     """Prepare verified route metadata for an active Fluidd presentation."""
     fluidd = registry.get("features", {}).get("fluidd")
     if not fluidd or fluidd.get("transaction_state") != "active":
         return None
     previous_presentation = fluidd.get("presentation")
+    if verified_existing_presentation and isinstance(previous_presentation, dict):
+        # Core updates preserve the already-owned feature tree byte-for-byte.
+        # The incoming operation-scoped stock checker has just validated this
+        # exact presentation, while installed ownership and mount identities
+        # were verified under the update lock. Re-deriving the public tree by
+        # rereading every Fluidd asset would repeat a large digest pass without
+        # changing any feature-owned input. Feature updates still use the full
+        # derivation path.
+        if (set(previous_presentation) != FLUIDD_PRESENTATION_KEYS or
+                previous_presentation.get("schema") != 1):
+            raise RuntimeError("The pre-verified Fluidd presentation metadata is invalid")
+        return None
     service_path = os.path.join(source_root, "scripts",
                                 "stock-first-feature-service.py")
     spec = importlib.util.spec_from_file_location(
@@ -1491,7 +1548,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v56"
+RECOVERY_STORE = "approved-recovery-v57"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2941,7 +2998,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     fluidd_presentation = _timed_step(
         ui, "Fluidd presentation preparation", _prepare_legacy_fluidd_presentation,
         source_root, install, previous_registry, system_root=system_root,
-        verified_mount_identity=previous_mount_identity)
+        verified_mount_identity=previous_mount_identity,
+        verified_existing_presentation=True)
     fluidd_record = previous_registry.get("features", {}).get("fluidd", {})
     needs_fluidd_route_migration = (
         fluidd_record.get("transaction_state") == "active" and
@@ -3081,16 +3139,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         _sync_directory(udisk_root)
         addon_services_stopped = bool(affected_service_ids)
         if addon_services_stopped:
-            fluidd = previous_registry.get("features", {}).get("fluidd", {})
-            route_restorer = (
-                _incoming_fluidd_route_restorer(source_root)
-                if (fluidd.get("transaction_state") == "active" and
-                    isinstance(fluidd.get("presentation"), dict)) else None)
             _timed_step(ui, "Stopping registered add-on services",
                 manage_registered_addon_services,
                 previous_registry, "stop", install_root=install,
-                fluidd_route_restorer=route_restorer, progress=ui,
-                feature_ids=affected_service_ids)
+                progress=ui, feature_ids=affected_service_ids,
+                preserve_fluidd_route=(
+                    "fluidd" in affected_service_ids and
+                    previous_registry.get("features", {}).get(
+                        "fluidd", {}).get("transaction_state") == "active" and
+                    isinstance(previous_registry.get("features", {}).get(
+                        "fluidd", {}).get("presentation"), dict)),
+                verified_registry=previous_registry,
+                verified_mount_identity=previous_mount_identity)
         features_to_publish, moved_tree = _timed_step(
             ui, "Relocating and verifying installed features",
             _relocate_installed_features, install, stage, previous_registry, feature_tree)
@@ -3463,10 +3523,16 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                 incoming_checker=checker_override,
                 post_install_checker=post_install_checker)
 
-        if _recover_interrupted_updates(udisk_root, install):
-            if not _append_library_history(source_root, udisk_root, "operation_failure", {
-                    "operation": "interrupted_core_update", "recovery_verified": True}):
-                raise RuntimeError("The interrupted core update recovery could not be recorded.")
+        # A durable core journal is the signal for an interrupted transaction.
+        # Historical stage directories without a journal are retained evidence,
+        # not a reason to hash the complete installation during ordinary menu
+        # startup. The guarded update/recovery paths still inspect legacy stages
+        # when current ownership verification fails.
+        if os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL)):
+            if _recover_interrupted_updates(udisk_root, install):
+                if not _append_library_history(source_root, udisk_root, "operation_failure", {
+                        "operation": "interrupted_core_update", "recovery_verified": True}):
+                    raise RuntimeError("The interrupted core update recovery could not be recorded.")
         secure_directory(install, exact_mode=0o700)
         registry_path = os.path.join(install, REGISTRY_NAME)
         secure_file(registry_path)

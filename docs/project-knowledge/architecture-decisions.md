@@ -1,5 +1,28 @@
 # Architecture decisions
 
+## Preserve a verified Fluidd route during core-only updates
+
+A core update that changes the Fluidd supervisor but does not update the
+installed Fluidd feature may restart that supervisor while keeping the
+registered, verified Full Fluidd bind route active. The incoming operation-
+scoped stock checker, full installed ownership validation, feature-tree
+identity, and unchanged UDISK mount identity are prerequisites. Verify the
+exact native-view and Full Fluidd bind mounts before and after stopping the
+supervisor, then recheck the route and HTTP listener after restart. Never use
+this path for a Fluidd feature update, disablement, removal, or an unverified
+route; those operations retain their existing teardown/restoration behavior.
+This avoids deleting and rebuilding the public Fluidd tree during unrelated
+core updates.
+
+## Only recover durable transactions during ordinary startup
+
+Normal metadata-only menu startup invokes core recovery only when the durable
+core-update journal exists. Journal-less historical staging directories are
+preserved as evidence, not treated as active transactions; update/recovery
+paths still inspect legacy stages when ownership verification or transaction
+evidence requires escalation. Startup does not hash the full installed tree or
+scan stale stage contents merely to render the menu.
+
 ## Retain truthful startup metadata without startup audits
 
 The menu is a presentation path, not an integrity decision. It may show the

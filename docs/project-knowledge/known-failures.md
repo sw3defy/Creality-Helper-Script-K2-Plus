@@ -1,5 +1,23 @@
 # Known failures and recovery findings
 
+## Master Assignment 04 — .54/v56 measured performance failure (12 December 2026)
+
+**FAIL:** Core 0.3.54-dev / recovery v56 completed, but took 152.122 s in the
+updater and 162.873 s from SSH launch through the ready menu prompt, exceeding
+the 120-second limit. Menu startup took 3.063 s, 0.063 s above its 3-second
+maximum. The raw timing trace is retained privately; nested phase times
+overlap.
+
+Measured avoidable work included revalidating/rebuilding Full Fluidd
+presentation (19.790 s), stopping Fluidd while restoring its route (20.427 s),
+and republishing the route (19.568 s). Two live stock-integrity checks took
+24.857 s and 18.194 s and are mandatory; they are not candidates for removal.
+The focused source correction reuses the already operation-verified route only
+within the locked core transaction, verifies its exact mount before/after the
+supervisor stop, and skips journal-less stale-stage scanning on ordinary menu
+startup. Focused offline tests pass 5/5 in 0.177 s; CI and a new physical timing
+measurement remain pending. Recovery store v57 retains v56 unchanged.
+
 ## Master Assignment 04 — .54/v55 target update failure (12 December 2026)
 
 **FAIL:** the authorized Core 0.3.54-dev / recovery-v55 update did not reach a

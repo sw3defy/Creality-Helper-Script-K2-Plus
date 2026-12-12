@@ -942,6 +942,83 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "start"]])
             self.assertEqual(actions, ["fluidd", ("route", str(install)), "fluidd"])
 
+    def test_core_update_stops_fluidd_supervisor_without_unmounting_verified_route(self):
+        with tempfile.TemporaryDirectory(prefix="core-route-preserve-") as temporary:
+            install = pathlib.Path(temporary) / "stock-first-helper"
+            install.mkdir(mode=0o700)
+            registry = {"features": {"fluidd": {
+                "transaction_state": "active",
+                "presentation": {
+                    "native_view": "/mnt/UDISK/native-view",
+                    "public_source": "/tmp/full-fluidd",
+                    "target": "/usr/share/fluidd",
+                },
+                "service_resources": [{
+                    "path": "/etc/init.d/stock-first-fluidd"}],
+            }}}
+            registry_path = install / bootstrap.REGISTRY_NAME
+            registry_path.write_bytes(bootstrap.canonical(registry))
+            registry_path.chmod(0o600)
+            verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
+            mount_checks = []
+
+            class Mounts:
+                @staticmethod
+                def fluidd_mount_active(*args, **kwargs):
+                    mount_checks.append((args, kwargs))
+                    return True
+
+            actions = []
+            module = type("FluiddRoutePreservationService", (), {
+                "configure_feature": staticmethod(actions.append),
+                "_load_fluidd_mounts": staticmethod(
+                    lambda *_args, **_kwargs: Mounts),
+            })
+
+            class Loader:
+                def create_module(self, _spec):
+                    return module
+
+                def exec_module(self, _module):
+                    return None
+
+            spec = importlib.machinery.ModuleSpec(
+                "fluidd_route_preservation_service", Loader())
+            commands = []
+
+            class Response:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_args):
+                    return None
+
+            with (mock.patch.object(bootstrap.importlib.util,
+                                    "spec_from_file_location", return_value=spec),
+                  mock.patch.object(bootstrap, "secure_file"),
+                  mock.patch.object(bootstrap, "load_json_unique",
+                                    return_value=registry),
+                  mock.patch.object(bootstrap, "validate_registry_data"),
+                  mock.patch.object(bootstrap, "_update_mount_identity",
+                                    return_value=verified_mount),
+                  mock.patch.object(bootstrap.urllib.request, "urlopen",
+                                    return_value=Response())):
+                bootstrap.manage_registered_addon_services(
+                    registry, "stop", install_root=str(install),
+                    feature_ids={"fluidd"}, preserve_fluidd_route=True,
+                    verified_registry=registry,
+                    verified_mount_identity=verified_mount,
+                    fluidd_route_restorer=lambda *_args:
+                    actions.append("unexpected-route-restoration"),
+                    runner=lambda argv, **_kwargs:
+                    commands.append(argv) or type("Result", (), {"returncode": 0})())
+
+            self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "stop"]])
+            self.assertEqual(actions, ["fluidd"])
+            self.assertEqual(len(mount_checks), 2)
+
     def test_core_transaction_route_preparation_rejects_mismatched_root_identity(self):
         with tempfile.TemporaryDirectory(prefix="core-route-mismatched-roots-") as temporary:
             udisk = pathlib.Path(temporary)
