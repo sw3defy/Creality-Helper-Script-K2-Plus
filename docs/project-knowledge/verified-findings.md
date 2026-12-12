@@ -1,5 +1,32 @@
 # Verified findings
 
+## Master Assignment 04 — scoped procd registry transition (12 December 2026)
+
+Source review of the .52 production disable path found that `atomic_registry_update`
+performed full ownership-content validation on the current registry, proposed
+registry, staged JSON, and published registry. Fluidd/Mainsail lifecycle code
+already holds the operation lock, writes a durable journal bound to the prior
+registry digest and exact prior feature record, and performs affected-feature
+verification before and after the lifecycle operation.
+
+Candidate .53 adds a narrow fast path only for one exact Fluidd or Mainsail
+active/disabled transition, with no legacy process record and unchanged feature
+payload/metadata. It requires the matching `prepared` procd journal, exact
+resource allowlist and prior-registry binding; it structurally validates all
+registry metadata, verifies the affected feature's owned contents and exact
+registered service resources, and confirms the journal still matches before
+publication. Any absent/malformed/mismatched journal, other feature, or other
+registry delta retains full content verification. Focused offline tests pass
+5/5 in 0.263 seconds under Ubuntu WSL Python 3.14.4/root from an ext4 archive
+fixture. This is source/test evidence, not a measured physical performance
+gain.
+
+The installed .52 menu metadata was observed at a 2.705-second first prompt:
+firmware build classification was labeled as from the approved reference,
+printer standby and CFS connection/capacity came from a live bounded native
+query, and stock integrity remained `NOT AUDITED`. The earlier 5.739-second
+startup has no retained phase trace; no original phase can be inferred.
+
 ## Master Assignment 04 — Mainsail lifecycle timing (12 December 2026)
 
 During a controlled non-motion target test, the production Mainsail disable

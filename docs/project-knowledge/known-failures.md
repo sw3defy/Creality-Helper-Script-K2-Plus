@@ -1,31 +1,47 @@
 # Known failures and recovery findings
 
+## Master Assignment 04 — remaining measured lifecycle limits (12 December 2026)
+
+On installed core .52/recovery v53, the complete core update returned to the
+menu in 138.333 seconds (FAIL, 120-second maximum). Mainsail no-op update was
+7.478 seconds (PASS); Mainsail disable was 24.665 seconds (FAIL, 15-second
+maximum); reactivation was 51.514 seconds (PASS, 60-second maximum). The
+separate activation/disable paths are not added as if they were one transaction.
+Candidate .53/v54 scopes exact journal-bound Mainsail/Fluidd registry state
+transitions; it has only focused offline evidence so far. Physical timings are
+pending the corrected candidate and current mandatory preflight.
+
+Menu metadata is no longer missing in .52: reference-classified firmware,
+live printer/CFS fields and explicit `NOT AUDITED` stock status were observed.
+The old 5.739-second startup measurement has no phase log and cannot be
+reconstructed. Current source instruments available startup phases; the
+historical unaccounted interval remains unknown.
+
 ## Master Assignment 04 — timing limits and OrcaSlicer-specific upload report (12 December 2026)
 
-Core update duration remains **FAIL** at the last measured physical result of
-166.432 seconds against the 120-second maximum. Recorded contributors include
-two required operation-scoped live-stock checks and Fluidd route/service work
-when its owned dashboard assets changed. Those are historical timing facts;
-nested timers overlap, and no additive total is claimed. The MA04 candidate has
-not been deployed for a new timing measurement.
+The earlier .49 core update measured 166.432 seconds (FAIL), superseded by the
+.52 update at 138.333 seconds (also FAIL) recorded above. The earlier result's
+notable contributors included two required operation-scoped live-stock checks
+and Fluidd route/service work when its dashboard assets changed. Those timers
+overlap; no additive total is claimed. The current .53 candidate has not yet
+been deployed for another timing measurement.
 
-The latest target Mainsail update took 95.119 seconds against the 60-second
-feature-update maximum. Its static transaction took 13.782 seconds; the other
-81.337 seconds were outside that timer. A separate production disable took
-24.753 seconds (15-second maximum) and reactivation took 53.274 seconds (60-
-second maximum). Their separate sum is 78.027 seconds, close to the update's
-outside-transaction interval, but it is not an exact same-run decomposition.
-Mainsail remained active after the test. The next candidate adds internal
-procd stop/start/readiness timers to identify the consumed intervals. Do not
-claim the source instrumentation reduced target time or lower safety/readiness
-timeouts without those measurements.
+The latest changed-content Mainsail update remains 95.119 seconds against the
+60-second maximum; its static transaction took 13.782 seconds and 81.337
+seconds were outside that timer. The later exact same-package no-op took 7.478
+seconds and does not replace the changed-content update result. The latest
+separate disable/reactivation pair measured 24.665 seconds (FAIL, 15-second
+maximum) and 51.514 seconds (PASS, 60-second maximum). Earlier values 24.753 /
+53.274 seconds are retained as historical measurements, not current results.
+Do not lower safety/readiness bounds without evidence.
 
-Candidate .52-dev/v53 also avoids service disruption when a requested Mainsail
+Installed .52-dev/v53 also avoids service disruption when a requested Mainsail
 update is already the exact installed pinned package. It performs package
 verification, then compares the full owned path/digest/mode set under the
 operation lock and returns early only on exact equality. This is a safe
 no-change optimization, not a fix for genuinely changed-package updates or the
-separate 24.753-second disable operation. Physical timing remains pending.
+separate 24.665-second disable operation. The .53/v54 candidate targets that
+state-transition path; target timing remains pending.
 
 The 0.3.50-dev / recovery-v51 candidate was attempted once on the target and
 failed closed before publication because the changed bootstrap component no

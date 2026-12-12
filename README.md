@@ -1,35 +1,31 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Master Assignment 04 — performance and upload follow-up (12 December 2026)
+## Master Assignment 04 — performance recovery and menu metadata (12 December 2026)
 
-The latest physical Mainsail update measured 95.119 seconds (FAIL against the
-60-second maximum); a separate disable measured 24.753 seconds (FAIL against
-15 seconds) and reactivation 53.274 seconds (within the 60-second maximum).
-The target currently has Mainsail active. Source candidate 0.3.52-dev / recovery
-v53 adds procd phase timings, fixes the Mainsail disable prompt label, and
-avoids lifecycle mutation only when the pinned Mainsail payload exactly matches
-all installed owned file digests and modes. It is not installed, and no target
-performance gain is claimed.
+Core 0.3.52-dev / recovery v53 is installed and Mainsail remains active. The
+latest core update took 138.333 seconds (FAIL against the 120-second maximum).
+The latest Mainsail no-op update took 7.478 seconds (PASS); a controlled
+disable took 24.665 seconds (FAIL against 15 seconds), and reactivation took
+51.514 seconds (PASS against 60 seconds). Candidate 0.3.53-dev / recovery v54
+limits registry content hashing to the affected feature only for an exact,
+durably journal-bound Fluidd/Mainsail enable/disable transition. Every other
+registry update keeps full validation. Five focused offline tests passed in
+0.263 seconds. The candidate has not yet been deployed; target timing
+improvement is unverified.
 
-Core 0.3.51-dev / recovery v52 is installed. A normal target launcher run
-reported 2.543 seconds from startup through the first prompt, within the
-3-second maximum; the first-render phase was 2.527 seconds. The rendered menu included cached approved-reference firmware
-build classification, live standby state, live CFS connection and four-slot
-capacity, and `Stock integrity: NOT AUDITED`; no integrity result is cached or
-used to satisfy an operation guard. The historical 5.739-second figure has no
-phase trace, and cannot be compared directly with this measured run.
+Menu metadata is restored: firmware build status is labeled as an approved
+reference classification, printer state and CFS connection/capacity are read
+live through one bounded native query, and stock integrity remains `NOT
+AUDITED` at startup. The installed .52 menu reached its prompt in 2.705 seconds
+and displayed those distinctions. Historical 5.739-second startup has no
+phase-level record, so its original unaccounted portion cannot be attributed;
+current startup phases are instrumented. No startup result is reused to bypass
+an operation safety or integrity gate.
 
-The latest core update returned to the menu in 116.014 seconds, within the
-120-second maximum but above the 30-second preferred target. Required scoped
-stock checks and preservation of the active Fluidd route dominate several
-phases; they were retained. Mainsail's earlier 101.537-second update remains a
-historical failure pending a technically necessary future update; no repeat
-was run solely for profiling. The Mainsail HTTP server's `/server/...` proxy
-is covered by a focused test that forwards multipart upload data once and
-returns native Moonraker's response unchanged. The OrcaSlicer-specific 404 is
-not reproduced by the supported upload path. An official OrcaSlicer K2 report
-documents a matching 2.4.2 preset issue that forces Creality Print host mode;
-the exact local OrcaSlicer version and selected host mode remain unverified.
+The supported Mainsail multipart upload proxy forwards the request once and
+returns native Moonraker's response. Earlier harmless upload checks passed on
+both 4408 and 4409, but the OrcaSlicer-specific 404 remains unverified because
+its exact version, host mode, and failing request were not captured.
 
 ## Master Assignment 03 — camera dashboard integration in progress
 

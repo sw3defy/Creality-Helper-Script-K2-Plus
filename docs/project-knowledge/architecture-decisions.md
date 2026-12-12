@@ -1,5 +1,20 @@
 # Architecture decisions
 
+## Journal-bound scope for procd enable/disable registry publication
+
+Only a single exact Fluidd or Mainsail transition between active and disabled
+may use scoped registry validation. The feature payload, its immutable metadata,
+and all other registry records must be byte-equivalent at the data level; the
+only allowed delta is state plus the exact allowlisted procd resources. A
+durable `prepared` journal must bind the current registry digest and exact prior
+feature record. Registry structure remains checked globally, the affected
+feature and its exact service resources are verified, and the journal binding
+is rechecked before rename. If any condition differs, use full registry/file
+validation or fail closed. The feature lifecycle still verifies the affected
+feature before and after the service operation. This scopes work without
+turning a routine menu status into an integrity result or weakening explicit
+comprehensive audits.
+
 ## Measure service lifecycle phases before optimizing bounded waits
 
 Physical operation totals include the complete menu lifecycle; an inner file

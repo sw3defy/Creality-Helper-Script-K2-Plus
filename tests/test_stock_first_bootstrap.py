@@ -3549,6 +3549,140 @@ class StockFirstBootstrapTests(unittest.TestCase):
         updated = bootstrap.validate_registry(str(path), str(self.install))
         self.assertEqual(updated["features"]["stock-first-core"]["version"], "0.1.1-dev")
 
+    def test_journal_bound_mainsail_procd_transition_scopes_registry_hashing(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = bootstrap.validate_registry(str(registry_path), str(self.install))
+        feature_root = self.install / "features" / "mainsail"
+        feature_root.mkdir(parents=True, mode=0o700)
+        os.chmod(feature_root.parent, 0o700)
+        os.chmod(feature_root, 0o700)
+        feature_path = feature_root / "server.py"
+        feature_path.write_bytes(b"verified Mainsail fixture")
+        os.chmod(feature_path, 0o600)
+        os.chown(feature_path, 0, 0)
+        resources_root = pathlib.Path(tempfile.mkdtemp(
+            prefix="owned-procd-", dir="/root"))
+        self.addCleanup(shutil.rmtree, resources_root, True)
+        init_dir = resources_root / "init.d"
+        rc_dir = resources_root / "rc.d"
+        init_dir.mkdir(parents=True, mode=0o700)
+        rc_dir.mkdir(mode=0o700)
+        init_path = init_dir / "stock-first-mainsail"
+        start_path = rc_dir / "S96stock-first-mainsail"
+        stop_path = rc_dir / "K11stock-first-mainsail"
+        init_path.write_bytes(b"#!/bin/sh\\nexit 0\\n")
+        os.chmod(init_path, 0o755)
+        os.chown(init_path, 0, 0)
+        start_path.symlink_to("../init.d/stock-first-mainsail")
+        stop_path.symlink_to("../init.d/stock-first-mainsail")
+        resource_map = {
+            str(init_path): ("file", 0o755, None),
+            str(start_path): ("symlink", 0o777, "../init.d/stock-first-mainsail"),
+            str(stop_path): ("symlink", 0o777, "../init.d/stock-first-mainsail"),
+        }
+        resources = []
+        for resource_path, (kind, mode, target) in resource_map.items():
+            info = os.lstat(resource_path)
+            item = {"path": resource_path, "type": kind,
+                    "sha256": (hashlib.sha256(target.encode()).hexdigest()
+                               if kind == "symlink" else
+                               bootstrap.sha256_file(resource_path)),
+                    "mode": mode, "uid": info.st_uid, "gid": info.st_gid}
+            if target is not None:
+                item["target"] = target
+            resources.append(item)
+        mainsail = {
+            "version": "2.19.0", "transaction_state": "active",
+            "owned_paths": [bootstrap._registry_entry(
+                str(self.install), "features/mainsail/server.py")],
+            "service_resources": resources,
+        }
+        registry["features"]["mainsail"] = mainsail
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        os.chmod(registry_path, 0o600)
+        replacement = json.loads(json.dumps(registry))
+        replacement_feature = replacement["features"]["mainsail"]
+        replacement_feature["transaction_state"] = "disabled"
+        replacement_feature["service_resources"] = []
+        prior_digest = bootstrap.registry_digest(registry)
+        core_file = self.install / "bin" / "stock-first-start.sh"
+        original_core = core_file.read_bytes()
+        core_mode = stat.S_IMODE(core_file.stat().st_mode)
+        core_file.write_bytes(original_core + b"\\nfixture drift")
+        with mock.patch.dict(bootstrap.PROCD_FEATURE_RESOURCES,
+                             {"mainsail": resource_map}):
+            with self.assertRaisesRegex(RuntimeError, "Owned file hash differs"):
+                bootstrap.atomic_registry_update(
+                    str(registry_path), str(self.install), replacement,
+                    bootstrap.registry_digest(replacement))
+        core_file.write_bytes(original_core)
+        os.chmod(core_file, core_mode)
+        os.chown(core_file, 0, 0)
+        journal = {
+            "schema": 1, "feature": "mainsail", "transaction": "a" * 32,
+            "operation": "disable", "phase": "prepared",
+            "prior_registry_digest": prior_digest,
+            "prior_feature": json.loads(json.dumps(mainsail)),
+        }
+        journal_path = self.udisk / bootstrap.PROCD_STATE_JOURNAL
+        bootstrap.write_exclusive(str(journal_path), bootstrap.canonical(journal), 0o600)
+        registry_bytes = registry_path.read_bytes()
+
+        def exact_resources():
+            return mock.patch.dict(bootstrap.PROCD_FEATURE_RESOURCES,
+                                   {"mainsail": resource_map})
+
+        invalid_journal = json.loads(json.dumps(journal))
+        invalid_journal["prior_registry_digest"] = "0" * 64
+        journal_path.write_bytes(bootstrap.canonical(invalid_journal))
+        os.chmod(journal_path, 0o600)
+        with exact_resources():
+            with self.assertRaisesRegex(RuntimeError, "journal does not bind"):
+                bootstrap.atomic_registry_update(
+                    str(registry_path), str(self.install), replacement,
+                    bootstrap.registry_digest(replacement))
+        journal_path.write_bytes(bootstrap.canonical(journal))
+        os.chmod(journal_path, 0o600)
+
+        with exact_resources(), mock.patch.object(
+                bootstrap, "_update_mount_identity",
+                side_effect=({"mount": "before"}, {"mount": "after"})):
+            with self.assertRaisesRegex(RuntimeError, "mount changed"):
+                bootstrap.atomic_registry_update(
+                    str(registry_path), str(self.install), replacement,
+                    bootstrap.registry_digest(replacement))
+        self.assertEqual(registry_path.read_bytes(), registry_bytes)
+        self.assertFalse(list(self.install.glob(".registry-*")))
+        original_hash = bootstrap.sha256_file
+        hashed = []
+
+        feature_bytes = feature_path.read_bytes()
+        feature_path.write_bytes(feature_bytes + b" modified")
+        with exact_resources():
+            with self.assertRaisesRegex(RuntimeError, "affected feature file"):
+                bootstrap.atomic_registry_update(
+                    str(registry_path), str(self.install), replacement,
+                    bootstrap.registry_digest(replacement))
+        feature_path.write_bytes(feature_bytes)
+        os.chmod(feature_path, 0o600)
+        os.chown(feature_path, 0, 0)
+
+        def record_hash(path):
+            hashed.append(os.path.abspath(path))
+            return original_hash(path)
+
+        with exact_resources(), \
+                mock.patch.object(bootstrap, "sha256_file", side_effect=record_hash):
+            bootstrap.atomic_registry_update(
+                str(registry_path), str(self.install), replacement,
+                bootstrap.registry_digest(replacement))
+        self.assertIn(os.path.abspath(feature_path), hashed)
+        self.assertNotIn(os.path.abspath(core_file), hashed,
+                         "A journal-bound feature state transition must not hash unrelated core files")
+        updated = bootstrap.validate_registry(str(registry_path), str(self.install))
+        self.assertEqual(updated["features"]["mainsail"]["transaction_state"], "disabled")
+
     def test_interrupted_install_does_not_publish_partial_app(self):
         original_import = bootstrap._import_baseline
 

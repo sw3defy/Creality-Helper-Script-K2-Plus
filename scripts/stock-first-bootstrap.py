@@ -31,7 +31,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.52-dev"
+APP_VERSION = "0.3.53-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -117,6 +117,7 @@ PROCD_FEATURE_RESOURCES = {
 }
 CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
 FEATURE_UPDATE_JOURNAL = ".stock-first-feature-transaction.json"
+PROCD_STATE_JOURNAL = ".stock-first-procd-transaction.json"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 DEVICE_MODEL_CODES = {
     # These are the native configuration families in Creality's official
@@ -1454,7 +1455,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v53"
+RECOVERY_STORE = "approved-recovery-v54"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -3691,13 +3692,145 @@ def guarded_operation(integrity_check, operation):
     return result
 
 
+def _procd_state_transition(current, replacement):
+    """Identify a single-feature procd enable/disable metadata transition."""
+    if (not isinstance(current, dict) or not isinstance(replacement, dict) or
+            set(current) != {"schema", "transaction_state", "features"} or
+            set(replacement) != set(current) or
+            current.get("schema") != replacement.get("schema") or
+            current.get("transaction_state") != replacement.get("transaction_state") or
+            not isinstance(current.get("features"), dict) or
+            set(current["features"]) != set(replacement.get("features", {}))):
+        return None
+    changed = [feature_id for feature_id in current["features"]
+               if current["features"][feature_id] != replacement["features"][feature_id]]
+    if len(changed) != 1:
+        return None
+    feature_id = changed[0]
+    if feature_id not in ("fluidd", "mainsail"):
+        return None
+    prior = current["features"][feature_id]
+    incoming = replacement["features"][feature_id]
+    if not isinstance(prior, dict) or not isinstance(incoming, dict):
+        return None
+    if "runtime" in prior or "runtime" in incoming:
+        return None
+    mutable = {"transaction_state", "service_resources"}
+    if ({key: value for key, value in prior.items() if key not in mutable} !=
+            {key: value for key, value in incoming.items() if key not in mutable}):
+        return None
+    states = (prior.get("transaction_state"), incoming.get("transaction_state"))
+    if states not in (("active", "disabled"), ("disabled", "active")):
+        return None
+    allowed = PROCD_FEATURE_RESOURCES[feature_id]
+    for state, feature in zip(states, (prior, incoming)):
+        resources = feature.get("service_resources")
+        if not isinstance(resources, list):
+            return None
+        paths = {item.get("path") for item in resources if isinstance(item, dict)}
+        if len(paths) != len(resources):
+            return None
+        if state == "active" and paths != set(allowed):
+            return None
+        if state == "disabled" and paths:
+            return None
+    return feature_id
+
+
+def _verify_scoped_registry_feature(registry, app_root, feature_id, *,
+                                   verify_owned=True):
+    """Hash only the feature covered by a journal-bound procd state change."""
+    feature = registry["features"][feature_id]
+    prefix = FEATURES_DIR + "/" + feature_id + "/"
+    paths = feature["owned_paths"]
+    if not paths or any(not item["path"].startswith(prefix) for item in paths):
+        raise RuntimeError("The affected feature ownership scope is invalid")
+    if verify_owned:
+        for item in paths:
+            absolute = os.path.join(app_root, *item["path"].split("/"))
+            reject_symlink_components(absolute)
+            secure_file(absolute, item["mode"])
+            if sha256_file(absolute) != item["sha256"]:
+                raise RuntimeError("An affected feature file differs from its ownership record")
+    for resource in feature.get("service_resources", []):
+        current = "/"
+        components = resource["path"].strip("/").split("/")
+        for component in components[:-1]:
+            current = os.path.join(current, component)
+            info = os.lstat(current)
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or
+                    info.st_gid != 0 or stat.S_IMODE(info.st_mode) & 0o022):
+                raise RuntimeError("Service resource parent is not secure")
+        info = os.lstat(resource["path"])
+        if (info.st_uid != resource["uid"] or info.st_gid != resource["gid"] or
+                stat.S_IMODE(info.st_mode) != resource["mode"]):
+            raise RuntimeError("Service resource metadata differs from registry")
+        if resource["type"] == "file":
+            if (not stat.S_ISREG(info.st_mode) or
+                    sha256_file(resource["path"]) != resource["sha256"]):
+                raise RuntimeError("Service definition differs from registry")
+        elif (not stat.S_ISLNK(info.st_mode) or
+              os.readlink(resource["path"]) != resource["target"] or
+              hashlib.sha256(resource["target"].encode("utf-8")).hexdigest() !=
+              resource["sha256"]):
+            raise RuntimeError("Service boot link differs from registry")
+
+
+def _procd_journal_matches(app_root, current, feature_id):
+    """Require the durable service journal to bind the exact old registry."""
+    udisk_root = os.path.dirname(os.path.abspath(app_root))
+    journal_path = os.path.join(udisk_root, PROCD_STATE_JOURNAL)
+    if not os.path.lexists(journal_path):
+        return False
+    try:
+        secure_file(journal_path, exact_mode=0o600)
+        journal = load_json_unique(journal_path)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    keys = {"schema", "feature", "transaction", "operation", "phase",
+            "prior_registry_digest", "prior_feature"}
+    if (not isinstance(journal, dict) or set(journal) != keys or
+            type(journal.get("schema")) is not int or journal["schema"] != 1 or
+            journal.get("feature") != feature_id or
+            journal.get("operation") not in ("enable", "disable") or
+            journal.get("phase") != "prepared" or
+            not re.fullmatch(r"[0-9a-f]{32}", str(journal.get("transaction", ""))) or
+            journal.get("prior_registry_digest") != registry_digest(current) or
+            journal.get("prior_feature") != current["features"].get(feature_id)):
+        return False
+    return True
+
+
 def atomic_registry_update(path, app_root, replacement, approval_digest):
-    """Authorize and atomically replace registry metadata after independent validation."""
-    current = validate_registry(path, app_root)
+    """Atomically publish a registry, scoping validation only for journal-bound
+    Fluidd/Mainsail procd state changes. Their lifecycle caller also performs
+    full affected-feature checks before and after this metadata transition.
+    """
     expected = registry_digest(replacement)
     if approval_digest != expected:
         raise RuntimeError("Registry update approval digest does not match")
-    validate_registry_data(replacement, app_root)
+    reject_symlink_components(path)
+    secure_file(path)
+    current = load_json_unique(path)
+    scope = _procd_state_transition(current, replacement)
+    journal_path = os.path.join(
+        os.path.dirname(os.path.abspath(app_root)), PROCD_STATE_JOURNAL)
+    journal_present = os.path.lexists(journal_path)
+    journal_matches = bool(scope and _procd_journal_matches(
+        app_root, current, scope))
+    if scope and journal_present and not journal_matches:
+        raise RuntimeError("The procd journal does not bind this registry transition")
+    scoped = bool(scope and journal_matches)
+    scope_mount_identity = (_update_mount_identity(app_root) if scoped else None)
+    if scoped:
+        validate_registry_data(current, app_root, verify_files=False)
+        validate_registry_data(replacement, app_root, verify_files=False)
+        _verify_scoped_registry_feature(current, app_root, scope)
+        _verify_scoped_registry_feature(replacement, app_root, scope,
+                                        verify_owned=False)
+    else:
+        current = validate_registry(path, app_root)
+        validate_registry_data(replacement, app_root)
     old_digest = sha256_file(path)
     parent = os.path.dirname(path)
     secure_directory(parent, exact_mode=0o700)
@@ -3712,12 +3845,29 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
             stream.flush()
             os.fsync(fd)
         secure_file(temporary)
-        validate_registry_data(load_json_unique(temporary), app_root)
+        staged = load_json_unique(temporary)
+        validate_registry_data(staged, app_root, verify_files=False)
+        if scoped:
+            if (_procd_state_transition(current, staged) != scope or
+                    registry_digest(staged) != expected or
+                    not _procd_journal_matches(app_root, current, scope)):
+                raise RuntimeError("Staged procd registry transition changed")
+        else:
+            validate_registry_data(staged, app_root)
         secure_file(path)
         if sha256_file(path) != old_digest:
             raise RuntimeError("Ownership registry changed during update")
+        if (scoped and _update_mount_identity(app_root) !=
+                scope_mount_identity):
+            raise RuntimeError("The affected feature mount changed during registry update")
         os.replace(temporary, path)
-        validate_registry(path, app_root)
+        if scoped:
+            published = load_json_unique(path)
+            validate_registry_data(published, app_root, verify_files=False)
+            if registry_digest(published) != expected:
+                raise RuntimeError("Published procd registry does not match authorization")
+        else:
+            validate_registry(path, app_root)
         dir_fd = os.open(parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)

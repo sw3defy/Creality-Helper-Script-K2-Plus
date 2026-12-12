@@ -1,5 +1,22 @@
 # Development changelog
 
+## Master Assignment 04 continuation — scoped registry validation (12 December 2026)
+
+- Candidate core 0.3.53-dev / recovery v54 recognizes only a precise
+  Fluidd/Mainsail active-to-disabled or disabled-to-active registry transition
+  bound to the exact durable procd journal. It validates registry structure,
+  hashes the affected feature, and verifies its exact registered service
+  resources. All other registry changes retain full content validation.
+- The target's .52 Mainsail disable remains over its 15-second maximum at
+  24.665 seconds; reactivation passed at 51.514 seconds. The new path is not
+  yet measured on target. Core .52 update took 138.333 seconds and remains a
+  failure; the candidate only changes bootstrap/runtime update logic, not the
+  service helper that previously triggered Fluidd restart.
+- Menu metadata remains available: approved-reference firmware build status,
+  live printer/CFS fields, and truthful `NOT AUDITED` stock integrity. The
+  .52 target prompt was 2.705 seconds. The historical 5.739-second result has
+  no retained phase breakdown.
+
 ## Master Assignment 04 — metadata, update recovery, and performance (12 December 2026)
 
 - Latest physical Mainsail update measured 95.119 s (FAIL, 60 s limit). A

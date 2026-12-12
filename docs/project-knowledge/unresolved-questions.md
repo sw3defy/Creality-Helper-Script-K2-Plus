@@ -1,5 +1,19 @@
 # Unresolved questions
 
+## Master Assignment 04 — candidate performance verification (12 December 2026)
+
+- Does core .53/recovery v54 pass the complete 120-second physical core-update
+  limit with the prior service helper unchanged, and what are the per-phase
+  timings? Not yet deployed or measured.
+- Does the journal-bound scoped registry transition bring a Mainsail disable
+  under 15 seconds while preserving its exact feature/resource checks? Only
+  focused offline evidence is available.
+- What contributed the historical 5.739-second startup interval? No retained
+  phase record exists. Current startup timing is available for future runs but
+  cannot explain that historical measurement.
+- OrcaSlicer-specific HTTP 404 through port 4409 remains unverified without
+  its actual client version, host mode, and failed request.
+
 ## Master Assignment 04 — acceptance work still open (12 December 2026)
 
 - The new menu timing phases have not been collected from a deployed candidate;
