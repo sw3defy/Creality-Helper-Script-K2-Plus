@@ -31,6 +31,16 @@ object was available. This query did not independently verify the parsed slot
 capacity. Synthetic parser/UI coverage passed separately as recorded in the
 test register.
 
+The first 0.3.50-dev / recovery-v51 physical update attempt was rejected before
+publication because the incoming bootstrap changed bytes included in the
+retained recovery-support manifest. Core 0.3.51-dev / recovery v52 is the
+corrected source candidate. During the failed attempt, the updater's preflight
+had already verified the existing ownership tree and live stock. Since no
+publication occurred, a matching tree/mount identity is sufficient to preserve
+that transaction-scoped evidence; a mismatch escalates to full verification.
+The 3-test focused rollback suite passes in 0.690 s on Ubuntu WSL/Python 3.15.2.
+CI and target timing for .51/v52 remain pending.
+
 ## Master Assignment 03 — active Fluidd overlay caused a false stock mismatch (12 December 2026)
 
 The target attempt of Core 0.3.48-dev / recovery v50 stopped before

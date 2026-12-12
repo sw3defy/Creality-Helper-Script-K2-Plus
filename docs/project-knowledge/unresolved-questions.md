@@ -43,7 +43,7 @@
 
 ## Historical unresolved questions — camera dashboard before final deployment (12 December 2026)
 
-- Does the 0.3.50-dev / recovery-v51 candidate pass CI and fresh read-only
+- Does the 0.3.51-dev / recovery-v52 candidate pass CI and fresh read-only
   target checks, then complete core update without rehashing the full reference
   tree or misclassifying the active Fluidd overlay? Record total time through
   menu return; the preceding .48/v50 attempt's 188.111 s preparation phase was

@@ -1,8 +1,8 @@
 # Development changelog
 
-## Master Assignment 04 — menu metadata and performance diagnostics (12 December 2026)
+## Master Assignment 04 — metadata, update recovery, and performance (12 December 2026)
 
-- The 0.3.50-dev candidate restores validated cached-reference firmware build
+- The 0.3.51-dev / recovery-v52 candidate restores validated cached-reference firmware build
   classification and live printer/CFS status and capacity in one bounded
   read-only query. Startup continues to say `NOT AUDITED` for stock integrity;
   no cache is allowed to bypass a mandatory gate.
@@ -14,8 +14,17 @@
   as timing failures until measured otherwise. OrcaSlicer-specific upload
   compatibility remains unresolved; standard multipart uploads through 4408
   and 4409 passed.
-- Current target is still 0.3.49-dev / recovery v51. The candidate has not yet
-  been installed; no printer files or services were changed for this entry.
+- Core 0.3.50-dev / recovery v51 was rejected before publication: the changed
+  bootstrap bytes were part of the retained recovery support, but the candidate
+  had not advanced the recovery bundle version. The updater verified the prior
+  installation; a read-only follow-up found core 0.3.49-dev / recovery v51,
+  all three add-ons active, standby/Ready/Klipper-ready, and no known journal.
+- The failed path took 282.003 s. Source review found it re-ran full ownership
+  and stock checks after a pre-publication failure even when the already
+  verified installation had not changed. The new candidate reuses transaction-
+  scoped verification only when the exact tree/mount identity is unchanged and
+  escalates to full verification if identity differs. Focused test and CI are
+  pending; no claim of target performance improvement is made yet.
 
 ## Master Assignment 03 — camera dashboard integration (12 December 2026)
 

@@ -2046,6 +2046,65 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual((self.install / bootstrap.REGISTRY_NAME).read_bytes(), registry_before)
         self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
 
+    def test_prepublication_failure_reuses_unchanged_install_verification(self):
+        self.install_first()
+        identity = bootstrap._update_tree_metadata_identity(str(self.install))
+        incoming_recovery = TESTS.parent / "scripts/stock-first-recovery.py"
+        incoming_recovery.write_bytes(
+            incoming_recovery.read_bytes() + b"\n# changed incoming recovery fixture\n")
+        output = io.StringIO()
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(output, io.StringIO())
+        with mock.patch.object(
+                    bootstrap, "_tree_valid_safely",
+                    side_effect=AssertionError(
+                        "unchanged pre-publication rollback must not rescan stock")):
+            with self.assertRaisesRegex(
+                    RuntimeError, "differs from the retained bundle"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk),
+                    system_root=str(self.fx.root), update=True,
+                    update_confirmation=lambda: True,
+                    incoming_checker=lambda *_args: 0,
+                    preflight=lambda *_args: None, ui=ui)
+        self.assertEqual(bootstrap._update_tree_metadata_identity(str(self.install)),
+                         identity)
+        self.assertIn("previous installation was unchanged", output.getvalue())
+        self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+        self.assertFalse(list(self.udisk.glob(".stock-first-update-*")))
+
+    def test_prepublication_failure_escalates_when_install_identity_changes(self):
+        self.install_first()
+        menu_path = self.install / "bin/stock-first-menu.sh"
+        original_menu = menu_path.read_bytes()
+        output = io.StringIO()
+        ui = bootstrap._load_ui(str(TESTS.parent)).TerminalUI(output, io.StringIO())
+        import_module = bootstrap._import_module
+
+        def mutate_during_recovery_publication(path, name):
+            module = import_module(path, name)
+            if name == "stock_first_incoming_bootstrap":
+                def fail_after_unexpected_install_change(*_args, **_kwargs):
+                    menu_path.write_bytes(original_menu + b"# unexpected change\n")
+                    raise RuntimeError("synthetic retained recovery mismatch")
+                module._publish_retained_recovery = fail_after_unexpected_install_change
+            return module
+
+        with mock.patch.object(bootstrap, "_import_module",
+                               side_effect=mutate_during_recovery_publication), \
+                mock.patch.object(bootstrap, "_tree_valid_safely",
+                                  wraps=bootstrap._tree_valid_safely) as full_check:
+            with self.assertRaisesRegex(
+                    RuntimeError, "synthetic retained recovery mismatch"):
+                bootstrap.bootstrap(
+                    str(TESTS.parent), str(self.udisk),
+                    system_root=str(self.fx.root), update=True,
+                    update_confirmation=lambda: True,
+                    incoming_checker=lambda *_args: 0,
+                    preflight=lambda *_args: None, ui=ui)
+        full_check.assert_called_once()
+        self.assertIn("not verified; attention is required", output.getvalue())
+        self.assertFalse((self.udisk / bootstrap.CORE_UPDATE_JOURNAL).exists())
+
     def test_update_preserves_baseline_and_inventory_and_repeated_update(self):
         self.install_first()
         protected = [os.path.join(bootstrap.APPROVED_DIR, name)

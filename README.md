@@ -3,7 +3,7 @@
 ## Master Assignment 04 — metadata and performance recovery (12 December 2026)
 
 The current target remains core 0.3.49-dev / recovery v51. The offline-verified
-0.3.50-dev candidate restores cached firmware-build classification and live
+0.3.51-dev / recovery-v52 candidate restores cached firmware-build classification and live
 printer/CFS menu metadata without reintroducing a startup stock scan. It also
 adds phase timings through the first menu prompt and removes a redundant outer
 Mainsail ownership hash. The candidate is not yet installed; target timing and
@@ -11,6 +11,10 @@ the previously reported 5.739-second startup still need phase-level evidence.
 Core update timing (166.432 s) and Mainsail update timing (101.537 s) remain
 failed until a necessary operation demonstrates otherwise. Standard uploads
 through ports 4408 and 4409 passed; the OrcaSlicer-specific 404 is unresolved.
+The 0.3.50-dev / recovery-v51 update was rejected before publication because
+its recovery-support bytes did not match the retained v51 bundle; the current
+candidate advances the retained recovery version and fixes the costly
+pre-publication failure verification path.
 
 ## Master Assignment 03 — camera dashboard integration in progress
 

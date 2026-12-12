@@ -9,6 +9,19 @@ when its owned dashboard assets changed. Those are historical timing facts;
 nested timers overlap, and no additive total is claimed. The MA04 candidate has
 not been deployed for a new timing measurement.
 
+The 0.3.50-dev / recovery-v51 candidate was attempted once on the target and
+failed closed before publication because the changed bootstrap component no
+longer matched the retained recovery-v51 support manifest. The updater
+verified the prior installation. Its operation log measured 282.003 s total;
+the shell timer measured 287 s. The failure path then redundantly ran a full
+installed ownership and stock check despite the failure occurring before
+publication. The target remained at 0.3.49-dev / v51 with active add-ons,
+standby/Ready/Klipper-ready, and no known journal. Candidate .51 advances the
+recovery store to v52 and reuses the already verified prior-installation state
+only when the exact tree/mount identity is unchanged. Changed or unavailable
+identity still escalates to full verification. The focused regression passes;
+CI and target timing are pending.
+
 The recorded Mainsail feature update took 101.537 seconds through menu return,
 while its inner lifecycle transaction reported 12.714 seconds. Source review
 found an unmeasured, full Mainsail affected-feature/recovery hash in the outer

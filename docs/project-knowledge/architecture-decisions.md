@@ -1,5 +1,16 @@
 # Architecture decisions
 
+## Pre-publication core-update failure verification
+
+If a core update fails before its durable journal/publication boundary, the
+previous installation may be reported unchanged only when its operation-scoped
+ownership and live stock checks already passed under the transaction lock and
+the exact installation-tree plus mount identity still matches the preflight
+snapshot. A missing, changed, or unreadable identity invalidates that evidence
+and escalates to full tree/recovery verification. Never run a full audit merely
+to confirm an unchanged pre-publication tree, and never use this shortcut after
+publication or for interrupted transactions.
+
 ## Lightweight truthful startup metadata
 
 Routine menu startup must not run a comprehensive stock scan or probe every

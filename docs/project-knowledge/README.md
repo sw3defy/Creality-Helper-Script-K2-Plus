@@ -4,12 +4,25 @@
 
 Core 0.3.49-dev / recovery v51 is the last observed target version. Source
 commit `8d3a40a3cbeb3e5d191735d6def0649356824248` passed both configured CI
-jobs. The follow-on 0.3.50-dev candidate versions the restored menu metadata
-and startup/operation timing instrumentation; its deployment and target timing
-remain pending. Core update (166.432 s) and Mainsail update (101.537 s) remain
+jobs. The 0.3.50-dev / recovery-v51 package was rejected before publication
+because its bootstrap bytes changed retained recovery support without advancing
+the bundle version. It took 282.003 s because the failure path redundantly
+reverified the unchanged installation. Candidate 0.3.51-dev / recovery v52
+corrects that branch; its deployment and target timing remain pending. Core
+update (166.432 s) and Mainsail update (101.537 s) remain
 historical performance failures. The OrcaSlicer-specific 4409 upload 404 is
 unresolved; successful standard API uploads do not establish OrcaSlicer
 compatibility.
+
+Menu metadata restoration follows source history: `f7ce0f8` removed the
+startup integrity scan and live service probes to keep menu presentation
+lightweight; `8266cc0` restored device identity but left build validation
+`NOT AUDITED` and omitted live printer/CFS fields. The current candidate uses
+the approved reference for explicitly labeled cached build classification and
+one bounded native Moonraker query for live printer state and CFS metadata.
+Stock integrity remains `NOT AUDITED` at startup because historical results do
+not have enough scope, checker-identity, and invalidation evidence to form a
+safe cache. Display metadata never replaces operation checks.
 
 ## Master Assignment 03 — final dashboard acceptance (12 December 2026)
 

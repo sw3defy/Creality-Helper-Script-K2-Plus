@@ -31,7 +31,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.50-dev"
+APP_VERSION = "0.3.51-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1454,7 +1454,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v51"
+RECOVERY_STORE = "approved-recovery-v52"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -3162,6 +3162,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if committed:
             raise
         recovery_ok = False
+        recovery_method = "unverified"
         publication_known = True
         if journal_written:
             try:
@@ -3171,12 +3172,43 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                     restart_services=addon_services_stopped)
                 journal_written = False
                 addon_services_stopped = False
+                recovery_method = "journaled_recovery"
             except Exception as recovery_error:
                 publication_known = False
                 if logger:
                     logger.record("update_recovery_failed", {"error": repr(recovery_error)})
         elif publication_known:
-            recovery_ok = _tree_valid_safely(install, recovery_checker)
+            unchanged_started = time.monotonic()
+            unchanged = False
+            if (not exchanged and previous_registry is not None and
+                    previous_tree_identity is not None):
+                try:
+                    unchanged = (_update_tree_metadata_identity(install) ==
+                                 previous_tree_identity)
+                except Exception as verification_error:
+                    if logger:
+                        logger.record("update_prepublication_identity_failed", {
+                            "error": repr(verification_error)})
+            if unchanged:
+                # The exact prior ownership tree and live stock state were
+                # verified under the operation lock before staging. No install
+                # publication occurred, and its mount/tree identity is still
+                # unchanged, so re-running a full stock checker here is both
+                # redundant and potentially minutes of work.
+                recovery_ok = True
+                recovery_method = "previous_install_unchanged"
+            else:
+                # A changed or unavailable identity invalidates the transaction
+                # evidence; escalate to full exact-tree and stock verification.
+                recovery_ok = _tree_valid_safely(install, recovery_checker)
+                recovery_method = "full_tree_recovery_check"
+            ui.progress("[TIME] Pre-publication failure verification: {:.3f} s".format(
+                time.monotonic() - unchanged_started))
+            if logger:
+                logger.record("update_prepublication_verification", {
+                    "result": "unchanged" if unchanged else "escalated",
+                    "recovery_method": recovery_method,
+                })
         # _recover_core_update_journal already verifies/starts the exact prior
         # service set before clearing its durable journal. Repeating the start
         # here duplicated service checks and could reintroduce a post-recovery
@@ -3188,12 +3220,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if logger:
             logger.record("update_failed", {"error": repr(error),
                                              "recovery_verified": recovery_ok,
+                                             "recovery_method": recovery_method,
                                              "elapsed_seconds": time.monotonic() -
                                                                 operation_started})
         _append_library_history(source_root, udisk_root, "operation_failure", {
             "operation": "core_update", "recovery_verified": recovery_ok})
-        ui.final_result("Update failed", "Previous installation recovery was {}.".format(
-            "verified" if recovery_ok else "not verified; attention is required."))
+        if recovery_method == "previous_install_unchanged" and recovery_ok:
+            recovery_message = (
+                "The previous installation was unchanged and its preflight verification remains valid.")
+        else:
+            recovery_message = "Previous installation recovery was {}.".format(
+                "verified" if recovery_ok else "not verified; attention is required.")
+        ui.final_result("Update failed", recovery_message)
         raise
 
 
