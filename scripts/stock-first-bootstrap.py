@@ -1491,7 +1491,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v55"
+RECOVERY_STORE = "approved-recovery-v56"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",

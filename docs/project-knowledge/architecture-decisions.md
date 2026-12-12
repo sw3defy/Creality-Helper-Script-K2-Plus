@@ -30,6 +30,16 @@ feature scope; boot-time service startup continues to verify installation and
 the actual distribution before binding its listener. This scopes repeated
 poll work without weakening startup or mutation guards.
 
+## Never replace bytes under an existing retained recovery version
+
+Retained recovery bundles are immutable. If the recovery-support file set or
+any exact support-file digest changes, publish it under a new recovery version
+and retain every previous bundle. A mismatch at an existing version is a hard
+failure; do not overwrite that path, adopt an existing bundle, or bypass its
+manifest check. A candidate that changes its installed bootstrap/service
+support must advance the recovery version even when its core semantic version
+does not change.
+
 ## Reuse the core-update registry snapshot for Fluidd presentation preparation
 
 The core update may pass the registry it fully verified under its operation

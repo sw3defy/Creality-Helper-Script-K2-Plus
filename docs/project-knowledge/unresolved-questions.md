@@ -2,9 +2,10 @@
 
 ## Master Assignment 04 — update correction and performance still pending (12 December 2026)
 
-- The corrected .54-dev/v55 readiness-context source has nine focused tests
-  passing, but needs commit/CI, a rebuilt package, and one guarded target retry.
-  Will the successful transaction return to the menu in 120 seconds or less?
+- The .54-dev/v56 immutable-recovery retention test passes 1/1 locally. The
+  source still needs commit/CI and a package rebuilt from that exact published
+  commit. Will the guarded target update return to the menu in 120 seconds or
+  less?
 - The failed attempt's pre-readiness work already consumed substantial time.
   Record the complete successful timing and assess the 120-second limit; do
   not count failed rollback time as a successful update measurement.

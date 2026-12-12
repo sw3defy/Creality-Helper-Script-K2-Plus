@@ -19,8 +19,21 @@ root-owned ext4 Git-archive checkout. The tests cover affected/unaffected
 service handling, required transaction context, shared scoped health, bounded
 Fluidd readiness, and restart after recovery. An initial run from `/mnt/c`
 failed the package ownership guard as expected; that invalid test environment
-was not used for results. No source package containing the correction has yet
-passed CI or been redeployed.
+was not used for results. The correction was committed as `184ffdd` and passed
+Actions run `49001351835` on Python 3.9.25 and 3.15.2. The corrected .54/v55
+package safely stopped before publication because its recovery-support bytes
+did not match the already retained immutable v55 bundle. This verifies that
+the guard rejects a version collision; the exact candidate has not installed.
+
+Recovery version v56 is required for the changed support bytes while preserving
+v55. This is a version identity change, not authorization to overwrite or
+remove any retained recovery bundle.
+
+The focused `test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle`
+passes 1/1 in 0.272 seconds on Ubuntu WSL/Python 3.14.4 in a root-owned ext4
+Git-archive checkout. It exercises publishing the incoming recovery version
+while retaining the previous bundle byte-for-byte. The v56 target package and
+CI run are pending.
 
 After target rollback, read-only status showed the prior .53-dev/v54 core,
 standby/Ready/Klipper-ready, CFS connected with four slots, and HTTP 200 on

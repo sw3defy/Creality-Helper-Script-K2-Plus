@@ -16,6 +16,15 @@ correction now passes the snapshot and checks registry/mount identity before
 polling. Target retest is pending; neither the failure nor its correction is
 an acceptance pass.
 
+A second corrected .54/v55 attempt stopped before publication after 78.045
+seconds. The retained `approved-recovery-v55` path already contained support
+bytes from the earlier candidate; the corrected bootstrap/service support had
+different digests. The immutability guard correctly refused to replace them.
+This is a candidate-versioning mismatch, not a damaged installation. Keep the
+existing v55 bundle; use a new recovery version for the corrected contents.
+The corrected `.54/v56` source passes the focused retained-bundle test 1/1;
+CI, package verification, and target retry remain pending.
+
 Updater timer: 733.688 seconds; external SSH launch-to-failure window:
 770.558 seconds (**FAIL**, 120-second maximum). The long duration includes the
 readiness timeout and journaled rollback; the exact per-phase emitted trace is

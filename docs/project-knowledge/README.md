@@ -2,16 +2,16 @@
 
 ## Master Assignment 04 — current performance correction candidate (12 December 2026)
 
-Candidate core `0.3.54-dev` / recovery `v55` from commit `573c3d5` was
-attempted on target and safely rolled back. The update failed because its
-scoped Fluidd readiness call omitted the verified registry and mount snapshot;
-`procd_health()` therefore returned unhealthy until the bounded 45-second
-timeout. The correction now passes the transaction-verified snapshot through
-the service manager and independently rechecks registry equality and mount
-identity. Nine focused offline readiness/recovery tests pass in 0.321 seconds
-on Ubuntu WSL/Python 3.14.4. The original source commit's Actions run
-`48999884659` passed both configured Python jobs; this corrective source has
-not yet been committed or run through CI.
+Candidate core `0.3.54-dev` / recovery `v56` is in preparation. The first
+`.54/v55` attempt from commit `573c3d5` timed out on a missing transaction
+readiness context, then safely rolled back. The correction was committed as
+`184ffdd`; Actions run `49001351835` passed both Python jobs and nine focused
+offline tests passed in 0.321 seconds on Ubuntu WSL/Python 3.14.4. Its target
+retry then stopped safely before publication because its corrected recovery
+support differed from the already retained, immutable `v55` bundle. The next
+candidate advances the recovery store to `v56` and preserves `v55` unchanged.
+The focused v56 retention test passes 1/1 in 0.272 seconds on a root-owned
+Ubuntu WSL fixture; current CI/package and target update remain pending.
 
 The final consolidated local suite passed 493 tests with eight existing
 Node.js-dependent skips in 30.814 seconds under the same WSL/Python runtime and
@@ -34,16 +34,18 @@ printer/CFS query .280 s; and first render .097 s. First render was 2.507 s;
 the ready prompt appeared at 2.606 s. The historical 5.739-second startup
 still has no retained trace and remains unattributed.
 
-The failed .54/v55 attempt took 733.688 s on the updater timer (770.558 s from
-the external SSH launch window), so it is a **FAIL** against the 120-second
-maximum. Its detailed overlapping phase trace and rollback are recorded in
-`test-register.md`; do not interpret nested durations as additive. The
-OrcaSlicer-specific 4409 HTTP 404 remains the next acceptance item after a
-successful core/performance update.
+The first failed `.54/v55` attempt took 733.688 s on the updater timer
+(770.558 s from the external SSH launch window), a **FAIL** against the
+120-second maximum. The second stopped pre-publication after 78.045 s when the
+immutable retained bundle mismatch was detected; it is not a successful
+performance measurement. Detailed overlapping timings are in
+`test-register.md`. The OrcaSlicer-specific 4409 HTTP 404 remains queued after
+a successful core/performance update.
 
 Earlier measured failures remain the .53/v54 update at 123.645 seconds and
-Mainsail activation at 39.333 seconds. The later .54/v55 attempt is the latest
-core-update failure at 733.688 seconds including rollback. The OrcaSlicer-
+Mainsail activation at 39.333 seconds. The first .54/v55 attempt is the latest
+completed rollback failure at 733.688 seconds; its corrective retry was
+blocked before publication by immutable recovery versioning. The OrcaSlicer-
 specific 4409 HTTP 404 still lacks the exact client request. Full acceptance
 state and evidence are in `test-register.md`.
 
