@@ -1,6 +1,25 @@
 # Unresolved questions
 
-## Master Assignment 03 — camera dashboard activation after verifier correction (12 December 2026)
+## Master Assignment 03 — remaining acceptance gaps (12 December 2026)
+
+- The installed Full Fluidd 1.38.1 and Full Mainsail 2.19.0 dashboards both
+  passed simultaneous live-video checks in visible 1920x1080 headless browser
+  contexts; snapshots returned JPEG successfully. The owner's separate
+  Creality Print preview was not observed during this assignment because the
+  owner's desktop was not used. Prior accepted Creality Print evidence remains
+  historical evidence, not a new check.
+- Mainsail's default mobile dashboard layout has its webcam widget hidden; the
+  tested desktop layout had it visible and playing. Do not silently override
+  user dashboard layout settings. If mobile dashboard visibility is required,
+  obtain a separate scoped decision and verify it against the installed UI.
+- Core update timing failed at 166.432 s versus 120 s. Mainsail update timing
+  failed at 101.537 s through menu readiness versus 60 s, while the lifecycle
+  timer reported 12.714 s. The remaining 88.823 s is not explained by the
+  retained output; investigate instrumentation/preflight distribution before
+  another physical update. Both updates completed consistently and no journal
+  remained.
+
+## Historical unresolved questions — camera dashboard before final deployment (12 December 2026)
 
 - Does the CI-verified 0.3.49-dev / recovery-v51 package pass fresh read-only
   target checks and complete core update without rehashing the full reference

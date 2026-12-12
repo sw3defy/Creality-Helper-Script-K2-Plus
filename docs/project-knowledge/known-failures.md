@@ -1,5 +1,22 @@
 # Known failures and recovery findings
 
+## Master Assignment 03 — physical frontend operation timing limits failed (12 December 2026)
+
+The camera dashboard function passed in the installed desktop frontends, but the
+corrective core update took 166.432 s (120 s maximum) and the Mainsail menu
+update took 101.537 s through menu readiness (60 s maximum). The inner Mainsail
+lifecycle timer reported only 12.714 s, leaving an 88.823 s discrepancy in the
+outer operation timer. Do not claim either duration passed or infer a specific
+cause for the missing Mainsail time. Do not repeat a healthy update merely to
+re-measure it; investigate the timer/preflight distribution before another
+physical update is needed.
+
+An initial same-Chrome multi-tab camera attempt showed Fluidd media error 4
+while its background tab had not opened the signaling socket. The result was
+not reproducible in separate visible browser processes: both installed
+frontends streamed concurrently. Treat background-tab scheduling as a test
+environment artifact, not evidence that concurrent camera streaming fails.
+
 ## Master Assignment 03 — active Fluidd overlay rejected as native mismatch (12 December 2026)
 
 Core 0.3.48-dev / recovery v50 failed before publication. Its presentation

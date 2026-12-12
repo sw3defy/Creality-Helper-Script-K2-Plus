@@ -1,5 +1,16 @@
 # Project knowledge
 
+## Master Assignment 03 — final dashboard acceptance (12 December 2026)
+
+Core 0.3.49-dev / recovery v51 and the required Mainsail server update are
+installed. Fluidd 1.38.1 and Mainsail 2.19.0 both automatically displayed
+simultaneous live 1920x1080 camera video in separate visible headless browser
+contexts; both snapshot endpoints returned JPEG. Target native state was
+standby/Ready/Klipper ready and known transaction journals were absent.
+The core update (166.432 s) and Mainsail menu operation (101.537 s) exceeded
+their 120 s and 60 s maxima; details and the unresolved Mainsail timer gap are
+in the test register. No native Moonraker or motion configuration changed.
+
 ## Master Assignment 03 — Fluidd overlay verification correction (12 December 2026)
 
 Direct target output showed Core 0.3.48-dev / recovery v50 spent 188.111 s in
@@ -17,10 +28,14 @@ visible native tree directly. Routine presentation preparation now validates
 the reference manifest identity without rehashing the full reference tree,
 after the operation-scoped incoming stock check and retained recovery
 verification. Core 0.3.49-dev / recovery v51 passes nine focused tests on
-Python 3.15.2 (0.042 s). CI and physical deployment are pending; installed
-dashboard script delivery and live dashboard playback remain unverified.
+Python 3.15.2 (0.042 s). Commit `bec068771101ba7306d8bac1d9a8792089d9ec3d`
+passed Actions run `48921123789` with 478 tests on both Python 3.9.25 and
+3.15.2. Physical deployment and live dashboard playback have since passed as
+recorded in the latest test-register entry. The core-update and Mainsail-update
+timing maxima failed; the target evidence and the instrumentation discrepancy
+are explicitly recorded there.
 
-## Current checkpoint — Master Assignment 03 camera dashboard integration (12 December 2026)
+## Historical checkpoint — before final MA03 deployment (12 December 2026)
 
 Core 0.3.45-dev / recovery v47 remains installed after the 0.3.47-dev / v49
 candidate update was rejected by the staged Fluidd public-tree digest guard and

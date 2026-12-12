@@ -13,10 +13,15 @@ and exact route mounts when Full Fluidd is active, uses the lightweight
 reference-manifest validator during this routine transaction, and preserves
 full audits for explicit integrity checks and recovery. The corrected
 0.3.49-dev / recovery-v51 candidate passes nine focused Fluidd lifecycle tests
-on Python 3.15.2 (0.042 s); CI, deployment, actual script delivery, and live
-dashboard camera acceptance remain pending. The failed attempt left the
-installed core and frontends unchanged. No native Moonraker or motion-related
-configuration was changed.
+on Python 3.15.2 (0.042 s). Commit `bec068771101ba7306d8bac1d9a8792089d9ec3d`
+passed Actions run `48921123789` with 478 tests on both Python 3.9.25 and
+3.15.2. Core 0.3.49-dev / recovery v51 is now installed. Full Fluidd 1.38.1
+and Mainsail 2.19.0 both displayed advancing 1920x1080 camera video in
+separate simultaneous headless browser sessions; their camera activation
+scripts and snapshot endpoints responded successfully. The core update and
+Mainsail update exceeded their respective target timing limits, recorded in
+the project knowledge. No native Moonraker or motion-related configuration
+was changed.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

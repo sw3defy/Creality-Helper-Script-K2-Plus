@@ -1,5 +1,26 @@
 # Architecture decisions
 
+## Enable the exact camera row in owned frontend response state
+
+The owned Fluidd and Mainsail HTTP servers inject one namespaced activation
+script into derived frontend responses. It recognizes only the exact registered
+`Stock First Camera` `webrtc-go2rtc` row, restores Fluidd's frontend-only
+`enabled` field after native webcam-list updates, and uses the frontend-specific
+stream URL shape. It leaves the native Moonraker webcam record, official
+frontend distribution, other camera rows, and user dashboard layout settings
+unchanged. Desktop dashboard activation must be verified in the actual installed
+frontend; synthetic Vuex fixtures alone do not establish it. Mainsail's default
+mobile layout hides its webcam widget, so mobile layout acceptance is separate.
+
+Historical source review of Helper Script commit
+`2cc1e1b9bc72bb9a4caa7a11ca7867df3c5f1cb7` found the original working idea:
+after a short delay, set the frontend-only `enabled` flag in Fluidd's
+`state.webcams.webcams` or Mainsail's `state.gui.webcams.webcams`. That script
+also directly edited the official index files and used broader native service,
+startup, and proxy changes. The current implementation reuses only the bounded
+frontend-state behavior for the exact owned row and delivers it through the
+owned response servers; the legacy direct edits and hooks were not copied.
+
 ## Verify Fluidd's underlying native tree through its registered view
 
 When Full Fluidd is active on its required native presentation path, the live

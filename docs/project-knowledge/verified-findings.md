@@ -18,8 +18,23 @@ reference digest. Routine metadata preparation now calls
 the update's operation-scoped incoming stock check and retained recovery
 verification remain mandatory, while explicit integrity audits and recovery
 retain full content hashing. Nine focused Fluidd lifecycle/presentation tests
-passed on workstation Python 3.15.2 in 0.042 s. No correction has yet been
-installed on the printer, and target update timing remains unknown.
+passed on workstation Python 3.15.2 in 0.042 s. Commit
+`bec068771101ba7306d8bac1d9a8792089d9ec3d` passed Actions run `48921123789`
+with 478 tests on both Python 3.9.25 and 3.15.2. The correction was then
+installed as core 0.3.49-dev / recovery v51; both frontend servers delivered
+the activation script, and independent simultaneous headless desktop browser
+contexts displayed advancing 1920x1080 live video. Snapshot routes on 4408 and
+4409 returned JPEGs. See the latest test-register entry for exact samples,
+scope, and the two update timing failures.
+
+Source review of legacy `scripts/camera.sh` at commit
+`2cc1e1b9bc72bb9a4caa7a11ca7867df3c5f1cb7` confirmed that its dashboard
+activation method was to set the client-only `enabled` flag in each frontend's
+Vuex webcam array after the app initialized. It also modified official frontend
+index files and native startup/nginx resources. The current target uses the
+same frontend-state concept narrowly for the exact registered camera, delivered
+by the owned servers; it does not rely on the legacy official-file edits or
+startup hooks. This is a source comparison, not a new execution of legacy code.
 
 ## Master Assignment 03 — Fluidd presentation digest refresh defect (12 December 2026)
 

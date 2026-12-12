@@ -1,5 +1,27 @@
 # Development changelog
 
+## Master Assignment 03 — camera dashboard integration (12 December 2026)
+
+- Installed core 0.3.49-dev / recovery v51 and updated the independently owned
+  Mainsail server so both frontend servers deliver the fixed camera activation
+  script. The official Fluidd and Mainsail distributions and native Moonraker
+  webcam record remain unchanged.
+- Headless Chrome 158.0.8127.109 verified the actual Fluidd 1.38.1 and Mainsail
+  2.19.0 dashboards at 1920x1080. Separate simultaneous browser processes each
+  rendered a 1920x1080 video whose media time advanced during a four-second
+  sample. Snapshot routes returned JPEG responses on both ports.
+- Target Moonraker reported standby, idle timeout Ready, and Klipper ready;
+  no known transaction journal remained. No native Moonraker configuration,
+  native camera service, or motion/safety component was modified.
+- The core update took 166.432 s (FAIL against 120 s). The Mainsail menu
+  operation took 101.537 s through menu readiness (FAIL against 60 s), while
+  its inner lifecycle timer reported 12.714 s; the 88.823 s difference is
+  unexplained. Functional dashboard acceptance is complete, but these timing
+  limits remain failed and must not be reported as passes.
+- Source commit `bec068771101ba7306d8bac1d9a8792089d9ec3d` passed Actions run
+  `48921123789` with 478 tests on Python 3.9.25 and 3.15.2. The acceptance
+  evidence and limitations are recorded in the project-knowledge register.
+
 ## Master Assignment 03 — Fluidd overlay verification correction (12 December 2026)
 
 - The 0.3.48-dev / recovery-v50 update was rejected before publication. Its
@@ -17,7 +39,9 @@
   in the update transaction; explicit audits and recovery retain full content
   verification.
 - Core/recovery candidate advanced to 0.3.49-dev / v51. The focused Fluidd
-  presentation suite passed 9/9 on Python 3.15.2 in 0.042 s. CI, package
+  presentation suite passed 9/9 on Python 3.15.2 in 0.042 s. Commit
+  `bec068771101ba7306d8bac1d9a8792089d9ec3d` passed Actions run
+  `48921123789` with 478 tests on both Python 3.9.25 and 3.15.2. Package
   identity, target timing, script delivery, and actual dashboard playback are
   pending. The printer remains on 0.3.45-dev / v47.
 
