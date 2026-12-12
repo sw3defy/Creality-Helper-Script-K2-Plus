@@ -2,15 +2,14 @@
 
 ## Master Assignment 04 — performance recovery and menu metadata (12 December 2026)
 
-The current offline candidate advances the core to `0.3.54-dev` and the
-independent recovery bundle to `v55`. It reuses fully verified ownership only
-within a locked transaction, checks that the UDISK mount identity remains the
-same during service readiness polling, and avoids a second full ownership hash
-while preparing an active Fluidd presentation. Focused Linux tests pass
-87/87 in 0.321 seconds; the final local suite passed 493 tests with 8
-environment-dependent skips in 30.814 seconds. The candidate is not yet
-committed, CI-verified, packaged, or installed; no target timing improvement
-is claimed.
+The current candidate is core `0.3.54-dev` with independent recovery `v55`,
+from commit `573c3d5e762765a974741a5bf98124d4b56ddbb5`. GitHub Actions passed
+both supported Python jobs. The exact source archive is verified at SHA-256
+`149521a5b63bee7077cec2b20e37f4e2a028cfd50bca5b04f82de02faa427b07`.
+Focused Linux tests passed 87/87 in 0.321 seconds; the final local suite
+passed 493 tests with 8 environment-dependent skips in 30.814 seconds.
+Physical installation and timing remain pending; no target improvement is
+claimed.
 
 Main-menu information remains intact: firmware build classification is
 reference-derived and labeled accordingly, printer state and CFS connection /
@@ -24,9 +23,12 @@ breakdown.
 
 Core update and Mainsail lifecycle limits remain under investigation. The
 latest physical core update was 123.645 seconds and Mainsail activation was
-39.333 seconds, both over their respective maximums. A corrected candidate
-requires CI, exact package verification, a fresh read-only idle/transaction
-preflight, and one bounded target measurement. OrcaSlicer-specific HTTP 404
+39.333 seconds, both over their respective maximums. A fresh read-only target
+preflight confirmed .53/v54, matching native firmware sources, standby/Ready/
+Klipper-ready state, connected CFS with four slots, no transaction journals,
+and HTTP 200 on 4408/4409/7125. An existing interactive menu process remains
+attached to a printer terminal; its session ownership is unresolved. The
+package has not been transferred or installed. OrcaSlicer-specific HTTP 404
 on 4409 remains unverified at the client request level.
 
 ## Master Assignment 04 — performance recovery and menu metadata (12 December 2026)

@@ -19,10 +19,16 @@
   unaccounted interval remains unknown. The latest installed .53/v54 prompt
   measurement was 2.900 seconds, within the 3-second maximum but above the
   1-second preferred goal.
-- Candidate .54/v55 has not yet been committed, passed CI, packaged or measured
-  on target. The measured .53/v54 core update (123.645 s) and Mainsail
-  activation (39.333 s) remain FAIL against 120 s and 15 s limits. No change
-  removes or bypasses operation safety/integrity checks.
+- Candidate .54/v55 is published at `573c3d5`; GitHub Actions passed both
+  supported Python jobs, and the exact 3,289,973-byte source archive is verified
+  at SHA-256 `149521a5b63bee7077cec2b20e37f4e2a028cfd50bca5b04f82de02faa427b07`.
+  The measured .53/v54 core update (123.645 s) and Mainsail activation (39.333 s)
+  remain FAIL against 120 s and 15 s limits. No change removes or bypasses
+  operation safety/integrity checks.
+- A fresh read-only target preflight confirms .53/v54, standby/Ready/Klipper-ready,
+  connected four-slot CFS, no transaction journals, and HTTP 200 on 4408/4409/7125.
+  It also found a pre-existing interactive menu process on a target terminal;
+  its session ownership is unresolved. No package was transferred or installed.
 - Final consolidated local regression passed 493 tests with 8 existing
   Node.js-dependent skips in 30.814 s on Ubuntu WSL/Python 3.14.4 using a
   root-owned ext4 archive fixture. This is offline evidence only.

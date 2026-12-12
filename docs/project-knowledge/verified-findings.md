@@ -16,8 +16,17 @@ target savings.
 The consolidated local suite also passed 493 tests with eight existing
 Node.js-dependent skips in 30.814 seconds on Ubuntu WSL/Python 3.14.4 from a
 root-owned ext4 archive fixture. The skips are environment-dependent; they are
-not reported as passes. GitHub Actions on the project's two configured Python
-versions have not yet run for this candidate.
+not reported as passes. Commit `573c3d5` passed GitHub Actions on Python
+3.9.25 and 3.15.2. Its exact 3,289,973-byte source archive has SHA-256
+`149521a5b63bee7077cec2b20e37f4e2a028cfd50bca5b04f82de02faa427b07` and its
+included bootstrap, service helper, and handover bytes were compared with the
+reviewed source.
+
+Fresh read-only target preflight confirmed .53/v54, matching native firmware
+values, standby/Ready/Klipper-ready, connected CFS with four slot entries, no
+known transaction journals, and HTTP 200 on 4408/4409/7125. An existing
+interactive menu process is attached to a target terminal; its session owner is
+not established. The candidate was not transferred or installed.
 
 The source-history review confirms: `f7ce0f8` separated menu presentation
 from startup integrity scans and removed live state probes; `8266cc0` restored

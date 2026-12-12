@@ -8,13 +8,23 @@ to the locked activation transaction, reuses the post-publication feature
 verification, and rejects a changed UDISK mount identity. Core update reuses
 the previously verified registry for Fluidd presentation only while the
 verified tree and mount assumptions hold; the helper still checks route,
-assets, reference identity, and public-tree digest. CI, packaging, target
-installation, and measured savings remain pending.
+assets, reference identity, and public-tree digest. Commit `573c3d5` passed
+both configured GitHub Actions Python jobs. Its exact source archive is
+verified (3,289,973 bytes; SHA-256
+`149521a5b63bee7077cec2b20e37f4e2a028cfd50bca5b04f82de02faa427b07`). Target
+installation and measured savings remain pending.
 
 The final consolidated local suite passed 493 tests with eight existing
 Node.js-dependent skips in 30.814 seconds under the same WSL/Python runtime and
 root-owned ext4 archive fixture. This is offline validation only; configured
-GitHub Actions on Python 3.9.25 and 3.15.2 remain pending.
+GitHub Actions on Python 3.9.25 and 3.15.2 also passed for commit `573c3d5`.
+
+A fresh read-only target preflight found core .53/v54, matching primary and
+cross-check firmware values, standby/Ready/Klipper-ready, connected CFS with
+four slot entries, no transaction journals, and HTTP 200 on ports 4408, 4409,
+and 7125. A pre-existing interactive menu process is attached to a printer
+terminal; ownership of that session has not been established, so no package
+was transferred or installation started.
 
 The prior installed menu already restored metadata: approved-reference
 firmware build classification, live printer/CFS information, and
