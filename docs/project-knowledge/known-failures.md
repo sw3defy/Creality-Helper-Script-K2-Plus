@@ -1,5 +1,18 @@
 # Known failures and recovery findings
 
+## Master Assignment 03 — stale Fluidd presentation digest caused v49 rollback
+
+The physical 0.3.47-dev / recovery-v49 core update safely rolled back after
+the staged Fluidd public tree differed from its registered digest. The
+presentation-preparation helper skipped every active Fluidd record that
+already had presentation metadata, so the registry digest was not recomputed
+after the candidate added its dashboard activation script. Retaining the
+staged-tree guard was correct. Candidate 0.3.48-dev / recovery-v50 recalculates
+the derived presentation and permits only the public-tree digest to differ;
+native/reference identity drift still blocks. Its focused tests pass 3/3,
+including a synthetic core-update registry-publication fixture. Target
+installation and end-to-end timing are pending.
+
 ## Master Assignment 03 — dashboard delivery and preflight performance (12 December 2026)
 
 The installed .45 Fluidd feature update transaction took 14.887 s, while the
@@ -15,7 +28,9 @@ returned 404 for the script. Source review traced the Fluidd gap to the public
 static-tree publisher adding only the authentication bridge. The candidate
 adds the fixed activation script to that tree and includes it in the owned
 digest. Mainsail requires its normal feature update to receive the new server
-implementation. Candidate .47/v49, CI, and target acceptance remain pending.
+implementation. At that historical checkpoint, .47/v49 and CI were pending;
+the candidate subsequently passed CI but failed closed and rolled back on the
+stale presentation digest as recorded above.
 
 ## Master Assignment 03 — dashboard camera panel absent in current integrations (11 December 2026)
 

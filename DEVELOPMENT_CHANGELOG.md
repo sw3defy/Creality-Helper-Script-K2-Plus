@@ -17,9 +17,21 @@
   subphase causing the excess has not yet been isolated. Do not describe the
   bounded activation probe as resolving this separate measured overrun until a
   target result confirms it.
-- Focused offline mount, route-publication, and activation tests pass 8/8 in
-  0.014 s on Ubuntu WSL/Python 3.14.4. Candidate core 0.3.47-dev / recovery
-  v49 has not yet been committed, run through CI, or installed.
+- Focused offline mount, route-publication, and activation tests passed 8/8 in
+  0.014 s on Ubuntu WSL/Python 3.14.4. Commit
+  `21f3d9ac111d54974f57e4d7ecb8eebff05660f7` passed Actions run `48913188420`.
+- The 0.3.47-dev / recovery-v49 target update then failed closed because the
+  existing Fluidd presentation record was not refreshed after the derived
+  public tree gained the dashboard script. The staged tree's verified digest
+  therefore differed from the stale manifest; the updater verified rollback
+  to the prior core. Native Moonraker and protected native files were not
+  changed.
+- Candidate 0.3.48-dev / recovery-v50 refreshes the Fluidd public-tree digest
+  only when all other route and approved-reference identity fields are equal.
+  Unchanged records remain a no-op, and unexpected identity changes fail
+  closed. Focused refresh, no-op, mismatch, and synthetic core-update
+  publication tests pass 3/3; commit, CI, package and target retest remain
+  pending.
 
 ## Master Assignment 03 — camera dashboard integration candidate — 11 December 2026
 

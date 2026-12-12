@@ -1,5 +1,29 @@
 # Verified findings
 
+## Master Assignment 03 — Fluidd presentation digest refresh defect (12 December 2026)
+
+The 0.3.47-dev / recovery-v49 target update failed closed with the updater's
+exact staged-tree guard: the derived Fluidd tree's digest differed from its
+registered presentation manifest. Source review confirms the updater helper
+returned early whenever an active Fluidd registry record already contained a
+presentation. The candidate mount publisher added the owned dashboard script
+and correctly changed the derived tree, but the staged registry retained the
+old `public_tree_sha256`. The updater verified rollback to the prior core.
+This was an updater metadata-refresh defect; it is not evidence that the mount
+digest check is wrong. The available record does not preserve the complete
+elapsed time for this failed attempt.
+
+Candidate 0.3.48-dev / recovery-v50 recalculates the presentation during core
+update. It accepts a change only to `public_tree_sha256` when every other
+presentation identity field matches; otherwise it fails closed. An identical
+presentation remains a no-op. Three focused Linux tests passed in a root-owned
+WSL scratch archive: the core-update transaction/registry fixture (0.224 s,
+including a 0.147 s synthetic updater transaction), digest-refresh/no-op test
+(0.002 s), and legacy migration path (0.002 s). These workstation fixture times
+are not printer performance evidence. No full regression suite or new physical
+update has run for this correction. Installed dashboard delivery and live
+camera playback remain unverified.
+
 ## Master Assignment 03 — installed dashboard delivery and correction
 
 Direct read-only HTTP checks on the target found that port 4408 served a Fluidd
@@ -23,8 +47,10 @@ through the menu prompt took 424.201 s and failed the 60 s maximum. The logs do
 not isolate the excess. The service activation source change removes a repeated
 full Moonraker source classification in favor of bounded API readiness after
 native process/state and feature-scope checks, but this is not yet measured on
-the target. Eight focused offline tests pass in 0.014 s on Ubuntu WSL/Python
-3.14.4. Candidate .47/v49 is pending CI and target verification.
+the target. Eight focused offline tests passed in 0.014 s on Ubuntu WSL/Python
+3.14.4. At that checkpoint, .47/v49 was pending; it later passed CI and its
+target update rolled back on the stale presentation digest (see the current
+finding above).
 
 ## Master Assignment 03 — dashboard activation and readiness correction (12 December 2026)
 

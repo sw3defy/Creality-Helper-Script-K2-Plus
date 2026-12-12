@@ -10,7 +10,18 @@
 
 ## Master Assignment 03 — camera dashboard activation and preflight correction (12 December 2026)
 
-### Installed delivery correction — current checkpoint
+### Core 0.3.47-dev / recovery-v49 target rollback and v50 correction
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Candidate source/CI | **PASS:** commit `21f3d9ac111d54974f57e4d7ecb8eebff05660f7`; Actions run `48913188420` passed for Python 3.9.25 and 3.15.2. | Exact source revision used for the target package. |
+| Physical core update | **FAIL (safe rollback):** update stopped when the staged public Fluidd tree did not match the presentation digest retained in its registry. The updater verified restoration of the previous installation. | Candidate .47/v49 was not accepted. The full wall-time was not preserved in the available operation record; no duration claim is made. |
+| Failure root cause | **CONFIRMED by source/runtime error and code review:** `_prepare_legacy_fluidd_presentation()` returned early whenever an active Fluidd record already contained presentation metadata. The candidate then published a changed derived tree containing the dashboard script while retaining the old `public_tree_sha256`; the exact staged-tree check correctly rejected it. | No integrity guard was bypassed; native Moonraker/configuration were not changed. |
+| Post-rollback state | **PASS (last direct read-only check):** core .45-dev/recovery v47, Fluidd/Mainsail/Camera records active, native Moonraker/Klipper ready, expected ports responding, no core/feature/procd journal. | Point-in-time state after rollback. Repeat the required lightweight idle, journal, ownership, reference and recovery preflight before another transfer/install. |
+| Focused v50 correction tests | **PASS 3/3:** stale public digest refreshes; unchanged metadata is a no-op; changes to native/reference identity are rejected; the core-update fixture publishes only the refreshed presentation digest while preserving installed Fluidd bytes/inode. WSL root-owned scratch: tests 0.224 s, 0.002 s, and 0.002 s. Core-update fixture's measured transaction was 0.147 s. | Offline synthetic fixture only; not target performance evidence. Physical update, installed script delivery and dashboard playback remain pending. No full suite was run. |
+| Candidate | **PENDING:** Core 0.3.48-dev / recovery v50; source review, commit, CI, package identity and fresh target gates remain. | Preserve installed .45/v47 until all gates pass. |
+
+### Earlier .45 preflight checkpoint — superseded by the v49 rollback above
 
 | Check | Result | Scope and limitation |
 |---|---|---|
@@ -20,7 +31,7 @@
 | Confirmed source cause | **PASS (source review):** Fluidd's independent static-tree publisher injected only the authentication bridge; its expected tree digest did not include the dashboard script. Mainsail serves the script from its owned server code, which is not yet installed by a feature update. | Does not modify native nginx, Moonraker, official frontend distributions, or the webcam record. |
 | .45 Fluidd update duration | **FAIL:** transaction 14.887 s; complete operation through menu prompt 424.201 s against the 60 s maximum. | Internal subphase responsible for the excess was not separately measured. Do not attribute the full overrun to a specific stage. |
 | Focused candidate regression | **PASS 8/8 in 0.014 s:** three public-tree tests, two Fluidd route/presentation tests, and three bounded service-activation tests on Ubuntu WSL/Python 3.14.4. | Focused offline checks only; no full suite was rerun. |
-| Candidate | **PENDING:** Core 0.3.47-dev / recovery v49; commit, CI, package, target update, timing retest, and dashboard playback acceptance remain open. | Preserve installed .45/v47 until candidate gates pass. |
+| Candidate at this historical checkpoint | **SUPERSEDED:** Core .47/v49 was committed, passed CI, then failed closed on target and rolled back as recorded above. | Current correction is .48/v50; do not treat this earlier row as current status. |
 
 Earlier target-browser evidence in this section manually injected the activation
 script and is not installed-server acceptance. The latest direct target
@@ -36,7 +47,7 @@ already delivered it.
 | Fluidd update preflight | **FAIL (performance, no mutation):** preflight plus confirmation prompt took 171.946 s, exceeding the 60 s maximum. The operation was declined before any transaction journal or feature mutation. | Existing Fluidd, Mainsail, Camera and native services remained active. No feature rollback was needed. |
 | Root cause | **CONFIRMED by source tracing:** frontend menu preflight performed `moonraker.inspect_installed()`, repeating a full native Moonraker source-tree scan after native service readiness had already been checked. | The target timer measures the whole preflight-through-prompt path; it does not isolate scan duration. |
 | Focused correction tests | **PASS:** 5 tests in 0.029 s: two frontend-preflight tests plus three native runtime-probe tests. Confirms bounded API readiness, fail-closed behavior, required native component checks, and no full source-tree scan. | Local Windows Python fixtures; corrected Linux CI is pending. |
-| Candidate | **PENDING:** core 0.3.45-dev / recovery v47; commit, CI, exact package, and fresh target gates remain required. | Preserve v46 and all retained recovery/reference data. |
+| Candidate at that historical checkpoint | **SUPERSEDED:** the .45/v47 update later completed; the subsequent .47/v49 attempt and safe rollback are recorded above. | Do not use this row as current installed-state evidence. |
 
 The target-browser candidate test injected the dashboard activation script
 through CDP, not through installed feature servers. It observed simultaneous

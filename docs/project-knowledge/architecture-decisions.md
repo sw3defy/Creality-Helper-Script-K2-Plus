@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## Refresh an existing Fluidd presentation digest transactionally
+
+When a core update changes Helper Script-owned files injected into Fluidd's
+derived public tree, recalculate the presentation metadata before staging the
+new registry. For an already-routed Fluidd feature, accept only the new
+`public_tree_sha256`; the native route, native tree digest, official package,
+reference identity/manifest, and all other presentation fields must remain
+identical. An identical record is a no-op, and any change to another identity
+field fails closed. Legacy installations without a presentation record still
+use the existing separately confirmed route-migration path. Do not weaken the
+exact staged-tree digest guard or modify native Fluidd/Moonraker files.
+
 ## Publish Fluidd dashboard activation from its owned static tree
 
 The Full Fluidd listener serves a static tree through the registered route, so

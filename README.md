@@ -2,23 +2,18 @@
 
 ## Master Assignment 03 — camera dashboard integration in progress
 
-Core 0.3.45-dev / recovery v47 and Fluidd 1.38.1 are installed; Full Mainsail
-2.19.0 and Camera Support 1.9.15 remain active. The dashboard activation
-source correction passed Actions run 48905249763 (470 tests on Python 3.9.25
-and 3.15.2), and the .45 target update passed the 120-second core limit. A
-Fluidd update transaction completed in 14.887 seconds, but the complete action
-through the menu prompt took 424.201 seconds (**FAIL** against the 60-second
-limit). That duration's internal cause has not been measured. Direct read-only
-HTTP inspection now confirms the camera activation script is not delivered:
-Fluidd 4408 serves an index without its activation-script reference, and
-Mainsail 4409 returns 404 for that script. Source review found Fluidd's
-independent public-tree publisher injected only the authentication bridge;
-Mainsail needs its registered feature server updated. A focused source
-correction adds the exact dashboard script to Fluidd's derived owned tree,
-keeps its digest/ownership checks, and replaces a repeated full Moonraker
-classification scan with bounded API readiness at service activation. Local
-focused tests pass 8/8 in 0.014 seconds. Core 0.3.47-dev / recovery v49,
-commit/CI, target update, and actual dashboard video acceptance are pending.
+Core 0.3.45-dev / recovery v47 remains installed; Full Fluidd 1.38.1, Full
+Mainsail 2.19.0 and Camera Support 1.9.15 were reported active after the last
+verified rollback. Source commit `21f3d9ac111d54974f57e4d7ecb8eebff05660f7`
+and Actions run `48913188420` passed. Its 0.3.47-dev / recovery-v49 target
+update failed closed because the staged Fluidd public tree no longer matched
+the stale digest retained in its registry presentation record; the updater
+verified rollback to the previous core. The corrected 0.3.48-dev / v50 source
+refreshes only that derived-tree digest when all native and approved-reference
+identity fields match. Focused refresh/no-op/fail-closed tests pass 2/2; new
+commit, CI and target installation are pending. Dashboard script delivery and
+live dashboard video through the installed services remain unverified. No
+native Moonraker or native configuration change is part of this correction.
 
 
 ## Master Assignment 02 — current physical performance checkpoint (12 December 2026)

@@ -29,7 +29,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.47-dev"
+APP_VERSION = "0.3.48-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -777,11 +777,11 @@ def _core_update_affected_services(previous_registry, source_root):
 
 def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
                                          system_root="/"):
-    """Build route metadata for an active pre-route Fluidd install."""
+    """Prepare verified route metadata for an active Fluidd presentation."""
     fluidd = registry.get("features", {}).get("fluidd")
-    if (not fluidd or fluidd.get("transaction_state") != "active" or
-            isinstance(fluidd.get("presentation"), dict)):
+    if not fluidd or fluidd.get("transaction_state") != "active":
         return None
+    previous_presentation = fluidd.get("presentation")
     service_path = os.path.join(source_root, "scripts",
                                 "stock-first-feature-service.py")
     spec = importlib.util.spec_from_file_location(
@@ -816,9 +816,21 @@ def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
         mounts_module=mounts_module, server_source=feature_server)
     if (not isinstance(presentation, dict) or
             not isinstance(presentation.get("presentation"), dict) or
+            set(presentation["presentation"]) != FLUIDD_PRESENTATION_KEYS or
             presentation["presentation"].get("schema") != 1):
         raise RuntimeError("Incoming Fluidd presentation metadata is invalid")
-    return presentation["presentation"]
+    prepared = presentation["presentation"]
+    if isinstance(previous_presentation, dict):
+        # A core update may add owned assets to the derived public tree. Refresh
+        # its digest only when every other route/reference identity remains
+        # byte-for-byte equivalent; unexpected identity changes fail closed.
+        immutable = FLUIDD_PRESENTATION_KEYS - {"public_tree_sha256"}
+        if any(previous_presentation.get(key) != prepared.get(key)
+               for key in immutable):
+            raise RuntimeError("Fluidd presentation identity changed unexpectedly")
+        if previous_presentation == prepared:
+            return None
+    return prepared
 
 
 def _incoming_fluidd_route_restorer(source_root):
@@ -1440,7 +1452,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v49"
+RECOVERY_STORE = "approved-recovery-v50"
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -2834,7 +2846,11 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     fluidd_presentation = _timed_step(
         ui, "Fluidd presentation preparation", _prepare_legacy_fluidd_presentation,
         source_root, install, previous_registry, system_root=system_root)
-    if fluidd_presentation is not None:
+    fluidd_record = previous_registry.get("features", {}).get("fluidd", {})
+    needs_fluidd_route_migration = (
+        fluidd_record.get("transaction_state") == "active" and
+        not isinstance(fluidd_record.get("presentation"), dict))
+    if fluidd_presentation is not None and needs_fluidd_route_migration:
         if not ui.confirm(
                 "This will migrate Full Fluidd to the reversible port-4408 "
                 "presentation. Native Fluidd files and nginx configuration "

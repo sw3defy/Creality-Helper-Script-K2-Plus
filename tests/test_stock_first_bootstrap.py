@@ -2264,7 +2264,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
             def presentation(_files, _root, **kwargs):
                 captured.update(kwargs)
-                return {"presentation": {"schema": 1}}
+                package_digest = "c" * 64
+                return {"presentation": {
+                    "schema": 1,
+                    "native_root": "/usr/share/fluidd",
+                    "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+                    "target": "/usr/share/fluidd",
+                    "public_source": bootstrap.FLUIDD_PUBLIC_PREFIX + package_digest,
+                    "native_tree_sha256": "a" * 64,
+                    "public_tree_sha256": "b" * 64,
+                    "package_sha256": package_digest,
+                    "reference_identity_sha256": "d" * 64,
+                    "reference_manifest_sha256": "e" * 64,
+                }}
 
             service_module.fluidd_presentation_metadata = presentation
             mounts_module = types.ModuleType("stock_first_update_fluidd_mounts_fixture")
@@ -2284,7 +2296,64 @@ class StockFirstBootstrapTests(unittest.TestCase):
             self.assertEqual(captured["server_source"], str(feature_server))
             self.assertIs(captured["mounts_module"], mounts_module)
 
-    def test_core_update_preserves_active_fluidd_runtime_registry_and_bytes(self):
+    def test_core_update_refreshes_only_fluidd_public_tree_digest(self):
+        with tempfile.TemporaryDirectory(prefix="stock-first-fluidd-digest-refresh-") as temp:
+            install = pathlib.Path(temp) / "stock-first-helper"
+            feature_server = install / "features/fluidd/server.py"
+            feature_server.parent.mkdir(parents=True)
+            feature_server.write_bytes(b"registered Fluidd bridge")
+            feature_server.chmod(0o600)
+            relative = "features/fluidd/server.py"
+            package_digest = "c" * 64
+            prepared = {
+                "schema": 1,
+                "native_root": "/usr/share/fluidd",
+                "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+                "target": "/usr/share/fluidd",
+                "public_source": bootstrap.FLUIDD_PUBLIC_PREFIX + package_digest,
+                "native_tree_sha256": "a" * 64,
+                "public_tree_sha256": "f" * 64,
+                "package_sha256": package_digest,
+                "reference_identity_sha256": "d" * 64,
+                "reference_manifest_sha256": "e" * 64,
+            }
+
+            def invoke(previous, candidate=None):
+                registry = {"features": {"fluidd": {
+                    "transaction_state": "active",
+                    "owned_paths": [bootstrap._registry_entry(str(install), relative)],
+                    "presentation": previous,
+                }}}
+                service_module = types.ModuleType("stock_first_update_fluidd_refresh_service")
+                service_module.SERVER_REL = relative
+                service_module.configure_feature = lambda _feature: None
+                service_module._feature_owned_source = (
+                    lambda *_args: str(feature_server))
+                service_module.fluidd_presentation_metadata = (
+                    lambda *_args, **_kwargs: {
+                        "presentation": candidate or prepared})
+                mounts_module = types.ModuleType("stock_first_update_fluidd_refresh_mounts")
+                service_spec = types.SimpleNamespace(loader=types.SimpleNamespace(
+                    exec_module=lambda _module: None))
+                mounts_spec = types.SimpleNamespace(loader=types.SimpleNamespace(
+                    exec_module=lambda _module: None))
+                with (mock.patch.object(bootstrap.importlib.util,
+                                        "spec_from_file_location",
+                                        side_effect=[service_spec, mounts_spec]),
+                      mock.patch.object(bootstrap.importlib.util,
+                                        "module_from_spec",
+                                        side_effect=[service_module, mounts_module])):
+                    return bootstrap._prepare_legacy_fluidd_presentation(
+                        str(TESTS.parent), str(install), registry)
+
+            previous = dict(prepared, public_tree_sha256="b" * 64)
+            self.assertEqual(invoke(previous), prepared)
+            self.assertIsNone(invoke(prepared))
+            changed_identity = dict(prepared, native_tree_sha256="9" * 64)
+            with self.assertRaisesRegex(RuntimeError, "identity changed unexpectedly"):
+                invoke(previous, changed_identity)
+
+    def test_core_update_refreshes_fluidd_digest_and_preserves_owned_bytes(self):
         # The route migration must compare active Fluidd against both ROM and
         # the device-specific approved reference. Seed the synthetic native
         # tree before first install so reference capture records that baseline.
@@ -2313,12 +2382,27 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest_relative = "features/fluidd/manifest.json"
         manifest_file = self.install / manifest_relative
         manifest_file.write_text(json.dumps({
-            "version": "1.38.1", "package_sha256": "d" * 64,
+            "schema": 1, "version": "1.38.1", "package_sha256": "d" * 64,
         }), encoding="ascii")
         manifest_file.chmod(0o600)
+        prior_presentation = {
+            "schema": 1,
+            "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd",
+            "public_source": bootstrap.FLUIDD_PUBLIC_PREFIX + "d" * 64,
+            "native_tree_sha256": "a" * 64,
+            "public_tree_sha256": "b" * 64,
+            "package_sha256": "d" * 64,
+            "reference_identity_sha256": "e" * 64,
+            "reference_manifest_sha256": "f" * 64,
+        }
+        refreshed_presentation = dict(prior_presentation,
+                                      public_tree_sha256="9" * 64)
         prior_fluidd_inode = feature_file.stat().st_ino
         registry["features"]["fluidd"] = {
             "version": "1.38.1", "transaction_state": "active",
+            "presentation": prior_presentation,
             "owned_paths": [
                 bootstrap._registry_entry(str(self.install), relative),
                 bootstrap._registry_entry(str(self.install), bridge_relative),
@@ -2335,12 +2419,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
         }
         registry_path.write_bytes(bootstrap.canonical(registry))
         expected = json.loads(json.dumps(registry["features"]["fluidd"]))
+        expected["presentation"] = refreshed_presentation
         bootstrap.validate_registry(str(registry_path), str(self.install))
-        # This fixture proves that the core exchange preserves feature bytes;
-        # exact service ownership and readiness are exercised separately.
+        # Core publication must refresh only the derived-tree digest and
+        # continue relocating, not copying, active frontend files.
         with (mock.patch.object(bootstrap, "manage_registered_addon_services"),
               mock.patch.object(bootstrap, "_prepare_legacy_fluidd_presentation",
-                                return_value=None)):
+                                return_value=refreshed_presentation)):
             bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),
                 startup_checker=lambda _path: 0, update=True,

@@ -2,20 +2,16 @@
 
 ## Current checkpoint — Master Assignment 03 camera dashboard integration (12 December 2026)
 
-Core 0.3.45-dev / recovery v47 and Fluidd 1.38.1 are installed; Full Mainsail
-2.19.0 and Camera Support 1.9.15 remain active. The published dashboard source
-passed Actions run 48905249763 (470 tests on Python 3.9.25 and 3.15.2). The
-.45 core update passed its 120 s maximum. A Fluidd feature transaction itself
-took 14.887 s, but the total action through the ready menu took 424.201 s,
-failing the 60 s maximum; the excess subphase is not yet isolated. Read-only
-HTTP inspection confirms the activation script is absent from the installed
-Fluidd index and returns 404 on Mainsail. Source tracing found the Fluidd
-public-tree publisher did not copy or inject the dashboard script, and Mainsail
-still needs its feature-owned server update. Candidate 0.3.47-dev / recovery
-v49 now adds the dashboard script to Fluidd's exact digest-verified owned tree
-and uses bounded native API readiness during service activation. Eight focused
-tests pass in 0.014 s on Ubuntu WSL/Python 3.14.4. Commit/CI, target update,
-re-measured operation time, and live dashboard acceptance remain pending.
+Core 0.3.45-dev / recovery v47 remains installed after the 0.3.47-dev / v49
+candidate update was rejected by the staged Fluidd public-tree digest guard and
+the previous installation was verified restored. Commit
+`21f3d9ac111d54974f57e4d7ecb8eebff05660f7` passed Actions run `48913188420`.
+Candidate 0.3.48-dev / recovery v50 now refreshes the derived public-tree digest
+only when route and approved-reference identities remain unchanged. Three
+focused refresh/no-op/fail-closed and core-update fixture tests pass; new CI,
+installation, actual script delivery, and installed dashboard playback remain pending. The .45
+Fluidd operation's 424.201 s total remains a performance FAIL; the .47 update
+attempt's complete duration was not preserved in the available timing record.
 
 The published candidate adapts only the exact reserved camera row in the
 independently owned Fluidd/Mainsail response servers. Mainsail keeps its
