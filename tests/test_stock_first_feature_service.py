@@ -1711,7 +1711,10 @@ class FluiddProcessLifecycleTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         bridge = ("<script src=\"{}\"></script>".format(
             fluidd_server.AUTH_BRIDGE_PATH).encode("ascii"))
-        self.assertEqual(response.read(), self.asset.replace(b"</head>", bridge + b"</head>"))
+        camera = ("<script src=\"{}\"></script>".format(
+            fluidd_server.DASHBOARD_CAMERA_PATH).encode("ascii"))
+        self.assertEqual(response.read(), self.asset.replace(
+            b"</head>", bridge + camera + b"</head>"))
         connection.request("POST", "/moonraker/printer/print/start")
         response = connection.getresponse()
         self.assertEqual(response.status, 405)

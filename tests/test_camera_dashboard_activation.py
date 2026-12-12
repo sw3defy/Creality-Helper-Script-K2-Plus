@@ -124,7 +124,8 @@ console.log("ok");
 '''
         with tempfile.TemporaryDirectory(prefix="camera-dashboard-js-") as temporary:
             path = pathlib.Path(temporary) / "fixture.js"
-            path.write_text(setup + script_source + check, encoding="utf-8", newline="\n")
+            with path.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(setup + script_source + check)
             result = subprocess.run(
                 [shutil.which("node"), str(path), port,
                  __import__("json").dumps(initial), str(late).lower()],
@@ -159,7 +160,8 @@ global.document={querySelector(){return {__vue__:{ $store:store }}}};
         check = r'''activate(); assert.equal(state.webcams.webcams[0].enabled, undefined); assert.equal(state.webcams.webcams[1].enabled, undefined); console.log("ok");'''
         with tempfile.TemporaryDirectory(prefix="camera-dashboard-duplicate-") as temporary:
             path = pathlib.Path(temporary) / "fixture.js"
-            path.write_text(setup + source + check, encoding="utf-8", newline="\n")
+            with path.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(setup + source + check)
             result = subprocess.run([shutil.which("node"), str(path)],
                                     capture_output=True, text=True, timeout=5, check=False)
         self.assertEqual(result.returncode, 0, result.stderr or result.stdout)

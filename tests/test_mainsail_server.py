@@ -95,7 +95,10 @@ class MainsailServerTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         bridge = ("<script src=\"{}\"></script>".format(
             mainsail.AUTH_BRIDGE_PATH).encode("ascii"))
-        self.assertEqual(response.read(), self.index.replace(b"</head>", bridge + b"</head>"))
+        camera = ("<script src=\"{}\"></script>".format(
+            mainsail.DASHBOARD_CAMERA_PATH).encode("ascii"))
+        self.assertEqual(response.read(), self.index.replace(
+            b"</head>", bridge + camera + b"</head>"))
 
         connection.request("GET", mainsail.AUTH_BRIDGE_PATH)
         response = connection.getresponse()

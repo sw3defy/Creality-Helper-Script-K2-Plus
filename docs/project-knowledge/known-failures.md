@@ -9,7 +9,10 @@ the canonical `/go2rtc/api/webrtc` stream URL, causing a 404. Mainsail's direct
 preview path was otherwise compatible, but its dashboard also required the
 `enabled` flag. The candidate corrects these mismatches in derived browser
 state only; the fixed rows and verified current URL transformation passed
-headless target-browser tests. The candidate is not yet installed, so installed
+headless target-browser tests. Initial Actions run 48904706622 exposed a
+Python 3.9 test-fixture API mismatch and two stale response expectations; the
+fixtures were corrected without changing runtime behavior. The corrective
+Actions run is pending. The candidate is not yet installed, so installed
 dashboard acceptance is pending.
 
 
