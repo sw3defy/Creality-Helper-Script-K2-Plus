@@ -1,5 +1,27 @@
 # Architecture decisions
 
+## Separate current stock-audit state from the latest chained check record
+
+The menu’s `Stock integrity` value remains `NOT AUDITED` until a comprehensive
+audit runs in the current context. Successful operation-scoped pre/post checks
+must not be promoted to a full-audit result. To retain useful context without
+scanning stock files during ordinary startup, read the private chained event
+history and display the latest integrity event separately as historical, with
+its recorded scope and UTC timestamp. Verify the exact owned reference-history
+module against ownership metadata before executing it. Legacy event scope is
+`UNKNOWN`; no prior scope is inferred. History metadata never satisfies a live
+operation guard. New `run_checker` records carry explicit result and scope.
+
+## OrcaSlicer should speak Moonraker to the Moonraker routes
+
+The transparent 4408/4409 endpoints remain standard Moonraker API routes to
+native Moonraker 7125. OrcaSlicer’s selected `crealityprint` agent requests
+Creality-specific endpoints and receives 404; do not add server-side emulation.
+Configure the built-in Orca Moonraker agent (`moonraker`) for the 4409 Mainsail
+route or direct 7125, preserving authentication. The Orca agent selector and
+upload must be verified in the client before acceptance. Official reference:
+[OrcaSlicer Printer Agent](https://github.com/orcaslicer/orcaslicer/wiki/printer_agent).
+
 ## Preserve a verified Fluidd route during core-only updates
 
 A core update that changes the Fluidd supervisor but does not update the

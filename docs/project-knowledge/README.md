@@ -1,5 +1,21 @@
 # Project knowledge
 
+## Current continuation — MA04 performance and Orca compatibility (12 December 2026)
+
+The accepted physical baseline remains Core 0.3.54-dev / Recovery v57; its
+update returned to the menu in 112.989 seconds, within the 120-second maximum
+but above the 30-second preferred target. Startup measurements remain mixed:
+3.415 seconds on launch one and 2.603 seconds on the immediate repeat. They
+are not a controlled cold/warm comparison. A source change now displays the
+latest chained integrity-check result, scope, and UTC timestamp as historical
+metadata while keeping current comprehensive stock integrity `NOT AUDITED`.
+Focused offline checks passed; this menu change has not been installed on the
+printer. OrcaSlicer 02.00.00.31 contains Moonraker printer-agent support, while
+the retained 4409 profile is configured for Creality Print and logs show its
+Creality-only requests receiving 404. The correct API mode is Moonraker; a
+client-side upload-only retest remains pending. See the latest entry in each
+project-knowledge document for provenance and scope.
+
 ## Latest Master Assignment 04 checkpoint — 12 December 2026
 
 Core 0.3.54-dev / recovery v57 update and its 120-second performance limit
@@ -7,7 +23,8 @@ passed: 107.716 seconds internally and 112.989 seconds through the ready menu
 prompt. Five metadata fields displayed, feature/native readiness and
 operation-scoped integrity checks passed, and both frontend snapshot paths
 returned JPEGs. Standalone startup timings were 3.415 seconds (first-run FAIL)
-and 2.603 seconds (warm PASS). Orca's retained local configuration/logs
+and 2.603 seconds (immediate-repeat PASS); these were not controlled cold/warm
+cache measurements. Orca's retained local configuration/logs
 identify `printer_agent_id=crealityprint` and Creality-specific requests
 returning 404 through Mainsail; the standard Moonraker proxy path is separately
 verified. Exact Orca host-mode support and an upload retest after changing it

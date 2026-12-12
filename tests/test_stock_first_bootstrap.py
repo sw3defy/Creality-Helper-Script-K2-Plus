@@ -1556,6 +1556,26 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 "/checker.py", "/reference", print_output=False), 0)
             self.assertNotIn("--operation-scoped", run.call_args.args[0])
 
+    def test_checker_history_records_result_and_verification_scope(self):
+        (self.install / "scripts").mkdir(parents=True, exist_ok=True)
+        (self.install / "scripts/stock-first-reference.py").write_text("# fixture\n")
+        library = self.udisk / "stock-reference"
+        library.mkdir(mode=0o700)
+        recorded = []
+
+        class Reference:
+            @staticmethod
+            def append_latest_history(_library, _event, details):
+                recorded.append(details)
+
+        with mock.patch.object(bootstrap, "run_checker_file", return_value=0), \
+                mock.patch.object(bootstrap, "_import_module", return_value=Reference):
+            result = bootstrap.run_checker(str(self.install), print_output=False,
+                                           operation_scoped=True)
+        self.assertEqual(0, result)
+        self.assertEqual({"returncode": 0, "result": "PASS",
+                          "scope": "operation-scoped"}, recorded[0])
+
     def test_native_python_ignores_legacy_adjacent_bytecode_when_loading_source(self):
         with tempfile.TemporaryDirectory() as directory:
             source = pathlib.Path(directory) / "legacy_probe.py"

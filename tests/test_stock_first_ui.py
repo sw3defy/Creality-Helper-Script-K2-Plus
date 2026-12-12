@@ -3,6 +3,7 @@ import io
 import json
 import os
 import pathlib
+import stat
 import tempfile
 import time
 import unittest
@@ -55,6 +56,69 @@ class StockFirstUITests(unittest.TestCase):
         self.assertEqual(menu_module._camera_status("/unused", None, {
             "features": {"camera": {"transaction_state": "disabled"}},
         }), "INSTALLED")
+
+    def test_latest_integrity_record_is_displayed_as_historical_with_scope(self):
+        ui, output = self.make_ui()
+        ui.header({"version": "0.3.54-dev", "stock_integrity": "NOT AUDITED",
+                   "stock_integrity_source": "NOT_RUN_THIS_SESSION",
+                   "latest_integrity_record": {
+                       "result": "PASS", "scope": "operation-scoped",
+                       "recorded_utc": "2026-12-12T10:00:00+00:00",
+                       "source": "VALIDATED_HISTORY_NOT_CURRENT"}})
+        text = output.getvalue()
+        self.assertIn("Stock integrity: NOT AUDITED (no live scan at startup)", text)
+        self.assertIn("Latest recorded check (historical; not current): PASS | scope: operation-scoped | 2026-12-12T10:00:00+00:00", text)
+
+    def test_latest_integrity_record_legacy_scope_is_unknown(self):
+        app_root = "/unused/app"
+        records = [{"event": "integrity_verification", "recorded_utc": "2026-12-12T10:00:00+00:00",
+                    "details": {"returncode": 0}}]
+        bootstrap = type("Bootstrap", (), {
+            "CORE_FEATURE_ID": "core",
+            "reject_symlink_components": staticmethod(lambda _path: None),
+            "secure_file": staticmethod(lambda *_args: None),
+            "sha256_file": staticmethod(lambda _path: "a" * 64),
+        })
+        owned = {"path": "scripts/stock-first-reference.py", "mode": 0o700,
+                 "uid": 0, "gid": 0, "sha256": "a" * 64}
+        registry = {"features": {"core": {"owned_paths": [owned]}}}
+        reference = type("Reference", (), {"validate_history": staticmethod(lambda _root: records)})
+        info = type("Stat", (), {"st_uid": 0, "st_gid": 0,
+                                  "st_mode": stat.S_IFREG | 0o700})()
+        with mock.patch.object(menu_module.os.path, "isdir", return_value=True), \
+                mock.patch.object(menu_module.os.path, "islink", return_value=False), \
+                mock.patch.object(menu_module.os, "lstat", return_value=info), \
+                mock.patch.object(menu_module, "load", return_value=reference):
+            result = menu_module._latest_integrity_record(app_root, registry, bootstrap)
+        self.assertEqual("PASS", result["result"])
+        self.assertEqual("UNKNOWN", result["scope"])
+        self.assertEqual("VALIDATED_HISTORY_NOT_CURRENT", result["source"])
+
+    def test_latest_integrity_record_rejects_unbacked_pass_label(self):
+        record = {"event": "integrity_verification",
+                  "recorded_utc": "2026-12-12T10:00:00+00:00",
+                  "details": {"result": "PASS"}}
+        bootstrap = type("Bootstrap", (), {
+            "CORE_FEATURE_ID": "core",
+            "reject_symlink_components": staticmethod(lambda _path: None),
+            "secure_file": staticmethod(lambda *_args: None),
+            "sha256_file": staticmethod(lambda _path: "a" * 64),
+        })
+        registry = {"features": {"core": {"owned_paths": [{
+            "path": "scripts/stock-first-reference.py", "mode": 0o700,
+            "uid": 0, "gid": 0, "sha256": "a" * 64}]}}}
+        reference = type("Reference", (), {
+            "validate_history": staticmethod(lambda _root: [record])})
+        info = type("Stat", (), {"st_uid": 0, "st_gid": 0,
+                                  "st_mode": stat.S_IFREG | 0o700})()
+        with mock.patch.object(menu_module.os.path, "isdir", return_value=True), \
+                mock.patch.object(menu_module.os.path, "islink", return_value=False), \
+                mock.patch.object(menu_module.os, "lstat", return_value=info), \
+                mock.patch.object(menu_module, "load", return_value=reference):
+            result = menu_module._latest_integrity_record("/unused/app", registry, bootstrap)
+        self.assertEqual("UNKNOWN", result["result"])
+        self.assertEqual("UNKNOWN", result["scope"])
+        self.assertEqual("VALIDATED_HISTORY_NOT_CURRENT", result["source"])
 
     def test_active_fluidd_menu_status_is_recorded_state_only(self):
         with mock.patch.object(menu_module, "load",

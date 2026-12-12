@@ -1,5 +1,37 @@
 # Unresolved questions
 
+## MA04 continuation — remaining acceptance (12 December 2026)
+
+- Does the new validated-history display add measurable latency to actual target
+  menu startup, and can launch-to-launch variation be explained with controlled
+  cold/warm conditions? The source provides phase timings, but no controlled
+  cache-state trace. Do not repeat printer launches just to profile absent a
+  required acceptance reason.
+- Can the owner select built-in Orca `Moonraker` agent in installed build
+  02.00.00.31 for the 4409 connection? Local binary identifiers and official
+  documentation support the option, but the actual dropdown was not opened.
+- Does a post-selection Orca upload-only operation succeed through 4409? Pending
+  a harmless owner-side upload check; do not start a print.
+- Can any work safely reduce core-update time below the accepted 112.989 seconds
+  without weakening the two operation-scoped stock checks, exact ownership and
+  recovery verification? The current trace alone does not demonstrate a safe
+  eliminable phase.
+
+### Bounded Orca upload-only acceptance procedure
+
+In OrcaSlicer Preferences → Developer → Experimental Features, enable **Use
+printer agents instead of print hosts** if that setting is present. In the K2
+Plus printer preset's advanced settings, choose the built-in **Moonraker**
+Printer Agent and use the printer's address with port `4409` as the connection
+host. The Device UI address may also point to `http://<printer-address>:4409`.
+Run the connection test, save the preset, then upload one uniquely named
+harmless G-code fixture with the upload-only action. Confirm it appears in
+Mainsail's G-Code list and native Moonraker reports it without issuing a print
+start. Confirm the printer remains standby. Remove only that exact test file
+after verifying its unique name; do not use a print action. If the installed
+build does not expose a Moonraker agent, stop and capture the version and UI
+options; do not change the server or select Creality Print as a workaround.
+
 ## Master Assignment 04 — corrective performance update pending (12 December 2026)
 
 - The .54/v56 physical core update completed but failed the 120-second limit

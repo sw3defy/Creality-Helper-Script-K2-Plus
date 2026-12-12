@@ -295,6 +295,18 @@ class TerminalUI:
             stock += " (no live scan at startup)"
         self.line(stock_label + ": " + stock,
                   GREEN if stock == "VERIFIED" else YELLOW)
+        latest = information.get("latest_integrity_record", {})
+        if isinstance(latest, dict) and latest.get("source") == "VALIDATED_HISTORY_NOT_CURRENT":
+            result = latest.get("result", "UNKNOWN")
+            scope = latest.get("scope", "UNKNOWN")
+            recorded = latest.get("recorded_utc", "UNKNOWN")
+            self.line("Latest recorded check (historical; not current): {} | scope: {} | {}".format(
+                result, scope, recorded), YELLOW)
+        elif isinstance(latest, dict) and latest.get("source") == "NO_RECORDED_CHECK":
+            self.line("Latest recorded check: none", YELLOW)
+        else:
+            self.line("Latest recorded check: UNKNOWN (history unavailable or invalid)",
+                      YELLOW)
         self.divider()
 
     def _status_color(self, status):

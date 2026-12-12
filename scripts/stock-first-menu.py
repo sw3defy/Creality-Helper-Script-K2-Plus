@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import re
+import stat
 from collections import deque
 
 _LOG_SECRET_VALUE = re.compile(
@@ -124,9 +125,13 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                      "api": "UNAVAILABLE"})
     info["runtime_metadata_source"] = runtime.get("source", "UNAVAILABLE")
     runtime_elapsed = time.perf_counter() - phase_started
-    # The current session has not run a stock audit. Historical integrity events
-    # lack a reliably reusable scope/identity cache, so do not present one as current.
+    # A recorded check is displayed separately and explicitly as historical;
+    # it never changes the current comprehensive-audit status or operation guards.
     info["stock_integrity_source"] = "NOT_RUN_THIS_SESSION"
+    phase_started = time.perf_counter()
+    info["latest_integrity_record"] = _latest_integrity_record(
+        app_root, registry, bootstrap)
+    integrity_history_elapsed = time.perf_counter() - phase_started
     # Avoid adding an IP discovery subprocess to routine menu startup.
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
@@ -157,6 +162,8 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     ui.progress("[TIME] Registry metadata: {:.3f}s".format(registry_elapsed))
     ui.progress("[TIME] Firmware/build identity: {:.3f}s".format(identity_elapsed))
     ui.progress("[TIME] Live printer/CFS metadata: {:.3f}s".format(runtime_elapsed))
+    ui.progress("[TIME] Validated integrity history metadata: {:.3f}s".format(
+        integrity_history_elapsed))
     ui.progress("[TIME] Menu startup to first render: {:.3f}s".format(
         time.perf_counter() - startup_started))
     ui.startup_started = startup_started
@@ -319,6 +326,65 @@ def _recorded_feature_status(registry, feature_id):
             feature.get("transaction_state") in ("active", "disabled")):
         return "INSTALLED"
     return "UNKNOWN"
+
+
+def _latest_integrity_record(app_root, registry, bootstrap):
+    """Return the latest chained integrity event as historical metadata only."""
+    unknown = {"result": "UNKNOWN", "scope": "UNKNOWN", "recorded_utc": None,
+               "source": "UNAVAILABLE"}
+    try:
+        module_path = os.path.join(app_root, "scripts", "stock-first-reference.py")
+        library = os.path.join(os.path.dirname(app_root), "stock-reference")
+        if not os.path.isdir(library) or os.path.islink(library):
+            return dict(unknown, source="NO_LIBRARY")
+        relative = "scripts/stock-first-reference.py"
+        core = registry.get("features", {}).get(bootstrap.CORE_FEATURE_ID, {})
+        if not isinstance(core, dict) or not isinstance(core.get("owned_paths"), list):
+            return unknown
+        matches = [item for item in core["owned_paths"]
+                   if isinstance(item, dict) and item.get("path") == relative]
+        if len(matches) != 1:
+            return unknown
+        entry = matches[0]
+        if set(entry) != {"path", "sha256", "mode", "uid", "gid"}:
+            return unknown
+        bootstrap.reject_symlink_components(module_path)
+        bootstrap.secure_file(module_path, entry.get("mode"))
+        module_info = os.lstat(module_path)
+        if (module_info.st_uid != entry.get("uid") or
+                module_info.st_gid != entry.get("gid") or
+                stat.S_IMODE(module_info.st_mode) != entry.get("mode") or
+                bootstrap.sha256_file(module_path) != entry.get("sha256")):
+            return unknown
+        module = load(module_path, "stock_first_reference_menu_history")
+        records = module.validate_history(library)
+        for record in reversed(records):
+            if record.get("event") != "integrity_verification":
+                continue
+            details = record.get("details")
+            if not isinstance(details, dict):
+                return unknown
+            result = details.get("result")
+            code = details.get("returncode")
+            if type(code) is int and result in ("PASS", "FAIL") and (
+                    (result == "PASS") != (code == 0)):
+                return unknown
+            if type(code) is not int:
+                result = "UNKNOWN"
+            elif result not in ("PASS", "FAIL"):
+                result = "PASS" if code == 0 else "FAIL"
+            scope = details.get("scope")
+            if scope not in ("operation-scoped", "comprehensive"):
+                scope = "UNKNOWN"
+            recorded_utc = record.get("recorded_utc")
+            if not isinstance(recorded_utc, str) or not recorded_utc:
+                return unknown
+            return {"result": result, "scope": scope,
+                    "recorded_utc": recorded_utc,
+                    "source": "VALIDATED_HISTORY_NOT_CURRENT"}
+        return dict(unknown, source="NO_RECORDED_CHECK")
+    except Exception:
+        return unknown
 
 
 def _feature_runtime_healthy(app_root, lifecycle, ui=None):

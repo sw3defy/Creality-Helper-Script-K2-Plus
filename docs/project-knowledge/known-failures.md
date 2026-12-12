@@ -1,5 +1,21 @@
 # Known failures and recovery findings
 
+## MA04 continuation — unresolved performance and Orca acceptance (12 December 2026)
+
+- **Startup remains mixed:** the recorded 3.415-second launch fails the 3-second
+  maximum, while the immediate repeat is 2.603 seconds. The launches do not
+  prove cold/warm cache conditions; startup is not consistently accepted.
+- **Core-update preferred performance remains unmet:** the accepted v57 update
+  took 112.989 seconds through menu readiness. The pre/post scoped stock checks
+  consume 53.906 seconds together and are required safeguards. This trace gives
+  no verified basis to omit either check; no physical repeat is planned solely
+  for profiling.
+- **Orca 4409 profile mismatch remains unresolved by client retest:** the local
+  profile and retained logs show Creality Print agent/API requests against the
+  standard Moonraker Mainsail route, producing 404. No proxy shim is justified.
+  Select Moonraker agent mode in Orca and perform a harmless upload-only check
+  before calling Orca upload compatibility accepted.
+
 ## Master Assignment 04 — .54/v56 measured performance failure (12 December 2026)
 
 **FAIL:** Core 0.3.54-dev / recovery v56 completed, but took 152.122 s in the

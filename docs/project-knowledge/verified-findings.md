@@ -1,5 +1,49 @@
 # Verified findings
 
+## MA04 continuation — integrity metadata and Orca agent review (12 December 2026)
+
+The accepted physical baseline is Core 0.3.54-dev / Recovery v57. The
+previously measured update took 112.989 seconds through the interactive menu:
+under the 120-second maximum, over the 30-second preferred goal. Its retained
+trace shows the mandatory operation-scoped pre- and post-publication stock
+checks took 27.364 s and 26.542 s respectively. No phase was removed or
+retested physically in this continuation.
+
+The latest menu startup records are 3.415 s and 2.603 s. They were consecutive
+launches, but no cache-state controls or cold/warm markers were recorded. The
+first exceeds the 3-second maximum; the second is within it. Phase timings vary
+non-uniformly, so the pair does not establish that cache warming caused the
+difference. The historical 5.739-second report remains untraceable.
+
+Operation-scoped pre/post checks passed on the target, but they are not a
+comprehensive audit. The menu’s `Stock integrity: NOT AUDITED` remains correct
+for current comprehensive status. This source update reads and validates the
+private chained history, verifies the exact owned reference-history module
+before loading it, then displays the latest recorded result, scope, and UTC
+time in a second line explicitly marked historical and not current. A legacy
+entry with only `returncode` can show the derived result but its scope is
+`UNKNOWN`. The update writes explicit `PASS`/`FAIL` and
+`operation-scoped`/`comprehensive` metadata for future integrity history
+events. It never uses a historical result as a current stock verification or
+operation guard. Focused offline tests pass 42 UI tests and the specific
+history-scope writer test; physical deployment and startup timing impact are
+not verified.
+
+Read-only inspection of installed OrcaSlicer reports `02.00.00.31`; the
+installed OrcaSlicer DLL contains `moonraker`, `crealityprint`,
+`printer_agent`, and `use_printer_agents` identifiers. The saved 4409 connection
+is assigned `crealityprint`, and retained application logs show Creality-only
+upload/server-info calls receiving 404. Official OrcaSlicer documentation
+describes built-in Moonraker agent ID `moonraker`, the optional printer-agent
+mode toggle, and the Printer Agent preset dropdown. The correct API pairing is
+the Moonraker agent with the standard native Moonraker API on 4409 (or direct
+native port 7125); existing target evidence already verified standard uploads
+on both frontend proxies. This is a client configuration correction, not a
+reason for Creality API emulation. The installed UI’s selectable entry and a
+new Orca upload are not verified; no Orca settings or owner desktop were
+changed. See [OrcaSlicer Printer Agent documentation](https://github.com/orcaslicer/orcaslicer/wiki/printer_agent)
+and the [Moonraker agent source](https://github.com/OrcaSlicer/OrcaSlicer/blob/main/src/slic3r/Utils/MoonrakerPrinterAgent.cpp).
+
 ## Master Assignment 04 — physical .54/v56 update and metadata (12 December 2026)
 
 The authorized archive from commit `24f12e47b311c23f5094285154f4d14bf1f42685`

@@ -3803,7 +3803,12 @@ def run_checker(app_root, print_output=True, logger=None,
         if os.path.isfile(reference_module) and os.path.isdir(library):
             module = _import_module(reference_module, "stock_first_reference_runtime")
             module.append_latest_history(
-                library, "integrity_verification", {"returncode": result})
+                library, "integrity_verification", {
+                    "returncode": result,
+                    "result": "PASS" if result == 0 else "FAIL",
+                    "scope": ("operation-scoped" if operation_scoped
+                              else "comprehensive"),
+                })
     except Exception as error:
         if logger:
             logger.record("reference_history_write_failed", {
