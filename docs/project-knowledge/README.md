@@ -9,8 +9,9 @@ but above the 30-second preferred target. Startup measurements remain mixed:
 are not a controlled cold/warm comparison. A source change now displays the
 latest chained integrity-check result, scope, and UTC timestamp as historical
 metadata while keeping current comprehensive stock integrity `NOT AUDITED`.
-Focused offline checks passed; this menu change has not been installed on the
-printer. OrcaSlicer 02.00.00.31 contains Moonraker printer-agent support, while
+Focused offline checks passed, and Actions run `49036984200` passed 498 tests
+on both configured Python versions; this menu change has not been installed on
+the printer. OrcaSlicer 02.00.00.31 contains Moonraker printer-agent support, while
 the retained 4409 profile is configured for Creality Print and logs show its
 Creality-only requests receiving 404. The correct API mode is Moonraker; a
 client-side upload-only retest remains pending. See the latest entry in each

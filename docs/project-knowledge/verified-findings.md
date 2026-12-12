@@ -25,9 +25,11 @@ entry with only `returncode` can show the derived result but its scope is
 `UNKNOWN`. The update writes explicit `PASS`/`FAIL` and
 `operation-scoped`/`comprehensive` metadata for future integrity history
 events. It never uses a historical result as a current stock verification or
-operation guard. Focused offline tests pass 42 UI tests and the specific
+operation guard. Focused offline tests pass 43 UI tests and the specific
 history-scope writer test; physical deployment and startup timing impact are
-not verified.
+not verified. Published commit `56b672464299a45a3b97e4a63231d2402ed8f1f8`
+passed Actions run `49036984200`: 498 tests on Python 3.9.25 (34.378 s) and
+498 on Python 3.15.2 (51.372 s).
 
 Read-only inspection of installed OrcaSlicer reports `02.00.00.31`; the
 installed OrcaSlicer DLL contains `moonraker`, `crealityprint`,
