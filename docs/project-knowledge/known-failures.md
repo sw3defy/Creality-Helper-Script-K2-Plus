@@ -1769,3 +1769,15 @@ two `RETRUDE_ERR2[0x14]` records with `key849` and 1A; this is not evidence that
 the condition is global or inhibits feeding. The all-slot failure's cause is
 unresolved; do not clear/reset state, disconnect components, restart, reboot,
 or actuate CFS. Request a firmware-specific non-actuating Creality diagnosis.
+# MA05 P0 — four-slot CFS load failure remains unresolved (13 December 2026)
+
+The owner reports that no CFS slot currently loads. Earlier physical evidence
+establishes slot-1 presence indication changes correctly while the feeder was
+silent; it does not establish hub sensing, feeder drive/feedback, or controller
+health. Targeted read-only comparison found no semantic active-configuration
+difference from the approved working snapshot, but the saved material-box
+address table is CFS-relevant and its origin before retained backups is
+unknown. The observed native version-like status is not a verified flashed
+firmware identity. No causal link to Helper Script, OrcaSlicer, or a native
+hardware fault is established. Do not reset, clear errors, restore old config,
+restart services, reboot, or actuate CFS absent a specific approved procedure.

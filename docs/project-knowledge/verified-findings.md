@@ -3394,3 +3394,33 @@ explain failure on all four slots. Existing add-on source review found no
 direct CFS/Serial_485 command path and observed boot ordering places native
 Klipper/Moonraker before owned web/camera services. Indirect resource influence
 is not measured and remains unresolved. See the [MA05 P0 incident record](../master-assignment-05-orca-cfs-incident.md).
+# MA05 P0 — detailed configuration and persistent state (13 December 2026)
+
+The active `printer.cfg` is byte-identical to its latest timestamped native
+backup. It differs bytewise from the approved working-snapshot copy, but the
+comparison found only comment/formatting changes and no semantic key
+difference. Against the ROM template, differences are native input-shaper
+calibration plus SAVE_CONFIG sections for CFS address persistence, bed mesh,
+box state/configuration, and input shaping. None has a semantic difference
+from the approved working snapshot. Never restore ROM/default or old snapshot
+values over current calibration or CFS address state. The exact event creating
+the latest backup is not established by retained logs.
+
+The saved material-box address table is CFS-relevant and remained unchanged in
+all retained timestamped configuration backups. Official Creality source maps
+the material-box device type to that table and persists table changes through
+`CXSAVE_CONFIG`; see the MA05 report for the source link. The retained backup
+history begins too late to establish the table's origin before the earliest
+copy. This is not proof of correct current hardware mapping or online state.
+
+Read-only inspection of bounded native box JSON state found enabled filament
+detection/start checks/refill configuration. Corresponding persisted and live
+box state fields matched, but no verified native API exposed internal hub
+sensors, feeder motor/feedback, or a full load-path diagnostic. The native
+version-like field (`1.5.3` on T1, `-1` on other entries) is not verified as
+the flashed CFS controller build because its compiled-wrapper field semantics
+are undocumented in inspected source. Packaged ROM images are not evidence of
+the flashed version. No persistent data was modified.
+
+These are scoped read-only findings, not a comprehensive device audit or a
+physical CFS test. See [MA05 P0 procedure](../master-assignment-05-native-cfs-recovery.md).

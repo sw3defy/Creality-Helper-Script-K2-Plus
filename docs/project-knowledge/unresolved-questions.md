@@ -1515,3 +1515,19 @@ authorized or justified by these observations.
   links precede add-ons, but no resource measurements or controlled isolation
   evidence exists. A temporary service isolation must be separately approved
   and must preserve every feature file/record and native service.
+# MA05 P0 — remaining CFS diagnosis and origin gaps (13 December 2026)
+
+- The active `printer.cfg` delta is now classified against the approved working
+  snapshot: no semantic key difference was found. The ROM differences include
+  CFS material-box address persistence and native calibration. The address
+  table is unchanged across retained backups; its state before the earliest
+  retained backup and exact earliest origin remain unknown.
+- The native status version-like value has not been proven to identify the
+  flashed CFS firmware build. A documented, strictly read-only firmware
+  identity method for this model/build is still needed.
+- Runtime controller-online/address correctness, internal hub/secondary
+  sensors, feeder motor command/feedback, and any opaque persistent CFS state
+  remain unverified.
+- The all-slot loading failure's cause and any Helper Script contribution are
+  unknown. No controlled isolation or physical native-feed test has occurred.
+  The prepared isolation and review procedure is in the [MA05 P0 report](../master-assignment-05-native-cfs-recovery.md).

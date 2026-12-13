@@ -1467,3 +1467,18 @@ port 80 and WebSocket 9999 without frontend API emulation. Current Mainsail
 4409 remains a transparent Moonraker route to 7125; Fluidd/camera route changes
 remain scoped to the 4408 presentation. No reviewed implementation change
 redirects native Creality API traffic.
+# MA05 P0 — temporary isolation must use owned lifecycle (13 December 2026)
+
+If the owner approves controlled diagnosis, isolate only the currently
+registered Helper Script features through the production menu and shared
+transaction/recovery lifecycle. Do not stop raw processes, edit service or
+nginx files, remove registry records, alter mounts manually, or uninstall the
+core. Keep Creality device-manager/touchscreen, MCU and Klipper services,
+Moonraker, native nginx and Creality API/WebSocket, native CFS/Serial_485,
+native camera/Creality Print paths, recovery data, and the approved reference
+operational. The feature-scoped sequence and restoration are specified in the
+[MA05 P0 procedure](../master-assignment-05-native-cfs-recovery.md).
+
+This is a proposed containment method, not evidence that add-ons caused the
+CFS failure. Physical feature-state changes and any filament movement require
+separate owner approval; the active Home-Z hold remains unchanged.

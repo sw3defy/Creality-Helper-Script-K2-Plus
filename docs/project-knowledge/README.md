@@ -1,5 +1,15 @@
 # Project knowledge
 
+## Active P0 CFS incident
+
+MA05 is open: the owner reports that all CFS slots currently fail to load.
+Read-only configuration and persistent-state analysis, evidence boundaries,
+and the proposed reversible isolation/native verification procedure are in
+[MA05 P0 — Native CFS recovery and controlled isolation](../master-assignment-05-native-cfs-recovery.md).
+No isolation or physical CFS operation has been performed under that proposal.
+Do not treat scoped file checks as a complete stock audit or the native
+version-like status field as verified controller firmware.
+
 ## Current investigation — MASTER ASSIGNMENT 05 (13 December 2026)
 
 The owner now reports that **none of the four CFS slots can load filament**.

@@ -2150,3 +2150,17 @@ This remains an interim MA05 record; HFR stays 0/3 because no test assignment wa
 | Historical last known all-slot success | **UNKNOWN:** retained records do not establish the exact last successful four-slot loading event. | Prior slot 2–4 startup-test report is not equivalent to demonstrated successful feed on the current system state. |
 | Recovery/isolating procedure | **PREPARED, NOT EXECUTED:** preserve logs and request model/build-specific non-actuating Creality diagnostics. Any temporary disable of owned add-on services requires a separate exact approval; it would not itself prove feed recovery. | No restore, uninstall, reset, restart, reboot, or CFS actuation. MA05 remains open; HFR 0/3. |
 | Tests/workflow | **No local tests:** this checkpoint changed documentation only and added no executable tests. **PASS in GitHub Actions:** development regression run `49139968989` completed successfully for Python 3.9.25 and 3.15.2 on commit `ce43cba9b96178f4f2ae6684d6c021a528aa2ccb`. | This verifies that source checkpoint's full offline regression jobs; it does not physically validate CFS behavior or prove native target compatibility. |
+# MA05 P0 — read-only CFS integrity review and isolation preparation (13 December 2026)
+
+| Check | Result | Evidence boundary |
+|---|---|---|
+| Active `printer.cfg` vs latest native backup | **PASS, READ-ONLY:** byte-identical. | Does not establish origin of changes predating that backup. |
+| Active config vs approved working snapshot | **PASS, SEMANTIC ONLY:** raw bytes differ; changed lines are comments/formatting, with no semantic key difference found. | Not a byte-identical result. |
+| Active config vs ROM | **PARTIAL / CLASSIFIED:** native input-shaper calibration and saved CFS address, bed-mesh, box, and input-shaper state. | No semantic difference from approved working snapshot; preserve live state. |
+| Persistent/live CFS state | **PARTIAL:** bounded native JSON state inspected; selected saved/live slot state fields match; relevant enable flags are set. | Does not prove internal sensors, address online state, motor/feed operation, or opaque state correctness. |
+| Flashed CFS firmware identity | **UNKNOWN:** native version-like field found, but exact semantics not verified. | Packaged firmware assets do not prove installed firmware. No update action. |
+| Isolation procedure | **PREPARED, NOT EXECUTED.** | Requires separate approval for feature-state changes. |
+| Native CFS load verification | **BLOCKED pending separate physical-operation approval.** | No CFS movement or other hardware operation occurred. |
+| Local tests | **Not run:** documentation/evidence update only. | No implementation code changed. HFR remains 0/3. |
+
+Full details and risks are in [MA05 P0 — Native CFS recovery and controlled isolation](../master-assignment-05-native-cfs-recovery.md). This entry does not close MA05 or establish CFS acceptance.
