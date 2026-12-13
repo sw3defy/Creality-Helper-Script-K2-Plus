@@ -10,13 +10,14 @@ import os
 import pathlib
 import re
 import secrets
-import shutil
 import signal
+import shutil
 import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import urllib.request
@@ -1330,6 +1331,32 @@ def _report_procd_timing(recovery_manager, stage, elapsed, *, detail=None):
         FEATURE_LABEL, stage, elapsed, suffix))
 
 
+@contextlib.contextmanager
+def _defer_sigint():
+    """Defer Ctrl+C across a journaled camera disable transaction.
+
+    Once the disable journal is published, an interrupt must not split the
+    service, route, and webcam updates. The requested operation is completed;
+    the caller is told that the interrupt was deferred at the safe boundary.
+    """
+    state = {"requested": False, "supported": False}
+    if threading.current_thread() is not threading.main_thread():
+        yield state
+        return
+    try:
+        previous = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, lambda _signum, _frame: state.__setitem__(
+            "requested", True))
+    except (AttributeError, OSError, ValueError):
+        yield state
+        return
+    state["supported"] = True
+    try:
+        yield state
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
 def _disable_procd_confirmation():
     return "Disable and stop the independently owned {} service?".format(FEATURE_LABEL)
 
@@ -1360,10 +1387,10 @@ def _feature_payload_matches_registry(feature, feature_id, version, files):
     return bool(incoming) and installed == incoming
 
 
-def _call_procd(action, *, runner=subprocess.run):
+def _call_procd(action, *, runner=subprocess.run, timeout=20):
     result = runner([PROCD_INIT, action], check=False,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    text=True, timeout=20)
+                    text=True, timeout=timeout)
     if result.returncode != 0:
         raise FeatureError("Native procd {} request failed".format(action))
 
@@ -1579,33 +1606,52 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             "prior_registry_digest": core.registry_digest(registry),
             "prior_feature": json.loads(json.dumps(feature)),
         })
-        stop_started = time.perf_counter()
         try:
-            _call_procd("stop", runner=runner)
-        finally:
-            _report_procd_timing(
-                recovery_manager, "procd stop command",
-                time.perf_counter() - stop_started)
-        if FEATURE_ID == "fluidd" and feature.get("presentation"):
-            restore_registered_fluidd_route(app_root, registry=registry)
-        # The registry publisher validates the current live ownership records.
-        # Keep the old resources in place until the disabled registry is
-        # published. The journal binds those exact paths until removal finishes.
-        _set_procd_state(core, app_root, registry_path, registry, False, [])
-        for path in (PROCD_START_LINK, PROCD_STOP_LINK, PROCD_INIT):
-            entry = next((item for item in resources if item["path"] == path), None)
-            if entry is not None:
-                _verify_procd_entry(entry)
-                os.unlink(path)
-        for directory in {os.path.dirname(item["path"]) for item in resources}:
-            core._sync_directory(directory)
-        if fault_hook:
-            fault_hook("boot-links-removed")
-        journal = core.load_json_unique(journal_path)
-        journal["phase"] = "registry-disabled"
-        _replace_journal(core, journal_path, udisk_root, journal)
-        _verify_feature_scope(recovery_manager, FEATURE_ID)
-        _clear_procd_journal(core, journal_path, udisk_root)
+            stop_started = time.perf_counter()
+            try:
+                _call_procd("stop", runner=runner, timeout=5)
+            finally:
+                _report_procd_timing(
+                    recovery_manager, "procd stop command",
+                    time.perf_counter() - stop_started)
+            _verify_procd_stopped(app_root)
+            if FEATURE_ID == "fluidd" and feature.get("presentation"):
+                restore_registered_fluidd_route(app_root, registry=registry)
+            # The registry publisher validates the current live ownership records.
+            # Keep the old resources in place until the disabled registry is
+            # published. The journal binds those exact paths until removal finishes.
+            disabled_registry = _set_procd_state(
+                core, app_root, registry_path, registry, False, [])
+            for path in (PROCD_START_LINK, PROCD_STOP_LINK, PROCD_INIT):
+                entry = next((item for item in resources if item["path"] == path), None)
+                if entry is not None:
+                    _verify_procd_entry(entry)
+                    os.unlink(path)
+            for directory in {os.path.dirname(item["path"]) for item in resources}:
+                core._sync_directory(directory)
+            if fault_hook:
+                fault_hook("boot-links-removed")
+            journal = core.load_json_unique(journal_path)
+            journal["phase"] = "registry-disabled"
+            _replace_journal(core, journal_path, udisk_root, journal)
+            # Content and recovery assets were verified before mutation. The
+            # payloads are unchanged; recheck exact metadata/tree shape without
+            # hashing those same files a second time in this locked transaction.
+            _verify_feature_scope(
+                recovery_manager, FEATURE_ID, verify_content=False,
+                verify_recovery_support=False, validated_registry=disabled_registry)
+            _clear_procd_journal(core, journal_path, udisk_root)
+        except BaseException as error:
+            if os.path.lexists(journal_path):
+                try:
+                    recover_procd_transaction(
+                        app_root, app_root, runner=runner,
+                        health_wait=PROCD_HEALTH_TIMEOUT)
+                except Exception as recovery_error:
+                    raise FeatureError(
+                        "Service disable failed and its journaled prior state needs recovery: {}".format(
+                            recovery_error)) from error
+            raise
         _report_procd_timing(
             recovery_manager, "disable total",
             time.perf_counter() - operation_started)
@@ -2121,6 +2167,23 @@ def camera_ports_available(*, socket_factory=socket.socket):
         return False
     finally:
         probe.close()
+
+
+def _verify_procd_stopped(app_root):
+    """Verify the exact supervised process and camera listeners are gone."""
+    if FEATURE_ID == "fluidd":
+        matches = _find_fluidd_route_supervisors(
+            app_root, verify_executable_content=False)
+    else:
+        matches = _find_processes(
+            app_root, None, procd=True, verify_executable_content=False)
+    if matches:
+        raise FeatureError("The owned {} process remains after procd stop".format(
+            FEATURE_LABEL))
+    if FEATURE_ID == "camera" and not camera_ports_available():
+        raise FeatureError(
+            "A registered Camera Support listener remains after procd stop")
+    return True
 
 
 def probe_health(port, package_sha256, timeout=1.0, opener=None):
@@ -2876,7 +2939,11 @@ class CameraLifecycle(FluiddLifecycle):
 
     def _disable_camera_route(self, registry=None, *, fault_hook=None):
         with self.bootstrap.operation_lock(os.path.dirname(self.app_root)):
-            _path, current = _read_registry(self.bootstrap, self.app_root)
+            _path, current = _read_registry_metadata(
+                self.bootstrap, self.app_root)
+            if registry is not None and current != registry:
+                raise FeatureError(
+                    "Camera ownership metadata changed before route restoration")
             feature = current["features"].get(FEATURE_ID)
             route = feature.get("nginx_route") if isinstance(feature, dict) else None
             routes = self._camera_route_module(current)
@@ -2889,8 +2956,11 @@ class CameraLifecycle(FluiddLifecycle):
                 raise FeatureError("Camera route ownership receipt is malformed")
             result = routes.disable_route(
                 route, fault_hook=(lambda phase: fault_hook("nginx-" + phase)) if fault_hook else None)
-            if self.bootstrap.run_checker(self.app_root, print_output=False) != 0:
-                raise FeatureError("Stock integrity did not verify after restoring native nginx")
+            # disable_route validates the exact registered native file receipt,
+            # preserves metadata, runs nginx -t, reloads nginx, and clears its
+            # own durable journal. A comprehensive firmware-wide audit here is
+            # unrelated to this exact route transaction and can make a routine
+            # disable exceed its 15-second limit.
             routes.restore_original_timestamps(route)
             return result
 
@@ -3022,33 +3092,85 @@ class CameraLifecycle(FluiddLifecycle):
         return self._profile_call(self._disable_camera, *args, **kwargs)
 
     def _disable_camera(self, *, confirm=None, **kwargs):
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Camera Support is not installed")
         was_active = feature.get("transaction_state") == "active"
-        if was_active and not super(CameraLifecycle, self).disable(
-                confirm=lambda _message: True, **kwargs):
+        prompt = confirm or self.recovery.ui.confirm
+        if was_active and not prompt(_disable_procd_confirmation()):
             return False
+        if not was_active:
+            _verify_feature_scope(self.recovery, FEATURE_ID)
+        started = time.perf_counter()
+        disable_completed = False
         try:
-            self._disable_camera_route(registry, fault_hook=kwargs.get("fault_hook"))
-        except BaseException:
-            if was_active:
+            with _defer_sigint() as interrupt:
+                if was_active and not super(CameraLifecycle, self).disable(
+                        confirm=lambda _message: True, **kwargs):
+                    return False
+                _path, registry = _read_registry_metadata(
+                    self.bootstrap, self.app_root)
+                self._disable_camera_route(
+                    registry, fault_hook=kwargs.get("fault_hook"))
+                feature = registry["features"].get(FEATURE_ID)
+                saved = feature.get("webcam") if isinstance(feature, dict) else None
+                if saved is None:
+                    _camera_webcam_transaction(self.app_root, "remove")
+                else:
+                    update_camera_record_enabled(self.app_root, False)
+                final = _read_registry_metadata(self.bootstrap, self.app_root)[1]
+                disabled = final["features"].get(FEATURE_ID)
+                if (not isinstance(disabled, dict) or
+                        disabled.get("transaction_state") != "disabled" or
+                        disabled.get("service_resources") != []):
+                    raise FeatureError(
+                        "Camera Support did not reach its verified disabled state")
+                # If Ctrl+C arrives after the verified transaction but while
+                # returning to the menu, preserve the completed disabled state
+                # instead of treating a late interrupt as a reason to reactivate.
+                disable_completed = True
+            _report_procd_timing(
+                self.recovery, "camera disable total", time.perf_counter() - started)
+            if interrupt["requested"]:
+                self.recovery.ui.status(
+                    "WARN", "Ctrl+C was received during the protected transaction; "
+                    "Camera Support disable completed before returning to the menu.")
+            return True
+        except BaseException as error:
+            if was_active and not disable_completed:
                 try:
-                    super(CameraLifecycle, self).activate(confirm=lambda _message: True)
+                    # A stop journal can exist if cancellation or a command
+                    # failure occurred during service publication. Use the
+                    # journaled prior state; never infer it from process names.
+                    procd_journal = os.path.join(
+                        os.path.dirname(self.app_root), PROCD_JOURNAL)
+                    if os.path.lexists(procd_journal):
+                        recover_procd_transaction(self.app_root, self.app_root)
+                    current = _read_registry_metadata(
+                        self.bootstrap, self.app_root)[1]
+                    current_feature = current["features"].get(FEATURE_ID)
+                    if (isinstance(current_feature, dict) and
+                            current_feature.get("transaction_state") == "disabled"):
+                        if current_feature.get("nginx_route"):
+                            self._enable_camera_route(current)
+                        if not super(CameraLifecycle, self).activate(
+                                confirm=lambda _message: True):
+                            raise FeatureError(
+                                "The prior camera service state could not be restored")
+                        if current_feature.get("webcam") is not None:
+                            update_camera_record_enabled(self.app_root, True)
+                    restored = _read_registry_metadata(
+                        self.bootstrap, self.app_root)[1]["features"].get(FEATURE_ID)
+                    if (not isinstance(restored, dict) or
+                            restored.get("transaction_state") != "active"):
+                        raise FeatureError(
+                            "The prior active camera state was not restored")
                 except Exception as rollback_error:
                     raise FeatureError(
-                        "Camera route removal failed and the prior service state needs recovery: {}".format(
-                            rollback_error)) from rollback_error
+                        "Camera disable failed; the prior active state needs recovery: {}".format(
+                            rollback_error)) from error
             raise
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
-        feature = registry["features"][FEATURE_ID]
-        saved = feature.get("webcam")
-        if saved is None:
-            _camera_webcam_transaction(self.app_root, "remove")
-            return True
-        update_camera_record_enabled(self.app_root, False)
-        return True
 
     def update(self, binary_path, *, printer_host, expected_sha256=None,
                confirm=None, fault_hook=None):

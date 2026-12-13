@@ -363,6 +363,21 @@ class TerminalUI:
         self._write(self._paint("Select an option: ", CYAN))
         return self.select_menu_option()
 
+    def discard_pending_input(self):
+        """Discard terminal type-ahead at an operation boundary, never piped input."""
+        if not self.interactive or self.input_fn is not None:
+            return 0
+        try:
+            import select
+            import termios
+            fd = self.input_stream.fileno()
+            if not os.isatty(fd) or not select.select([fd], [], [], 0)[0]:
+                return 0
+            termios.tcflush(fd, termios.TCIFLUSH)
+            return 1
+        except (AttributeError, ImportError, OSError, ValueError):
+            return 0
+
     def begin_timed_operation(self):
         return time.perf_counter(), self.input_wait_seconds
 
@@ -392,6 +407,30 @@ class TerminalUI:
         try:
             if self.input_fn is not None:
                 return self.input_fn()
+            # Avoid TextIOWrapper read-ahead on a terminal. Otherwise a line
+            # typed while a long operation is running can remain in Python's
+            # private buffer and become the next menu choice after tcflush.
+            try:
+                fd = self.input_stream.fileno()
+                if self.interactive and os.isatty(fd):
+                    payload = bytearray()
+                    while len(payload) <= 4096:
+                        char = os.read(fd, 1)
+                        if not char:
+                            return None if not payload else payload.decode(
+                                getattr(self.input_stream, "encoding", None) or "utf-8",
+                                errors="replace")
+                        if char == b"\n":
+                            return payload.decode(
+                                getattr(self.input_stream, "encoding", None) or "utf-8",
+                                errors="replace")
+                        payload.extend(char)
+                    raise ValueError("Terminal input line exceeds the 4096-byte limit")
+            except (AttributeError, OSError, ValueError):
+                if self.interactive:
+                    # A stream may report TTY status without exposing a file
+                    # descriptor (for example test doubles); use its reader.
+                    pass
             line = self.input_stream.readline()
             if line == "":
                 return None
@@ -401,6 +440,10 @@ class TerminalUI:
 
     def confirm(self, explanation, question="Do you want to proceed: yes (y) / no (n)?"):
         """Return False for all cancellation and invalid termination paths."""
+        # A destructive action must require input entered after its prompt.
+        # TTY reads are byte-wise, so this also clears kernel-buffered typeahead
+        # instead of leaving it hidden in TextIOWrapper for the next menu.
+        self.discard_pending_input()
         self.line(explanation)
         while True:
             self._write(self._paint(question + " ", CYAN))

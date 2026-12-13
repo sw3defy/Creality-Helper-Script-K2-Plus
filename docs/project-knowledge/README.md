@@ -6,11 +6,19 @@ MA05 is open: the owner reports that all CFS slots currently fail to load.
 Read-only configuration and persistent-state analysis, evidence boundaries,
 and the proposed reversible isolation/native verification procedure are in
 [MA05 P0 — Native CFS recovery and controlled isolation](../master-assignment-05-native-cfs-recovery.md).
-The first controlled isolation attempt stopped after the Camera Support disable
-did not remain disabled and emitted a start/enable/cancellation sequence. The
-three features were active again in the subsequent read-only check. No complete
-isolation or physical CFS operation occurred; see the report for the exact
-bounded outcome and stop condition.
+The first controlled isolation attempt stopped after Camera Support disable
+exceeded 15 seconds and the terminal then showed a start/enable/cancellation
+sequence. Source and Git history review now identifies that enable as the
+camera lifecycle's explicit rollback to its prior active state after an
+interruption or route-disable failure; the exact interrupt instant is not
+recorded. The old path also repeated scoped content hashing and ran a full stock
+audit after the route change. Offline corrections now bound procd stop, avoid
+those duplicate/full checks, protect the journaled disable from Ctrl+C, and
+discard terminal type-ahead at confirmation/menu boundaries. Full offline
+regression passes on Python 3.9.25 and 3.15.2; physical disable timing and
+isolation have not been retested. All three features therefore remain active
+in the last physical snapshot and no complete isolation or physical CFS
+operation occurred. See the report and latest test-register entry.
 Do not treat scoped file checks as a complete stock audit or the native
 version-like status field as verified controller firmware.
 

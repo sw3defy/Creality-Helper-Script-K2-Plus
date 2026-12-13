@@ -1536,3 +1536,20 @@ authorized or justified by these observations.
   active and checked transaction journals absent in the following read-only
   snapshot. The run must be reviewed before another disable; do not infer its
   exact internal recovery path from the terminal lines alone.
+# MA05 lifecycle correction — remaining questions (13 December 2026)
+
+- **Source-supported cause of reactivation:** prior CameraLifecycle code
+  deliberately reactivated the previously active service after any route-disable
+  exception/interruption. This explains the start/enable sequence as rollback,
+  not an unintended enable action from the buffered `0`. The precise Ctrl+C
+  delivery point remains unknown because the retained transcript has no
+  interruption timestamp.
+- **Physical timing:** corrected disable has not been installed or measured on
+  the printer. The ≤15-second maximum is not yet physically verified.
+- **P0 CFS status:** add-on isolation has not occurred; native CFS recovery and
+  any Helper Script contribution remain unknown. No actuation is included in
+  this offline correction.
+- **Next:** review/publish the correction and workflow, then present the exact
+  bounded Option 05→04→03 isolation plan for new physical-operation approval.
+  Stop if any disable, native-service, or ownership postcondition fails. After
+  isolation, request separate owner authorization for physical CFS verification.

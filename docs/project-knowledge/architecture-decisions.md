@@ -1482,3 +1482,30 @@ operational. The feature-scoped sequence and restoration are specified in the
 This is a proposed containment method, not evidence that add-ons caused the
 CFS failure. Physical feature-state changes and any filament movement require
 separate owner approval; the active Home-Z hold remains unchanged.
+# P0 lifecycle correction — camera disable and terminal input (13 December 2026)
+
+For a confirmed Camera Support disable, keep its existing journaled service,
+route, and webcam lifecycle. Bound the procd stop call to five seconds and
+recover its durable journal on timeout/failure. Once confirmation is received,
+defer Ctrl+C only until the protected disable reaches a safe boundary; report a
+deferred interrupt after the requested operation completes. A failure still
+restores the recorded prior active state through the existing rollback. Do not
+turn cancellation into an unjournaled partial disable.
+
+Interactive terminal input is read byte-wise to avoid `TextIOWrapper`
+read-ahead. Flush only a real interactive TTY before displaying a destructive
+confirmation and at operation return, so already-buffered keystrokes cannot
+answer a later prompt or select a menu action. Piped/test input is not flushed.
+Keep the normal menu loop alive after a safe-boundary camera interrupt.
+
+Routine camera route disable verifies the exact owned route receipt and relies
+on the route transaction's nginx syntax/reload checks; it does not run an
+unrelated comprehensive firmware audit. Procd disable performs the required
+full affected-feature check before mutation, then metadata/tree-shape
+post-verification against the exact registry published in the same locked
+transaction. This is scoped transaction reuse, not cached trust across
+operations. After a successful procd stop, verify that the exact owned
+supervised process is absent; for Camera Support also verify its registered
+TCP/UDP listeners are free before publishing the disabled state. A failed
+postcondition leaves the journal for recovery and prevents a false disabled
+result. Comprehensive stock audits remain explicit/escalation checks.

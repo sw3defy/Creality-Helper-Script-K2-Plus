@@ -165,3 +165,72 @@ service commands to force isolation.
 | Root cause / Helper Script causation | **UNKNOWN.** No direct CFS command path was found in reviewed add-on code; indirect influence and native CFS fault remain unresolved. |
 
 The Home-Z safety hold remains active. MA05 cannot close until native CFS function is restored and physically verified across the required slots under a separately approved safe procedure.
+# Camera lifecycle correction after failed Option 05 isolation (13 December 2026)
+
+This supplement supersedes only the earlier conclusion that the cause of the
+start/enable sequence was wholly unexplained; the original target outcome and
+the CFS investigation remain unchanged.
+
+## Root cause and timing evidence
+
+Review of the recorded terminal outcome and the implementation at commit
+6f3b3cc shows that _disable_camera deliberately restored the prior active
+state when route disable raised any BaseException. The subsequent procd
+start, readiness, and 41.740-second enable therefore match intended rollback.
+The most likely trigger was the Ctrl+C sent when the terminal appeared stuck.
+The buffered 0 was an exit/menu line and did not request feature activation.
+The exact instant of the interrupt is absent from the transcript, so this is a
+source-supported explanation rather than a directly timestamped event trace.
+
+The historical stop call itself was 0.298 seconds. The other 17.746 seconds in
+the reported 18.044-second disable were not separated into measured phases.
+Source review at commits 6f3b3cc and c930994 found repeated full feature
+validation and a comprehensive stock checker after camera route restoration.
+The corrected routine path uses one
+operation-scoped feature verification, metadata/tree-shape post-verification
+against the registry published in that same lock, exact route receipt/nginx
+validation, and no unrelated full stock audit. Procd stop is bounded to five
+seconds; a timeout or failure invokes the existing journal recovery. Once the
+camera disable is confirmed and journaled, Ctrl+C is deferred to the safe
+boundary, the requested disable completes, and the menu reports that the
+interrupt was deferred. Failure still restores the prior state. Interactive
+input is byte-wise and pending type-ahead is flushed before confirmation and
+before returning to the menu.
+
+## Offline verification
+
+Focused regression: 25/25 passed on local Windows Python 3.15.2 in 0.017 s.
+Full suite: 510 passed on Python 3.9.25 in 41.469 s and Python 3.15.2 in
+43.403 s, with 9 environment-dependent skips per run because the isolated test
+containers lacked Linux Node.js. The push-triggered CI result is pending. No
+physical deployment, target timing, or CFS isolation was performed.
+
+## Next safe procedure (requires new owner approval)
+
+1. Prepare and independently verify the exact package containing this
+   correction; retain the existing approved reference, all recovery bundles,
+   feature data, and transaction artifacts.
+2. Obtain explicit owner authorization for this bounded physical deployment
+   and isolation sequence. Before transfer, query read-only native print/CFS
+   status and stop if active, contradictory, or unknown.
+3. Use the normal production menu only: disable Option 05 Camera Support, then
+   verify it reports disabled, the exact owned service process and registered
+   camera listeners are gone, its boot resources and transaction journals are
+   clear, and native camera routes/services remain available. Record
+   end-to-end duration through the usable menu prompt; it must be at most 15
+   seconds. Stop if it times out, rolls back, fails health, or affects a native
+   service.
+4. Only after Option 05 passes, disable Option 04 Mainsail, verify its exact
+   owned service/resources are disabled and native state is preserved; then
+   disable Option 03 Fluidd and perform the same verification. Do not use raw
+   service commands or manually change routes.
+5. Confirm all three owned features are isolated while native Creality UI,
+   Creality API, Moonraker, Klipper, and native camera remain available. No
+   native services are restarted and no CFS state is changed.
+6. Stop and ask the owner to verify CFS status. Physical filament movement or
+   a load/unload operation needs separate explicit approval. Do not
+   automatically reactivate the add-ons.
+
+The firmware/kernel safety hold remains; no motion, heat, homing, calibration,
+printing, CFS actuation, native service restart, reset, or reboot is included
+in the proposed isolation procedure.

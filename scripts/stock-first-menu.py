@@ -221,10 +221,8 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                     choice, ui, app_root, bootstrap, ui_module,
                     registry, statuses))
         elif choice == 5:
-            registry, statuses = _timed_operation(
-                ui, "Camera operation", lambda: _frontend_menu_action(
-                    choice, ui, app_root, bootstrap, ui_module,
-                    registry, statuses))
+            registry, statuses = _run_camera_operation(
+                ui, choice, app_root, bootstrap, ui_module, registry, statuses)
         elif choice == 24:
             _timed_operation(ui, "Klipper log viewer",
                              lambda: _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log"))
@@ -256,6 +254,10 @@ def _timed_operation(ui, label, callback):
     try:
         return callback()
     finally:
+        discard = getattr(ui, "discard_pending_input", None)
+        if callable(discard) and discard():
+            ui.status("WARN", "Input typed ahead during the operation was ignored; "
+                      "enter a fresh menu choice.")
         if token is not None:
             finish(token, label)
         else:
@@ -267,6 +269,19 @@ def _timed_operation(ui, label, callback):
                     label, elapsed))
             if hasattr(ui, "return_to_menu_started"):
                 ui.return_to_menu_started = time.perf_counter()
+
+
+def _run_camera_operation(ui, choice, app_root, bootstrap, ui_module,
+                          registry, statuses):
+    try:
+        return _timed_operation(
+            ui, "Camera operation", lambda: _frontend_menu_action(
+                choice, ui, app_root, bootstrap, ui_module, registry, statuses))
+    except KeyboardInterrupt:
+        ui.status("WARN", "Camera action interrupted at a safe boundary; "
+                  "rechecking recorded feature state before showing the menu.")
+        return _refresh_frontend_statuses(
+            ui_module, app_root, bootstrap, registry, statuses)
 
 
 def _frontend_menu_action(choice, ui, app_root, bootstrap, ui_module,
@@ -480,7 +495,7 @@ def _camera_action(ui, app_root, bootstrap):
             binary = "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm"
             result = lifecycle.update(binary, printer_host=printer_host)
         elif action == "disable":
-            result = lifecycle.disable()
+            result = lifecycle.disable(confirm=ui.confirm)
         else:
             result = lifecycle.remove()
         if result is False:

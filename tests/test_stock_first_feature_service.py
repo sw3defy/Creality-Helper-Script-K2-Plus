@@ -238,13 +238,14 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
             "nginx_route": receipt}}}
         disabled = {"features": {"camera": {
             "transaction_state": "disabled", "webcam": {"owner_id": "owner"},
-            "nginx_route": receipt}}}
+            "nginx_route": receipt, "service_resources": []}}}
         events = []
         lifecycle._disable_camera_route = mock.Mock(
             side_effect=lambda *_args, **_kwargs: events.append("route-restored"))
         with service.feature_profile("camera"), \
-                mock.patch.object(service, "_read_registry",
-                                  side_effect=[("r", active), ("r", disabled)]), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  side_effect=[("r", active), ("r", disabled),
+                                               ("r", disabled)]), \
                 mock.patch.object(service.FluiddLifecycle, "disable",
                                   side_effect=lambda *_args, **_kwargs:
                                   events.append("service-stopped") or True), \
@@ -253,7 +254,133 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
                                   events.append("webcam-disabled") or {"entry": {}}):
             self.assertTrue(lifecycle._disable_camera(confirm=lambda _message: True))
         self.assertEqual(events, ["service-stopped", "route-restored", "webcam-disabled"])
-        lifecycle._disable_camera_route.assert_called_once_with(active, fault_hook=None)
+        lifecycle._disable_camera_route.assert_called_once_with(disabled, fault_hook=None)
+
+    def test_camera_route_disable_uses_exact_metadata_receipt_not_full_tree_hash(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.bootstrap = mock.Mock()
+        lifecycle.bootstrap.operation_lock.return_value = contextlib.nullcontext()
+        receipt = {"schema": 1, "route_sha256": "a" * 64}
+        registry = {"features": {"camera": {
+            "transaction_state": "disabled", "nginx_route": receipt}}}
+        routes = mock.Mock()
+        routes.disable_route.return_value = True
+        lifecycle._camera_route_module = mock.Mock(return_value=routes)
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  return_value=("r", registry)) as metadata, \
+                mock.patch.object(service, "_read_registry") as full_registry:
+            self.assertTrue(lifecycle._disable_camera_route(registry))
+        metadata.assert_called_once_with(lifecycle.bootstrap, lifecycle.app_root)
+        full_registry.assert_not_called()
+        routes.disable_route.assert_called_once_with(receipt, fault_hook=None)
+        routes.restore_original_timestamps.assert_called_once_with(receipt)
+
+    def test_camera_disable_verifies_owned_process_and_listener_absence(self):
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_find_processes", return_value=[]), \
+                mock.patch.object(service, "camera_ports_available", return_value=True) as ports:
+            self.assertTrue(service._verify_procd_stopped("/tmp/stock-first-helper"))
+        ports.assert_called_once_with()
+
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_find_processes", return_value=[]), \
+                mock.patch.object(service, "camera_ports_available", return_value=False):
+            with self.assertRaisesRegex(service.FeatureError, "listener remains"):
+                service._verify_procd_stopped("/tmp/stock-first-helper")
+
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_find_processes", return_value=[{"pid": 1}]):
+            with self.assertRaisesRegex(service.FeatureError, "process remains"):
+                service._verify_procd_stopped("/tmp/stock-first-helper")
+
+    def test_camera_disable_route_failure_restores_active_service_and_webcam(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        receipt = {"schema": 1}
+        active = {"features": {"camera": {
+            "transaction_state": "active", "webcam": {"owner_id": "owner"},
+            "nginx_route": receipt, "service_resources": service.procd_resource_paths(True)}}}
+        disabled = {"features": {"camera": {
+            "transaction_state": "disabled", "webcam": {"owner_id": "owner"},
+            "nginx_route": receipt, "service_resources": []}}}
+        lifecycle._disable_camera_route = mock.Mock(
+            side_effect=service.FeatureError("nginx reload failed"))
+        lifecycle._enable_camera_route = mock.Mock()
+        read_registry = mock.Mock(side_effect=[("r", active), ("r", disabled),
+                                               ("r", disabled), ("r", active)])
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry_metadata", read_registry), \
+                mock.patch.object(service.FluiddLifecycle, "disable", return_value=True), \
+                mock.patch.object(service.FluiddLifecycle, "activate", return_value=True) as activate, \
+                mock.patch.object(service, "update_camera_record_enabled") as webcam:
+            with self.assertRaisesRegex(service.FeatureError, "nginx reload failed"):
+                lifecycle._disable_camera(confirm=lambda _message: True)
+        lifecycle._enable_camera_route.assert_called_once_with(disabled)
+        activate.assert_called_once()
+        webcam.assert_called_once_with("/tmp/stock-first-helper", True)
+
+    def test_camera_disable_declined_confirmation_leaves_active_state_untouched(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        active = {"features": {"camera": {
+            "transaction_state": "active",
+            "webcam": {"owner_id": "owner"},
+            "service_resources": service.procd_resource_paths(True)}}}
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  return_value=("registry", active)), \
+                mock.patch.object(service, "disable_procd") as disable, \
+                mock.patch.object(lifecycle, "_disable_camera_route") as route:
+            self.assertFalse(lifecycle._disable_camera(confirm=lambda _message: False))
+        disable.assert_not_called()
+        route.assert_not_called()
+
+    def test_late_interrupt_does_not_roll_back_verified_camera_disable(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.recovery = mock.Mock()
+        lifecycle.bootstrap = mock.Mock()
+        active = {"features": {"camera": {
+            "transaction_state": "active", "webcam": {"owner_id": "owner"},
+            "service_resources": service.procd_resource_paths(True)}}}
+        disabled = {"features": {"camera": {
+            "transaction_state": "disabled", "webcam": {"owner_id": "owner"},
+            "service_resources": []}}}
+        lifecycle._disable_camera_route = mock.Mock()
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  side_effect=[("r", active), ("r", disabled),
+                                               ("r", disabled)]), \
+                mock.patch.object(service.FluiddLifecycle, "disable", return_value=True), \
+                mock.patch.object(service.FluiddLifecycle, "activate") as activate, \
+                mock.patch.object(service, "update_camera_record_enabled"), \
+                mock.patch.object(service, "_report_procd_timing",
+                                  side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                lifecycle._disable_camera(confirm=lambda _message: True)
+        activate.assert_not_called()
+
+    def test_sigint_during_camera_disable_is_deferred_to_safe_boundary(self):
+        handlers = []
+        previous = object()
+
+        def capture(_number, handler):
+            handlers.append(handler)
+            return previous
+
+        with mock.patch.object(service.signal, "getsignal", return_value=previous), \
+                mock.patch.object(service.signal, "signal", side_effect=capture):
+            with service._defer_sigint() as state:
+                self.assertTrue(state["supported"])
+                handlers[-1](service.signal.SIGINT, None)
+                self.assertTrue(state["requested"])
+        self.assertIs(handlers[-1], previous)
 
     def test_update_preserves_route_receipt_across_disable_and_reenable(self):
         lifecycle = object.__new__(service.CameraLifecycle)
@@ -1254,7 +1381,11 @@ class ProcdServiceContractTests(unittest.TestCase):
             {"path": p} for p in service.PROCD_RESOURCES]}
         registry = {"features": {"fluidd": f}}
         changes = mock.Mock()
+        scope_verify = mock.Mock()
+        stopped_verify = mock.Mock()
         with mock.patch.object(service, "_read_registry", return_value=("registry", registry)), \
+                mock.patch.object(service, "_verify_feature_scope", scope_verify), \
+                mock.patch.object(service, "_verify_procd_stopped", stopped_verify), \
                 mock.patch.object(service, "_verify_procd_entry"), \
                 mock.patch.object(service, "_write_procd_journal", return_value="journal"), \
                 mock.patch.object(service, "_call_procd", changes.procd), \
@@ -1270,6 +1401,40 @@ class ProcdServiceContractTests(unittest.TestCase):
         progress = [call.args[0] for call in manager.ui.progress.call_args_list]
         self.assertTrue(any("procd stop command" in item for item in progress))
         self.assertTrue(any("disable total" in item for item in progress))
+        stopped_verify.assert_called_once_with(service.INSTALL_ROOT)
+        scope_calls = scope_verify.call_args_list
+        self.assertEqual(len(scope_calls), 2)
+        self.assertEqual(scope_calls[0].kwargs, {})
+        self.assertFalse(scope_calls[1].kwargs["verify_content"])
+        self.assertFalse(scope_calls[1].kwargs["verify_recovery_support"])
+        self.assertIs(scope_calls[1].kwargs["validated_registry"],
+                      changes.publish.return_value)
+
+    def test_procd_disable_timeout_recovers_journaled_prior_state(self):
+        manager = mock.Mock()
+        manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()
+        registry = {"features": {"fluidd": {
+            "transaction_state": "active",
+            "service_resources": [{"path": path} for path in service.PROCD_RESOURCES]}}}
+        with service.feature_profile("fluidd"), \
+                mock.patch.object(service, "_read_registry_metadata",
+                                  return_value=("registry", registry)), \
+                mock.patch.object(service, "_verify_feature_scope"), \
+                mock.patch.object(service, "_verify_procd_entry"), \
+                mock.patch.object(service, "_write_procd_journal",
+                                  return_value="journal"), \
+                mock.patch.object(service, "_call_procd",
+                                  side_effect=subprocess.TimeoutExpired("procd", 5)) as call, \
+                mock.patch.object(service, "recover_procd_transaction",
+                                  return_value=True) as recover, \
+                mock.patch.object(service.os.path, "lexists", return_value=True):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                service.disable_procd(
+                    service.INSTALL_ROOT, manager, confirm=lambda _message: True)
+        call.assert_called_once_with("stop", runner=subprocess.run, timeout=5)
+        recover.assert_called_once_with(
+            service.INSTALL_ROOT, service.INSTALL_ROOT,
+            runner=subprocess.run, health_wait=service.PROCD_HEALTH_TIMEOUT)
 
     def test_procd_loads_bootstrap_from_production_install_layout(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -4,6 +4,8 @@ import json
 import os
 import pathlib
 import stat
+import sys
+import types
 import tempfile
 import time
 import unittest
@@ -56,6 +58,76 @@ class StockFirstUITests(unittest.TestCase):
         self.assertEqual(menu_module._camera_status("/unused", None, {
             "features": {"camera": {"transaction_state": "disabled"}},
         }), "INSTALLED")
+
+    def test_terminal_typeahead_is_flushed_only_for_interactive_tty(self):
+        class FileTTY(TTY):
+            def fileno(self):
+                return 42
+
+        output = TTY()
+        stream = FileTTY()
+        ui = ui_module.TerminalUI(output, stream, color=False)
+        termios_stub = types.SimpleNamespace(TCIFLUSH=0, tcflush=mock.Mock())
+        with mock.patch.object(ui_module.os, "isatty", return_value=True), \
+                mock.patch("select.select", return_value=([42], [], [])), \
+                mock.patch.dict(sys.modules, {"termios": termios_stub}):
+            self.assertEqual(ui.discard_pending_input(), 1)
+        termios_stub.tcflush.assert_called_once_with(42, 0)
+
+        ui.interactive = False
+        with mock.patch.dict(sys.modules, {"termios": termios_stub}):
+            self.assertEqual(ui.discard_pending_input(), 0)
+        termios_stub.tcflush.assert_called_once()
+
+    def test_confirmation_flushes_typeahead_before_showing_operation_prompt(self):
+        ui, _output = self.make_ui()
+        events = []
+        ui.discard_pending_input = lambda: events.append("flush")
+        ui.line = lambda *_args, **_kwargs: events.append("explanation")
+        ui._write = lambda *_args, **_kwargs: events.append("question")
+        ui._read = lambda: events.append("read") or "yes"
+        self.assertTrue(ui.confirm("Disable Camera Support?"))
+        self.assertEqual(events, ["flush", "explanation", "question", "read"])
+
+    def test_terminal_read_avoids_text_wrapper_read_ahead(self):
+        class FileTTY(TTY):
+            def fileno(self):
+                return 42
+
+            def readline(self):
+                raise AssertionError("TTY reads must not use a read-ahead wrapper")
+
+        ui = ui_module.TerminalUI(TTY(), FileTTY(), color=False)
+        with mock.patch.object(ui_module.os, "isatty", return_value=True), \
+                mock.patch.object(ui_module.os, "read",
+                                  side_effect=[b"d", b"i", b"s", b"a", b"b", b"l", b"e", b"\n"]):
+            self.assertEqual(ui._read(), "disable")
+
+    def test_timed_operation_discards_typeahead_before_returning_to_menu(self):
+        ui = mock.Mock()
+        ui.begin_timed_operation.return_value = (1.0, 0.0)
+        ui.discard_pending_input.return_value = 1
+        result = menu_module._timed_operation(ui, "camera disable", lambda: "done")
+        self.assertEqual(result, "done")
+        ui.discard_pending_input.assert_called_once_with()
+        ui.status.assert_called_once()
+        ui.finish_timed_operation.assert_called_once()
+
+    def test_camera_interrupt_revalidates_state_and_returns_to_menu(self):
+        ui = mock.Mock()
+        registry = {"features": {"camera": {"transaction_state": "active"}}}
+        statuses = {5: "INSTALLED"}
+        with mock.patch.object(menu_module, "_timed_operation",
+                               side_effect=KeyboardInterrupt()), \
+                mock.patch.object(menu_module, "_refresh_frontend_statuses",
+                                  return_value=(registry, statuses)) as refresh:
+            actual_registry, actual_statuses = menu_module._run_camera_operation(
+                ui, 5, "/app", object(), ui_module, registry, statuses)
+        self.assertIs(actual_registry, registry)
+        self.assertIs(actual_statuses, statuses)
+        refresh.assert_called_once_with(ui_module, "/app", mock.ANY,
+                                        registry, statuses)
+        ui.status.assert_called_once()
 
     def test_latest_integrity_record_is_displayed_as_historical_with_scope(self):
         ui, output = self.make_ui()

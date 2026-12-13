@@ -1792,3 +1792,20 @@ native/frontend HTTP routes still returning 200. The precise trigger is
 unknown. No further disable was attempted. This is a Helper Script lifecycle
 failure requiring focused review before retry; it is not evidence that the CFS
 fault recovered or that native functionality was lost.
+# MA05 — Camera Support disable timeout and rollback (13 December 2026)
+
+The first controlled isolation attempt failed its 15-second disable limit
+(owner/session transcript: 18.044 s). An interrupt while native camera-route
+restoration was pending entered the lifecycle's explicit rollback, which
+reactivated the previously active camera service; the top-level handler then
+reported safe cancellation. The owner-facing transcript does not identify the
+exact interrupt instant, so that detail remains unverified. Type-ahead on the
+SSH terminal could leave a stale line for a later prompt, but source review
+does not support it as the cause of the start/enable rollback.
+
+The corrected offline path has 5-second procd stop timeout and journal recovery,
+scoped post-verification, no comprehensive stock scan in routine route disable,
+deferred Ctrl+C after confirmation, fresh-input confirmation, and operation
+boundary type-ahead discard. Focused and complete offline suites pass. The
+physical ≤15-second result and successful isolation are still pending a new
+deployment authorization; this correction does not establish CFS recovery.

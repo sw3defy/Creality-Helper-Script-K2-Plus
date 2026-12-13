@@ -2164,3 +2164,12 @@ This remains an interim MA05 record; HFR stays 0/3 because no test assignment wa
 | Local tests | **Not run:** documentation/evidence update only. | No implementation code changed. HFR remains 0/3. |
 
 Full details and risks are in [MA05 P0 — Native CFS recovery and controlled isolation](../master-assignment-05-native-cfs-recovery.md). This entry does not close MA05 or establish CFS acceptance.
+# MA05 P0 — camera disable lifecycle correction (13 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Cause review | **SOURCE/HISTORY: PASS, exact interrupt timing UNKNOWN.** Earlier CameraLifecycle._disable_camera intentionally activated the prior service after any BaseException during route disable. This supports the observed 41.740 s start/enable as rollback. The queued 0 is not an activation choice. | Transcript records chronology but not the exact signal delivery timestamp. Historical 18.044 s disable includes only 0.298 s explicitly attributed to procd stop; remaining 17.746 s was not phase-split. Source at commits 6f3b3cc and c930994 shows full feature validation plus a comprehensive post-route stock checker. |
+| Lifecycle/UI targeted tests | **PASS: 25/25**, Windows Python 3.15.2, 0.017 s. Covers confirmation cancellation, rollback, protected Ctrl+C, bounded stop timeout/journal recovery, metadata-only route receipt validation, exact process/listener postconditions, terminal input flushing/read behavior, operation-boundary type-ahead discard, and menu recovery after interruption. | Synthetic/offline tests only. |
+| Full regression suite | **PASS: 510 tests** under Linux Python 3.9.25, 41.469 s; **PASS: 510 tests** under Linux Python 3.15.2, 43.403 s. Each run skipped 9 environment-dependent tests in the isolated no-Node containers. | No printer files, services, routes, CFS state, or hardware were accessed. CI is still required after publication. |
+| Corrected physical disable | **PENDING / NOT AUTHORIZED IN THIS CHECKPOINT.** | The source correction does not prove the 15-second target or physical isolation. Request new exact deployment approval before any printer operation. |
+| Native CFS isolation/verification | **NOT PERFORMED.** | MA05 remains P0/open. No add-on disable, CFS actuation, native service restart, reset, or reboot occurred. HFR remains 0/3. |

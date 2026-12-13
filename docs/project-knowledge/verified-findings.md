@@ -3443,3 +3443,39 @@ available. This is a failed isolation lifecycle and unexplained state
 transition; its root cause is not inferred. No native service restart, CFS
 movement, heat, print, calibration, or reboot occurred. No local tests were
 run. MA05 remains open/P0.
+# P0 camera disable lifecycle correction — offline evidence (13 December 2026)
+
+**Historical target report (not independently re-measured here):** the
+owner-authorized isolation attempt recorded Camera Support disable at 18.044 s,
+procd stop at 0.298 s, then procd start/service readiness (23.689 s), enable
+total (41.740 s), and safe cancellation. The subsequent read-only snapshot
+reported Camera, Mainsail, and Fluidd active, with no checked journals. Options
+04/03 and CFS actuation were not attempted.
+
+**Source/history finding:** commit `6f3b3cc`'s `_disable_camera` stopped the
+previously active service, then caught any `BaseException` in route disable and
+explicitly called `activate()` to restore the previous active state before
+re-raising. This makes the observed start/enable sequence intended rollback
+behavior, most likely following the Ctrl+C sent when the route step stopped
+producing a prompt. The source and transcript chronology support that
+explanation; the exact interruption instant is not timestamped. A buffered
+`0` was an exit/menu input and cannot itself choose `activate`; it could remain
+queued for later prompt handling when the menu returned. The old global
+cancellation handler then terminated the menu after rollback.
+
+The recorded `.298 s` stop duration leaves `17.746 s` in the historical
+18.044-second aggregate for other work. Source review finds pre-operation
+feature-content validation and a post-route comprehensive stock checker in
+that path; the historical transcript does not separately time/hash those
+components, so their individual shares are unknown. Current source removes the
+unrelated full stock scan from this routine route restoration and skips repeat
+hashing only inside the same locked disable transaction after affected content
+was verified. The exact route transaction still validates its receipt and
+nginx before reload.
+
+**Offline result:** focused lifecycle/UI regression tests passed 25/25 on local
+Windows Python 3.15.2 (0.017 s). Full suite passed 510 tests on Linux Python
+3.9.25 (41.469 s) and Python 3.15.2 (43.403 s); 9 environment-dependent tests
+were skipped in each no-Node container run. These are source/test results, not
+printer performance or physical disable acceptance. No printer connection or
+operation occurred.
