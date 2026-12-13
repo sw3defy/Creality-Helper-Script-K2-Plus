@@ -1,6 +1,6 @@
 # Creality K2 Plus — Helper Script
 
-## Development status — 3 December 2026
+## Development status — 11 December 2026
 
 **Public installation and executable releases are disabled.** Do not run legacy installer commands or treat current development work as a production release. Existing installations are not automatically changed.
 
@@ -16,9 +16,17 @@ These are architectural requirements, not a declaration of physical feature acce
 
 ### Current development evidence
 
-The next development core package is `0.3.8-dev`; it fixes the Option 04 Mainsail menu dispatch so it reaches the existing independently owned Mainsail v2.19.0 lifecycle on port 4409. This code has not been installed on the printer. GitHub Actions run [47186300940](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47186300940) passed all 293 tests on Python 3.9.25 and 3.15.2 with Node.js and no skips. Earlier focused Fluidd route/lifecycle evidence remains 154/154. These offline checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
+**Development update — 11 December 2026**
 
-Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Mainsail target preflight/install is pending explicit owner approval; Full Fluidd target acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
+Full Fluidd (4408) and Full Mainsail (4409) have demonstrated concurrent operation with Creality Print during extended printing. Broader acceptance remains pending.
+
+The owner reports that core 0.3.31-dev / recovery v33 is installed, Mainsail live camera preview works after repair, and native Creality camera access remains functional. Fluidd camera preview and automatic dashboard integration are not accepted. The core update took approximately 22 minutes and camera repair approximately 45 minutes after confirmation; these timings are unacceptable.
+
+**Development priority: complete core architecture redesign.** Physical installations, updates and repairs are suspended until performance is corrected and the owner authorizes validation. The new shared transaction engine must use scoped verification, feature-specific staging, reusable recovery assets, real progress reporting and targeted tests without compromising native behavior or independent recovery.
+
+Performance targets (preferred / maximum, excluding external download and user input time): startup 1/3 seconds; submenu and return 0.2/1 seconds; install/update/repair 15/60 seconds; core update 30/120 seconds; first installation including stock reference 60/120 seconds. These are requirements, not achieved benchmarks. Physical acceptance remains pending.
+
+Camera dashboard integration, OrcaSlicer upload compatibility and remaining menu options follow the redesign. Home-Z remains unresolved and motion testing suspended. Legacy support is discontinued; public installation and executable releases remain disabled. No release date is announced. Thank you for your patience and contributions.
 
 ### History and links
 
