@@ -226,3 +226,76 @@ workflow is demonstrated without bypassing Creality's mapping path. Do not
 substitute generic Moonraker upload success for this acceptance.
 
 External source review: [OrcaSlicer PR #13291](https://github.com/OrcaSlicer/OrcaSlicer/pull/13291), [merged Creality K-series PR #13752](https://github.com/OrcaSlicer/OrcaSlicer/pull/13752), [v2.5.1 Creality host source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/CrealityPrint.cpp), [v2.5.1 Moonraker agent source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/MoonrakerPrinterAgent.cpp), [OrcaSlicer issue #15675](https://github.com/OrcaSlicer/OrcaSlicer/issues/15675), and [Moonraker CFS mapping issue #14191](https://github.com/OrcaSlicer/OrcaSlicer/issues/14191). These are upstream source/issue findings, not proof of the owner's installed build behavior.
+
+## Practical local profile and read-only route diagnosis (13 December 2026)
+
+The retained OrcaSlicer configuration currently has a machine profile with
+`host_type=moonraker`, a bare printer address as `print_host`, no explicit
+Moonraker port in that profile, and `:4409` as `print_host_webui`. The
+application configuration header identifies OrcaSlicer 2.5.3; no executable
+file version was separately verified. The local device-agent map also retains
+a Creality Print entry for the bare printer address, and `last_selected_machine`
+names that agent. Do not conflate this local agent-map history with the
+machine preset's current `host_type`.
+
+The 13 December application log records `MoonrakerPrinterAgent` repeatedly
+failing to fetch server info with HTTP 404. It does not record the request URL,
+path, or response body. The official v2.5.3 Moonraker agent source fetches
+`/server/info`; with a bare HTTP host and no port, the URL resolves to the
+default HTTP port 80. That source-derived route matches a direct read-only
+target result: port 80 `/server/info` returned HTTP 404 with `text/html` and a
+140-byte body. The local app log records only status 404, so the exact client
+request is a high-confidence reconstruction rather than a captured URL.
+
+The same local application log then records Creality's native agent requesting
+`http://<printer-address>/info`, receiving model F008, and enumerating one CFS
+with four loaded slots. A direct read-only target query also returned JSON 200
+for port 80 `/info`. This supports the owner's prior Creality API + separate
+Device UI arrangement; it does not prove a successful current Orca send-dialog
+or physical print. The owner configuration was not changed.
+
+Read-only target checks at the current standby/Ready state returned:
+
+| Route check | Result |
+|---|---|
+| Native port 80 `/info` | HTTP 200 JSON; model F008 |
+| Native port 80 `/server/info` | HTTP 404 HTML; 140 bytes |
+| Native Moonraker 7125 `/server/info` | HTTP 200 JSON |
+| Full Fluidd 4408 `/server/info` | HTTP 200 JSON |
+| Full Mainsail 4409 `/server/info` | HTTP 200 JSON |
+| Full Mainsail 4409 `/info` | HTTP 200 HTML frontend, not Creality API JSON |
+| Moonraker `box` query | HTTP 200; connected/enabled object with T1–T4 records |
+| Native Creality WebSocket port 9999 | TCP listener reachable; no control method sent |
+| Native nginx syntax | `nginx -t` passed; no reload performed |
+
+The native route split is operating as intended: port 80 serves the Creality
+API, port 7125 serves Moonraker, and 4408/4409 serve transparent dashboard
+Moonraker paths. A Moonraker host pointed at the bare printer address therefore
+hits the Creality listener's 404 for `/server/info`. Official OrcaSlicer v2.5.3
+Moonraker source also queries Moonraker's `box` object and builds a CFS tray
+inventory, so generic Moonraker CFS detection exists in that source. Its local
+print path uploads through Moonraker and starts with `SDCARD_PRINT_FILE`; the
+Creality agent instead queries native `/info` and its native slot protocol and
+constructs Creality-specific `colorMatch`/`multiColorPrint` or `opGcodeFile`
+messages. Source review alone does not establish that the generic agent offers
+the required pre-upload mapping dialog or equivalent native print preparation
+in the owner's installed build. For the owner's reported native workflow, keep
+the Creality Print agent on the bare native API address and use 4409 or 4408
+only in its separate Device UI field if that pairing is available in the
+selected profile. The retained local config does not prove that exact earlier
+selection. A generic Moonraker agent must target Moonraker (7125 or a verified
+frontend route) for `/server/info`. No Helper Script proxy or native route
+change is justified by this 404. Source reviewed: [OrcaSlicer v2.5.3
+Moonraker agent](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.3/src/slic3r/Utils/MoonrakerPrinterAgent.cpp)
+and [Creality host](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.3/src/slic3r/Utils/CrealityPrint.cpp).
+
+The target's current Moonraker `box` object reported connected/enabled with
+four slot records. In the retained 04:17 reconnect window, Moonraker logged
+Klippy connection removal at 04:17:45 and re-establishment at 04:17:47, then
+an initial 503 for `/printer/objects/list` while Klippy reconnected. Klippy
+records around 04:17:53–04:18:00 include CFS state/remaining-length polling
+and slot-data refresh. No explicit retract/load command is captured in this
+bounded window. These records do not explain the owner's observed slot-1
+retraction and cannot exclude compiled native initialization behavior. No CFS
+actuation was performed. The route checks are targeted live checks, not a
+comprehensive stock-file hash audit.

@@ -1656,12 +1656,23 @@ upload. Earlier local profile/log review found the 4409 entry using
 404 through Mainsail. This matches the upstream failure pattern where a
 frontend port is used as the Creality API host: `/info` receives dashboard
 HTML or 404, CFS/model detection fails, and Creality CFS handling cannot run.
-The exact profile and URL at the newly reported Moonraker-agent 404 are not
-available. Supplied screenshots show earlier generic Moonraker connection
-tests with a frontend port in the API-host field, but do not capture the later
-404 request or prove its URL. Keep the route diagnosis unresolved until the
-effective request path and response are available; do not expand frontend
-routes to impersonate Creality APIs.
+The current local Orca machine profile is Moonraker mode with a bare printer
+address, no explicit Moonraker port, and the dashboard URL separately set to
+4409. Its application log says the Moonraker agent's server-info request
+returned 404 but omits the URL/path/body. Official Orca source constructs
+`/server/info` against that host; a live read-only request to native port 80
+`/server/info` returns HTTP 404 HTML, while the same endpoint succeeds on
+7125/4408/4409. The 404 is therefore explained by Moonraker mode targeting
+the bare host's port 80, which is the native Creality API listener. Do not
+change native routes or add Creality API emulation. The exact client request
+was not captured, so retain that evidence qualifier.
+
+Upstream Orca v2.5.3's Moonraker agent supports querying the Moonraker `box`
+object for a CFS tray inventory. This does not by itself prove the required
+native Creality mapping dialog or start preparation: its generic print flow
+uses the Moonraker upload and `SDCARD_PRINT_FILE` path, while the Creality host
+source prepares native `colorMatch`/`multiColorPrint` or `opGcodeFile` messages.
+Do not conflate inventory detection with complete CFS print-workflow parity.
 
 The owner-reported pre-upload dialog failure is a separate open compatibility
 failure. Official v2.5.1 source supports Creality native mapping in its

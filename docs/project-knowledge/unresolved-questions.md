@@ -1399,21 +1399,31 @@ authorized or justified by these observations.
 
 ## MA05 continuation — evidence still needed
 
-- The owner's formerly working Creality API host + Device UI pairing is
-  owner-reported; its original raw Orca profile file is not retained here. The
-  previously reviewed `crealityprint` entry routed through 4409 was a distinct
-  configuration and returned 404.
-- The current Moonraker-mode 404 needs the active host type, API host/port,
-  exact requested URL/path, and response. The supplied screenshots show a
-  historical generic Moonraker test using `:4408`/`:4409` in the API host
-  field, not today's failing request.
-- The installed Orca build `02.00.00.31` is not mapped to an upstream tag.
-  Verify whether it implements merged PR #13752's Creality-host CFS sync,
-  selection/mapping dialog, and native print preparation before acceptance.
+- The current 404 is explained by the saved Moonraker profile's bare host and
+  missing explicit Moonraker port: source uses `/server/info`, and live port
+  80 returns the matching 404. The application log does not capture the
+  client's exact URL/path or response body, so direct client-request tracing
+  remains unavailable. No route change is indicated.
+- The owner-reported former Creality API + Device UI pairing is consistent
+  with retained local agent-map and app-log evidence, but no raw historical
+  profile snapshot proves which exact machine preset and host-agent UI state
+  was selected at that earlier successful test. The current saved machine
+  preset is Moonraker mode; do not modify it.
+- Current local configuration header says OrcaSlicer 2.5.3; the Orca executable
+  file version was not independently verified. Prior `02.00.00.31` reporting
+  remains separate historical evidence until the binary identity is matched.
+- The owner-reported missing CFS send dialog and actual filament-to-slot
+  mapping in the installed Orca build remain unverified. Confirm only through
+  the owner-authorized workflow without starting a print or actuating CFS.
+- Official Orca v2.5.3 generic Moonraker source reads the Moonraker `box`
+  object for CFS inventory, but source inspection does not prove the installed
+  build's dialog, mapping, or native start-preparation behavior. Its generic
+  print start uses `SDCARD_PRINT_FILE`; Creality host source constructs native
+  mapping/start messages. Keep practical acceptance pending.
+- The target logs around the Klippy reconnect contain status/remaining-length
+  polls and a temporary Moonraker 503 during reconnection, but no explicit
+  retract/load command in the bounded window. The slot-1 pull-out cause remains
+  unknown; no CFS actuation or service restart may be used to reproduce it.
 - The first upload's multipart root/path, response body, file-list result, and
-  publication/index timing are absent. The second upload's metadata command
-  targets the Klipper virtual-SD path but ran after Klipper shutdown. The
-  initial missing-file cause remains unknown.
-- Post-restart Klippy/Moonraker logs and any already-collected pre/post CFS
-  state are still needed to investigate the reported slot-1 retraction. Do not
-  generate new logs by restarting services or operating CFS.
+  publication/index timing remain absent; the initial virtual-SD missing-file
+  cause remains unknown.

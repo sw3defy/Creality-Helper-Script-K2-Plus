@@ -25,6 +25,18 @@ Klippy log confirms a missing virtual-SD index entry and a separate native
 `current_file=None` shutdown defect; the first upload root/path is absent, so
 the underlying file-visibility cause remains unresolved.
 
+Targeted read-only route verification now confirms port 80 `/info` and native
+Moonraker `/server/info` at 7125, plus the 4408/4409 Moonraker routes, return
+success; port 80 `/server/info` returns 404. The current Orca machine profile
+selects Moonraker but leaves the API host as a bare address, explaining the
+404 without a Helper Script route change. Native Creality `/info` and CFS slot
+discovery succeeded in the local application log while Device UI remained a
+separate 4409 field. The CFS slot-1 recovery event remains unresolved.
+Official Orca v2.5.3 generic Moonraker source includes CFS tray inventory from
+Moonraker's `box` object, but its generic start path differs from the native
+Creality host protocol. The installed build's selection and start parity is
+still unverified.
+
 ## Current continuation — MA04 performance and Orca compatibility (12 December 2026)
 
 The accepted physical baseline remains Core 0.3.54-dev / Recovery v57; its

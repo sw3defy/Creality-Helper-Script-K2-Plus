@@ -3225,3 +3225,51 @@ Support change redirecting native Creality port 80. Mainsail 4409 forwards
 Moonraker HTTP prefixes and `/websocket` to 7125. Fluidd presentation and the
 fixed camera routes are scoped to the 4408 nginx server. No Creality API
 replacement or route expansion is warranted by current evidence.
+
+## MA05 — live Orca profile and native route diagnosis (13 December 2026)
+
+Read-only local Orca configuration shows the current machine profile as
+`host_type=moonraker`, `print_host` set to the bare printer address with no
+explicit Moonraker port, and `print_host_webui` set to port 4409. Its app
+configuration header says OrcaSlicer 2.5.3; the executable's file version was
+not verified. A separate local device-agent map retains the native Creality
+agent for the bare address and identifies that agent as the last selected
+device. The app log independently records the Moonraker agent's server-info
+404, then a successful Creality `/info` request, model F008, and four CFS slots.
+It does not include the Moonraker request URL/path/body.
+
+Official Orca v2.5.3 Moonraker source constructs `/server/info` from the saved
+host and optional port; an empty port uses ordinary HTTP's port 80. The
+source-derived request matches the live target response: `GET :80/server/info`
+returned 404 HTML (140 bytes), while `GET :80/info` returned JSON 200 for F008.
+`GET /server/info` returned JSON 200 on native 7125 and on Full Fluidd 4408 and
+Full Mainsail 4409; `GET :4409/info` returned frontend HTML, not Creality API
+JSON. This confirms the direct cause of the current Moonraker-agent 404 is its
+bare-host/default-port profile routing to native Creality port 80, rather than
+a Helper Script change to port 80. Because the Orca log omits its effective
+URL, this is a source-derived diagnosis corroborated by the matching live
+response, not an instrumented client-request capture. Orca v2.5.3's generic
+Moonraker source also queries `printer.objects.query?box` and builds a CFS tray
+inventory. Its generic print path uploads through Moonraker and starts with
+`SDCARD_PRINT_FILE`; the separate Creality host source queries native Creality
+endpoints and constructs native `colorMatch`/`multiColorPrint` or `opGcodeFile`
+messages. The installed build's mapping dialog and native print-preparation
+parity remain unverified; source review cannot substitute for that acceptance.
+Sources: [OrcaSlicer v2.5.3 Moonraker agent](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.3/src/slic3r/Utils/MoonrakerPrinterAgent.cpp)
+and [Creality host](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.3/src/slic3r/Utils/CrealityPrint.cpp).
+
+On the same read-only target check, `print_stats=standby` and
+`idle_timeout=Ready`. Moonraker `box` returned HTTP 200 with a connected,
+enabled object and T1–T4 records. Port 9999 accepted TCP. `nginx -t` passed;
+nginx, Moonraker, Klippy, and go2rtc processes were present. These were targeted
+runtime/route checks; no full native-file hash scan or configuration mutation
+was performed.
+
+The target Moonraker log at 04:17:45 recorded a Klippy connection removal and
+at 04:17:47 a reconnect; its next `/printer/objects/list` request briefly
+returned 503 during reconnection. Klippy's bounded 04:17:53–04:18:00 window
+contains CFS state/remaining-length polling and slot-data updates, but no
+explicit load/retract command was captured. This does not explain the
+owner-reported slot-1 retraction or rule out a compiled native initialization
+routine. No CFS actuation, service restart, or machine-control request was
+performed.
