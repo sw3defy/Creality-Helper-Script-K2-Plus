@@ -3500,3 +3500,11 @@ precondition failure, not evidence that the file or native configuration was
 modified by the update attempt. Neither G-code copy was moved/deleted; the
 package staging was retained. No service state changed and no transaction
 journal was created. Isolation and CFS operation remain unperformed.
+
+## MA05 — G-code duplicate and updater preflight (13 December 2026)
+
+Direct target inspection found two regular copies of the G-code implicated by the owner-supplied OrcaSlicer failure: one under the active configuration directory and one under the G-code directory. Their size and SHA-256 matched, a streaming byte comparison returned equal, and both were root-owned mode 0644 on one filesystem. The name occurs once in the supplied Moonraker log and twice in the supplied Klippy log. This confirms correspondence to the earlier upload/print-start incident artifact, but does not establish that it caused the current CFS loading failure.
+
+After explicit authorization, only the configuration-directory copy was renamed into a root-only (0700) quarantine directory in the task staging area. Its inode, bytes, owner/group, mode, size, atime, and mtime remained unchanged. The destination directory and file hash were verified; the legitimate G-code-directory copy retained its prior hash and metadata. Rename necessarily changed inode ctime, recorded as a before/after difference. The stock-integrity checker and approved baseline were not changed.
+
+The single rerun of the normal core updater preflight passed package, syntax, ownership/reference and operation-scoped live-stock checks, then safely canceled at the explicit confirmation because no approval input was supplied. No core update, add-on disable, service operation, or CFS actuation occurred. This is a preflight result only and is not CFS recovery evidence.

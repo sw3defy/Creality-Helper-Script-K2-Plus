@@ -1559,3 +1559,7 @@ authorized or justified by these observations.
   05→04→03 sequence. Stop if any disable, native-service, or ownership
   postcondition fails. After isolation, request separate owner authorization
   for physical CFS verification.
+
+## MA05 — post-preflight isolation and CFS recovery (13 December 2026)
+
+The authorized G-code quarantine and single updater preflight completed safely, but the update was canceled before publication and add-ons remain active. The next owner-reviewed step is to decide whether to proceed with the already discussed corrected core update and sequential Option 05 → 04 → 03 isolation. No isolation or CFS movement has occurred in this checkpoint. Whether isolation restores CFS loading, and whether Helper Script integrations contributed, remain unknown.

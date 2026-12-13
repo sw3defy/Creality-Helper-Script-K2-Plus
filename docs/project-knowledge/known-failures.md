@@ -1824,3 +1824,7 @@ the checker, update the baseline, or move/delete the file without owner approval
 The installation, recovery version, registry, services, and add-on states were
 unchanged; no transaction journal was left. Controlled isolation remains
 blocked until the owner decides how to handle the misplaced duplicate.
+
+## MA05 — misplaced configuration-root G-code precondition (13 December 2026)
+
+The prior updater rejection `Unknown configuration addition` was caused by an unrelated user G-code file present in the active configuration root, alongside a byte-identical copy in the G-code root. Following explicit owner authorization, only the configuration-root duplicate was quarantined; the legitimate G-code copy and the integrity guard/reference were left untouched. The one authorized updater preflight then passed and stopped at confirmation without publishing. This clears that specific precondition only. The system-wide native CFS loading failure remains P0/open and causation is unresolved.
