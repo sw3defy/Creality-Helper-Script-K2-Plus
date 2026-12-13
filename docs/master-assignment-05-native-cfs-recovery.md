@@ -1,6 +1,6 @@
 # MA05 P0 — Native CFS recovery and controlled isolation
 
-**Status:** Phase 1 read-only assessment completed from retained direct-inspection evidence. Phases 2–3 are a proposal only; no isolation, recovery, CFS operation, printer-file change, service action, or reboot was performed for this assessment. MA05 remains **OPEN / P0**.
+**Status:** Phase 1 read-only assessment completed. A controlled Option 05 disable was attempted after owner authorization, but did not remain disabled and entered a start/enable/cancellation sequence. The sequence stopped before Options 04 or 03. A fresh read-only check showed all features active, no transaction journals, and native/API services responding. Phases 2–3 remain incomplete; no CFS movement or native service restart occurred. MA05 remains **OPEN / P0**.
 
 ## Phase 1 — active configuration and persistent-state assessment
 
@@ -63,7 +63,7 @@ Only the currently registered `camera`, `mainsail`, and `fluidd` features were r
 Launch the normal bootstrap/menu over the already pinned SSH host/key profile; do not invoke an init script directly:
 
 ```powershell
-ssh -tt -o StrictHostKeyChecking=yes -i "$env:USERPROFILE\.ssh\<dedicated-printer-key>" root@<pinned-printer-host> /mnt/UDISK/stock-first-helper/scripts/stock-first-start.sh
+ssh -tt -o StrictHostKeyChecking=yes -i "$env:USERPROFILE\.ssh\<dedicated-printer-key>" root@<pinned-printer-host> /mnt/UDISK/stock-first-helper/bin/stock-first-start.sh
 ```
 
 Replace the placeholders only with the already verified private SSH key path
@@ -76,7 +76,7 @@ At the menu, disable the exact active feature through its normal production acti
 2. Reopen the normal menu. Option `04` Full Mainsail → `disable` → confirm `yes (y)`.
 3. Reopen the normal menu. Option `03` Full Fluidd → `disable` → confirm `yes (y)`.
 
-This is a proposal for owner review, not authorization to execute. The project confirmation UI must display its full standard operation text and accept the shared confirmation format. If the menu presents different actions, the registry differs, any transaction is pending, or any preflight fails, cancel and preserve all evidence; do not improvise commands.
+This procedure was approved for execution by the owner. The first attempted bootstrap path under `scripts/` did not exist and made no change. The corrected installed bootstrap under `bin/` launched the menu and passed its startup checks. Do not retry the feature lifecycle after the failure recorded below until it is reviewed and a correction is authorized.
 
 Expected owned-only effects, to be verified after each menu operation:
 
@@ -110,6 +110,48 @@ If native feed works with all three add-ons isolated, do not immediately conclud
 
 Use the normal production menu to reactivate only those features shown disabled in the registry, in the order above. Do not invoke raw procd commands, manually edit nginx, alter mounts, restore old configuration, clear CFS state, or remove features. If the menu or journal reports an incomplete transaction, stop and use the accepted independent recovery workflow; retain the journal and all unknown artifacts.
 
+## Controlled isolation attempt and observed outcome (13 December 2026)
+
+The fresh native query reported print state `standby`, idle timeout `Ready`,
+heater targets `0.0`, and toolhead homed axes `xy`. The native `box` object
+reported T1 `connect`/mode `0`; T2–T4 had no connected state. It did not expose a
+verified active-feed/busy flag. The owner has previously instructed that
+physical idle may be assumed unless they report otherwise; the status values
+above are still only a machine snapshot.
+
+The live ownership registry showed Camera Support 1.9.15, Full Mainsail 2.19.0,
+and Full Fluidd 1.38.1 active. The core registry state was committed. All
+checked transaction-journal paths were absent; the persistent lock file existed
+but that alone does not mean a lock is held. Before the attempt, read-only HTTP
+checks returned 200 for native Creality `/info`, native Moonraker `/server/info`,
+and the Full Fluidd/Mainsail Moonraker routes. Native Klipper, Moonraker, nginx,
+and device-manager processes were present.
+
+Option 05 was selected and `disable` was entered. The terminal reported an
+owned procd stop command and a Camera Support disable total of 18.044 seconds,
+which exceeds the 15-second disable maximum. When the menu session stopped
+producing a prompt, an exit input and then Ctrl+C were sent to that SSH terminal.
+The subsequent output reported Camera Support native API readiness, a procd
+start command, service readiness of 23.689 seconds, Camera Support enable total
+of 41.740 seconds, and `Operation cancelled. The Helper Script stopped safely.`
+The precise internal trigger for this start/enable sequence is **UNKNOWN**; it
+must be treated as an unexpected lifecycle result, not a successful disable.
+
+After the session exited, a fresh read-only query showed all three features
+active again, one owned Fluidd supervisor, Mainsail server, camera gateway and
+go2rtc process, no checked transaction journals, native print state still
+`standby`, heater targets still zero, and HTTP 200 for the four checked API
+routes. No Klipper, Moonraker, nginx, or CFS operation was intentionally
+restarted or actuated. The `box` status remained T1 `connect`/mode `0`, T2–T4
+unconnected/unknown; this does not establish restored CFS feeding. No further
+feature operation was attempted. Options 04 and 03 were **not** disabled.
+
+**Result: FAIL / STOP.** The required isolation has not been achieved, and the
+cause of the lifecycle transition is unresolved. Preserve the active add-ons
+and all files. Review the bounded private diagnostic log and lifecycle source
+before considering a separate corrective assignment. Do not retry or use raw
+service commands to force isolation.
+
 ## Completion status
 
 | Area | Result |
@@ -118,7 +160,7 @@ Use the normal production menu to reactivate only those features shown disabled 
 | Persistent CFS config/state | **PARTIAL.** Bounded JSON and live-state comparison complete; correctness of mapping/sensors/feed state not established. No state was changed. |
 | Actual CFS controller firmware | **BLOCKED / UNKNOWN.** Existing version-like status is not proven to be flashed controller firmware. No safe verified read method was available; no update path entered. |
 | Remaining dependencies | **UNKNOWN.** Internal sensors, motors/feedback, controller online state and opaque persistent state are not fully observable through verified read-only interfaces. |
-| Add-on isolation | **PREPARED, NOT EXECUTED.** Requires exact owner approval for feature state changes and a fresh current transaction/ownership preflight. |
+| Add-on isolation | **FAIL / STOPPED after Option 05 attempt.** Disable exceeded its maximum and an unexpected start/enable/cancellation sequence followed. Fresh read-only state shows Camera, Mainsail, and Fluidd active and no transaction journal. Do not retry without review. |
 | Native CFS verification | **BLOCKED pending separate physical-operation approval.** No movement or CFS actuation was performed. |
 | Root cause / Helper Script causation | **UNKNOWN.** No direct CFS command path was found in reviewed add-on code; indirect influence and native CFS fault remain unresolved. |
 

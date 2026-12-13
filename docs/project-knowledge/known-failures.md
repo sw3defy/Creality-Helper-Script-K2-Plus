@@ -1781,3 +1781,14 @@ unknown. The observed native version-like status is not a verified flashed
 firmware identity. No causal link to Helper Script, OrcaSlicer, or a native
 hardware fault is established. Do not reset, clear errors, restore old config,
 restart services, reboot, or actuate CFS absent a specific approved procedure.
+
+## Controlled Camera Support disable did not remain disabled (13 December 2026)
+
+During the owner-authorized isolation attempt, the menu reported Camera Support
+disable at 18.044 s, then emitted a procd start and an enable/readiness sequence
+ending with safe cancellation. A fresh read-only check showed Camera Support,
+Mainsail, and Fluidd active, all checked transaction journals absent, and
+native/frontend HTTP routes still returning 200. The precise trigger is
+unknown. No further disable was attempted. This is a Helper Script lifecycle
+failure requiring focused review before retry; it is not evidence that the CFS
+fault recovered or that native functionality was lost.

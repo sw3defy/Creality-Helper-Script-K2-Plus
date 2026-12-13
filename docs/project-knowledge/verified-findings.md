@@ -3424,3 +3424,22 @@ the flashed version. No persistent data was modified.
 
 These are scoped read-only findings, not a comprehensive device audit or a
 physical CFS test. See [MA05 P0 procedure](../master-assignment-05-native-cfs-recovery.md).
+
+### MA05 P0 — controlled isolation attempt (13 December 2026)
+
+After the owner authorized the proposed isolation, a fresh read-only machine
+snapshot reported standby, idle timeout Ready, zero heater targets, and a
+connected T1 box state. No CFS busy signal was exposed by the queried native
+object. The ownership registry showed Camera, Mainsail, and Fluidd active; the
+checked transaction journals were absent. Native Creality `/info`, Moonraker,
+and the two frontend API routes returned HTTP 200.
+
+The Camera Support disable reported 18.044 seconds. The terminal then emitted
+native API readiness, a procd start, 23.689-second service readiness, a
+41.740-second enable total, and safe cancellation. The run stopped before
+Mainsail or Fluidd disable. A fresh read-only query showed all three features
+active again, no checked transaction journals, and the same API routes
+available. This is a failed isolation lifecycle and unexplained state
+transition; its root cause is not inferred. No native service restart, CFS
+movement, heat, print, calibration, or reboot occurred. No local tests were
+run. MA05 remains open/P0.

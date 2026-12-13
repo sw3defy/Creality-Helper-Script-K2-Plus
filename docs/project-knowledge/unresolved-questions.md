@@ -1531,3 +1531,8 @@ authorized or justified by these observations.
 - The all-slot loading failure's cause and any Helper Script contribution are
   unknown. No controlled isolation or physical native-feed test has occurred.
   The prepared isolation and review procedure is in the [MA05 P0 report](../master-assignment-05-native-cfs-recovery.md).
+- Why did the owner-authorized Camera Support disable exceed 15 seconds and
+  proceed into a procd start/enable/cancellation sequence? All features were
+  active and checked transaction journals absent in the following read-only
+  snapshot. The run must be reviewed before another disable; do not infer its
+  exact internal recovery path from the terminal lines alone.

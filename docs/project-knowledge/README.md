@@ -6,7 +6,11 @@ MA05 is open: the owner reports that all CFS slots currently fail to load.
 Read-only configuration and persistent-state analysis, evidence boundaries,
 and the proposed reversible isolation/native verification procedure are in
 [MA05 P0 — Native CFS recovery and controlled isolation](../master-assignment-05-native-cfs-recovery.md).
-No isolation or physical CFS operation has been performed under that proposal.
+The first controlled isolation attempt stopped after the Camera Support disable
+did not remain disabled and emitted a start/enable/cancellation sequence. The
+three features were active again in the subsequent read-only check. No complete
+isolation or physical CFS operation occurred; see the report for the exact
+bounded outcome and stop condition.
 Do not treat scoped file checks as a complete stock audit or the native
 version-like status field as verified controller firmware.
 

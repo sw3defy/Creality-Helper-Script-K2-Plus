@@ -2159,7 +2159,7 @@ This remains an interim MA05 record; HFR stays 0/3 because no test assignment wa
 | Active config vs ROM | **PARTIAL / CLASSIFIED:** native input-shaper calibration and saved CFS address, bed-mesh, box, and input-shaper state. | No semantic difference from approved working snapshot; preserve live state. |
 | Persistent/live CFS state | **PARTIAL:** bounded native JSON state inspected; selected saved/live slot state fields match; relevant enable flags are set. | Does not prove internal sensors, address online state, motor/feed operation, or opaque state correctness. |
 | Flashed CFS firmware identity | **UNKNOWN:** native version-like field found, but exact semantics not verified. | Packaged firmware assets do not prove installed firmware. No update action. |
-| Isolation procedure | **PREPARED, NOT EXECUTED.** | Requires separate approval for feature-state changes. |
+| Controlled Option 05 isolation attempt | **FAIL / STOP:** disable reported 18.044 s (above 15 s); terminal then reported native API readiness, procd start, 23.689 s service readiness, 41.740 s enable, and safe cancellation. | Fresh read-only check showed all three features active, checked journals absent, and native/API routes still returning 200. Exact lifecycle trigger unresolved; Options 04/03 were not attempted. Do not retry pending review. |
 | Native CFS load verification | **BLOCKED pending separate physical-operation approval.** | No CFS movement or other hardware operation occurred. |
 | Local tests | **Not run:** documentation/evidence update only. | No implementation code changed. HFR remains 0/3. |
 
