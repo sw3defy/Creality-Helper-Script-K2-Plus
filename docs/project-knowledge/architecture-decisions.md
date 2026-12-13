@@ -1442,6 +1442,20 @@ make either frontend imitate Creality's API. Moonraker `box` slot discovery is
 not sufficient evidence that the full Creality CFS selection and mapping
 workflow is implemented.
 
+## P0 MA05 — keep CFS control exclusively on the native path (13 December 2026)
+
+The owner reports that all four CFS slots currently fail to load. Do not
+respond by adding Helper Script CFS commands, translating raw Serial_485
+traffic, replacing the native box wrapper, or resetting native state. The
+scoped ROM comparison found no mismatch in the inspected native CFS payloads,
+and the available log only associates the retract/exit error with slot 1A; it
+does not identify a global cause. Preserve native CFS initialization, control,
+and safety behavior while Creality supplies a model/build-specific diagnostic.
+Any temporary isolation of owned add-on services requires a separate exact
+owner approval and must preserve all installed feature files, ownership data,
+history, and independent recovery. This is a containment boundary, not a
+finding that Helper Script influence is absent.
+
 ## MA05 continuation — keep Creality API and dashboard routes independent
 
 Keep Orca's Creality API host on the printer's native address (port 80 by

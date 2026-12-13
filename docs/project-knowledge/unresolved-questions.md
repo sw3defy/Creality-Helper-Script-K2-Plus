@@ -1491,3 +1491,27 @@ authorized or justified by these observations.
   support-directed movement test needs a separate exact owner approval. No
   direct Helper Script actuation was found; indirect resource effects remain
   unmeasured.
+
+### P0 — system-wide CFS load failure (13 December 2026)
+
+- Owner now reports no slot among 1A–1D can load. What is the last known
+  successful all-slot feed test and its date? Prior “slots 2–4 tested
+  correctly” refers to the earlier reboot episode and cannot be carried
+  forward as current success.
+- What non-actuating native diagnostic exposes each slot's presence, feeder
+  request/result, hub/outlet sensor, shared CFS controller/485 status, and
+  inhibit state on this exact K2 Plus 1.1.8.0 build?
+- Does the target's `RETRUDE_ERR2[0x14]`/`key849` event for 1A represent an
+  error newly reported during startup, a stored latch, or a retry result? Does
+  it affect only 1A or suppress all-slot loading? Available evidence does not
+  answer this.
+- What firmware is actually running on the CFS controller? The image binaries
+  and version manifest found in ROM are package candidates only.
+- Does the previously recorded active `printer.cfg` delta touch any CFS load,
+  initialization, or service ordering behavior? This P0 scoped comparison did
+  not reclassify that delta; never restore it to match a historical hash.
+- Could owned frontend/camera services indirectly affect CFS scheduling or
+  resource availability? No direct CFS/485 commands were found and native boot
+  links precede add-ons, but no resource measurements or controlled isolation
+  evidence exists. A temporary service isolation must be separately approved
+  and must preserve every feature file/record and native service.

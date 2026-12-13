@@ -1756,3 +1756,16 @@ failure. `RETRUDE_ERR2[0x14]` may be relevant, but no available K2-specific
 evidence proves it is a sticky lockout or that it suppresses preloading. Do not
 recommend inlet-module replacement, reset, retry, error clearing, or another
 CFS movement without model-specific evidence and separate approval.
+
+### P0 update — all four CFS slots reportedly fail to load (13 December 2026)
+
+The owner now reports that all four slots fail to load. The earlier confirmed
+slot-1 presence/status transition does not establish that slots 2–4 sensors,
+the common hub/outlet, shared bus/controller, or downstream path are healthy.
+Read-only comparison found no mismatch in the inspected native CFS-related
+payloads against ROM, but the CFS controller's flashed firmware and opaque
+persistent/runtime state remain unverified. The current native log associates
+two `RETRUDE_ERR2[0x14]` records with `key849` and 1A; this is not evidence that
+the condition is global or inhibits feeding. The all-slot failure's cause is
+unresolved; do not clear/reset state, disconnect components, restart, reboot,
+or actuate CFS. Request a firmware-specific non-actuating Creality diagnosis.

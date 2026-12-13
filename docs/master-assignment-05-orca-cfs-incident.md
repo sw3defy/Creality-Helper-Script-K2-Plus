@@ -468,3 +468,127 @@ Script CFS/Serial_485 command path and showed add-on boot links after native
 Klipper/Moonraker; no evidence proves an indirect Helper Script cause, and
 resource influence remains unmeasured. No printer operation was performed for
 this follow-up.
+
+## P0 — owner reports all four CFS slots fail to load (13 December 2026)
+
+**New owner-reported scope:** the owner now reports that none of the four CFS
+slots can load filament. This supersedes the earlier one-slot scope for current
+triage. The previous observations remain: slot 1 presence changes were shown by
+its indicator and touchscreen, its feeder was silent on insertion, and it
+retracted filament during two startup/recovery episodes. The owner has not
+reported equivalent slot-by-slot sensor traces for slots 2–4. This is a
+system-wide functional failure report, not a directly observed test by Codex.
+
+### Read-only native integrity findings
+
+On the current target, printer firmware sources previously checked agree on
+Creality version 1.1.8.0. A focused active-versus-read-only-ROM comparison
+covered the native Klipper `box` shim and compiled wrapper, serial-485 shim,
+compiled wrapper and queue components, CFS firmware image files and their
+version manifest, the native Klipper/Klipper-MCU/Moonraker service definitions,
+and the active CFS profile `box.cfg`. Inspected content and metadata matched
+their corresponding ROM copies. A direct, bounded check against the currently
+installed approved schema-3 baseline found matches for each of the nine
+reference entries among those 14 selected native files. The five CFS firmware
+image/version-manifest paths were not entries in that approved baseline, but
+their installed copies matched the corresponding ROM copies. The active
+`box.cfg` matches the model/build profile under the firmware tree; it is not a
+new unapproved difference. The active `printer.cfg` has a previously known
+delta and five native include directives, including `box.cfg`; this assignment
+did not reclassify the delta or perform a comprehensive schema-3 stock audit.
+No native file was restored or changed.
+
+The CFS image files present in the printer's ROM establish only which images
+are packaged. No verified read-only interface in the retained evidence
+identifies the firmware actually running on the CFS controller. A filename
+search under persistent storage found the active `box.cfg` but did not prove
+the absence or consistency of opaque or differently named CFS state in
+databases. The full runtime/persistent-state comparison therefore remains
+incomplete; no database was opened or modified for this checkpoint.
+
+The read-only system view showed the ROM mounted read-only and UDISK mounted
+read-write; no additional CFS-specific bind mount was identified. Native
+`mcu_update`, `device_manager`, `klipper_mcu`, Klipper, Moonraker, and
+`refresh_device_status` service definitions matched ROM. Their inspected boot
+links run before the owned Fluidd, Mainsail, and Camera links. Add-on source
+review found no direct CFS or Serial_485
+command path. These facts weigh against direct command substitution by the
+Helper Script, but do not exclude indirect CPU, memory, scheduling, network,
+or startup timing influence. No resource-pressure measurement proves or
+disproves such influence.
+
+### New log correlation and limits
+
+The current native Klippy log has two events, at approximately 18:48:56 and
+18:50:52 target time, where `RETRUDE_ERR2[0x14]` is logged with native `key849`,
+message “retrude error, failed to exit connections,” and values identifying
+1A. This supersedes the earlier uncertainty about which message accompanied
+those two particular state records. It does **not** decode the hexadecimal
+argument, prove a persistent/global feed inhibit, identify the failed
+connection/component, or explain the newly reported failure across all four
+slots. The event is slot-1-specific while the current failure report is
+system-wide. Do not infer a shared CFS fault solely from this correlation.
+Raw Serial_485 payloads are intentionally omitted.
+
+### Timeline and cause assessment
+
+Retained records describe several Helper Script core updates and the
+installation/update of Full Fluidd, Full Mainsail, and Camera Support. Camera
+integration owns its route/service resources; no reviewed operation changed
+native CFS configuration or CFS firmware. Native Klipper/Moonraker restarts
+and a later full reboot are present in the incident chronology. The failed
+Orca upload/print-start path caused a Klipper shutdown, but supplied logs do
+not show a successful print start or a CFS command before that shutdown. The
+first reported CFS anomaly followed service recovery; the later slot-1 symptom
+recurred after full reboot; the owner now reports all slots fail to load. This
+timeline raises concern about a common native CFS path but cannot establish
+that Helper Script, OrcaSlicer, a restart, or a particular native operation
+caused it. The exact last known all-slot successful feed test is not present
+in the retained evidence; the older “slots 2–4 tested correctly” report is
+not evidence that they loaded successfully in the current state.
+
+The private chained history was inspected read-only at event-summary level:
+388 rows comprise 43 `core_update`, one `core_install`, three
+`feature_install`, 15 `feature_update`, one `recovery`, one
+`complete_uninstall`, four `feature_recovery`, 292 `integrity_verification`,
+24 `operation_failure`, one `stock_capture`, one `detected_difference`, and
+two `reference_reuse` events. Those event summaries contain no explicit
+references to native `box.cfg`, `printer.cfg`, CFS, or Serial_485 paths. This
+is supporting evidence that the recorded lifecycle actions did not declare
+direct CFS-file operations; it is not a complete per-transaction changed-path
+audit and cannot exclude indirect runtime or timing effects.
+
+Current candidates remain unresolved: shared hub/outlet feed path or drive,
+shared CFS communication/controller state, native firmware gating or a
+persistent/runtime inhibit, and indirect integration/resource influence.
+Slot-presence signaling was observed only for 1A, so it cannot establish that
+all four slot inputs or the shared downstream path are healthy. The current
+native log's key849/1A event does not distinguish an absent feed command from
+a command that failed to move filament.
+
+### Safe next action — prepared, not executed
+
+Preserve the exact post-reboot Klippy/Moonraker logs and submit them privately
+to Creality support with the model, firmware 1.1.8.0, four-slot failure report,
+slot-1 insertion/removal indication, silent feeder observation, and
+`RETRUDE_ERR2[0x14]`/key849 timestamps. Ask support for a **non-actuating**
+diagnostic that reports the shared CFS controller/bus state, each slot's
+presence and feeder-command/result state, hub/outlet sensor state, and whether
+the key849 condition inhibits loading; also request the exact approved
+recovery procedure and a warning of any step that moves filament. Do not
+clear/reset errors, run load/retract/test operations, disconnect cables,
+restart services, reboot, or alter firmware/configuration while awaiting that
+response. Creality's general [FR2836 guidance](https://wiki.creality.com/en/printers-general-documents/FR2836)
+discusses a possible blockage between the CFS hub and extruder detector and a
+hub outlet motor issue; it is a broad downstream-feed reference, not a diagnosis
+of this incident or a justification to replace a part.
+
+If support cannot exclude Helper Script influence and an isolation experiment
+is warranted, prepare a separate owner-approved transaction that temporarily
+disables only the three registered add-on services, preserves their files,
+registries, histories, camera record, native services, and recovery bundles,
+and verifies the owned service state before/after. Do not perform this now.
+Read-only observation during isolation cannot prove CFS feed recovery; any
+physical load test still requires Creality guidance and a separate exact owner
+approval. No native restoration, uninstall, service change, reset, restart,
+reboot, or movement was performed in this assignment.

@@ -2,23 +2,24 @@
 
 ## Current investigation — MASTER ASSIGNMENT 05 (13 December 2026)
 
-The owner reports that, after the OrcaSlicer print-start failure and a manual
-Klipper/Moonraker restart, native CFS initialization pulled white filament
-completely out of slot 1 while slots 2–4 tested correctly. The owner later
-reports the same slot-1 pull-out and a new failure to auto-load after a complete
-printer reboot. The supplied print-failure logs ended before the first restart;
-the latest reboot logs were inspected read-only and still do not decode the
-slot-specific error or movement cause. The first
-Orca print-start failure is a virtual-SD file-list `KeyError` followed by a
-`current_file=None` exception and Klipper shutdown; it is not evidence that a
-print or its CFS selection macros began. A direct causal link to the later
-slot-1 retraction is unsupported, and the root cause remains unresolved.
-Current Helper Script CFS metadata integration uses read-only native status
-queries; no direct CFS write path was identified in reviewed code. No target
-files or services were changed and no CFS action was performed; targeted
-read-only target queries and log/hash inspection were performed. Read the
-dedicated [MA05 incident checkpoint](../master-assignment-05-orca-cfs-incident.md) and
-the latest test-register entry for scope, provenance, and missing evidence.
+The owner now reports that **none of the four CFS slots can load filament**.
+Earlier physical reports were slot-1-specific: automatic pull-out on restart,
+followed by no feed despite presence being reflected by the slot indicator and
+touchscreen. The supplied OrcaSlicer print-start failure ended in a native
+virtual-SD lookup error and Klipper shutdown; it is not evidence that a print
+or CFS selection macro began. A direct causal link to the later CFS symptoms is
+not established. Read-only inspection found the sampled installed CFS native
+modules, compiled wrappers, serial-485 components, packaged CFS images, native
+service definitions, and active profile `box.cfg` matching their ROM copies.
+The CFS controller's currently flashed firmware is unknown, the active
+`printer.cfg` delta is not reclassified here, and persistent/runtime state is
+not fully explained. Two current Klippy log events connect `RETRUDE_ERR2[0x14]`
+with native `key849` (“retrude error, failed to exit connections”) and values
+identifying 1A; this does not explain an all-slot failure. No direct Helper
+Script CFS/Serial_485 command path was found; indirect resource influence is
+unmeasured. No printer file, service, or hardware state was changed. Read the
+[MA05 incident checkpoint](../master-assignment-05-orca-cfs-incident.md) and
+latest test-register entry for evidence scope and safe next steps.
 
 Offline route review finds no Helper Script change to native Creality API
 port 80: the native Creality host and Orca's Device UI field are independent.

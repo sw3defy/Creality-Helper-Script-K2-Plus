@@ -3368,3 +3368,29 @@ Diagnosis remains unresolved between native gating/initialization, secondary
 sensor state, feeder command/drive, persistent/runtime state, or an indirect
 integration effect. No direct Helper Script CFS/Serial_485 command path was
 found; indirect resource effects remain unmeasured.
+
+### P0 update — system-wide CFS load failure and native integrity scope (13 December 2026)
+
+The owner now reports that none of the four CFS slots loads filament. This is
+owner-supplied physical evidence; Codex did not reproduce it. Read-only target
+comparison found the inspected native Klipper box shim/wrapper, serial-485
+components, packaged CFS images/version manifest, native Klipper and Moonraker
+service definitions, and active profile `box.cfg` matching their ROM
+counterparts. Of 14 selected CFS files, the nine represented in the installed
+approved schema-3 reference also matched that reference; four CFS images and
+`version.json` were not listed in the reference but matched ROM. Native
+device-manager, MCU-update, Klipper, Moonraker, and status-refresh service
+definitions matched ROM. Firmware source checks agree on printer firmware
+1.1.8.0. These are scoped file comparisons, not a complete
+stock/configuration/calibration audit. Packaged CFS image files do not
+establish the version flashed on the controller. The previously known active
+`printer.cfg` delta was not reclassified; no file was changed.
+
+Two current native Klippy log records connect `RETRUDE_ERR2[0x14]` with
+`key849`, “retrude error, failed to exit connections,” and values identifying
+1A. This supersedes uncertainty about the message attached to those two
+records only. It does not decode `[0x14]`, establish a global lockout, or
+explain failure on all four slots. Existing add-on source review found no
+direct CFS/Serial_485 command path and observed boot ordering places native
+Klipper/Moonraker before owned web/camera services. Indirect resource influence
+is not measured and remains unresolved. See the [MA05 P0 incident record](../master-assignment-05-orca-cfs-incident.md).
