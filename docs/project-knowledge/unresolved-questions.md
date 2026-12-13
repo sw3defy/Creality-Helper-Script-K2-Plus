@@ -68,9 +68,10 @@ print acceptance separately authorized.
   field was bare IP (port 80), `:4409`, or `:7125`, and retain the failing
   request/log response before proposing a server change.
 - The owner's Orca build `02.00.00.31` is not mapped to an upstream Orca
-  version/source tag. Confirm whether it exposes a pre-upload CFS mapping
-  dialog and whether its Moonraker agent transmits slot mappings; current
-  upstream v2.5.1 source is not proof of this build.
+  version/source tag. Official v2.5.1 source has a Creality-specific pre-upload
+  mapping dialog and native mapping transmission; confirm the installed build
+  includes it and identify its effective selected agent. Its Moonraker agent's
+  CFS inventory support must not be assumed to provide that native workflow.
 - No evidence shows native port 80 routing changed in Full Fluidd, Mainsail,
   or Camera Support changes. The previously working Creality API host + Device
   UI field layout is owner-reported historical behavior; this offline review

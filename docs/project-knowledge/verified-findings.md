@@ -3177,3 +3177,11 @@ HTTP prefixes and WebSocket to port 7125. It does not expose Creality `/info`,
 camera route change do not alter native port 80 by design. The two frontend
 ports can remain presentation-only without emulating the Creality API. No
 printer or installed Orca UI was contacted for this review.
+
+Official OrcaSlicer PR #13291's Plater wiring uses a dedicated Creality Print
+send dialog for that host type. The dialog collects selected G-code-filament
+to CFS-slot mapping and calibration selection before upload, serializes
+`colorMatch` details, and the Creality host performs `/upload` followed by
+native port-9999 WebSocket `colorMatch` and `multiColorPrint` preparation. An
+external spool-holder selection uses the separate `opGcodeFile` route. These
+are upstream source findings, not a physical or installed-build verification.

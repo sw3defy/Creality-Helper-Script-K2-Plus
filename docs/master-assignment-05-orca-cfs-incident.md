@@ -104,6 +104,16 @@ Full Mainsail 4409. These source-level findings describe the official upstream
 implementation; the owner's installed build identifier `02.00.00.31` has not
 been mapped to an upstream Orca release.
 
+Official PR #13291's Plater integration selects a Creality-specific send dialog
+for the Creality Print host type. The dialog obtains detected model/CFS slot
+data, presents the filament-to-slot choices and a calibration toggle, then
+serializes the chosen rows as `colorMatch` extended information. Source shows
+the upload request occurs first; only after upload succeeds does the Creality
+host open its printer WebSocket (port 9999 in the PR implementation) and send
+the native `colorMatch` and `multiColorPrint` preparation messages. The
+spool-holder choice follows a separate `opGcodeFile` path. This is the
+source-documented native workflow; no hardware workflow was executed here.
+
 The official Moonraker agent uses a different path. In Orca v2.5.1 it can query
 native Moonraker `/printer/objects/query?box` and convert reported CFS slot,
 material and color fields into Orca's filament-system payload. Its inspected
@@ -152,3 +162,5 @@ Orca build. Full CFS acceptance remains blocked until that exact build exposes
 and completes the pre-upload selection/mapping flow, or an equivalent native
 workflow is demonstrated without bypassing Creality's mapping path. Do not
 substitute generic Moonraker upload success for this acceptance.
+
+External source review: [OrcaSlicer PR #13291](https://github.com/OrcaSlicer/OrcaSlicer/pull/13291), [v2.5.1 Creality host source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/CrealityPrint.cpp), [v2.5.1 Moonraker agent source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/MoonrakerPrinterAgent.cpp), [OrcaSlicer issue #15675](https://github.com/OrcaSlicer/OrcaSlicer/issues/15675), and [Moonraker CFS mapping issue #14191](https://github.com/OrcaSlicer/OrcaSlicer/issues/14191). These are upstream source/issue findings, not proof of the owner's installed build behavior.

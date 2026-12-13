@@ -1666,3 +1666,11 @@ Creality agent; Moonraker `box` data synchronization alone is not evidence that
 the same mapping is transmitted under the Moonraker agent. The installed
 Orca build `02.00.00.31` is not mapped to an upstream release, and actual
 behavior remains unverified.
+
+The upstream Creality Print dialog/mapping workflow is available only when the
+Creality host path is actually selected and its native `/info` model probe and
+`boxsInfo` query succeed. The owner-reported missing dialog is consistent with
+using the Moonraker agent or sending Creality `/info` to a frontend port; its
+exact active agent/profile during that event is not recorded. Do not equate
+standard Moonraker connection or CFS slot inventory synchronization with this
+dialog and native mapping workflow.
