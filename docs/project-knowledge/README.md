@@ -1,5 +1,21 @@
 # Project knowledge
 
+## Current investigation — MASTER ASSIGNMENT 05 (13 December 2026)
+
+The owner reports that, after the OrcaSlicer print-start failure and a manual
+Klipper/Moonraker restart, native CFS initialization pulled white filament
+completely out of slot 1 while slots 2–4 tested correctly. The attached logs
+end before that restart and contain no post-restart CFS sequence. The first
+Orca print-start failure is a virtual-SD file-list `KeyError` followed by a
+`current_file=None` exception and Klipper shutdown; it is not evidence that a
+print or its CFS selection macros began. A direct causal link to the later
+slot-1 retraction is unsupported, and the root cause remains unresolved.
+Current Helper Script CFS metadata integration uses read-only native status
+queries; no direct CFS write path was identified in reviewed code. No target
+access or CFS action was performed in this checkpoint. Read the dedicated
+[MA05 incident checkpoint](../master-assignment-05-orca-cfs-incident.md) and
+the latest test-register entry for scope, provenance, and missing evidence.
+
 ## Current continuation — MA04 performance and Orca compatibility (12 December 2026)
 
 The accepted physical baseline remains Core 0.3.54-dev / Recovery v57; its

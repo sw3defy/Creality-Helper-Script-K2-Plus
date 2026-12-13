@@ -1,5 +1,44 @@
 # Verified findings
 
+## MASTER ASSIGNMENT 05 — log and CFS incident evidence boundary (13 December 2026)
+
+**Directly reviewed supplied artifacts:** `moonraker.log` records an OrcaSlicer
+WebSocket identification, a successful HTTP 201 file upload, then HTTP 400
+from `/printer/print/start`. Klippy logs the case-insensitive virtual-SD
+file-list lookup failing for `Christmas Star - Center Pin_PLA_21m16s.gcode`;
+the error handler then dereferences `current_file` while it is `None`, raises
+an internal `SDCARD_PRINT_FILE` error, and shuts Klipper down. The pre-request
+print status was standby with an empty filename. A second upload/start attempt
+is logged after Klippy had already shut down. The upload access log does not
+include multipart `root`/`path` or the upload response body, so the exact
+published root and reason the indexed file was missing are not established.
+
+**Owner-reported post-restart event:** after restarting Klipper and Moonraker,
+the native CFS initialization test retracted slot-1 white filament completely
+out of the CFS; slots 2–4 tested correctly. The supplied Klippy log ends at
+04:13:55 on 13 December, before that restart, and cannot corroborate the event
+or identify its command source. Pre-incident `GET_BOX_STATE` lines are periodic
+status polls and contain no CFS actuation command. The source-reviewed Helper
+Script CFS metadata integration queries native Moonraker's `box` object
+read-only; this is evidence against a direct add-on CFS command, not proof
+excluding every indirect contribution.
+
+**Conclusion:** the upload/start logs support a failed file lookup and Klipper
+error-path defect before print start. They do not support successful execution
+of print-start G-code or its CFS selection logic, and do not establish that the
+failed request caused the later restart-time retraction. Native initialization,
+stale CFS state, service recovery, and a slot-specific sensor/mechanical issue
+remain unclassified without the post-restart logs/state. No physical test or
+printer operation was performed.
+
+The previously reviewed stock implementation assigns CFS initialization to
+Creality's native device-manager/Klipper integration and compiled box wrapper;
+Moonraker exposes the generic Klipper `box` status object rather than a
+Moonraker CFS initializer. The collected editable shim and compiled symbol
+strings do not disclose the slot initialization order or restart-time
+mapping lifecycle. This historical source finding cannot establish whether
+native restart caused the owner's slot-1 retraction.
+
 ## MA04 continuation — integrity metadata and Orca agent review (12 December 2026)
 
 The accepted physical baseline is Core 0.3.54-dev / Recovery v57. The

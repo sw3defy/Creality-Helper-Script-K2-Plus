@@ -1,5 +1,25 @@
 # Unresolved questions
 
+## MASTER ASSIGNMENT 05 — post-restart CFS slot-1 retraction (13 December 2026)
+
+- The owner reports that the first CFS initialization test after restarting
+  Klipper and Moonraker retracted slot-1 white filament completely out; slots
+  2–4 tested correctly. The provided Klippy/Moonraker logs end before restart
+  and do not capture this event. The cause is unresolved; do not infer native
+  firmware, print-start, shutdown/recovery, stale mapping, Helper Script, or
+  mechanical/sensor causation from timing alone.
+- The failed `SDCARD_PRINT_FILE` did not find the filename in Klipper's
+  virtual-SD index and then hit a `current_file=None` exception. No successful
+  print start or print-start G-code execution is evidenced. Moonraker's upload
+  access log omits multipart root/path and the response body; determine whether
+  the uploaded file reached the G-codes root only from retained request/file
+  metadata, not by starting a print.
+- Needed evidence: original post-restart Klippy and Moonraker logs spanning
+  startup and CFS initialization, plus already-captured read-only native slot,
+  sensor, selected-tool, and print-state snapshots if available. Preserve and
+  redact privately before publication. Do not restart services, invoke CFS, or
+  create a new state-changing test for evidence.
+
 ## MA04 continuation — remaining acceptance (12 December 2026)
 
 - Does the new validated-history display add measurable latency to actual target

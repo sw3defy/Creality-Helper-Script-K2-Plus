@@ -818,3 +818,10 @@ No physical camera mutation has occurred.
 - Camera is not yet activated or accepted. Mainsail upload HTTP 404 via OrcaSlicer remains recorded for a later assignment. Native Moonraker, config/auth, nginx until the approved camera route step, and all motion/safety files remain untouched. No printer reboot, motion, heating, homing, calibration, printing, or CFS actuation.
 
 The Codex writer slot is active.
+## Writer claim — MA05 OrcaSlicer and CFS incident review (13 December 2026)
+
+- **Writer slot: Codex active.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`, HEAD `50aaea9011e8ebd22bc7796848a7dc9e05e31f1d`, matching `origin/development/stock-first` at start. Tracked worktree clean; preserve the unrelated untracked user artifact `\357\201\234/` exactly and unstaged. HFR remains 0/3; this assignment is in progress.
+- **Scope:** offline analysis of MASTER ASSIGNMENT 05 and the owner-reported CFS slot-1 retraction following the failed Orca print start and owner-performed Klipper/Moonraker restart. Local supplied logs are `Downloads/moonraker.log` and `Downloads/klippy (3).log`. No printer contact, commands, service operation, file change on printer, movement, heating, print, CFS actuation, or reboot by Codex.
+- **Evidence boundary:** the supplied Klippy log ends at 04:13:55 on 13 December, before the owner-reported restart and slot initialization test. It cannot verify the post-restart CFS event. Preserve this distinction in all records. No post-restart logs are present in the supplied pair.
+- **Current next action:** record the narrowly supported finding and unresolved causation in the MA05 record, project knowledge, test register and this handover; do not initiate any CFS test or movement. Request post-restart Klippy/Moonraker logs only after the independent offline record is complete.
+- **Owner approvals:** none needed for offline review/documentation. No current authorization for target access or CFS actuation is inferred.

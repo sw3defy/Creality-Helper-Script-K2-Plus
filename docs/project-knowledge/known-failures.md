@@ -1,5 +1,27 @@
 # Known failures and recovery findings
 
+## MASTER ASSIGNMENT 05 — Orca file lookup crash and reported slot-1 retraction (13 December 2026)
+
+The supplied Klippy log shows the native virtual-SD lookup did not find the
+requested uploaded filename in its indexed file list; the deployed Klipper
+error path then accessed `current_file.name` when `current_file` was `None`,
+producing an internal `SDCARD_PRINT_FILE` error and Klipper shutdown. Moonraker
+logged upload HTTP 201 followed by print-start HTTP 400. The request's upload
+root/path and response body are not retained, so wrong upload-root versus
+publication/index timing versus another file-state cause remains unresolved.
+This is not evidence that print-start G-code or CFS selection ran.
+
+After the owner restarted Klipper and Moonraker, the owner observed CFS
+initialization pull white filament in slot 1 entirely out while slots 2–4
+tested correctly. The supplied logs predate the restart and contain no record
+of this event. Cause is UNKNOWN: native initialization/recovery, stale slot or
+sensor state, an unrelated slot-specific mechanical issue, and indirect
+interaction remain open. No direct Helper Script CFS write path was found in
+the reviewed metadata/presentation code; no causal exclusion is claimed. Do
+not reproduce, command CFS, remap filament, clear state, or modify native code
+without a separately authorized and safe diagnostic procedure. Preserve the
+post-restart logs when available.
+
 ## MA04 continuation — unresolved performance and Orca acceptance (12 December 2026)
 
 - **Startup remains mixed:** the recorded 3.415-second launch fails the 3-second
