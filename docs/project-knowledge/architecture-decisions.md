@@ -1429,3 +1429,15 @@ through 4409, the client must use a supported Moonraker/Klipper agent. This
 preserves native authentication and avoids claiming a 404 was a successful
 upload. The installed Orca build's selectable agent list and post-change upload
 remain unverified; do not modify the user's local Orca profile without direction.
+
+## Master Assignment 05 — keep Orca API host separate from Device UI
+
+The Orca printer agent's API host and the Device UI URL are separate endpoints.
+Keep Creality's native agent pointed at the bare printer address/native API
+(port 80) when preserving its CFS enumeration, filament mapping, and native
+print-preparation flow; the Device UI may independently use Full Fluidd 4408
+or Full Mainsail 4409. A Moonraker agent must instead target native Moonraker
+7125 or a frontend path that transparently forwards Moonraker routes. Do not
+make either frontend imitate Creality's API. Moonraker `box` slot discovery is
+not sufficient evidence that the full Creality CFS selection and mapping
+workflow is implemented.

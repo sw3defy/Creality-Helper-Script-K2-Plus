@@ -3152,3 +3152,28 @@ Prior physical uploads through the standard Moonraker API on both 4408 and
 single forwarding and response preservation. No Orca UI session or config
 change was made. An actual Orca upload using a Moonraker/Klipper host agent
 remains unverified until the owner selects that mode in the client.
+
+## Master Assignment 05 — Orca agent protocol and CFS source review (13 December 2026)
+
+**Source review, not target verification:** official OrcaSlicer v2.5.1's
+Creality agent uses the native `/info` REST route, Creality `boxsInfo` WebSocket
+query, `/upload/<filename>`, and native `colorMatch` plus `multiColorPrint`
+WebSocket preparation. Its Device UI setting is separate and can point to
+Full Fluidd 4408 or Full Mainsail 4409. With no explicit port, the HTTP URL
+formed from the bare printer address defaults to port 80.
+
+Official OrcaSlicer v2.5.1's Moonraker agent queries
+`/printer/objects/query?box` and translates returned slot/material/color fields
+into its filament-system payload. Its inspected print path performs Moonraker
+upload and a generic `SDCARD_PRINT_FILE`; no native Creality CFS mapping or
+preparation request was found in that agent. Upstream issue #14191 describes
+Moonraker CFS send-dialog slot mapping as a separate feature and marks its
+requested implementation not planned. Inventory sync therefore does not
+establish end-to-end K2 CFS mapping support.
+
+Current Helper Script Mainsail source proxies only the explicit Moonraker
+HTTP prefixes and WebSocket to port 7125. It does not expose Creality `/info`,
+`/upload/...`, or the Creality printer WebSocket. The Fluidd 4408 route and
+camera route change do not alter native port 80 by design. The two frontend
+ports can remain presentation-only without emulating the Creality API. No
+printer or installed Orca UI was contacted for this review.

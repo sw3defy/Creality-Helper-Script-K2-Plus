@@ -1647,3 +1647,22 @@ upload-only retest. Exact host-mode availability and a fresh Orca upload remain
 describes the same Creality-K2 `crealityprint` versus local Moonraker API
 mismatch for a different Orca version (2.4.2); it corroborates the API-mode
 interpretation but does not establish this installed build's UI behavior.
+
+## Master Assignment 05 — CFS dialog absent and API/UI host mismatch (13 December 2026)
+
+The owner confirms Orca did not show a CFS filament selection dialog before
+upload. Earlier local profile/log review found the 4409 entry using
+`printer_agent_id=crealityprint` while Creality-specific requests received
+404 through Mainsail. This matches the upstream failure pattern where a
+frontend port is used as the Creality API host: `/info` receives dashboard
+HTML or 404, CFS/model detection fails, and Creality CFS handling cannot run.
+The exact profile and URL at the newly reported Moonraker-agent 404 are not
+available; if Moonraker mode uses a bare IP, it defaults to port 80 instead of
+7125/4409. Do not expand frontend routes to impersonate Creality APIs.
+
+The owner-reported pre-upload dialog failure is a separate open compatibility
+failure. Official v2.5.1 source supports Creality native mapping in its
+Creality agent; Moonraker `box` data synchronization alone is not evidence that
+the same mapping is transmitted under the Moonraker agent. The installed
+Orca build `02.00.00.31` is not mapped to an upstream release, and actual
+behavior remains unverified.

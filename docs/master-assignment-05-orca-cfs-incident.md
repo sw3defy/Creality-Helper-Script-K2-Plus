@@ -85,3 +85,70 @@ No printer contact, file change, service operation, CFS movement, or test
 reproduction was performed for this checkpoint. The Home-Z safety hold and all
 existing motion restrictions remain active. See the project test register for
 the associated evidence classifications and the pending next step.
+
+## Orca host-agent and native CFS workflow (offline source review, 13 December 2026)
+
+The owner confirms the CFS filament-selection dialog was absent before upload.
+This is a distinct pre-upload compatibility failure; it is not caused by the
+later missing-file print-start failure.
+
+Orca's Creality-specific agent and its Device UI use separate settings and
+protocols. In the official Orca v2.5.1 source, the Creality agent probes the
+printer's native `/info` endpoint by appending `/info` to its API host (an
+unqualified `http://<printer-ip>` therefore uses port 80). For a CFS-capable
+model, it reads native `boxsInfo` over Creality's dedicated WebSocket, uploads
+to `/upload/<encoded-name>`, and its multi-color start path sends the selected
+`colorMatch` list and `multiColorPrint` preparation through that native
+WebSocket. The independent Device UI field may point at Full Fluidd 4408 or
+Full Mainsail 4409. These source-level findings describe the official upstream
+implementation; the owner's installed build identifier `02.00.00.31` has not
+been mapped to an upstream Orca release.
+
+The official Moonraker agent uses a different path. In Orca v2.5.1 it can query
+native Moonraker `/printer/objects/query?box` and convert reported CFS slot,
+material and color fields into Orca's filament-system payload. Its inspected
+print path uploads through Moonraker and starts with `SDCARD_PRINT_FILE`; no
+Creality `colorMatch`/`multiColorPrint` sideband operation was found in that
+agent source. Upstream issue #14191 separately describes the missing
+Moonraker CFS send-dialog slot mapping and reports that its requested mapping
+implementation was not planned. Thus Moonraker CFS inventory synchronization
+must not be treated as proof of the complete native K2 CFS selection,
+mapping-transmission, or print-preparation workflow.
+
+The previously owner-reported working profile—API host `192.168.50.247` and
+Device UI `192.168.50.247:4409`—matches the Creality-agent separation: native
+API host on the printer address, dashboard-only URL on 4409. Selecting the
+Moonraker agent while leaving the API host unqualified instead directs its
+Moonraker requests to the default HTTP port 80, not native Moonraker 7125 or a
+Moonraker frontend proxy. A Moonraker agent configured for 4409 should use
+Moonraker's standard routes, not Creality `/info` or `/upload` routes.
+
+Current source confirms Mainsail 4409 forwards only the explicit Moonraker
+HTTP prefixes `/printer`, `/api`, `/access`, `/machine`, and `/server`, and
+tunnels `/websocket` to native Moonraker 7125. It does not proxy Creality
+`/info`, `/upload/...`, or Creality's separate printer WebSocket. Full Fluidd's
+4408 presentation preserves native nginx API/WebSocket locations while
+replacing only the frontend document-root presentation; the camera route
+transformer is constrained to the unique 4408 server block. No reviewed
+implementation change routes the Creality API through either frontend port or
+changes native port 80. The native API and the two dashboard routes can remain
+independent; no API emulation or route expansion is justified by this evidence.
+
+The owner-reported HTTP 404 while testing the Moonraker agent is consistent
+with an API-host/agent mismatch if the Moonraker agent was pointed at bare
+`192.168.50.247` (port 80), but the exact request URL/path and effective
+profile at that failed attempt are unavailable. The earlier retained Orca
+profile/log evidence independently recorded `printer_agent_id=crealityprint`
+and Creality `/upload/...` / server-info requests returning 404 through port
+4409. These are protocol-routing observations; they do not prove that native
+port 80 changed. No target endpoint or printer was queried for this review.
+
+**Interim finding:** the most direct route to preserve the full native CFS
+selection and preparation behavior is the Creality-specific agent with API
+host set to the bare printer address (native port 80) and Device UI separately
+set to 4409. This is source-backed and consistent with the previously
+owner-reported working field layout, but not freshly verified in the installed
+Orca build. Full CFS acceptance remains blocked until that exact build exposes
+and completes the pre-upload selection/mapping flow, or an equivalent native
+workflow is demonstrated without bypassing Creality's mapping path. Do not
+substitute generic Moonraker upload success for this acceptance.

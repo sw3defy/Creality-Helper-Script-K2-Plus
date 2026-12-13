@@ -37,20 +37,44 @@
   recovery verification? The current trace alone does not demonstrate a safe
   eliminable phase.
 
-### Bounded Orca upload-only acceptance procedure
+### Orca API host and CFS acceptance procedure
 
-In OrcaSlicer Preferences → Developer → Experimental Features, enable **Use
-printer agents instead of print hosts** if that setting is present. In the K2
-Plus printer preset's advanced settings, choose the built-in **Moonraker**
-Printer Agent and use the printer's address with port `4409` as the connection
-host. The Device UI address may also point to `http://<printer-address>:4409`.
-Run the connection test, save the preset, then upload one uniquely named
-harmless G-code fixture with the upload-only action. Confirm it appears in
-Mainsail's G-Code list and native Moonraker reports it without issuing a print
-start. Confirm the printer remains standby. Remove only that exact test file
-after verifying its unique name; do not use a print action. If the installed
-build does not expose a Moonraker agent, stop and capture the version and UI
-options; do not change the server or select Creality Print as a workaround.
+Keep API host and Device UI separate. To preserve native Creality CFS
+selection/mapping, the expected source-supported profile is the Creality
+agent with bare printer IP as API host and `http://<printer-ip>:4409` as Device
+UI. The owner previously reported that field combination worked; the actual
+installed Orca build's present dialog behavior remains pending. Do not route
+the Creality API through Mainsail or synthesize its responses.
+
+For a separate **upload-only Moonraker API test** (not CFS mapping acceptance),
+select the built-in Moonraker/Klipper agent if available and set the API host
+to `http://<printer-ip>:4409` or native Moonraker `http://<printer-ip>:7125`;
+the Device UI may independently remain on 4409. Verify the saved agent and
+effective URL, run connection test, then upload one uniquely named harmless
+G-code fixture without print-start. Confirm list/metadata and standby state;
+remove only that fixture after verifying its unique name. This does not
+accept native Creality CFS selection or mapping.
+
+Full CFS acceptance requires observing a selection dialog before upload, live
+slot/material/color data from the native source, the user's explicit mapping,
+and evidence that the chosen mapping reaches native Creality print preparation.
+No printing or CFS actuation may be used for this assignment; keep physical
+print acceptance separately authorized.
+
+## MA05 — host/API route questions
+
+- The exact URL/path and effective host type at the newly owner-reported
+  Moonraker-agent HTTP 404 remain unavailable. Determine whether the API host
+  field was bare IP (port 80), `:4409`, or `:7125`, and retain the failing
+  request/log response before proposing a server change.
+- The owner's Orca build `02.00.00.31` is not mapped to an upstream Orca
+  version/source tag. Confirm whether it exposes a pre-upload CFS mapping
+  dialog and whether its Moonraker agent transmits slot mappings; current
+  upstream v2.5.1 source is not proof of this build.
+- No evidence shows native port 80 routing changed in Full Fluidd, Mainsail,
+  or Camera Support changes. The previously working Creality API host + Device
+  UI field layout is owner-reported historical behavior; this offline review
+  did not issue a current target request.
 
 ## Master Assignment 04 — corrective performance update pending (12 December 2026)
 
