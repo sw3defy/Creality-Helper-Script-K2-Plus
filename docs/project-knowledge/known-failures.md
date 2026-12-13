@@ -1702,3 +1702,24 @@ was metadata-processed under the configured gcodes path only after Klipper
 had shut down; this cannot prove the first upload used that path or was visible
 to Klipper. Do not alter native Klipper in this assignment or reproduce the
 failure with a print-start command.
+
+## MA05 — slot-1 CFS retraction and auto-load failure repeated after full reboot (13 December 2026)
+
+The owner reports the same slot-1 white-filament pull-out during CFS startup
+after a complete printer reboot, and now reports that inserting filament to
+its normal limit does not trigger automatic loading. Slots 2–4 reportedly
+tested correctly. Current read-only target state remains CFS-connected, but
+the native Moonraker `box` and filament-state projections do not expose usable
+slot-presence transitions or per-slot feeder-motor health. The general
+Klipper toolhead filament sensor is unrelated to slot-specific CFS detection.
+Klippy repeatedly logs the native label `RETRUDE_ERR2[0x14]`, whose exact K2
+meaning is not established by the available source. Treat this as a repeated
+native-reported CFS state, not a root-cause diagnosis.
+
+The targeted CFS configuration files match their ROM counterparts; the known
+`printer.cfg` difference remains outside this targeted check. No Helper Script
+direct CFS actuation path was found in the reviewed runtime source, but this
+does not rule out indirect influence. Do not test by loading/retracting,
+clearing errors, restarting services, or resetting CFS state. Cause remains
+unresolved among slot sensor, feeder/connection, firmware/device state,
+persistent state, and indirect integration influence.

@@ -1427,3 +1427,24 @@ authorized or justified by these observations.
 - The first upload's multipart root/path, response body, file-list result, and
   publication/index timing remain absent; the initial virtual-SD missing-file
   cause remains unknown.
+
+## MA05 — CFS slot-1 issue after complete reboot (13 December 2026)
+
+- The owner reports a second complete-reboot episode: CFS initialization again
+  fully retracted the white filament in slot 1 (1A); normal insertion now does
+  not trigger automatic loading. Slots 2–4 reportedly passed their test.
+- The latest read-only Moonraker projection shows connected/enabled CFS and T1
+  connected, but no T1–T4 sensor-presence values. The native filament-state
+  endpoint populates only T1 with connection/material metadata and no physical
+  presence result. No read-only field reports per-slot feeder-motor readiness.
+- Klippy logs repeatedly label a native state `RETRUDE_ERR2[0x14]`, including
+  during startup. The meaning and causal relation to the owner's physical
+  observation are unknown. The exact initialization command and slot-1
+  sensor-transition trace are not available in the captured logs.
+- Targeted `box.cfg`, `gcode_macro.cfg`, `motor_control.cfg`, and
+  `printer_params.cfg` hashes match ROM. The known `printer.cfg` difference
+  was not reclassified in this task. This is not a full integrity audit.
+- Needed to separate sensor from feeder or firmware/state behavior: a
+  non-actuating, slot-specific native sensor diagnostic and a native decoder
+  for the logged state on this exact firmware/CFS revision. Do not create this
+  evidence by restarting, clearing state, or moving filament.

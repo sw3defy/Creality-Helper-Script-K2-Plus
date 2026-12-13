@@ -3273,3 +3273,41 @@ explicit load/retract command was captured. This does not explain the
 owner-reported slot-1 retraction or rule out a compiled native initialization
 routine. No CFS actuation, service restart, or machine-control request was
 performed.
+
+## MA05 — targeted read-only CFS evidence after the latest full reboot (13 December 2026)
+
+The owner reports that after a complete printer reboot the CFS initialization
+again pulled the white filament in slot 1 (1A) fully out, and normal insertion
+no longer triggered automatic loading in that slot; the owner reports slots
+2–4 tested correctly. This is owner-observed physical evidence, not an action
+performed by Codex.
+
+In a targeted read-only query after the reboot, Moonraker reported standby and
+idle timeout `Ready`; the CFS `box` object reported connected/enabled. T1 was
+the only slot with a populated connection/material record in the separate
+native filament-state endpoint. The Moonraker `box` projection reported T1
+connected but gave no `filament_detected` value; T2–T4 also had no presence
+value in that projection. The generic toolhead filament switch was disabled
+and false. No exposed field identified individual CFS feeder-motor readiness.
+The general `motor_control.motor_ready` field describes printer motion, not
+the CFS feeder. Empty native motor-error detail objects therefore do not prove
+the CFS feeder is healthy.
+
+The latest captured Klippy log records Klippy ready around 17:30:38 local
+target time and repeatedly logs the native state label `RETRUDE_ERR2[0x14]`
+during/after startup. The label is evidence that the native CFS path reported
+that state; its cause is not decoded by the available source. Unofficial
+reverse-engineered notes for a different K1C CFS/firmware variant use a
+different numeric code, so they are not used to interpret this target's suffix
+([reference](https://github.com/tomaspakosta/k1c-cfs-klipper)). No direct
+slot-1 physical sensor or motor diagnostic was exposed, and the logs do not
+establish the exact movement command that led to the owner's observation.
+
+Targeted active-versus-ROM file hashes matched for `box.cfg`,
+`gcode_macro.cfg`, `motor_control.cfg`, and `printer_params.cfg`.
+`printer.cfg` remained different, consistent with the previously documented
+unresolved approved native delta; this comparison is not a comprehensive
+stock-integrity audit. No file, setting, service, or hardware state was
+changed. This evidence narrows the symptom to a repeatable, slot-1-specific
+native report/behavior but cannot distinguish sensor, feeder/connection
+hardware, firmware, persistent state, or an indirect integration influence.

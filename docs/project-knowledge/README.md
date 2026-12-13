@@ -4,16 +4,20 @@
 
 The owner reports that, after the OrcaSlicer print-start failure and a manual
 Klipper/Moonraker restart, native CFS initialization pulled white filament
-completely out of slot 1 while slots 2–4 tested correctly. The attached logs
-end before that restart and contain no post-restart CFS sequence. The first
+completely out of slot 1 while slots 2–4 tested correctly. The owner later
+reports the same slot-1 pull-out and a new failure to auto-load after a complete
+printer reboot. The supplied print-failure logs ended before the first restart;
+the latest reboot logs were inspected read-only and still do not decode the
+slot-specific error or movement cause. The first
 Orca print-start failure is a virtual-SD file-list `KeyError` followed by a
 `current_file=None` exception and Klipper shutdown; it is not evidence that a
 print or its CFS selection macros began. A direct causal link to the later
 slot-1 retraction is unsupported, and the root cause remains unresolved.
 Current Helper Script CFS metadata integration uses read-only native status
 queries; no direct CFS write path was identified in reviewed code. No target
-access or CFS action was performed in this checkpoint. Read the dedicated
-[MA05 incident checkpoint](../master-assignment-05-orca-cfs-incident.md) and
+files or services were changed and no CFS action was performed; targeted
+read-only target queries and log/hash inspection were performed. Read the
+dedicated [MA05 incident checkpoint](../master-assignment-05-orca-cfs-incident.md) and
 the latest test-register entry for scope, provenance, and missing evidence.
 
 Offline route review finds no Helper Script change to native Creality API

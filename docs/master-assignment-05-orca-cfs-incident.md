@@ -299,3 +299,57 @@ bounded window. These records do not explain the owner's observed slot-1
 retraction and cannot exclude compiled native initialization behavior. No CFS
 actuation was performed. The route checks are targeted live checks, not a
 comprehensive stock-file hash audit.
+
+## MA05 — repeated slot-1 CFS symptom after full reboot (13 December 2026)
+
+**Owner-reported physical result:** after a complete printer reboot, the native
+CFS initialization again pulled white filament in slot 1 (1A) completely out.
+The owner also reports that inserting filament to its normal physical limit no
+longer triggers automatic slot-1 loading. Slots 2–4 reportedly completed the
+initialization test correctly. This establishes repeatability of the reported
+slot-1 symptom across the two observed restart episodes; Codex did not actuate
+the CFS or reproduce the behavior.
+
+**Direct read-only target observations after that reboot:** Moonraker reported
+`print_stats=standby`, idle timeout `Ready`, and a top-level connected/enabled
+`box`. Its `box` projection gave T1 `state=connect`, `mode=0`, and
+`filament_detected=None`; T2–T4 were `None`/`-1` and also had no presence value.
+The native read-only `/printer/filament_state_get` endpoint returned only a T1
+entry with a connection count and numeric material field. It did not expose a
+per-slot presence transition or per-slot feeder-motor status. The generic
+`filament_switch_sensor filament_sensor` was disabled and false; it is the
+toolhead sensor, not proof about a CFS slot sensor. Native `motor_control`
+reported printer motion `motor_ready=true` and `is_homing=false`, which is not
+CFS feeder-motor telemetry. The native motor-error and motor-cut detail GETs
+returned empty objects; their scope does not establish CFS motor health.
+
+**Latest reboot log evidence:** Moonraker logged Klippy becoming ready at
+approximately 17:30:38 local target time. The bounded Klippy startup window
+contains repeated parser/Serial_485 records and seven log entries naming
+`RETRUDE_ERR2[0x14]`; subsequent status logging continues to include that state
+label through the later captured log tail. This is a native-reported state
+label, not a decoded diagnosis. Unofficial reverse-engineered notes for a
+different K1C CFS/firmware variant use a different numeric code, so those notes
+are not used to interpret this target's suffix ([reference](https://github.com/tomaspakosta/k1c-cfs-klipper)).
+The captured log does not establish which
+initialization command, if any, caused the physical pull-out.
+
+**Configuration and ownership scope:** targeted read-only SHA-256 comparisons
+show the active `box.cfg`, `gcode_macro.cfg`, `motor_control.cfg`, and
+`printer_params.cfg` match their ROM counterparts. `printer.cfg` differs, as
+already recorded in prior approved-reference work; this targeted check did not
+reclassify that difference or constitute a comprehensive integrity audit. No
+printer file or service was changed. The reviewed Helper Script runtime path
+reads native Moonraker state and no direct Helper Script CFS actuation path was
+identified; indirect influence is not excluded by source review alone.
+
+**Assessment:** repeatability after reboot makes a transient process-only
+state explanation less sufficient, but does not distinguish a slot-specific
+sensor, feeder/connection mechanism, native firmware/device state, persistent
+state, or an indirect integration trigger. The read-only APIs do not expose
+enough per-slot telemetry to determine whether slot 1's physical sensor or
+feeder motor is working. Do not reset persistent state, clear an error, repeat
+slot tests, load/retract filament, or use a CFS control to diagnose it. Keep
+slot-1 automatic-loading acceptance blocked pending a native Creality
+diagnostic or other non-actuating evidence that can distinguish sensor input
+from feeder response.
