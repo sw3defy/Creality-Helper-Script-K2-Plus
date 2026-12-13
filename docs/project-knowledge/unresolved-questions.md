@@ -1467,3 +1467,27 @@ authorized or justified by these observations.
   owned service boot links follow native Klipper/Moonraker. Whether transient
   resource contention can influence CFS initialization remains unmeasured and
   unproven; current evidence does not establish it as a cause.
+
+### MA05 update — feeder activation and recovery (13 December 2026)
+
+- Owner reports slot-1 removal/insertion is reflected by both CFS indicator and
+  touchscreen, but the feeder motor is silent on reinsertion. This shows the
+  observed presence/status path works; the separate hub sensor, preload trigger,
+  feeder command, and motor/driver response remain unknown.
+- The K2-series manual expects automatic loading after insertion until the
+  feeder pulls. No exact native recovery procedure is documented in the
+  retained target evidence for `RETRUDE_ERR2[0x14]`.
+- Does the state inhibit automatic preload, or is no preload request being
+  generated? Is the feeder command sent but not executed? What is the slot-1
+  hub sensor state? These require a Creality-supported read-only decoder or
+  exact firmware-specific diagnostic; existing Moonraker projections do not
+  expose them.
+- Ask Creality support to map the exact state for K2 Plus firmware 1.1.8.0,
+  establish whether it persists or is recomputed, identify whether it blocks
+  preload, provide non-actuating readings for inlet/hub/command/result, and
+  specify whether any recommended clear/retry/reset can move filament.
+- Until that answer exists, do not use touchscreen Load/Extrude/Retract, retry,
+  clear/reset the state, repeat insertion, restart services, or reboot. Any
+  support-directed movement test needs a separate exact owner approval. No
+  direct Helper Script actuation was found; indirect resource effects remain
+  unmeasured.

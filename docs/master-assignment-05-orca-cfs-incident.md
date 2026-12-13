@@ -398,3 +398,73 @@ command causing CFS initialization, but does not exclude resource contention or
 prove event causation. Native CFS initialization remains in Creality's Klipper
 and device integration. No native change, service restart, or CFS actuation was
 made.
+
+## MA05 — slot-1 presence signal works, automatic feeder stays silent (13 December 2026)
+
+**New owner-reported physical observation:** the owner manually removed and
+reinserted the white filament in slot 1. Removal turned off the corresponding
+CFS indicator and the touchscreen reported no filament. Reinsertion illuminated
+the indicator and the touchscreen reported filament present. The owner confirms
+the feeder motor was completely silent on reinsertion. These observations
+support that the slot-presence/status path detects and reports those transitions
+in this event. They make a completely failed inlet presence input less likely,
+but do not verify its entire sensing circuit, the separate hub sensor, preload
+request processing, feeder drive electronics, or forward motor operation.
+
+Creality's K2-series instructions say to align filament with the slot tube and
+push until the system pulls it, after which it should automatically load
+([K2-series CFS loading instructions](https://wiki.creality.com/zh/k2-flagship-series/cfs-filament); [K2 Plus user guide](https://wiki.creality.com/en/k2-flagship-series/k2-plus)). The reported illuminated/present state with no feeder sound is therefore a failure of the documented expected loading behavior, not evidence that the slot is empty.
+
+### What the repeated retract state does and does not establish
+
+The compiled K2 Plus 1.1.8.0 wrapper evidence already recorded above places
+`RETRUDE_ERR2` in retract/exit-path state vocabulary. The new observation does
+not decode `[0x14]`, establish that this state is latched, or prove that it
+suppresses the automatic-feed trigger. The same label's recurrence after a
+complete reboot could be persistent state or a state newly reported/recomputed
+during initialization; existing logs do not distinguish these. No available
+read-only API exposes the per-slot feeder command/drive result or hub sensor
+state. The owner's earlier report that startup pulled the filament out proves
+only that reverse-direction movement occurred then; it does not prove the
+feeder or driver can now move forward.
+
+Creality's public feed codes provide useful *stage vocabulary*, not a mapping
+for this native state: FR2835 describes the loader-to-hub segment, FR2836 the
+hub-to-extruder-detector segment, and FR2865 an exit/feed failure. None of the
+available official material maps `RETRUDE_ERR2[0x14]` to one of these codes or
+to an autoload inhibit ([Creality general error-code list](https://wiki.creality.com/en/printers-general-documents); [FR2836 details](https://wiki.creality.com/en/printers-general-documents/FR2836)).
+
+### Bounded diagnostic and recovery proposal — approval required before actuation
+
+1. **Do not retry or clear the condition now.** Avoid touch-screen Load/Extrude/
+   Retract, repeated insertion, a CFS test, a service restart, or a reboot. Each
+   could command feeder/hub motion, and no model-specific recovery for this
+   exact state has been verified.
+2. **Ask Creality support for a K2 Plus, firmware 1.1.8.0-specific answer** to
+   these four points: decode `RETRUDE_ERR2[0x14]`; whether that state blocks
+   automatic preload; how to obtain non-actuating readings for 1A inlet state,
+   hub state, preload request/feeder command, and feeder result; and the
+   approved recovery sequence, including whether any “clear”, “retry”, or
+   reset command moves filament. Send the existing logs and the chronology
+   (reboot retraction, slot indicator/touchscreen transitions, silent feeder).
+3. If support supplies a **read-only** diagnostic, capture one bounded sample
+   for 1A and a known-working slot, with timestamps and the exact LED color/
+   flash pattern; do not generate a new movement event to obtain it. The LED
+   color and rhythm were not recorded in the owner's report, so “illuminated”
+   alone cannot classify slot-versus-hub state.
+4. Only after Creality identifies an approved motion-producing recovery, obtain
+   separate owner approval for that exact step. If a single native load test is
+   later authorized, observe the native error, 1A LED, screen state, and
+   support-approved feeder/hub diagnostics; stop immediately on another
+   unexpected retraction, grinding, or fault. Do not substitute generic retry,
+   error-clear, or power-cycle instructions.
+
+**Cause remains unresolved.** Current evidence shifts priority from a wholly
+dead presence sensor toward the automatic activation/gating path, an unobserved
+hub/secondary state, feeder command/drive, or a native persistent/runtime
+condition. It cannot determine whether firmware withheld the command or the
+motor path failed to execute it. The prior source review found no direct Helper
+Script CFS/Serial_485 command path and showed add-on boot links after native
+Klipper/Moonraker; no evidence proves an indirect Helper Script cause, and
+resource influence remains unmeasured. No printer operation was performed for
+this follow-up.

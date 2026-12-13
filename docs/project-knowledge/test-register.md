@@ -2125,3 +2125,13 @@ This remains an interim MA05 record; HFR stays 0/3 because no test assignment wa
 | Slot-1 passive discriminator | **PROCEDURE PREPARED, NOT PERFORMED:** compare current 1A LED and touchscreen presence indication with slots 2–4 without inserting or moving filament. | No current LED observation is recorded. Published regional support's confirmation requires movement and is excluded; refer mechanical diagnosis to Creality support. |
 | Helper Script indirect-effects review | **PARTIAL, SOURCE/RUNTIME ORDER REVIEW:** no direct CFS/Serial_485 command path was found in the add-on runtime reviewed; observed Helper Script boot links follow native Klipper/Moonraker links. | No causal Helper Script contribution is established or excluded; resource contention is unmeasured. |
 | Assignment status | **IN PROGRESS:** no movement, CFS actuation, service restart, reset, or configuration change occurred. | This checkpoint does not complete MA05 and does not advance HFR; HFR remains 0/3. |
+
+### MA05 — slot-1 presence detection and silent feeder follow-up (13 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Slot-1 presence reporting | **OWNER-REPORTED PASS, LIMITED:** removal extinguished the CFS indicator and touchscreen showed absent; reinsertion illuminated the indicator and touchscreen showed present. | Confirms the observed slot presence/status path only; not hub or secondary sensors, full sensor circuitry, preload processing, or motor health. |
+| Automatic feeder on reinsertion | **OWNER-REPORTED FAIL:** feeder motor was completely silent after reinsertion despite the indicator and touchscreen reporting filament. | Conflicts with Creality's K2-series documented automatic-load behavior. No repeat test was requested or performed. |
+| `RETRUDE_ERR2[0x14]` inhibition | **UNKNOWN:** existing K2 Plus 1.1.8.0 wrapper strings indicate retract/exit-path vocabulary, but no evidence proves a persistent latch or automatic-feed inhibit. | Recurrence after reboot cannot distinguish stored state from a newly reported/recomputed state. K1/K1C protocol values are not applied. |
+| Native recovery procedure | **BLOCKED/PENDING SUPPORT:** no firmware-specific safe clear/retry procedure is verified. | Any clear/retry/load/reset may move the feeder. Ask Creality to decode state and provide non-actuating status plus approved recovery before any operation. |
+| Helper Script causation | **UNRESOLVED:** source review found no direct CFS/Serial_485 commands; indirect resource influence is unmeasured. | No causal claim. No printer operation or code test occurred; HFR remains 0/3. |

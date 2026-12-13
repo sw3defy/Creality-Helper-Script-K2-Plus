@@ -3340,3 +3340,31 @@ Observed target boot links place native Klipper/Moonraker before the owned
 Fluidd/Mainsail/Camera services. Reviewed add-on runtime paths have no direct
 CFS or Serial_485 command. Indirect resource effects are not excluded; no
 causal Helper Script contribution is demonstrated.
+
+### MA05 — slot-1 presence transition with silent feeder (13 December 2026)
+
+**Owner-reported:** manual removal extinguished the slot-1 CFS indicator and
+the touchscreen reported no filament; reinsertion illuminated the indicator
+and the touchscreen reported filament present. The feeder motor was silent on
+reinsertion. This supports that slot-presence/status detection and reporting
+worked for the observed transitions; it makes a completely dead presence input
+less likely. It does not prove the full inlet circuit, hub/secondary sensor,
+automatic preload trigger, or feeder drive is healthy.
+
+Creality's K2-series CFS instructions describe automatic loading after the
+filament is inserted until the system pulls it. The silent feeder is a real
+failure against that expected behavior. Earlier owner-reported startup
+retraction establishes only that reverse-direction movement happened then, not
+that forward drive works now.
+
+The compiled K2 Plus wrapper and logs do not establish that
+`RETRUDE_ERR2[0x14]` is a persistent fault latch or inhibits preload. Its
+reappearance after reboot could be persistent or newly reported during
+initialization; no retained evidence separates these. The native status paths
+previously reviewed do not expose per-slot hub state, preload request, or
+feeder command/result. Creality's public FR2835/FR2836/FR2865 descriptions
+identify broad filament-path stages but do not decode this native state.
+Diagnosis remains unresolved between native gating/initialization, secondary
+sensor state, feeder command/drive, persistent/runtime state, or an indirect
+integration effect. No direct Helper Script CFS/Serial_485 command path was
+found; indirect resource effects remain unmeasured.

@@ -1742,3 +1742,17 @@ inlet sensor. The owner has not supplied the matching current 1A LED/display
 indication. The article's confirmation step moves filament/tube and its repair
 step disassembles the module; those actions remain excluded. This is a
 prioritized support lead, not a confirmed fault.
+
+### MA05 update — slot input reports correctly, automatic feed remains failed (13 December 2026)
+
+The owner now reports that removing slot-1 filament turns off its CFS
+indicator and touchscreen presence state, while reinsertion turns both back
+on. The feeder motor is completely silent on reinsertion. This supersedes the
+earlier missing-observation note for slot-presence reporting and makes a
+completely failed inlet presence input less likely. It does not verify the hub
+sensor or activation/drive path. Creality's K2-series instructions expect
+automatic loading on insertion; the owner-observed result is a functional
+failure. `RETRUDE_ERR2[0x14]` may be relevant, but no available K2-specific
+evidence proves it is a sticky lockout or that it suppresses preloading. Do not
+recommend inlet-module replacement, reset, retry, error clearing, or another
+CFS movement without model-specific evidence and separate approval.
