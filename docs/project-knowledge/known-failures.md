@@ -1723,3 +1723,22 @@ does not rule out indirect influence. Do not test by loading/retracting,
 clearing errors, restarting services, or resetting CFS state. Cause remains
 unresolved among slot sensor, feeder/connection, firmware/device state,
 persistent state, and indirect integration influence.
+
+### MA05 — slot-1 CFS fault semantics and triage (13 December 2026)
+
+The owner reports repeated slot-1 retraction after full reboot and no automatic
+take-up when filament is inserted, while slots 2–4 reportedly work. Static
+strings from the installed 1.1.8.0 `box_wrapper` establish that `RETRUDE_ERR2`
+is in the native retract-state vocabulary; its error entries key865 and key849
+say “retrude error, failed to exit connections.” Creality's public FR2865 entry
+describes filament failing to exit the extruder. The direct mapping from this
+logged instance to either message key/FR2865 and the bracketed argument's
+meaning remain unproven. Do not label it an inlet-sensor or feeder-motor fault.
+
+The closest specific symptom match found is the Creality regional distributor's
+TL4856 article: filament present at the inlet but no automatic take-up and an
+empty-slot indication is attributed there to a worn or jammed independent
+inlet sensor. The owner has not supplied the matching current 1A LED/display
+indication. The article's confirmation step moves filament/tube and its repair
+step disassembles the module; those actions remain excluded. This is a
+prioritized support lead, not a confirmed fault.

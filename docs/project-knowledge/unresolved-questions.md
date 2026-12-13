@@ -1448,3 +1448,22 @@ authorized or justified by these observations.
   non-actuating, slot-specific native sensor diagnostic and a native decoder
   for the logged state on this exact firmware/CFS revision. Do not create this
   evidence by restarting, clearing state, or moving filament.
+
+### MA05 — unresolved native CFS state mapping and slot-1 diagnosis
+
+- The K2 Plus 1.1.8.0 native wrapper's retract-state strings give the best
+  supported semantic category for `RETRUDE_ERR2`: a retract failed to exit the
+  connections/filament path. The exact mapping of the logged state and its
+  bracketed argument to the native error table/slot is still unavailable.
+  Creality FR2865 is consistent public wording (“filament failed to exit
+  extruder”), not a proven direct mapping.
+- The current 1A LED and touchscreen slot-presence indication have not been
+  passively recorded. Compare them with slots 2–4 before any movement. A
+  physically present filament shown as empty/no auto-feed would match regional
+  Creality support guidance for a worn/jammed CFS inlet sensor, but diagnosis
+  requires Creality support because the published confirmation step moves
+  filament and tube. Do not perform that step under this hold.
+- No direct Helper Script CFS/Serial_485 actuation path was found and observed
+  owned service boot links follow native Klipper/Moonraker. Whether transient
+  resource contention can influence CFS initialization remains unmeasured and
+  unproven; current evidence does not establish it as a cause.

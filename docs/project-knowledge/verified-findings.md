@@ -3311,3 +3311,32 @@ stock-integrity audit. No file, setting, service, or hardware state was
 changed. This evidence narrows the symptom to a repeatable, slot-1-specific
 native report/behavior but cannot distinguish sensor, feeder/connection
 hardware, firmware, persistent state, or an indirect integration influence.
+
+### MA05 — targeted K2 Plus native CFS error-source review (13 December 2026)
+
+Read-only inspection of the installed firmware 1.1.8.0 Creality Klipper
+`box_wrapper` found the `RETRUDE_ERR2` state string. That same binary contains
+native message-table entries key865 and key849, both phrased as a retract error
+that “failed to exit connections.” This supports a retract/exit-path error
+category, not a decoded sensor, motor, or root-cause diagnosis. The target's
+bracketed argument and one-to-one mapping from this state to either message key
+are not established.
+
+Creality's [general error-code list](https://wiki.creality.com/en/printers-general-documents) defines FR2865 as filament failing to exit
+the extruder. Treat this as consistent user-facing context, not a proven direct
+translation of the exact logged state. Do not apply a different K1C CFS
+protocol's numeric table to this K2 Plus firmware.
+
+The owner-reported repeated slot-1 pull-out and failure to auto-take-up remains
+unresolved. Prior native Moonraker reads did not expose per-slot inlet sensor
+transitions or feeder-motor readiness. Creality's published LED semantics and
+regional distributor support guidance provide a passive next discriminator:
+compare the present 1A LED/display with slots 2–4 without inserting or moving
+filament. The distributor's empty-indication/no-auto-take-up symptom matches
+an inlet sensor worn/jammed diagnosis, but its physical confirmation and repair
+steps require movement/disassembly and are not authorized here.
+
+Observed target boot links place native Klipper/Moonraker before the owned
+Fluidd/Mainsail/Camera services. Reviewed add-on runtime paths have no direct
+CFS or Serial_485 command. Indirect resource effects are not excluded; no
+causal Helper Script contribution is demonstrated.

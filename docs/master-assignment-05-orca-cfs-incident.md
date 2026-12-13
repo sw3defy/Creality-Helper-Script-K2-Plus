@@ -353,3 +353,48 @@ slot tests, load/retract filament, or use a CFS control to diagnose it. Keep
 slot-1 automatic-loading acceptance blocked pending a native Creality
 diagnostic or other non-actuating evidence that can distinguish sensor input
 from feeder response.
+
+## MA05 — native meaning of the CFS retract state (13 December 2026)
+
+**Targeted native binary inspection:** read-only `strings` inspection of the
+installed firmware 1.1.8.0 Creality Klipper `box_wrapper.cpython-39.so` found
+the native state name `RETRUDE_ERR2`. The same compiled wrapper contains
+Creality message entries key865 and key849, each worded “retrude error, failed
+to exit connections.” This directly establishes the wrapper's retract/exit
+failure vocabulary. It does **not** prove which key is emitted for the observed
+state, what the bracketed argument encodes, or which component caused it.
+
+Creality's [general error-code list](https://wiki.creality.com/en/printers-general-documents) separately defines FR2865 as “Feed issue,
+filament failed to exit extruder.” This is consistent user-facing context, but
+no available source or captured event maps the exact logged `RETRUDE_ERR2`
+instance one-to-one to FR2865. A community table for a different K1C CFS and
+firmware uses different numeric definitions and is not applied here.
+
+The saved Klippy log repeatedly reports the retract state during native
+Serial_485 status traffic and identifies associated T1 data as CFS. It does
+not decode the bracketed argument as a slot/address, report a per-slot inlet
+sensor edge or feeder-motor result, or record a specific user load/retract
+command at that time. The owner's separate physical report remains the evidence
+of actual slot-1 pull-out and subsequent auto-feed failure. The code names
+describe a retract/exit-path condition; they do not prove an inlet-sensor
+failure or explain why the CFS moved during initialization.
+
+**Bounded diagnostic procedure:** make only a passive observation of the
+current 1A LED and touchscreen slot-presence indication, comparing 1A with
+slots 2–4; do not insert, push, pull, load, retract, reset or run a CFS test.
+Creality's published indicator guide distinguishes normal inserted/idle,
+feeder-versus-hub, and slot-plus-hub-but-printer-load-failed states by LED
+pattern ([CFS workflow and status indicators](https://store.creality.com/blogs/all/creality-cfs-main-functions-and-workflow)). If 1A is displayed as empty while
+filament is already physically present, the Creality regional distributor's
+TL4856 support article describes the matching symptom (no automatic take-up
+and an empty indication) as a worn or jammed independent inlet sensor
+([support article](https://help.electusdistribution.co.nz/hc/en-us/articles/53756127416729-K2-Plus-Combo-TL4856-Filament-not-detected-by-CFS)). Its confirmation method requires moving filament and tube and its repair method disassembles the module; neither is appropriate under this no-actuation assignment. In that case, provide the logs to Creality support and request their assessment of the slot-1 inlet module and warranty guidance. If the LED/screen indicates filament, do not infer the sensor is healthy; ask support to decode the retract state and distinguish inlet, feeder/hub, and downstream path status before any movement test.
+
+**Helper Script influence review:** observed boot links place native Klipper and
+Moonraker before the independently owned Fluidd, Mainsail, and Camera services.
+Reviewed Helper Script code uses Moonraker for status and web presentation and
+does not issue CFS or Serial_485 commands. This weighs against an add-on startup
+command causing CFS initialization, but does not exclude resource contention or
+prove event causation. Native CFS initialization remains in Creality's Klipper
+and device integration. No native change, service restart, or CFS actuation was
+made.
