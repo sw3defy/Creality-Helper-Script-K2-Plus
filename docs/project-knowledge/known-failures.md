@@ -1807,5 +1807,20 @@ The corrected offline path has 5-second procd stop timeout and journal recovery,
 scoped post-verification, no comprehensive stock scan in routine route disable,
 deferred Ctrl+C after confirmation, fresh-input confirmation, and operation
 boundary type-ahead discard. Focused and complete offline suites pass. The
-physical ≤15-second result and successful isolation are still pending a new
-deployment authorization; this correction does not establish CFS recovery.
+physical ≤15-second result and successful isolation remain unverified; the
+deployment authorization was granted, but the normal updater stopped at a
+separate configuration-integrity precondition. This correction does not
+establish CFS recovery.
+
+## MA05 — corrected core deployment stopped by user G-code in config root
+
+The authorized Core 0.3.54-dev update candidate passed local/target package
+identity, component digest, and syntax verification. The normal updater stopped
+before user confirmation or any publication because the active config-root
+snapshot rejected an extra G-code entry as `Unknown configuration addition`.
+The same file content exists under the printer's G-code root. This is user data,
+not an approved native configuration file; preserve both copies. Do not weaken
+the checker, update the baseline, or move/delete the file without owner approval.
+The installation, recovery version, registry, services, and add-on states were
+unchanged; no transaction journal was left. Controlled isolation remains
+blocked until the owner decides how to handle the misplaced duplicate.

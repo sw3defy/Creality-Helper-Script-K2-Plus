@@ -1549,7 +1549,13 @@ authorized or justified by these observations.
 - **P0 CFS status:** add-on isolation has not occurred; native CFS recovery and
   any Helper Script contribution remain unknown. No actuation is included in
   this offline correction.
-- **Next:** review/publish the correction and workflow, then present the exact
-  bounded Option 05→04→03 isolation plan for new physical-operation approval.
-  Stop if any disable, native-service, or ownership postcondition fails. After
-  isolation, request separate owner authorization for physical CFS verification.
+- **Deployment precondition:** the strict configuration snapshot rejects an
+  existing G-code file under the active config root; an identical copy is in the
+  G-code root. Both were preserved. Owner decision/authorization is required
+  before relocating the config-root copy; do not weaken the checker or modify
+  either file meanwhile.
+- **Next:** after the owner resolves that exact precondition, rerun only the
+  mandatory update preflight, then attempt the already-authorized Option
+  05→04→03 sequence. Stop if any disable, native-service, or ownership
+  postcondition fails. After isolation, request separate owner authorization
+  for physical CFS verification.

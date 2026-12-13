@@ -234,3 +234,33 @@ physical deployment, target timing, or CFS isolation was performed.
 The firmware/kernel safety hold remains; no motion, heat, homing, calibration,
 printing, CFS actuation, native service restart, reset, or reboot is included
 in the proposed isolation procedure.
+
+## Authorized deployment preflight stopped before mutation (13 December 2026)
+
+The owner authorized a read-only preflight, Core 0.3.54-dev update from commit
+`462a0c3`, then normal-menu disable of Camera Support, Mainsail, and Fluidd, with
+read-only native/CFS verification. Printer/Moonraker/Klippy state was ready;
+print state standby, idle timeout Ready, heater targets zero. The native CFS
+object was connected but exposes no verified busy flag. No CFS action was
+attempted.
+
+The candidate archive was created from the approved commit and verified on the
+target (SHA-256 `4b99652ef705cbe3eb210ef9b0ba07bb04325b51769466bea0655eecfe8a8928`,
+5,990,400 bytes); the incoming component digest and syntax checks passed. The
+normal updater then stopped before confirmation or publication with
+`Unknown configuration addition`. The rejected entry is an existing user
+G-code file under the active configuration root. A byte-identical copy exists
+under the G-code root. No file was moved or deleted. Do not weaken the
+configuration checker or baseline. The task-created package staging remains
+preserved; installed core/recovery, registry, features and services are
+unchanged, and checked transaction journals are absent.
+
+**Current result:** core update BLOCKED at native/configuration integrity
+preflight. Options 05, 04 and 03 were not disabled; CFS remains unisolated.
+Before retrying, obtain explicit owner authorization to move only the
+misplaced config-root duplicate into a root-only, same-filesystem quarantine
+while preserving its metadata and SHA-256; the existing G-code-root copy
+remains untouched. If not authorized, leave both files and do not bypass the
+integrity gate. After the approved move, rerun mandatory update preflight once,
+then execute the previously approved isolation in order. Never restart native
+services or actuate CFS.

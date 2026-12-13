@@ -19,6 +19,14 @@ regression passes on Python 3.9.25 and 3.15.2; physical disable timing and
 isolation have not been retested. All three features therefore remain active
 in the last physical snapshot and no complete isolation or physical CFS
 operation occurred. See the report and latest test-register entry.
+The owner later authorized one corrected-core deployment and the bounded
+isolation sequence. The fresh printer state was ready/standby with heaters off,
+and the package passed its component digest and syntax checks. The production
+updater then stopped before confirmation/publication because its strict active
+configuration inventory found an existing G-code file under the config root.
+An identical byte-for-byte copy is present under the G-code root. Neither copy
+was moved or deleted; no service or feature state changed. Preserve both until
+the owner authorizes handling the misplaced duplicate.
 Do not treat scoped file checks as a complete stock audit or the native
 version-like status field as verified controller firmware.
 

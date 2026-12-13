@@ -3479,3 +3479,24 @@ Windows Python 3.15.2 (0.017 s). Full suite passed 510 tests on Linux Python
 were skipped in each no-Node container run. These are source/test results, not
 printer performance or physical disable acceptance. No printer connection or
 operation occurred.
+
+**Subsequent authorized target preflight (13 December 2026):** direct read-only
+Moonraker queries showed printer ready, print standby, idle timeout Ready, and
+both heater targets zero; Klippy and Moonraker were ready. The current native
+`box` object had no verified busy indicator. The target still reported Core
+0.3.54-dev, retained recovery v57, and Camera/Mainsail/Fluidd active. The
+retained v57 recovery manifest and approved reference files were present; all
+checked core/feature transaction journals were absent.
+
+The approved source commit `462a0c3de48ecd3ceb981bb7368aff31065c87fd` was
+archived, SHA-256 verified locally and on the target, and its incoming component
+digest/syntax passed. The normal updater stopped before confirmation or
+publication with `Unknown configuration addition`. The live configuration
+root contains an existing G-code file; an identical size and SHA-256 file is
+also present in the G-code root. The strict `config_snapshot()` guard only
+accepts the six approved native configuration entries and timestamped printer
+backups, so this unrelated G-code entry is rejected. This is an integrity
+precondition failure, not evidence that the file or native configuration was
+modified by the update attempt. Neither G-code copy was moved/deleted; the
+package staging was retained. No service state changed and no transaction
+journal was created. Isolation and CFS operation remain unperformed.
