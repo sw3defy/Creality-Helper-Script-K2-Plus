@@ -1441,3 +1441,15 @@ or Full Mainsail 4409. A Moonraker agent must instead target native Moonraker
 make either frontend imitate Creality's API. Moonraker `box` slot discovery is
 not sufficient evidence that the full Creality CFS selection and mapping
 workflow is implemented.
+
+## MA05 continuation — keep Creality API and dashboard routes independent
+
+Keep Orca's Creality API host on the printer's native address (port 80 by
+default) and place Full Fluidd or Full Mainsail only in its separate Device UI
+field. Native CFS sync/mapping and print preparation belong to Orca's
+Creality-specific host workflow; standard Moonraker proxy connectivity or
+`box` slot inventory alone does not establish that behavior. Preserve native
+port 80 and WebSocket 9999 without frontend API emulation. Current Mainsail
+4409 remains a transparent Moonraker route to 7125; Fluidd/camera route changes
+remain scoped to the 4408 presentation. No reviewed implementation change
+redirects native Creality API traffic.

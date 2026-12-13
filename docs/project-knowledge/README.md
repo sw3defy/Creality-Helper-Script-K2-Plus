@@ -16,6 +16,15 @@ access or CFS action was performed in this checkpoint. Read the dedicated
 [MA05 incident checkpoint](../master-assignment-05-orca-cfs-incident.md) and
 the latest test-register entry for scope, provenance, and missing evidence.
 
+Offline route review finds no Helper Script change to native Creality API
+port 80: the native Creality host and Orca's Device UI field are independent.
+The owner-reported historical pairing (bare printer address for Creality API,
+`:4409` for Device UI) is consistent with official Orca source but has no raw
+profile artifact retained. Mainsail 4409 proxies Moonraker only. The supplied
+Klippy log confirms a missing virtual-SD index entry and a separate native
+`current_file=None` shutdown defect; the first upload root/path is absent, so
+the underlying file-visibility cause remains unresolved.
+
 ## Current continuation — MA04 performance and Orca compatibility (12 December 2026)
 
 The accepted physical baseline remains Core 0.3.54-dev / Recovery v57; its

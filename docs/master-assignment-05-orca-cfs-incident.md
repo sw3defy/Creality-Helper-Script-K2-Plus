@@ -119,11 +119,15 @@ native Moonraker `/printer/objects/query?box` and convert reported CFS slot,
 material and color fields into Orca's filament-system payload. Its inspected
 print path uploads through Moonraker and starts with `SDCARD_PRINT_FILE`; no
 Creality `colorMatch`/`multiColorPrint` sideband operation was found in that
-agent source. Upstream issue #14191 separately describes the missing
-Moonraker CFS send-dialog slot mapping and reports that its requested mapping
-implementation was not planned. Thus Moonraker CFS inventory synchronization
-must not be treated as proof of the complete native K2 CFS selection,
-mapping-transmission, or print-preparation workflow.
+agent source. Upstream issue #14191 proposed a Moonraker send dialog, mapping,
+and G-code remapping. It was later closed by stale-issue automation; that
+status is not an engineering rejection. A comment points to merged PR #13752,
+whose K-series CFS sync and mapping workflow is gated on
+`host_type=crealityprint` and uses the Creality agent. That PR is not evidence
+that the generic Moonraker host in v2.5.1 presents the same send dialog or
+prepares prints through the Creality path. Moonraker CFS inventory
+synchronization must not be treated as proof of complete native K2 CFS
+selection, mapping-transmission, or print-preparation workflow.
 
 The previously owner-reported working profile—API host `192.168.50.247` and
 Device UI `192.168.50.247:4409`—matches the Creality-agent separation: native
@@ -153,6 +157,64 @@ and Creality `/upload/...` / server-info requests returning 404 through port
 4409. These are protocol-routing observations; they do not prove that native
 port 80 changed. No target endpoint or printer was queried for this review.
 
+## Native API/UI routing and file lookup follow-up (offline review, 13 December 2026)
+
+The owner's historical working configuration is reported as the printer's
+bare address in Orca's Creality API host field and the same address with
+`:4409` in the separate Device UI field. No raw copy of that old profile is
+retained in the repository, so this remains owner-reported history. It matches
+Orca's separate `print_host` and `print_host_webui` fields: the Creality API
+host drives `/info` and native Creality transfer/API operations, while
+`print_host_webui` is used separately by the embedded device view. A bare HTTP
+host uses port 80; the native Creality CFS workflow uses its own WebSocket on
+port 9999.
+
+The earlier inspected 4409 Orca profile with
+`printer_agent_id=crealityprint` is a distinct, incorrect saved arrangement:
+it sends Creality `/info` and `/upload/...` requests to the Mainsail/Moonraker
+listener and receives 404. The supplied connection screenshots show a
+different state again: the selected host type is Moonraker, `:4408` or `:4409`
+is in the API-host field, and Device UI is empty; they record a successful
+standard Moonraker connection test at that time. The later owner-reported
+Moonraker-mode 404 has no preserved effective URL/path, so its precise failure
+cannot be established from those screenshots.
+
+The route source/history comparison found no change that redirects native
+port 80 or replaces Creality API paths. Mainsail's independently owned listener
+on 4409 forwards Moonraker's `/printer`, `/api`, `/access`, `/machine`, and
+`/server` HTTP prefixes and `/websocket` to native Moonraker 7125. It does not
+forward Creality `/info`, `/upload/...`, or the native Creality WebSocket.
+Fluidd's 4408 presentation retains native nginx API/WebSocket locations;
+Camera Support inserts only fixed camera locations in the 4408 server block.
+The native Creality API host and independent Device UI therefore coexist
+without any replacement Creality API or additional proxy route.
+
+The retained Klippy log identifies the active `[virtual_sdcard]` path as
+`/mnt/UDISK/printer_data/gcodes`. The failed `SDCARD_PRINT_FILE` request names
+`Christmas Star - Center Pin_PLA_21m16s.gcode`; Klipper's case-insensitive
+file index lookup raises `KeyError` for that name. Its error path then accesses
+`self.current_file.name` even though `current_file` is `None`, which raises
+`AttributeError`, becomes an internal `SDCARD_PRINT_FILE` error, and shuts
+Klipper down. This is a confirmed unsafe native error-handling path; no native
+firmware patch was made.
+
+Moonraker logs the first `/server/files/upload` as HTTP 201 and the subsequent
+`/printer/print/start` as HTTP 400, but do not record the first request's
+multipart `root`/`path`, response body, or file-list state. A later second
+upload ran Moonraker metadata processing against
+`/mnt/UDISK/printer_data/gcodes` and returned 201, but Klipper was already
+shutdown before that attempt. This shows the later upload's destination agrees
+with Klipper's configured virtual-SD path; it does not establish where the
+first upload landed or prove that file publication/indexing completed before
+the first print-start command. Root cause of the initial missing index entry
+remains unresolved. Do not retry print-start to investigate it.
+
+The missing-file condition and unsafe shutdown cascade are separate findings:
+the log establishes the failed lookup and native exception defect, but it
+cannot distinguish an initial wrong upload root, file visibility/index timing,
+or another native list-state problem. The absent post-restart logs also leave
+the slot-1 CFS retraction unexplained and unlinked to the failed print start.
+
 **Interim finding:** the most direct route to preserve the full native CFS
 selection and preparation behavior is the Creality-specific agent with API
 host set to the bare printer address (native port 80) and Device UI separately
@@ -163,4 +225,4 @@ and completes the pre-upload selection/mapping flow, or an equivalent native
 workflow is demonstrated without bypassing Creality's mapping path. Do not
 substitute generic Moonraker upload success for this acceptance.
 
-External source review: [OrcaSlicer PR #13291](https://github.com/OrcaSlicer/OrcaSlicer/pull/13291), [v2.5.1 Creality host source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/CrealityPrint.cpp), [v2.5.1 Moonraker agent source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/MoonrakerPrinterAgent.cpp), [OrcaSlicer issue #15675](https://github.com/OrcaSlicer/OrcaSlicer/issues/15675), and [Moonraker CFS mapping issue #14191](https://github.com/OrcaSlicer/OrcaSlicer/issues/14191). These are upstream source/issue findings, not proof of the owner's installed build behavior.
+External source review: [OrcaSlicer PR #13291](https://github.com/OrcaSlicer/OrcaSlicer/pull/13291), [merged Creality K-series PR #13752](https://github.com/OrcaSlicer/OrcaSlicer/pull/13752), [v2.5.1 Creality host source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/CrealityPrint.cpp), [v2.5.1 Moonraker agent source](https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.5.1/src/slic3r/Utils/MoonrakerPrinterAgent.cpp), [OrcaSlicer issue #15675](https://github.com/OrcaSlicer/OrcaSlicer/issues/15675), and [Moonraker CFS mapping issue #14191](https://github.com/OrcaSlicer/OrcaSlicer/issues/14191). These are upstream source/issue findings, not proof of the owner's installed build behavior.

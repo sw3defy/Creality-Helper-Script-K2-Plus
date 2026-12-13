@@ -3185,3 +3185,43 @@ to CFS-slot mapping and calibration selection before upload, serializes
 native port-9999 WebSocket `colorMatch` and `multiColorPrint` preparation. An
 external spool-holder selection uses the separate `opGcodeFile` route. These
 are upstream source findings, not a physical or installed-build verification.
+
+## MA05 continuation — native API routing and virtual-SD evidence (13 December 2026)
+
+The owner-reported historical Orca field layout (bare printer address for the
+Creality API host, `192.168.50.247:4409` for Device UI) is consistent with
+Orca's separate API-host and Device-UI settings; the raw old profile is not
+retained in this repository. Previously reviewed local evidence for the 4409
+entry instead showed `printer_agent_id=crealityprint` pointed through 4409,
+with Creality-specific requests returning 404. Supplied screenshots show
+Moonraker mode with `:4408`/`:4409` in the API-host field and Device UI blank,
+with a successful standard Moonraker connection test at that historical time.
+The new reported 404 has no retained exact URL/path. Do not treat these as the
+same profile or proof of a routing regression.
+
+Official Orca PR #13752 is merged; it describes K-series CFS sync/mapping
+gated on `host_type=crealityprint`, with the Creality agent querying native
+`boxsInfo` over WebSocket port 9999. The v2.5.1 Moonraker agent can query the
+Moonraker `box` object for filament inventory; its inspected print path is
+generic Moonraker upload followed by `SDCARD_PRINT_FILE`, not the same native
+Creality preparation path. Issue #14191's requested Moonraker-host send dialog
+was closed by stale automation; that closure is not an engineering decision
+against the separate Creality-host workflow. The installed build
+`02.00.00.31` remains unmapped to an upstream revision.
+
+The supplied Klippy log gives the active virtual-SD directory as
+`/mnt/UDISK/printer_data/gcodes`. On the first attempt, the requested filename
+is absent from Klipper's case-insensitive virtual-SD file index. The subsequent
+error handler accesses `current_file.name` with `current_file=None`, raises
+`AttributeError`, and shuts Klipper down. Moonraker logs first upload HTTP
+201 and print-start HTTP 400, but not the first upload's multipart root/path,
+response body, or file-list state. A later upload runs metadata processing on
+the same G-codes path and returns HTTP 201 only after Klipper is already
+shutdown. This confirms the later upload path matches the active virtual-SD
+directory; the first upload's destination/visibility remains unresolved.
+
+Source/history inspection found no Full Fluidd, Full Mainsail, or Camera
+Support change redirecting native Creality port 80. Mainsail 4409 forwards
+Moonraker HTTP prefixes and `/websocket` to 7125. Fluidd presentation and the
+fixed camera routes are scoped to the 4408 nginx server. No Creality API
+replacement or route expansion is warranted by current evidence.

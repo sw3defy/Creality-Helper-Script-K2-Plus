@@ -1396,3 +1396,24 @@ build `02.00.00.31` offers it. Then perform one harmless upload-only test
 through 4409, verify the expected file result, and remove only that uniquely
 named fixture. Do not start a print. No server-side Creality API shim is
 authorized or justified by these observations.
+
+## MA05 continuation — evidence still needed
+
+- The owner's formerly working Creality API host + Device UI pairing is
+  owner-reported; its original raw Orca profile file is not retained here. The
+  previously reviewed `crealityprint` entry routed through 4409 was a distinct
+  configuration and returned 404.
+- The current Moonraker-mode 404 needs the active host type, API host/port,
+  exact requested URL/path, and response. The supplied screenshots show a
+  historical generic Moonraker test using `:4408`/`:4409` in the API host
+  field, not today's failing request.
+- The installed Orca build `02.00.00.31` is not mapped to an upstream tag.
+  Verify whether it implements merged PR #13752's Creality-host CFS sync,
+  selection/mapping dialog, and native print preparation before acceptance.
+- The first upload's multipart root/path, response body, file-list result, and
+  publication/index timing are absent. The second upload's metadata command
+  targets the Klipper virtual-SD path but ran after Klipper shutdown. The
+  initial missing-file cause remains unknown.
+- Post-restart Klippy/Moonraker logs and any already-collected pre/post CFS
+  state are still needed to investigate the reported slot-1 retraction. Do not
+  generate new logs by restarting services or operating CFS.

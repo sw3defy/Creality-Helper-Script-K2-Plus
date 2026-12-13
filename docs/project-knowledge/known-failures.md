@@ -1657,8 +1657,11 @@ upload. Earlier local profile/log review found the 4409 entry using
 frontend port is used as the Creality API host: `/info` receives dashboard
 HTML or 404, CFS/model detection fails, and Creality CFS handling cannot run.
 The exact profile and URL at the newly reported Moonraker-agent 404 are not
-available; if Moonraker mode uses a bare IP, it defaults to port 80 instead of
-7125/4409. Do not expand frontend routes to impersonate Creality APIs.
+available. Supplied screenshots show earlier generic Moonraker connection
+tests with a frontend port in the API-host field, but do not capture the later
+404 request or prove its URL. Keep the route diagnosis unresolved until the
+effective request path and response are available; do not expand frontend
+routes to impersonate Creality APIs.
 
 The owner-reported pre-upload dialog failure is a separate open compatibility
 failure. Official v2.5.1 source supports Creality native mapping in its
@@ -1674,3 +1677,17 @@ using the Moonraker agent or sending Creality `/info` to a frontend port; its
 exact active agent/profile during that event is not recorded. Do not equate
 standard Moonraker connection or CFS slot inventory synchronization with this
 dialog and native mapping workflow.
+
+## MA05 — native virtual-SD lookup error escalates to shutdown (13 December 2026)
+
+The supplied Klippy log confirms that `SDCARD_PRINT_FILE` could not find the
+requested G-code name in the active virtual-SD file index. The deployed native
+error path then dereferenced `self.current_file.name` while `current_file` was
+`None`, raising `AttributeError` and transitioning Klipper to shutdown. This
+is a confirmed unsafe failure path separate from why the file was missing.
+Moonraker returned HTTP 201 for the initial upload, but logs do not retain its
+multipart root/path, file-list state, or publication timing. A second upload
+was metadata-processed under the configured gcodes path only after Klipper
+had shut down; this cannot prove the first upload used that path or was visible
+to Klipper. Do not alter native Klipper in this assignment or reproduce the
+failure with a print-start command.
