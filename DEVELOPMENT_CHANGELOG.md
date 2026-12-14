@@ -828,4 +828,5 @@ installation remain disabled.
   existing transaction-start and legacy-route recovery tests. Updated only
   those fixtures to provide the required route verifier and mocked HTTP 4408
   response; the three focused route lifecycle tests pass on Python 3.9.25 and
-  3.15.2. CI rerun is pending.
+  3.15.2. Corrected CI run `49241454305` passed both matrix jobs on commit
+  `26f656faa2f3373bc5f3ff9fb02114720b5b6d2e`; each job ran all 518 tests.

@@ -734,7 +734,8 @@ The v58 update failed because the registered procd stop hook intentionally
 restored native Fluidd before the updater's strict route check. The offline
 correction re-establishes the exact registered Full Fluidd route only under a
 valid core-update journal, then verifies mounts and HTTP 4408. Focused Python
-3.9.25/3.15.2 tests pass. No physical retry was performed; the previous
+3.9.25/3.15.2 tests pass; CI run `49241454305` passed all 518 tests on both
+versions. No physical retry was performed; the previous
 one-attempt authorization is exhausted and MA05 native CFS recovery remains P0.
 See the latest entries in [verified findings](verified-findings.md),
 [known failures](known-failures.md), and the [test register](test-register.md).

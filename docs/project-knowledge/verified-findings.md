@@ -3578,6 +3578,14 @@ isolated duration for each recovery subphase or confirmation wait. No fixed
 shutdown sleep was identified, so no recovery verification or timeout was
 reduced.
 
+After the first push's workflow (run `49240862914`) exposed incomplete test
+fixtures, only the transaction-start and legacy-route mocks were corrected.
+Run `49241454305` on commit `26f656faa2f3373bc5f3ff9fb02114720b5b6d2e`
+passed the complete 518-test offline suite on both Python 3.9.25 (41.402 s)
+and Python 3.15.2 (61.435 s). The focused route set also passed 3/3 on each
+interpreter locally. These results validate source fixtures and the offline
+transaction path; they do not establish another physical update or CFS recovery.
+
 
 # MA05 — published and validated recovery-v58 package (14 December 2026)
 
