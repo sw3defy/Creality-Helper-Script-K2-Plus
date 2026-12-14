@@ -2186,6 +2186,7 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Documentation publication CI | **PASS:** Actions run `49166313019` passed both Python 3.9.25 and 3.15.2 jobs for the blocker record. | Documentation/evidence update only; it does not change the blocked physical outcome. |
 | Isolation/CFS | **NOT PERFORMED / BLOCKED:** no add-on was disabled; no CFS movement or other hardware action occurred. | Resolve the misplaced duplicate without weakening the integrity gate, then obtain authorization for any user-file relocation before retrying. HFR remains 0/3 because the assignment is incomplete. |
 
+
 # MA05 — authorized G-code quarantine and core-update preflight (13 December 2026)
 
 | Check | Result | Scope and limitation |
@@ -2195,6 +2196,7 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Conditional quarantine | **PASS:** only the configuration-root copy was renamed into root:root mode 0700 quarantine beneath task-owned staging on the same filesystem. File bytes, inode, owner/group, mode, size, atime and mtime verified unchanged. The legitimate gcodes-root copy remained unchanged. | POSIX rename necessarily changed inode ctime; before/after ctime was recorded. No integrity guard, baseline, source file, native config, or other user data was changed. Exact restoration command was supplied to the owner. |
 | Single updater preflight | **PASS; update not published.** Package identity, incoming hashes/syntax, ownership/reference checks, and operation-scoped live stock integrity all passed. Live stock check took 20.454 s. Preflight reached the explicit update confirmation; absent input safely canceled, and the installer reported the current installation unchanged. | Core update, feature isolation, service changes, and CFS operation were not performed. No second preflight was run. |
 | MA05 outcome | **OPEN / P0:** CFS loading failure remains unresolved. | Report this checkpoint before any core publication or add-on isolation. HFR remains 0/3; this assignment has not completed. |
+
 
 # MA05 — corrected core deployment attempt (14 December 2026)
 
@@ -2219,3 +2221,13 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Full Python 3.9.25 and 3.15.2 suites | **PENDING.** | Must run to completion before publishing the candidate. |
 | Corrected package and CI | **PENDING.** | Candidate identity must be derived after the final commit; both required GitHub Actions matrix jobs must pass. |
 | Physical update/isolation/CFS | **NOT AUTHORIZED IN THIS ASSIGNMENT.** | Owner must review and separately authorize the exact corrected package after offline checks. v57, the quarantined G-code, and user data remain preserved; MA05 remains P0/open. |
+
+# MA05 — recovery-v58 package publication (14 December 2026)
+
+| Check | Result | Scope |
+|---|---|---|
+| Focused package/recovery tests | **PASS: 8/8, 0.830 s** | Offline synthetic tests; version collision, sequential advance, manifest binding and validation ordering. |
+| Consolidated local suite | **PASS: 518 passed, 8 skipped, 32.497 s** | Ubuntu WSL Python 3.14.4. The eight skips require Node.js and are not represented as passes. |
+| Exact package | **PASS:** 6,051,840 bytes; SHA-256 `d2454156a58ff299d4c9f8f70f343aa006827d0fc2072e428b2edc61661fa02d`; component digest `a04e700242746d447bea9a81aa5ab60c953ce3d862af3c9c74ae50c313712c88`; Core `0.3.55-dev`, Recovery v58, 17 support entries. | Existing package validation and source syntax check passed. Package is an offline candidate. |
+| GitHub Actions | **PASS:** run `49231986071`, Python 3.9.25 and 3.15.2 jobs. | Commit `6b55212397f6e4a74e231f6fd046806399c8c5ae`. |
+| Physical install/isolation/CFS | **PENDING OWNER APPROVAL** | No printer contact or operation occurred in this continuation. MA05 remains P0/open. |

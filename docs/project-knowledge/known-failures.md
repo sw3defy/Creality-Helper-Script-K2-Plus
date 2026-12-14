@@ -1792,6 +1792,7 @@ native/frontend HTTP routes still returning 200. The precise trigger is
 unknown. No further disable was attempted. This is a Helper Script lifecycle
 failure requiring focused review before retry; it is not evidence that the CFS
 fault recovered or that native functionality was lost.
+
 # MA05 — Camera Support disable timeout and rollback (13 December 2026)
 
 The first controlled isolation attempt failed its 15-second disable limit
@@ -1848,3 +1849,15 @@ Focused and consolidated local tests pass (518 passed, 8 Node-dependent skips
 under WSL Python 3.14.4). Exact package identity and required
 Python 3.9.25/3.15.2 CI must pass before a new physical deployment request.
 Native CFS and add-on isolation remain P0/open.
+
+# MA05 — recovery version collision safely rejected (14 December 2026)
+
+The previous updater attempt rejected Core `0.3.54-dev` while it still declared
+recovery v57, because 3 of 17 mapped support files had changed. The earlier
+14/17 count was incorrect: it compared archive paths without the installer's
+source-to-destination mapping. The old preflight did not compare the mapped
+candidate payload against retained recovery content early enough. The published
+correction advances to Core `0.3.55-dev` / v58 and performs package consistency
+validation before live integrity work. CI passed on both supported Python
+versions. No physical installation has occurred; the candidate awaits owner
+approval, and native CFS failure remains unresolved.

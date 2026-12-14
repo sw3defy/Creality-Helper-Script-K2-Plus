@@ -3539,3 +3539,17 @@ Node-dependent skips in 32.497 s under WSL Python 3.14.4. This does not
 substitute for the required Python 3.9.25/3.15.2 matrix.
 Final package hash, publication, and GitHub Actions remain pending. No new
 printer operation occurred; CFS remains unresolved.
+
+# MA05 — published and validated recovery-v58 package (14 December 2026)
+
+Commit `6b55212397f6e4a74e231f6fd046806399c8c5ae` is on
+`development/stock-first`; Actions run `49231986071` passed on Python 3.9.25
+and 3.15.2. The exact archive is 6,051,840 bytes with SHA-256
+`d2454156a58ff299d4c9f8f70f343aa006827d0fc2072e428b2edc61661fa02d`.
+Using the normal package validator, it reports Core `0.3.55-dev`, Recovery
+`approved-recovery-v58`, 17 recovery support entries, syntax PASS, and component
+digest `a04e700242746d447bea9a81aa5ab60c953ce3d862af3c9c74ae50c313712c88`.
+Focused package/recovery tests were 8/8 (0.830 s); the final local suite was
+518 passed, 8 skipped (32.497 s; WSL Python 3.14.4). These are source/package
+and CI results, not physical target verification. No printer connection or
+operation occurred during this continuation.

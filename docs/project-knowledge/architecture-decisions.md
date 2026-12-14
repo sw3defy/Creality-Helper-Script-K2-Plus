@@ -1531,3 +1531,14 @@ It compares that installed store against the candidate package before the live
 stock check. If a candidate v58 bundle already exists, its schema-2
 `core_version`, store path, identity, manifest paths, and content hashes must
 all agree with the exact candidate package; any mismatch blocks the update.
+
+# MA05 — recovery package versioning and preflight order (14 December 2026)
+
+Recovery-support content is immutable within a recovery version. When the
+mapped candidate differs from the retained installed bundle, package metadata
+must advance to the next recovery version and the package's core version,
+store label, support map and component digests must agree. Validate the incoming
+package before expensive live target integrity checks. Preserve the prior
+retained bundle byte-for-byte; the corrected candidate is Core `0.3.55-dev` /
+Recovery `v58`, retaining v57. The evidence and offline implementation are
+published at `6b55212397f6e4a74e231f6fd046806399c8c5ae`.

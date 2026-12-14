@@ -1576,3 +1576,16 @@ publication, and passing Python 3.9.25 / 3.15.2 CI; physical installation and
 the accepted
 Option 05 → 04 → 03 isolation sequence remain pending. Native CFS recovery is
 still P0/open.
+
+# MA05 — remaining P0 gates (14 December 2026)
+
+- Owner review and explicit approval of the exact offline package are required
+  before physical Core `0.3.55-dev` / Recovery v58 installation.
+- After that separately authorized update, the already accepted Option 05 → 04
+  → 03 isolation sequence must be performed through the normal menu, stopping
+  on any failed lifecycle/native postcondition. Physical CFS verification needs
+  separate owner authorization for filament operations.
+- Whether add-on isolation restores native four-slot CFS loading remains
+  UNKNOWN; no causal claim is supported yet. Preserve the quarantine, recovery
+  v57 and approved stock reference. No printer operation occurred during the
+  v58 package publication continuation.

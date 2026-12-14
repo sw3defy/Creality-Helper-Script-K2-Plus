@@ -1,5 +1,24 @@
 # Development changelog
 
+## MA05 — recovery v58 package consistency correction (14 December 2026)
+
+- Published source commit `6b55212397f6e4a74e231f6fd046806399c8c5ae` after
+  correcting the retained-recovery comparison. The earlier 14/17 report was a
+  path-mapping mistake; applying the installer's source-to-destination map
+  shows 3/17 reviewed support differences.
+- The existing package check now rejects inconsistent core/recovery metadata,
+  changed support under an existing version, non-sequential recovery changes,
+  and mismatched version-bound retained manifests before target integrity work.
+  It reads candidate literals without executing the incoming bootstrap.
+- Exact archive: 6,051,840 bytes, SHA-256
+  `d2454156a58ff299d4c9f8f70f343aa006827d0fc2072e428b2edc61661fa02d`;
+  Core `0.3.55-dev`, Recovery `v58`, component digest
+  `a04e700242746d447bea9a81aa5ab60c953ce3d862af3c9c74ae50c313712c88`.
+- Existing GitHub Actions run `49231986071` passed Python 3.9.25 and 3.15.2.
+  Local final suite was 518 passed, 8 skipped in 32.497 s on WSL Python 3.14.4;
+  focused package/recovery coverage was 8/8 in 0.830 s. No physical install or
+  CFS operation occurred. The candidate awaits exact-package owner approval.
+
 ## Master Assignment 04 continuation — readiness scope and metadata retention (12 December 2026)
 
 - Candidate core `0.3.54-dev` / recovery `v55` passes focused offline tests

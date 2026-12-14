@@ -1,5 +1,19 @@
 # Project knowledge
 
+## Latest MA05 package checkpoint — 14 December 2026
+
+Core `0.3.55-dev` / Recovery `v58` is prepared from published source commit
+`6b55212397f6e4a74e231f6fd046806399c8c5ae`. Archive SHA-256 is
+`d2454156a58ff299d4c9f8f70f343aa006827d0fc2072e428b2edc61661fa02d`
+(6,051,840 bytes); validated component digest is
+`a04e700242746d447bea9a81aa5ab60c953ce3d862af3c9c74ae50c313712c88`.
+The 17-component package validation and syntax checks passed. GitHub Actions
+run `49231986071` passed on Python 3.9.25 and 3.15.2. Local consolidated
+regression passed 518 with 8 Node-dependent skips. This is offline package
+evidence only: the printer remains on the previously reported 0.3.54-dev/v57
+baseline until the owner approves this exact package. No target contact occurred
+in this continuation. MA05 native CFS recovery and add-on isolation remain open.
+
 ## Active P0 CFS incident
 
 MA05 is open: the owner reports that all CFS slots currently fail to load.
