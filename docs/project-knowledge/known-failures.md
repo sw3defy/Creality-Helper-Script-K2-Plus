@@ -1886,3 +1886,37 @@ full incoming-checker verification of the unchanged prior installation, then
 journal completion and service restart/verification. Per-subphase recovery
 timings and owner confirmation waiting time were not captured separately. No
 shutdown delay or recovery integrity check was reduced.
+
+The published v58 package from commit `6b55212397f6e4a74e231f6fd046806399c8c5ae`
+is superseded for deployment: it predates the route-ordering correction. A new
+Core `0.3.55-dev` / v58 ZIP was prepared from commit
+`3a3274ba847c1ae69dc227de8e2cec7c2e9369c3`; use only SHA-256
+`23b23c8ad187cae971b71896042a27e3e81f45dd9e3abe9556780df8295f6c56` and
+component digest
+`700bde770193eb83813507d5c0b7d7f324b9b07b18c68aa14bffc4715db42220` if the
+owner separately authorizes a new attempt. The earlier physical attempt rolled
+back to v57 and did not retain v58. The prepared package passed the existing
+offline v57-to-v58 fixture; no transfer or target update occurred during this
+preparation.
+
+The subsequent owner-authorized attempt transferred the corrected `.55-dev` /
+v58 package, but the normal updater rejected it before confirmation or
+publication. A read-only check found an already retained schema-2 v58 bundle
+for core `.55-dev`; only its `bin/stock-first-bootstrap.py` support digest
+conflicts with the incoming route correction. Preserve the prior v58 bundle.
+Do not overwrite it or bypass the collision guard. The updater left installed
+`.54-dev` / v57 unchanged and no transaction journal remained. Establish a safe
+sequential migration before preparing or attempting another package.
+
+# MA05 — recovery-v58 collision resolution path (14 December 2026)
+
+The v58 collision is not safe to resolve by replacing the retained bundle.
+Read-only inspection shows installed v57 plus retained v58 for the same
+approved identity/build. The former strict updater required a candidate exactly
+one version above installed v57, so v59 was not supported despite a valid
+retained v58. A narrow source correction now permits only the v57-to-v59 case
+when v58 is present and passes the existing full verification, version-bound
+metadata checks, and approved-reference equality check. Missing, invalid,
+wrong-identity, or reference-drifted v58 still fails closed. The focused bridge
+and refusal tests pass; the new package, CI, and physical installation remain
+pending. Do not retry the v58 archive or alter either retained bundle.

@@ -1,18 +1,31 @@
 # Project knowledge
 
-## Latest MA05 package checkpoint — 14 December 2026
+## Latest MA05 recovery/package checkpoint — 14 December 2026
 
-Core `0.3.55-dev` / Recovery `v58` is prepared from published source commit
-`6b55212397f6e4a74e231f6fd046806399c8c5ae`. Archive SHA-256 is
-`d2454156a58ff299d4c9f8f70f343aa006827d0fc2072e428b2edc61661fa02d`
-(6,051,840 bytes); validated component digest is
-`a04e700242746d447bea9a81aa5ab60c953ce3d862af3c9c74ae50c313712c88`.
-The 17-component package validation and syntax checks passed. GitHub Actions
-run `49231986071` passed on Python 3.9.25 and 3.15.2. Local consolidated
-regression passed 518 with 8 Node-dependent skips. This is offline package
-evidence only: the printer remains on the previously reported 0.3.54-dev/v57
-baseline. The owner later authorized one physical attempt; its safe rollback is
-recorded below. MA05 native CFS recovery and add-on isolation remain open.
+The last verified installed core remains `0.3.54-dev` / Recovery v57. The
+printer retains both v57 and v58 for the same approved firmware identity and
+build. v57 is a schema-1 manifest with 24 files. v58 is schema 2, records Core
+`0.3.55-dev`, and has 24 files. A normal updater preflight verified the
+installed v57 bundle and the existing v58 bundle, then refused the incoming
+route-corrected v58 because its bootstrap digest differs from immutable v58.
+Neither retained bundle was changed. The 3a3274b v58 package must not be retried.
+
+The existing migration guard only permits a candidate one version above the
+installed store. The narrow offline correction now permits v57 → v59 only when
+v58 is present and verifies against the same approved identity/build, uses its
+version-bound schema-2 metadata, and contains exactly the same approved stock
+reference digests as v57. Missing, invalid, wrong-identity, or reference-drifted
+bridges fail closed. v57 and v58 remain immutable; v59 is created only as the
+next unused recovery store. The candidate is Core `0.3.56-dev` / Recovery v59
+and includes the already-reviewed Full Fluidd route-ordering correction.
+
+Focused Linux tests for this bridge, missing-intermediate rejection, existing
+v59 metadata collision, and same-version changed-support rejection pass 4/4.
+The replacement package has not yet been built or published, and no new
+physical installation is authorized. The prior route-correction CI run
+`49241935804` passed; the new migration change still requires the existing
+GitHub Actions workflow. MA05 native CFS recovery and add-on isolation remain
+open and P0.
 
 The owner then authorized one physical installation attempt. The exact archive
 hash matched on the printer; package, recovery and scoped stock preflight passed.
@@ -49,9 +62,11 @@ explicit authorization; the legitimate G-code-root copy remains untouched.
 Updater preflight passed, but the update safely stopped before publication
 because incoming recovery support still declared v57 while differing from the
 retained v57 bundle. The physical core/add-on state therefore remains at the
-previous verified checkpoint. An offline correction is being prepared as Core
-0.3.55-dev / recovery v58; this candidate is not yet published or physically
-installed.
+previous verified checkpoint. At this earlier checkpoint, Core `0.3.55-dev` /
+Recovery v58 was proposed; subsequent read-only inspection found that v58 was
+already retained with different immutable support content. That candidate was
+rejected before publication and is superseded by the v59 bridge candidate
+described at the top of this file.
 Do not treat scoped file checks as a complete stock audit or the native
 version-like status field as verified controller firmware.
 
@@ -169,9 +184,10 @@ finds exactly three differences: the bootstrap, terminal UI, and feature-service
 helper. Those changes implement the already-reviewed integrity-result display,
 safe terminal input handling, and bounded journaled feature disable behavior.
 The retained v57 bundle matches the installed v57 support and must remain
-unchanged. Core 0.3.55-dev / recovery v58 is the offline migration candidate;
-its physical install and CFS isolation remain pending owner review and later
-authorization. See the latest test-register entry for package and CI results.
+unchanged. Core 0.3.55-dev / recovery v58 was the earlier offline candidate;
+the physical updater later rejected it because a different v58 is already
+retained. The current `.56-dev` / v59 bridge candidate and its pending gates
+are at the top of this file and in the latest test-register entry.
 
 ## Historical checkpoint — pre-retry candidate (12 December 2026)
 

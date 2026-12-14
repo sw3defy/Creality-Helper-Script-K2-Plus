@@ -3624,3 +3624,72 @@ Fluidd supervision, Mainsail, Camera Support and go2rtc were present. These
 checks do not prove live browser video. No CFS actuation, motion, heat, native
 service restart or reboot occurred. The authorized one attempt did not install
 v58; this finding is not acceptance of that package.
+
+# MA05 — corrected package prepared after Fluidd route-ordering fix (14 December 2026)
+
+From published source commit `3a3274ba847c1ae69dc227de8e2cec7c2e9369c3`, the
+existing Git-archive ZIP process produced
+`core-0.3.55-dev-3a3274ba.zip` (3,402,577 bytes; SHA-256
+`23b23c8ad187cae971b71896042a27e3e81f45dd9e3abe9556780df8295f6c56`). The
+normal validator accepted Core `0.3.55-dev`, Recovery `approved-recovery-v58`,
+all 17 mapped recovery-support entries, and source syntax. The exact extracted
+archive's component digest is
+`700bde770193eb83813507d5c0b7d7f324b9b07b18c68aa14bffc4715db42220`.
+The focused existing v58-advances-from-v57 fixture passed 1/1 in 0.621 s.
+GitHub Actions run `49241935804` passed on the source checkpoint. The
+compatibility fixture is offline and synthetic; no fresh target query or package
+transfer occurred. The previous v58 archive from commit `6b55212397f6e4a74e231f6fd046806399c8c5ae`
+is stale because it omits the route correction and is superseded. The last
+verified target state remains `.54-dev` / v57; the ordinary updater must verify
+the exact retained manifest and transaction predicates before any future
+publication. No v57 reference or user data was changed.
+
+# MA05 — corrected package rejected by retained-v58 integrity guard (14 December 2026)
+
+After the owner authorized transfer and one normal-updater attempt, read-only
+preflight confirmed Klipper `ready`, print state `standby`, idle timeout
+`Ready`, and bed/nozzle targets zero. Installed core metadata was
+`0.3.54-dev` / `approved-recovery-v57`; the feature registry versions remained
+Fluidd 1.38.1, Mainsail 2.19.0, and Camera 1.9.15. The corrected archive was
+transferred to a new root-only task staging path; its target SHA-256 matched
+`23b23c8ad187cae971b71896042a27e3e81f45dd9e3abe9556780df8295f6c56`.
+
+The normal updater passed incoming component hashing, recovery metadata,
+syntax, automatic preflight, installed ownership, transaction identity/mount,
+and prior-journal checks. It then refused before user confirmation or
+publication with `Existing recovery version conflicts with the incoming
+package digests.` A focused read-only comparison found one existing schema-2
+retained v58 manifest declaring core `0.3.55-dev`; its only conflict with the
+incoming recovery support is `bin/stock-first-bootstrap.py`. The exact origin of
+that retained bundle was not independently established. The route correction
+changes this file, so replacing or overwriting the existing v58 content would
+violate the version-bound integrity rule.
+
+Post-failure read-only checks confirmed core `.54-dev` / v57, unchanged feature
+registry versions, the same staged archive digest, and no core, feature, procd,
+camera-webcam, camera-nginx, or recovery transaction journal. The updater did
+not reach service stop or CFS operations. Preserve the staged package and both
+retained recovery versions. Another package must not be attempted until a safe
+sequential migration path is established; do not bypass the v58 conflict guard.
+
+# MA05 P0 — retained recovery identities and v59 bridge (14 December 2026)
+
+Direct read-only inspection found two retained bundles under the same approved
+firmware identity: `approved-recovery-v57` (schema 1, 24 files, manifest
+SHA-256 `df8f1671824de28119749c98081f03b1b43dd206bbb132b2e803b7fecf525e36`)
+and `approved-recovery-v58` (schema 2, core `0.3.55-dev`, 24 files, manifest
+SHA-256 `2841fc0784d140293db7db4f5d092a3b95fc1b7e89da554efca36061177ed3f4`).
+The v58 build fingerprint matches the approved build. The prior normal updater
+verified the v57 current bundle and the existing v58 candidate before it
+rejected the conflicting incoming v58 bootstrap digest. Neither retained
+bundle was changed. The installed core remains `0.3.54-dev` / v57.
+
+Source review confirmed the updater cannot advance from v57 directly to v59.
+The narrow correction accepts only a two-number candidate gap when the exact
+intermediate v58 directory exists and passes the existing full retained-bundle
+verification for the same identity/build, has schema-2 version-bound metadata,
+and preserves every approved reference digest from v57. Larger gaps and
+missing/invalid bridges remain rejected. No existing recovery bundle is
+replaced or deleted. The candidate is Core `0.3.56-dev` / v59 and includes
+the previously reviewed Full Fluidd route-ordering correction. No physical
+installation or printer mutation occurred.

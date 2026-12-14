@@ -1605,3 +1605,32 @@ still P0/open.
   Fluidd, Mainsail and Camera Support active and no transaction journal.
 - Native CFS recovery remains P0/open. The failed core update and rollback did
   not operate the CFS and do not establish CFS causation.
+
+# MA05 — corrected package awaits fresh physical authorization (14 December 2026)
+
+- Corrected Core `0.3.55-dev` / Recovery v58 package is ready from commit
+  `3a3274ba847c1ae69dc227de8e2cec7c2e9369c3`, archive SHA-256
+  `23b23c8ad187cae971b71896042a27e3e81f45dd9e3abe9556780df8295f6c56`,
+  component digest
+  `700bde770193eb83813507d5c0b7d7f324b9b07b18c68aa14bffc4715db42220`.
+- The offline package validator and v57-to-v58 fixture pass; CI already passed
+  on this source checkpoint. No fresh printer read, transfer, or installation
+  was performed. Obtain fresh owner approval of this exact package before any
+  physical deployment. The normal updater must still check live v57 retention,
+  idle/safety predicates, ownership and recovery readiness.
+- MA05 remains P0: all add-ons remain in their last reported active state,
+  native CFS loading failure is unresolved, and the accepted isolation sequence
+  has not begun.
+- A retained schema-2 v58 bundle already exists and conflicts with the corrected
+  route-fix bootstrap support file. The physical updater correctly refused the
+  candidate before publication; core `.54-dev` / v57 remains installed. A safe
+  sequential route to deploy the correction while preserving v57 and the
+  existing v58 bundle must be established before another attempt. The failed
+  candidate and its root-only staging remain preserved.
+- **Resolved offline on 14 December:** direct read-only inspection identified
+  retained v57 (schema 1, 24 files) and v58 (schema 2, core `.55-dev`, 24
+  files), both bound to the same approved identity/build. The strict v57→v58
+  guard could not bridge the retained-v58 collision. Core `.56-dev` / v59 is
+  now the candidate; it may proceed only with a fully verified v58 bridge and
+  unchanged approved references. Focused offline checks pass 4/4. Publication,
+  exact package validation, CI, and owner-approved installation remain pending.

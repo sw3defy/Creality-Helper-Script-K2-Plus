@@ -2256,3 +2256,35 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | GitHub Actions | **PASS:** run `49241454305` on commit `26f656faa2f3373bc5f3ff9fb02114720b5b6d2e`; Python 3.9.25 and 3.15.2 jobs both passed, each running all 518 tests (41.402 s and 61.435 s respectively). | The preceding run `49240862914` failed both jobs only because two existing mocks omitted the new post-route mount/HTTP checks. Updated those fixtures without changing production behavior; the full matrix rerun passed. |
 | Physical retry / add-on isolation / CFS | **NOT PERFORMED.** | The one authorized update attempt was exhausted. No retry, native service change, isolation, CFS actuation, motion, heat, or reboot occurred. MA05 remains P0/open pending separate owner authorization. |
 | HFR | **2/3.** | This assignment completed after the corrected source, focused tests, documentation and full CI matrix were verified. |
+
+# MA05 — corrected core package preparation (14 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Exact Git archive ZIP | **PASS:** source commit `3a3274ba847c1ae69dc227de8e2cec7c2e9369c3`; 3,402,577 bytes; SHA-256 `23b23c8ad187cae971b71896042a27e3e81f45dd9e3abe9556780df8295f6c56`. | New cache filename; no prior archive overwritten. Not transferred. |
+| Package validation | **PASS:** Core `0.3.55-dev`, Recovery v58, 17 mapped recovery-support entries, exact archive extraction and source syntax; component digest `700bde770193eb83813507d5c0b7d7f324b9b07b18c68aa14bffc4715db42220`. | Existing validator; executed as root in Ubuntu WSL to preserve POSIX ownership/mode checks. |
+| v57 compatibility regression | **PASS 1/1, 0.621 s:** existing `test_recovery_package_v58_advances_without_replacing_v57`. | Offline synthetic retained-v57 fixture; it preserves the fixture's old manifest and confirms next-version progression. Not a fresh read of the printer's retained manifest. |
+| Reused CI evidence | **PASS:** workflow `49241935804` for source checkpoint `3a3274ba847c1ae69dc227de8e2cec7c2e9369c3` passed; prior full matrix on route correction passed 518 tests on Python 3.9.25 and 3.15.2. | No full suite rerun for package-only preparation. |
+| Physical transfer/update | **NOT PERFORMED; owner approval required.** | Preserve Core `.54-dev` / v57, G-code quarantine and legitimate copy, references, all staging, and recovery bundles. MA05 CFS isolation/recovery remains P0/open. |
+| HFR | **2/3; unchanged.** | Package preparation is an unfinished deployment assignment pending owner approval, not a completed test assignment. |
+
+# MA05 — authorized package attempt blocked before publication (14 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Fresh read-only preflight | **PASS, LIMITED:** Klipper ready, standby, idle timeout Ready, heater targets zero; installed core `.54-dev` / v57. | No motion or CFS operation. The owner had authorized this exact package attempt. |
+| Archive transfer | **PASS:** staged archive SHA-256 matched `23b23c8ad187cae971b71896042a27e3e81f45dd9e3abe9556780df8295f6c56`, size 3,402,577 bytes, root:root mode 0600. | Preserved at the unique task staging directory; no existing staging content overwritten. |
+| Normal updater package and target preflight | **BLOCKED BEFORE CONFIRMATION/PUBLICATION:** package hashes, recovery metadata, syntax, automatic preflight, ownership, tree/mount identity, pending transaction and current v57 checks passed. | Guard failure: `Existing recovery version conflicts with the incoming package digests.` No service stop, publication, registry update or rollback was performed. |
+| Retained v58 conflict | **CONFIRMED READ-ONLY:** one schema-2 v58 manifest exists with core metadata `.55-dev`; incoming package conflicts only at `bin/stock-first-bootstrap.py`. | Preserve it. Its provenance is not independently established. The incoming route correction changes this recovery-support file, so same-version replacement is prohibited. |
+| Post-failure state | **PASS, READ-ONLY:** core `.54-dev` / v57 and frontend/camera registry versions unchanged; checked transaction journals absent; staged package SHA unchanged. | No native service restart, feature disable, CFS actuation, motion, heat or reboot. |
+| HFR | **2/3; unchanged.** | The installation acceptance did not pass; no acceptance claim is made. |
+
+# MA05 — recovery bridge v57 → v59 (14 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Retained identities | **PASS, READ-ONLY:** printer contains v57 schema 1 (24 files) and v58 schema 2/Core 0.3.55-dev (24 files) for the same approved firmware identity/build. The retained manifest SHA-256 values were recorded in private inspection output. | The previous normal updater had already verified the full bundles before reporting the v58 digest collision. No bundle was changed. |
+| Focused bridge/migration tests | **PASS 4/4 in 1.567 s:** v59 accepts a verified v58 bridge and preserves v57/v58 manifests; missing v58 is rejected; a conflicting existing v59 core identity is rejected; same-version changed recovery support remains rejected. | Ubuntu WSL, root, Python 3.14.4; synthetic filesystem fixtures. No printer or native file was modified. Initial Windows/non-root WSL invocations could not execute the POSIX/root-dependent fixtures and are environment limitations, not product failures. |
+| Candidate identity | **PENDING:** Core `0.3.56-dev` / Recovery v59; includes the existing Full Fluidd route-ordering correction. | Exact source commit, archive SHA-256, component digest, archive validation, and CI are pending publication. |
+| Physical update | **NOT AUTHORIZED / NOT PERFORMED.** | The rejected v58 package was not retried. Fresh exact-package approval is required before installation; CFS isolation and all physical operations remain pending. |
+| HFR | **2/3; unchanged.** | No completed test-assignment handoff yet. |

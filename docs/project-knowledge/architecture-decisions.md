@@ -1567,3 +1567,18 @@ mount identities and HTTP 4408 response before proceeding. Missing/invalid
 journals, unexpected mount states, failed route preparation, or failed HTTP
 health remain fatal. Ordinary feature disable still restores native Fluidd.
 No native nginx or Moonraker change is involved.
+
+# MA05 P0 — Sequential retained-recovery bridge (14 December 2026)
+
+Recovery payload versions remain immutable and are never overwritten. The
+normal next-version transition remains the default. A core may advance exactly
+two version numbers beyond its installed recovery store only when the
+intermediate version is already retained, fully verifies with the same
+firmware identity and build fingerprint, has version-bound schema-2 metadata,
+and preserves every approved stock-reference digest from the installed
+bundle. The candidate must still use the next unused store, and any existing
+candidate store must match its complete expected file map and core metadata.
+Missing or invalid bridges and larger gaps fail closed. This allows the
+installed v57 to advance to v59 when a valid v58 is retained, without
+replacing or deleting v57 or v58. The candidate core is `0.3.56-dev`; its
+package remains pending publication and physical authorization.

@@ -32,7 +32,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.55-dev"
+APP_VERSION = "0.3.56-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1560,7 +1560,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v58"
+RECOVERY_STORE = "approved-recovery-v59"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1779,9 +1779,32 @@ def _validate_recovery_package_against_retained(package, current_store,
                 "and differs from the retained bundle; advance the recovery "
                 "version before updating.")
         return current_manifest
-    if candidate_number != current_number + 1:
+    if candidate_number == current_number + 1:
+        pass
+    elif candidate_number == current_number + 2:
+        # A previously retained, verified intermediate recovery version may
+        # already occupy the next slot even though it was never installed as
+        # the active core. Validate it as a bridge; never replace or remove it.
+        bridge_store = "approved-recovery-v{}".format(current_number + 1)
+        bridge_path = os.path.join(library, bridge_store, key)
+        reject_symlink_components(library)
+        if not os.path.lexists(bridge_path):
+            raise RuntimeError(
+                "A sequential retained recovery version is missing; cannot advance across a version gap.")
+        reject_symlink_components(bridge_path)
+        bridge_manifest = verify_retained_recovery(
+            bridge_path, key, build_fingerprint)
+        if (bridge_manifest.get("schema") != 2 or
+                bridge_manifest.get("recovery_store") != bridge_store):
+            raise RuntimeError(
+                "The intermediate retained recovery version is not version-bound.")
+        if any(bridge_manifest["files"][name] != current_manifest["files"][name]
+               for name in _retained_paths()):
+            raise RuntimeError(
+                "The intermediate recovery version does not preserve the approved stock references.")
+    else:
         raise RuntimeError(
-            "Changed recovery support must use the next sequential recovery version.")
+            "Changed recovery support must use the next sequential recovery version or a verified retained bridge.")
     if not changed:
         raise RuntimeError(
             "Recovery version metadata advances without a recovery-support change.")
