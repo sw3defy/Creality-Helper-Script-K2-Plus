@@ -824,3 +824,8 @@ installation remain disabled.
   restoration, transaction-authorized reactivation, final mount/HTTP checks,
   and rejection without a valid journal. Python 3.9.25 and 3.15.2 each passed
   1/1. No physical retry or CFS operation was performed.
+- The first CI run (49240862914) exposed two incomplete service mocks in the
+  existing transaction-start and legacy-route recovery tests. Updated only
+  those fixtures to provide the required route verifier and mocked HTTP 4408
+  response; the three focused route lifecycle tests pass on Python 3.9.25 and
+  3.15.2. CI rerun is pending.

@@ -891,20 +891,27 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             os.chmod(stage, 0o700)
             journal = {
                 "schema": 2, "stage": stage.name,
-                "previous": bootstrap._update_tree_inode(str(install)),
-                "incoming": bootstrap._update_tree_inode(str(stage)),
+                "previous": 101, "incoming": 102,
                 "feature_tree": None,
             }
             journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
             journal_path.write_text(json.dumps(journal), encoding="utf-8")
             os.chmod(journal_path, 0o600)
             actions = []
+
+            class Mounts:
+                @staticmethod
+                def fluidd_mount_active(*_args, **_kwargs):
+                    return True
+
             module = type("FluiddTransactionService", (), {
                 "PROCD_HEALTH_TIMEOUT": 1.0,
                 "SCOPED_POST_TRANSACTION_HEALTH": True,
                 "configure_feature": staticmethod(actions.append),
                 "ensure_registered_fluidd_route": staticmethod(
                     lambda root, registry: actions.append(("route", root))),
+                "_load_fluidd_mounts": staticmethod(
+                    lambda *_args, **_kwargs: Mounts),
                 "_load_bootstrap_module": staticmethod(lambda _root: "bootstrap"),
                 "procd_health": staticmethod(lambda *_args, **_kwargs: True),
             })
@@ -920,18 +927,27 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             commands = []
             registry = {"features": {"fluidd": {
                 "transaction_state": "active",
+                "presentation": {"native_view": "/native-view",
+                                  "public_source": "/public-source",
+                                  "target": "/usr/share/fluidd"},
                 "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
             }}}
             registry_path = install / bootstrap.REGISTRY_NAME
             registry_path.write_bytes(bootstrap.canonical(registry))
             registry_path.chmod(0o600)
             verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
+            response = mock.MagicMock(status=200)
+            response.__enter__.return_value = response
             with mock.patch.object(bootstrap.importlib.util,
                                    "spec_from_file_location", return_value=spec), \
                     mock.patch.object(bootstrap, "secure_file"), \
                     mock.patch.object(bootstrap, "validate_registry_data"), \
+                    mock.patch.object(bootstrap, "_update_tree_inode",
+                                      side_effect=lambda path: 101 if path == str(install) else 102), \
                     mock.patch.object(bootstrap, "_update_mount_identity",
-                                      return_value=verified_mount):
+                                      return_value=verified_mount), \
+                    mock.patch.object(bootstrap.urllib.request, "urlopen",
+                                      return_value=response):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install),
                     feature_ids={"fluidd"}, allow_pending_core_update=True,
@@ -1096,8 +1112,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             os.chmod(stage, 0o700)
             journal = {
                 "schema": 2, "stage": stage.name,
-                "previous": bootstrap._update_tree_inode(str(install)),
-                "incoming": bootstrap._update_tree_inode(str(stage)),
+                "previous": 101, "incoming": 102,
                 "feature_tree": None,
             }
             journal_path = udisk / bootstrap.CORE_UPDATE_JOURNAL
@@ -1142,6 +1157,8 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 "service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}],
             }}}
             verified_mount = {"device": 77, "mount": {"mount_id": "42"}}
+            response = mock.MagicMock(status=200)
+            response.__enter__.return_value = response
             load_json = bootstrap.load_json_unique
             with mock.patch.object(bootstrap.importlib.util,
                                    "spec_from_file_location", return_value=spec), \
@@ -1152,8 +1169,12 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                                               bootstrap.REGISTRY_NAME)
                                           else load_json(path))), \
                     mock.patch.object(bootstrap, "validate_registry_data"), \
+                    mock.patch.object(bootstrap, "_update_tree_inode",
+                                      side_effect=lambda path: 101 if path == str(install) else 102), \
                     mock.patch.object(bootstrap, "_update_mount_identity",
-                                      return_value=verified_mount):
+                                      return_value=verified_mount), \
+                    mock.patch.object(bootstrap.urllib.request, "urlopen",
+                                      return_value=response):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install),
                     feature_ids={"fluidd"}, allow_pending_core_update=True,
