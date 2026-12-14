@@ -10,6 +10,7 @@ import time
 
 BOOTSTRAP_IMPORT_STARTED = time.perf_counter()
 import argparse
+import ast
 import contextlib
 import ctypes
 import fcntl
@@ -31,7 +32,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.54-dev"
+APP_VERSION = "0.3.55-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1548,7 +1549,8 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v57"
+RECOVERY_STORE = "approved-recovery-v58"
+RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1599,12 +1601,24 @@ def verify_retained_recovery(path, key, build_fingerprint):
     secure_file(metadata)
     manifest = load_json_unique(metadata)
     paths = set(_retained_paths()) | set(RECOVERY_SUPPORT)
-    if (not isinstance(manifest, dict) or set(manifest) != {
-            "schema", "identity", "build_fingerprint", "files"} or
-            manifest["schema"] != 1 or manifest["identity"] != key or
+    schema_one = {"schema", "identity", "build_fingerprint", "files"}
+    schema_two = schema_one | {"recovery_store", "core_version"}
+    schema = manifest.get("schema") if isinstance(manifest, dict) else None
+    store = os.path.basename(os.path.dirname(path))
+    if (not isinstance(manifest, dict) or type(schema) is not int or
+            (schema == 1 and set(manifest) != schema_one) or
+            (schema == 2 and set(manifest) != schema_two) or
+            schema not in (1, 2) or
+            manifest["identity"] != key or
             manifest["build_fingerprint"] != build_fingerprint or
             not isinstance(manifest["files"], dict) or set(manifest["files"]) != paths):
         raise RuntimeError("Retained recovery manifest differs from the verified firmware identity.")
+    if schema == 2 and (
+            manifest["recovery_store"] != store or
+            not RECOVERY_STORE_RE.fullmatch(manifest["recovery_store"]) or
+            not isinstance(manifest["core_version"], str) or
+            not CORE_VERSION_RE.fullmatch(manifest["core_version"])):
+        raise RuntimeError("Retained recovery manifest metadata does not match its versioned store.")
     expected_dirs = {path}
     for relative in paths:
         target = os.path.join(path, relative)
@@ -1633,6 +1647,153 @@ def verify_retained_recovery(path, key, build_fingerprint):
     return manifest
 
 
+def _package_literal(tree, name):
+    """Read one top-level literal from an incoming bootstrap without executing it."""
+    matches = []
+    for node in tree.body:
+        targets = ([node.target] if isinstance(node, ast.AnnAssign) else
+                   node.targets if isinstance(node, ast.Assign) else ())
+        assigned = [target for target in targets
+                    if isinstance(target, ast.Name) and target.id == name]
+        if assigned:
+            matches.extend((node, target) for target in assigned)
+    stored_names = [node for node in ast.walk(tree)
+                    if isinstance(node, ast.Name) and node.id == name and
+                    isinstance(node.ctx, ast.Store)]
+    if (len(matches) != 1 or len(stored_names) != 1 or
+            stored_names[0] is not matches[0][1]):
+        raise RuntimeError(
+            "Incoming recovery package metadata has duplicate or executable assignments.")
+    for node, _target in matches:
+        value = node.value
+        try:
+            return ast.literal_eval(value)
+        except (ValueError, TypeError) as error:
+            raise RuntimeError(
+                "Incoming recovery package metadata is not a literal.") from error
+
+
+def _validate_recovery_package(source_root):
+    """Validate candidate metadata and mapped recovery payload before target checks."""
+    source_path = os.path.join(source_root, "scripts", "stock-first-bootstrap.py")
+    reject_symlink_components(source_path)
+    with open(source_path, "rb") as stream:
+        source = stream.read()
+    try:
+        tree = ast.parse(source, filename=source_path)
+        version = _package_literal(tree, "APP_VERSION")
+        store = _package_literal(tree, "RECOVERY_STORE")
+        support = _package_literal(tree, "RECOVERY_SUPPORT")
+        components = _package_literal(tree, "SOURCE_COMPONENTS")
+    except (SyntaxError, ValueError, TypeError) as error:
+        raise RuntimeError("Incoming recovery package metadata is invalid.") from error
+    match = RECOVERY_STORE_RE.fullmatch(store) if isinstance(store, str) else None
+    if (not isinstance(version, str) or not CORE_VERSION_RE.fullmatch(version) or
+            version != APP_VERSION or store != RECOVERY_STORE or
+            match is None or not isinstance(support, (tuple, list)) or
+            not all(isinstance(item, str) for item in support) or
+            len(support) != len(set(support)) or
+            not isinstance(components, dict) or components != SOURCE_COMPONENTS or
+            tuple(support) != RECOVERY_SUPPORT):
+        raise RuntimeError(
+            "Incoming package and recovery metadata are inconsistent.")
+    for relative in support:
+        if (not isinstance(relative, str) or relative.startswith("/") or
+                "\\" in relative or any(part in ("", ".", "..")
+                                         for part in relative.split("/"))):
+            raise RuntimeError("Incoming recovery package contains an unsafe component path.")
+    target_sources = {}
+    for source_rel, target_rel in components.items():
+        if target_rel in support:
+            if target_rel in target_sources:
+                raise RuntimeError(
+                    "Incoming recovery support has conflicting package mappings.")
+            target_sources[target_rel] = source_rel
+    if set(target_sources) != set(support):
+        raise RuntimeError(
+            "Incoming recovery support is not fully represented by the package map.")
+    digests = {}
+    for target_rel in support:
+        source_rel = target_sources[target_rel]
+        path = os.path.join(source_root, *source_rel.split("/"))
+        reject_symlink_components(path)
+        info = os.lstat(path)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) & 0o022):
+            raise RuntimeError(
+                "Incoming recovery component ownership or permissions are unsafe.")
+        digests[target_rel] = sha256_file(path)
+    return {"core_version": version, "recovery_store": store,
+            "recovery_number": int(match.group(1)), "support_digests": digests}
+
+
+def _installed_recovery_store(install):
+    """Read the installed store label without executing the installed bootstrap."""
+    path = os.path.join(install, "bin", "stock-first-bootstrap.py")
+    reject_symlink_components(path)
+    try:
+        with open(path, "rb") as stream:
+            tree = ast.parse(stream.read(), filename=path)
+        store = _package_literal(tree, "RECOVERY_STORE")
+    except (OSError, SyntaxError, RuntimeError) as error:
+        raise RuntimeError(
+            "Installed recovery version metadata cannot be verified.") from error
+    if not isinstance(store, str) or not RECOVERY_STORE_RE.fullmatch(store):
+        raise RuntimeError("Installed recovery version metadata is invalid.")
+    return store
+
+
+def _validate_recovery_package_against_retained(package, current_store,
+                                                library, key,
+                                                build_fingerprint):
+    """Reject recovery-version collisions before the live stock audit or staging."""
+    current_match = (RECOVERY_STORE_RE.fullmatch(current_store)
+                     if isinstance(current_store, str) else None)
+    if current_match is None:
+        raise RuntimeError("Installed recovery version metadata is invalid.")
+    current_number = int(current_match.group(1))
+    current_path = os.path.join(library, current_store, key)
+    reject_symlink_components(current_path)
+    current_manifest = verify_retained_recovery(
+        current_path, key, build_fingerprint)
+    changed = any(package["support_digests"][name] !=
+                  current_manifest["files"][name] for name in RECOVERY_SUPPORT)
+    candidate_store = package["recovery_store"]
+    candidate_number = package["recovery_number"]
+    if candidate_store == current_store:
+        if changed:
+            raise RuntimeError(
+                "Incoming recovery content changes under the retained version "
+                "and differs from the retained bundle; advance the recovery "
+                "version before updating.")
+        return current_manifest
+    if candidate_number != current_number + 1:
+        raise RuntimeError(
+            "Changed recovery support must use the next sequential recovery version.")
+    if not changed:
+        raise RuntimeError(
+            "Recovery version metadata advances without a recovery-support change.")
+
+    candidate_path = os.path.join(library, candidate_store, key)
+    if os.path.lexists(candidate_path):
+        candidate_manifest = verify_retained_recovery(
+            candidate_path, key, build_fingerprint)
+        if candidate_manifest.get("schema") != 2:
+            raise RuntimeError(
+                "Existing next-version recovery lacks version-bound manifest metadata.")
+        if candidate_manifest.get("core_version") != package["core_version"]:
+            raise RuntimeError(
+                "Existing next-version recovery core metadata differs from the incoming package.")
+        expected_files = dict(current_manifest["files"])
+        expected_files.update(package["support_digests"])
+        if candidate_manifest["files"] != expected_files:
+            raise RuntimeError(
+                "Existing recovery version conflicts with the incoming package digests.")
+        return candidate_manifest
+    return current_manifest
+
+
 def _sync_directory(path):
     fd = os.open(path, os.O_RDONLY)
     try:
@@ -1657,6 +1818,9 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
              for relative in (*_retained_paths(), *RECOVERY_SUPPORT)}
     if os.path.lexists(path):
         current = verify_retained_recovery(path, key, build_fingerprint)
+        if current.get("schema") != 2:
+            raise RuntimeError(
+                "The current recovery version lacks version-bound manifest metadata.")
         if any(files[name] != current["files"][name] for name in _retained_paths()):
             raise RuntimeError("The installed approved bundle differs from permanent recovery.")
         if any(files[name] != current["files"][name] for name in RECOVERY_SUPPORT):
@@ -1676,7 +1840,8 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
             if sha256_file(dest) != digest or sha256_file(source) != digest:
                 raise RuntimeError("Approved recovery source or copy changed during staging.")
         write_exclusive(os.path.join(stage, "manifest.json"), canonical({
-            "schema": 1, "identity": key, "build_fingerprint": build_fingerprint,
+            "schema": 2, "identity": key, "build_fingerprint": build_fingerprint,
+            "recovery_store": RECOVERY_STORE, "core_version": APP_VERSION,
             "files": files,
         }))
         for root, _dirs, _files in os.walk(stage):
@@ -2857,6 +3022,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     operation_started = time.monotonic()
     ui.progress("Verifying the incoming Helper Script package...")
     package_before = _timed_step(ui, "Incoming component hashes", _source_package_digest, source_root)
+    recovery_package = _timed_step(
+        ui, "Incoming recovery-package consistency",
+        _validate_recovery_package, source_root)
     _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root)
     if preflight:
         preflight_result = preflight(udisk_root, source_root)
@@ -2943,6 +3111,16 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         ui, "Affected add-on service comparison",
         _core_update_affected_services, previous_registry, source_root)
     approved_identity = load_approved_identity(install)
+    ref, library, key, identity = _reference_context(
+        source_root, udisk_root, system_root, preflight_result)
+    if identity.get("build_fingerprint") != approved_identity.get("build_fingerprint"):
+        raise RuntimeError("The firmware identity changed after core-update preflight.")
+    installed_recovery_store = _installed_recovery_store(install)
+    _timed_step(
+        ui, "Retained recovery/package compatibility",
+        _validate_recovery_package_against_retained,
+        recovery_package, installed_recovery_store, library, key,
+        identity["build_fingerprint"])
     camera_webcam_journal = os.path.join(
         udisk_root, ".stock-first-camera-webcam-transaction.json")
     pending_camera_removal = False
@@ -2977,9 +3155,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             raise RuntimeError(
                 "Only the exact owned camera-removal intent may accompany a core update.")
         pending_camera_removal = True
-        _reference_module, pending_library, pending_key, pending_identity = (
-            _reference_context(source_root, udisk_root, system_root, preflight_result))
-        if pending_identity.get("build_fingerprint") != approved_identity.get("build_fingerprint"):
+        if identity.get("build_fingerprint") != approved_identity.get("build_fingerprint"):
             raise RuntimeError("The pending camera intent belongs to another approved firmware identity.")
         prior_bootstrap = _import_module(
             os.path.join(install, "bin", "stock-first-bootstrap.py"),
@@ -2988,9 +3164,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if (not isinstance(prior_store, str) or
                 not re.fullmatch(r"approved-recovery-v[0-9]+", prior_store)):
             raise RuntimeError("The installed independent recovery bundle identity is invalid.")
-        prior_bundle = os.path.join(pending_library, prior_store, pending_key)
+        prior_bundle = os.path.join(library, prior_store, key)
         prior_bootstrap.verify_retained_recovery(
-            prior_bundle, pending_key, pending_identity["build_fingerprint"])
+            prior_bundle, key, identity["build_fingerprint"])
     ui.progress("Validating live stock with the incoming integrity checker...")
     if _timed_step(ui, "Live stock integrity (operation-scoped)", check_with_incoming, install,
                    operation_scoped=True) != 0:
@@ -3084,8 +3260,6 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             raise RuntimeError("The staged update failed ownership or package verification.")
         if os.path.isdir(os.path.join(udisk_root, "stock-reference")):
             ui.progress("Verifying the device reference and retaining independent recovery...")
-            ref, library, key, identity = _reference_context(
-                source_root, udisk_root, system_root, preflight_result)
             reference = _timed_step(
                 ui, "Stock reference identity verification",
                 ref.validate_reference_manifest, os.path.join(library, key))

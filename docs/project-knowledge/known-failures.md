@@ -1831,4 +1831,20 @@ The prior updater rejection `Unknown configuration addition` was caused by an un
 
 ## MA05 — corrected-core update blocked by recovery-v57 content mismatch (14 December 2026)
 
-The authorized Core 0.3.54-dev candidate from commit `462a0c3` declares recovery-v57, but 14 of 17 candidate recovery-support files differ from the approved retained v57 bundle. The installed support itself matches that retained bundle. The updater safely rejected the candidate before core publication; the prior build remained unchanged. Do not bypass the guard, overwrite retained v57, retry this archive, or isolate add-ons. A new candidate must advance and transactionally migrate the recovery version/content, preserve v57, and receive exact owner approval before physical installation.
+**Correction:** the previously stated 14/17 mismatch count is superseded. The
+comparison used raw archive names instead of `SOURCE_COMPONENTS`' destination
+mapping. Correct mapping finds 3/17 differences: the bootstrap, terminal UI,
+and feature-service helper. The installed support matches the retained v57
+bundle; the update safely stopped before publication. These reviewed recovery
+changes are being packaged as Core 0.3.55-dev / recovery v58, leaving v57
+untouched. The prior successful updater preflight missed this mismatch because
+it validated the incoming archive digest and performed live target checks but
+did not compare mapped recovery-support content to the retained bundle until
+the publication stage. The new offline package-consistency check performs that
+comparison before live integrity work. A follow-up source review also found
+that the new gate initially passed the incoming store label as the installed
+one; the gate now reads the verified installed bootstrap's literal version.
+Focused and consolidated local tests pass (518 passed, 8 Node-dependent skips
+under WSL Python 3.14.4). Exact package identity and required
+Python 3.9.25/3.15.2 CI must pass before a new physical deployment request.
+Native CFS and add-on isolation remain P0/open.

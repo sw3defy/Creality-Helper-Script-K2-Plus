@@ -19,14 +19,15 @@ regression passes on Python 3.9.25 and 3.15.2; physical disable timing and
 isolation have not been retested. All three features therefore remain active
 in the last physical snapshot and no complete isolation or physical CFS
 operation occurred. See the report and latest test-register entry.
-The owner later authorized one corrected-core deployment and the bounded
-isolation sequence. The fresh printer state was ready/standby with heaters off,
-and the package passed its component digest and syntax checks. The production
-updater then stopped before confirmation/publication because its strict active
-configuration inventory found an existing G-code file under the config root.
-An identical byte-for-byte copy is present under the G-code root. Neither copy
-was moved or deleted; no service or feature state changed. Preserve both until
-the owner authorizes handling the misplaced duplicate.
+The owner later authorized a corrected-core deployment and bounded isolation.
+The misplaced config-root G-code copy was moved to root-only quarantine under
+explicit authorization; the legitimate G-code-root copy remains untouched.
+Updater preflight passed, but the update safely stopped before publication
+because incoming recovery support still declared v57 while differing from the
+retained v57 bundle. The physical core/add-on state therefore remains at the
+previous verified checkpoint. An offline correction is being prepared as Core
+0.3.55-dev / recovery v58; this candidate is not yet published or physically
+installed.
 Do not treat scoped file checks as a complete stock audit or the native
 version-like status field as verified controller firmware.
 
@@ -134,6 +135,19 @@ The complete target update/startup transcript is retained in the private
 development records as “MA04 core 0.3.54/v56 complete update and startup trace”;
 its SHA-256 is `162f2a79aef232c4ed9444e6197920c4e18068d8767afa815469fb952c12e6f0`.
 It is not committed because it contains device-specific runtime details.
+
+## MA05 P0 — recovery package consistency correction (14 December 2026)
+
+The first report that 14/17 incoming recovery-support files differed was a
+path-mapping error: it compared raw archive names instead of the installed
+destination paths produced by `SOURCE_COMPONENTS`. A mapping-aware comparison
+finds exactly three differences: the bootstrap, terminal UI, and feature-service
+helper. Those changes implement the already-reviewed integrity-result display,
+safe terminal input handling, and bounded journaled feature disable behavior.
+The retained v57 bundle matches the installed v57 support and must remain
+unchanged. Core 0.3.55-dev / recovery v58 is the offline migration candidate;
+its physical install and CFS isolation remain pending owner review and later
+authorization. See the latest test-register entry for package and CI results.
 
 ## Historical checkpoint — pre-retry candidate (12 December 2026)
 

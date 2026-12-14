@@ -3516,3 +3516,26 @@ The exact owner-authorized candidate archive for source commit `462a0c3de48ecd3c
 The updater's error text refers to “Installed recovery support,” but targeted comparison of the 17 recovery-support paths shows the existing installed files match the retained recovery-v57 manifest. Fourteen incoming candidate files differ from retained v57 content while the candidate still declares `approved-recovery-v57`; the prepublication gate correctly refused replacing the retained support under the same version. The current installed core remains the previous 0.3.54-dev build recorded as commit `7d16988` (archive SHA-256 `bb01094ee881bacff095f0c3ad6d598ab5956c27378192fbae21cc574ae5d617`). Candidate `462a0c3` was not published. No retained reference or recovery content was modified.
 
 The failure record verifies previous installation unchanged. Post-failure read-only checks showed Moonraker/Klippy ready, printer standby, heater targets zero, and HTTP 200 for Full Fluidd and Mainsail. Mainsail, camera gateway, go2rtc and Fluidd-supervisor processes remained present. This does not constitute a fresh browser live-video test. The preserved quarantined user G-code and legitimate G-code copy remain as recorded previously; no add-on isolation or CFS operation occurred.
+
+## MA05 — corrected recovery-support mapping and v58 candidate (14 December 2026)
+
+The reported 14/17 mismatch was a comparison artifact. Applying the actual
+`SOURCE_COMPONENTS` source-to-installed mapping shows 3/17 differences:
+bootstrap → `bin/stock-first-bootstrap.py`, UI → `scripts/stock-first-ui.py`,
+and feature service → `scripts/stock-first-feature-service.py`. Independent
+diff review attributes them to integrity-result history, safe terminal input,
+and bounded journaled feature-disable recovery. The installed v57 manifest
+matches its existing support. The candidate must use Core 0.3.55-dev / recovery
+v58 and leave v57 byte-identical. The earlier updater preflight did not compare
+mapped recovery content against retained v57; that comparison was previously
+deferred until publication. The update now validates package/store metadata
+before live stock integrity, reads the installed store label from the verified
+installed bootstrap without executing it, and rejects an existing v58 bundle
+whose core version differs from the package.
+
+Focused package/recovery regression passed 8/8 in 0.830 s; all 142 bootstrap
+tests passed in the consolidated run. The local suite passed 518 tests with 8
+Node-dependent skips in 32.497 s under WSL Python 3.14.4. This does not
+substitute for the required Python 3.9.25/3.15.2 matrix.
+Final package hash, publication, and GitHub Actions remain pending. No new
+printer operation occurred; CFS remains unresolved.

@@ -2,14 +2,14 @@
 
 ## Master Assignment 04 — performance recovery and menu metadata (12 December 2026)
 
-The current candidate is core `0.3.54-dev` with independent recovery `v55`,
-from commit `573c3d5e762765a974741a5bf98124d4b56ddbb5`. GitHub Actions passed
-both supported Python jobs. The exact source archive is verified at SHA-256
-`149521a5b63bee7077cec2b20e37f4e2a028cfd50bca5b04f82de02faa427b07`.
-Focused Linux tests passed 87/87 in 0.321 seconds; the final local suite
-passed 493 tests with 8 environment-dependent skips in 30.814 seconds.
-Physical installation and timing remain pending; no target improvement is
-claimed.
+The latest verified physical baseline remains core `0.3.54-dev` / recovery
+`v57` from commit `7d16988`; the attempted `0.3.54-dev` / v57 candidate from
+`462a0c3` was correctly rejected before publication. The current offline
+correction advances to Core `0.3.55-dev` / Recovery `v58`. Package/recovery
+tests passed 8/8, and the consolidated local suite passed 518 tests with 8
+Node-dependent skips under WSL Python 3.14.4 (including all 142 bootstrap
+tests). Required Python 3.9.25/3.15.2 CI, exact package identity, and publication
+are pending. This candidate is not physically installed or accepted.
 
 Main-menu information remains intact: firmware build classification is
 reference-derived and labeled accordingly, printer state and CFS connection /

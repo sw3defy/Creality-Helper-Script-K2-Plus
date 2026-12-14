@@ -749,3 +749,26 @@ installation remain disabled.
 - Added and passed two synthetic port regressions, including a concurrent-listener integration check for Fluidd 4408, Mainsail 4409 and Moonraker 7125.
 
 - Removed the Fluidd helper's implicit 8088 default; it now requires an explicit isolated listener port.
+
+## MA05 P0 — recovery package consistency (14 December 2026)
+
+- Corrected the reported recovery-support mismatch from 14/17 to 3/17 after
+  applying the actual source-to-installed `SOURCE_COMPONENTS` mapping.
+- Reviewed the three changed recovery files and advanced the offline candidate
+  to Core 0.3.55-dev / Recovery v58 while preserving retained v57.
+- Added preflight validation for package/recovery metadata, mapped component
+  digests, version collisions, and version-bound retained manifest metadata.
+- The earlier updater preflight hashed the incoming archive and checked the live
+  target but never compared mapped recovery content with retained v57; that
+  comparison was deferred until publication. The corrected consistency guard
+  now runs before the live stock audit. Review also corrected the gate to read
+  the installed recovery-store label from the verified installed bootstrap,
+  rather than treating incoming v58 as the installed version.
+- Focused offline regression: 8/8 package/recovery tests passed in 0.830 s;
+  all 142 bootstrap tests passed as part of the final consolidated suite.
+  Consolidated local suite: 518 passed, 8 skipped in 32.497 s under Ubuntu WSL
+  Python 3.14.4. The
+  skips require Node.js, which is unavailable in this WSL image. Required
+  GitHub Python 3.9.25/3.15.2 plus Node matrix, exact package digest,
+  publication, and Actions remain pending.
+- No physical deployment, add-on isolation, or CFS operation occurred.

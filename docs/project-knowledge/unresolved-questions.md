@@ -1566,4 +1566,13 @@ The authorized G-code quarantine and single updater preflight completed safely, 
 
 ## MA05 — recovery payload version migration required (14 December 2026)
 
-The v57 candidate cannot safely replace retained v57 recovery support because 14 of 17 payloads differ. Determine the minimum compatible recovery-version migration and prepare a separately verified candidate while preserving the original v57 bundle. Physical installation requires owner review/approval of the new package identity. Until successful installation, do not disable Camera Support, Mainsail, or Fluidd; native CFS isolation and recovery remain pending.
+**Correction:** the 14/17 comparison was invalid because it did not apply the
+installer's source-to-destination component map. The correct count is 3/17.
+Core 0.3.55-dev / recovery v58 is now the offline candidate and must preserve
+the retained v57 bundle. Package/recovery tests pass 8/8, and the local
+consolidated suite passes 518 tests with eight Node-dependent skips (including
+all 142 bootstrap tests). Remaining gates are the exact package identity,
+publication, and passing Python 3.9.25 / 3.15.2 CI; physical installation and
+the accepted
+Option 05 → 04 → 03 isolation sequence remain pending. Native CFS recovery is
+still P0/open.

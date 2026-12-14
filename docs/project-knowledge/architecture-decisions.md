@@ -1509,3 +1509,25 @@ supervised process is absent; for Camera Support also verify its registered
 TCP/UDP listeners are free before publishing the disabled state. A failed
 postcondition leaves the journal for recovery and prevents a false disabled
 result. Comprehensive stock audits remain explicit/escalation checks.
+
+## MA05 — immutable, version-bound recovery package publication (14 December 2026)
+
+Incoming packages are checked for literal core/recovery metadata, exact source
+component mapping, safe recovery-support paths, and recovery component hashes
+before printer preflight. After device identity/reference resolution, the
+candidate support is compared with the verified current retained bundle before
+the expensive live stock-integrity check or staging. Changed recovery support
+must advance exactly one recovery version; existing content is never replaced
+under the same version. An existing next-version bundle is reusable only when
+its complete manifest equals the retained references plus candidate support.
+New retained bundles use manifest schema 2 with explicit `recovery_store` and
+`core_version`; schema-1 manifests remain verifiable to preserve retained v57
+and older bundles byte-for-byte. This is additional fail-closed validation, not
+a relaxation of stock or recovery integrity.
+
+The update gate obtains the installed recovery-store version from the verified
+installed bootstrap's unique literal metadata, without executing that file.
+It compares that installed store against the candidate package before the live
+stock check. If a candidate v58 bundle already exists, its schema-2
+`core_version`, store path, identity, manifest paths, and content hashes must
+all agree with the exact candidate package; any mismatch blocks the update.
