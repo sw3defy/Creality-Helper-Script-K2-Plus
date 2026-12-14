@@ -1593,13 +1593,15 @@ still P0/open.
 
 # MA05 — route guard failure blocks another update attempt (14 December 2026)
 
-- Why does the Full Fluidd route identity differ while its supervisor is being
-  stopped during core update? Determine the expected route/supervisor ordering
-  from the existing code and exact private operation log before proposing a
-  correction. Preserve the guard; no bypass is acceptable.
-- The owner authorized one attempt only. The v58 candidate was not installed;
-  another physical update requires a corrected, reviewed package and fresh
-  exact authorization. The current read-only checkpoint is Core 0.3.54-dev / v57
-  with Fluidd, Mainsail and Camera Support active and no transaction journal.
+- **Route lifecycle cause resolved offline:** the Fluidd procd stop hook restores
+  the native route, so the former immediate post-stop route assertion was at the
+  wrong point in the core-update lifecycle. The focused correction reactivates
+  and verifies the registered route under the validated durable core journal.
+- **Physical validation still pending:** the owner authorized one v58 attempt,
+  which safely rolled back; the candidate remains uninstalled. No retry is
+  authorized by the current assignment. The next physical update requires a
+  separately approved package/procedure and confirmation.
+- The latest observed read-only checkpoint remains Core 0.3.54-dev / v57 with
+  Fluidd, Mainsail and Camera Support active and no transaction journal.
 - Native CFS recovery remains P0/open. The failed core update and rollback did
   not operate the CFS and do not establish CFS causation.

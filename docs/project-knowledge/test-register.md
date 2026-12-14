@@ -2245,3 +2245,14 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Core update | **FAIL / SAFE ROLLBACK:** 306.355 s; updater failed with `The verified Full Fluidd route changed while stopping its supervisor`. | Exceeds 120-second maximum. Journaled recovery verified previous installation. Update exited before menu return. No retry under the one-attempt authorization. |
 | Post-rollback | **PASS, READ-ONLY:** core 0.3.54-dev/v57 restored; Fluidd/Mainsail/Camera registry active; HTTP 200 on 4408/4409/7125; Klipper ready; print standby; no transaction journals. | Camera processes present; no live browser video test. No native service restart or CFS/motion operation. |
 | MA05/CFS | **OPEN / P0.** | CFS was not operated. Owner authorization covers one update attempt, not another attempt or isolation. HFR cadence advances from 0/3 to **1/3** for this completed physical acceptance attempt. |
+
+## MA05 P0 — Full Fluidd route guard correction (14 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Failure root cause | **CONFIRMED FROM RETAINED LOG + SOURCE:** the owned procd `service_stopped()` hook restored native Fluidd during the authorized core-update stop. The pre-stop route check passed; the post-stop exact-mount predicate correctly saw that the two registered presentation mounts had been removed. The updater failed before its existing journal-authorized route preparation. | No numeric mount IDs were recorded in the operation log. The source path establishes the intended restoration; no new printer test was performed. |
+| Focused route lifecycle regression | **PASS:** `MainsailLifecycleProfileTests.test_core_update_reestablishes_fluidd_route_after_supervisor_stop`, 1/1 on Ubuntu Python 3.9.25 (0.004 s) and Python 3.15.2 (0.005 s). | Fixture simulates procd's native-route restoration during stop, verifies the existing journal-authorized route reactivation and final mount/HTTP checks, and confirms preservation fails closed without a valid core-update journal. Offline only. |
+| Full local suite | **NOT RUN.** | Change is narrowly scoped; use the existing GitHub workflow for the consolidated branch regression. |
+| GitHub Actions | **PENDING.** | Record workflow run and both matrix job results after pushing the focused fix. |
+| Physical retry / add-on isolation / CFS | **NOT PERFORMED.** | The one authorized update attempt was exhausted. No retry, native service change, isolation, CFS actuation, motion, heat, or reboot occurred. MA05 remains P0/open pending separate owner authorization. |
+| HFR | **1/3 before CI completion.** | Increment to 2/3 when this assignment and publication verification are complete. |

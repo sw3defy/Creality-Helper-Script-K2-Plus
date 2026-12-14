@@ -1553,3 +1553,17 @@ expected without an evidence-backed correction. The exact failed attempt and
 restored state are recorded in the verified findings and test register. Any
 retry requires review of the route/supervisor lifecycle and fresh owner
 authorization for another physical attempt.
+
+# MA05 P0 — Preserve Full Fluidd presentation through core-update stop (14 December 2026)
+
+The registered Fluidd procd definition runs `service_stopped()` after a normal
+stop. That hook intentionally restores native Fluidd by removing the exact
+registered Full Fluidd and read-only native-view mounts. A core update must
+therefore not require the Full Fluidd bind mounts to remain active immediately
+after stopping that supervisor. When—and only when—the exact durable schema-2
+core-update journal and both root identities validate, the updater reuses its
+existing registered-route preparation path after stop, then checks the exact
+mount identities and HTTP 4408 response before proceeding. Missing/invalid
+journals, unexpected mount states, failed route preparation, or failed HTTP
+health remain fatal. Ordinary feature disable still restores native Fluidd.
+No native nginx or Moonraker change is involved.

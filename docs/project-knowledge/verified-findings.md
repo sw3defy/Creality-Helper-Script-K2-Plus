@@ -3541,6 +3541,44 @@ Final package hash, publication, and GitHub Actions remain pending. No new
 printer operation occurred; CFS remains unresolved.
 
 
+# MA05 P0 — Full Fluidd route guard diagnosis (14 December 2026)
+
+Read-only review of the retained target `operations.log` and the generated
+procd/source implementation identifies the v58 failure. The updater's
+pre-stop exact route check passed. The owned Fluidd init definition's
+`service_stopped()` hook then invoked `--restore-fluidd-route`; that routine
+removes the exact Full Fluidd bind mount and read-only native verification mount,
+and removes the owned public tree after verifying the native tree. The stop
+returned successfully, so the subsequent `fluidd_mount_active()` predicate
+returned false. The route genuinely changed to the verified native presentation
+as designed for ordinary disable; it was not a false-positive mount parser
+result. The original core-update path raised before its already-existing
+transaction route preparation could reactivate the registered Full Fluidd
+route. The operation log does not retain numeric mount IDs, so only the exact
+registered pre-stop active and post-stop inactive states are established.
+
+The focused source correction now validates the durable schema-2 core journal
+and root identities for this stop path, allows the existing transaction route
+preparation to restore Full Fluidd, then checks the exact registered mounts and
+HTTP 4408 before continuing. An absent/invalid journal, an unknown/ambiguous
+mount, or failed reactivation remains a hard failure. Ordinary disable behavior
+is unchanged. No printer installation was retried.
+
+The updater's 306.355-second failure elapsed value starts at entry to
+`update_installation()`, before package/preflight checks and the confirmation
+prompt; it is not a rollback-only duration and does not stop at menu return.
+The target log timestamps show update staging/publication at 09:26:31, recovery
+integrity completion at 09:29:32, and failure recording at 09:30:11. The
+registered-service stop phase was separately timed at 18.672 s. Journaled
+recovery then invoked the incoming checker without `operation_scoped=True`,
+therefore performing the full checker, followed by journal clearing and service
+restart/verification. The timestamp intervals place most of the excess in this
+deliberate recovery verification path; the retained log does not provide an
+isolated duration for each recovery subphase or confirmation wait. No fixed
+shutdown sleep was identified, so no recovery verification or timeout was
+reduced.
+
+
 # MA05 — published and validated recovery-v58 package (14 December 2026)
 
 Commit `6b55212397f6e4a74e231f6fd046806399c8c5ae` is on

@@ -1867,12 +1867,22 @@ approval, and native CFS failure remains unresolved.
 # MA05 — v58 core update blocked by Fluidd route drift (14 December 2026)
 
 The one owner-authorized physical update attempt failed during publication with
-`The verified Full Fluidd route changed while stopping its supervisor`.
-The existing journaled recovery verified the prior Core 0.3.54-dev / recovery
-v57 installation. The updater took 306.355 seconds, exceeding the 120-second
-maximum. The exact cause of the observed route identity change is not yet
-established; do not claim that it is an expected route transition or bypass the
-guard. The prior installation, all three active add-ons, and native services
-were available in bounded read-only post-checks. The failed candidate was not
-installed. Further installation requires a focused correction and new owner
-authorization.
+`The verified Full Fluidd route changed while stopping its supervisor` and
+journaled recovery returned the prior Core 0.3.54-dev / recovery v57. Source
+review confirms the owned procd stop hook intentionally restores native Fluidd,
+so the exact bind-mount predicate became false after a successful stop. The
+updater raised before its existing verified transaction route preparation.
+This was expected route lifecycle behavior caught at the wrong stage, not
+unowned drift or a mount-parser false positive. A focused source correction
+re-establishes the registered Full Fluidd route under a validated core-update
+journal and performs mount plus HTTP 4408 checks before continuing; unexpected
+states still fail closed. No physical retry is authorized or performed.
+
+The logged 306.355 seconds is the updater function elapsed from entry, including
+package/preflight and confirmation time, rather than a rollback-only duration
+or elapsed time through menu return. Retained event timestamps and the 18.672 s
+service-stop timing show that recovery spent most of its remaining time in the
+full incoming-checker verification of the unchanged prior installation, then
+journal completion and service restart/verification. Per-subphase recovery
+timings and owner confirmation waiting time were not captured separately. No
+shutdown delay or recovery integrity check was reduced.

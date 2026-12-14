@@ -810,3 +810,17 @@ installation remain disabled.
   GitHub Python 3.9.25/3.15.2 plus Node matrix, exact package digest,
   publication, and Actions remain pending.
 - No physical deployment, add-on isolation, or CFS operation occurred.
+
+## MA05 P0 — Full Fluidd core-update route recovery (14 December 2026)
+
+- Confirmed from the retained target event log and source that procd's normal
+  Fluidd stop hook restores native Fluidd, removing the registered presentation
+  mounts before the core updater's previous post-stop assertion.
+- Updated core-update service handling to re-establish and verify the exact
+  registered route only with a valid schema-2 update journal and matching root
+  identities; invalid state still fails closed. Ordinary Fluidd disable still
+  restores native Fluidd.
+- Added a focused offline lifecycle regression for expected native-route
+  restoration, transaction-authorized reactivation, final mount/HTTP checks,
+  and rejection without a valid journal. Python 3.9.25 and 3.15.2 each passed
+  1/1. No physical retry or CFS operation was performed.

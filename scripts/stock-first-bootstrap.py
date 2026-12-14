@@ -562,7 +562,10 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         return True
 
     transaction_route_authorized = (
-        validate_core_update_exchange() if allow_pending_core_update else False)
+        validate_core_update_exchange()
+        if allow_pending_core_update or preserve_fluidd_route else False)
+    if preserve_fluidd_route and not transaction_route_authorized:
+        raise RuntimeError("Fluidd route preservation requires a verified core-update journal")
     active = []
     for feature_id, feature in registry.get("features", {}).items():
         if selected is not None and feature_id not in selected:
@@ -634,18 +637,9 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         if result.returncode != 0:
             raise RuntimeError("Registered add-on service {} failed to {}".format(
                 feature_id, action))
-        if action == "stop" and feature_id == "fluidd":
-            if preserve_fluidd_route:
-                if not mounts.fluidd_mount_active(
-                        presentation["native_view"], presentation["public_source"],
-                        presentation["target"], expected_native_digest=None,
-                        expected_full_digest=None):
-                    raise RuntimeError("The verified Full Fluidd route changed while stopping its supervisor")
-                with urllib.request.urlopen(
-                        "http://127.0.0.1:4408/", timeout=1.0) as response:
-                    if response.status != 200:
-                        raise RuntimeError("The preserved Full Fluidd route is not responding")
-            elif fluidd_route_restorer is not None:
+        if (action == "stop" and feature_id == "fluidd" and
+                not preserve_fluidd_route):
+            if fluidd_route_restorer is not None:
                 fluidd_route_restorer(install_root, registry)
             else:
                 service_path = os.path.join(
@@ -722,6 +716,23 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             if progress is not None:
                 progress.progress("[TIME] Registered Fluidd transaction route: {:.3f} s".format(
                     time.monotonic() - prepare_started))
+            load_mounts = getattr(service, "_load_fluidd_mounts", None)
+            if load_mounts is None:
+                raise RuntimeError("Fluidd transaction route identity support is unavailable")
+            feature = registry.get("features", {}).get("fluidd", {})
+            presentation = feature.get("presentation")
+            if not isinstance(presentation, dict):
+                raise RuntimeError("The registered Fluidd presentation is unavailable")
+            mounts = load_mounts(install_root, registry, verify_content=False)
+            if not mounts.fluidd_mount_active(
+                    presentation["native_view"], presentation["public_source"],
+                    presentation["target"], expected_native_digest=None,
+                    expected_full_digest=None):
+                raise RuntimeError("The registered Full Fluidd route did not survive transaction preparation")
+            with urllib.request.urlopen(
+                    "http://127.0.0.1:4408/", timeout=1.0) as response:
+                if response.status != 200:
+                    raise RuntimeError("The verified Full Fluidd route is not responding")
     if action in ("start", "verify"):
         def verify_service(feature_id, _init_path):
             if feature_id not in ("fluidd", "mainsail", "camera"):
