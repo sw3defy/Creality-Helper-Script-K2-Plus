@@ -2398,6 +2398,11 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
         library, key, build, old_bundle, _current_store = \
             self.make_prior_recovery_v57()
+        bridge = self.retain_recovery_v58_bridge(
+            library, key, build, old_bundle)
+        bridge_before = {
+            path.relative_to(bridge).as_posix(): path.read_bytes()
+            for path in bridge.rglob("*") if path.is_file()}
         old_before = {
             path.relative_to(old_bundle).as_posix(): path.read_bytes()
             for path in old_bundle.rglob("*") if path.is_file()}
@@ -2423,7 +2428,11 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(old_before, {
             path.relative_to(old_bundle).as_posix(): path.read_bytes()
             for path in old_bundle.rglob("*") if path.is_file()})
+        self.assertEqual(bridge_before, {
+            path.relative_to(bridge).as_posix(): path.read_bytes()
+            for path in bridge.rglob("*") if path.is_file()})
         self.assertTrue(old_bundle.is_dir())
+        self.assertTrue(bridge.is_dir())
         self.assertEqual(list(self.udisk.glob(".stock-first-update-*")), [])
 
     def test_pending_camera_recovery_uses_exact_retained_bundle_and_lock(self):
@@ -2834,7 +2843,10 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 registry, str(TESTS.parent)), set())
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
-        self.make_prior_recovery_v57()
+        library, key, build, old_bundle, _current_store = \
+            self.make_prior_recovery_v57()
+        bridge = self.retain_recovery_v58_bridge(
+            library, key, build, old_bundle)
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME

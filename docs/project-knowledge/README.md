@@ -20,12 +20,14 @@ next unused recovery store. The candidate is Core `0.3.56-dev` / Recovery v59
 and includes the already-reviewed Full Fluidd route-ordering correction.
 
 Focused Linux tests for this bridge, missing-intermediate rejection, existing
-v59 metadata collision, and same-version changed-support rejection pass 4/4.
-The replacement package has not yet been built or published, and no new
-physical installation is authorized. The prior route-correction CI run
-`49241935804` passed; the new migration change still requires the existing
-GitHub Actions workflow. MA05 native CFS recovery and add-on isolation remain
-open and P0.
+v59 metadata collision, same-version changed-support rejection, core update
+publication, and rollback pass 6/6. Initial CI run `49251772800` exposed two
+older core-update fixtures that omitted the now-required verified v58 bridge;
+the fixtures now model the retained bundle and assert both v57 and v58 remain
+unchanged. The replacement package has not yet been built or published, and no
+new physical installation is authorized. The correction commit must pass the
+existing GitHub Actions workflow. MA05 native CFS recovery and add-on isolation
+remain open and P0.
 
 The owner then authorized one physical installation attempt. The exact archive
 hash matched on the printer; package, recovery and scoped stock preflight passed.
