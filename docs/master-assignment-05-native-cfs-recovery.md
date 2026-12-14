@@ -1,6 +1,6 @@
 # MA05 P0 — Native CFS recovery and controlled isolation
 
-**Status:** Phase 1 read-only assessment completed. A controlled Option 05 disable was attempted after owner authorization, but did not remain disabled and entered a start/enable/cancellation sequence. The sequence stopped before Options 04 or 03. A fresh read-only check showed all features active, no transaction journals, and native/API services responding. Phases 2–3 remain incomplete; no CFS movement or native service restart occurred. MA05 remains **OPEN / P0**.
+**Status (updated 14 December 2026):** Native CFS diagnosis remains **OPEN / P0**. The owner has suspended add-on isolation and directed the investigation back to the native CFS control path. Camera Support, Mainsail, and Fluidd remain installed and registered active. The most recent Option 05 disable failed safely because its exact owned process remained after the procd stop command; the operation rolled back to the active state after 60.583 seconds. Options 04/03 were not attempted. Treat the camera lifecycle defect as a separate deferred issue, not evidence of CFS causation. No CFS movement, native service restart, or reboot occurred during the current investigation.
 
 ## Phase 1 — active configuration and persistent-state assessment
 
@@ -234,6 +234,27 @@ physical deployment, target timing, or CFS isolation was performed.
 The firmware/kernel safety hold remains; no motion, heat, homing, calibration,
 printing, CFS actuation, native service restart, reset, or reboot is included
 in the proposed isolation procedure.
+
+## P0 update — native CFS control-path comparison and next diagnostic (14 December 2026)
+
+### Evidence compared with the approved working baseline
+
+- **Owner-reported current symptoms:** automatic loading fails in all four slots; the observed slot presence indication is reflected by its LED and the touchscreen; its feeder motor is silent on insertion; slot 1 retracted during printer startup; Klippy logs `RETRUDE_ERR2[0x14]`. The owner also reports that CFS worked earlier in development. Retained records do not identify the exact last successful all-four-slot loading event or its date. The earlier report that slots 2–4 tested correctly belongs to a prior startup episode and is not evidence of their current operation.
+- **Native control path:** existing source review assigns CFS initialization to Creality's device-manager/Klipper integration and compiled box/Serial_485 components. Native Moonraker exposes generic `box` state; it does not expose a verified per-slot preload request/result, secondary hub sensor, or feeder motor command/feedback. The previous bounded `boxsInfo` request had no matching response after a successful WebSocket upgrade; it was not retried. The editable shims do not disclose the proprietary compiled initialization/feeder decision path.
+- **Configuration and stock comparison:** the previously completed scoped comparison found active `box.cfg` and the inspected CFS/Serial_485 shim, wrapper, and service files matching their ROM/reference counterparts. The active `printer.cfg` is byte-identical to its latest native timestamped backup; against the approved working snapshot, the identified differences are comments/formatting with no semantic configuration-key difference. Native saved address/calibration state must be preserved. These are scoped prior results, not a new full integrity audit, and do not establish that opaque persistent state, controller addressing, or sensor/motor runtime state is correct.
+- **Initialization and fault evidence:** previously reviewed startup logs repeatedly report `RETRUDE_ERR2[0x14]`; two events correlate with native key849 wording “retrude error, failed to exit connections” and values identifying 1A. This does not decode `[0x14]`, prove a persistent latch or all-slot inhibit, or identify which command initiated startup retraction. Historical December 1 development records reported the connected native CFS unit as T1 with version field `1.5.3`; a later native status read also showed a version-like T1 value of `1.5.3`. Neither observation verifies the currently flashed controller firmware because the field semantics remain undocumented. Treat `1.5.3` as a reference to ask Creality about, not as established firmware identity.
+- **Helper Script history:** the private chained event summaries reviewed earlier do not record direct writes to CFS configuration or CFS/Serial_485 commands. Native boot links preceded the owned frontend/camera links in the inspected configuration. These observations argue against a direct add-on command but do not rule out indirect resource effects or establish when the failure began. The latest Camera Support disable failure is separately tracked and has no demonstrated causal connection to CFS behavior.
+
+### Shortest safe practical diagnostic
+
+1. Preserve the already supplied post-start Klippy/Moonraker logs and current read-only evidence. Do not trigger another CFS startup test, insertion/retraction, error clear, service restart, reboot, reset, or firmware-update path.
+2. Ask Creality support for the exact K2 Plus / printer firmware 1.1.8.0 interpretation of `RETRUDE_ERR2[0x14]` and the correlated key849 event, including whether it is a stored latch or a newly evaluated state and whether it can inhibit preload across all slots.
+3. In the same support request, ask for one documented **non-actuating** native diagnostic that reports: CFS controller online/address and actual running firmware identity; per-slot inlet and hub/secondary sensor states; preload/load request and acceptance/result; feeder motor/driver response; and current versus latched fault state. Ask support to state whether running the diagnostic can move filament or restart a service.
+4. Do not run any proposed clear, retry, reset, load/unload, service restart, reboot, or firmware procedure until its exact effects are reviewed and separately authorized. If Creality cannot supply a non-actuating discriminator, request their approved technician procedure; do not infer a hardware failure from the present logs.
+
+No new printer query, file comparison, test, or physical operation was performed for this update. Camera shutdown development and add-on isolation are suspended by the owner; retain the active installed features. The Home-Z safety hold remains in force.
+
+The ready-to-send support request is [MA05 native CFS support request](creality-cfs-support-request.md). It distinguishes the historical `1.5.3` report from current controller firmware verification.
 
 ## Authorized deployment preflight stopped before mutation (13 December 2026)
 

@@ -2315,3 +2315,20 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Additional unexplained time | **OPEN:** current updater remains 22.263 s slower than v57 despite shorter recorded stock checks. | Current traces contain nested timers; route and service phases are candidates, but they do not fully decompose the net delta. No broad performance redesign or further physical profiling was done. |
 | Other candidate costs | **NOT SHOWN REDUNDANT:** recovery compatibility, syntax, scoped ownership/stock checks, mount/registry identity, and post-publication checks remain. | No retained phase data identifies old-stage scanning or repeated ownership verification as a material v59 cost. The logs do not support removing these guards. |
 | Regression tests | **NOT RUN / NOT APPLICABLE:** this checkpoint records historical evidence and source analysis only; no source code was changed. | Existing passing CI is for source commit `857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5`, run `49252522630`; it does not verify the proposed correction. |
+
+## MA05 P0 — Controlled add-on isolation attempt (14 December 2026)
+
+| Check | Result | Scope and limitation |
+|---|---|---|
+| Read-only preflight | **PASS, LIMITED:** installed Core 0.3.56-dev; Camera, Mainsail, and Fluidd registry states active; printer standby; native Moonraker reported Klippy ready with no failed components; CFS connected, four slots; ports 7125, 4408, and 4409 returned HTTP 200; checked transaction journals absent. | Direct read-only SSH using the pinned host identity. No CFS or motion action. |
+| Option 05 Camera Support disable | **FAIL / SAFE ROLLBACK:** normal menu disable returned `The owned Camera Support process remains after procd stop`. Procd stop command measured 0.409 s; complete operation through return to ready menu measured 60.583 s, above the 15 s maximum. | The existing guard rejected publication because the exact owned process remained after stop. The lifecycle rollback restored the prior active registry state; no guard was bypassed. Detailed rollback phase timings were not available. |
+| Post-failure state | **PASS, LIMITED READ-ONLY:** Camera, Mainsail, and Fluidd remain registered active; camera retains three registered service resources; no checked lifecycle/procd/webcam/nginx/core transaction journals remain; printer remains standby, native Moonraker/Klippy ready, CFS connected with four slots; ports 7125/4408/4409 return HTTP 200. | No comprehensive stock audit or fresh camera-stream acceptance was run. |
+| Isolation sequence | **STOPPED:** Options 04 and 03 were not attempted after Option 05 failed. | No native service restart, reboot, CFS actuation, motion, heating, calibration, or print. Request separate permission before any physical CFS loading test. |
+| MA05 / HFR | **OPEN / P0; HFR 2/3 unchanged.** | The controlled isolation did not complete and does not establish whether add-ons contribute to the native CFS failure. |
+
+## MA05 P0 — Historical controller reference and support request (14 December 2026)
+
+| Record | Result | Scope and limitation |
+|---|---|---|
+| December 1 CFS controller version reference | **RECORDED AS HISTORICAL:** owner identifies development records showing connected T1 with version field `1.5.3`. | Not evidence that this is the current flashed controller firmware; native field semantics remain unverified. |
+| Creality diagnostic request | **PREPARED; NOT SENT:** asks for K2 Plus / firmware 1.1.8.0 error decoding, a non-actuating diagnostic, and a documented recovery procedure. | No printer contact/operation, firmware action, or test was performed. CFS root cause remains UNKNOWN; HFR remains 2/3. |

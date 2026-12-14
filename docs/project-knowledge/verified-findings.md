@@ -3783,3 +3783,11 @@ published. A core-only source edit would therefore not change that first stop
 callback. The owned procd resource needs a separately reviewed transactional
 migration or equivalent sequencing before the optimization can be claimed.
 This checkpoint makes no source change, physical change, or performance claim.
+
+## MA05 P0 — Read-only outcome of Camera Support isolation attempt (14 December 2026)
+
+During the owner-authorized normal-menu disable, the exact owned Camera Support process remained after the procd stop command returned (measured 0.409 s). The existing process-identity guard rejected the disable, and the menu reported failure. The transaction returned to the prior registered active state and no checked transaction journal remained. The operation took 60.583 s through the ready menu, exceeding the 15-second disable limit. Afterward, read-only status showed Core 0.3.56-dev, all three add-ons registered active, printer standby, native Moonraker/Klippy ready, CFS connected with four slots, and HTTP 200 on 7125/4408/4409. This does not establish camera stream health or whether add-ons caused the CFS failure. No native service, CFS, motion, heat, print, or reboot action occurred.
+
+## MA05 P0 — Historical CFS controller reference and support request (14 December 2026)
+
+The owner identifies December 1 development records reporting the connected native CFS unit as T1 with version field `1.5.3`. This is a historical comparison reference, not proof of the currently flashed controller firmware. A later native status record also displayed a version-like T1 value of `1.5.3`; inspected source does not establish the field's semantics. The exact meaning of `RETRUDE_ERR2[0x14]`, its relationship to key849 / slot 1A, and whether it can inhibit all-slot loading remain unknown. A concise Creality support request asks for exact code interpretation, a non-actuating diagnostic, and a documented recovery procedure. No support contact or printer action was performed.

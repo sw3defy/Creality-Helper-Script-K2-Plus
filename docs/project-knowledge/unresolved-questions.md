@@ -1666,3 +1666,44 @@ still P0/open.
   callback before the next core update, retaining its registry and rollback?
 - Do not perform another printer update, add-on isolation, CFS actuation,
   service restart, or reboot until supervisor and owner review the next action.
+
+## MA05 P0 — isolation blocker and next safe action (14 December 2026)
+
+- Why does the registered Camera Support procd stop command return successfully
+  while the exact owned server process remains? The current lifecycle's
+  fail-closed post-stop guard detects this, but this assignment did not
+  investigate or correct the cause.
+- The failed Option 05 attempt took 60.583 s through menu return (maximum 15 s).
+  The available output measures the stop command at 0.409 s but does not
+  decompose the later recovery time. Do not attribute the full overrun to a
+  specific wait without additional evidence.
+- Camera Support, Mainsail, and Fluidd remain registered active. Option 04 and
+  Option 03 were not attempted. Add-on contribution to the all-slot CFS loading
+  failure remains unknown; no isolation or CFS test result exists.
+- **Deferred by owner:** Camera Support shutdown development and all add-on
+  isolation are suspended. Keep Camera Support, Mainsail, and Fluidd installed
+  and active. This lifecycle defect has no demonstrated causal relationship to
+  the native CFS failure; do not make it the next action in this P0 incident.
+- **Current MA05 next step:** obtain Creality's model/build-specific
+  interpretation of `RETRUDE_ERR2[0x14]` / key849 and one documented
+  non-actuating diagnostic that distinguishes controller/address state,
+  per-slot inlet and hub sensors, feeder request/response, and active versus
+  latched errors. No proposed diagnostic may be run until its effects are
+  confirmed non-actuating and separately authorized where required.
+- No new printer query, service command, process signal, CFS operation, test,
+  or add-on lifecycle action was performed in this documentation continuation.
+
+## MA05 P0 — Creality diagnostic response pending (14 December 2026)
+
+- Historical development records reported a connected CFS unit as T1 with
+  version field `1.5.3`. This is a comparison reference only; actual currently
+  flashed controller firmware remains unverified.
+- What exactly do `RETRUDE_ERR2[0x14]` and the related key849 / 1A event mean on
+  K2 Plus printer firmware 1.1.8.0? Can they latch or inhibit loading across
+  slots?
+- Which documented non-actuating native diagnostic reports controller address
+  and firmware, per-slot inlet/hub sensors, preload request/result, feeder
+  response, and active versus latched fault state? What does it do internally?
+- Creality's answer and a safe, documented recovery procedure are pending.
+  Do not run undocumented commands or clear/reset/retry/restart/reboot/update
+  or actuate CFS without separate review and authorization.

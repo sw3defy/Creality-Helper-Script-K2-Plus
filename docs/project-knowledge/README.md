@@ -63,9 +63,14 @@ audit after the route change. Offline corrections now bound procd stop, avoid
 those duplicate/full checks, protect the journaled disable from Ctrl+C, and
 discard terminal type-ahead at confirmation/menu boundaries. Full offline
 regression passes on Python 3.9.25 and 3.15.2; physical disable timing and
-isolation have not been retested. All three features therefore remain active
-in the last physical snapshot and no complete isolation or physical CFS
-operation occurred. See the report and latest test-register entry.
+isolation had not been retested at that earlier checkpoint. The later
+14 December attempt failed safely: the owned Camera Support process remained
+after procd stop, the identity guard rejected disable, and rollback returned
+the registry to active after 60.583 s. Mainsail and Fluidd were not disabled.
+All three add-ons remain active. The owner has now suspended further isolation
+and Camera Support shutdown work; this lifecycle failure is tracked separately
+and is not evidence of CFS causation. No physical CFS operation occurred.
+See the report and latest test-register entry.
 The owner later authorized a corrected-core deployment and bounded isolation.
 The misplaced config-root G-code copy was moved to root-only quarantine under
 explicit authorization; the legitimate G-code-root copy remains untouched.
@@ -79,6 +84,22 @@ rejected before publication and is superseded by the v59 bridge candidate
 described at the top of this file.
 Do not treat scoped file checks as a complete stock audit or the native
 version-like status field as verified controller firmware.
+
+The current native-control comparison found no semantic CFS configuration delta
+from the approved working snapshot in the inspected scope. Native interfaces do
+not expose per-slot preload request/result or feeder feedback, and the exact
+meaning of `RETRUDE_ERR2[0x14]` remains unknown. The exact last successful
+four-slot load is not recorded. The next safe step is a Creality-provided,
+model/build-specific non-actuating diagnostic for the CFS controller, slot and
+hub sensors, feeder request/response, and fault-latch state; no movement, clear,
+restart, reset, reboot, or firmware update is authorized. MA05 remains P0/open.
+
+The owner identifies a December 1 historical CFS status record as T1 with a
+version field of 1.5.3. Retain it as a comparison reference only; the field is
+not verified as the currently flashed controller firmware. A concise support
+request now asks Creality to decode `RETRUDE_ERR2[0x14]` / key849 and provide a
+non-actuating diagnostic plus documented recovery steps. No contact or printer
+operation has occurred. See [the prepared request](../creality-cfs-support-request.md).
 
 ## Current investigation — MASTER ASSIGNMENT 05 (13 December 2026)
 
