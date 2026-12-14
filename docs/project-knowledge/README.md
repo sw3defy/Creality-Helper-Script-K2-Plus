@@ -779,3 +779,30 @@ auth and configuration corrections pass 24 focused Linux Python 3.15.2 tests,
 but are not yet committed or installed. Do not claim live camera acceptance or
 start Option 06. Preserve the OrcaSlicer/Mainsail upload HTTP 404 as a separate
 follow-up.
+
+## Latest physical checkpoint — Core 0.3.56-dev / Recovery v59 (14 December 2026)
+
+The owner-authorized single update completed through the ready menu, but failed
+the 120-second performance maximum: updater total 129.979 s and startup through
+the ready prompt 135.602 s. Normal package, retained recovery, approved stock,
+and transaction guards passed. Core `0.3.56-dev` / Recovery v59 is installed;
+retained v57 and v58 manifest digests are unchanged. Klipper/Moonraker are
+ready, Full Fluidd 4408 and Mainsail 4409 return HTTP 200, and Camera Support
+health returned 200 with one Moonraker webcam record. Scoped stock checks passed;
+no comprehensive audit, CFS actuation, motion, printing, service restart, or
+reboot was performed. The accepted source and package identity are in the latest
+test-register and verified-findings entries. MA05 CFS recovery remains P0/open;
+add-on isolation was not started.
+
+## Update performance review — v45, v57, and v59 (14 December 2026)
+
+Historical v45 and v57 updates reached the ready menu in 93.002 s and 112.989 s;
+the current v59 installation took 135.602 s and failed the 120 s maximum. The
+v59 scoped checks were 39.919 s combined, below v57's recorded 53.906 s, so
+they do not explain the regression. Source review confirms that the core updater
+requests Fluidd route preservation but the registered procd `service_stopped`
+hook still invokes unconditional native-route restoration; the updater then
+prepares the route again. The exact existing stop hook and deployment sequence
+must be corrected or migrated before claiming that a new core package avoids
+this work. No printer operation or source implementation change was made during
+this review. The 30 s preferred target remains unmet.

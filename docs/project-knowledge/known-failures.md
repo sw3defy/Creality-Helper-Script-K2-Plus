@@ -1919,5 +1919,18 @@ when v58 is present and passes the existing full verification, version-bound
 metadata checks, and approved-reference equality check. Missing, invalid,
 wrong-identity, or reference-drifted v58 still fails closed. The focused bridge
 and refusal tests pass, and the published correction passed CI. The exact v59
-package is validated locally but not deployed; physical installation awaits
-owner approval. Do not retry the v58 archive or alter either retained bundle.
+package was subsequently installed under one owner authorization; preserve both
+v57 and v58. The installation completed and essential checks passed, but the
+measured 129.979-second updater duration and 135.602-second return-to-menu
+duration exceed the 120-second maximum. Historical v45/v57 updates were faster;
+current scoped stock checks took less time than v57 and are not the observed
+regression contributor. Source inspection found that the core-update stop path
+preserves the route in the bootstrap, but the registered Fluidd procd
+`service_stopped()` callback still requests unconditional route restoration;
+route preparation runs again afterward. This is the smallest confirmed
+redundant lifecycle path. The current installed callback runs before incoming
+core code is published, so a core-only source fix will not remove the first
+stop-hook cost; a safe migration of the exact owned procd resource is still
+unimplemented. Preserve route guards and normal disable/removal behavior. No
+performance correction has been deployed; do not repeat a physical update until
+the correction and deployment order have been reviewed.

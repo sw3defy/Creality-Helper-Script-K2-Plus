@@ -1636,3 +1636,33 @@ still P0/open.
   component digests are recorded in the latest README and test-register entry.
   The package has not been transferred or installed; owner approval is required
   before physical deployment. CFS isolation and restoration remain pending.
+
+# MA05 — Current P0 after Core v59 installation (14 December 2026)
+
+- Owner-authorized installation completed: Core `0.3.56-dev` / Recovery v59;
+  installed mapped-component digest matched the authorized digest. Recovery
+  v57 and v58 manifest digests remain unchanged, and no transaction journal
+  remains.
+- Essential native/frontend checks passed in their limited scope, but the
+  update exceeded the 120-second maximum (129.979 s updater total; 135.602 s
+  through the ready menu). Do not repeat the update without a separately
+  reviewed performance correction.
+- Add-on isolation and physical CFS recovery have not started. The all-slot
+  filament loading failure remains unexplained. No motion/CFS test was run.
+
+# MA05 — v59 update performance follow-up (14 December 2026)
+
+- The v59 update exceeded the 120 s maximum. Historical v45/v57 updates were
+  faster, and existing records show v59's two scoped live-stock checks were
+  shorter than v57's; required integrity checks must remain.
+- Source confirms route restoration is requested by the installed Fluidd
+  procd stop callback even when the core updater requests route preservation;
+  route preparation follows the stop. Exact time saved by correcting this is
+  unmeasured, and other nested service/update work leaves 22.263 s of net
+  v59-versus-v57 regression to reconcile.
+- The callback is a registered Fluidd-owned service file. A correction only in
+  incoming core code runs too late to affect the first update stop. What is the
+  smallest safe transactional migration/sequence to update that exact owned
+  callback before the next core update, retaining its registry and rollback?
+- Do not perform another printer update, add-on isolation, CFS actuation,
+  service restart, or reboot until supervisor and owner review the next action.

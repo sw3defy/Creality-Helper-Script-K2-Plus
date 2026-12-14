@@ -3710,3 +3710,76 @@ Focused recovery/update tests passed 6/6 in 1.159 seconds on Ubuntu WSL/Python
 transferred or installed. The target remains Core `0.3.54-dev` / v57 with
 retained v57/v58 untouched. Physical installation requires separate owner
 approval; MA05 CFS recovery and add-on isolation remain open.
+
+# MA05 — Owner-authorized Core 0.3.56-dev / Recovery v59 installation (14 December 2026)
+
+The owner confirmed physical idle before access. The normal guarded updater
+installed the package from source commit
+`857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5`: 3,411,813-byte archive
+`core-0.3.56-dev-857e3aa.zip`, SHA-256
+`33d3b6de9f1b94b0a8b450f9b5fca9fb9e98a77963c5a01b01fc6b116afb9c2a`.
+Installed Core is `0.3.56-dev`, Recovery v59; the digest of installed mapped
+core components is `c31f5359ec84c0d69802a90493cd254a66a681a17d3bda45357af22f5200afc7`.
+The existing v57/v58 bundles were retained with manifest digests unchanged:
+`df8f1671824de28119749c98081f03b1b43dd206bbb132b2e803b7fecf525e36` and
+`2841fc0784d140293db7db4f5d092a3b95fc1b7e89da554efca36061177ed3f4`.
+
+The updater reported 129.979 s total; startup through the ready `Select an
+option:` prompt took 135.602 s. This **fails** the 120-second maximum. Reported
+costly phases included registered add-on shutdown (31.251 s), Fluidd stop
+(16.101 s), Fluidd route preparation (12.616 s), and operation-scoped live
+stock checks (20.612 s before and 19.307 s after). The transaction completed
+and no journal remained; it was not rolled back merely for exceeding the time
+limit.
+
+Read-only postchecks found Klipper ready, Moonraker connected/ready with no
+failed components, print state standby, idle timeout Ready, and heater targets
+zero. HTTP returned 200 on 4408, 4409, and 7125. Camera `/healthz` returned
+200/ok for 1.9.15 and the native webcam list contained one record. Scoped
+pre/post stock checks passed; these are not a comprehensive stock audit. No
+motion, heat, CFS operation, print, native-service restart, or reboot occurred.
+Option isolation was not started; native CFS recovery remains P0/open.
+
+# MA05 — Update timing and route lifecycle source review (14 December 2026)
+
+Existing records report v45 update completion at 91.814 s (approximately
+93.002 s through the ready menu), v57 at 107.716 s internally (112.989 s
+through the menu), and v59 at 129.979 s internally (135.602 s through the
+menu). The first two met the 120 s maximum but not the 30 s preferred goal; v59
+failed the maximum. These timings were reused, not recollected. The v45 source
+avoided restarting unaffected add-ons; the v57 path restarted affected services
+and retained the verified Fluidd presentation. These historical update paths
+are not otherwise identical.
+
+The v57 trace records pre/post scoped stock checks of 27.364 s and 26.542 s
+(53.906 s combined). The v59 trace records 20.612 s and 19.307 s (39.919 s
+combined). The current update's required checks were faster, not the cause of
+its regression. V59 additionally records package consistency 6.237 s, syntax
+validation 4.459 s, Fluidd stop 16.101 s, route preparation 12.616 s, an
+overlapping registered-service stop aggregate of 31.251 s, and startup/check
+of registered services 7.174 s. Nested and concurrent timers overlap, so the
+listed values cannot be added to assign the full 22.263 s increase over v57.
+Incoming component hashing and the two transaction rechecks total only 0.359 s
+in the retained trace (0.157 + 0.124 + 0.078 s). This small cost is not a
+reasonable target for removing transaction consistency checks. No retained
+phase evidence shows journal-less stage scans or repeated ownership checks to
+be a material part of this update; those safeguards remain in place.
+
+Source review of the published core and feature-service code confirms that the
+bootstrap validates the core-update journal and requests route preservation,
+while the Fluidd procd `service_stopped()` callback still runs
+`--restore-fluidd-route` without a core-update exception. The updater then calls
+the registered route-preparation path after stopping the services. This
+identifies duplicate route work as a confirmed avoidable path consistent with
+the recorded stop/preparation phases. Its exact elapsed share and the resulting
+next-update duration are not isolated.
+
+The narrow correction is to make that exact registered callback preserve the
+route only for the already validated schema-2 core transaction; keep the
+existing route/mount/HTTP checks and keep ordinary feature disable/removal
+restoring native Fluidd. Deployment sequencing matters: during the first update,
+the currently installed callback runs before candidate core files are
+published. A core-only source edit would therefore not change that first stop
+callback. The owned procd resource needs a separately reviewed transactional
+migration or equivalent sequencing before the optimization can be claimed.
+This checkpoint makes no source change, physical change, or performance claim.

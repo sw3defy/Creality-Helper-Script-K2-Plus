@@ -1583,4 +1583,22 @@ installed v57 to advance to v59 when a valid v58 is retained, without
 replacing or deleting v57 or v58. The candidate core is `0.3.56-dev` / v59,
 published at `857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5`; CI run `49252522630`
 passed. The validated local archive remains untransferred and requires separate
-physical installation approval.
+physical installation approval. This describes the package-preparation
+checkpoint; it was subsequently installed under separate owner authorization,
+as recorded in the later physical-installation and timing entries.
+
+# MA05 — Core-update Fluidd stop must preserve the registered route
+
+The updater's `preserve_fluidd_route` path validates the durable schema-2 core
+journal and route before stopping the owned Fluidd supervisor. However, the
+registered procd `service_stopped()` callback still calls
+`--restore-fluidd-route` unconditionally. The updater then runs its route
+preparation path. Source inspection therefore identifies duplicated route
+teardown/preparation during a core update. A performance correction must retain
+the existing journal, root-identity, mount-identity and HTTP checks, and must
+leave ordinary disable/removal restoring native Fluidd. Since the callback is
+an installed Fluidd-owned service resource, changing only incoming core code
+cannot change the old callback that runs before the first core exchange. Any
+first deployment needs a reviewed, transactional migration of that exact
+registered stop resource (or equivalent sequencing) before claiming savings.
+No such migration is implemented or physically applied in this checkpoint.
