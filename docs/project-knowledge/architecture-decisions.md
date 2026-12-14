@@ -1580,5 +1580,7 @@ bundle. The candidate must still use the next unused store, and any existing
 candidate store must match its complete expected file map and core metadata.
 Missing or invalid bridges and larger gaps fail closed. This allows the
 installed v57 to advance to v59 when a valid v58 is retained, without
-replacing or deleting v57 or v58. The candidate core is `0.3.56-dev`; its
-package remains pending publication and physical authorization.
+replacing or deleting v57 or v58. The candidate core is `0.3.56-dev` / v59,
+published at `857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5`; CI run `49252522630`
+passed. The validated local archive remains untransferred and requires separate
+physical installation approval.

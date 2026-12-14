@@ -1631,6 +1631,8 @@ still P0/open.
   retained v57 (schema 1, 24 files) and v58 (schema 2, core `.55-dev`, 24
   files), both bound to the same approved identity/build. The strict v57→v58
   guard could not bridge the retained-v58 collision. Core `.56-dev` / v59 is
-  now the candidate; it may proceed only with a fully verified v58 bridge and
-  unchanged approved references. Focused offline checks pass 4/4. Publication,
-  exact package validation, CI, and owner-approved installation remain pending.
+  published at `857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5`; CI run `49252522630`
+  passed 519 tests on both supported Python versions. The local package and
+  component digests are recorded in the latest README and test-register entry.
+  The package has not been transferred or installed; owner approval is required
+  before physical deployment. CFS isolation and restoration remain pending.

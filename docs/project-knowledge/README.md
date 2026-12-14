@@ -21,13 +21,21 @@ and includes the already-reviewed Full Fluidd route-ordering correction.
 
 Focused Linux tests for this bridge, missing-intermediate rejection, existing
 v59 metadata collision, same-version changed-support rejection, core update
-publication, and rollback pass 6/6. Initial CI run `49251772800` exposed two
+publication, and rollback pass 6/6 in 1.159 s. CI run `49251772800` exposed two
 older core-update fixtures that omitted the now-required verified v58 bridge;
-the fixtures now model the retained bundle and assert both v57 and v58 remain
-unchanged. The replacement package has not yet been built or published, and no
-new physical installation is authorized. The correction commit must pass the
-existing GitHub Actions workflow. MA05 native CFS recovery and add-on isolation
-remain open and P0.
+the fixtures now model the retained bundle and assert v57/v58 remain unchanged.
+Correction commit `857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5` passed existing CI
+run `49252522630`: 519 tests on Python 3.9.25 and 3.15.2.
+
+Exact package from that source commit: Core `0.3.56-dev` / Recovery v59,
+3,411,813 bytes, SHA-256
+`33d3b6de9f1b94b0a8b450f9b5fca9fb9e98a77963c5a01b01fc6b116afb9c2a`, component
+digest `c31f5359ec84c0d69802a90493cd254a66a681a17d3bda45357af22f5200afc7`.
+The existing archive validator accepted all 17 recovery-support entries and
+the extracted source passed syntax validation. The package is prepared locally
+but has not been transferred or installed; physical deployment still needs
+separate owner approval. The installed printer remains `.54-dev` / v57. MA05
+native CFS recovery and add-on isolation remain open and P0.
 
 The owner then authorized one physical installation attempt. The exact archive
 hash matched on the printer; package, recovery and scoped stock preflight passed.

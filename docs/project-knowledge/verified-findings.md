@@ -3693,3 +3693,20 @@ missing/invalid bridges remain rejected. No existing recovery bundle is
 replaced or deleted. The candidate is Core `0.3.56-dev` / v59 and includes
 the previously reviewed Full Fluidd route-ordering correction. No physical
 installation or printer mutation occurred.
+
+# MA05 — published Core 0.3.56-dev / Recovery v59 package (14 December 2026)
+
+Source commit `857e3aafd0cdecf0c9dcef4b07364ff9e76d5bc5` passed existing GitHub
+Actions run `49252522630` (519 tests on Python 3.9.25 and 3.15.2). The existing
+Git-archive ZIP process produced the 3,411,813-byte package
+`core-0.3.56-dev-857e3aa.zip`, SHA-256
+`33d3b6de9f1b94b0a8b450f9b5fca9fb9e98a77963c5a01b01fc6b116afb9c2a`.
+The exact extracted package validator accepted Core `0.3.56-dev`, recovery
+`approved-recovery-v59`, all 17 mapped support files, and source syntax; its
+component digest is
+`c31f5359ec84c0d69802a90493cd254a66a681a17d3bda45357af22f5200afc7`.
+Focused recovery/update tests passed 6/6 in 1.159 seconds on Ubuntu WSL/Python
+3.14.4 in a root-owned ext4 fixture. The archive is local only; it was not
+transferred or installed. The target remains Core `0.3.54-dev` / v57 with
+retained v57/v58 untouched. Physical installation requires separate owner
+approval; MA05 CFS recovery and add-on isolation remain open.

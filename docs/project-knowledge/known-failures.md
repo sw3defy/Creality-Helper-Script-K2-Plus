@@ -1918,5 +1918,6 @@ retained v58. A narrow source correction now permits only the v57-to-v59 case
 when v58 is present and passes the existing full verification, version-bound
 metadata checks, and approved-reference equality check. Missing, invalid,
 wrong-identity, or reference-drifted v58 still fails closed. The focused bridge
-and refusal tests pass; the new package, CI, and physical installation remain
-pending. Do not retry the v58 archive or alter either retained bundle.
+and refusal tests pass, and the published correction passed CI. The exact v59
+package is validated locally but not deployed; physical installation awaits
+owner approval. Do not retry the v58 archive or alter either retained bundle.
