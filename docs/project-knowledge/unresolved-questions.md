@@ -1563,3 +1563,7 @@ authorized or justified by these observations.
 ## MA05 — post-preflight isolation and CFS recovery (13 December 2026)
 
 The authorized G-code quarantine and single updater preflight completed safely, but the update was canceled before publication and add-ons remain active. The next owner-reviewed step is to decide whether to proceed with the already discussed corrected core update and sequential Option 05 → 04 → 03 isolation. No isolation or CFS movement has occurred in this checkpoint. Whether isolation restores CFS loading, and whether Helper Script integrations contributed, remain unknown.
+
+## MA05 — recovery payload version migration required (14 December 2026)
+
+The v57 candidate cannot safely replace retained v57 recovery support because 14 of 17 payloads differ. Determine the minimum compatible recovery-version migration and prepare a separately verified candidate while preserving the original v57 bundle. Physical installation requires owner review/approval of the new package identity. Until successful installation, do not disable Camera Support, Mainsail, or Fluidd; native CFS isolation and recovery remain pending.

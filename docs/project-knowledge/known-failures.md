@@ -1828,3 +1828,7 @@ blocked until the owner decides how to handle the misplaced duplicate.
 ## MA05 — misplaced configuration-root G-code precondition (13 December 2026)
 
 The prior updater rejection `Unknown configuration addition` was caused by an unrelated user G-code file present in the active configuration root, alongside a byte-identical copy in the G-code root. Following explicit owner authorization, only the configuration-root duplicate was quarantined; the legitimate G-code copy and the integrity guard/reference were left untouched. The one authorized updater preflight then passed and stopped at confirmation without publishing. This clears that specific precondition only. The system-wide native CFS loading failure remains P0/open and causation is unresolved.
+
+## MA05 — corrected-core update blocked by recovery-v57 content mismatch (14 December 2026)
+
+The authorized Core 0.3.54-dev candidate from commit `462a0c3` declares recovery-v57, but 14 of 17 candidate recovery-support files differ from the approved retained v57 bundle. The installed support itself matches that retained bundle. The updater safely rejected the candidate before core publication; the prior build remained unchanged. Do not bypass the guard, overwrite retained v57, retry this archive, or isolate add-ons. A new candidate must advance and transactionally migrate the recovery version/content, preserve v57, and receive exact owner approval before physical installation.
