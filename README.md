@@ -1,5 +1,19 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Latest physical update attempt — failed safely (14 December 2026)
+
+The owner-authorized Core `0.3.55-dev` / Recovery v58 package matched its
+approved archive SHA-256 on the printer. The normal updater passed package,
+retained-recovery and scoped stock checks, then stopped because the verified
+Full Fluidd route changed while its supervisor was stopping. Journaled recovery
+verified restoration of the previous Core `0.3.54-dev` / Recovery v57. The
+measured operation took 306.355 seconds (**FAIL** against the 120-second limit)
+and exited on failure before returning to the menu. Fluidd, Mainsail, Camera
+Support and native Moonraker/Klipper remained available in read-only checks;
+no CFS or motion action occurred. Do not retry until this route-check failure is
+reviewed and a new installation is authorized. Native CFS remains unresolved
+at P0.
+
 ## MA05 — corrected recovery v58 candidate (14 December 2026)
 
 Source commit `6b55212397f6e4a74e231f6fd046806399c8c5ae` is published on

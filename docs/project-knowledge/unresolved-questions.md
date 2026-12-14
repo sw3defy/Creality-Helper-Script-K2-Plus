@@ -1577,6 +1577,7 @@ the accepted
 Option 05 → 04 → 03 isolation sequence remain pending. Native CFS recovery is
 still P0/open.
 
+
 # MA05 — remaining P0 gates (14 December 2026)
 
 - Owner review and explicit approval of the exact offline package are required
@@ -1589,3 +1590,16 @@ still P0/open.
   UNKNOWN; no causal claim is supported yet. Preserve the quarantine, recovery
   v57 and approved stock reference. No printer operation occurred during the
   v58 package publication continuation.
+
+# MA05 — route guard failure blocks another update attempt (14 December 2026)
+
+- Why does the Full Fluidd route identity differ while its supervisor is being
+  stopped during core update? Determine the expected route/supervisor ordering
+  from the existing code and exact private operation log before proposing a
+  correction. Preserve the guard; no bypass is acceptable.
+- The owner authorized one attempt only. The v58 candidate was not installed;
+  another physical update requires a corrected, reviewed package and fresh
+  exact authorization. The current read-only checkpoint is Core 0.3.54-dev / v57
+  with Fluidd, Mainsail and Camera Support active and no transaction journal.
+- Native CFS recovery remains P0/open. The failed core update and rollback did
+  not operate the CFS and do not establish CFS causation.

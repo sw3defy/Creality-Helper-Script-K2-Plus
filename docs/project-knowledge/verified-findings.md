@@ -3540,6 +3540,7 @@ substitute for the required Python 3.9.25/3.15.2 matrix.
 Final package hash, publication, and GitHub Actions remain pending. No new
 printer operation occurred; CFS remains unresolved.
 
+
 # MA05 — published and validated recovery-v58 package (14 December 2026)
 
 Commit `6b55212397f6e4a74e231f6fd046806399c8c5ae` is on
@@ -3551,5 +3552,29 @@ Using the normal package validator, it reports Core `0.3.55-dev`, Recovery
 digest `a04e700242746d447bea9a81aa5ab60c953ce3d862af3c9c74ae50c313712c88`.
 Focused package/recovery tests were 8/8 (0.830 s); the final local suite was
 518 passed, 8 skipped (32.497 s; WSL Python 3.14.4). These are source/package
-and CI results, not physical target verification. No printer connection or
-operation occurred during this continuation.
+and CI results, not physical target verification. At that package-only
+checkpoint, no printer connection or operation occurred; the later authorized
+attempt is recorded below.
+
+# MA05 — owner-authorized v58 update attempt and verified rollback (14 December 2026)
+
+The printer owner confirmed idle and authorized one update using the exact
+Core `0.3.55-dev` / Recovery v58 archive. Its SHA-256 matched the approved
+`D2454156A58FF299D4C9F8F70F343AA006827D0FC2072E428B2EDC61661FA02D` both
+locally and after transfer to root-only task staging. The normal updater passed
+package consistency, retained-recovery compatibility, installed ownership and
+operation-scoped live-stock checks. It then failed closed with the exact error
+`The verified Full Fluidd route changed while stopping its supervisor`.
+Journaled recovery reported the previous installation verified. Recorded end-
+to-end updater elapsed time was 306.355 seconds; it exited on failure before
+returning to the menu.
+
+Direct read-only post-checks in this assignment found installed Core
+`0.3.54-dev` / Recovery v57, registry states `active` for Fluidd, Mainsail and
+Camera Support, HTTP 200 on 4408, 4409 and 7125, Klipper `ready`, Moonraker
+reachable, print state `standby`, idle timeout `Ready`, and no core, feature, or
+webcam transaction journal. Processes for native nginx, Moonraker, Klipper,
+Fluidd supervision, Mainsail, Camera Support and go2rtc were present. These
+checks do not prove live browser video. No CFS actuation, motion, heat, native
+service restart or reboot occurred. The authorized one attempt did not install
+v58; this finding is not acceptance of that package.

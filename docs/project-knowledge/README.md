@@ -11,8 +11,18 @@ The 17-component package validation and syntax checks passed. GitHub Actions
 run `49231986071` passed on Python 3.9.25 and 3.15.2. Local consolidated
 regression passed 518 with 8 Node-dependent skips. This is offline package
 evidence only: the printer remains on the previously reported 0.3.54-dev/v57
-baseline until the owner approves this exact package. No target contact occurred
-in this continuation. MA05 native CFS recovery and add-on isolation remain open.
+baseline. The owner later authorized one physical attempt; its safe rollback is
+recorded below. MA05 native CFS recovery and add-on isolation remain open.
+
+The owner then authorized one physical installation attempt. The exact archive
+hash matched on the printer; package, recovery and scoped stock preflight passed.
+The updater failed closed when its verified Full Fluidd route changed while
+stopping that supervisor. Journaled recovery verified the previous installation.
+The recorded attempt took 306.355 s, exceeding the 120-second limit, and exited
+before the menu returned. Read-only post-checks show the prior `.54-dev`/v57
+core, all add-ons, and native Moonraker/Klipper available with no pending
+journal. Do not retry without a correction and new authorization. No CFS or
+motion operation occurred; CFS remains P0/open.
 
 ## Active P0 CFS incident
 

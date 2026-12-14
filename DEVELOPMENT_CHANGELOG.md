@@ -1,5 +1,24 @@
 # Development changelog
 
+## MA05 — corrected-core update safely rolled back (14 December 2026)
+
+- Owner confirmed physical idle and authorized one update of the exact Core
+  `0.3.55-dev` / Recovery v58 package. The local and printer-staged archive
+  matched SHA-256 `d2454156a58ff299d4c9f8f70f343aa006827d0fc2072e428b2edc61661fa02d`.
+- The normal updater passed incoming package/recovery checks, installed
+  ownership checks, and operation-scoped live stock integrity. During
+  publication it stopped with `The verified Full Fluidd route changed while
+  stopping its supervisor`; the existing journaled recovery verified the
+  previous installation. The v58 package was not installed.
+- Total recorded operation duration was 306.355 s (**FAIL** versus 120 s); the
+  failure path exited before returning to the interactive menu. Do not retry
+  under the one-attempt authorization. Review this exact route-drift failure
+  before requesting a new physical update.
+- After rollback, read-only checks reported Core `0.3.54-dev` / Recovery v57,
+  all add-ons active, ports 4408/4409/7125 responding, Klipper ready, Moonraker
+  available, print state standby, and no core/feature/webcam transaction journal.
+  No native service restart, CFS actuation, motion, heat or reboot occurred.
+
 ## MA05 — recovery v58 package consistency correction (14 December 2026)
 
 - Published source commit `6b55212397f6e4a74e231f6fd046806399c8c5ae` after

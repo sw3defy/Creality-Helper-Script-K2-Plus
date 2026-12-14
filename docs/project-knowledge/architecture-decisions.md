@@ -1532,6 +1532,7 @@ stock check. If a candidate v58 bundle already exists, its schema-2
 `core_version`, store path, identity, manifest paths, and content hashes must
 all agree with the exact candidate package; any mismatch blocks the update.
 
+
 # MA05 — recovery package versioning and preflight order (14 December 2026)
 
 Recovery-support content is immutable within a recovery version. When the
@@ -1542,3 +1543,13 @@ package before expensive live target integrity checks. Preserve the prior
 retained bundle byte-for-byte; the corrected candidate is Core `0.3.55-dev` /
 Recovery `v58`, retaining v57. The evidence and offline implementation are
 published at `6b55212397f6e4a74e231f6fd046806399c8c5ae`.
+
+# MA05 — retain fail-closed route identity and journaled rollback (14 December 2026)
+
+The authorized core update stopped when the verified Full Fluidd route changed
+while its supervisor was stopping. Retain the fail-closed comparison and
+journaled recovery; do not bypass the route guard or treat the route delta as
+expected without an evidence-backed correction. The exact failed attempt and
+restored state are recorded in the verified findings and test register. Any
+retry requires review of the route/supervisor lifecycle and fresh owner
+authorization for another physical attempt.

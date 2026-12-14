@@ -1793,6 +1793,7 @@ unknown. No further disable was attempted. This is a Helper Script lifecycle
 failure requiring focused review before retry; it is not evidence that the CFS
 fault recovered or that native functionality was lost.
 
+
 # MA05 — Camera Support disable timeout and rollback (13 December 2026)
 
 The first controlled isolation attempt failed its 15-second disable limit
@@ -1850,6 +1851,7 @@ under WSL Python 3.14.4). Exact package identity and required
 Python 3.9.25/3.15.2 CI must pass before a new physical deployment request.
 Native CFS and add-on isolation remain P0/open.
 
+
 # MA05 — recovery version collision safely rejected (14 December 2026)
 
 The previous updater attempt rejected Core `0.3.54-dev` while it still declared
@@ -1861,3 +1863,16 @@ correction advances to Core `0.3.55-dev` / v58 and performs package consistency
 validation before live integrity work. CI passed on both supported Python
 versions. No physical installation has occurred; the candidate awaits owner
 approval, and native CFS failure remains unresolved.
+
+# MA05 — v58 core update blocked by Fluidd route drift (14 December 2026)
+
+The one owner-authorized physical update attempt failed during publication with
+`The verified Full Fluidd route changed while stopping its supervisor`.
+The existing journaled recovery verified the prior Core 0.3.54-dev / recovery
+v57 installation. The updater took 306.355 seconds, exceeding the 120-second
+maximum. The exact cause of the observed route identity change is not yet
+established; do not claim that it is an expected route transition or bypass the
+guard. The prior installation, all three active add-ons, and native services
+were available in bounded read-only post-checks. The failed candidate was not
+installed. Further installation requires a focused correction and new owner
+authorization.
