@@ -1,5 +1,22 @@
 # Test and validation register
 
+## MA05 - Core 0.3.59-dev / recovery v62 physical acceptance - 16 December 2026
+
+| Check | Result | Measured scope |
+|---|---|---|
+| Guarded updater | PASS within measured scope | Updater reported 110.052 s; SSH launch through ready menu 117.797 s. Both exceed the 30 s preference and are below 120 s. Package transfer and initial extraction occurred before this timer; their separate duration was not captured. |
+| Startup | FAIL | 3.154 s through prompt versus 3 s maximum. One standalone launch. |
+| Camera disable | FAIL timing | 42.481 s through ready menu versus 15 s maximum. Operation completed. |
+| Camera activation | FAIL timing | 96.479 s through ready menu versus 15 s maximum. Operation completed and the prior active state was restored. |
+| Final scoped state | PASS | Core 0.3.59-dev / v62 and all 26 component hashes matched. Fluidd, Mainsail and Camera were active; native Klipper/Moonraker ready, print standby, no checked journals. Both frontend routes returned JPEG snapshots. Retained v61 and v62 were present. |
+
+The approved archive was verified before transfer. Existing passing CI was reused;
+no regression suite was rerun. No motion, heating, homing, calibration, CFS
+actuation, printing, reboot or native-service restart was requested. CFS mechanical
+activity is not exposed by the native status interface. Browser playback was not
+retested. HFR remains 0/3 while performance acceptance is incomplete.
+
+
 ## Core 0.3.58 physical performance and lifecycle — 16 December 2026
 
 | Check | Result | Scope |

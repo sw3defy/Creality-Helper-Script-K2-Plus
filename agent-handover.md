@@ -1,3 +1,11 @@
+## MA05 v62 physical acceptance - 16 December 2026
+
+- Writer slot released on completion of this checkpoint commit. Branch development/stock-first, starting HEAD f1dc1495dcad6e5e3f878c01d165a6c2dcfeca92. Only documentation changed after the approved physical operation.
+- Core 0.3.59-dev / recovery v62 installed. All 26 component hashes matched. Updater total 110.052 s; SSH launch through ready menu 117.797 s. Initial transfer/extraction were outside this timer. No complete inclusive duration is established.
+- Standalone startup 3.154 s (FAIL). Camera disable 42.481 s and activation 96.479 s through menu (both FAIL timing). Both operations completed once; all three features are active. Native readiness and standby, checked journals absent, retained v61/v62 and JPEG snapshots on both frontend ports verified. No hardware commands or native restarts requested.
+- Private timing traces retained. No full regression rerun or additional lifecycle tests. HFR remains 0/3 while performance acceptance is incomplete. No installer or transaction remains active.
+- Next: review the measured startup and Camera overhead offline. Do not repeat physical operations solely for profiling or proceed to Option 06. Preserve the staged package, references, recovery bundles and user artifacts.
+
 ## Practical performance acceptance checkpoint — 16 December 2026
 
 - **Writer slot: released after this closeout's CI succeeds and local/remote HEAD match.** Branch `development/stock-first`, starting HEAD `c9d661a23b3fb9f503f8890986b3d1acda734d3e`, initially clean and matching origin. No other writer or transaction is active.

@@ -1,5 +1,15 @@
 # Unresolved questions
 
+## MA05 - v62 performance follow-up - 16 December 2026
+
+Core 0.3.59-dev / v62 is installed and the features are active. Startup and
+Camera lifecycle timing still miss their limits. The private trace has partial
+phase measurements, including 59 readiness checks during activation. The
+remaining surrounding time and initial staging duration were not measured
+separately. Review those execution paths offline before any further physical
+attempt. No additional feature lifecycle or hardware checks were performed.
+
+
 ## 0.3.59-dev performance candidate — 16 December 2026
 
 The installed baseline remains 0.3.58-dev / v61. The offline 0.3.59-dev / v62

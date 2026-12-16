@@ -1,5 +1,19 @@
 # Verified findings
 
+## MA05 - v62 physical checkpoint - 16 December 2026
+
+The approved 0.3.59-dev / v62 update completed and the installed component
+digest matched the candidate. Direct read-only checks found native readiness,
+standby, all three add-ons active, no checked transaction journals, and valid
+JPEG responses from both frontend ports. The updater preserved the approved
+reference and retained v61; v62 was present. The Camera disable and activation
+completed once through the normal menu, restoring the active state.
+
+The private timing trace records 3.154 s standalone startup, 42.481 s Camera
+disable and 96.479 s Camera activation through the ready menu. These are
+physical observations. No live browser playback or hardware behavior was tested.
+
+
 ## Core 0.3.58 physical performance — 16 December 2026
 
 The authorized 0.3.58-dev / v61 package installed and its 26 component hashes

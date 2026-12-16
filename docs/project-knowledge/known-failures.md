@@ -1,5 +1,18 @@
 # Known failures and recovery findings
 
+## MA05 - v62 physical performance remains open - 16 December 2026
+
+Startup 3.154 s exceeds the 3 s maximum. Camera disable 42.481 s and activation
+96.479 s exceed the 15 s maximum. The base Camera disable took 15.927 s;
+Camera disable reported 39.371 s before the menu. Base activation reported
+34.399 s, including 14.311 s of service readiness over 59 checks. The remaining
+outer-operation time was not fully attributed. No retries were made.
+
+The updater reached the ready menu in 117.797 s from SSH launch. The initial
+transfer and extraction were outside that timer, so a fully inclusive duration
+is not established. Do not treat this as proof of the preferred 30 s target.
+
+
 ## Physical performance gaps after 0.3.58-dev — 16 December 2026
 
 The installed update passed the 120 s maximum at 107.948 s. Startup took
