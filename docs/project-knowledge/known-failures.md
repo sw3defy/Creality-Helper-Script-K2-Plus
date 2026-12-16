@@ -1987,3 +1987,9 @@ the correction and deployment order have been reviewed.
 The authorized normal-menu Option 05 disable failed because the exact owned Camera Support process remained after the registered procd stop hook returned. The operation guard rejected the transition and the prior active registry state was restored. The complete operation took 60.583 s through the ready menu, exceeding the 15 s limit. No feature resources were intentionally removed; checked transaction journals were absent afterward. The cause of the process surviving `procd stop` is not established by this attempt. Do not retry or continue with Mainsail/Fluidd isolation until the lifecycle blocker has been reviewed and a new procedure authorized. Do not stop or signal camera processes manually.
 
 **Disposition:** the owner subsequently suspended Camera Support shutdown work and add-on isolation for the P0 native CFS investigation. Keep all three add-ons installed and active. This is a separate deferred lifecycle defect; no evidence currently links it causally to CFS loading failure.
+## Performance acceptance remains open - 16 December 2026
+
+The installed v62 camera enable/disable and standalone startup exceeded their
+limits. The v63 source correction reduces repeated registry and route checks;
+physical durations remain unverified. Core time is still dominated in the
+retained trace by mandatory stock checks. No target performance pass is claimed.

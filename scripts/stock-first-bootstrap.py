@@ -9,7 +9,6 @@ sys.dont_write_bytecode = True
 import time
 
 BOOTSTRAP_IMPORT_STARTED = time.perf_counter()
-import argparse
 import contextlib
 import fcntl
 import hashlib
@@ -28,7 +27,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.59-dev"
+APP_VERSION = "0.3.60-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1443,8 +1442,9 @@ def detect_device_identity(verified_identity=None, system_root="/", runtime=None
     }
 
 
-def _resolve_supported_identity(verified_identity, system_root="/"):
-    detected = detect_device_identity(verified_identity, system_root)
+def _resolve_supported_identity(verified_identity, system_root="/", *, detected=None):
+    if detected is None:
+        detected = detect_device_identity(verified_identity, system_root)
     bundle = _validated_identity_bundle(verified_identity)
     if bundle is None:
         raise RuntimeError("The printer's native ROM identity could not be verified.")
@@ -1484,8 +1484,8 @@ def _resolve_supported_identity(verified_identity, system_root="/"):
     }
 
 
-def _verified_supported_environment(verified_identity, system_root="/"):
-    return _resolve_supported_identity(verified_identity, system_root)
+def _verified_supported_environment(verified_identity, system_root="/", *, detected=None):
+    return _resolve_supported_identity(verified_identity, system_root, detected=detected)
 
 
 def _live_firmware_identity(source_root, system_root):
@@ -1544,11 +1544,15 @@ def _record_firmware_identity_change(source_root, udisk_root, system_root,
     return False
 
 
-def _reference_context(source_root, udisk_root, system_root, preflight_result):
+def _reference_context(source_root, udisk_root, system_root, preflight_result, *,
+                       verified_identity=None):
     module = _import_module(os.path.join(source_root, "scripts",
                                          "stock-first-reference.py"),
                             "stock_first_reference")
-    detected = _live_firmware_identity(source_root, system_root)
+    detected = (verified_identity if verified_identity is not None else
+                _live_firmware_identity(source_root, system_root))
+    if _validated_identity_bundle(detected) is None:
+        raise RuntimeError("The native firmware identity could not be verified.")
     facts = preflight_result if isinstance(preflight_result, dict) else {}
     identity = {
         "build_fingerprint": detected["build_fingerprint"],
@@ -1631,7 +1635,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v62"
+RECOVERY_STORE = "approved-recovery-v63"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1756,7 +1760,7 @@ def _package_literal(tree, name):
                 "Incoming recovery package metadata is not a literal.") from error
 
 
-def _validate_recovery_package(source_root):
+def _validate_recovery_package(source_root, *, check_syntax=False, source_digests=None):
     """Validate candidate metadata and mapped recovery payload before target checks."""
     import ast
     source_path = os.path.join(source_root, "scripts", "stock-first-bootstrap.py")
@@ -1765,6 +1769,10 @@ def _validate_recovery_package(source_root):
         source = stream.read()
     try:
         tree = ast.parse(source, filename=source_path)
+        if check_syntax:
+            # Reuse the parsed bootstrap for syntax validation. Compilation
+            # still checks constructs that parsing alone permits at top level.
+            compile(tree, source_path, "exec", dont_inherit=True)
         version = _package_literal(tree, "APP_VERSION")
         store = _package_literal(tree, "RECOVERY_STORE")
         support = _package_literal(tree, "RECOVERY_SUPPORT")
@@ -1807,7 +1815,13 @@ def _validate_recovery_package(source_root):
                 stat.S_IMODE(info.st_mode) & 0o022):
             raise RuntimeError(
                 "Incoming recovery component ownership or permissions are unsafe.")
-        digests[target_rel] = sha256_file(path)
+        if source_digests is None:
+            digests[target_rel] = sha256_file(path)
+        else:
+            digest = source_digests.get(source_rel)
+            if not isinstance(digest, str) or not SHA_RE.fullmatch(digest):
+                raise RuntimeError("Incoming recovery component digest is missing.")
+            digests[target_rel] = digest
     return {"core_version": version, "recovery_store": store,
             "recovery_number": int(match.group(1)), "support_digests": digests}
 
@@ -2347,8 +2361,9 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
                         verified_identity=None):
     verified_identity = verified_identity or _live_firmware_identity(
         source_root, system_root)
-    resolved = _verified_supported_environment(verified_identity, system_root)
     detected = detect_device_identity(verified_identity, system_root)
+    resolved = _verified_supported_environment(
+        verified_identity, system_root, detected=detected)
     model = detected["model"]
     firmware = detected["firmware"]
     architecture = detected["architecture"]
@@ -3132,14 +3147,24 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     """Stage and exchange the core while preserving reference bytes exactly."""
     operation_started = time.monotonic()
     ui.progress("Verifying the incoming Helper Script package...")
-    package_before = _timed_step(ui, "Incoming component hashes", _source_package_digest, source_root)
+    package_before, source_digests = _timed_step(
+        ui, "Incoming component hashes", _source_package_digest, source_root,
+        return_records=True)
     recovery_package = _timed_step(
         ui, "Incoming recovery-package consistency",
-        _validate_recovery_package, source_root)
-    _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root)
+        _validate_recovery_package, source_root, check_syntax=True,
+        source_digests=source_digests)
+    _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root,
+                bootstrap_checked=True)
     if preflight:
         preflight_result = preflight(udisk_root, source_root)
     else:
+        # Reuse the identity collected for this locked update. The existing
+        # pre/post stock checks and approved-reference comparison remain in force.
+        if verified_identity is None:
+            verified_identity = _timed_step(
+                ui, "Native firmware identity", _live_firmware_identity,
+                source_root, system_root)
         preflight_result = _timed_step(ui, "Automatic preflight", automatic_preflight,
             udisk_root, source_root, system_root=system_root,
             verified_identity=verified_identity)
@@ -3223,7 +3248,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         _core_update_affected_services, previous_registry, source_root)
     approved_identity = load_approved_identity(install)
     ref, library, key, identity = _reference_context(
-        source_root, udisk_root, system_root, preflight_result)
+        source_root, udisk_root, system_root, preflight_result,
+        verified_identity=verified_identity)
     if identity.get("build_fingerprint") != approved_identity.get("build_fingerprint"):
         raise RuntimeError("The firmware identity changed after core-update preflight.")
     installed_recovery_store = _installed_recovery_store(install)
@@ -3646,7 +3672,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         raise
 
 
-def _source_package_digest(source_root):
+def _source_package_digest(source_root, *, return_records=False):
     source_root = os.path.abspath(source_root)
     reject_symlink_components(source_root)
     root_info = os.lstat(source_root)
@@ -3671,11 +3697,14 @@ def _source_package_digest(source_root):
                 stat.S_IMODE(info.st_mode) & 0o022):
             raise RuntimeError("Incoming update component metadata is unsafe.")
         records.append((source_rel, sha256_file(path)))
-    return hashlib.sha256(canonical(records)).hexdigest()
+    digest = hashlib.sha256(canonical(records)).hexdigest()
+    return (digest, dict(records)) if return_records else digest
 
 
-def _verify_source_syntax(source_root):
+def _verify_source_syntax(source_root, *, bootstrap_checked=False):
     for source_rel in SOURCE_COMPONENTS:
+        if bootstrap_checked and source_rel == "scripts/stock-first-bootstrap.py":
+            continue
         path = os.path.join(source_root, *source_rel.split("/"))
         with open(path, "rb") as stream:
             source = stream.read()
@@ -4301,10 +4330,36 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
     return current
 
 
+def _run_installed_menu(existing, startup_started, bootstrap_import_elapsed, main_started):
+    reject_symlink_components(existing)
+    secure_directory(existing, exact_mode=0o700)
+    menu_path = os.path.join(existing, "scripts", "stock-first-menu.py")
+    reject_symlink_components(menu_path)
+    secure_file(menu_path, exact_mode=0o700)
+    bootstrap_dispatch_elapsed = time.perf_counter() - main_started
+    menu_import_started = time.perf_counter()
+    menu_module = _import_module(menu_path, "stock_first_menu")
+    menu_import_elapsed = time.perf_counter() - menu_import_started
+    return menu_module.run(
+        existing, bootstrap_module=sys.modules[__name__],
+        startup_started=startup_started,
+        bootstrap_import_elapsed=bootstrap_import_elapsed,
+        bootstrap_dispatch_elapsed=bootstrap_dispatch_elapsed,
+        menu_import_elapsed=menu_import_elapsed)
+
+
 def main(argv=None):
     startup_started = BOOTSTRAP_IMPORT_STARTED
     bootstrap_import_elapsed = time.perf_counter() - startup_started
     main_started = time.perf_counter()
+    # The normal installed launcher needs no argument parser. Keep the same
+    # secure dispatch for all other valid menu invocations.
+    arguments = sys.argv[1:] if argv is None else argv
+    existing = os.path.join("/mnt/UDISK", APP_NAME)
+    if arguments == ["--menu"] and os.path.lexists(existing):
+        return _run_installed_menu(
+            existing, startup_started, bootstrap_import_elapsed, main_started)
+    import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", default=os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
@@ -4318,21 +4373,8 @@ def main(argv=None):
     # retains operation guards and blocks ordinary actions on pending journals.
     existing = os.path.join(args.udisk_root, APP_NAME)
     if args.menu and not args.update and os.path.lexists(existing):
-        reject_symlink_components(existing)
-        secure_directory(existing, exact_mode=0o700)
-        menu_path = os.path.join(existing, "scripts", "stock-first-menu.py")
-        reject_symlink_components(menu_path)
-        secure_file(menu_path, exact_mode=0o700)
-        bootstrap_dispatch_elapsed = time.perf_counter() - main_started
-        menu_import_started = time.perf_counter()
-        menu_module = _import_module(menu_path, "stock_first_menu")
-        menu_import_elapsed = time.perf_counter() - menu_import_started
-        return menu_module.run(
-            existing, bootstrap_module=sys.modules[__name__],
-            startup_started=startup_started,
-            bootstrap_import_elapsed=bootstrap_import_elapsed,
-            bootstrap_dispatch_elapsed=bootstrap_dispatch_elapsed,
-            menu_import_elapsed=menu_import_elapsed)
+        return _run_installed_menu(
+            existing, startup_started, bootstrap_import_elapsed, main_started)
     install = bootstrap(args.source_root, args.udisk_root, update=args.update)
     if install is None:
         return 0

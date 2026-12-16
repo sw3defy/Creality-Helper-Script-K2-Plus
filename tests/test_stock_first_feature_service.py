@@ -180,6 +180,7 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         lifecycle.app_root = "/tmp/stock-first-helper"
         lifecycle.bootstrap = mock.MagicMock()
         routes = mock.Mock()
+        routes._validate_live.return_value = (b"verified", "routed")
         lifecycle._camera_route_module = mock.Mock(return_value=routes)
         receipt = {"schema": 1}
         registry = {"features": {"camera": {"nginx_route": receipt}}}
@@ -193,6 +194,24 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
             lifecycle.bootstrap.run_checker.return_value = 1
             with self.assertRaisesRegex(service.FeatureError, "Stock integrity"):
                 lifecycle._enable_camera_route()
+            routes.disable_route.assert_called_once_with(receipt)
+
+    def test_routine_camera_enable_checks_exact_route_without_full_stock_scan(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.bootstrap = mock.MagicMock()
+        routes = mock.Mock()
+        routes._validate_live.return_value = (b"verified", "routed")
+        lifecycle._camera_route_module = mock.Mock(return_value=routes)
+        receipt = {"schema": 1}
+        registry = {"features": {"camera": {"nginx_route": receipt}}}
+        with service.feature_profile("camera"), mock.patch.object(
+                service, "_read_registry_metadata", return_value=("registry", registry)):
+            lifecycle._enable_camera_route(verify_stock=False)
+            lifecycle.bootstrap.run_checker.assert_not_called()
+            routes._validate_live.return_value = (b"original", "original")
+            with self.assertRaisesRegex(service.FeatureError, "did not activate"):
+                lifecycle._enable_camera_route(verify_stock=False)
             routes.disable_route.assert_called_once_with(receipt)
 
     def test_enable_orders_webcam_service_before_route(self):

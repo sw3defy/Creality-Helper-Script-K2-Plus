@@ -1743,3 +1743,10 @@ still P0/open.
 - Creality's answer and a safe, documented recovery procedure are pending.
   Do not run undocumented commands or clear/reset/retry/restart/reboot/update
   or actuate CFS without separate review and authorization.
+## Consolidated performance candidate - 16 December 2026
+
+Physical acceptance of 0.3.60-dev / v63 requires separate package approval.
+Measure core update and affected lifecycle/menu operations through the ready
+prompt, including local extraction. Verify existing native and add-on health
+without repeating accepted unrelated operations. Whether the corrections meet
+target hardware timing limits remains unknown.

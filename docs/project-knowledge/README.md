@@ -853,3 +853,10 @@ prepares the route again. The exact existing stop hook and deployment sequence
 must be corrected or migrated before claiming that a new core package avoids
 this work. No printer operation or source implementation change was made during
 this review. The 30 s preferred target remains unmet.
+## Performance correction candidate - 16 December 2026
+
+The last reported physical baseline remains Core 0.3.59-dev / Recovery v62.
+Core 0.3.60-dev / Recovery v63 is an offline candidate. It scopes routine
+camera verification and overlaps the menu's bounded native metadata read with
+local work. Physical timing acceptance is pending. See the latest test
+register entry for evidence and limitations.

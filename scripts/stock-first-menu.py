@@ -12,6 +12,7 @@ import json
 import os
 import re
 import stat
+import threading
 from collections import deque
 
 _LOG_SECRET_VALUE = re.compile(
@@ -97,6 +98,26 @@ def run(app_root, already_verified=False, bootstrap_module=None,
         ui.status("WARN", "Installation metadata unavailable; ordinary actions blocked.")
     registry_elapsed = time.perf_counter() - phase_started
     info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED"}
+    # Overlap the single bounded native read with local identity/history work.
+    # This result is for display only and never authorizes an operation.
+    runtime_result = {}
+
+    def read_runtime():
+        started = time.perf_counter()
+        try:
+            runtime_result["value"] = bootstrap.detect_menu_runtime(timeout=0.8)
+        except Exception:
+            runtime_result["value"] = {"state": "UNKNOWN", "cfs": {"status": "UNKNOWN",
+                "units": "UNKNOWN", "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"},
+                "source": "UNAVAILABLE"}
+        runtime_result["elapsed"] = time.perf_counter() - started
+
+    runtime_thread = threading.Thread(target=read_runtime, daemon=True)
+    try:
+        runtime_thread.start()
+    except RuntimeError:
+        runtime_thread = None
+        read_runtime()
     phase_started = time.perf_counter()
     try:
         approved = bootstrap.load_approved_identity(app_root)
@@ -110,21 +131,6 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     except (OSError, RuntimeError, ValueError):
         pass
     identity_elapsed = time.perf_counter() - phase_started
-    # One bounded, read-only native query restores live state and CFS metadata.
-    # Failure remains UNKNOWN and never changes safety decisions or operation guards.
-    phase_started = time.perf_counter()
-    try:
-        runtime = bootstrap.detect_menu_runtime(timeout=0.8)
-    except Exception:
-        runtime = {"state": "UNKNOWN", "cfs": {"status": "UNKNOWN",
-                   "units": "UNKNOWN", "filament_slots": "UNKNOWN",
-                   "api": "UNAVAILABLE"}, "source": "UNAVAILABLE"}
-    info["state"] = runtime.get("state", "UNKNOWN")
-    info["cfs"] = runtime.get("cfs", {"status": "UNKNOWN",
-                     "units": "UNKNOWN", "filament_slots": "UNKNOWN",
-                     "api": "UNAVAILABLE"})
-    info["runtime_metadata_source"] = runtime.get("source", "UNAVAILABLE")
-    runtime_elapsed = time.perf_counter() - phase_started
     # A recorded check is displayed separately and explicitly as historical;
     # it never changes the current comprehensive-audit status or operation guards.
     info["stock_integrity_source"] = "NOT_RUN_THIS_SESSION"
@@ -132,6 +138,15 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     info["latest_integrity_record"] = _latest_integrity_record(
         app_root, registry, bootstrap)
     integrity_history_elapsed = time.perf_counter() - phase_started
+    if runtime_thread is not None:
+        runtime_thread.join()
+    runtime = runtime_result["value"]
+    info["state"] = runtime.get("state", "UNKNOWN")
+    info["cfs"] = runtime.get("cfs", {"status": "UNKNOWN",
+                     "units": "UNKNOWN", "filament_slots": "UNKNOWN",
+                     "api": "UNAVAILABLE"})
+    info["runtime_metadata_source"] = runtime.get("source", "UNAVAILABLE")
+    runtime_elapsed = runtime_result["elapsed"]
     # Avoid adding an IP discovery subprocess to routine menu startup.
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
@@ -481,14 +496,15 @@ def _camera_action(ui, app_root, bootstrap):
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
         if action in ("install", "activate"):
-            _native_feature_preflight(ui, app_root, bootstrap, manager)
-            printer_host = bootstrap.detect_ip_address()
-            if not printer_host or printer_host == "UNKNOWN":
-                raise RuntimeError("The printer network address could not be verified.")
             if action == "install":
+                _native_feature_preflight(ui, app_root, bootstrap, manager)
+                printer_host = bootstrap.detect_ip_address()
+                if not printer_host or printer_host == "UNKNOWN":
+                    raise RuntimeError("The printer network address could not be verified.")
                 binary = "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm"
                 result = lifecycle.install_and_activate(binary, printer_host=printer_host)
             else:
+                _native_feature_preflight(ui, app_root, bootstrap, manager)
                 result = lifecycle.activate()
         elif action in ("repair",):
             _native_feature_preflight(ui, app_root, bootstrap, manager)
@@ -555,9 +571,10 @@ def _fluidd_action(ui, app_root, bootstrap):
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
         if action in ("install", "activate"):
-            _fluidd_native_preflight(ui, app_root, bootstrap, manager)
+            # Activation checks the same live prerequisites under its lock.
             archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
             if action == "install":
+                _fluidd_native_preflight(ui, app_root, bootstrap, manager)
                 result = lifecycle.install_and_activate(archive)
             else:
                 result = lifecycle.activate()
@@ -626,9 +643,10 @@ def _mainsail_action(ui, app_root, bootstrap):
             raise RuntimeError("Installation metadata changed; reopen the menu.")
         _report_phase(ui, "Mainsail operation metadata recheck", phase_started)
         if action in ("install", "activate"):
-            _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
+            # Activation checks the same live prerequisites under its lock.
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
             if action == "install":
+                _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
                 result = lifecycle.install_and_activate(archive)
             else:
                 result = lifecycle.activate()

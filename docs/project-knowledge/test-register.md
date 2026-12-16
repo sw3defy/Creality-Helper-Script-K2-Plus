@@ -2410,3 +2410,13 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 |---|---|---|
 | December 1 CFS controller version reference | **RECORDED AS HISTORICAL:** owner identifies development records showing connected T1 with version field `1.5.3`. | Not evidence that this is the current flashed controller firmware; native field semantics remain unverified. |
 | Creality diagnostic request | **PREPARED; NOT SENT:** asks for K2 Plus / firmware 1.1.8.0 error decoding, a non-actuating diagnostic, and a documented recovery procedure. | No printer contact/operation, firmware action, or test was performed. CFS root cause remains UNKNOWN; HFR remains 2/3. |
+## Performance bottlenecks - consolidated candidate (16 December 2026)
+
+| Check | Result | Scope |
+|---|---|---|
+| Historical timing review | **REVIEWED** | Owner-approved v62 traces report Camera activation 96.479 s, disable 42.481 s, startup 3.154 s and core 117.797 s through prompt excluding initial transfer/extraction. These are historical physical measurements. |
+| Source correction | **IMPLEMENTED** | Camera registry reads are scoped, routine route activation checks the exact registered nginx route, and install/update retain the broader stock check. Service readiness probes the listener before scanning processes. Frontend activation avoids duplicate menu preflight. |
+| Core and startup | **IMPLEMENTED** | Reuse the locked transaction's verified incoming component hashes and firmware identity, avoid duplicate bootstrap syntax parsing, and overlap the single bounded display-only native query with local menu work. All mandatory pre/post stock checks remain. |
+| Focused Linux tests | **PASS: 32 tests in 1.010 s** | Isolated root-owned fixtures on Python 3.14.4, covering camera lifecycle ordering/route rollback, recovery migration, transaction identity reuse, metadata and native preflight. No physical printer access. |
+| Physical acceptance | **PENDING** | Candidate 0.3.60-dev / v63 is not installed. Measure through ready menu, including extraction and excluding external downloads; no new target timings are claimed. |
+| HFR | **0/3 unchanged** | This offline correction does not complete physical performance acceptance. |

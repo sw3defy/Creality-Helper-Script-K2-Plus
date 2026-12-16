@@ -1038,6 +1038,33 @@ def _camera_webcam_transaction(app_root, operation, *, enabled=False,
             create_if_missing=create_if_missing, fault_hook=fault_hook)
 
 
+def _read_camera_identity(bootstrap, app_root, registry):
+    """Read the exact registered camera identity without scanning other features."""
+    relative = FEATURE_REL + "/camera.json"
+    feature = registry.get("features", {}).get("camera", {})
+    entry = next((item for item in feature.get("owned_paths", [])
+                  if item.get("path") == relative), None)
+    if not isinstance(entry, dict):
+        raise FeatureError("The camera identity is not registered")
+    bootstrap.reject_symlink_components(os.path.join(app_root, relative))
+    bootstrap._registry_entry_metadata(app_root, relative)
+    if bootstrap._registry_entry(app_root, relative) != entry:
+        raise FeatureError("The camera identity differs from its ownership record")
+    try:
+        value = json.loads(read_file(os.path.join(app_root, relative)).decode("ascii"))
+    except (OSError, UnicodeError, ValueError) as error:
+        raise FeatureError("The installed camera identity is unavailable") from error
+    if (not isinstance(value, dict) or set(value) != {"schema", "owner_id", "printer_host"} or
+            type(value.get("schema")) is not int or value["schema"] != 1 or
+            not isinstance(value.get("owner_id"), str) or not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                value["owner_id"]) or
+            not isinstance(value.get("printer_host"), str) or not re.fullmatch(
+                r"[A-Za-z0-9.-]{1,253}", value["printer_host"])):
+        raise FeatureError("The installed camera identity is malformed")
+    return value
+
+
 def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
                                        create_if_missing=True,
                                        fault_hook=None):
@@ -1050,24 +1077,16 @@ def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
     udisk_root = os.path.dirname(os.path.abspath(app_root))
 
     def perform():
-        registry_path, registry = _read_registry(bootstrap, app_root)
+        registry_path, registry = _read_registry_metadata(bootstrap, app_root)
         feature = registry["features"].get("camera")
         if not isinstance(feature, dict):
             raise FeatureError("Camera Support is not installed")
-        identity_path = os.path.join(app_root, FEATURE_REL, "camera.json")
-        try:
-            identity = json.loads(read_file(identity_path).decode("ascii"))
-        except (OSError, UnicodeError, ValueError) as error:
-            raise FeatureError("The installed camera identity is unavailable") from error
-        if (not isinstance(identity, dict) or set(identity) != {
-                "schema", "owner_id", "printer_host"} or
-                type(identity.get("schema")) is not int or identity["schema"] != 1 or
-                not isinstance(identity.get("owner_id"), str) or not re.fullmatch(
-                    r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    identity["owner_id"]) or
-                not isinstance(identity.get("printer_host"), str) or not re.fullmatch(
-                    r"[A-Za-z0-9.-]{1,253}", identity["printer_host"])):
-            raise FeatureError("The installed camera identity is malformed")
+        identity = _read_camera_identity(bootstrap, app_root, registry)
+        # The independent recovery entry points must remain verified before a
+        # native webcam record is changed.
+        for relative in ("bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
+                         "scripts/stock-first-reference.py", "scripts/stock-first-feature-service.py"):
+            _core_owned_source(registry, app_root, relative)
         source = _core_owned_source(
             registry, app_root,
             "scripts/stock-first-feature-payload/camera-webcam-registry.py")
@@ -1482,15 +1501,21 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         resources = _make_procd_links([*prior, init_entry])
         if fault_hook:
             fault_hook("boot-links-published")
-        _set_procd_state(core, app_root, registry_path, registry, True, resources)
+        published_registry = _set_procd_state(
+            core, app_root, registry_path, registry, True, resources)
         journal = core.load_json_unique(journal_path)
         journal["phase"] = "registry-enabled"
         _replace_journal(core, journal_path, udisk_root, journal)
         if fault_hook:
             fault_hook("registry-enabled")
-        verified_registry = _verify_feature_scope(recovery_manager, FEATURE_ID)
         if core._update_mount_identity(udisk_root) != transaction_mount_identity:
             raise FeatureError("The UDISK mount changed during feature activation")
+        # Only the registry and procd resources were published while the
+        # operation lock was held. Recheck their metadata and exact resources
+        # without hashing the unchanged feature and recovery payloads again.
+        verified_registry = _verify_feature_scope(
+            recovery_manager, FEATURE_ID, verify_content=False,
+            verify_recovery_support=False, validated_registry=published_registry)
         verified_feature = verified_registry.get("features", {}).get(FEATURE_ID)
         if not isinstance(verified_feature, dict):
             raise FeatureError("The enabled feature registry was not verified")
@@ -1575,6 +1600,10 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
             return _fluidd_route_is_healthy(
                 app_root, bootstrap, registry, verify_content=False)
         package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
+        # A listener that has not started cannot be healthy. Avoid scanning
+        # the entire process table on each existing readiness retry.
+        if not probe_health(RUNTIME_PORT, package):
+            return False
         matches = _find_processes(
             app_root, None, "/proc", procd=True,
             verify_executable_content=False)
@@ -1582,8 +1611,7 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
             return False
         record = matches[0]
         return (record["executable"] == os.path.realpath(sys.executable) and
-                int(record["argv"][-1], 10) == RUNTIME_PORT and
-                probe_health(RUNTIME_PORT, package))
+                int(record["argv"][-1], 10) == RUNTIME_PORT)
     except (FeatureError, OSError, ValueError, RuntimeError, KeyError):
         return False
 
@@ -2951,21 +2979,8 @@ class CameraLifecycle(FluiddLifecycle):
         return result
 
     def _camera_identity(self):
-        path = os.path.join(self.app_root, FEATURE_REL, "camera.json")
-        try:
-            value = json.loads(read_file(path).decode("ascii"))
-        except (OSError, UnicodeError, ValueError) as error:
-            raise FeatureError("The installed camera identity is unavailable") from error
-        if (not isinstance(value, dict) or
-                set(value) != {"schema", "owner_id", "printer_host"} or
-                type(value.get("schema")) is not int or value["schema"] != 1 or
-                not re.fullmatch(
-                    r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    str(value.get("owner_id"))) or
-                not isinstance(value.get("printer_host"), str) or
-                not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", value["printer_host"])):
-            raise FeatureError("The installed camera identity is malformed")
-        return value
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+        return _read_camera_identity(self.bootstrap, self.app_root, registry)
 
     def _webcam_client(self, registry, *, verify_content=True, timeout=3.0):
         source = _core_owned_source(
@@ -2990,9 +3005,9 @@ class CameraLifecycle(FluiddLifecycle):
         routes.check_nginx()
         return routes.read_receipt()
 
-    def _enable_camera_route(self, registry=None, *, fault_hook=None):
+    def _enable_camera_route(self, registry=None, *, fault_hook=None, verify_stock=True):
         with self.bootstrap.operation_lock(os.path.dirname(self.app_root)):
-            _path, current = _read_registry(self.bootstrap, self.app_root)
+            _path, current = _read_registry_metadata(self.bootstrap, self.app_root)
             feature = current["features"].get(FEATURE_ID)
             route = feature.get("nginx_route") if isinstance(feature, dict) else None
             if not isinstance(route, dict):
@@ -3000,10 +3015,19 @@ class CameraLifecycle(FluiddLifecycle):
             module = self._camera_route_module(current)
             module.enable_route(
                 route, fault_hook=(lambda phase: fault_hook("nginx-" + phase)) if fault_hook else None)
-            if self.bootstrap.run_checker(
-                    self.app_root, print_output=False, operation_scoped=True) != 0:
+            try:
+                # The route helper checks the exact registered native bytes,
+                # metadata and nginx syntax. A routine enable changes only
+                # this route; installs and updates retain the broader audit.
+                _current, state = module._validate_live(module.NGINX_CONFIG_PATH, route)
+                if state != "routed":
+                    raise FeatureError("The registered camera route did not activate")
+                if verify_stock and self.bootstrap.run_checker(
+                        self.app_root, print_output=False, operation_scoped=True) != 0:
+                    raise FeatureError("Stock integrity did not verify after enabling the camera route")
+            except BaseException:
                 module.disable_route(route)
-                raise FeatureError("Stock integrity did not verify after enabling the camera route")
+                raise
 
     def _disable_camera_route(self, registry=None, *, fault_hook=None):
         with self.bootstrap.operation_lock(os.path.dirname(self.app_root)):
@@ -3046,7 +3070,7 @@ class CameraLifecycle(FluiddLifecycle):
     def _install_camera(self, binary_path, *, printer_host, expected_sha256,
                         confirm, fault_hook):
         expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
-        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         if FEATURE_ID in registry["features"]:
             raise FeatureError("Camera Support is already installed; use its update flow")
         # Fail before publishing any files if native Moonraker does not
@@ -3076,17 +3100,17 @@ class CameraLifecycle(FluiddLifecycle):
         except BaseException as error:
             try:
                 self.recovery._require_no_owned_exchange()
-                _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+                _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
                 feature = registry["features"].get(FEATURE_ID)
                 if feature and feature.get("transaction_state") == "active":
                     if not disable_procd(self.app_root, self.recovery,
                                          confirm=lambda _message: True):
                         raise FeatureError("The camera service could not be disabled during rollback")
-                _path, registry = _read_registry(self.bootstrap, self.app_root)
+                _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
                 if registry["features"].get(FEATURE_ID, {}).get("nginx_route"):
                     self._disable_camera_route(registry)
                 _camera_webcam_transaction(self.app_root, "remove")
-                current = _read_registry(self.bootstrap, self.app_root)[1]
+                current = _read_registry_metadata(self.bootstrap, self.app_root)[1]
                 feature = current["features"].get(FEATURE_ID)
                 if feature and feature.get("transaction_state") == "disabled":
                     self.recovery.transact_static_feature(
@@ -3108,7 +3132,7 @@ class CameraLifecycle(FluiddLifecycle):
             feature = registry["features"].get(FEATURE_ID)
             if not isinstance(feature, dict) or not isinstance(feature.get("webcam"), dict):
                 return False
-            identity = self._camera_identity()
+            identity = _read_camera_identity(self.bootstrap, self.app_root, registry)
             return self._webcam_client(
                 registry, verify_content=False, timeout=0.75).verify_owned(
                 identity["owner_id"], feature["webcam"])
@@ -3118,8 +3142,8 @@ class CameraLifecycle(FluiddLifecycle):
     def activate(self, *args, **kwargs):
         return self._profile_call(self._activate_camera, *args, **kwargs)
 
-    def _activate_camera(self, *, confirm=None, fault_hook=None):
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
+    def _activate_camera(self, *, confirm=None, fault_hook=None, verify_stock=False):
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Camera Support is not installed")
@@ -3134,12 +3158,12 @@ class CameraLifecycle(FluiddLifecycle):
                                   confirm=lambda _message: True,
                                   fault_hook=fault_hook):
                 raise FeatureError("The camera service did not reach its verified active state")
-            self._enable_camera_route(registry, fault_hook=fault_hook)
+            self._enable_camera_route(registry, fault_hook=fault_hook, verify_stock=verify_stock)
             return True
         except BaseException as error:
             try:
                 self.recovery._require_no_owned_exchange()
-                _path, current = _read_registry(self.bootstrap, self.app_root)
+                _path, current = _read_registry_metadata(self.bootstrap, self.app_root)
                 # Stop the camera before removing its native webcam record.
                 # Registry validation requires active Camera Support to retain
                 # that record; removing it first can strand the service and
@@ -3250,7 +3274,7 @@ class CameraLifecycle(FluiddLifecycle):
     def _update_camera(self, binary_path, *, printer_host, expected_sha256,
                        confirm, fault_hook):
         expected_sha256 = expected_sha256 or EXPECTED_PACKAGE_SHA256
-        _registry_path, registry = _read_registry(self.bootstrap, self.app_root)
+        _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Camera Support is not installed")
@@ -3275,7 +3299,7 @@ class CameraLifecycle(FluiddLifecycle):
         self._camera_route_module(registry).check_nginx()
         if was_active and not self.disable(confirm=lambda _message: True):
             return False
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         feature = registry["features"][FEATURE_ID]
         if not self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
@@ -3287,7 +3311,7 @@ class CameraLifecycle(FluiddLifecycle):
                 self.activate(confirm=lambda _message: True)
             return False
         if was_active:
-            return self.activate(confirm=lambda _message: True)
+            return self.activate(confirm=lambda _message: True, verify_stock=True)
         return True
 
     def remove(self, *, confirm=None, fault_hook=None):
@@ -3295,7 +3319,7 @@ class CameraLifecycle(FluiddLifecycle):
                                   fault_hook=fault_hook)
 
     def _remove_camera(self, *, confirm=None, fault_hook=None):
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             return True
@@ -3305,7 +3329,7 @@ class CameraLifecycle(FluiddLifecycle):
         if feature.get("transaction_state") == "active":
             if not self._disable_camera(confirm=lambda _message: True):
                 return False
-        _path, registry = _read_registry(self.bootstrap, self.app_root)
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         feature = registry["features"][FEATURE_ID]
         route_receipt = feature.get("nginx_route")
         self._disable_camera_route(registry)

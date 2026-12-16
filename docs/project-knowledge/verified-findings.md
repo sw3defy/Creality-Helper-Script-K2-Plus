@@ -3860,3 +3860,15 @@ During the owner-authorized normal-menu disable, the exact owned Camera Support 
 ## MA05 P0 — Historical CFS controller reference and support request (14 December 2026)
 
 The owner identifies December 1 development records reporting the connected native CFS unit as T1 with version field `1.5.3`. This is a historical comparison reference, not proof of the currently flashed controller firmware. A later native status record also displayed a version-like T1 value of `1.5.3`; inspected source does not establish the field's semantics. The exact meaning of `RETRUDE_ERR2[0x14]`, its relationship to key849 / slot 1A, and whether it can inhibit all-slot loading remain unknown. A concise Creality support request asks for exact code interpretation, a non-actuating diagnostic, and a documented recovery procedure. No support contact or printer action was performed.
+## Performance trace review - 16 December 2026
+
+The retained v62 trace contains 8.979 s incoming recovery consistency, 5.580 s
+syntax validation, 22.804/20.003 s pre/post scoped stock checks and 5.022 s
+reference-manifest verification. Nested timings overlap. Camera activation
+included 14.311 s of readiness polling and a routine route activation repeated
+a broad stock scan. Source review also found whole-installation registry reads
+during camera webcam/route operations. Startup reported 1.126 s for validated
+history metadata and 0.340 s for the live printer/CFS query. The candidate
+retains pre/post core stock checks and historical-chain validation, while
+overlapping the display-only query with local startup work. Savings on the
+physical printer have not been measured.

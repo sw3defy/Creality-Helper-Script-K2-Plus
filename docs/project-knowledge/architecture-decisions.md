@@ -1625,3 +1625,12 @@ cannot change the old callback that runs before the first core exchange. Any
 first deployment needs a reviewed, transactional migration of that exact
 registered stop resource (or equivalent sequencing) before claiming savings.
 No such migration is implemented or physically applied in this checkpoint.
+## Scope performance work to the transaction - 16 December 2026
+
+Routine camera enable validates the registered native route and its metadata
+without repeating a firmware-wide check. Installation and update retain their
+broader stock checks. Registry metadata reads never substitute for affected
+feature, recovery, native authorization or route verification. Core updates
+may reuse hashes and firmware identity within the same locked transaction;
+existing package rechecks, mount/ownership checks and pre/post stock checks
+remain mandatory. The menu's single parallel native query is display-only.

@@ -1,3 +1,8 @@
+## MA05 performance correction - active writer
+
+- Writer: Codex active. Starting branch development/stock-first at a059eda22c6deadda900fc29402e92ea2d7258f6. Owner authorized offline performance corrections and one consolidated package. No printer contact or deployment authorized.
+- Installed baseline remains 0.3.59-dev / v62 with all add-ons active. Next: review retained timings, implement scoped corrections, run affected checks and existing CI, then prepare the exact candidate package for approval.
+
 ## MA05 v62 physical acceptance - 16 December 2026
 
 - Writer slot released on completion of this checkpoint commit. Branch development/stock-first, starting HEAD f1dc1495dcad6e5e3f878c01d165a6c2dcfeca92. Only documentation changed after the approved physical operation.
