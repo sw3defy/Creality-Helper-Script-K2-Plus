@@ -10,8 +10,9 @@
 | Recovery metadata | **PASS, offline** | Synthetic v59→v60 advance preserves v59; existing collision, bridge, missing-intermediate, metadata and installed-store checks passed. |
 | Focused execution | **10/10 passed** | Ubuntu WSL, root, Python 3.14.4: 5 tests in 0.972 s, 4 in 1.181 s, 1 in 0.383 s. Timings are test execution only. |
 | Staged archive review | **PASS, offline** | All six shell files passed syntax checks; archived shell/Python files use LF. Existing source syntax and recovery-package validation passed for 0.3.57-dev / v60. Component digest: `e475cd3d3c7dcab21264295296d2c2cf6c2685950fc242f56340ac36dffb116a`. |
-| Initial CI | **FAIL:** [run 49811377285](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49811377285) | Both jobs ran 522 tests; two older integration tests still called renamed fixture helpers. Updated those calls and the expected restored fixture version. The two affected tests now pass in a root-owned offline archive. Subsequent CI is pending. |
+| Initial CI | **FAIL:** [run 49811377285](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49811377285) | Both jobs ran 522 tests; two older integration tests still called renamed fixture helpers. Updated those calls and the expected restored fixture version. The two affected tests now pass in a root-owned offline archive. Corrected commit 8c9cbfb9c17b8690eeb2f86c923e571056ccf0d2 passed run 49812016131: 522 tests on Python 3.9.25 (41.457 s) and 3.15.2 (54.653 s). |
 | Physical acceptance | **PENDING** | Core 0.3.57-dev / v60 is an offline candidate. No printer connection, transfer, update, isolation or CFS operation occurred. Update and disable limits remain unverified. |
+| Exact candidate archive | **PASS, offline** | Source 8c9cbfb9c17b8690eeb2f86c923e571056ccf0d2; 3,432,053 bytes; SHA-256 41e8fd51ef56ed0a70039fa976df85bb0dd149169544faf4e70adaf54874cbed. Existing recovery validation and component digest matched the staged review. No transfer or install. |
 
 ### HFR-003 — historical findings review
 
