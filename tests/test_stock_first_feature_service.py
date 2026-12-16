@@ -295,6 +295,25 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
             with self.assertRaisesRegex(service.FeatureError, "process remains"):
                 service._verify_procd_stopped("/tmp/stock-first-helper")
 
+    def test_camera_stop_waits_for_graceful_exit_and_fails_at_deadline(self):
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_find_processes",
+                                  side_effect=[[{"pid": 42}], [], []]), \
+                mock.patch.object(service, "camera_ports_available",
+                                  side_effect=[False, True]):
+            sleeps = []
+            self.assertTrue(service._wait_camera_procd_stopped(
+                service.INSTALL_ROOT, clock=lambda: 0.0, sleep_fn=sleeps.append))
+            self.assertEqual(sleeps, [0.25, 0.25])
+
+        with service.feature_profile("camera"), \
+                mock.patch.object(service, "_find_processes", return_value=[{"pid": 42}]):
+            times = iter((0.0, service.PROCD_TERM_TIMEOUT))
+            with self.assertRaisesRegex(service.FeatureError, "remains after procd stop"):
+                service._wait_camera_procd_stopped(
+                    service.INSTALL_ROOT, clock=lambda: next(times),
+                    sleep_fn=lambda _delay: self.fail("unexpected wait"))
+
     def test_camera_disable_route_failure_restores_active_service_and_webcam(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"

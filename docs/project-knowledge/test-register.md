@@ -1,5 +1,28 @@
 # Test and validation register
 
+## CFS recovery and lifecycle correction — 16 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| CFS incident | **CLOSED on owner report** | Stuck white filament removed; CFS loaded/ready without software changes. No new physical test or isolation. |
+| Fluidd preservation | **PASS, offline** | Verified core journal path preserves the mount without republishing; mismatched live procd PID fails before deletion. Normal stop behavior is unchanged. |
+| Camera stop | **PASS, offline** | Simulated delayed process/listener exit and deadline failure. No physical process was stopped. |
+| Recovery metadata | **PASS, offline** | Synthetic v59→v60 advance preserves v59; existing collision, bridge, missing-intermediate, metadata and installed-store checks passed. |
+| Focused execution | **10/10 passed** | Ubuntu WSL, root, Python 3.14.4: 5 tests in 0.972 s, 4 in 1.181 s, 1 in 0.383 s. Timings are test execution only. |
+| Staged archive review | **PASS, offline** | All six shell files passed syntax checks; archived shell/Python files use LF. Existing source syntax and recovery-package validation passed for 0.3.57-dev / v60. Component digest: `e475cd3d3c7dcab21264295296d2c2cf6c2685950fc242f56340ac36dffb116a`. |
+| Physical acceptance | **PENDING** | Core 0.3.57-dev / v60 is an offline candidate. No printer connection, transfer, update, isolation or CFS operation occurred. Update and disable limits remain unverified. |
+
+### HFR-003 — historical findings review
+
+Reviewed the retained v45/v57/v59 update timings, the v59 route/stop trace,
+and the failed Camera Support isolation attempt. The 135.602 s update and
+60.583 s disable remain failures against their 120 s and 15 s limits. Nested
+timings do not prove the amount saved; the 0.409 s procd return does not prove
+the camera process would have exited. Owner-reported CFS recovery does not
+establish a Helper Script cause. Reuse those results; no physical tests were
+repeated. HFR cadence: **0/3 after HFR-003** for this completed offline
+correction; physical acceptance is a separate pending assignment.
+
 ## MA04 continuation — integrity metadata and Orca host mode (12 December 2026)
 
 | Check | Result | Scope and limitation |

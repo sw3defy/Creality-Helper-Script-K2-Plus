@@ -1,5 +1,17 @@
 # Project knowledge
 
+## CFS recovered; lifecycle correction in review — 16 December 2026
+
+MA05 is closed on the owner's report that removing stuck white filament left
+the CFS loaded and ready without software changes. No causal link to the
+Helper Script was established. Isolation and the unsent support request are
+cancelled; the Home-Z hold remains. See the [incident record](../master-assignment-05-native-cfs-recovery.md).
+
+Core 0.3.56-dev / recovery v59 is the last reported installed baseline.
+The offline 0.3.57-dev / v60 candidate preserves the verified Fluidd mount
+through core updates and waits for Camera Support's supervised stop. Physical
+timings and behavior remain unverified. No printer operation was performed.
+
 ## Latest MA05 recovery/package checkpoint — 14 December 2026
 
 The last verified installed core remains `0.3.54-dev` / Recovery v57. The

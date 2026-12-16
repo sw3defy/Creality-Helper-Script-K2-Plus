@@ -66,6 +66,7 @@ MAX_ARCHIVE_FILES = 400
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 MAX_FILE_BYTES = 32 * 1024 * 1024
 PROCESS_STOP_TIMEOUT = 5.0
+PROCD_TERM_TIMEOUT = 10.0
 HEALTH_TIMEOUT = 12.0
 PROCD_HEALTH_TIMEOUT = 45.0
 # Capability used only after core-update/recovery has completed its full tree
@@ -1614,7 +1615,16 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
                 _report_procd_timing(
                     recovery_manager, "procd stop command",
                     time.perf_counter() - stop_started)
-            _verify_procd_stopped(app_root)
+            if FEATURE_ID == "camera":
+                stopped_started = time.perf_counter()
+                try:
+                    _wait_camera_procd_stopped(app_root)
+                finally:
+                    _report_procd_timing(
+                        recovery_manager, "camera process shutdown",
+                        time.perf_counter() - stopped_started)
+            else:
+                _verify_procd_stopped(app_root)
             if FEATURE_ID == "fluidd" and feature.get("presentation"):
                 restore_registered_fluidd_route(app_root, registry=registry)
             # The registry publisher validates the current live ownership records.
@@ -2184,6 +2194,22 @@ def _verify_procd_stopped(app_root):
         raise FeatureError(
             "A registered Camera Support listener remains after procd stop")
     return True
+
+
+def _wait_camera_procd_stopped(app_root, *, clock=time.monotonic,
+                               sleep_fn=time.sleep):
+    """Wait for procd's asynchronous stop, then verify exact process/listener absence."""
+    deadline = clock() + PROCD_TERM_TIMEOUT
+    while True:
+        matches = _find_processes(
+            app_root, None, procd=True, verify_executable_content=False)
+        if not matches and camera_ports_available():
+            return True
+        remaining = deadline - clock()
+        if remaining <= 0:
+            raise FeatureError(
+                "The owned Camera Support process or listener remains after procd stop")
+        sleep_fn(min(0.25, remaining))
 
 
 def probe_health(port, package_sha256, timeout=1.0, opener=None):

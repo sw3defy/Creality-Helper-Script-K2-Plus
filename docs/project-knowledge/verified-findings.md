@@ -1,5 +1,21 @@
 # Verified findings
 
+## CFS recovery and lifecycle source review — 16 December 2026
+
+**Owner report:** stuck white filament was removed and the CFS returned to
+loaded/ready without a software change. This supports a mechanical
+obstruction as the observed recovery, not an independently proven cause for
+every earlier symptom or a new four-slot test. No add-on isolation was run.
+
+**Source review:** the old Fluidd stop invokes a route-restoration callback
+before the core updater prepares the route again. The candidate stops only
+the exact registered, live procd instance during the verified core journal,
+then verifies the unchanged mount and HTTP response. Normal stops retain the
+restoration hook. Camera disable previously checked the process immediately
+after procd returned; the candidate waits up to the existing 10-second
+termination timeout and verifies the process and listener absence. The
+historical log does not prove whether the process would have exited later.
+
 ## MASTER ASSIGNMENT 05 — log and CFS incident evidence boundary (13 December 2026)
 
 **Directly reviewed supplied artifacts:** `moonraker.log` records an OrcaSlicer

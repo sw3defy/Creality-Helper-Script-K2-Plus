@@ -32,7 +32,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.56-dev"
+APP_VERSION = "0.3.57-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -509,6 +509,72 @@ def validate_registry_data(registry, app_root, verify_files=True):
     return True
 
 
+def _stop_fluidd_supervisor_preserving_route(service, install_root, init_path,
+                                              feature, runner, timeout):
+    """Stop only the verified procd instance without the legacy route hook.
+
+    The installed init script's service_stopped hook restores native Fluidd.
+    During a journaled core exchange the verified presentation must stay mounted.
+    Use the same procd deletion as rc.common, after checking the exact registered
+    definition and live instance. Normal feature stops still run the hook.
+    """
+    import shlex
+
+    entries = [item for item in feature.get("service_resources", [])
+               if isinstance(item, dict) and item.get("path") == init_path]
+    if len(entries) != 1:
+        raise RuntimeError("The Fluidd init definition is not uniquely registered")
+    service._verify_procd_entry(entries[0])
+    definition = read_bytes(init_path)
+    if definition != service.procd_init_bytes(install_root):
+        raise RuntimeError("The registered Fluidd init definition is not supported")
+    commands = [shlex.split(line.strip())[2:] for line in
+                definition.decode("ascii").splitlines()
+                if line.strip().startswith("procd_set_param command ")]
+    if len(commands) != 1:
+        raise RuntimeError("The Fluidd procd command is ambiguous")
+
+    def ubus(method, payload):
+        result = runner(["ubus", "call", "service", method, json.dumps(payload)],
+                        check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        text=True, timeout=min(timeout, 5))
+        if result.returncode != 0:
+            raise RuntimeError("The registered Fluidd procd {} failed".format(method))
+        return result.stdout
+
+    name = "stock-first-fluidd"
+    try:
+        live = json.loads(ubus("list", {"name": name, "verbose": True}),
+                          object_pairs_hook=_unique_json_object)
+        instances = live[name]["instances"]
+        if not isinstance(instances, dict) or len(instances) != 1:
+            raise ValueError("ambiguous instances")
+        instance = next(iter(instances.values()))
+        supervisors = service._find_fluidd_route_supervisors(
+            install_root, verify_executable_content=False)
+        if (instance.get("command") != commands[0] or
+                instance.get("running") is not True or
+                type(instance.get("pid")) is not int or len(supervisors) != 1 or
+                supervisors[0]["pid"] != instance["pid"]):
+            raise ValueError("unexpected instance identity")
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise RuntimeError("The live Fluidd procd identity is not verified") from error
+    ubus("delete", {"name": name})
+    deadline = time.monotonic() + 10.0  # matches the registered procd term_timeout
+    while service._find_fluidd_route_supervisors(
+            install_root, verify_executable_content=False):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("The registered Fluidd supervisor did not stop")
+        time.sleep(0.1)
+    try:
+        remaining = json.loads(ubus("list", {"name": name, "verbose": True}),
+                               object_pairs_hook=_unique_json_object)
+    except ValueError as error:
+        raise RuntimeError("The Fluidd procd stop could not be verified") from error
+    if remaining:
+        raise RuntimeError("The Fluidd procd service remains registered after stop")
+
+
 def manage_registered_addon_services(registry, action, *, install_root=None,
                                      runner=subprocess.run, timeout=20,
                                      fluidd_route_restorer=None, progress=None,
@@ -607,7 +673,8 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
         verified_health_mount = verified_mount_identity
     def run_service_action(feature_id, init_path):
         started = time.monotonic()
-        if action == "stop" and feature_id == "fluidd" and preserve_fluidd_route:
+        preserve = action == "stop" and feature_id == "fluidd" and preserve_fluidd_route
+        if preserve:
             service_path = os.path.join(
                 install_root, "scripts", "stock-first-feature-service.py")
             spec = importlib.util.spec_from_file_location(
@@ -631,12 +698,15 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                     presentation["target"], expected_native_digest=None,
                     expected_full_digest=None):
                 raise RuntimeError("The registered Fluidd route is not active before service stop")
-        result = runner([init_path, action], check=False,
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                        text=True, timeout=timeout)
-        if result.returncode != 0:
-            raise RuntimeError("Registered add-on service {} failed to {}".format(
-                feature_id, action))
+            _stop_fluidd_supervisor_preserving_route(
+                service, install_root, init_path, feature, runner, timeout)
+        else:
+            result = runner([init_path, action], check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, timeout=timeout)
+            if result.returncode != 0:
+                raise RuntimeError("Registered add-on service {} failed to {}".format(
+                    feature_id, action))
         if (action == "stop" and feature_id == "fluidd" and
                 not preserve_fluidd_route):
             if fluidd_route_restorer is not None:
@@ -690,7 +760,11 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                 raise RuntimeError("Fluidd cannot safely prepare its registered transaction route")
             configure("fluidd")
             prepare_started = time.monotonic()
-            if prepare_route is not None:
+            if preserve_fluidd_route:
+                # The verified mount must survive the supervisor stop. Never
+                # republish the distribution to hide an unexpected change.
+                pass
+            elif prepare_route is not None:
                 prepare_route(install_root, registry)
             else:
                 # The currently installed service module may predate this
@@ -1560,7 +1634,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v59"
+RECOVERY_STORE = "approved-recovery-v60"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",

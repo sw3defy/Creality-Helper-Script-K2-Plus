@@ -1,4 +1,11 @@
-# MA05 P0 — Native CFS recovery and controlled isolation
+# MA05 — Native CFS recovery and controlled isolation
+
+**Closed on owner report, 16 December 2026.** The owner found and removed
+stuck white filament and reports the CFS loaded and ready without software
+changes. The planned add-on isolation is cancelled. This does not establish a
+software cause or independently verify every slot. The support request was
+not sent. Historical diagnostics below remain evidence of the earlier incident.
+The Home-Z safety hold is unchanged.
 
 **Status (updated 14 December 2026):** Native CFS diagnosis remains **OPEN / P0**. The owner has suspended add-on isolation and directed the investigation back to the native CFS control path. Camera Support, Mainsail, and Fluidd remain installed and registered active. The most recent Option 05 disable failed safely because its exact owned process remained after the procd stop command; the operation rolled back to the active state after 60.583 seconds. Options 04/03 were not attempted. Treat the camera lifecycle defect as a separate deferred issue, not evidence of CFS causation. No CFS movement, native service restart, or reboot occurred during the current investigation.
 

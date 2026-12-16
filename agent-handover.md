@@ -1,3 +1,10 @@
+## Active assignment — CFS recovered / lifecycle performance correction (16 December 2026)
+
+- **Writer slot: Codex active through publication and CI verification.** Branch `development/stock-first`, base `f0014a3a93a33fd387422dbca7ece0c81a15c510`; local and origin matched at start. No untracked files were reported.
+- **Completed offline:** close MA05 on the owner's report of removed stuck filament and CFS loaded/ready; cancel isolation and archive the unsent support request. Core 0.3.57-dev / recovery v60 preserves the verified Fluidd mount during a journaled core update and waits for Camera Support's supervised stop. Normal feature stops still restore native Fluidd. No printer connection or operation occurred.
+- **Evidence:** 10 focused Ubuntu WSL tests passed in three runs (0.972 s, 1.181 s, 0.383 s). HFR-003 reviewed prior timing and disable evidence; cadence is 0/3. Changed bootstrap, feature service, three focused test files, project knowledge, incident/support records, changelog and this handover. Full regression is delegated to the existing push-triggered CI.
+- **Boundary / next:** prepare the exact source archive and verify its identity after committing; verify both CI jobs and matching remote HEAD. The installed baseline remains the last reported 0.3.56-dev / v59. Physical acceptance of the candidate requires fresh physical-idle confirmation and exact-package authorization. Preserve v57/v58/v59, the stock reference, G-code quarantine/copy, all add-ons and Home-Z hold. No isolation or hardware operation is authorized.
+
 ## Active assignment — MA05 P0 support request and publication (14 December 2026)
 
 - **Writer slot: released after publication verification.** Repository `C:\Users\Yimmy\Projects\K2-Plus-Stock-First`, branch `development/stock-first`; findings commit `f5f62411107ab43d2b4da3fac92bf3153a7238de` passed workflow `49342434025`, and handover checkpoint `4015356b6c8ba11349ce3fbcd05c171f4ef2745a` passed workflow `49342980824`. Both workflows passed 519 tests on Python 3.9.25 and 3.15.2. Local and remote HEAD matched at the handover checkpoint before this final release-note correction; no untracked artifact was reported.

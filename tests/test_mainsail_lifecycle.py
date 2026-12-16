@@ -958,7 +958,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "start"]])
             self.assertEqual(actions, ["fluidd", ("route", str(install)), "fluidd"])
 
-    def test_core_update_reestablishes_fluidd_route_after_supervisor_stop(self):
+    def test_core_update_preserves_fluidd_route_without_republishing(self):
         with tempfile.TemporaryDirectory(prefix="core-route-preserve-") as temporary:
             udisk = pathlib.Path(temporary)
             install = udisk / "stock-first-helper"
@@ -1036,6 +1036,8 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                                     side_effect=lambda path: (journal if path == str(journal_path)
                                                               else registry)),
                   mock.patch.object(bootstrap, "validate_registry_data"),
+                  mock.patch.object(bootstrap, "_stop_fluidd_supervisor_preserving_route",
+                                    side_effect=lambda *_args: commands.append("procd-stop")),
                   mock.patch.object(bootstrap, "_update_tree_inode",
                                     side_effect=lambda path: 101 if path == str(install) else 102),
                   mock.patch.object(bootstrap, "_update_mount_identity",
@@ -1049,13 +1051,10 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                     verified_mount_identity=verified_mount,
                     fluidd_route_restorer=lambda *_args:
                     actions.append("unexpected-route-restoration"),
-                    runner=lambda argv, **_kwargs:
-                    commands.append(argv) or
-                    (setattr(Mounts, "active", False) if argv[-1] == "stop" else None) or
-                    type("Result", (), {"returncode": 0})())
+                    runner=lambda *_args, **_kwargs: self.fail("unexpected init hook"))
 
-            self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "stop"]])
-            self.assertEqual(actions, ["fluidd", "fluidd", ("route", str(install))])
+            self.assertEqual(commands, ["procd-stop"])
+            self.assertEqual(actions, ["fluidd", "fluidd"])
             self.assertEqual(len(mount_checks), 2)
             self.assertTrue(Mounts.active)
             journal_path.unlink()
@@ -1068,7 +1067,40 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                     verified_mount_identity=verified_mount,
                     runner=lambda argv, **_kwargs: commands.append(argv) or
                     type("Result", (), {"returncode": 0})())
-            self.assertEqual(commands, [["/etc/init.d/stock-first-fluidd", "stop"]])
+            self.assertEqual(commands, ["procd-stop"])
+
+    def test_preserved_fluidd_stop_checks_live_procd_identity(self):
+        definition = b"    procd_set_param command /bin/sh -c 'exec fluidd'\n"
+        feature = {"service_resources": [{"path": "/etc/init.d/stock-first-fluidd"}]}
+        live = {"stock-first-fluidd": {"instances": {"instance1": {
+            "command": ["/bin/sh", "-c", "exec fluidd"], "running": True, "pid": 42}}}}
+        service_fixture = mock.Mock()
+        service_fixture.procd_init_bytes.return_value = definition
+        service_fixture._find_fluidd_route_supervisors.side_effect = [[{"pid": 42}], []]
+        replies = [live, None, {}]
+        calls = []
+
+        def runner(argv, **_kwargs):
+            calls.append(argv[3])
+            reply = replies.pop(0)
+            return type("Result", (), {"returncode": 0, "stdout": json.dumps(reply)})()
+
+        with mock.patch.object(bootstrap, "read_bytes", return_value=definition):
+            bootstrap._stop_fluidd_supervisor_preserving_route(
+                service_fixture, "/fixture", "/etc/init.d/stock-first-fluidd",
+                feature, runner, 20)
+        self.assertEqual(calls, ["list", "delete", "list"])
+
+        live["stock-first-fluidd"]["instances"]["instance1"]["pid"] = 99
+        replies[:] = [live]
+        calls.clear()
+        service_fixture._find_fluidd_route_supervisors.side_effect = [[{"pid": 42}]]
+        with mock.patch.object(bootstrap, "read_bytes", return_value=definition), \
+                self.assertRaisesRegex(RuntimeError, "identity is not verified"):
+            bootstrap._stop_fluidd_supervisor_preserving_route(
+                service_fixture, "/fixture", "/etc/init.d/stock-first-fluidd",
+                feature, runner, 20)
+        self.assertEqual(calls, ["list"])
 
     def test_core_transaction_route_preparation_rejects_mismatched_root_identity(self):
         with tempfile.TemporaryDirectory(prefix="core-route-mismatched-roots-") as temporary:

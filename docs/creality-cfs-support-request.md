@@ -1,5 +1,9 @@
 # Creality support request — K2 Plus native CFS loading failure
 
+**Archived, not sent (16 December 2026).** The owner reports removing stuck
+white filament and the CFS returning to loaded/ready without software changes.
+Retained for the incident history; do not send this as an active fault report.
+
 **Subject:** K2 Plus firmware 1.1.8.0 — all-slot CFS loading failure and `RETRUDE_ERR2[0x14]`
 
 Hello Creality Support,

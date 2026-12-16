@@ -1,5 +1,20 @@
 # Architecture decisions
 
+## Core updates preserve the verified Fluidd presentation
+
+For a journaled core exchange only, verify the registered Fluidd init bytes,
+the live procd command and PID, and the mounted route before deleting that
+exact procd service through ubus. This avoids the legacy init stop callback
+that restores native Fluidd. Verify service removal and the unchanged mount
+and HTTP response afterward; fail closed if any identity differs. Normal
+feature stops still run the registered init hook and restore native Fluidd.
+The actual target's ubus response shape and timing require physical acceptance.
+
+Camera disable waits for the existing procd termination interval before
+publishing disabled state. It still requires the exact process and exclusive
+camera listeners to disappear; a timeout enters the existing journaled
+recovery path.
+
 ## Separate current stock-audit state from the latest chained check record
 
 The menu’s `Stock integrity` value remains `NOT AUDITED` until a comprehensive

@@ -1,5 +1,13 @@
 # Known failures and recovery findings
 
+## MA05 and Camera Support — current disposition, 16 December 2026
+
+The owner reports CFS loaded/ready after removing stuck white filament.
+MA05 is closed on that report; no software change or isolation established
+causation. The separate Camera Support disable failure remains physically
+unverified after the offline bounded-stop correction. The prior 60.583 s
+rollback and 15 s limit remain historical evidence. Do not retry isolation.
+
 ## MASTER ASSIGNMENT 05 — Orca file lookup crash and reported slot-1 retraction (13 December 2026)
 
 The supplied Klippy log shows the native virtual-SD lookup did not find the

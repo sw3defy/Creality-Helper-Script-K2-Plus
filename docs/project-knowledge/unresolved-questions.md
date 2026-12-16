@@ -1,5 +1,14 @@
 # Unresolved questions
 
+## Current lifecycle candidate — 16 December 2026
+
+MA05 is closed on the owner's recovery report; the old support request is
+archived unsent and isolation is cancelled. The historical error-code meaning
+remains unknown. The candidate's actual core-update duration, Fluidd route
+preservation, and Camera Support disable duration remain pending separately
+authorized physical acceptance. No physical update or printer query was made
+for this correction. The Home-Z safety hold remains active.
+
 ## MASTER ASSIGNMENT 05 — post-restart CFS slot-1 retraction (13 December 2026)
 
 - The owner reports that the first CFS initialization test after restarting

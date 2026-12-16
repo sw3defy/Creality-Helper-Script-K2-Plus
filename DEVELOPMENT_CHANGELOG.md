@@ -1,5 +1,13 @@
 # Development changelog
 
+## CFS recovered / lifecycle candidate — 16 December 2026
+
+- Close MA05 on the owner's report of removed stuck filament and CFS
+  loaded/ready; cancel isolation and archive the unsent support request.
+- Core 0.3.57-dev / recovery v60 preserves the verified Fluidd route during
+  a journaled core update and waits for Camera Support's supervised stop.
+  Focused offline checks pass; target timing and behavior remain unverified.
+
 ## MA05 — corrected-core update safely rolled back (14 December 2026)
 
 - Owner confirmed physical idle and authorized one update of the exact Core
