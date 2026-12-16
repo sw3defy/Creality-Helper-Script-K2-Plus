@@ -12,6 +12,11 @@
 | Final scoped state | PASS | All three features active, native services ready and printer standby with zero heater targets, no transaction journals. Valid JPEG snapshots returned on both frontend ports. No new browser playback or physical hardware operation was performed. |
 | 0.3.59-dev / v62 corrections | OFFLINE | Scoped the camera route postcheck, reduced redundant supervisor startup verification, deferred startup imports, and restored recovery menu labels after feature actions. Twelve focused tests passed on Linux in 0.165 s. Physical timing remains unverified. |
 
+CI for `f83d7e8` failed three fixture errors on both Python versions after the
+recovery fixture and lazy-import changes. The two stale fixture calls, version
+expectation and `ctypes` mock were corrected. The three affected tests then
+passed locally in 0.650 s. Follow-up CI is required.
+
 The requested feature update, repair, removal and fresh install cases were not
 performed. Do not mark the full lifecycle or startup performance accepted.
 The private core trace and retained lifecycle timing notes contain the available

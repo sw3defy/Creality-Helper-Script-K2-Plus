@@ -1263,8 +1263,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "_read_operating_system",
                                return_value="OpenWrt"), \
                 mock.patch.object(bootstrap.os, "uname", self.recorded_uname), \
-                mock.patch.object(bootstrap, "ctypes") as mocked_ctypes:
-            mocked_ctypes.CDLL.return_value = test_stock_baseline.types.SimpleNamespace()
+                mock.patch("ctypes.CDLL", return_value=test_stock_baseline.types.SimpleNamespace()):
             with self.assertRaisesRegex(RuntimeError, "atomic directory publication"):
                 bootstrap._resolve_supported_identity(verified, str(self.fx.root))
 
@@ -2407,8 +2406,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
         library, key, build, old_bundle, _current_store = \
-            self.make_prior_recovery_v59()
-        bridge = self.retain_recovery_v60_bridge(
+            self.make_prior_recovery_v60()
+        bridge = self.retain_recovery_v61_bridge(
             library, key, build, old_bundle)
         bridge_before = {
             path.relative_to(bridge).as_posix(): path.read_bytes()
@@ -2854,8 +2853,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
         library, key, build, old_bundle, _current_store = \
-            self.make_prior_recovery_v59()
-        bridge = self.retain_recovery_v60_bridge(
+            self.make_prior_recovery_v60()
+        bridge = self.retain_recovery_v61_bridge(
             library, key, build, old_bundle)
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
@@ -2923,7 +2922,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.56-dev")
+                         "0.3.57-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)
