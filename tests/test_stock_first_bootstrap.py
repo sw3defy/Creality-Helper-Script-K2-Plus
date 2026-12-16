@@ -407,7 +407,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         path = source / "scripts/stock-first-bootstrap.py"
         path.write_bytes(path.read_bytes().replace(
             b'APP_VERSION = "0.3.60-dev"',
-            b'APP_VERSION = "0.3.60-dev"', 1))
+            b'APP_VERSION = "0.3.61-dev"', 1))
         with self.assertRaisesRegex(RuntimeError, "package and recovery metadata are inconsistent"):
             bootstrap._validate_recovery_package(str(source))
 

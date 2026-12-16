@@ -552,6 +552,10 @@ class CameraWebcamJournalTests(unittest.TestCase):
         identity = {"schema": 1, "owner_id": owner_id,
                     "printer_host": "printer.local"}
         (camera_dir / "camera.json").write_text(json.dumps(identity), encoding="ascii")
+        bootstrap_spec = importlib.util.spec_from_file_location(
+            "camera_journal_bootstrap_fixture", ROOT / "scripts" / "stock-first-bootstrap.py")
+        real_bootstrap = importlib.util.module_from_spec(bootstrap_spec)
+        bootstrap_spec.loader.exec_module(real_bootstrap)
         payload_path = app_root / "scripts" / "stock-first-feature-payload" / "camera-webcam-registry.py"
         payload_path.parent.mkdir(parents=True)
         payload_path.write_text("owned", encoding="ascii")
@@ -559,7 +563,9 @@ class CameraWebcamJournalTests(unittest.TestCase):
         registry = {"features": {
             "stock-first-core": {"owned_paths": [{
                 "path": "scripts/stock-first-feature-payload/camera-webcam-registry.py"}]},
-            "camera": {"transaction_state": "active", "webcam": None},
+            "camera": {"transaction_state": "active", "webcam": None,
+                       "owned_paths": [real_bootstrap._registry_entry(
+                           str(app_root), "features/camera/camera.json")]},
         }}
         registry_path.write_text(json.dumps(registry), encoding="ascii")
         udisk_root = root
@@ -591,6 +597,9 @@ class CameraWebcamJournalTests(unittest.TestCase):
 
         class Bootstrap:
             REGISTRY_NAME = "ownership-registry.json"
+            reject_symlink_components = staticmethod(real_bootstrap.reject_symlink_components)
+            _registry_entry_metadata = staticmethod(real_bootstrap._registry_entry_metadata)
+            _registry_entry = staticmethod(real_bootstrap._registry_entry)
 
             @staticmethod
             def operation_lock(_path):
@@ -1222,7 +1231,7 @@ class ProcdServiceContractTests(unittest.TestCase):
                                   return_value=("registry", registry)) as read_metadata, \
                 mock.patch.object(service, "_read_registry",
                                   side_effect=AssertionError("full registry audit on health")), \
-                mock.patch.object(service.CameraLifecycle, "_camera_identity",
+                mock.patch.object(service, "_read_camera_identity",
                                   return_value={"owner_id": "owner"}), \
                 mock.patch.object(service.CameraLifecycle, "_webcam_client",
                                   return_value=webcam) as webcam_client:
