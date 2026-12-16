@@ -15,7 +15,8 @@
 CI for `f83d7e8` failed three fixture errors on both Python versions after the
 recovery fixture and lazy-import changes. The two stale fixture calls, version
 expectation and `ctypes` mock were corrected. The three affected tests then
-passed locally in 0.650 s. Follow-up CI is required.
+passed locally in 0.650 s. [Follow-up CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49876275887)
+passed all 527 tests on Python 3.9.25 in 58.700 s and Python 3.15.2 in 68.120 s.
 
 The requested feature update, repair, removal and fresh install cases were not
 performed. Do not mark the full lifecycle or startup performance accepted.
