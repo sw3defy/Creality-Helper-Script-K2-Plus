@@ -1,5 +1,16 @@
 # Verified findings
 
+## MA05 - 0.3.60-dev offline correction
+
+Retained v62 timings establish Camera disable at 42.481 s and activation at
+96.479 s through the ready menu. The trace attributed 14.311 s to 59 activation
+readiness checks and 15.927 s to base disable. Other outer time was not fully
+attributed. The correction avoids repeated full-registry and stock scans on
+routine activation, probes the listener before scanning processes, and avoids
+duplicate source hashing and firmware detection within a core update. The
+prepared v63 recovery package was checked against the retained v62 package
+offline. No target performance or new hardware behavior was verified.
+
 ## MA05 - v62 physical checkpoint - 16 December 2026
 
 The approved 0.3.59-dev / v62 update completed and the installed component

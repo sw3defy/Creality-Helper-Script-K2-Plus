@@ -1,7 +1,10 @@
-## MA05 performance correction - active writer
+## MA05 performance correction - closeout
 
-- Writer: Codex active. Starting branch development/stock-first at a059eda22c6deadda900fc29402e92ea2d7258f6. Owner authorized offline performance corrections and one consolidated package. No printer contact or deployment authorized.
-- Installed baseline remains 0.3.59-dev / v62 with all add-ons active. Next: review retained timings, implement scoped corrections, run affected checks and existing CI, then prepare the exact candidate package for approval.
+- Writer slot: released after this closeout is pushed and the local and remote branch match. Branch development/stock-first; candidate source fe94c46b3665204827bfee2525c961b3aa7f00a3.
+- Offline candidate 0.3.60-dev / recovery v63 is prepared. Installed baseline remains 0.3.59-dev / v62. No printer connection, transfer or installation occurred in this assignment.
+- Candidate archive: core-0.3.60-dev-fe94c46b3665204827bfee2525c961b3aa7f00a3.zip, 213159 bytes, SHA-256 bb0a20b6405ee75f3a04cde21ba4196d8c414d942b1d712a951a6a85d26fd877. Component digest 0b53a0c33ca55ba052908f4ee6527ce949e0cc7bb8dea67207c35fab5e464d1e. Archive, 26 components, syntax and v62-to-v63 recovery metadata verified offline.
+- Focused checks: 35 passed in 1.116 s on isolated Linux. Initial CI failed on three outdated test fixtures; corrected fixtures passed [CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49917695290), 529 tests each on Python 3.9.25 and 3.15.2.
+- No active transaction or printer operation was started. Next action: owner review and separate authorization for this exact candidate before any physical deployment. Target timings remain unmeasured. Preserve all retained bundles and user artifacts. HFR remains 0/3 while physical acceptance is incomplete.
 
 ## MA05 v62 physical acceptance - 16 December 2026
 

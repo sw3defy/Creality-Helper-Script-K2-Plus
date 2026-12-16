@@ -1,5 +1,12 @@
 # Unresolved questions
 
+## MA05 - candidate physical acceptance
+
+Measure startup and affected lifecycle operations through the ready menu only
+after separate approval of the exact 0.3.60-dev / v63 package. Inclusive local
+extraction and update duration still require a target measurement. No physical
+deployment or Option 06 work was performed in this assignment.
+
 ## MA05 - v62 performance follow-up - 16 December 2026
 
 Core 0.3.59-dev / v62 is installed and the features are active. Startup and

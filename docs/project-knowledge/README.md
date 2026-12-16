@@ -1,5 +1,11 @@
 # Project knowledge
 
+## MA05 - consolidated performance candidate
+
+Core 0.3.60-dev / recovery v63 is prepared offline for review. The installed
+baseline remains 0.3.59-dev / v62. See the test register for scope, package
+identity and CI results. Physical timing acceptance is pending.
+
 ## Current physical performance result — 16 December 2026
 
 Core 0.3.58-dev / recovery v61 is installed. The update met the 120 s maximum,

@@ -1,5 +1,12 @@
 # Known failures and recovery findings
 
+## MA05 - performance acceptance remains open
+
+The v62 physical observations remain the latest target evidence. The 0.3.60-dev
+candidate addresses redundant processing offline; it has not demonstrated the
+3 s startup, 15 s activation/disable or 120 s inclusive update maxima on target.
+The first candidate CI failed three stale fixtures; the corrected run passed.
+
 ## MA05 - v62 physical performance remains open - 16 December 2026
 
 Startup 3.154 s exceeds the 3 s maximum. Camera disable 42.481 s and activation

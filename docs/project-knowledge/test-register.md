@@ -1,5 +1,18 @@
 # Test and validation register
 
+## MA05 - consolidated performance correction, offline
+
+- Targeted Linux checks: 35 passed in 1.116 s. Initial CI failed three stale
+  fixtures, which were corrected. [CI run](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49917695290) passed 529 tests on each of
+  Python 3.9.25 (50.690 s) and 3.15.2 (60.967 s).
+- Candidate source fe94c46b3665204827bfee2525c961b3aa7f00a3, Core 0.3.60-dev / recovery v63.
+  Archive SHA-256 bb0a20b6405ee75f3a04cde21ba4196d8c414d942b1d712a951a6a85d26fd877, 213159 bytes.
+  Component digest 0b53a0c33ca55ba052908f4ee6527ce949e0cc7bb8dea67207c35fab5e464d1e.
+- Archive integrity, exact 26-component manifest, syntax and recovery
+  metadata passed offline against the v62 package. Two retained recovery
+  support files change in v63. No physical operation was performed.
+- HFR remains 0/3 while physical acceptance is incomplete.
+
 ## MA05 - Core 0.3.59-dev / recovery v62 physical acceptance - 16 December 2026
 
 | Check | Result | Measured scope |

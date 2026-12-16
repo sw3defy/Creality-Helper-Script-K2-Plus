@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## Scoped lifecycle verification and shared update work
+
+During a locked update, reuse the verified source digests and native firmware
+identity within that transaction, while retaining the source recheck and
+pre/post stock guards. Camera identity verification checks its exact registered
+file and recovery components rather than hashing unrelated features. A routine
+camera enable verifies the registered nginx route and its metadata; installation
+and update retain the broader stock check. Service activation rechecks the
+published resources and mount identity without rehashing unchanged payloads.
+The menu overlaps one bounded display-only native query with local metadata work.
+These changes do not authorize any physical operation.
+
 ## Fluidd disable owns route restoration
 
 For a registered Fluidd presentation, a journaled disable stops the exact
