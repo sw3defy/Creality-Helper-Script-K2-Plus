@@ -2,8 +2,6 @@
 """Shared, dependency-free terminal UI for Stock First."""
 
 import os
-import logging
-import logging.handlers
 import re
 import shutil
 import stat
@@ -108,6 +106,7 @@ def _prepare_private_log(path):
 
 class DiagnosticLogger:
     def __init__(self, app_root, max_bytes=524288, backups=3):
+        import logging.handlers
         self.directory = os.path.join(app_root, "diagnostics")
         if os.path.lexists(self.directory):
             info = os.lstat(self.directory)

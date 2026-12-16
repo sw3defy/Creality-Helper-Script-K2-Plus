@@ -10,13 +10,10 @@ import time
 
 BOOTSTRAP_IMPORT_STARTED = time.perf_counter()
 import argparse
-import ast
 import contextlib
-import ctypes
 import fcntl
 import hashlib
 import importlib.util
-import ipaddress
 import io
 import json
 import os
@@ -24,7 +21,6 @@ import re
 import shutil
 import socket
 import stat
-import struct
 import subprocess
 import tempfile
 import urllib.request
@@ -32,7 +28,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.58-dev"
+APP_VERSION = "0.3.59-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1470,6 +1466,7 @@ def _resolve_supported_identity(verified_identity, system_root="/"):
         raise RuntimeError("The core transaction requires the native root runtime.")
     if not hasattr(os, "statvfs") or not hasattr(fcntl, "flock"):
         raise RuntimeError("Required native Linux storage or locking support is unavailable.")
+    import ctypes
     try:
         transaction_libc = ctypes.CDLL(None, use_errno=True)
     except OSError as error:
@@ -1634,7 +1631,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v61"
+RECOVERY_STORE = "approved-recovery-v62"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1734,6 +1731,7 @@ def verify_retained_recovery(path, key, build_fingerprint):
 
 def _package_literal(tree, name):
     """Read one top-level literal from an incoming bootstrap without executing it."""
+    import ast
     matches = []
     for node in tree.body:
         targets = ([node.target] if isinstance(node, ast.AnnAssign) else
@@ -1760,6 +1758,7 @@ def _package_literal(tree, name):
 
 def _validate_recovery_package(source_root):
     """Validate candidate metadata and mapped recovery payload before target checks."""
+    import ast
     source_path = os.path.join(source_root, "scripts", "stock-first-bootstrap.py")
     reject_symlink_components(source_path)
     with open(source_path, "rb") as stream:
@@ -1815,6 +1814,7 @@ def _validate_recovery_package(source_root):
 
 def _installed_recovery_store(install):
     """Read the installed store label without executing the installed bootstrap."""
+    import ast
     path = os.path.join(install, "bin", "stock-first-bootstrap.py")
     reject_symlink_components(path)
     try:
@@ -2219,6 +2219,7 @@ def _classify_cfs_unit(unit):
 
 
 def detect_ip_address():
+    import struct
     probe = None
     try:
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -2249,6 +2250,7 @@ def detect_ip_address():
 
 
 def _valid_ipv4(value):
+    import ipaddress
     try:
         address = ipaddress.IPv4Address(value)
     except (ipaddress.AddressValueError, ValueError):
@@ -2577,6 +2579,7 @@ def _relocate_installed_features(install, stage, registry, expected_digest=None)
 
 def _rename_exchange(left, right):
     """Atomically exchange two same-filesystem directories or fail closed."""
+    import ctypes
     if not sys.platform.startswith("linux"):
         raise RuntimeError("Safe atomic update is unavailable on this platform.")
     libc = ctypes.CDLL(None, use_errno=True)

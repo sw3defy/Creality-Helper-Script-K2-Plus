@@ -10,11 +10,9 @@ import hashlib
 import json
 import os
 import re
-import secrets
 import shutil
 import stat
 import tempfile
-import tarfile
 
 try:
     import fcntl
@@ -652,6 +650,7 @@ def _recover_capture(library_root, identity_digest):
 
 def _lmdb_consistent_archive(source, logical, destination):
     """Use py-lmdb's documented consistent environment copy API."""
+    import tarfile
     try:
         import lmdb
     except ImportError as error:
@@ -726,6 +725,7 @@ def _capture_reference_locked(library_root, rom_source_root, working_source_root
                               rom_paths, working_paths, firmware_identity, key,
                               database_backup, free_bytes, clock, database_paths=(),
                               rom_exclusions=(), progress=None):
+    import secrets
     destination = os.path.join(library_root, key)
     if os.path.lexists(destination):
         manifest = validate_reference(destination)

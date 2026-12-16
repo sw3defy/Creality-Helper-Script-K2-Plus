@@ -1,5 +1,21 @@
 # Known failures and recovery findings
 
+## Physical performance gaps after 0.3.58-dev — 16 December 2026
+
+The installed update passed the 120 s maximum at 107.948 s. Startup took
+3.758 s and failed the 3 s maximum. Fluidd disable/activate took 19.060/50.518 s,
+Mainsail 10.604/33.577 s, and Camera disable 44.947 s against the 15 s limit.
+Camera activation completed, but the terminal lost its exact ready-prompt time.
+The route publication and comprehensive history record establish a post-route
+interval of at least approximately 188 s. Do not substitute an invented total.
+
+Fluidd and Mainsail readiness spent 36.859 s and 19.982 s respectively. The
+source contains repeated whole-installation and distribution checks during
+startup; their individual target costs were not isolated. The offline candidate
+removes the duplicate wait-loop checks and scopes camera route verification.
+Physical performance acceptance is still open. No timeouts or integrity guards
+were relaxed.
+
 ## Fluidd disable timeout after core 0.3.57 — 16 December 2026
 
 The physical disable timed out in the init stop command after 5 s and returned

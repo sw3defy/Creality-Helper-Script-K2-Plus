@@ -203,7 +203,7 @@ def procd_resource_paths(enabled):
 
 
 def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
-                                  server_source=None, stop_requested=None):
+                                  stop_requested=None):
     """Wait for native Moonraker/nginx and the verified feature tree.
 
     The web server has no Moonraker process dependency: browser clients connect
@@ -211,7 +211,6 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
     integrity-checked feature tree. A missing or temporarily unavailable tree
     is retried with bounded exponential delay rather than reported as healthy.
     """
-    source = server_source or os.path.join(app_root, SERVER_REL)
     if os.path.normpath(app_root) != INSTALL_ROOT:
         raise FeatureError("Unexpected Fluidd installation path")
     delay = 1.0
@@ -234,11 +233,7 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
             if (os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL)) and
                     not _core_update_runtime_root_is_verified(bootstrap, app_root)):
                 raise FeatureError("The core-update installation tree is not ready")
-            _read_registry(bootstrap, app_root)
-            feature_root = os.path.join(app_root, FEATURE_REL)
-            load_distribution = _import(
-                source, "stock_first_procd_{}_server".format(FEATURE_ID)).load_distribution
-            load_distribution(feature_root)
+            registry = _read_verified_startup_registry(bootstrap, app_root)
             if FEATURE_ID in ("fluidd", "camera"):
                 with urllib.request.urlopen(MOONRAKER_INFO_URL, timeout=1.0) as response:
                     payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
@@ -248,7 +243,9 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
                 with urllib.request.urlopen("http://127.0.0.1:4408/", timeout=1.0) as response:
                     if response.status != 200:
                         raise FeatureError("Native nginx listener is not ready")
-            return True
+            # The server or route publisher validates its distribution when it
+            # actually consumes it. Do not hash it again in the wait loop.
+            return registry
         except (OSError, ValueError, FeatureError, RuntimeError, KeyError):
             sleep_fn(delay)
             delay = min(delay * 2.0, 30.0)
@@ -309,7 +306,9 @@ def _load_bootstrap_module(app_root):
 
 def _fluidd_service_enabled(app_root=INSTALL_ROOT):
     bootstrap = _load_bootstrap_module(app_root)
-    _path, registry = _read_registry(bootstrap, app_root)
+    # This is an enablement decision, not a health check. The supervisor
+    # verifies the affected feature before using its files.
+    _path, registry = _read_registry_metadata(bootstrap, app_root)
     feature = registry["features"].get(FEATURE_ID)
     if not feature or feature.get("transaction_state") != "active":
         return False
@@ -321,11 +320,11 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
     """Entry point supervised by procd; maintain Fluidd's reversible route."""
     if not _fluidd_service_enabled(app_root):
         return 0
-    if not _wait_for_fluidd_dependencies(app_root):
+    registry = _wait_for_fluidd_dependencies(app_root)
+    if not registry:
         return 0
     if FEATURE_ID == "fluidd":
         bootstrap = _load_bootstrap_module(app_root)
-        _path, registry = _read_registry(bootstrap, app_root)
         feature = registry["features"].get("fluidd", {})
         if "presentation" not in feature:
             raise FeatureError("Full Fluidd requires a verified native-nginx presentation record")
@@ -931,6 +930,20 @@ def _read_registry_metadata(bootstrap, app_root):
     registry = bootstrap.load_json_unique(path)
     bootstrap.validate_registry_data(registry, app_root, verify_files=False)
     return path, registry
+
+
+def _read_verified_startup_registry(bootstrap, app_root):
+    """Verify only this feature and its recovery support before service use."""
+    _path, registry = _read_registry_metadata(bootstrap, app_root)
+    feature = registry["features"].get(FEATURE_ID)
+    if not isinstance(feature, dict) or feature.get("transaction_state") != "active":
+        raise FeatureError("The requested feature is not enabled")
+    recovery_path = _core_owned_source(
+        registry, app_root, "scripts/stock-first-recovery.py")
+    recovery = _import(recovery_path, "stock_first_{}_startup_recovery".format(FEATURE_ID))
+    manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
+    _verify_feature_scope(manager, FEATURE_ID, validated_registry=registry)
+    return registry
 
 
 def _verify_feature_scope(recovery_manager, feature_id, *,
@@ -2987,7 +3000,8 @@ class CameraLifecycle(FluiddLifecycle):
             module = self._camera_route_module(current)
             module.enable_route(
                 route, fault_hook=(lambda phase: fault_hook("nginx-" + phase)) if fault_hook else None)
-            if self.bootstrap.run_checker(self.app_root, print_output=False) != 0:
+            if self.bootstrap.run_checker(
+                    self.app_root, print_output=False, operation_scoped=True) != 0:
                 module.disable_route(route)
                 raise FeatureError("Stock integrity did not verify after enabling the camera route")
 

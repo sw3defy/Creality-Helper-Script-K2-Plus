@@ -175,6 +175,26 @@ class CameraLifecycleOrderingTests(unittest.TestCase):
         routes.read_receipt.assert_not_called()
         routes.check_nginx.assert_not_called()
 
+    def test_camera_route_activation_checks_scoped_stock_and_rolls_back_on_failure(self):
+        lifecycle = object.__new__(service.CameraLifecycle)
+        lifecycle.app_root = "/tmp/stock-first-helper"
+        lifecycle.bootstrap = mock.MagicMock()
+        routes = mock.Mock()
+        lifecycle._camera_route_module = mock.Mock(return_value=routes)
+        receipt = {"schema": 1}
+        registry = {"features": {"camera": {"nginx_route": receipt}}}
+        with service.feature_profile("camera"), mock.patch.object(
+                service, "_read_registry", return_value=("registry", registry)):
+            lifecycle.bootstrap.run_checker.return_value = 0
+            lifecycle._enable_camera_route()
+            lifecycle.bootstrap.run_checker.assert_called_once_with(
+                lifecycle.app_root, print_output=False, operation_scoped=True)
+            routes.disable_route.assert_not_called()
+            lifecycle.bootstrap.run_checker.return_value = 1
+            with self.assertRaisesRegex(service.FeatureError, "Stock integrity"):
+                lifecycle._enable_camera_route()
+            routes.disable_route.assert_called_once_with(receipt)
+
     def test_enable_orders_webcam_service_before_route(self):
         lifecycle = object.__new__(service.CameraLifecycle)
         lifecycle.app_root = "/tmp/stock-first-helper"
@@ -1579,7 +1599,7 @@ class ProcdServiceContractTests(unittest.TestCase):
             "transaction_state": "active", "presentation": {"schema": 1}}}}
         with (service.feature_profile("fluidd"),
               mock.patch.object(service, "_fluidd_service_enabled", return_value=True),
-              mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=True),
+              mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=registry),
               mock.patch.object(service, "_load_bootstrap_module", return_value=object()),
               mock.patch.object(service, "_read_registry", return_value=("registry", registry)),
               mock.patch.object(service, "_fluidd_route_is_healthy", return_value=True),
@@ -1597,7 +1617,7 @@ class ProcdServiceContractTests(unittest.TestCase):
             "transaction_state": "active", "presentation": {"schema": 1}}}}
         with (service.feature_profile("fluidd"),
               mock.patch.object(service, "_fluidd_service_enabled", return_value=True),
-              mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=True),
+              mock.patch.object(service, "_wait_for_fluidd_dependencies", return_value=registry),
               mock.patch.object(service, "_load_bootstrap_module", return_value=object()),
               mock.patch.object(service, "_read_registry", return_value=("registry", registry)),
               mock.patch.object(service, "_fluidd_route_is_healthy", return_value=False),
@@ -1638,6 +1658,33 @@ class ProcdServiceContractTests(unittest.TestCase):
         with self.assertRaisesRegex(service.FeatureError, "verified UDISK"):
             service.procd_init_bytes("/tmp/stock-first-helper")
 
+    def test_startup_verifies_only_the_enabled_feature_before_use(self):
+        registry = {"features": {"mainsail": {"transaction_state": "active"}}}
+        recovery = mock.Mock()
+        with (service.feature_profile("mainsail"),
+              mock.patch.object(service, "_read_registry_metadata",
+                                return_value=("registry", registry)),
+              mock.patch.object(service, "_core_owned_source", return_value="recovery"),
+              mock.patch.object(service, "_import", return_value=recovery),
+              mock.patch.object(service, "_verify_feature_scope") as verify):
+            self.assertIs(service._read_verified_startup_registry("core", "/app"), registry)
+            recovery.RecoveryManager.assert_called_once_with("/app", None, bootstrap_module="core")
+            verify.assert_called_once_with(recovery.RecoveryManager.return_value, "mainsail",
+                                           validated_registry=registry)
+            verify.side_effect = service.FeatureError("changed")
+            with self.assertRaisesRegex(service.FeatureError, "changed"):
+                service._read_verified_startup_registry("core", "/app")
+
+    def test_startup_rejects_disabled_feature_before_loading_recovery(self):
+        registry = {"features": {"fluidd": {"transaction_state": "disabled"}}}
+        with (service.feature_profile("fluidd"),
+              mock.patch.object(service, "_read_registry_metadata",
+                                return_value=("registry", registry)),
+              mock.patch.object(service, "_core_owned_source") as source):
+            with self.assertRaisesRegex(service.FeatureError, "not enabled"):
+                service._read_verified_startup_registry("core", "/app")
+            source.assert_not_called()
+
     def test_dependency_wait_retries_temporary_tree_failure(self):
         delays = []
         results = iter((RuntimeError("mount pending"), None))
@@ -1645,12 +1692,12 @@ class ProcdServiceContractTests(unittest.TestCase):
             value = next(results)
             if value is not None:
                 raise value
-            return ("registry", {"features": {"fluidd": {"transaction_state": "active"}}})
+            return {"features": {"fluidd": {"transaction_state": "active"}}}
         server = type("Server", (), {"load_distribution": staticmethod(lambda _root: (None, {}, {}))})
         response = type("Response", (), {
             "status": 200, "read": staticmethod(lambda _size: b'{"result":{}}')})()
         with mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
-                mock.patch.object(service, "_read_registry", side_effect=fake_registry), \
+                mock.patch.object(service, "_read_verified_startup_registry", side_effect=fake_registry), \
                 mock.patch.object(service, "_import", return_value=server), \
                 mock.patch.object(service.urllib.request, "urlopen",
                                   return_value=contextlib.nullcontext(response)), \
@@ -1676,8 +1723,8 @@ class ProcdServiceContractTests(unittest.TestCase):
         response = type("Response", (), {
             "status": 200, "read": staticmethod(lambda _size: b'{"result":{}}')})()
         with mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
-                mock.patch.object(service, "_read_registry", return_value=(
-                    "registry", {"features": {"fluidd": {"transaction_state": "active"}}})), \
+                mock.patch.object(service, "_read_verified_startup_registry", return_value={
+                    "features": {"fluidd": {"transaction_state": "active"}}}), \
                 mock.patch.object(service, "_import", return_value=server), \
                 mock.patch.object(service.urllib.request, "urlopen",
                                   return_value=contextlib.nullcontext(response)), \
@@ -1728,9 +1775,8 @@ class ProcdServiceContractTests(unittest.TestCase):
         delays = []
         with mock.patch.object(service, "_load_bootstrap_module",
                                 return_value=VerifiedBootstrap()), \
-                mock.patch.object(service, "_read_registry", return_value=(
-                    "registry", {"features": {"fluidd": {
-                        "transaction_state": "active"}}})), \
+                mock.patch.object(service, "_read_verified_startup_registry", return_value={
+                    "features": {"fluidd": {"transaction_state": "active"}}}), \
                 mock.patch.object(service, "_import", return_value=server), \
                 mock.patch.object(service.urllib.request, "urlopen",
                                   return_value=contextlib.nullcontext(response)), \
@@ -1810,9 +1856,8 @@ class ProcdServiceContractTests(unittest.TestCase):
 
             with service.feature_profile(feature_id), \
                     mock.patch.object(service, "_load_bootstrap_module", return_value=object()), \
-                    mock.patch.object(service, "_read_registry", return_value=(
-                        "registry", {"features": {feature_id: {
-                            "transaction_state": "active"}}})), \
+                    mock.patch.object(service, "_read_verified_startup_registry", return_value={
+                        "features": {feature_id: {"transaction_state": "active"}}}), \
                     mock.patch.object(service, "_import", return_value=server), \
                     mock.patch.object(service.urllib.request, "urlopen",
                                       return_value=contextlib.nullcontext(response)), \

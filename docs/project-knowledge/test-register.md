@@ -1,5 +1,22 @@
 # Test and validation register
 
+## Core 0.3.58 physical performance and lifecycle — 16 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Guarded core update | PASS | Core 0.3.58-dev / recovery v61 installed. 100.936 s updater, 107.948 s from SSH launch to ready menu; within 120 s, above the 30 s preference. Transfer 4.576 s, reported separately. All 26 installed component hashes matched; retained v57–v61 remained present. |
+| Main menu startup | FAIL | 3.758 s through prompt against 3 s maximum. Bootstrap 1.574 s, menu import 0.355 s, registry 0.057 s, firmware 0.192 s, live status 0.317 s, validated history 0.702 s, render 0.083 s. Phase totals overlap or omit process overhead. Menu information remained populated. |
+| Fluidd disable / activate | FAIL timing | 19.060 s / 50.518 s through ready menu versus 15 s maximum. Both completed and the exact registered mount was restored on activation. Activation readiness took 36.859 s over 24 checks. |
+| Mainsail disable / activate | PASS / FAIL timing | 10.604 s / 33.577 s through ready menu versus 15 s maximum. Activation readiness took 19.982 s over 75 checks. Both completed. |
+| Camera disable / activate | FAIL timing | Disable 44.947 s through ready menu. Activation's exact through-menu time was lost when the terminal stopped delivering output. The route publication and later comprehensive PASS record bound the post-route scan to at least about 188 s. Activation completed; no exact total is claimed. |
+| Final scoped state | PASS | All three features active, native services ready and printer standby with zero heater targets, no transaction journals. Valid JPEG snapshots returned on both frontend ports. No new browser playback or physical hardware operation was performed. |
+| 0.3.59-dev / v62 corrections | OFFLINE | Scoped the camera route postcheck, reduced redundant supervisor startup verification, deferred startup imports, and restored recovery menu labels after feature actions. Twelve focused tests passed on Linux in 0.165 s. Physical timing remains unverified. |
+
+The requested feature update, repair, removal and fresh install cases were not
+performed. Do not mark the full lifecycle or startup performance accepted.
+The private core trace and retained lifecycle timing notes contain the available
+measurements. HFR remains 0/3 while acceptance is incomplete.
+
 ## Core 0.3.57 physical lifecycle attempt — 16 December 2026
 
 | Check | Result | Scope |

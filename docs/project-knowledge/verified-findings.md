@@ -1,5 +1,30 @@
 # Verified findings
 
+## Core 0.3.58 physical performance — 16 December 2026
+
+The authorized 0.3.58-dev / v61 package installed and its 26 component hashes
+matched. The ready prompt appeared after 107.948 s. All three add-ons were
+disabled and reactivated in order, and the final read-only checks found native
+readiness, active feature state, valid JPEG snapshots on both frontend ports,
+and no pending journal. These checks do not establish new live browser playback.
+
+Source review found that camera route activation used a comprehensive stock
+check after publishing the route. A later comprehensive PASS record was at
+least approximately 188 s after the route file's publication timestamp. The
+offline correction uses the existing operation-scoped checker, which still
+checks the exact registered native route. Initial receipt capture retains its
+comprehensive check. The service supervisor also validated all installed
+files and loaded the distribution again during dependency waiting. The offline
+correction verifies the enabled feature and recovery support before use, with
+distribution validation retained at the server or route publisher. The exact
+contribution of each duplicate check to Fluidd/Mainsail readiness was not measured.
+
+The startup trace showed 0.702 s in validated history and 1.574 s in bootstrap
+initialization. Unused startup imports were deferred in the offline candidate.
+The actual printer startup and lifecycle limits remain unverified for that
+candidate. Recovery menu labels were incorrectly reset after a feature action
+and now retain their existing availability check.
+
 ## Core 0.3.57 physical update and Fluidd stop — 16 December 2026
 
 The authorized 0.3.57-dev / v60 update installed successfully. Installed bootstrap

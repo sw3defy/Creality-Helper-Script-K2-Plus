@@ -318,6 +318,9 @@ def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuse
         registry = {}
         for number in (3, 4, 5):
             statuses[number] = "UNKNOWN"
+    recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    statuses[31] = statuses[32] = (
+        "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED")
     return registry, statuses
 
 

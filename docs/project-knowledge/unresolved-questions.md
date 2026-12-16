@@ -1,5 +1,16 @@
 # Unresolved questions
 
+## 0.3.59-dev performance candidate — 16 December 2026
+
+The installed baseline remains 0.3.58-dev / v61. The offline 0.3.59-dev / v62
+correction has not been installed or measured on the printer. Review the focused
+changes before authorizing another physical attempt. Confirm startup and each
+affected lifecycle duration through the ready menu, especially Fluidd/Mainsail
+readiness and Camera activation. The exact previous Camera activation total was
+not captured. Feature install/update/repair/removal acceptance remains pending
+where no applicable prior acceptance exists. Do not repeat successful physical
+operations solely for profiling. The Home-Z safety hold remains in force.
+
 ## Physical lifecycle acceptance after 0.3.57
 
 Fluidd disable and menu startup missed their limits. The corrected stop path

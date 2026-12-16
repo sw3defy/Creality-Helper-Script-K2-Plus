@@ -1,5 +1,12 @@
 # Project knowledge
 
+## Current physical performance result — 16 December 2026
+
+Core 0.3.58-dev / recovery v61 is installed. The update met the 120 s maximum,
+but startup and several feature lifecycle operations exceeded their limits.
+The 0.3.59-dev / v62 correction is offline only. See the test register for
+measured scope and the unresolved questions for the remaining acceptance gaps.
+
 ## Core 0.3.57 physical acceptance — 16 December 2026
 
 The guarded core update reached the ready menu in 112.895 s. Fluidd disable

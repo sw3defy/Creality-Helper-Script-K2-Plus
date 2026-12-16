@@ -420,12 +420,14 @@ class StockFirstUITests(unittest.TestCase):
             def validate_registry_data(_registry, _root, verify_files=False):
                 self.assertFalse(verify_files)
 
-        registry, statuses = menu_module._refresh_frontend_statuses(
-            ui_module, "/app", Bootstrap, {"features": {}},
-            {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
+        with mock.patch.object(menu_module.os.path, "isfile", return_value=True):
+            registry, statuses = menu_module._refresh_frontend_statuses(
+                ui_module, "/app", Bootstrap, {"features": {}},
+                {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
         self.assertEqual(statuses[3], "AVAILABLE")
         self.assertEqual(statuses[4], "INSTALLED")
         self.assertEqual(statuses[5], "AVAILABLE")
+        self.assertEqual((statuses[31], statuses[32]), ("AVAILABLE", "AVAILABLE"))
         self.assertIn("mainsail", registry["features"])
 
     def test_menu_option_04_dispatches_to_mainsail_lifecycle(self):
