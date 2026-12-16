@@ -9,6 +9,7 @@
 | Menu startup | FAIL | Two post-update launches reported 3.999 s and 3.811 s through prompt against the 3 s maximum. |
 | Fluidd disable | FAIL / ROLLED BACK | Stop timed out after 5 s; menu reported 92.147 s through ready. Registry active and Full Fluidd mount verified afterward; no journal remained. Mainsail and Camera lifecycle checks were not run. |
 | 0.3.58 source correction | OFFLINE | Two new stop/recovery tests passed. The focused feature/bootstrap run exposed fixture version errors, corrected and retested the failing case. The combined run had 220 tests, with 219 passing before that final correction. No new physical attempt. |
+| 0.3.58 / v61 package and CI | PASS, OFFLINE | Existing package validator passed for 17 recovery support files. [CI 49836254875](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49836254875) passed 524 tests on Python 3.9.25 in 58.538 s and 3.15.2 in 48.160 s. Physical correction remains unverified. |
 
 HFR remains 0/3 because the physical acceptance assignment is incomplete.
 
