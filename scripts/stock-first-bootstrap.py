@@ -32,7 +32,7 @@ import urllib.request
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.57-dev"
+APP_VERSION = "0.3.58-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1634,7 +1634,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v60"
+RECOVERY_STORE = "approved-recovery-v61"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",

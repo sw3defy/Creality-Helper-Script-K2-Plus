@@ -1,5 +1,12 @@
 # Project knowledge
 
+## Core 0.3.57 physical acceptance — 16 December 2026
+
+The guarded core update reached the ready menu in 112.895 s. Fluidd disable
+failed and rolled back; the remaining lifecycle checks were stopped. A focused
+offline correction is prepared in 0.3.58-dev / recovery v61. Physical lifecycle
+acceptance remains open. See the test register and known failures for scope.
+
 ## CFS recovered; lifecycle correction in review — 16 December 2026
 
 MA05 is closed on the owner's report that removing stuck white filament left

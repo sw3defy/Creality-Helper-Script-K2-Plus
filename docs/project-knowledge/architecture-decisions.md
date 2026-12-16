@@ -1,5 +1,13 @@
 # Architecture decisions
 
+## Fluidd disable owns route restoration
+
+For a registered Fluidd presentation, a journaled disable stops the exact
+verified procd instance without invoking the init hook. The transaction then
+restores and verifies the registered native route once. Recovery uses the same
+stop path and accepts an already stopped service only when procd and the owned
+supervisor are both absent. Ordinary external init stops retain their hook.
+
 ## Core updates preserve the verified Fluidd presentation
 
 For a journaled core exchange only, verify the registered Fluidd init bytes,

@@ -1429,6 +1429,29 @@ class ProcdServiceContractTests(unittest.TestCase):
         self.assertIs(scope_calls[1].kwargs["validated_registry"],
                       changes.publish.return_value)
 
+    def test_fluidd_disable_stops_verified_instance_without_route_hook(self):
+        core = mock.Mock()
+        feature = {"presentation": {"target": "/usr/share/fluidd"}}
+        runner = mock.Mock()
+        with service.feature_profile("fluidd"):
+            service._stop_fluidd_for_disable("/fixture", core, feature, runner)
+        call = core._stop_fluidd_supervisor_preserving_route.call_args
+        self.assertEqual(call.args[1:], ("/fixture", "/etc/init.d/stock-first-fluidd",
+                                        feature, runner, 5))
+        self.assertIs(call.args[0]._verify_procd_entry, service._verify_procd_entry)
+        runner.assert_not_called()
+
+    def test_fluidd_disable_recovery_accepts_only_absent_service(self):
+        core = mock.Mock()
+        runner = mock.Mock(return_value=mock.Mock(returncode=0, stdout="{}"))
+        with service.feature_profile("fluidd"), mock.patch.object(
+                service, "_find_fluidd_route_supervisors", return_value=[]):
+            service._stop_fluidd_for_disable("/fixture", core, {}, runner, allow_stopped=True)
+            runner.return_value.stdout = '{"stock-first-fluidd": {}}'
+            with self.assertRaisesRegex(service.FeatureError, "identity is not verified"):
+                service._stop_fluidd_for_disable("/fixture", core, {}, runner, allow_stopped=True)
+        core._stop_fluidd_supervisor_preserving_route.assert_not_called()
+
     def test_procd_disable_timeout_recovers_journaled_prior_state(self):
         manager = mock.Mock()
         manager.bootstrap.operation_lock.return_value = contextlib.nullcontext()

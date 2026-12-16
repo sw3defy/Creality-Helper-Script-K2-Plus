@@ -1,5 +1,17 @@
 # Test and validation register
 
+## Core 0.3.57 physical lifecycle attempt — 16 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Guarded core update | PASS | Core 0.3.57-dev / recovery v60 installed; 106.433 s updater, 112.895 s through ready menu from SSH launch. Retained v57–v60 present. |
+| Native and feature postcheck | PASS | Native ready, standby, zero heater targets; Fluidd, Mainsail and camera HTTP responded. No pending journal. Scoped checks only. |
+| Menu startup | FAIL | Two post-update launches reported 3.999 s and 3.811 s through prompt against the 3 s maximum. |
+| Fluidd disable | FAIL / ROLLED BACK | Stop timed out after 5 s; menu reported 92.147 s through ready. Registry active and Full Fluidd mount verified afterward; no journal remained. Mainsail and Camera lifecycle checks were not run. |
+| 0.3.58 source correction | OFFLINE | Two new stop/recovery tests passed. The focused feature/bootstrap run exposed fixture version errors, corrected and retested the failing case. The combined run had 220 tests, with 219 passing before that final correction. No new physical attempt. |
+
+HFR remains 0/3 because the physical acceptance assignment is incomplete.
+
 ## CFS recovery and lifecycle correction — 16 December 2026
 
 | Check | Result | Scope |

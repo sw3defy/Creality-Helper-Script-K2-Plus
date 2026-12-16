@@ -1,5 +1,13 @@
 # Development changelog
 
+## Fluidd disable correction — 16 December 2026
+
+- Prepare 0.3.58-dev / recovery v61 to stop the verified Fluidd procd instance
+  without duplicating the route-restoration hook during a lifecycle transaction.
+- Core 0.3.57-dev / v60 installed in 112.895 s through the ready prompt. The
+  subsequent Fluidd disable rolled back after a stop timeout. Physical acceptance
+  of the correction remains pending.
+
 ## CFS recovered / lifecycle candidate — 16 December 2026
 
 - Close MA05 on the owner's report of removed stuck filament and CFS

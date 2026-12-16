@@ -1,5 +1,15 @@
 # Known failures and recovery findings
 
+## Fluidd disable timeout after core 0.3.57 — 16 December 2026
+
+The physical disable timed out in the init stop command after 5 s and returned
+to the menu after 92.147 s. Rollback restored the active registry and Full
+Fluidd mount. The stop hook and the lifecycle both restore the route in source;
+their individual wall times were not measured. A scoped offline correction is
+prepared in 0.3.58-dev / v61. Physical acceptance remains pending.
+
+Menu startup also exceeded 3 s in the two observed post-update launches.
+
 ## MA05 and Camera Support — current disposition, 16 December 2026
 
 The owner reports CFS loaded/ready after removing stuck white filament.

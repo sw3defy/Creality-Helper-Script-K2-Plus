@@ -1,5 +1,11 @@
 # Unresolved questions
 
+## Physical lifecycle acceptance after 0.3.57
+
+Fluidd disable and menu startup missed their limits. The corrected stop path
+requires separate physical acceptance. Mainsail and Camera lifecycle checks
+remain unattempted. No new hardware operation or isolation is needed.
+
 ## Current lifecycle candidate — 16 December 2026
 
 MA05 is closed on the owner's recovery report; the old support request is

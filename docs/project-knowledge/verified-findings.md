@@ -1,5 +1,19 @@
 # Verified findings
 
+## Core 0.3.57 physical update and Fluidd stop — 16 December 2026
+
+The authorized 0.3.57-dev / v60 update installed successfully. Installed bootstrap
+and feature-service hashes matched the approved archive. The updater reported
+106.433 s and the ready prompt appeared at 112.895 s including SSH startup.
+Native readiness and scoped endpoint checks passed. The first Fluidd disable
+timed out in the registered stop command and rolled back to the active mount;
+the menu reported 92.147 s. No transaction journal remained.
+
+Source review shows the init stop hook restores the route and the lifecycle
+also restores it explicitly. The exact share of rollback time attributable to
+each step was not measured. The offline correction reuses the verified procd
+stop path and performs route restoration once in the transaction.
+
 ## CFS recovery and lifecycle source review — 16 December 2026
 
 **Owner report:** stuck white filament was removed and the CFS returned to

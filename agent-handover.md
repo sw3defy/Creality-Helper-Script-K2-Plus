@@ -1,3 +1,9 @@
+## Active writer — Fluidd disable correction (16 December 2026)
+
+- **Writer slot: Codex owns this checkout.** Branch `development/stock-first`, starting HEAD `19e2f016e825151ee545ddf1097d45d47723bccb`. Core 0.3.57-dev / v60 installed in 106.433 s, ready prompt at 112.895 s. Installed hashes matched; retained recovery, native readiness and scoped endpoint checks passed.
+- **Stopped at the first lifecycle failure.** Fluidd disable timed out in the registered stop command after 5 s; rollback returned to the menu at 92.147 s with the Full Fluidd mount active and no journal. Native state remained standby/ready. Mainsail and Camera lifecycle checks were not attempted. Startup observations were 3.999 s and 3.811 s, exceeding the 3 s limit.
+- **In progress:** publish the focused 0.3.58-dev / v61 source correction and verify CI. The normal Fluidd disable and recovery paths reuse the verified procd stop helper, then restore the registered route once. Targeted tests passed after fixing fixture version expectations. HFR remains 0/3 because acceptance is incomplete. No further physical installation, isolation, native restart, motion, heat, CFS operation or reboot is authorized by this correction.
+
 ## Latest checkpoint — CFS recovered / lifecycle candidate (16 December 2026)
 
 - **Writer slot: released after this closeout's CI succeeds and local/remote HEAD match.** Branch `development/stock-first`. Source commit `8c9cbfb9c17b8690eeb2f86c923e571056ccf0d2` passed [CI 49812016131](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/49812016131): 522 tests each on Python 3.9.25 (41.457 s) and 3.15.2 (54.653 s).

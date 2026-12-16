@@ -1575,6 +1575,28 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
         return False
 
 
+def _stop_fluidd_for_disable(app_root, core, feature, runner, *, allow_stopped=False):
+    """Stop the verified instance without running the route-restoring init hook.
+
+    The transaction restores the registered route explicitly after shutdown.
+    Running the hook as well duplicates that work and can time out the stop.
+    """
+    if allow_stopped and not _find_fluidd_route_supervisors(
+            app_root, verify_executable_content=False):
+        result = runner(["ubus", "call", "service", "list", json.dumps({
+            "name": "stock-first-fluidd", "verbose": True})], check=False,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5)
+        if result.returncode or json.loads(result.stdout) != {}:
+            raise FeatureError("The stopped Fluidd service identity is not verified")
+        return
+    service = types.SimpleNamespace(
+        _verify_procd_entry=_verify_procd_entry,
+        procd_init_bytes=procd_init_bytes,
+        _find_fluidd_route_supervisors=_find_fluidd_route_supervisors)
+    core._stop_fluidd_supervisor_preserving_route(
+        service, app_root, PROCD_INIT, feature, runner, 5)
+
+
 def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess.run,
                   fault_hook=None, _lock_held=False,
                   _allow_camera_webcam_removal=False):
@@ -1610,7 +1632,10 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
         try:
             stop_started = time.perf_counter()
             try:
-                _call_procd("stop", runner=runner, timeout=5)
+                if FEATURE_ID == "fluidd" and feature.get("presentation"):
+                    _stop_fluidd_for_disable(app_root, core, feature, runner)
+                else:
+                    _call_procd("stop", runner=runner, timeout=5)
             finally:
                 _report_procd_timing(
                     recovery_manager, "procd stop command",
@@ -1857,7 +1882,10 @@ def recover_procd_transaction(independent_root, app_root, *, runner=subprocess.r
                 current_init.get("gid") != 0 or current_init.get("mode") != 0o755 or
                 read_file(PROCD_INIT) != procd_init_bytes(app_root)):
             raise FeatureError("The procd definition is unknown; recovery preserved it")
-        _call_procd("stop", runner=runner)
+        if FEATURE_ID == "fluidd" and prior.get("presentation"):
+            _stop_fluidd_for_disable(app_root, bootstrap, prior, runner, allow_stopped=True)
+        else:
+            _call_procd("stop", runner=runner)
         if FEATURE_ID == "fluidd" and prior.get("presentation"):
             restore_registered_fluidd_route(app_root, registry=registry)
     if not current_active:
