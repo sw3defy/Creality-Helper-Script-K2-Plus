@@ -4,6 +4,7 @@
 - The offline 0.3.63-dev / v66 candidate separates scoped live checks from immutable ROM references, binds staged bytes to verified incoming hashes, overlaps unaffected readiness checks, and renders the menu before background observations.
 - Focused Linux tests passed, including changed-package rejection, v65-to-v66 migration, scoped integrity and menu behavior. One obsolete migration fixture was updated after the guard rejected its version gap. No printer contact, transfer or installation occurred. HFR remains 2/3.
 - Next action is to publish the implementation, verify existing CI, build and verify the single candidate archive, then record the result and release the writer slot. Physical timing remains unverified.
+- Initial source commit dbcf5a5 passed archive checks but CI found two stale version fixtures. They were corrected without changing runtime code; three focused follow-up cases passed. Publish the fixture correction and verify CI before finalizing the candidate identity and releasing the slot.
 
 ## v65 controlled deployment — closeout
 

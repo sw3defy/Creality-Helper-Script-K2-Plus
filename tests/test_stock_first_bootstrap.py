@@ -356,6 +356,36 @@ class StockFirstBootstrapTests(unittest.TestCase):
         registry_path.write_bytes(bootstrap.canonical(registry))
         return library, key, build, prior, bridge
 
+    def make_installed_recovery_v65(self):
+        self.install_first()
+        current = self.retained_bundle()
+        library, key = current.parent.parent, current.name
+        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
+        old_bundle = library / "approved-recovery-v65" / key
+        old_bundle.parent.mkdir(mode=0o700)
+        shutil.copytree(current, old_bundle)
+        old_bootstrap = old_bundle / "bin/stock-first-bootstrap.py"
+        data = old_bootstrap.read_bytes().replace(b'APP_VERSION = "0.3.63-dev"',
+                                                  b'APP_VERSION = "0.3.62-dev"')
+        data = data.replace(b"approved-recovery-v66", b"approved-recovery-v65")
+        old_bootstrap.write_bytes(data)
+        manifest_path = old_bundle / "manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest.update(recovery_store="approved-recovery-v65", core_version="0.3.62-dev")
+        manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
+        manifest_path.write_bytes(bootstrap.canonical(manifest))
+        shutil.rmtree(current)  # Only the synthetic fixture's incoming bundle.
+        (self.install / "bin/stock-first-bootstrap.py").write_bytes(data)
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        core = registry["features"][bootstrap.CORE_FEATURE_ID]
+        core["version"] = "0.3.62-dev"
+        entry = next(item for item in core["owned_paths"]
+                     if item["path"] == "bin/stock-first-bootstrap.py")
+        entry.update(bootstrap._registry_entry(str(self.install), entry["path"]))
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        return library, key, build, old_bundle
+
     def test_recovery_package_rejects_three_changed_files_under_v61(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
         source = self.recovery_source_package()
@@ -461,9 +491,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap_path = root / "bin/stock-first-bootstrap.py"
         bootstrap_path.parent.mkdir(mode=0o700)
         source = (TESTS.parent / "scripts/stock-first-bootstrap.py").read_bytes()
-        source = source.replace(b'APP_VERSION = "0.3.62-dev"',
+        source = source.replace(b'APP_VERSION = "0.3.63-dev"',
                                 b'APP_VERSION = "0.3.58-dev"')
-        source = source.replace(b'approved-recovery-v65', b'approved-recovery-v61')
+        source = source.replace(b'approved-recovery-v66', b'approved-recovery-v61')
         bootstrap_path.write_bytes(source)
         bootstrap_path.chmod(0o700)
         self.assertEqual(bootstrap._installed_recovery_store(str(root)),
@@ -2524,32 +2554,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                              for path in self.install.rglob("*")))
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
-        self.install_first()
-        current = self.retained_bundle()
-        library, key = current.parent.parent, current.name
-        old_bundle = library / "approved-recovery-v65" / key
-        old_bundle.parent.mkdir(mode=0o700)
-        shutil.copytree(current, old_bundle)
-        old_bootstrap = old_bundle / "bin/stock-first-bootstrap.py"
-        data = old_bootstrap.read_bytes().replace(b'APP_VERSION = "0.3.63-dev"',
-                                                  b'APP_VERSION = "0.3.62-dev"')
-        data = data.replace(b"approved-recovery-v66", b"approved-recovery-v65")
-        old_bootstrap.write_bytes(data)
-        manifest_path = old_bundle / "manifest.json"
-        prior_manifest = json.loads(manifest_path.read_bytes())
-        prior_manifest.update(recovery_store="approved-recovery-v65", core_version="0.3.62-dev")
-        prior_manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
-        manifest_path.write_bytes(bootstrap.canonical(prior_manifest))
-        shutil.rmtree(current)  # Only the synthetic fixture's incoming bundle.
-        (self.install / "bin/stock-first-bootstrap.py").write_bytes(data)
-        registry_path = self.install / bootstrap.REGISTRY_NAME
-        registry = json.loads(registry_path.read_bytes())
-        core = registry["features"][bootstrap.CORE_FEATURE_ID]
-        core["version"] = "0.3.62-dev"
-        entry = next(item for item in core["owned_paths"]
-                     if item["path"] == "bin/stock-first-bootstrap.py")
-        entry.update(bootstrap._registry_entry(str(self.install), entry["path"]))
-        registry_path.write_bytes(bootstrap.canonical(registry))
+        library, key, build, old_bundle = self.make_installed_recovery_v65()
         old_before = {
             path.relative_to(old_bundle).as_posix(): path.read_bytes()
             for path in old_bundle.rglob("*") if path.is_file()}
@@ -2986,8 +2991,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 registry, str(TESTS.parent)), set())
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
-        library, key, build, old_bundle, bridge = \
-            self.make_installed_recovery_v63_with_v64()
+        library, key, build, old_bundle = self.make_installed_recovery_v65()
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -3054,7 +3058,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.60-dev")
+                         "0.3.62-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)

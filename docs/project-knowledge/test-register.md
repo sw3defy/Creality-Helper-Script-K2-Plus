@@ -13,6 +13,11 @@ The full regression suite runs in existing GitHub CI. HFR remains 2/3 because
 this is an offline development correction. Timing estimates and their assumptions
 are recorded in [the architecture budget](../fundamental-performance-architecture.md).
 
+The first CI run, 50020528639, failed on both Python versions because two
+historical fixtures still referenced v65 or attempted a v63-to-v66 migration.
+The fixtures now exercise the intended installed version and rollback path;
+three focused follow-up cases passed. The implementation and guards were unchanged.
+
 ## v65 controlled deployment — 17 December 2026
 
 | Check | Result | Scope |
