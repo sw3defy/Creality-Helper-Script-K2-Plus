@@ -1,16 +1,26 @@
-## v67 critical-path correction — publication in progress
+## v67 critical-path correction — offline closeout
 
-- Codex owns the writer slot on `development/stock-first`. The starting
-  checkpoint was `f3e94c008782168f90c30cc241ed037d6a4592ae`.
-- Core 0.3.64-dev / recovery v67 is implemented offline. The duplicate service
-  check, scoped stock traversal, reference parsing, feature relocation and menu
-  launch paths were corrected. The focused Linux checks passed. See the
-  [critical-path budget](docs/v67-critical-path-performance.md).
-- The printer remains at 0.3.63-dev / v66. No printer contact, transfer,
-  installation, service operation or hardware command occurred. Physical
-  performance remains unverified. Option 06 remains on hold.
-- Next action is to publish the source, verify both GitHub CI jobs, prepare and
-  verify one candidate archive, then release the writer slot.
+- Branch `development/stock-first`. Source commit
+  `959cff35b1ec9a13d5ac5f617a1979add96cc6fa` is published.
+  [CI 50033741016](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50033741016)
+  passed 555 tests on Python 3.9.25 and 555 on Python 3.15.2.
+- Core 0.3.64-dev / recovery v67 is prepared offline. The duplicate service
+  check was removed, live stock traversal and reference parsing were scoped,
+  feature relocation uses verified metadata, and menu startup defers site
+  initialization. Focused Linux tests and package validation passed.
+- The 220562-byte archive has SHA-256
+  `c78762be3005fb804aefe72c7c1f62d8ca7bd1c74cf862ee8515e37a010d27d0`
+  and component digest
+  `0840101280f625e248dc4ab899db036a3c6e1b46d4f79c33436096fb7325bddf`.
+  See [the budget](docs/v67-critical-path-performance.md) for measurements and
+  limitations. Physical 30 s update and 1 s startup acceptance remain open.
+- No printer contact, transfer, installation, service action or hardware command
+  occurred. Installed Core 0.3.63-dev / v66 remains unchanged. No updater or
+  physical transaction was started. HFR is 1/3 after HFR-004.
+- Next action is independent review and separate authorization if physical
+  acceptance is desired. Option 06 remains on hold.
+
+The Codex writer slot is released.
 
 ## v66 physical acceptance — closeout
 

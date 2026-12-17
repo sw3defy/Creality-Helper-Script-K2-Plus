@@ -5,10 +5,12 @@
 | Check | Result | Scope |
 |---|---|---|
 | Scoped verification, menu and reference | PASS | 20 focused Linux tests, 0.019 s test execution. Includes descriptor changes, mount invalidation, reference mutation, deferred startup and existing Fluidd presentation checks. |
-| Core transaction and recovery | PASS | 7 focused Linux tests, 1.118 s test execution. Includes one service check, changed feature metadata, retained v66 migration and rollback. |
+| Core transaction and recovery | PASS | 7 focused Linux tests, 1.087 s test execution. Includes one service check, changed feature metadata, retained v66 migration and rollback. |
 | Shell syntax | PASS | `sh -n` on the changed launcher. |
 | Synthetic timing | MEASURED | See [the timing budget](../v67-critical-path-performance.md). No printer contact or physical timing. |
 | Physical acceptance | PENDING | v66 remains installed. The 1 s startup and 30 s full update limits are unverified for v67. No feature cycles were repeated. |
+| GitHub CI | PASS | [Run 50033741016](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50033741016) passed 555 tests on Python 3.9.25 in 51.576 s and 555 on Python 3.15.2 in 64.684 s. Source commit `959cff35b1ec9a13d5ac5f617a1979add96cc6fa`. |
+| Candidate archive | PASS, OFFLINE | 26 components, syntax and v67 recovery metadata verified. SHA-256 `c78762be3005fb804aefe72c7c1f62d8ca7bd1c74cf862ee8515e37a010d27d0`. See the timing budget for the component digest. |
 
 HFR-004 remains the last historical review. The completed offline assignment
 advances the counter to 1/3. Existing physical results remain unchanged.

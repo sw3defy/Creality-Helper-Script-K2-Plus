@@ -8,6 +8,9 @@ metadata and mount checks remain in place. The scoped checker records separate
 stock subphases, reuses only verified unchanged files, and retains live hashing
 for mutable configuration. The reference manifest is read and hashed live
 before its parsed validation can be reused. Focused Linux tests passed.
+[CI 50033741016](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50033741016)
+passed 555 tests on each supported Python version. The 26-component candidate
+archive passed isolated syntax, digest and recovery-metadata validation.
 The [timing budget](../v67-critical-path-performance.md) distinguishes synthetic
 measurements from physical evidence. No v67 printer measurements exist.
 

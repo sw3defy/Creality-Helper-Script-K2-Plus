@@ -89,3 +89,16 @@ tree digest took 0.0182 s and its metadata identity took 0.0064 s. Interpreter
 and UI import medians were 0.0247 s for v66 and 0.0120 s for v67 over 15 launches.
 These are workstation measurements with synthetic data. They do not establish
 K2 Plus timing or the mandatory 1 s startup limit.
+
+## Candidate and CI
+
+Source commit `959cff35b1ec9a13d5ac5f617a1979add96cc6fa` contains Core
+0.3.64-dev / recovery v67. The private archive contains 26 verified components,
+is 220562 bytes, and has SHA-256
+`c78762be3005fb804aefe72c7c1f62d8ca7bd1c74cf862ee8515e37a010d27d0`.
+The component digest is
+`0840101280f625e248dc4ab899db036a3c6e1b46d4f79c33436096fb7325bddf`.
+Archive contents, syntax and recovery metadata were verified in isolated Linux.
+[CI 50033741016](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50033741016)
+passed 555 tests on each supported Python version. Physical acceptance is
+pending separate authorization.
