@@ -5,6 +5,7 @@
 | Changed paths | PASS | 13 focused Linux tests in 1.042 s, covering ownership, source verification, v68 recovery migration, and menu rendering. |
 | Final menu adjustment | PASS | Four focused menu tests in 0.001 s after batching terminal output. |
 | Historical migration guard | PASS | One focused v67→v68 compatibility fixture in 0.142 s, retained alongside the new v68→v69 fixture. |
+| CI fixture correction | PASS, FOCUSED | [Run 50085199486](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50085199486) failed in both jobs because two fixtures still used v67 as the immediate predecessor. The corrected v68 fixtures passed in 0.660 s. |
 | Fixture timings | MEASURED | Layout and identity 0.005557 → 0.004375 s; shared bootstrap imports 0.073576 → 0.023855 s. See [measurements](../v69-critical-path-correction.md). |
 | Physical acceptance | NOT RUN | v68 remains installed. No printer contact, stock scan or feature cycle. |
 
