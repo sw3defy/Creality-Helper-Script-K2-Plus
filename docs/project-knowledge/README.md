@@ -1,3 +1,10 @@
+## Measured critical-path correction — 17 December 2026
+
+The offline 0.3.66-dev / recovery v69 candidate removes repeated source and
+layout work and shares the bootstrap import across independent health probes.
+The installed v68 baseline remains unchanged. The [analysis](../v69-critical-path-correction.md)
+records measured fixture results and the remaining physical performance gap.
+
 ## v68 physical acceptance — 17 December 2026
 
 Core 0.3.65-dev / recovery v68 is installed. Essential native and add-on

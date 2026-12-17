@@ -1,3 +1,11 @@
+## Critical-path limits remain unproven
+
+The v68 complete update took 97.197 s and startup took 1.902 s. The two
+sequential stock checks alone took 36.163 s. Offline removal of duplicate work
+does not establish a physical pass for the 30 s update or 1 s startup limits.
+The cause of the opposing ROM and presentation phase changes remains unknown.
+See the [critical-path analysis](../v69-critical-path-correction.md).
+
 ## v68 performance acceptance — 17 December 2026
 
 Functional checks passed within scope. The 97.197 s complete update and 1.902 s

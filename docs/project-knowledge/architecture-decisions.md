@@ -1,3 +1,13 @@
+## Scoped work reuse — v69 offline candidate
+
+Keep the existing live pre/post stock checks and independent recovery guards.
+Reuse an update's verified source identity for package metadata and space
+checks, recheck it after preflight, and validate layout from the ownership
+snapshot. Share only the bootstrap import across service health workers.
+Menu output is batched without delaying the prompt or live operation gates.
+No native or service implementation changes are included. The [budget](../v69-critical-path-correction.md)
+does not establish the 30 s target on the printer.
+
 ## v68 timing evidence — 17 December 2026
 
 The installed design retains live scoped pre/post verification and independent

@@ -1,4 +1,15 @@
-# Current handover — v68 physical acceptance
+# Current handover — measured critical-path correction
+
+- Writer slot: Codex active. Starting branch `development/stock-first` at
+  `8cca9ffe3ddf5ef11217b02666dcf4f83f16333e`, initially clean and matching origin.
+- Offline changes consolidate verified source and layout work, share bootstrap
+  imports across health probes, and batch menu output. Focused tests passed.
+- No printer contact, physical operation or active updater. Installed v68 remains
+  unchanged. HFR-005 stays at 1/3.
+- Next action is to publish the reviewed source, verify the existing CI workflow
+  and record the candidate identity and writer release.
+
+# Prior handover — v68 physical acceptance
 
 - Branch: development/stock-first. Starting HEAD:
   55a1e8d1d6c61ee8b7ba2d66981ab174ec0bfe1d.

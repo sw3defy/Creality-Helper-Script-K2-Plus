@@ -1,3 +1,12 @@
+## v69 target performance
+
+No target measurements exist for the offline candidate. The remaining
+unattributed v68 time requires evidence about ROM fallback, descriptor reuse,
+storage latency, scheduling and service overlap during a future necessary,
+authorized operation. Do not repeat physical work for profiling. The
+standalone launch residual also remains unattributed. See the
+[critical-path budget](../v69-critical-path-correction.md).
+
 ## v68 performance follow-up — 17 December 2026
 
 The measured pre-publication route/presentation phase (10.281190 s) and

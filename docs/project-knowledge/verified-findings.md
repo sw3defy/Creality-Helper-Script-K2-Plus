@@ -1,3 +1,13 @@
+## Critical-path source review — 17 December 2026
+
+The v68 route verifier can reuse unchanged descriptor identities within the
+update, while ROM verification can fall back to a full ROM collection if its
+read-only mount identity is unavailable. The retained trace does not establish
+which path or resource caused the post-publication delay. Three independent
+health workers previously loaded the same bootstrap. The corrected path shares
+that import while retaining separate feature profiles and live probes.
+See the [source review and fixture measurements](../v69-critical-path-correction.md).
+
 ## v68 physical acceptance — 17 December 2026
 
 Direct guarded update and read-only post-checks confirmed Core 0.3.65-dev /

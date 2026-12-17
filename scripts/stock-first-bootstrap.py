@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.65-dev"
+APP_VERSION = "0.3.66-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -800,6 +800,19 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                 if response.status != 200:
                     raise RuntimeError("The verified Full Fluidd route is not responding")
     if action in ("start", "verify"):
+        # Each feature needs its own configured service module, but all health
+        # probes read the same installed bootstrap. Do not compile and import
+        # that large module separately in each concurrent worker.
+        import threading
+        bootstrap_lock = threading.Lock()
+        shared_bootstrap = []
+
+        def health_bootstrap(service):
+            with bootstrap_lock:
+                if not shared_bootstrap:
+                    shared_bootstrap.append(service._load_bootstrap_module(install_root))
+                return shared_bootstrap[0]
+
         def verify_service(feature_id, _init_path):
             if feature_id not in ("fluidd", "mainsail", "camera"):
                 return feature_id, 0.0, None
@@ -837,7 +850,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                                 getattr(service, "FEATURE_ID", None) != feature_id):
                             raise RuntimeError("The retained {} service profile is incompatible".format(
                                 feature_id.capitalize()))
-                        service_bootstrap = service._load_bootstrap_module(install_root)
+                        service_bootstrap = health_bootstrap(service)
                         # The update/recovery path has just verified the complete
                         # installation tree and ownership registry. All current
                         # service-managed features use the same bounded probe to
@@ -854,7 +867,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                             raise RuntimeError("The retained Fluidd service profile is incompatible")
                         # Older retained Fluidd modules do not expose the scoped
                         # probe; preserve their strict compatibility behavior.
-                        service_bootstrap = service._load_bootstrap_module(install_root)
+                        service_bootstrap = health_bootstrap(service)
                         healthy = service.procd_health(
                             install_root, service_bootstrap)
                     else:
@@ -1635,7 +1648,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v68"
+RECOVERY_STORE = "approved-recovery-v69"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1767,7 +1780,8 @@ def _package_literal(tree, name):
     return _package_literals(tree, (name,))[name]
 
 
-def _validate_recovery_package(source_root, *, check_syntax=False, source_digests=None):
+def _validate_recovery_package(source_root, *, check_syntax=False, source_digests=None,
+                               source_metadata_verified=False):
     """Validate candidate metadata and mapped recovery payload before target checks."""
     import ast
     source_path = os.path.join(source_root, "scripts", "stock-first-bootstrap.py")
@@ -1814,16 +1828,22 @@ def _validate_recovery_package(source_root, *, check_syntax=False, source_digest
         raise RuntimeError(
             "Incoming recovery support is not fully represented by the package map.")
     digests = {}
+    # Core updates have already checked every mapped file and parent against
+    # the source identity on both sides of hashing. The caller must recheck
+    # that identity after preflight and before the package is used.
+    if source_metadata_verified and source_digests is None:
+        raise RuntimeError("Verified package metadata requires component digests.")
     for target_rel in support:
         source_rel = target_sources[target_rel]
         path = os.path.join(source_root, *source_rel.split("/"))
-        reject_symlink_components(path)
-        info = os.lstat(path)
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
-                info.st_uid != 0 or info.st_gid != 0 or
-                stat.S_IMODE(info.st_mode) & 0o022):
-            raise RuntimeError(
-                "Incoming recovery component ownership or permissions are unsafe.")
+        if not source_metadata_verified:
+            reject_symlink_components(path)
+            info = os.lstat(path)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                    info.st_uid != 0 or info.st_gid != 0 or
+                    stat.S_IMODE(info.st_mode) & 0o022):
+                raise RuntimeError(
+                    "Incoming recovery component ownership or permissions are unsafe.")
         if source_digests is None:
             digests[target_rel] = sha256_file(path)
         else:
@@ -2384,7 +2404,7 @@ def display_information(stock_integrity="UNKNOWN", verified_identity=None):
 
 
 def automatic_preflight(udisk_root, source_root, system_root="/",
-                        verified_identity=None):
+                        verified_identity=None, verified_package=None):
     import shutil
     verified_identity = verified_identity or _live_firmware_identity(
         source_root, system_root)
@@ -2408,15 +2428,23 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
                "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
     # Only the mapped components are staged or retained. Do not traverse an
     # arbitrary checkout, extracted documentation or unrelated user files.
-    package_size = 0
-    for relative in SOURCE_COMPONENTS:
-        path = os.path.join(source_root, *relative.split("/"))
-        reject_symlink_components(path)
-        info = os.lstat(path)
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
-                info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022):
-            raise RuntimeError("Incoming update component metadata is unsafe.")
-        package_size += info.st_size
+    if verified_package is not None:
+        # A core update already verified every component. Revalidate the exact
+        # tree and mount here before reusing its size for the space check.
+        current = _source_component_identity(source_root, include_size=True)
+        if current != verified_package:
+            raise RuntimeError("Incoming update package changed during preflight.")
+        package_size = current[1]
+    else:
+        package_size = 0
+        for relative in SOURCE_COMPONENTS:
+            path = os.path.join(source_root, *relative.split("/"))
+            reject_symlink_components(path)
+            info = os.lstat(path)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                    info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022):
+                raise RuntimeError("Incoming update component metadata is unsafe.")
+            package_size += info.st_size
     free = shutil.disk_usage(udisk_root).free
     required = package_size * 3 + 16 * 1024 * 1024
     if free < required:
@@ -2447,7 +2475,7 @@ def feature_directories(registry):
     return directories
 
 
-def validate_install_layout(app_root, registry):
+def validate_install_layout(app_root, registry, *, tree_records=None):
     owned = set()
     for feature in registry["features"].values():
         owned.update(item["path"] for item in feature["owned_paths"])
@@ -2464,23 +2492,37 @@ def validate_install_layout(app_root, registry):
             expected_dirs.add(directory)
             directory = os.path.dirname(directory)
     actual_dirs = set()
-    for root, dirs, files in os.walk(app_root, followlinks=False):
-        for name in list(dirs):
-            path = os.path.join(root, name)
-            if os.path.islink(path):
-                raise RuntimeError("Unknown symbolic link in Helper Script installation.")
-            actual_dirs.add(os.path.relpath(path, app_root).replace(os.sep, "/"))
-        for name in files:
-            path = os.path.join(root, name)
-            relative = os.path.relpath(path, app_root).replace(os.sep, "/")
-            if relative in LEGACY_BYTECODE_PATHS:
-                source = relative[:-1]
-                if source not in owned:
-                    raise RuntimeError("Legacy bytecode has no registered source file.")
-                _validate_legacy_bytecode(path)
-                actual.add(relative)
+
+    def file_record(relative):
+        if relative in LEGACY_BYTECODE_PATHS:
+            if relative[:-1] not in owned:
+                raise RuntimeError("Legacy bytecode has no registered source file.")
+            _validate_legacy_bytecode(os.path.join(app_root, *relative.split("/")))
+        actual.add(relative)
+
+    if tree_records is None:
+        for root, dirs, files in os.walk(app_root, followlinks=False):
+            for name in list(dirs):
+                path = os.path.join(root, name)
+                if os.path.islink(path):
+                    raise RuntimeError("Unknown symbolic link in Helper Script installation.")
+                actual_dirs.add(os.path.relpath(path, app_root).replace(os.sep, "/"))
+            for name in files:
+                relative = os.path.relpath(os.path.join(root, name), app_root).replace(os.sep, "/")
+                file_record(relative)
+    else:
+        # The core-update snapshot already enumerated and lstat'ed every path.
+        # Validate that same inventory instead of walking the tree again.
+        for record in tree_records:
+            relative = record["path"]
+            if not relative:
                 continue
-            actual.add(relative)
+            if record["type"] == "directory":
+                actual_dirs.add(relative)
+            else:
+                if record["type"] == "symlink" and relative in expected_dirs:
+                    raise RuntimeError("Unknown symbolic link in Helper Script installation.")
+                file_record(relative)
     if actual - LEGACY_BYTECODE_PATHS != expected:
         raise RuntimeError("Helper Script installation contains missing or unowned files.")
     if actual_dirs != expected_dirs:
@@ -2666,6 +2708,14 @@ def _verify_install_ownership(path):
     return registry
 
 
+def _verify_install_snapshot(path):
+    """Verify ownership and capture the transaction identity in one layout walk."""
+    secure_directory(path, exact_mode=0o700)
+    registry = validate_registry(os.path.join(path, REGISTRY_NAME), path)
+    identity = _update_tree_metadata_identity(path, layout_registry=registry)
+    return registry, identity
+
+
 def _verify_staged_update_tree(path, checker=None):
     """Verify staged ownership without rescanning unchanged native stock.
 
@@ -2724,7 +2774,7 @@ def _update_mount_identity(path):
     }
 
 
-def _update_tree_metadata_identity(path):
+def _update_tree_metadata_identity(path, *, layout_registry=None):
     """Fingerprint tree shape and inode metadata without rereading file bodies.
 
     Call only after content ownership verification. The operation lock and this
@@ -2775,6 +2825,8 @@ def _update_tree_metadata_identity(path):
         for name in directories + files:
             item = os.path.join(current, name)
             record(item, os.path.relpath(item, path))
+    if layout_registry is not None:
+        validate_install_layout(path, layout_registry, tree_records=records)
     registry = os.path.join(path, REGISTRY_NAME)
     if os.path.lexists(registry):
         secure_file(registry, 0o600)
@@ -3191,8 +3243,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     import tempfile
     operation_started = time.monotonic()
     ui.progress("Verifying the incoming Helper Script package...")
-    source_identity = _timed_step(ui, "Incoming component identity",
-                                  _source_component_identity, source_root)
+    source_identity, source_size = _timed_step(
+        ui, "Incoming component identity", _source_component_identity,
+        source_root, include_size=True)
     package_before, source_digests = _timed_step(
         ui, "Incoming component hashes", _source_package_digest, source_root,
         return_records=True)
@@ -3215,7 +3268,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         recovery_package = _timed_step(
             ui, "Incoming recovery-package consistency",
             _validate_recovery_package, source_root, check_syntax=True,
-            source_digests=source_digests)
+            source_digests=source_digests, source_metadata_verified=True)
         _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root,
                     bootstrap_checked=True)
         if identity is not None:
@@ -3232,10 +3285,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 source_root, system_root)
         preflight_result = _timed_step(ui, "Automatic preflight", automatic_preflight,
             udisk_root, source_root, system_root=system_root,
-            verified_identity=verified_identity)
-    if _timed_step(ui, "Incoming identity after preflight",
-                   _source_component_identity, source_root) != source_identity:
-        raise RuntimeError("Incoming update package changed during preflight.")
+            verified_identity=verified_identity,
+            verified_package=(source_identity, source_size))
+    if preflight:
+        if _timed_step(ui, "Incoming identity after preflight",
+                       _source_component_identity, source_root) != source_identity:
+            raise RuntimeError("Incoming update package changed during preflight.")
 
     stock_session = None
     if incoming_checker is None and post_install_checker is None and staged_checker is None:
@@ -3285,11 +3340,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     previous_tree_identity = None
     previous_mount_identity = None
     if not pending_core_update:
-        previous_registry = _timed_step(
-            ui, "Installed ownership before update", _verify_install_ownership, install)
-        previous_tree_identity = _timed_step(
-            ui, "Installed tree transaction identity",
-            _update_tree_metadata_identity, install)
+        previous_registry, previous_tree_identity = _timed_step(
+            ui, "Installed ownership and tree identity", _verify_install_snapshot, install)
         previous_mount_identity = _timed_step(
             ui, "Installed mount transaction identity",
             _update_mount_identity, install)
@@ -3304,11 +3356,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 "operation": "interrupted_core_update", "recovery_verified": True}):
             raise RuntimeError("The interrupted core update recovery could not be recorded.")
     if previous_registry is None or recovered_update:
-        previous_registry = _timed_step(
-            ui, "Installed ownership after recovery", _verify_install_ownership, install)
-        previous_tree_identity = _timed_step(
-            ui, "Recovered tree transaction identity",
-            _update_tree_metadata_identity, install)
+        previous_registry, previous_tree_identity = _timed_step(
+            ui, "Installed ownership and tree identity after recovery",
+            _verify_install_snapshot, install)
         previous_mount_identity = _timed_step(
             ui, "Recovered mount transaction identity",
             _update_mount_identity, install)
@@ -3793,7 +3843,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         raise
 
 
-def _source_component_identity(source_root):
+def _source_component_identity(source_root, *, include_size=False):
     """Check exact incoming paths and bind verified hashes to this mount/tree.
 
     File bodies are hashed separately before use and again in the staged tree.
@@ -3818,6 +3868,7 @@ def _source_component_identity(source_root):
             raise RuntimeError("Incoming package directory metadata is unsafe.")
         records.append((os.path.relpath(path, root), info.st_dev, info.st_ino,
                         info.st_mode, info.st_uid, info.st_gid))
+    total_size = 0
     for relative in sorted(SOURCE_COMPONENTS):
         info = os.lstat(os.path.join(root, *relative.split("/")))
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != 0 or
@@ -3826,8 +3877,10 @@ def _source_component_identity(source_root):
         records.append((relative, info.st_dev, info.st_ino, info.st_mode, info.st_uid,
                         info.st_gid, info.st_nlink, info.st_size, info.st_mtime_ns,
                         info.st_ctime_ns))
-    return hashlib.sha256(canonical({"mount": _update_mount_identity(root),
-                                     "entries": records})).hexdigest()
+        total_size += info.st_size
+    identity = hashlib.sha256(canonical({"mount": _update_mount_identity(root),
+                                        "entries": records})).hexdigest()
+    return (identity, total_size) if include_size else identity
 
 
 def _source_package_digest(source_root, *, return_records=False):
@@ -3863,10 +3916,12 @@ def _verify_source_syntax(source_root, *, bootstrap_checked=False):
     for source_rel in SOURCE_COMPONENTS:
         if bootstrap_checked and source_rel == "scripts/stock-first-bootstrap.py":
             continue
+        if not source_rel.endswith((".py", ".sh")):
+            continue
         path = os.path.join(source_root, *source_rel.split("/"))
-        with open(path, "rb") as stream:
-            source = stream.read()
         if source_rel.endswith(".py"):
+            with open(path, "rb") as stream:
+                source = stream.read()
             compile(source, source_rel, "exec")
         elif source_rel.endswith(".sh"):
             result = subprocess.run(["/bin/sh", "-n", path],

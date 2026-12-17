@@ -265,9 +265,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         changes = {
             "bin/stock-first-bootstrap.py": (
                 (self.install / "bin/stock-first-bootstrap.py").read_bytes()
-                .replace(b'APP_VERSION = "0.3.65-dev"',
+                .replace(b'APP_VERSION = "0.3.66-dev"',
                          b'APP_VERSION = "0.3.58-dev"')
-                .replace(b'approved-recovery-v68', b'approved-recovery-v61')),
+                .replace(b'approved-recovery-v69', b'approved-recovery-v61')),
         }
         for relative in ("scripts/stock-first-ui.py",
                          "scripts/stock-first-feature-service.py"):
@@ -398,9 +398,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         old_bundle.parent.mkdir(mode=0o700)
         shutil.copytree(current, old_bundle)
         old_bootstrap = old_bundle / "bin/stock-first-bootstrap.py"
-        data = old_bootstrap.read_bytes().replace(b'APP_VERSION = "0.3.65-dev"',
+        data = old_bootstrap.read_bytes().replace(b'APP_VERSION = "0.3.66-dev"',
                                                   b'APP_VERSION = "0.3.64-dev"')
-        data = data.replace(b"approved-recovery-v68", b"approved-recovery-v67")
+        data = data.replace(b"approved-recovery-v69", b"approved-recovery-v67")
         old_bootstrap.write_bytes(data)
         manifest_path = old_bundle / "manifest.json"
         manifest = json.loads(manifest_path.read_bytes())
@@ -424,7 +424,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         source = self.recovery_source_package()
         package_bootstrap = source / "scripts/stock-first-bootstrap.py"
         package_bootstrap.write_bytes(package_bootstrap.read_bytes().replace(
-            b"approved-recovery-v68", b"approved-recovery-v61"))
+            b"approved-recovery-v69", b"approved-recovery-v61"))
         for relative in ("scripts/stock-first-ui.py",
                          "scripts/stock-first-feature-service.py"):
             with (source / relative).open("ab") as stream:
@@ -454,7 +454,32 @@ class StockFirstBootstrapTests(unittest.TestCase):
         return dict(package, core_version="0.3.62-dev",
                     recovery_store="approved-recovery-v65", recovery_number=65)
 
-    def test_current_package_advances_from_retained_v67(self):
+    def test_current_package_advances_from_retained_v68(self):
+        self.install_first()
+        current = self.retained_bundle()
+        library, key = current.parent.parent, current.name
+        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
+        prior = library / "approved-recovery-v68" / key
+        prior.parent.mkdir(mode=0o700)
+        shutil.copytree(current, prior)
+        path = prior / "bin/stock-first-bootstrap.py"
+        data = path.read_bytes().replace(b'APP_VERSION = "0.3.66-dev"',
+                                         b'APP_VERSION = "0.3.65-dev"')
+        data = data.replace(b'approved-recovery-v69', b'approved-recovery-v68')
+        path.write_bytes(data)
+        manifest_path = prior / "manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest.update(recovery_store="approved-recovery-v68", core_version="0.3.65-dev")
+        manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
+        manifest_path.write_bytes(bootstrap.canonical(manifest))
+        shutil.rmtree(current)  # Only the temporary fixture's candidate bundle.
+        package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
+        bootstrap._validate_recovery_package_against_retained(
+            package, "approved-recovery-v68", str(library), key, build)
+        self.assertEqual(manifest_path.read_bytes(), bootstrap.canonical(manifest))
+        self.assertFalse(current.exists())
+
+    def test_historical_v68_package_advances_from_retained_v67(self):
         self.install_first()
         current = self.retained_bundle()
         library, key = current.parent.parent, current.name
@@ -463,9 +488,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         prior.parent.mkdir(mode=0o700)
         shutil.copytree(current, prior)
         path = prior / "bin/stock-first-bootstrap.py"
-        data = path.read_bytes().replace(b'APP_VERSION = "0.3.65-dev"',
+        data = path.read_bytes().replace(b'APP_VERSION = "0.3.66-dev"',
                                          b'APP_VERSION = "0.3.64-dev"')
-        data = data.replace(b'approved-recovery-v68', b'approved-recovery-v67')
+        data = data.replace(b"approved-recovery-v69", b"approved-recovery-v67")
         path.write_bytes(data)
         manifest_path = prior / "manifest.json"
         manifest = json.loads(manifest_path.read_bytes())
@@ -474,10 +499,12 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest_path.write_bytes(bootstrap.canonical(manifest))
         shutil.rmtree(current)  # Only the temporary fixture's candidate bundle.
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
+        package.update(core_version="0.3.65-dev", recovery_store="approved-recovery-v68",
+                       recovery_number=68)
         bootstrap._validate_recovery_package_against_retained(
             package, "approved-recovery-v67", str(library), key, build)
         self.assertEqual(manifest_path.read_bytes(), bootstrap.canonical(manifest))
-        self.assertFalse(current.exists())
+        self.assertFalse((library / "approved-recovery-v68" / key).exists())
 
     def test_recovery_package_v65_preserves_verified_v63_and_v64(self):
         library, key, build, prior, bridge = self.retained_v63_and_v64()
@@ -524,9 +551,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap_path = root / "bin/stock-first-bootstrap.py"
         bootstrap_path.parent.mkdir(mode=0o700)
         source = (TESTS.parent / "scripts/stock-first-bootstrap.py").read_bytes()
-        source = source.replace(b'APP_VERSION = "0.3.65-dev"',
+        source = source.replace(b'APP_VERSION = "0.3.66-dev"',
                                 b'APP_VERSION = "0.3.58-dev"')
-        source = source.replace(b'approved-recovery-v68', b'approved-recovery-v61')
+        source = source.replace(b'approved-recovery-v69', b'approved-recovery-v61')
         bootstrap_path.write_bytes(source)
         bootstrap_path.chmod(0o700)
         self.assertEqual(bootstrap._installed_recovery_store(str(root)),
@@ -570,8 +597,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         source = self.recovery_source_package()
         path = source / "scripts/stock-first-bootstrap.py"
         path.write_bytes(path.read_bytes().replace(
-            b'APP_VERSION = "0.3.65-dev"',
-            b'APP_VERSION = "0.3.66-dev"', 1))
+            b'APP_VERSION = "0.3.66-dev"',
+            b'APP_VERSION = "0.3.99-dev"', 1))
         with self.assertRaisesRegex(RuntimeError, "package and recovery metadata are inconsistent"):
             bootstrap._validate_recovery_package(str(source))
 
@@ -2221,7 +2248,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         output = io.StringIO()
         ui = ui_module.TerminalUI(output, io.StringIO("yes\n"))
         ownership_calls = []
-        verify_ownership = bootstrap._verify_install_ownership
+        verify_ownership = bootstrap._verify_install_snapshot
 
         def tracked_ownership(path):
             ownership_calls.append(os.path.abspath(path))
@@ -2229,7 +2256,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
         with mock.patch.object(bootstrap, "run_checker",
                                side_effect=installed_checker), \
-             mock.patch.object(bootstrap, "_verify_install_ownership",
+             mock.patch.object(bootstrap, "_verify_install_snapshot",
                                side_effect=tracked_ownership):
             result = bootstrap.bootstrap(
                 str(TESTS.parent), str(self.udisk), system_root=str(self.fx.root),

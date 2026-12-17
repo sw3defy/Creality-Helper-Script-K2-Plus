@@ -187,8 +187,13 @@ class TerminalUI:
         self.input_wait_seconds = 0.0
         self.return_to_menu_started = None
         self.pending_operation_timing = None
+        self._menu_output = None
+        self.last_menu_ready_at = None
 
     def _write(self, text):
+        if self._menu_output is not None:
+            self._menu_output.append(str(text))
+            return
         self.output.write(str(text))
         self.output.flush()
 
@@ -337,7 +342,29 @@ class TerminalUI:
         return DIM
 
     def menu(self, information, statuses=None, *, on_prompt=None):
+        # Batch the menu body, then measure after its actual terminal flush.
+        # Publish the prompt before starting observations or reading input.
         render_started = time.perf_counter()
+        self._menu_output = []
+        try:
+            self._render_menu(information, statuses)
+            output = "".join(self._menu_output)
+        finally:
+            self._menu_output = None
+        self._write(output)
+        self._menu_output = []
+        try:
+            self._menu_prompt(render_started)
+            prompt = "".join(self._menu_output)
+        finally:
+            self._menu_output = None
+        self._write(prompt)
+        self.last_menu_ready_at = time.perf_counter()
+        if callable(on_prompt):
+            on_prompt()
+        return self.select_menu_option()
+
+    def _render_menu(self, information, statuses=None):
         statuses = statuses or {}
         self.header(information)
         for heading, numbers in SECTIONS:
@@ -359,6 +386,8 @@ class TerminalUI:
             self.divider()
         self.line(" 0) Exit", CYAN)
         self.line(" R) Refresh live status", DIM)
+
+    def _menu_prompt(self, render_started):
         render_elapsed = time.perf_counter() - render_started
         message = "[TIME] Main menu render: {:.3f}s".format(render_elapsed)
         startup_started = getattr(self, "startup_started", None)
@@ -379,9 +408,6 @@ class TerminalUI:
             self.pending_operation_timing = None
         self.status("INFO", message)
         self._write(self._paint("Select an option: ", CYAN))
-        if callable(on_prompt):
-            on_prompt()
-        return self.select_menu_option()
 
     def discard_pending_input(self):
         """Discard terminal type-ahead at an operation boundary, never piped input."""
