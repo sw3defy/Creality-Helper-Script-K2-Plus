@@ -6,6 +6,7 @@
 | Final menu adjustment | PASS | Four focused menu tests in 0.001 s after batching terminal output. |
 | Historical migration guard | PASS | One focused v67→v68 compatibility fixture in 0.142 s, retained alongside the new v68→v69 fixture. |
 | CI fixture correction | PASS, FOCUSED | [Run 50085199486](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50085199486) failed in both jobs because two fixtures still used v67 as the immediate predecessor. The corrected v68 fixtures passed in 0.660 s. |
+| Consolidated CI | PASS | [Run 50085699415](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50085699415) passed 570 tests on Python 3.15.2 in 46.829 s and Python 3.9.25 in 59.338 s. No skips. |
 | Fixture timings | MEASURED | Layout and identity 0.005557 → 0.004375 s; shared bootstrap imports 0.073576 → 0.023855 s. See [measurements](../v69-critical-path-correction.md). |
 | Physical acceptance | NOT RUN | v68 remains installed. No printer contact, stock scan or feature cycle. |
 

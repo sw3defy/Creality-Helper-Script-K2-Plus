@@ -1,13 +1,25 @@
 # Current handover — measured critical-path correction
 
-- Writer slot: Codex active. Starting branch `development/stock-first` at
-  `8cca9ffe3ddf5ef11217b02666dcf4f83f16333e`, initially clean and matching origin.
-- Offline changes consolidate verified source and layout work, share bootstrap
-  imports across health probes, and batch menu output. Focused tests passed.
-- No printer contact, physical operation or active updater. Installed v68 remains
-  unchanged. HFR-005 stays at 1/3.
-- Next action is to publish the reviewed source, verify the existing CI workflow
-  and record the candidate identity and writer release.
+- Branch `development/stock-first`. Candidate source
+  `ef5999c5e3751223b58b5a8b1f37e412fbc93fd8`. Core 0.3.66-dev /
+  recovery v69 is offline only. Installed Core 0.3.65-dev / recovery v68 remains
+  unchanged. No printer contact, transaction, updater or hardware operation.
+- The candidate removes duplicate source and layout checks, shares the
+  bootstrap import across independent health probes and batches menu output.
+  The stock checker and native service implementations are unchanged.
+- The 223,564-byte archive has SHA-256
+  `2229b3fcf3571e7411fabcc127aa082b7b322294d76305307c4da456d5dcd548`
+  and component digest
+  `7891d008be296284d0cc336e62e48a53c58a76e0b7c22268c672f9bfa7133e1c`.
+  [Candidate and timing analysis](docs/v69-critical-path-correction.md) records
+  the archive name, fixture measurements and unverified target limits.
+- Focused tests passed. [CI 50085699415](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50085699415)
+  passed 570 tests on both supported Python versions. The initial CI fixture
+  failure was corrected without changing the packaged implementation.
+- HFR-005 remains 1/3. No physical acceptance was performed. Next action is
+  independent review of the candidate and budget. Any physical deployment
+  requires separate owner authorization. Option 06 remains on hold.
+- Writer slot: Codex released after publishing and verifying this closeout.
 
 # Prior handover — v68 physical acceptance
 

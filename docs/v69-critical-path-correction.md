@@ -106,3 +106,23 @@ Core 0.3.66-dev / recovery v69 is an offline candidate. Core 0.3.65-dev /
 recovery v68 remains installed. No printer contact, installation, feature
 cycle or hardware operation occurred. The candidate does not change the
 stock checker, native files, service definitions or camera transport.
+
+## Candidate identity
+
+- Source `ef5999c5e3751223b58b5a8b1f37e412fbc93fd8`
+- Archive `core-0.3.66-dev-ef5999c5e3751223b58b5a8b1f37e412fbc93fd8.zip`
+- Size 223,564 bytes
+- SHA-256 `2229b3fcf3571e7411fabcc127aa082b7b322294d76305307c4da456d5dcd548`
+- Component digest `7891d008be296284d0cc336e62e48a53c58a76e0b7c22268c672f9bfa7133e1c`
+
+The archive passed ZIP, mapped-component, syntax and recovery-metadata checks
+offline. The bootstrap and terminal UI are the only changed recovery support
+components. The synthetic migration check preserves the retained v68 bundle.
+Actual printer recovery compatibility still requires the existing guarded
+updater during a separately authorized deployment.
+
+The initial CI run found two fixtures still modeling v67 as the immediate
+predecessor. The corrected source commit changes those fixtures and preserves
+the packaged implementation bytes. [Run 50085699415](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50085699415)
+passed all 570 tests on Python 3.15.2 in 46.829 s and Python 3.9.25 in
+59.338 s. No tests were skipped.
