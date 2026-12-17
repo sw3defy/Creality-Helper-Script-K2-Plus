@@ -1,3 +1,9 @@
+## Retired fan option and remaining uncertainty
+
+The exact frontend fan-slider command mapping remains unverified. A native
+macro button does not prove slider behavior. Retiring Option 06 does not claim
+physical slider parity. Preserve native macros and avoid direct pin overrides.
+
 ## v69 performance acceptance - 17 December 2026
 
 The healthy v69 installation exceeded the 30 s core-update and 1 s startup

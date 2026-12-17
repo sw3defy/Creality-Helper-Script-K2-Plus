@@ -1,4 +1,12 @@
-# Option 06 - Fans Control Macros development
+# Option 06 - historical Fans Control Macros development
+
+**Retired by owner decision.** The offline planner and its exclusive tests were
+removed. Their original implementation and results remain in Git at
+`4225c93487aeb8c690c8a1e78932faf88f8e7c34`. Native M106/M107 and the existing
+frontends remain unchanged. No fan commands were sent and no deployment was
+performed. The proposed presets and saved-state restoration were convenience
+planning with no demonstrated unmet need. The exact frontend slider mapping
+remains unverified. The sections below describe the historical implementation.
 
 ## Scope
 

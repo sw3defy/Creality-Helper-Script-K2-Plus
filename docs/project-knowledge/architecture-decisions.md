@@ -1,3 +1,11 @@
+## Feature value before implementation - owner decision
+
+Compare each proposed option with existing native Creality and frontend behavior.
+Prefer improving an existing capability when it meets the need. Retire redundant
+options without renumbering the rest. Do not deploy a core update solely to retire
+an option. Option 06 was retired under this rule. Option 07 has no justified
+replacement for native print macros and remains locked.
+
 ## Option 06 - native fan command planning
 
 Develop helper-side preset and save/restore plans against the native F008

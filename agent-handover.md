@@ -1,3 +1,20 @@
+# Current handover - Option 06 retired, Option 07 value review
+
+- Writer: Codex. Branch `development/stock-first`. Starting commit
+  `7f5ce5b8eeb09c44ab22e1afb6f856d0cc7fd114`.
+- Removed the unused fan planner, its exclusive tests and menu entry 06.
+  Native fan controls and existing frontends remain unchanged. Other menu
+  numbers are preserved. No printer contact or deployment occurred.
+- Reviewed Option 07 against the historical script and native findings. Native
+  print macros already cover the named workflow. Extra wrappers have no
+  established unmet need and remain locked.
+- The source version is 0.3.67-dev / recovery v70 because the recovery-owned UI
+  changed. No package or physical update was prepared or installed.
+- Six focused Ubuntu checks passed after two bootstrap checks were rerun as
+  root. HFR-005 remains 2/3. Publication and CI verification are pending.
+- Next action is to publish the simplification and verify CI, then release the
+  writer slot. No Option 07 implementation is justified yet.
+
 # Current handover - v69 accepted, Option 06 offline development
 
 - Branch `development/stock-first`. Implementation commit `4225c93487aeb8c690c8a1e78932faf88f8e7c34` is

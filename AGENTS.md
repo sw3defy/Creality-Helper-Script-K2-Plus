@@ -1,5 +1,16 @@
 # Permanent development rules
 
+## Feature value and simplification
+
+Before implementing an option, compare its proposed behavior with the native
+Creality controls and the existing Fluidd and Mainsail capabilities. Reuse
+recorded evidence and source. Implement only a demonstrated, meaningful addition.
+Prefer improving an existing capability where that meets the need. Retire
+duplicate options and their unused code and exclusive tests, preserving history
+and the numbering of other options. Avoid extra dependencies, maintenance and
+installation work for convenience alone. Do not run physical tests to justify
+an unnecessary feature or deploy a core update solely to retire one.
+
 ## Mandatory performance limits — owner decision, 17 December 2026
 
 These limits supersede all earlier preferred and maximum times for the listed
@@ -710,8 +721,8 @@ its evidence. Preserve the project-wide HFR counter.
 
 The authorized v69 acceptance completed with functional PASS and performance
 FAIL. Retain the healthy installation and use the [physical report](docs/v69-physical-acceptance.md).
-The owner has authorized offline Option 06 development after functional PASS.
-No Option 06 physical deployment or fan actuation is authorized. Review native
-fan behavior and preserve original macro definitions. Do not prepare v70
-automatically or repeat accepted v69 tests. Future physical operations require
-separate exact authorization and live safety gates.
+Option 06 was retired after the owner requested a value review. Keep native fan
+controls unchanged. Option 07 remains locked until a distinct, justified benefit
+is established. No physical deployment or hardware action is authorized by this
+review. Future physical operations require separate exact authorization and live
+safety gates.

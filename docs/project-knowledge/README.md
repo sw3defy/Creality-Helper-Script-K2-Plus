@@ -1,3 +1,11 @@
+## Feature value review - 17 December 2026
+
+Option 06 was retired. Native M106/M107 already provide the underlying fan
+controls; no unmet need justified the proposed preset and restore wrapper.
+The planner and its tests remain available in Git history. Option 07 stays
+locked pending a distinct benefit. See [the menu review](../menu-specification.md).
+No printer operation or core deployment occurred. HFR-005 remains 2/3.
+
 ## Option 06 development started
 
 Following scoped functional acceptance of v69, the offline

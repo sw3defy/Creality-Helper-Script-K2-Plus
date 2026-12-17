@@ -221,7 +221,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(6, 24) or choice == 30:
+        if choice in range(7, 24) or choice == 30:
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue

@@ -566,7 +566,7 @@ class StockFirstUITests(unittest.TestCase):
             self.assertNotIn("\033[", output.getvalue())
 
     def test_menu_groups_numbering_status_and_leading_zero(self):
-        ui, output = self.make_ui(("02",))
+        ui, output = self.make_ui(("06", "02"))
         ui.startup_started = time.perf_counter() - 0.02
         choice = ui.menu({"version": "test", "model": "UNKNOWN",
                           "firmware": "UNKNOWN", "architecture": "UNKNOWN",
@@ -575,7 +575,8 @@ class StockFirstUITests(unittest.TestCase):
                          {31: "AVAILABLE", 32: "AVAILABLE"})
         self.assertEqual(choice, 2)
         text = output.getvalue()
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)))
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)) - {6})
+        self.assertNotIn("Fans Control Macros", text)
         for title in ("01 / STOCK REFERENCE & RECOVERY LIBRARY",
                       "02 / STOCK MOONRAKER & WEB INTERFACES",
                       "03 / PRINTING & CALIBRATION",

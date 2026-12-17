@@ -34,7 +34,7 @@ RESET = "\033[0m"
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
     ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
-    ("03 / PRINTING & CALIBRATION", (6, 7, 8, 9, 10, 11, 12)),
+    ("03 / PRINTING & CALIBRATION", (7, 8, 9, 10, 11, 12)),
     ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
     ("05 / SYSTEM MAINTENANCE", (18, 19, 20, 21, 22, 23)),
     ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29, 30)),
@@ -42,7 +42,7 @@ SECTIONS = (
 )
 
 _LEGACY_FEATURES = {
-    5: "Fans Control Macros", 6: "Useful Macros (START_PRINT / END_PRINT)",
+    6: "Useful Macros (START_PRINT / END_PRINT)",
     7: "Save Z-Offset Macros", 8: "M600 Filament Change Support",
     9: "Klipper Adaptive Meshing & Purging (KAMP)",
     10: "Improved Shapers Calibrations", 11: "Moonraker Timelapse",

@@ -1,3 +1,12 @@
+## Option 06 retirement and Option 07 review - 17 December 2026
+
+Source review only for feature value. No printer contact, fan commands or
+physical tests. Focused Ubuntu menu, bootstrap metadata and recovery migration
+checks passed in six tests. Two checks initially required a rerun as root in the
+isolated environment, as required by the bootstrap fixture. The v69 to v70
+synthetic retained-recovery check passed. The source version advances because
+the recovery-owned UI changed; no package was deployed. HFR-005 stays 2/3.
+
 ## Option 06 - offline fan planner
 
 Six focused synthetic tests passed on Ubuntu Linux in 0.001 s of test execution

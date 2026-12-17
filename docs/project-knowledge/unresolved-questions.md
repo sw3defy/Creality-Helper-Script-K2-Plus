@@ -1,3 +1,10 @@
+## Option 07 value remains unestablished
+
+Option 07 stays locked. Its historical script states that native START_PRINT and
+END_PRINT already exist and adds separate calibration, movement and chamber
+wrappers. Establish a distinct unmet need and safe scope before proposing any
+implementation. Option 06 is retired and requires no physical acceptance.
+
 ## Option 06 integration pending
 
 The offline planner has no live native-definition verification, menu integration

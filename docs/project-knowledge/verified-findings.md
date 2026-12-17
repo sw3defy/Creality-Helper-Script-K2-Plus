@@ -1,3 +1,17 @@
+## Option 06 and 07 value review - 17 December 2026
+
+The previously reviewed public F008 source defines native M106/M107 with Qmode
+and minimum-speed handling. The offline fan planner added proposed presets and
+save/restore planning, but no demonstrated missing native control. The prior
+frontend comparison leaves exact slider command mapping unresolved. No new
+physical equivalence is claimed. The planner and tests remain in Git at
+`4225c93487aeb8c690c8a1e78932faf88f8e7c34`.
+
+The historical Useful Macros script explicitly leaves native START_PRINT and
+END_PRINT in place. Its other entries wrap calibration, motion and chamber
+operations. The native START_PRINT caller is also recorded in prior source
+analysis. No distinct need for those wrappers has been established.
+
 ## Option 06 - offline source review
 
 The public Creality F008 reference defines native M106/M107 with per-channel
