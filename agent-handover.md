@@ -1,3 +1,10 @@
+## Fundamental performance architecture — active writer
+
+- Codex owns the writer slot on development/stock-first, based on 28400378ce5d8ef1cb0136ffce933847d0441c90. The installed baseline remains 0.3.62-dev / recovery v65.
+- The offline 0.3.63-dev / v66 candidate separates scoped live checks from immutable ROM references, binds staged bytes to verified incoming hashes, overlaps unaffected readiness checks, and renders the menu before background observations.
+- Focused Linux tests passed, including changed-package rejection, v65-to-v66 migration, scoped integrity and menu behavior. One obsolete migration fixture was updated after the guard rejected its version gap. No printer contact, transfer or installation occurred. HFR remains 2/3.
+- Next action is to publish the implementation, verify existing CI, build and verify the single candidate archive, then record the result and release the writer slot. Physical timing remains unverified.
+
 ## v65 controlled deployment — closeout
 
 - Writer slot released on publication of this closeout. Branch development/stock-first; candidate source 4982cc28b67f09d701baca1f73a3a9460b5457e9.

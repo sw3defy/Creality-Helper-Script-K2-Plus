@@ -1,5 +1,15 @@
 # Verified findings
 
+## Core 0.3.63-dev / v66 — source and offline findings
+
+The v65 trace records 47.297 s across scoped stock checks and 18.372 s stopping
+and starting services. The candidate separates immutable ROM reference handling
+from live native checks, reuses only identity-bound code hashes within an update,
+and checks staged bytes against the original incoming hashes. Unchanged service
+readiness can overlap the post-check. The menu renders before background status
+collection. Physical timing and compatibility remain unverified. The detailed
+budget is in [the architecture record](../fundamental-performance-architecture.md).
+
 ## v65 controlled deployment — physical result
 
 The installed component digest matched the approved package. Retained v63 and

@@ -1,5 +1,12 @@
 # Project knowledge
 
+## Shared critical-path redesign — offline candidate
+
+Core 0.3.63-dev / recovery v66 separates scoped live checks from immutable ROM
+reference work and renders the menu before background observations. See
+[the architecture and timing budget](../fundamental-performance-architecture.md).
+The installed printer remains at 0.3.62-dev / v65. Physical performance is pending.
+
 ## v65 controlled deployment — 17 December 2026
 
 The guarded update installed 0.3.62-dev / recovery v65. Native readiness and

@@ -668,6 +668,15 @@ Routine feature operations must use operation-scoped verification of affected fi
 
 ## Mandatory performance instrumentation
 
+For routine core updates, scope immutable ROM reference reuse to a verified
+read-only mount and live build identity. Verify mutable native content live.
+Reuse code hashes only within the locked transaction while open-file metadata
+and mount identities remain unchanged. Bind staged core bytes to verified
+incoming hashes. Render the menu before nonessential observations and label
+background results as last observed. These observations never authorize actions.
+The critical-path design and its unmeasured physical limits are recorded in
+`docs/fundamental-performance-architecture.md`.
+
 - Measure and report startup, main-menu render, submenu open/close, prerequisite
   checks, ownership and relevant-file checks, firmware identity checks,
   independent recovery preparation, package verification, extraction, staging,

@@ -95,17 +95,18 @@ AUTO_ADDR_MAX_UNIID_BYTES = 12
 AUTO_ADDR_BYTE_ROW_RE = re.compile(
     r"(?:  )?0x[0-9A-F]{2}(?:, 0x[0-9A-F]{2}){0,11}$")
 
-def load_json_unique(path):
-    def pairs(items):
-        value = {}
-        for key, item in items:
-            if key in value:
-                raise RuntimeError("Duplicate JSON key")
-            value[key] = item
-        return value
+def _unique_pairs(items):
+    value = {}
+    for key, item in items:
+        if key in value:
+            raise RuntimeError("Duplicate JSON key")
+        value[key] = item
+    return value
 
+
+def load_json_unique(path):
     with open(path, encoding="utf-8") as f:
-        return json.load(f, object_pairs_hook=pairs)
+        return json.load(f, object_pairs_hook=_unique_pairs)
 
 def validate_entry(entry):
     if not isinstance(entry, dict):
@@ -290,6 +291,35 @@ def _entry_metadata(info):
         "gid": info.st_gid,
     }
 
+
+def _native_code_path(path):
+    # Configuration, databases, startup scripts and nginx are always hashed
+    # live. Only ROM-identical Python/shared-library code is eligible.
+    return (any(path.startswith(root + "/") for root in (
+        "/usr/share/klipper/klippy", "/usr/share/moonraker")) and
+        (path.endswith((".py", ".so")) or ".so." in os.path.basename(path)))
+
+
+def _active_mount_identity():
+    """Bind transaction evidence to the live mount namespace, or disable reuse."""
+    try:
+        with open("/proc/self/mountinfo", "rb") as stream:
+            data = stream.read(2 * 1024 * 1024 + 1)
+        if not data or len(data) > 2 * 1024 * 1024:
+            return None
+        root = os.stat("/")
+        return (root.st_dev, root.st_ino, hashlib.sha256(data).hexdigest())
+    except OSError:
+        return None
+
+
+def _transaction_code_evidence(cache, rom, mount_identity):
+    """Never carry code evidence across a mount or transaction boundary."""
+    if cache is None or mount_identity is None or not _descriptor_walk_supported():
+        return None
+    previous = cache.get("files", {}) if cache.get("identity") == mount_identity else {}
+    return {"previous": previous, "next": {}, "rom": rom, "reused": 0}
+
 def _descriptor_walk_supported():
     return (
         os.name == "posix" and hasattr(os, "O_NOFOLLOW") and
@@ -331,7 +361,7 @@ def _verify_directory_link(parent_fd, name, identity):
     if _stat_object_identity(current) != identity:
         raise RuntimeError("Integrity scan directory changed during traversal")
 
-def _collect_descriptor_directory(path, dir_fd, entries, prefix):
+def _collect_descriptor_directory(path, dir_fd, entries, prefix, code_evidence=None):
     before = os.fstat(dir_fd)
     if not stat.S_ISDIR(before.st_mode):
         raise RuntimeError("Invalid parent directory: " + path)
@@ -339,11 +369,11 @@ def _collect_descriptor_directory(path, dir_fd, entries, prefix):
     root_entry = _entry_metadata(before)
     root_entry["type"] = "directory"
     entries[key] = root_entry
-    _collect_descriptor_children(path, dir_fd, entries, prefix)
+    _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence)
     if _stat_identity(before) != _stat_identity(os.fstat(dir_fd)):
         raise RuntimeError("Integrity scan directory changed during traversal")
 
-def _collect_descriptor_children(path, dir_fd, entries, prefix):
+def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=None):
     """Add a pre-opened directory's children without repeating ancestor stats."""
     before = os.fstat(dir_fd)
     for name in sorted(os.listdir(dir_fd)):
@@ -362,7 +392,7 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix):
                     raise RuntimeError("Integrity scan directory changed during open")
                 entry["type"] = "directory"
                 entries[child_key] = entry
-                _collect_descriptor_children(child_path, child_fd, entries, prefix)
+                _collect_descriptor_children(child_path, child_fd, entries, prefix, code_evidence)
                 _verify_directory_link(dir_fd, name, _stat_object_identity(opened))
             finally:
                 os.close(child_fd)
@@ -375,14 +405,31 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix):
                 if (not stat.S_ISREG(opened.st_mode) or
                         _stat_identity(before_child) != _stat_identity(opened)):
                     raise RuntimeError("Integrity scan file changed during open")
-                hasher = hashlib.sha256()
-                for chunk in iter(lambda: os.read(file_fd, 1048576), b""):
-                    hasher.update(chunk)
+                cached = None
+                eligible = (code_evidence is not None and
+                            _native_code_path(child_path) and opened.st_nlink == 1 and
+                            all(value is not None for value in _stat_identity(opened)))
+                if eligible:
+                    cached = code_evidence["previous"].get(child_path)
+                    if cached is not None and cached[0] != _stat_identity(opened):
+                        cached = None
+                if cached is None:
+                    hasher = hashlib.sha256()
+                    for chunk in iter(lambda: os.read(file_fd, 1048576), b""):
+                        hasher.update(chunk)
+                    checksum = hasher.hexdigest()
+                else:
+                    checksum = cached[1]
+                    code_evidence["reused"] += 1
                 after = os.fstat(file_fd)
                 if _stat_identity(opened) != _stat_identity(after):
                     raise RuntimeError("Integrity scan file changed while hashing")
                 entry["type"] = "file"
-                entry["sha256"] = hasher.hexdigest()
+                entry["sha256"] = checksum
+                # Only ROM-identical code can be reused, and only while its
+                # open descriptor identity remains unchanged in this transaction.
+                if eligible and entry == code_evidence["rom"].get(child_path):
+                    code_evidence["next"][child_path] = (_stat_identity(after), checksum)
             finally:
                 os.close(file_fd)
             entries[child_key] = entry
@@ -400,7 +447,7 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix):
     if _stat_identity(before) != _stat_identity(os.fstat(dir_fd)):
         raise RuntimeError("Integrity scan directory changed during traversal")
 
-def collect(path, entries, prefix=""):
+def collect(path, entries, prefix="", code_evidence=None):
     check_parents(path)
     root_info = os.lstat(path)
     if not stat.S_ISDIR(root_info.st_mode):
@@ -411,7 +458,7 @@ def collect(path, entries, prefix=""):
     if _descriptor_walk_supported():
         descriptors, links = _open_directory_chain(path)
         try:
-            _collect_descriptor_directory(path, descriptors[-1], entries, prefix)
+            _collect_descriptor_directory(path, descriptors[-1], entries, prefix, code_evidence)
             for parent_fd, component, identity in links:
                 _verify_directory_link(parent_fd, component, identity)
         finally:
@@ -1158,6 +1205,30 @@ def secure_reference(path):
             entry["mode"] & 0o022):
         raise RuntimeError("Insecure reference permissions")
 
+
+def approved_baseline(path, checksum_path, cache=None):
+    """Revalidate live bytes on every check; reuse only parsed transaction data."""
+    secure_reference(path)
+    secure_reference(checksum_path)
+    with open(checksum_path, encoding="ascii") as stream:
+        expected = stream.read().strip()
+    if not SHA256_RE.fullmatch(expected):
+        raise RuntimeError("Invalid baseline checksum")
+    if cache is not None and cache.get("sha256") == expected:
+        if digest(path) != expected:
+            raise RuntimeError("Baseline checksum mismatch")
+        return cache["baseline"]
+    with open(path, "rb") as stream:
+        raw = stream.read()
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise RuntimeError("Baseline checksum mismatch")
+    baseline = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    validate_reference_metadata(baseline)
+    if cache is not None:
+        cache.clear()
+        cache.update(sha256=expected, baseline=baseline)
+    return baseline
+
 def compare(expected, actual, scope, issues, counts):
     for path in sorted(expected):
         if path not in actual:
@@ -1246,7 +1317,26 @@ def collect_rom_reference(cache=None):
     return entries
 
 
-def main(argv=None, *, rom_cache=None):
+def collect_scoped_rom_reference(firmware, cache=None):
+    """Use the approved ROM manifest as the expected scoped reference.
+
+    The caller has verified its digest and the live ROM build identity. The
+    native active tree is still scanned live. The later-added nginx scope is
+    read from ROM because legacy approved manifests may not contain it.
+    Ambiguous ROM mounts retain the full comparison path.
+    """
+    identity = readonly_rom_identity()
+    if identity is None:
+        return collect_rom_reference(cache)
+    entries = {path: entry for path, entry in firmware.items()
+               if not is_within(path, NGINX_ROOT)}
+    collect("/rom" + NGINX_ROOT, entries, "/rom")
+    if readonly_rom_identity() != identity:
+        raise RuntimeError("ROM mount changed during scoped integrity verification")
+    return entries
+
+
+def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
     argv = sys.argv if argv is None else argv
     operation_scoped = len(argv) == 6 and argv[5] == "--operation-scoped"
     if len(argv) != (6 if operation_scoped else 5):
@@ -1259,22 +1349,8 @@ def main(argv=None, *, rom_cache=None):
     baseline_path = os.path.abspath(argv[1])
     checksum_path = os.path.abspath(argv[2])
 
-    secure_reference(baseline_path)
-    secure_reference(checksum_path)
-
-    with open(checksum_path, encoding="ascii") as f:
-        expected_hash = f.read().strip()
-
-    if len(expected_hash) != 64:
-        raise RuntimeError("Invalid baseline checksum")
-
-    int(expected_hash, 16)
-
-    if digest(baseline_path) != expected_hash:
-        raise RuntimeError("Baseline checksum mismatch")
-
-    baseline = load_json_unique(baseline_path)
-    validate_reference_metadata(baseline)
+    baseline = approved_baseline(baseline_path, checksum_path,
+                                 reference_cache if operation_scoped else None)
 
     if baseline.get("schema") != 3:
         raise RuntimeError("Unsupported baseline schema")
@@ -1312,12 +1388,27 @@ def main(argv=None, *, rom_cache=None):
 
     print("[PASS] Baseline and build fingerprint")
 
-    rom = collect_rom_reference(rom_cache if operation_scoped else None)
+    if operation_scoped:
+        rom = collect_scoped_rom_reference(firmware, rom_cache)
+    else:
+        rom = collect_rom_reference(rom_cache if operation_scoped else None)
 
+    mount_identity = (_active_mount_identity() if operation_scoped and
+                      active_cache is not None else None)
+    evidence = _transaction_code_evidence(active_cache, rom, mount_identity)
     active = {}
     for root in ROOTS:
         if os.path.lexists(root):
-            collect(root, active)
+            collect(root, active, code_evidence=evidence)
+    if evidence is not None:
+        if _active_mount_identity() != mount_identity:
+            raise RuntimeError("Native mount identity changed during integrity verification")
+        active_cache.clear()
+        active_cache.update(identity=mount_identity, files=evidence["next"])
+        print("[SCOPE] Transaction-verified unchanged native code files: {}".format(
+            evidence["reused"]))
+    elif active_cache is not None:
+        active_cache.clear()
 
     registered_procd = registered_procd_additions(
         reference_scope="operation" if operation_scoped else "comprehensive")

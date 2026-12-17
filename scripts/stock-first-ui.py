@@ -2,7 +2,6 @@
 """Shared, dependency-free terminal UI for Stock First."""
 
 import os
-import re
 import shutil
 import stat
 import sys
@@ -71,6 +70,7 @@ def _supports_unicode(stream):
 
 
 def _redact(value, key=""):
+    import re
     sensitive = re.compile(r"password|secret|credential|api.?key|auth|serial|uniid|address|^ip$", re.I)
     if sensitive.search(key):
         return "[redacted]"
@@ -268,6 +268,8 @@ class TerminalUI:
         state_label = "Printer state"
         if information.get("runtime_metadata_source") == "LIVE_MOONRAKER":
             state_label += " (live)"
+        elif information.get("runtime_metadata_source") == "LAST_OBSERVED_MOONRAKER":
+            state_label += " (last observed)"
         self.line("IP address: {ip}  |  {state_label}: {state}".format(
             ip=information.get("ip", "UNKNOWN"),
             state_label=state_label,
@@ -284,6 +286,8 @@ class TerminalUI:
         cfs_label = "CFS"
         if information.get("runtime_metadata_source") == "LIVE_MOONRAKER":
             cfs_label += " (live)"
+        elif information.get("runtime_metadata_source") == "LAST_OBSERVED_MOONRAKER":
+            cfs_label += " (last observed)"
         self.line("{cfs_label}: {status}  |  CFS slots (capacity): {slots}".format(
             cfs_label=cfs_label,
             status=cfs_display, slots=cfs.get("filament_slots", "UNKNOWN")),
@@ -318,7 +322,7 @@ class TerminalUI:
             return RED
         return DIM
 
-    def menu(self, information, statuses=None):
+    def menu(self, information, statuses=None, *, on_prompt=None):
         render_started = time.perf_counter()
         statuses = statuses or {}
         self.header(information)
@@ -340,6 +344,7 @@ class TerminalUI:
                 self.line(label, color)
             self.divider()
         self.line(" 0) Exit", CYAN)
+        self.line(" R) Refresh live status", DIM)
         render_elapsed = time.perf_counter() - render_started
         message = "[TIME] Main menu render: {:.3f}s".format(render_elapsed)
         startup_started = getattr(self, "startup_started", None)
@@ -360,6 +365,8 @@ class TerminalUI:
             self.pending_operation_timing = None
         self.status("INFO", message)
         self._write(self._paint("Select an option: ", CYAN))
+        if callable(on_prompt):
+            on_prompt()
         return self.select_menu_option()
 
     def discard_pending_input(self):
@@ -472,6 +479,8 @@ class TerminalUI:
             if answer is None:
                 return 0
             answer = str(answer).strip()
+            if answer.casefold() == "r":
+                return -1
             if answer.isdigit():
                 number = int(answer, 10)
                 if number == 0 or number in FEATURES:

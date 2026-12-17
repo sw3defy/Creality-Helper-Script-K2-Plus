@@ -1,5 +1,12 @@
 # Known failures and recovery findings
 
+## v66 performance remains unaccepted on hardware
+
+The v65 physical update took 121.182 s against 30 s and startup took 4.626 s
+against 1 s. The offline candidate removes repeated work, but the retained trace
+does not establish that the revised critical path meets 30 s or that feature
+operations meet 15 s. No physical deployment was authorized or performed.
+
 ## v65 physical performance — FAIL
 
 The guarded update completed in 121.182 s against 30 s; standalone startup

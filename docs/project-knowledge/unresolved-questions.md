@@ -1,5 +1,13 @@
 # Unresolved questions
 
+## v66 physical acceptance
+
+Measure the next separately authorized update through the ready menu, including
+both live stock passes, staged publication and unchanged-service readiness.
+Verify startup and affected feature timings without repeating accepted tests.
+The 30 s core and 15 s lifecycle limits remain open. No printer access is
+authorized by the offline architecture assignment.
+
 ## v65 physical performance
 
 The update and standalone startup exceeded mandatory limits. The trace leaves

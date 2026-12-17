@@ -1,4 +1,7 @@
 #!/bin/sh
-# Installed development startup path; bootstrap verifies registry and baseline first.
+# The presentation-only menu loads the operation engine after a selection.
 set -eu
-PYTHONDONTWRITEBYTECODE=1 exec python3 -B /mnt/UDISK/stock-first-helper/bin/stock-first-bootstrap.py --menu "$@"
+if [ "$#" -gt 0 ]; then
+    PYTHONDONTWRITEBYTECODE=1 exec python3 -B /mnt/UDISK/stock-first-helper/bin/stock-first-bootstrap.py --menu "$@"
+fi
+PYTHONDONTWRITEBYTECODE=1 exec python3 -B /mnt/UDISK/stock-first-helper/scripts/stock-first-menu.py /mnt/UDISK/stock-first-helper

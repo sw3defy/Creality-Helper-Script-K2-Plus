@@ -10,40 +10,48 @@ MENU_IMPORT_STARTED = time.perf_counter()
 import importlib.util
 import json
 import os
-import re
 import stat
-import threading
-from collections import deque
 
-_LOG_SECRET_VALUE = re.compile(
-    r"(?i)([\"']?\b(?:password|passwd|secret|credential|api[ _-]?key|"
-    r"[\w-]*token|authorization|cookie|set-cookie|session(?:[_-]?id)?|"
-    r"sid|jwt|csrf|serial(?:[_ -]?number)?|uuid|ssid|wpa[_-]?passphrase)"
-    r"\b[\"']?\s*[:=]\s*)"
-    r"(?:\[[^\]]*\]|\"[^\"]*\"|'[^']*'|[^\s,;}\]]+)"
-)
-_LOG_AUTH_HEADER = re.compile(
-    r"(?i)(\bAuthorization\s*[:=]\s*)"
-    r"(?:\"[^\"]*\"|'[^']*'|[A-Za-z][A-Za-z0-9_-]*\s+[^\s,;}]+|[^\s,;}]+)"
-)
-_LOG_COOKIE_HEADER = re.compile(
-    r"(?i)(\b(?:set-cookie|cookie)\s*[:=]\s*).+"
-)
 _NO_STATE_CHANGE = object()
-_LOG_TOKEN_QUERY = re.compile(
-    r"(?i)([?&](?:[\w-]*token|api[_-]?key|jwt)=)[^&\s]+"
-)
-_LOG_PRIVATE_IPV4 = re.compile(
-    r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|"
-    r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|"
-    r"127(?:\.\d{1,3}){3})"
-    r"(?![\d.])"
-)
-_LOG_MAC = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b")
+_LOG_PATTERNS_READY = False
+
+
+def _prepare_log_patterns():
+    global _LOG_PATTERNS_READY, _LOG_SECRET_VALUE, _LOG_AUTH_HEADER, _LOG_COOKIE_HEADER
+    global _LOG_TOKEN_QUERY, _LOG_PRIVATE_IPV4, _LOG_MAC
+    if _LOG_PATTERNS_READY:
+        return
+    import re
+    _LOG_SECRET_VALUE = re.compile(
+        r"(?i)([\"']?\b(?:password|passwd|secret|credential|api[ _-]?key|"
+        r"[\w-]*token|authorization|cookie|set-cookie|session(?:[_-]?id)?|"
+        r"sid|jwt|csrf|serial(?:[_ -]?number)?|uuid|ssid|wpa[_-]?passphrase)"
+        r"\b[\"']?\s*[:=]\s*)"
+        r"(?:\[[^\]]*\]|\"[^\"]*\"|'[^']*'|[^\s,;}\]]+)"
+    )
+    _LOG_AUTH_HEADER = re.compile(
+        r"(?i)(\bAuthorization\s*[:=]\s*)"
+        r"(?:\"[^\"]*\"|'[^']*'|[A-Za-z][A-Za-z0-9_-]*\s+[^\s,;}]+|[^\s,;}]+)"
+    )
+    _LOG_COOKIE_HEADER = re.compile(
+        r"(?i)(\b(?:set-cookie|cookie)\s*[:=]\s*).+"
+    )
+    _LOG_TOKEN_QUERY = re.compile(
+        r"(?i)([?&](?:[\w-]*token|api[_-]?key|jwt)=)[^&\s]+"
+    )
+    _LOG_PRIVATE_IPV4 = re.compile(
+        r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|"
+        r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|"
+        r"127(?:\.\d{1,3}){3})"
+        r"(?![\d.])"
+    )
+    _LOG_MAC = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b")
+    _LOG_PATTERNS_READY = True
 
 
 def _redact_log_line(line):
     """Hide common credentials and private network identifiers in displayed logs."""
+    _prepare_log_patterns()
     line = _LOG_COOKIE_HEADER.sub(r"\1[redacted]", line)
     line = _LOG_AUTH_HEADER.sub(r"\1[redacted]", line)
     line = _LOG_SECRET_VALUE.sub(r"\1[redacted]", line)
@@ -59,9 +67,181 @@ def load(path, name):
     return module
 
 
+def load_installed(path, name):
+    if os.path.realpath(path) != os.path.abspath(path):
+        raise RuntimeError("Installed module path contains a symbolic link")
+    parent = os.path.dirname(os.path.abspath(path))
+    for directory in (os.path.dirname(parent), parent):
+        info = os.lstat(directory)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o700):
+            raise RuntimeError("Installed module directory permissions are unsafe")
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+            info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o700):
+        raise RuntimeError("Installed module permissions are unsafe")
+    return load(path, name)
+
+
+def _presentation_registry(app_root):
+    """Read only secure menu metadata. Operations revalidate with the engine."""
+    if os.path.realpath(app_root) != os.path.abspath(app_root):
+        raise RuntimeError("The installation path contains a symbolic link")
+    root = os.lstat(app_root)
+    if (not stat.S_ISDIR(root.st_mode) or root.st_uid != 0 or root.st_gid != 0 or
+            stat.S_IMODE(root.st_mode) != 0o700):
+        raise RuntimeError("The installation directory is insecure")
+    for journal in (".stock-first-core-update-transaction.json", ".stock-first-feature-transaction.json"):
+        if os.path.lexists(os.path.join(os.path.dirname(app_root), journal)):
+            raise RuntimeError("An interrupted transaction requires recovery")
+    path = os.path.join(app_root, "ownership-registry.json")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600 or
+                info.st_size > 16 * 1024 * 1024):
+            raise RuntimeError("The ownership metadata is insecure")
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise RuntimeError("Duplicate ownership metadata")
+                result[key] = value
+            return result
+        with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as stream:
+            registry = json.load(stream, object_pairs_hook=unique)
+        after = os.fstat(fd)
+        if (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) != (
+                after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise RuntimeError("Ownership metadata changed during reading")
+    finally:
+        os.close(fd)
+    if (not isinstance(registry, dict) or registry.get("schema") != 1 or
+            registry.get("transaction_state") != "committed" or
+            not isinstance(registry.get("features"), dict)):
+        raise RuntimeError("Installation metadata is invalid")
+    return registry
+
+
+def _presentation_statuses(ui_module, registry, recovery_path, failed=False):
+    statuses = ui_module.safe_status_from_registry(registry)
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
+        feature = registry.get("features", {}).get(name)
+        statuses[number] = ("AVAILABLE" if feature is None else
+                            "INSTALLED" if isinstance(feature, dict) and
+                            feature.get("transaction_state") in ("active", "disabled")
+                            else "UNKNOWN")
+    if failed:
+        statuses = {number: "LOCKED" for number in ui_module.FEATURES}
+    statuses[31] = statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
+    return statuses
+
+
+def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
+    """Render without importing the transaction engine or validating history."""
+    started = MENU_IMPORT_STARTED if startup_started is None else startup_started
+    ui_module = load_installed(os.path.join(app_root, "scripts", "stock-first-ui.py"),
+                               "stock_first_ui")
+    ui = ui_module.TerminalUI()
+    recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
+    try:
+        registry = _presentation_registry(app_root)
+    except (OSError, ValueError, RuntimeError) as error:
+        registry = {}
+        ui.status("WARN", "Installation metadata unavailable: " + str(error))
+    core = registry.get("features", {}).get("stock-first-core", {})
+    version = core.get("version", "UNKNOWN") if isinstance(core, dict) else "UNKNOWN"
+    if not isinstance(version, str) or len(version) > 40 or not version.isprintable():
+        version = "UNKNOWN"
+    info = {"version": version, "stock_integrity": "NOT AUDITED",
+            "state": "PENDING", "cfs": {"status": "PENDING"}}
+    ui.startup_started = started
+    observations = {}
+    observation_started = False
+
+    def collect_observations():
+        # Display only. These results never authorize an operation or replace
+        # its live safety checks. Do not delay the first interactive prompt.
+        try:
+            engine = bootstrap_module or load_installed(
+                os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
+                "stock_first_menu_observations")
+            runtime = engine.detect_menu_runtime(timeout=0.8)
+            result = {"state": runtime.get("state", "UNKNOWN"),
+                      "cfs": runtime.get("cfs", {}),
+                      "runtime_metadata_source": (
+                          "LAST_OBSERVED_MOONRAKER" if runtime.get("source") == "LIVE_MOONRAKER"
+                          else runtime.get("source", "UNAVAILABLE"))}
+            observed = engine.detect_device_identity(engine.load_approved_identity(app_root))
+            for key in ("model", "model_code", "firmware", "architecture", "platform",
+                        "os", "openwrt_version", "firmware_warning"):
+                result[key] = observed.get(key, "UNKNOWN")
+            result["firmware_validation"] = observed.get("firmware_build_validation", "UNKNOWN")
+            result["firmware_validation_source"] = "APPROVED_REFERENCE"
+            result["latest_integrity_record"] = _latest_integrity_record(
+                app_root, registry, engine)
+            observations.update(result)
+        except Exception:
+            # Pending values remain visible until an explicit refresh succeeds.
+            pass
+
+    def start_observations():
+        nonlocal observation_started
+        if not observation_started:
+            observation_started = True
+            import threading
+            try:
+                threading.Thread(target=collect_observations, daemon=True).start()
+            except RuntimeError:
+                pass
+
+    selected = None
+    while True:
+        info.update(observations)
+        choice = ui.menu(info, _presentation_statuses(ui_module, registry, recovery_path,
+                                                      failed=not bool(registry)),
+                         on_prompt=start_observations)
+        ui.startup_started = None
+        if choice == 26 and registry:
+            _show_features(ui, registry)
+            ui.return_to_menu_started = time.perf_counter()
+            continue
+        if choice == 27:
+            ui.status("INFO", "Update information is unavailable; no network check was made.")
+            ui.return_to_menu_started = time.perf_counter()
+            continue
+        if choice in range(6, 24) or choice == 30:
+            ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
+            ui.return_to_menu_started = time.perf_counter()
+            continue
+        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera"}.get(choice)
+        feature = registry.get("features", {}).get(feature_id, {}) if feature_id else {}
+        state = feature.get("transaction_state") if isinstance(feature, dict) else None
+        if state not in ("active", "disabled"):
+            break
+        action = _choose_frontend_action(ui, feature_id, state)
+        if action in (None, "cancel"):
+            ui.return_to_menu_started = time.perf_counter()
+            continue
+        selected = (state, action)
+        break
+    if choice == 0:
+        ui.line("Goodbye.", ui_module.CYAN)
+        return 0
+    bootstrap = bootstrap_module or load_installed(
+        os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "stock_first_bootstrap")
+    if choice == -1:
+        return run(app_root, bootstrap_module=bootstrap)
+    return run(app_root, bootstrap_module=bootstrap, startup_started=started,
+               first_choice=choice, first_action=selected, display_result=observations)
+
+
 def run(app_root, already_verified=False, bootstrap_module=None,
         startup_started=None, bootstrap_import_elapsed=None,
-        bootstrap_dispatch_elapsed=None, menu_import_elapsed=None):
+        bootstrap_dispatch_elapsed=None, menu_import_elapsed=None, first_choice=None,
+        first_action=None, display_result=None):
+    import threading
     run_started = time.perf_counter()
     if startup_started is None:
         startup_started = MENU_IMPORT_STARTED
@@ -97,73 +277,78 @@ def run(app_root, already_verified=False, bootstrap_module=None,
         registry = {}
         ui.status("WARN", "Installation metadata unavailable; ordinary actions blocked.")
     registry_elapsed = time.perf_counter() - phase_started
-    info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED"}
-    # Overlap the single bounded native read with local identity/history work.
-    # This result is for display only and never authorizes an operation.
-    runtime_result = {}
+    if first_choice is None:
+        info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED"}
+        # Overlap the single bounded native read with local identity/history work.
+        # This result is for display only and never authorizes an operation.
+        runtime_result = {}
 
-    def read_runtime():
-        started = time.perf_counter()
+        def read_runtime():
+            started = time.perf_counter()
+            try:
+                runtime_result["value"] = bootstrap.detect_menu_runtime(timeout=0.8)
+            except Exception:
+                runtime_result["value"] = {"state": "UNKNOWN", "cfs": {"status": "UNKNOWN",
+                    "units": "UNKNOWN", "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"},
+                    "source": "UNAVAILABLE"}
+            runtime_result["elapsed"] = time.perf_counter() - started
+
+        runtime_thread = threading.Thread(target=read_runtime, daemon=True)
         try:
-            runtime_result["value"] = bootstrap.detect_menu_runtime(timeout=0.8)
-        except Exception:
-            runtime_result["value"] = {"state": "UNKNOWN", "cfs": {"status": "UNKNOWN",
-                "units": "UNKNOWN", "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"},
-                "source": "UNAVAILABLE"}
-        runtime_result["elapsed"] = time.perf_counter() - started
+            runtime_thread.start()
+        except RuntimeError:
+            runtime_thread = None
+            read_runtime()
+        # Firmware identity includes a bounded native subprocess. Overlap it with
+        # the independent history read while retaining both verified results.
+        identity_result = {}
 
-    runtime_thread = threading.Thread(target=read_runtime, daemon=True)
-    try:
-        runtime_thread.start()
-    except RuntimeError:
-        runtime_thread = None
-        read_runtime()
-    # Firmware identity includes a bounded native subprocess. Overlap it with
-    # the independent history read while retaining both verified results.
-    identity_result = {}
+        def read_identity():
+            started = time.perf_counter()
+            try:
+                approved = bootstrap.load_approved_identity(app_root)
+                identity_result["value"] = bootstrap.detect_device_identity(approved)
+            except (OSError, RuntimeError, ValueError):
+                identity_result["value"] = {}
+            finally:
+                identity_result["elapsed"] = time.perf_counter() - started
 
-    def read_identity():
-        started = time.perf_counter()
+        identity_thread = threading.Thread(target=read_identity, daemon=True)
         try:
-            approved = bootstrap.load_approved_identity(app_root)
-            identity_result["value"] = bootstrap.detect_device_identity(approved)
-        except (OSError, RuntimeError, ValueError):
-            identity_result["value"] = {}
-        finally:
-            identity_result["elapsed"] = time.perf_counter() - started
-
-    identity_thread = threading.Thread(target=read_identity, daemon=True)
-    try:
-        identity_thread.start()
-    except RuntimeError:
-        identity_thread = None
-        read_identity()
-    # A recorded check is displayed separately and explicitly as historical;
-    # it never changes the current comprehensive-audit status or operation guards.
-    info["stock_integrity_source"] = "NOT_RUN_THIS_SESSION"
-    phase_started = time.perf_counter()
-    info["latest_integrity_record"] = _latest_integrity_record(
-        app_root, registry, bootstrap)
-    integrity_history_elapsed = time.perf_counter() - phase_started
-    if identity_thread is not None:
-        identity_thread.join()
-    observed = identity_result.get("value", {})
-    for key in ("model", "model_code", "firmware", "architecture",
-                "platform", "os", "openwrt_version", "firmware_warning"):
-        info[key] = observed.get(key, "UNKNOWN")
-    info["firmware_validation"] = observed.get("firmware_build_validation", "UNKNOWN")
-    if observed:
-        info["firmware_validation_source"] = "APPROVED_REFERENCE"
-    identity_elapsed = identity_result["elapsed"]
-    if runtime_thread is not None:
-        runtime_thread.join()
-    runtime = runtime_result["value"]
-    info["state"] = runtime.get("state", "UNKNOWN")
-    info["cfs"] = runtime.get("cfs", {"status": "UNKNOWN",
-                     "units": "UNKNOWN", "filament_slots": "UNKNOWN",
-                     "api": "UNAVAILABLE"})
-    info["runtime_metadata_source"] = runtime.get("source", "UNAVAILABLE")
-    runtime_elapsed = runtime_result["elapsed"]
+            identity_thread.start()
+        except RuntimeError:
+            identity_thread = None
+            read_identity()
+        # A recorded check is displayed separately and explicitly as historical;
+        # it never changes the current comprehensive-audit status or operation guards.
+        info["stock_integrity_source"] = "NOT_RUN_THIS_SESSION"
+        phase_started = time.perf_counter()
+        info["latest_integrity_record"] = _latest_integrity_record(
+            app_root, registry, bootstrap)
+        integrity_history_elapsed = time.perf_counter() - phase_started
+        if identity_thread is not None:
+            identity_thread.join()
+        observed = identity_result.get("value", {})
+        for key in ("model", "model_code", "firmware", "architecture",
+                    "platform", "os", "openwrt_version", "firmware_warning"):
+            info[key] = observed.get(key, "UNKNOWN")
+        info["firmware_validation"] = observed.get("firmware_build_validation", "UNKNOWN")
+        if observed:
+            info["firmware_validation_source"] = "APPROVED_REFERENCE"
+        identity_elapsed = identity_result["elapsed"]
+        if runtime_thread is not None:
+            runtime_thread.join()
+        runtime = runtime_result["value"]
+        info["state"] = runtime.get("state", "UNKNOWN")
+        info["cfs"] = runtime.get("cfs", {"status": "UNKNOWN",
+                         "units": "UNKNOWN", "filament_slots": "UNKNOWN",
+                         "api": "UNAVAILABLE"})
+        info["runtime_metadata_source"] = runtime.get("source", "UNAVAILABLE")
+        runtime_elapsed = runtime_result["elapsed"]
+    else:
+        info = {"version": bootstrap.APP_VERSION, "stock_integrity": "NOT AUDITED",
+                "state": "PENDING", "cfs": {"status": "PENDING"}}
+        identity_elapsed = runtime_elapsed = integrity_history_elapsed = 0.0
     # Avoid adding an IP discovery subprocess to routine menu startup.
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
@@ -182,25 +367,55 @@ def run(app_root, already_verified=False, bootstrap_module=None,
         statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
         statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     logs = "/mnt/UDISK/printer_data/logs"
-    ui.progress("[TIME] Menu module loading: {:.3f}s".format(module_load_elapsed))
-    if bootstrap_import_elapsed is not None:
-        ui.progress("[TIME] Bootstrap initialization to menu dispatch: {:.3f}s".format(
-            max(0.0, bootstrap_import_elapsed)))
-    if bootstrap_dispatch_elapsed is not None:
-        ui.progress("[TIME] Bootstrap menu preparation: {:.3f}s".format(
-            max(0.0, bootstrap_dispatch_elapsed)))
-    ui.progress("[TIME] Menu script import: {:.3f}s".format(
-        max(0.0, menu_import_elapsed)))
-    ui.progress("[TIME] Registry metadata: {:.3f}s".format(registry_elapsed))
-    ui.progress("[TIME] Firmware/build identity: {:.3f}s".format(identity_elapsed))
-    ui.progress("[TIME] Live printer/CFS metadata: {:.3f}s".format(runtime_elapsed))
-    ui.progress("[TIME] Validated integrity history metadata: {:.3f}s".format(
-        integrity_history_elapsed))
-    ui.progress("[TIME] Menu startup to first render: {:.3f}s".format(
-        time.perf_counter() - startup_started))
-    ui.startup_started = startup_started
+    if first_choice is None:
+        ui.progress("[TIME] Menu module loading: {:.3f}s".format(module_load_elapsed))
+        if bootstrap_import_elapsed is not None:
+            ui.progress("[TIME] Bootstrap initialization to menu dispatch: {:.3f}s".format(
+                max(0.0, bootstrap_import_elapsed)))
+        if bootstrap_dispatch_elapsed is not None:
+            ui.progress("[TIME] Bootstrap menu preparation: {:.3f}s".format(
+                max(0.0, bootstrap_dispatch_elapsed)))
+        ui.progress("[TIME] Menu script import: {:.3f}s".format(
+            max(0.0, menu_import_elapsed)))
+        ui.progress("[TIME] Registry metadata: {:.3f}s".format(registry_elapsed))
+        ui.progress("[TIME] Firmware/build identity: {:.3f}s".format(identity_elapsed))
+        ui.progress("[TIME] Live printer/CFS metadata: {:.3f}s".format(runtime_elapsed))
+        ui.progress("[TIME] Validated integrity history metadata: {:.3f}s".format(
+            integrity_history_elapsed))
+        ui.progress("[TIME] Menu startup to first render: {:.3f}s".format(
+            time.perf_counter() - startup_started))
+        ui.startup_started = startup_started
+    else:
+        ui.startup_started = None
+    pending_choice = first_choice
+    pending_action = first_action
+    live_result = {} if display_result is None else display_result
+    if first_choice is not None and display_result is None:
+        def collect_display_status():
+            try:
+                runtime = bootstrap.detect_menu_runtime(timeout=0.8)
+                live_result.update(state=runtime.get("state", "UNKNOWN"),
+                    cfs=runtime.get("cfs", {}), runtime_metadata_source=runtime.get("source", "UNAVAILABLE"))
+                observed = bootstrap.detect_device_identity(bootstrap.load_approved_identity(app_root))
+                for key in ("model", "model_code", "firmware", "architecture", "platform",
+                            "os", "openwrt_version", "firmware_warning"):
+                    live_result[key] = observed.get(key, "UNKNOWN")
+                live_result["firmware_validation"] = observed.get("firmware_build_validation", "UNKNOWN")
+                if observed:
+                    live_result["firmware_validation_source"] = "APPROVED_REFERENCE"
+                live_result["latest_integrity_record"] = _latest_integrity_record(app_root, registry, bootstrap)
+            except Exception:
+                live_result.setdefault("state", "UNKNOWN")
+        threading.Thread(target=collect_display_status, daemon=True).start()
     while True:
-        choice = ui.menu(info, statuses)
+        if pending_choice is not None:
+            choice, pending_choice = pending_choice, None
+        else:
+            info.update(live_result)
+            choice = ui.menu(info, statuses)
+        selected, pending_action = pending_action, None
+        if choice == -1:
+            return run(app_root, bootstrap_module=bootstrap)
         if choice == 0:
             ui.line("Goodbye.", ui_module.CYAN)
             return 0
@@ -246,15 +461,16 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             registry, statuses = _timed_operation(
                 ui, "Fluidd operation", lambda: _frontend_menu_action(
                     choice, ui, app_root, bootstrap, ui_module,
-                    registry, statuses))
+                    registry, statuses, selected=selected))
         elif choice == 4:
             registry, statuses = _timed_operation(
                 ui, "Mainsail operation", lambda: _frontend_menu_action(
                     choice, ui, app_root, bootstrap, ui_module,
-                    registry, statuses))
+                    registry, statuses, selected=selected))
         elif choice == 5:
             registry, statuses = _run_camera_operation(
-                ui, choice, app_root, bootstrap, ui_module, registry, statuses)
+                ui, choice, app_root, bootstrap, ui_module, registry, statuses,
+                selected=selected)
         elif choice == 24:
             _timed_operation(ui, "Klipper log viewer",
                              lambda: _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log"))
@@ -304,11 +520,12 @@ def _timed_operation(ui, label, callback):
 
 
 def _run_camera_operation(ui, choice, app_root, bootstrap, ui_module,
-                          registry, statuses):
+                          registry, statuses, selected=None):
     try:
         return _timed_operation(
             ui, "Camera operation", lambda: _frontend_menu_action(
-                choice, ui, app_root, bootstrap, ui_module, registry, statuses))
+                choice, ui, app_root, bootstrap, ui_module, registry, statuses,
+                selected=selected))
     except KeyboardInterrupt:
         ui.status("WARN", "Camera action interrupted at a safe boundary; "
                   "rechecking recorded feature state before showing the menu.")
@@ -317,8 +534,10 @@ def _run_camera_operation(ui, choice, app_root, bootstrap, ui_module,
 
 
 def _frontend_menu_action(choice, ui, app_root, bootstrap, ui_module,
-                          registry, statuses):
-    result = _dispatch_frontend_action(choice, ui, app_root, bootstrap)
+                          registry, statuses, selected=None):
+    result = (_dispatch_frontend_action(choice, ui, app_root, bootstrap, selected)
+              if selected is not None else
+              _dispatch_frontend_action(choice, ui, app_root, bootstrap))
     if result is _NO_STATE_CHANGE:
         return registry, statuses
     return _refresh_frontend_statuses(
@@ -463,7 +682,12 @@ def _feature_runtime_healthy(app_root, lifecycle, ui=None):
         return False
 
 
-def _dispatch_frontend_action(choice, ui, app_root, bootstrap):
+def _dispatch_frontend_action(choice, ui, app_root, bootstrap, selected=None):
+    handlers = {3: _fluidd_action, 4: _mainsail_action, 5: _camera_action}
+    if choice not in handlers:
+        raise ValueError("Not a supported frontend menu option")
+    if selected is not None:
+        return handlers[choice](ui, app_root, bootstrap, selected=selected)
     if choice == 3:
         return _fluidd_action(ui, app_root, bootstrap)
     if choice == 4:
@@ -473,7 +697,7 @@ def _dispatch_frontend_action(choice, ui, app_root, bootstrap):
     raise ValueError("Not a supported frontend menu option")
 
 
-def _camera_action(ui, app_root, bootstrap):
+def _camera_action(ui, app_root, bootstrap, selected=None):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     try:
@@ -487,14 +711,7 @@ def _camera_action(ui, app_root, bootstrap):
         state = feature.get("transaction_state") if feature else "absent"
         if state not in ("absent", "disabled", "active"):
             raise RuntimeError("Camera ownership state is not safe to manage.")
-        if state == "active":
-            ui.line("Camera actions: health, disable, update/repair, remove, cancel")
-            action = _read_feature_action(ui, ("health", "disable", "repair", "remove"))
-        elif state == "disabled":
-            ui.line("Camera actions: activate, update/repair, remove, cancel")
-            action = _read_feature_action(ui, ("activate", "repair", "remove"))
-        else:
-            action = "install"
+        action = _choose_frontend_action(ui, "camera", state, selected)
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
         ui.status("INFO", "Verifying selected operation...")
@@ -547,7 +764,7 @@ def _camera_action(ui, app_root, bootstrap):
         ui.status("WARN", str(error))
 
 
-def _fluidd_action(ui, app_root, bootstrap):
+def _fluidd_action(ui, app_root, bootstrap, selected=None):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     try:
@@ -561,14 +778,7 @@ def _fluidd_action(ui, app_root, bootstrap):
         state = feature.get("transaction_state") if feature else "absent"
         if state not in ("absent", "disabled", "active"):
             raise RuntimeError("Fluidd ownership state is not safe to manage.")
-        if state == "active":
-            ui.line("Fluidd actions: health, disable, update, remove, cancel")
-            action = _read_feature_action(ui, ("health", "disable", "update", "remove"))
-        elif state == "disabled":
-            ui.line("Fluidd actions: activate, update, remove, cancel")
-            action = _read_feature_action(ui, ("activate", "update", "remove"))
-        else:
-            action = "install"
+        action = _choose_frontend_action(ui, "fluidd", state, selected)
 
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
@@ -613,7 +823,7 @@ def _fluidd_action(ui, app_root, bootstrap):
         ui.status("WARN", str(error))
 
 
-def _mainsail_action(ui, app_root, bootstrap):
+def _mainsail_action(ui, app_root, bootstrap, selected=None):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     phase_started = time.perf_counter()
@@ -629,14 +839,7 @@ def _mainsail_action(ui, app_root, bootstrap):
         if state not in ("absent", "disabled", "active"):
             raise RuntimeError("Mainsail ownership state is not safe to manage.")
         _report_phase(ui, "Mainsail initial registry metadata", phase_started)
-        if state == "active":
-            ui.line("Mainsail actions: health, disable, update, remove, cancel")
-            action = _read_feature_action(ui, ("health", "disable", "update", "remove"))
-        elif state == "disabled":
-            ui.line("Mainsail actions: activate, update, remove, cancel")
-            action = _read_feature_action(ui, ("activate", "update", "remove"))
-        else:
-            action = "install"
+        action = _choose_frontend_action(ui, "mainsail", state, selected)
 
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
@@ -683,6 +886,28 @@ def _mainsail_action(ui, app_root, bootstrap):
     except Exception as error:
         ui.status("FAIL", "Mainsail operation failed; verify recovery before retrying.")
         ui.status("WARN", str(error))
+
+
+def _choose_frontend_action(ui, feature_id, state, selected=None):
+    """Render from recorded state; revalidate a selection before any action."""
+    choices = (("health", "disable", "repair" if feature_id == "camera" else "update", "remove")
+               if state == "active" else
+               ("activate", "repair" if feature_id == "camera" else "update", "remove")
+               if state == "disabled" else ("install",))
+    if selected is not None:
+        expected, action = selected
+        if expected != state or action not in choices:
+            raise RuntimeError("The feature state changed; reopen the menu.")
+        return action
+    if state == "absent":
+        return "install"
+    if state not in ("active", "disabled"):
+        raise RuntimeError("Feature ownership state is not safe to manage.")
+    label = "Camera" if feature_id == "camera" else feature_id.capitalize()
+    displayed = ["update/repair" if feature_id == "camera" and item == "repair" else item
+                 for item in choices]
+    ui.line(label + " actions: " + ", ".join(displayed) + ", cancel")
+    return _read_feature_action(ui, choices)
 
 
 def _read_feature_action(ui, choices):
@@ -750,6 +975,7 @@ def _tail(ui, path, title):
     ui.line(title, "\033[96m")
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as stream:
+            from collections import deque
             lines = deque(stream, maxlen=50)
         for line in lines:
             ui.line(_redact_log_line(line.rstrip("\n")))
@@ -760,8 +986,11 @@ def _tail(ui, path, title):
 
 def _show_features(ui, registry):
     for feature_id, feature in sorted(registry["features"].items()):
-        ui.status("OK", "{} v{} is installed and registry-verified.".format(
-            feature_id, feature["version"]))
+        if not isinstance(feature, dict):
+            continue
+        ui.status("INFO", "{} v{} — recorded state {} (runtime not checked).".format(
+            feature_id, feature.get("version", "UNKNOWN"),
+            feature.get("transaction_state", "UNKNOWN")))
 
 
 def _firmware_summary(ui, app_root, bootstrap=None):
@@ -865,7 +1094,7 @@ if __name__ == "__main__":
         print("Menu requires the installed Helper Script directory.", file=sys.stderr)
         sys.exit(2)
     try:
-        sys.exit(run(sys.argv[1], already_verified=False))
+        sys.exit(run_fast(sys.argv[1]))
     except Exception:
         print("The Helper Script menu could not verify its installation.", file=sys.stderr)
         sys.exit(1)

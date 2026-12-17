@@ -1,5 +1,18 @@
 # Architecture decisions
 
+## Scoped live verification and interactive startup — 17 December 2026
+
+Use the approved ROM manifest only with a verified live build identity and an
+unambiguous read-only ROM mount. Continue live native checks, and reuse only
+transaction-bound unchanged code hashes with matching open-file and mount
+identities. Keep comprehensive audits and recovery fail-closed. Core source
+hashes are bound to staged bytes; unchanged service checks may overlap the
+post-publication stock scan. No unrelated native service is restarted.
+
+Render the first menu from secure metadata. Collect read-only observations after
+the prompt without granting operation authority, and label them as last observed.
+See [the critical-path budget](../fundamental-performance-architecture.md).
+
 ## Shared registry and history work — v65
 
 Journal-bound service state changes verify the affected feature. A disabled

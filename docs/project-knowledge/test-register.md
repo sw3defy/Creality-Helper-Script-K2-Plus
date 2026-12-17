@@ -1,5 +1,18 @@
 # Test and validation register
 
+## Core 0.3.63-dev / recovery v66 — offline architecture correction
+
+| Check | Result | Scope |
+|---|---|---|
+| Scoped verification and menu | PASS | Nine focused Linux fixture cases cover mount invalidation, changed code/configuration, reference digests, secure menu metadata and nonblocking observations. No physical timing claim. |
+| Core transaction | PASS | Focused synthetic update, changed-package rejection, v65-to-v66 retained recovery, service impact and interrupted relocation cases passed. The v65-to-v66 fixture replaced an obsolete v63-to-v66 test after its expected version guard rejected the gap. |
+| Existing UI | PASS | 48 focused UI cases passed in the earlier offline run. A later menu-test invocation mistyped one test name, then the intended test passed. |
+| Physical performance | NOT RUN | No printer contact or installation. v65 remains the physical baseline. Startup, feature operations and core timing require separate authorization. |
+
+The full regression suite runs in existing GitHub CI. HFR remains 2/3 because
+this is an offline development correction. Timing estimates and their assumptions
+are recorded in [the architecture budget](../fundamental-performance-architecture.md).
+
 ## v65 controlled deployment — 17 December 2026
 
 | Check | Result | Scope |
