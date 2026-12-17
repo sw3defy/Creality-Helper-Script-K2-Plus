@@ -1,8 +1,22 @@
-## Mandatory performance limits - active writer
+## Mandatory performance limits — closeout
 
-- Writer: Codex active. Starting branch development/stock-first, HEAD 2313428c36a48f2a2e4b79d3aa40084ea8bef16f; tracked checkout clean and matching origin.
-- Owner superseded all previous maximums with the former preferred targets. Offline shared-engine correction and policy update only. No physical deployment, printer access or hardware operations authorized.
-- Next: use v63 retained timings to correct shared overhead, update requirements and run focused tests and existing CI. Preserve recovery, ownership and stock safety guards.
+- Writer slot released on publication of this closeout. Codex completed the
+  offline correction on development/stock-first. Source b346e6654516c56422ed126c02d29f1b43bd22ca
+  includes the CI fixture corrections following c3b553acce268609853435866e932daece564bf7.
+- [CI run 50004182155](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50004182155)
+  passed 533 tests on each of Python 3.9.25 and 3.15.2. The first run failed
+  stale version fixtures and a readiness mock; targeted corrections passed.
+- Prepared 0.3.61-dev / v64 archive from b346e66, 214450 bytes, SHA-256
+  1d7187905c11ced7c81d3a8c3de82dda074bddeffc26c211af23f10d254c6e0d.
+  Component digest bf9f799ce461bf05d6225c02e7d7aedc2694f43b123e7c530552119b0c56f886.
+  Archive, 26 components, syntax and v63-to-v64 metadata verified offline.
+- No printer contact, transfer, installation or hardware operation occurred.
+  Last reported installed baseline remains 0.3.60-dev / v63. No transaction
+  was started. HFR remains 1/3.
+- Next action is independent review of the remaining mandatory timing gaps.
+  The v63 scoped checks alone took 43.816 s. The v64 savings and 30 s core /
+  15 s feature limits remain unverified on hardware. No physical deployment
+  is authorized by this closeout. Option 06 remains on hold.
 
 ## MA05 v63 physical acceptance - closeout
 

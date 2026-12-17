@@ -8,9 +8,15 @@
 | Focused Linux tests | PASS | 11 tests in 0.437 s on Python 3.14.4 x86_64; includes ROM cache invalidation, changed checker rejection, scoped readiness, recovery migration and menu metadata. |
 | Local benchmark | PRELIMINARY | Recovery validation median 0.0885 s to 0.0450 s; bootstrap process/import median 0.0660 s to 0.0466 s. No physical performance pass. |
 
+[CI run 50004182155](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50004182155)
+passed 533 tests per job on Python 3.9.25 (39.303 s) and 3.15.2 (44.499 s).
+The initial run failed five stale fixture/mock expectations; the corrected
+run passed. The 214450-byte v64 archive from b346e6654516c56422ed126c02d29f1b43bd22ca
+has SHA-256 1d7187905c11ced7c81d3a8c3de82dda074bddeffc26c211af23f10d254c6e0d
+and component digest bf9f799ce461bf05d6225c02e7d7aedc2694f43b123e7c530552119b0c56f886.
+Archive contents, syntax and v63-to-v64 metadata passed offline verification.
 No printer contact or installation occurred. HFR remains 1/3 because this
-is a development correction and policy update. CI and the exact candidate
-identity are recorded in the handover after publication.
+is a development correction and policy update. Physical timing remains open.
 
 ## MA05 - v63 controlled physical acceptance - 17 December 2026
 
