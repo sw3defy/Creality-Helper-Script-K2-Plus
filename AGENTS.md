@@ -1,5 +1,33 @@
 # Permanent development rules
 
+## Mandatory performance limits — owner decision, 17 December 2026
+
+These limits supersede all earlier preferred and maximum times for the listed
+operations. They apply to every existing and future option.
+
+| Operation | Mandatory maximum |
+|---|---:|
+| Main menu startup | 1 s |
+| Submenu startup | 0.2 s |
+| Return to menu | 0.2 s |
+| Feature install, activation, deactivation, update, repair or removal | 15 s |
+| Core update | 30 s |
+| First installation | 60 s |
+
+Measure from the requested operation through the next usable menu prompt.
+Include local preparation, validation, extraction, publication, service work,
+cleanup and rendering. Report external downloads and transfers separately, and
+exclude user input wait. Never move a measurement boundary to obtain a pass.
+Health checks remain scoped and within their existing 5 s maximum.
+
+Optimize the shared engine and reuse verified results only within a valid,
+unchanged transaction. Preserve stock integrity, ownership, authentication,
+durability and independent rollback. Do not increase timeouts or skip safeguards.
+Record an exceeded limit as a failure. When a limit cannot be met safely, identify
+the demonstrated bottleneck and propose a practical solution. Offline timings
+are preliminary and do not establish printer acceptance. Consolidate fixes before
+preparing a package and use focused tests and existing CI.
+
 ## Project knowledge record
 
 - Before starting a development assignment, read all six documents in
@@ -631,7 +659,7 @@ requested allocation is implemented.
 
 Stock First, Native First, Add-ons Second, Always Reversible, Remove Unnecessary Complexity.
 
-Routine feature operations must use operation-scoped verification of affected files, ownership, relevant native dependencies, transaction state and applicable idle/safety predicates. Retain the full stock integrity checker for initial reference validation, explicit audits, firmware changes, recovery when required, and escalation on unexpected integrity evidence. Do not repeatedly audit unrelated firmware references during normal feature operations. Do not replace existing guards until equivalent scoped protection and rollback behavior are implemented and tested. Read-only submenu navigation must not perform full audits. Provide truthful progress, current activity and elapsed time throughout long operations; use an activity indicator when a percentage is not measurable. Targets on physical hardware: startup <=3 s, submenu <=1 s, health <=5 s, feature install/update/repair/remove <=60 s excluding external downloads and user input, enable/disable <=15 s, first installation and core update <=120 s. These are acceptance targets, not verified results. Preserve native camera, Moonraker and motion safety. No deployment or interruption of an active transaction merely to apply these changes.
+Routine feature operations must use operation-scoped verification of affected files, ownership, relevant native dependencies, transaction state and applicable idle/safety predicates. Retain the full stock integrity checker for initial reference validation, explicit audits, firmware changes, recovery when required, and escalation on unexpected integrity evidence. Do not repeatedly audit unrelated firmware references during normal feature operations. Do not replace existing guards until equivalent scoped protection and rollback behavior are implemented and tested. Read-only submenu navigation must not perform full audits. Provide truthful progress, current activity and elapsed time throughout long operations; use an activity indicator when a percentage is not measurable. The mandatory performance limits above govern all operations. These are acceptance limits, not verified results. Preserve native camera, Moonraker and motion safety. No deployment or interruption of an active transaction merely to apply these changes.
 
 ## Mandatory performance instrumentation
 

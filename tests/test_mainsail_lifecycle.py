@@ -1,6 +1,7 @@
 import hashlib
 import base64
 import importlib.util
+import urllib.request
 import importlib.machinery
 import json
 import pathlib
@@ -34,6 +35,42 @@ service = load("mainsail_lifecycle_test", ROOT / "scripts/stock-first-feature-se
 bootstrap = load("mainsail_bootstrap_test", ROOT / "scripts/stock-first-bootstrap.py")
 integrity = load("mainsail_integrity_test", ROOT / "scripts/integrity/stock-integrity-check.py")
 mainsail_server = load("mainsail_server_test", ROOT / "features/mainsail/server.py")
+
+
+class ScopedStockCheckTests(unittest.TestCase):
+    def test_rom_reuse_is_limited_to_an_unchanged_readonly_mount(self):
+        cache = {}
+        def collect(path, entries, prefix):
+            entries[path[len(prefix):]] = {"path": path}
+        with mock.patch.object(integrity, "ROOTS", ("/native",)), \
+                mock.patch.object(integrity, "collect", side_effect=collect) as scan, \
+                mock.patch.object(integrity, "readonly_rom_identity",
+                                  side_effect=["mount-a", "mount-a", "mount-a",
+                                               "mount-b", "mount-b", None, None]):
+            first = integrity.collect_rom_reference(cache)
+            self.assertIs(integrity.collect_rom_reference(cache), first)
+            self.assertIsNot(integrity.collect_rom_reference(cache), first)
+            integrity.collect_rom_reference(cache)
+            integrity.collect_rom_reference(cache)
+            self.assertEqual(scan.call_count, 4)
+            self.assertEqual(cache, {})
+
+    def test_rom_mount_change_during_scan_fails_closed(self):
+        with mock.patch.object(integrity, "ROOTS", ("/native",)), \
+                mock.patch.object(integrity, "collect"), \
+                mock.patch.object(integrity, "readonly_rom_identity",
+                                  side_effect=["mount-a", "mount-b"]):
+            with self.assertRaisesRegex(RuntimeError, "ROM mount changed"):
+                integrity.collect_rom_reference({})
+
+    def test_update_checker_rejects_changed_code(self):
+        with tempfile.TemporaryDirectory() as root:
+            checker = pathlib.Path(root) / "scripts/integrity/stock-integrity-check.py"
+            checker.parent.mkdir(parents=True)
+            checker.write_text("changed", encoding="utf-8")
+            session = bootstrap.ScopedStockCheckSession(root, "0" * 64)
+            with self.assertRaisesRegex(RuntimeError, "checker changed"):
+                session.check(str(checker), [])
 
 
 class MainsailNativeProxyTests(unittest.TestCase):
@@ -820,7 +857,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
 
             service_spec = importlib.machinery.ModuleSpec("mainsail_health", Loader())
             calls = []
-            with (mock.patch.object(bootstrap.urllib.request, "urlopen", open_url),
+            with (mock.patch.object(urllib.request, "urlopen", open_url),
                   mock.patch.object(bootstrap.importlib.util,
                                     "spec_from_file_location", return_value=service_spec)):
                 bootstrap.manage_registered_addon_services(
@@ -946,7 +983,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                                       side_effect=lambda path: 101 if path == str(install) else 102), \
                     mock.patch.object(bootstrap, "_update_mount_identity",
                                       return_value=verified_mount), \
-                    mock.patch.object(bootstrap.urllib.request, "urlopen",
+                    mock.patch.object(urllib.request, "urlopen",
                                       return_value=response):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install),
@@ -1042,7 +1079,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                                     side_effect=lambda path: 101 if path == str(install) else 102),
                   mock.patch.object(bootstrap, "_update_mount_identity",
                                     return_value=verified_mount),
-                  mock.patch.object(bootstrap.urllib.request, "urlopen",
+                  mock.patch.object(urllib.request, "urlopen",
                                     return_value=Response())):
                 bootstrap.manage_registered_addon_services(
                     registry, "stop", install_root=str(install),
@@ -1205,7 +1242,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                                       side_effect=lambda path: 101 if path == str(install) else 102), \
                     mock.patch.object(bootstrap, "_update_mount_identity",
                                       return_value=verified_mount), \
-                    mock.patch.object(bootstrap.urllib.request, "urlopen",
+                    mock.patch.object(urllib.request, "urlopen",
                                       return_value=response):
                 bootstrap.manage_registered_addon_services(
                     registry, "start", install_root=str(install),
@@ -1253,7 +1290,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                         bootstrap.importlib.util, "spec_from_file_location",
                         return_value=spec),
                       mock.patch.object(
-                        bootstrap.urllib.request, "urlopen",
+                        urllib.request, "urlopen",
                         side_effect=AssertionError("HTTP-only fallback used")),
                       mock.patch.object(bootstrap, "secure_file"),
                       mock.patch.object(bootstrap, "load_json_unique",

@@ -1,5 +1,15 @@
 # Development changelog
 
+## Mandatory performance limits — 17 December 2026
+
+- Set mandatory limits of 1 s startup, 0.2 s submenu/return, 15 s feature
+  operations, 30 s core update and 60 s first installation.
+- Prepare 0.3.61-dev / recovery v64 with transaction-scoped ROM reuse,
+  single-pass package metadata validation, reduced repeated readiness reads
+  and overlapping menu metadata work. Active native checks and recovery remain.
+- Focused offline checks pass. The installed v63 timings fail the new limits;
+  v64 physical performance is unverified.
+
 ## Fluidd disable correction — 16 December 2026
 
 - Prepare 0.3.58-dev / recovery v61 to stop the verified Fluidd procd instance

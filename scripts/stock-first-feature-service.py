@@ -1530,6 +1530,10 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                 _report_procd_timing(
                     recovery_manager, "procd start command",
                     time.perf_counter() - start_command_started)
+            # The locked activation already verified this manifest and its
+            # mount. Read its package identity once, not on every readiness poll.
+            expected_package = (None if FEATURE_ID == "fluidd" else
+                _package_sha_from_feature(os.path.join(app_root, FEATURE_REL)))
             deadline = time.monotonic() + health_wait
             health_started = time.perf_counter()
             health_checks = 0
@@ -1539,7 +1543,8 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                         app_root, core, recovery_manager,
                         verified_transaction=True,
                         validated_registry=verified_registry,
-                        verified_mount_identity=transaction_mount_identity):
+                        verified_mount_identity=transaction_mount_identity,
+                        expected_package_sha256=expected_package):
                     _report_procd_timing(
                         recovery_manager, "service readiness",
                         time.perf_counter() - health_started,
@@ -1562,7 +1567,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
 
 def procd_health(app_root, bootstrap, recovery_manager=None, *,
                  verified_transaction=False, validated_registry=None,
-                 verified_mount_identity=None):
+                 verified_mount_identity=None, expected_package_sha256=None):
     try:
         if verified_transaction:
             # Activation holds the operation lock and passes the registry
@@ -1599,7 +1604,13 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
         if FEATURE_ID == "fluidd":
             return _fluidd_route_is_healthy(
                 app_root, bootstrap, registry, verify_content=False)
-        package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
+        if verified_transaction and expected_package_sha256 is not None:
+            if not isinstance(expected_package_sha256, str) or not SHA_RE.fullmatch(
+                    expected_package_sha256):
+                return False
+            package = expected_package_sha256
+        else:
+            package = _package_sha_from_feature(os.path.join(app_root, FEATURE_REL))
         # A listener that has not started cannot be healthy. Avoid scanning
         # the entire process table on each existing readiness retry.
         if not probe_health(RUNTIME_PORT, package):

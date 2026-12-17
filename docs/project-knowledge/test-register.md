@@ -1,5 +1,17 @@
 # Test and validation register
 
+## MA05 — mandatory limits and v64 offline correction
+
+| Check | Result | Scope |
+|---|---|---|
+| v63 physical timings under revised limits | FAIL | Startup 3.061 s, Camera disable 44.641 s, activation 58.415 s, core update 121.530 s excluding transfer and initial preflight. |
+| Focused Linux tests | PASS | 11 tests in 0.437 s on Python 3.14.4 x86_64; includes ROM cache invalidation, changed checker rejection, scoped readiness, recovery migration and menu metadata. |
+| Local benchmark | PRELIMINARY | Recovery validation median 0.0885 s to 0.0450 s; bootstrap process/import median 0.0660 s to 0.0466 s. No physical performance pass. |
+
+No printer contact or installation occurred. HFR remains 1/3 because this
+is a development correction and policy update. CI and the exact candidate
+identity are recorded in the handover after publication.
+
 ## MA05 - v63 controlled physical acceptance - 17 December 2026
 
 | Check | Result | Measured scope |

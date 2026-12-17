@@ -1,5 +1,11 @@
 # MA05 — Native CFS recovery and controlled isolation
 
+## Permanent performance acceptance
+
+All future option work follows the mandatory limits in
+[Master Assignment 01](master-assignment-01-performance-acceptance.md) and
+AGENTS.md. Historical timing criteria below retain their original scope.
+
 **Closed on owner report, 16 December 2026.** The owner found and removed
 stuck white filament and reports the CFS loaded and ready without software
 changes. The planned add-on isolation is cancelled. This does not establish a

@@ -1210,17 +1210,54 @@ def same_config_metadata_except_digest(reference, current):
     return all(reference.get(key) == current.get(key)
                for key in ("type", "mode", "uid", "gid"))
 
-def main():
-    operation_scoped = len(sys.argv) == 6 and sys.argv[5] == "--operation-scoped"
-    if len(sys.argv) != (6 if operation_scoped else 5):
+def readonly_rom_identity():
+    """Return a mount identity only for an unambiguous, read-only ROM mount."""
+    try:
+        info = os.lstat("/rom")
+        if not stat.S_ISDIR(info.st_mode) or not os.statvfs("/rom").f_flag & os.ST_RDONLY:
+            return None
+        with open("/proc/self/mountinfo", encoding="utf-8") as stream:
+            mounts = [line.rstrip("\n") for line in stream
+                      if len(line.split()) >= 6 and
+                      (line.split()[4] == "/rom" or line.split()[4].startswith("/rom/"))]
+        if len(mounts) != 1 or mounts[0].split()[4] != "/rom" or \
+                "ro" not in mounts[0].split()[5].split(","):
+            return None
+        return (info.st_dev, info.st_ino, mounts[0])
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def collect_rom_reference(cache=None):
+    """Reuse only an unchanged read-only mount within one locked update."""
+    identity = readonly_rom_identity() if cache is not None else None
+    if identity is not None and cache.get("identity") == identity:
+        return cache["entries"]
+    entries = {}
+    for root in ROOTS:
+        collect("/rom" + root, entries, "/rom")
+    if identity is not None:
+        if readonly_rom_identity() != identity:
+            raise RuntimeError("ROM mount changed during integrity verification")
+        cache.clear()
+        cache.update(identity=identity, entries=entries)
+    elif cache is not None:
+        cache.clear()
+    return entries
+
+
+def main(argv=None, *, rom_cache=None):
+    argv = sys.argv if argv is None else argv
+    operation_scoped = len(argv) == 6 and argv[5] == "--operation-scoped"
+    if len(argv) != (6 if operation_scoped else 5):
         raise RuntimeError(
             "Usage: checker.py baseline.json baseline.sha256 inventory.json inventory.sha256 [--operation-scoped]"
         )
     if operation_scoped:
         print("[SCOPE] Live native roots and relevant feature state; full reference-library content audit not included")
 
-    baseline_path = os.path.abspath(sys.argv[1])
-    checksum_path = os.path.abspath(sys.argv[2])
+    baseline_path = os.path.abspath(argv[1])
+    checksum_path = os.path.abspath(argv[2])
 
     secure_reference(baseline_path)
     secure_reference(checksum_path)
@@ -1275,10 +1312,7 @@ def main():
 
     print("[PASS] Baseline and build fingerprint")
 
-    rom = {}
-
-    for root in ROOTS:
-        collect("/rom" + root, rom, "/rom")
+    rom = collect_rom_reference(rom_cache if operation_scoped else None)
 
     active = {}
     for root in ROOTS:
@@ -1375,11 +1409,11 @@ def main():
                 ("ADDED", "FIRMWARE", path)
             )
 
-    active_configs = {}
-
-    for path in sorted(configs):
-        if os.path.lexists(path):
-            active_configs[path] = metadata(path)
+    # The complete inventory walk also hashes these protected files.
+    actual_inventory = {}
+    collect(CONFIG_ROOT, actual_inventory)
+    active_configs = {path: actual_inventory[path] for path in configs
+                      if path in actual_inventory}
 
     calibration_difference = False
     reference_printer = configs.get(printer_config_path)
@@ -1399,8 +1433,8 @@ def main():
         counts["VALIDATED_CALIBRATION"] += 1
     compare(config_expected, config_actual, "CONFIG", issues, counts)
 
-    inventory_path = os.path.abspath(sys.argv[3])
-    inventory_checksum = os.path.abspath(sys.argv[4])
+    inventory_path = os.path.abspath(argv[3])
+    inventory_checksum = os.path.abspath(argv[4])
 
     secure_reference(inventory_path)
     secure_reference(inventory_checksum)
@@ -1440,9 +1474,6 @@ def main():
     # The inventory is the complete configuration-directory reference.
     if not set(configs).issubset(expected_inventory):
         raise RuntimeError("Configuration references missing from inventory")
-
-    actual_inventory = {}
-    collect(CONFIG_ROOT, actual_inventory)
 
     inventory_counts = Counter()
     inventory_expected = dict(expected_inventory)
@@ -1524,6 +1555,9 @@ def main():
         "GROUP",
     ):
         print("{}: {}".format(kind, kinds[kind]))
+
+    if rom_cache and rom_cache.get("identity") != readonly_rom_identity():
+        raise RuntimeError("ROM mount changed during integrity verification")
 
     if issues:
         print("")

@@ -1343,6 +1343,30 @@ class ProcdServiceContractTests(unittest.TestCase):
                 verified_transaction=True, validated_registry=registry,
                 verified_mount_identity=mount_identity))
 
+    def test_readiness_reuses_verified_package_only_for_transaction(self):
+        mount = {"device": 77}
+        core = mock.Mock()
+        core._update_mount_identity.return_value = mount
+        with service.feature_profile("mainsail"):
+            registry = {"features": {"mainsail": {
+                "transaction_state": "active",
+                "service_resources": [
+                    {"path": path} for path in service.procd_resource_paths(True)]}}}
+        with service.feature_profile("mainsail"), \
+                mock.patch.object(service, "_package_sha_from_feature",
+                                  side_effect=AssertionError("repeated manifest read")), \
+                mock.patch.object(service, "probe_health", return_value=False) as probe:
+            self.assertFalse(service.procd_health(
+                service.INSTALL_ROOT, core, verified_transaction=True,
+                validated_registry=registry, verified_mount_identity=mount,
+                expected_package_sha256="a" * 64))
+            probe.assert_called_once_with(service.RUNTIME_PORT, "a" * 64)
+            self.assertFalse(service.procd_health(
+                service.INSTALL_ROOT, core, verified_transaction=True,
+                validated_registry=registry, verified_mount_identity=mount,
+                expected_package_sha256="invalid"))
+            self.assertEqual(probe.call_count, 1)
+
     def test_verified_transaction_health_requires_transaction_context(self):
         cases = ((None, {"device": 1}),
                  ({}, None))

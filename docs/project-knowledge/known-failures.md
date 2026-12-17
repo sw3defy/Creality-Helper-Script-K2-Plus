@@ -1,5 +1,13 @@
 # Known failures and recovery findings
 
+## Mandatory performance limits — current physical evidence
+
+The v63 startup was 3.061 s, Camera disable 44.641 s and activation 58.415 s.
+All exceed the new 1 s / 15 s limits. The update took 121.530 s excluding
+transfer, with initial preflight still outside the timer, exceeding the new
+30 s limit. The v64 candidate has no physical timing result. Do not mark
+these limits passed on the strength of offline tests.
+
 ## MA05 - v63 performance gaps - 17 December 2026
 
 Startup took 3.061 s against a 3 s maximum. Camera disable and activation took

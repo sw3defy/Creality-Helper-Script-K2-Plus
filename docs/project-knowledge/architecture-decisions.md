@@ -1,5 +1,16 @@
 # Architecture decisions
 
+## Mandatory performance limits and scoped reuse
+
+The owner’s 17 December limits apply globally. The core update reuses the ROM
+inventory only inside one locked transaction while the read-only mount identity
+remains unchanged. Active native files and configuration are checked again
+after publication. A missing or ambiguous ROM mount identity causes a fresh
+scan; a mount change during verification fails closed. Routine service
+readiness reuses the verified package identity within the activation transaction
+while continuing live mount, listener and process checks. Startup overlaps
+independent identity and history reads and defers operation-only imports.
+
 ## Scoped lifecycle verification and shared update work
 
 During a locked update, reuse the verified source digests and native firmware

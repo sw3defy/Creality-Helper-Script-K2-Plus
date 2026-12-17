@@ -1,5 +1,36 @@
 # Master Assignment 01 — physical performance acceptance procedure
 
+## Mandatory performance limits — owner decision, 17 December 2026
+
+These limits supersede all earlier preferred and maximum times for the listed
+operations. They apply to every existing and future option.
+
+| Operation | Mandatory maximum |
+|---|---:|
+| Main menu startup | 1 s |
+| Submenu startup | 0.2 s |
+| Return to menu | 0.2 s |
+| Feature install, activation, deactivation, update, repair or removal | 15 s |
+| Core update | 30 s |
+| First installation | 60 s |
+
+Measure from the requested operation through the next usable menu prompt.
+Include local preparation, validation, extraction, publication, service work,
+cleanup and rendering. Report external downloads and transfers separately, and
+exclude user input wait. Never move a measurement boundary to obtain a pass.
+Health checks remain scoped and within their existing 5 s maximum.
+
+Optimize the shared engine and reuse verified results only within a valid,
+unchanged transaction. Preserve stock integrity, ownership, authentication,
+durability and independent rollback. Do not increase timeouts or skip safeguards.
+Record an exceeded limit as a failure. When a limit cannot be met safely, identify
+the demonstrated bottleneck and propose a practical solution. Offline timings
+are preliminary and do not establish printer acceptance. Consolidate fixes before
+preparing a package and use focused tests and existing CI.
+
+This section supersedes the older limits in historical results below. The
+current v63 physical results remain evidence of failures under the new limits.
+
 ## Master Assignment 02 addendum — v45 physical result (12 December 2026)
 
 Core 0.3.43-dev / recovery v45 was installed from commit

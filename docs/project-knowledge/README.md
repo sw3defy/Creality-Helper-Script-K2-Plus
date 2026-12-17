@@ -1,5 +1,14 @@
 # Project knowledge
 
+## Mandatory performance limits — 17 December 2026
+
+The owner made the previous preferred times mandatory for all options. Startup
+1 s, submenu and return 0.2 s, all feature lifecycle operations 15 s, core
+update 30 s and first installation 60 s. Include local preparation and
+extraction through the ready menu. See AGENTS.md and the performance acceptance
+procedure. The v63 physical baseline fails several new limits. The v64
+correction is offline only; physical acceptance remains pending.
+
 ## MA05 - v63 physical acceptance
 
 Core 0.3.60-dev / recovery v63 is installed. All add-ons are active and native

@@ -10,24 +10,20 @@ import time
 
 BOOTSTRAP_IMPORT_STARTED = time.perf_counter()
 import contextlib
-import fcntl
 import hashlib
 import importlib.util
 import io
 import json
 import os
 import re
-import shutil
 import socket
 import stat
 import subprocess
-import tempfile
-import urllib.request
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.60-dev"
+APP_VERSION = "0.3.61-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -579,6 +575,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                                      verified_registry=None,
                                      verified_mount_identity=None):
     """Manage exact registered add-on services concurrently and verify each."""
+    import urllib.request
     if action not in ("start", "stop", "verify"):
         raise RuntimeError("Invalid managed service action")
     selected = None if feature_ids is None else set(feature_ids)
@@ -1174,6 +1171,7 @@ def _diagnostic_root(udisk_root):
 
 @contextlib.contextmanager
 def operation_lock(udisk_root):
+    import fcntl
     path = os.path.join(udisk_root, ".stock-first-helper.lock")
     flags = os.O_RDWR | os.O_CREAT
     if hasattr(os, "O_NOFOLLOW"):
@@ -1258,6 +1256,7 @@ def _read_native_firmware_version(system_root="/"):
         except OSError:
             continue
     if executable is None and system_root == "/":
+        import shutil
         candidate = shutil.which("fw_printenv", path=NETWORK_TOOL_PATH)
         if candidate:
             try:
@@ -1443,6 +1442,7 @@ def detect_device_identity(verified_identity=None, system_root="/", runtime=None
 
 
 def _resolve_supported_identity(verified_identity, system_root="/", *, detected=None):
+    import fcntl
     if detected is None:
         detected = detect_device_identity(verified_identity, system_root)
     bundle = _validated_identity_bundle(verified_identity)
@@ -1635,7 +1635,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v63"
+RECOVERY_STORE = "approved-recovery-v64"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1733,31 +1733,38 @@ def verify_retained_recovery(path, key, build_fingerprint):
     return manifest
 
 
-def _package_literal(tree, name):
-    """Read one top-level literal from an incoming bootstrap without executing it."""
+def _package_literals(tree, names):
+    """Validate metadata assignments together in one AST traversal."""
     import ast
-    matches = []
+    names = set(names)
+    matches = {name: [] for name in names}
+    stores = {name: [] for name in names}
     for node in tree.body:
         targets = ([node.target] if isinstance(node, ast.AnnAssign) else
                    node.targets if isinstance(node, ast.Assign) else ())
-        assigned = [target for target in targets
-                    if isinstance(target, ast.Name) and target.id == name]
-        if assigned:
-            matches.extend((node, target) for target in assigned)
-    stored_names = [node for node in ast.walk(tree)
-                    if isinstance(node, ast.Name) and node.id == name and
-                    isinstance(node.ctx, ast.Store)]
-    if (len(matches) != 1 or len(stored_names) != 1 or
-            stored_names[0] is not matches[0][1]):
-        raise RuntimeError(
-            "Incoming recovery package metadata has duplicate or executable assignments.")
-    for node, _target in matches:
-        value = node.value
+        for target in targets:
+            if isinstance(target, ast.Name) and target.id in names:
+                matches[target.id].append((node, target))
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Name) and node.id in names and
+                isinstance(node.ctx, ast.Store)):
+            stores[node.id].append(node)
+    result = {}
+    for name in names:
+        if (len(matches[name]) != 1 or len(stores[name]) != 1 or
+                stores[name][0] is not matches[name][0][1]):
+            raise RuntimeError(
+                "Incoming recovery package metadata has duplicate or executable assignments.")
         try:
-            return ast.literal_eval(value)
+            result[name] = ast.literal_eval(matches[name][0][0].value)
         except (ValueError, TypeError) as error:
             raise RuntimeError(
                 "Incoming recovery package metadata is not a literal.") from error
+    return result
+
+
+def _package_literal(tree, name):
+    return _package_literals(tree, (name,))[name]
 
 
 def _validate_recovery_package(source_root, *, check_syntax=False, source_digests=None):
@@ -1773,10 +1780,12 @@ def _validate_recovery_package(source_root, *, check_syntax=False, source_digest
             # Reuse the parsed bootstrap for syntax validation. Compilation
             # still checks constructs that parsing alone permits at top level.
             compile(tree, source_path, "exec", dont_inherit=True)
-        version = _package_literal(tree, "APP_VERSION")
-        store = _package_literal(tree, "RECOVERY_STORE")
-        support = _package_literal(tree, "RECOVERY_SUPPORT")
-        components = _package_literal(tree, "SOURCE_COMPONENTS")
+        metadata = _package_literals(tree, (
+            "APP_VERSION", "RECOVERY_STORE", "RECOVERY_SUPPORT", "SOURCE_COMPONENTS"))
+        version = metadata["APP_VERSION"]
+        store = metadata["RECOVERY_STORE"]
+        support = metadata["RECOVERY_SUPPORT"]
+        components = metadata["SOURCE_COMPONENTS"]
     except (SyntaxError, ValueError, TypeError) as error:
         raise RuntimeError("Incoming recovery package metadata is invalid.") from error
     match = RECOVERY_STORE_RE.fullmatch(store) if isinstance(store, str) else None
@@ -1927,6 +1936,8 @@ def _sync_directory(path):
 def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
                                rename_noreplace):
     """Publish the complete recovery tree in one rename, leaving the source intact."""
+    import shutil
+    import tempfile
     path = retained_recovery_path(library, key)
     parent = os.path.dirname(path)
     reject_symlink_components(library)
@@ -2233,6 +2244,7 @@ def _classify_cfs_unit(unit):
 
 
 def detect_ip_address():
+    import fcntl
     import struct
     probe = None
     try:
@@ -2275,6 +2287,7 @@ def _valid_ipv4(value):
 
 
 def _network_tool_outputs():
+    import shutil
     commands = []
     for name in ("ip", "ifconfig", "busybox"):
         executable = shutil.which(name, path=NETWORK_TOOL_PATH)
@@ -2359,6 +2372,7 @@ def display_information(stock_integrity="UNKNOWN", verified_identity=None):
 
 def automatic_preflight(udisk_root, source_root, system_root="/",
                         verified_identity=None):
+    import shutil
     verified_identity = verified_identity or _live_firmware_identity(
         source_root, system_root)
     detected = detect_device_identity(verified_identity, system_root)
@@ -2491,6 +2505,7 @@ def _copy_stage_progress(ui, operation, component, stage, started, *,
 
 
 def _copy_components(source_root, stage, *, ui=None, operation="Staging"):
+    import shutil
     components = tuple(SOURCE_COMPONENTS.items())
     bytes_total = sum(os.path.getsize(os.path.join(source_root, *source_rel.split("/")))
                       for source_rel, _target_rel in components)
@@ -2520,6 +2535,7 @@ def _copy_components(source_root, stage, *, ui=None, operation="Staging"):
 
 
 def _copy_reference_state(install, stage, *, ui=None, operation="Staging"):
+    import shutil
     references = []
     for relative in (APPROVED_DIR, CANDIDATE_DIR):
         names = REFERENCE_FILES if relative == APPROVED_DIR else CANDIDATE_FILES
@@ -2823,6 +2839,7 @@ def _feature_tree_digest(path, *, verified_file_digests=None):
 def _restore_scoped_feature_transaction(udisk_root, install, journal_path, *,
                                         recovery_hook=None):
     """Roll back one feature-only journal without replacing the installation."""
+    import shutil
     secure_file(journal_path)
     journal = load_json_unique(journal_path)
     required = {"schema", "kind", "transaction_dir", "feature_id", "action",
@@ -3145,6 +3162,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                         preflight=None, verified_identity=None,
                         incoming_checker=None, post_install_checker=None):
     """Stage and exchange the core while preserving reference bytes exactly."""
+    import shutil
+    import tempfile
     operation_started = time.monotonic()
     ui.progress("Verifying the incoming Helper Script package...")
     package_before, source_digests = _timed_step(
@@ -3174,6 +3193,11 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     if package_after_preflight != package_before:
         raise RuntimeError("Incoming update package changed during preflight.")
 
+    stock_session = None
+    if incoming_checker is None and post_install_checker is None and staged_checker is None:
+        checker_rel = "scripts/integrity/stock-integrity-check.py"
+        stock_session = ScopedStockCheckSession(source_root, source_digests[checker_rel])
+
     def check_with_incoming(path, event="incoming_integrity_check", *,
                             operation_scoped=False):
         if (os.path.abspath(path) == os.path.abspath(install) and
@@ -3196,7 +3220,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             result = run_checker_file(checker_path, reference,
                                       print_output=False, logger=logger,
                                       event=event,
-                                      operation_scoped=operation_scoped)
+                                      operation_scoped=operation_scoped,
+                                      session=stock_session if operation_scoped else None)
         if incoming_checker is not None and logger:
             logger.record(event, {"returncode": result,
                                   "checker_role": "incoming-package"})
@@ -3508,7 +3533,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             if _timed_step(ui, "Post-publication live stock integrity", run_checker,
                            install, print_output=False, logger=logger,
                            event="installed_post_update_integrity_check",
-                           operation_scoped=True) != 0:
+                           operation_scoped=True, session=stock_session) != 0:
                 raise RuntimeError("The updated installation failed post-publication stock integrity.")
             if logger:
                 logger.record("installed_post_update_transaction_verification", {
@@ -3805,6 +3830,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                       staged_checker, startup_checker, preflight, ui, logger,
                       update, update_confirmation, post_install_checker,
                       incoming_checker, reference_confirmation):
+    import shutil
+    import tempfile
     install = os.path.join(udisk_root, APP_NAME)
     if os.path.lexists(os.path.join(udisk_root, FEATURE_UPDATE_JOURNAL)):
         raise RuntimeError("Resume the pending optional feature transaction from independent recovery first.")
@@ -4080,8 +4107,37 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         raise
 
 
+class ScopedStockCheckSession:
+    """Share only verified read-only ROM entries across a locked core update."""
+    def __init__(self, source_root, expected_digest):
+        self.path = os.path.join(source_root, "scripts", "integrity", "stock-integrity-check.py")
+        self.expected_digest = expected_digest
+        self.module = None
+        self.rom_cache = {}
+
+    def check(self, checker, args):
+        if sha256_file(checker) != self.expected_digest:
+            raise RuntimeError("The scoped integrity checker changed during update.")
+        if self.module is None:
+            if os.path.abspath(checker) != os.path.abspath(self.path):
+                raise RuntimeError("The incoming integrity checker was not verified first.")
+            self.module = _import_module(checker, "stock_first_scoped_update_checker")
+        # Resolve the reference helper beside the checker actually being verified.
+        self.module.__file__ = checker
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            try:
+                code = self.module.main(args, rom_cache=self.rom_cache)
+            except Exception as error:
+                print("ERROR:", error)
+                code = 1
+        if code:
+            self.rom_cache.clear()
+        return subprocess.CompletedProcess(args, code, output.getvalue(), "")
+
+
 def run_checker_file(checker, reference, print_output=True, logger=None,
-                     event="integrity_check", *, operation_scoped=False):
+                     event="integrity_check", *, operation_scoped=False, session=None):
     args = [sys.executable, checker,
             os.path.join(reference, REFERENCE_FILES[0]),
             os.path.join(reference, REFERENCE_FILES[1]),
@@ -4089,12 +4145,17 @@ def run_checker_file(checker, reference, print_output=True, logger=None,
             os.path.join(reference, REFERENCE_FILES[3])]
     if operation_scoped:
         args.append("--operation-scoped")
-    args.insert(1, "-B")
-    result = subprocess.run(args, check=False,
-                            stdout=None if print_output else subprocess.PIPE,
-                            stderr=None if print_output else subprocess.PIPE,
-                            text=True,
-                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    if session is not None and operation_scoped:
+        result = session.check(checker, args[1:])
+        if print_output:
+            print(result.stdout, end="")
+    else:
+        args.insert(1, "-B")
+        result = subprocess.run(args, check=False,
+                                stdout=None if print_output else subprocess.PIPE,
+                                stderr=None if print_output else subprocess.PIPE,
+                                text=True,
+                                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
     if logger and not print_output:
         logger.record(event, {
             "returncode": result.returncode,
@@ -4105,12 +4166,12 @@ def run_checker_file(checker, reference, print_output=True, logger=None,
 
 
 def run_checker(app_root, print_output=True, logger=None,
-                event="installed_integrity_check", *, operation_scoped=False):
+                event="installed_integrity_check", *, operation_scoped=False, session=None):
     checker = os.path.join(app_root, "scripts", "integrity",
                            "stock-integrity-check.py")
     reference = os.path.join(app_root, *APPROVED_DIR.split("/"))
     result = run_checker_file(checker, reference, print_output, logger, event,
-                              operation_scoped=operation_scoped)
+                              operation_scoped=operation_scoped, session=session)
     reference_module = os.path.join(app_root, "scripts", "stock-first-reference.py")
     library = os.path.join(os.path.dirname(app_root), "stock-reference")
     try:
@@ -4256,6 +4317,7 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
     Fluidd/Mainsail procd state changes. Their lifecycle caller also performs
     full affected-feature checks before and after this metadata transition.
     """
+    import tempfile
     expected = registry_digest(replacement)
     if approval_digest != expected:
         raise RuntimeError("Registry update approval digest does not match")

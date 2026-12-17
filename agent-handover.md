@@ -1,3 +1,9 @@
+## Mandatory performance limits - active writer
+
+- Writer: Codex active. Starting branch development/stock-first, HEAD 2313428c36a48f2a2e4b79d3aa40084ea8bef16f; tracked checkout clean and matching origin.
+- Owner superseded all previous maximums with the former preferred targets. Offline shared-engine correction and policy update only. No physical deployment, printer access or hardware operations authorized.
+- Next: use v63 retained timings to correct shared overhead, update requirements and run focused tests and existing CI. Preserve recovery, ownership and stock safety guards.
+
 ## MA05 v63 physical acceptance - closeout
 
 - Writer slot released after publication and matching local/remote HEAD. Branch development/stock-first; starting HEAD b003511d9f42403efc81b8a9ed62f21d6b960bef.

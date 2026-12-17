@@ -1,5 +1,11 @@
 # MASTER ASSIGNMENT 05 — OrcaSlicer and CFS incident checkpoint
 
+## Permanent performance acceptance
+
+All future option work follows the mandatory limits in
+[Master Assignment 01](master-assignment-01-performance-acceptance.md) and
+AGENTS.md. Historical timing criteria below retain their original scope.
+
 **Status:** investigation in progress. This document records the current
 evidence boundary; it is not acceptance of Orca printing or CFS behavior.
 

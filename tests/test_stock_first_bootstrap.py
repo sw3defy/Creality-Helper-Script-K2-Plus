@@ -1,4 +1,6 @@
 import importlib.util
+import urllib.request
+import fcntl
 import io
 import hashlib
 import json
@@ -230,9 +232,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         changes = {
             "bin/stock-first-bootstrap.py": (
                 (self.install / "bin/stock-first-bootstrap.py").read_bytes()
-                .replace(b'APP_VERSION = "0.3.60-dev"',
+                .replace(b'APP_VERSION = "0.3.61-dev"',
                          b'APP_VERSION = "0.3.58-dev"')
-                .replace(b'approved-recovery-v63', b'approved-recovery-v61')),
+                .replace(b'approved-recovery-v64', b'approved-recovery-v61')),
         }
         for relative in ("scripts/stock-first-ui.py",
                          "scripts/stock-first-feature-service.py"):
@@ -289,12 +291,31 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(verified["schema"], 2)
         return bridge
 
+    def retained_v62_and_v63(self):
+        library, key, build, old, _ = self.make_prior_recovery_v61()
+        prior = self.retain_recovery_v62_bridge(library, key, build, old)
+        bridge = library / "approved-recovery-v63" / key
+        bridge.parent.mkdir(mode=0o700)
+        shutil.copytree(prior, bridge)
+        path = bridge / "bin/stock-first-bootstrap.py"
+        source = path.read_bytes().replace(b'APP_VERSION = "0.3.59-dev"',
+                                           b'APP_VERSION = "0.3.60-dev"')
+        source = source.replace(b"approved-recovery-v62", b"approved-recovery-v63")
+        path.write_bytes(source)
+        manifest_path = bridge / "manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest.update(recovery_store="approved-recovery-v63", core_version="0.3.60-dev")
+        manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(source).hexdigest()
+        manifest_path.write_bytes(bootstrap.canonical(manifest))
+        bootstrap.verify_retained_recovery(str(bridge), key, build)
+        return library, key, build, prior, bridge
+
     def test_recovery_package_rejects_three_changed_files_under_v61(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
         source = self.recovery_source_package()
         package_bootstrap = source / "scripts/stock-first-bootstrap.py"
         package_bootstrap.write_bytes(package_bootstrap.read_bytes().replace(
-            b"approved-recovery-v63", b"approved-recovery-v61"))
+            b"approved-recovery-v64", b"approved-recovery-v61"))
         for relative in ("scripts/stock-first-ui.py",
                          "scripts/stock-first-feature-service.py"):
             with (source / relative).open("ab") as stream:
@@ -318,22 +339,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap._validate_recovery_package_against_retained(
                 package, "approved-recovery-v61", str(library), key, build)
 
-    def test_recovery_package_v63_uses_verified_v62_bridge_without_replacing_v61(self):
-        library, key, build, old, _current_store = self.make_prior_recovery_v61()
-        bridge = self.retain_recovery_v62_bridge(library, key, build, old)
-        source = self.recovery_source_package()
-        package = bootstrap._validate_recovery_package(str(source))
-        manifest_before = (old / "manifest.json").read_bytes()
-        bridge_manifest_before = (bridge / "manifest.json").read_bytes()
+    def test_recovery_package_v64_preserves_verified_v62_and_v63(self):
+        library, key, build, prior, bridge = self.retained_v62_and_v63()
+        package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
+        before = [(path / "manifest.json").read_bytes() for path in (prior, bridge)]
         result = bootstrap._validate_recovery_package_against_retained(
-            package, "approved-recovery-v61", str(library), key, build)
-        self.assertEqual(package["core_version"], "0.3.60-dev")
-        self.assertEqual(package["recovery_store"], "approved-recovery-v63")
+            package, "approved-recovery-v62", str(library), key, build)
+        self.assertEqual(package["core_version"], "0.3.61-dev")
+        self.assertEqual(package["recovery_store"], "approved-recovery-v64")
         self.assertEqual(len(package["support_digests"]), 17)
-        self.assertEqual(result["schema"], 1)
-        self.assertEqual((old / "manifest.json").read_bytes(), manifest_before)
-        self.assertEqual((bridge / "manifest.json").read_bytes(), bridge_manifest_before)
-        self.assertFalse((library / "approved-recovery-v63" / key).exists())
+        self.assertEqual(result["schema"], 2)
+        self.assertEqual([(path / "manifest.json").read_bytes()
+                          for path in (prior, bridge)], before)
+        self.assertFalse((library / "approved-recovery-v64" / key).exists())
 
     def test_recovery_package_v63_rejects_missing_intermediate_bundle(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
@@ -343,15 +361,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap._validate_recovery_package_against_retained(
                 package, "approved-recovery-v61", str(library), key, build)
 
-    def test_recovery_package_advances_from_retained_v62_to_v63(self):
-        library, key, build, old, _current_store = self.make_prior_recovery_v61()
-        prior = self.retain_recovery_v62_bridge(library, key, build, old)
-        before = (prior / "manifest.json").read_bytes()
+    def test_recovery_package_advances_from_retained_v63_to_v64(self):
+        library, key, build, prior, bridge = self.retained_v62_and_v63()
+        before = (bridge / "manifest.json").read_bytes()
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
         bootstrap._validate_recovery_package_against_retained(
-            package, "approved-recovery-v62", str(library), key, build)
-        self.assertEqual((prior / "manifest.json").read_bytes(), before)
-        self.assertFalse((library / "approved-recovery-v63" / key).exists())
+            package, "approved-recovery-v63", str(library), key, build)
+        self.assertEqual((bridge / "manifest.json").read_bytes(), before)
+        self.assertFalse((library / "approved-recovery-v64" / key).exists())
 
     def test_installed_recovery_store_is_read_from_installed_bootstrap(self):
         root = pathlib.Path(tempfile.mkdtemp(prefix="installed-recovery-meta-"))
@@ -359,20 +376,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap_path = root / "bin/stock-first-bootstrap.py"
         bootstrap_path.parent.mkdir(mode=0o700)
         source = (TESTS.parent / "scripts/stock-first-bootstrap.py").read_bytes()
-        source = source.replace(b'APP_VERSION = "0.3.60-dev"',
+        source = source.replace(b'APP_VERSION = "0.3.61-dev"',
                                 b'APP_VERSION = "0.3.58-dev"')
-        source = source.replace(b'approved-recovery-v63', b'approved-recovery-v61')
+        source = source.replace(b'approved-recovery-v64', b'approved-recovery-v61')
         bootstrap_path.write_bytes(source)
         bootstrap_path.chmod(0o700)
         self.assertEqual(bootstrap._installed_recovery_store(str(root)),
                          "approved-recovery-v61")
 
-    def test_existing_v63_manifest_must_match_incoming_core_version(self):
-        library, key, build, old, _current_store = self.make_prior_recovery_v61()
-        self.retain_recovery_v62_bridge(library, key, build, old)
+    def test_existing_v64_manifest_must_match_incoming_core_version(self):
+        library, key, build, old, bridge = self.retained_v62_and_v63()
         source = self.recovery_source_package()
         package = bootstrap._validate_recovery_package(str(source))
-        candidate = library / "approved-recovery-v63" / key
+        candidate = library / "approved-recovery-v64" / key
         candidate.parent.mkdir(mode=0o700, exist_ok=True)
         shutil.copytree(old, candidate)
         source_by_target = {target: source_rel for source_rel, target
@@ -380,7 +396,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest_path = candidate / "manifest.json"
         manifest = json.loads(manifest_path.read_bytes())
         manifest.update({"schema": 2,
-                         "recovery_store": "approved-recovery-v63",
+                         "recovery_store": "approved-recovery-v64",
                          "core_version": "0.3.59-dev"})
         for target in bootstrap.RECOVERY_SUPPORT:
             source_rel = source_by_target[target]
@@ -393,7 +409,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest_path.write_bytes(bootstrap.canonical(manifest))
         with self.assertRaisesRegex(RuntimeError, "core metadata differs"):
             bootstrap._validate_recovery_package_against_retained(
-                package, "approved-recovery-v61", str(library), key, build)
+                package, "approved-recovery-v62", str(library), key, build)
 
     def test_recovery_package_metadata_rejects_duplicate_assignment(self):
         source = self.recovery_source_package()
@@ -406,8 +422,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         source = self.recovery_source_package()
         path = source / "scripts/stock-first-bootstrap.py"
         path.write_bytes(path.read_bytes().replace(
-            b'APP_VERSION = "0.3.60-dev"',
-            b'APP_VERSION = "0.3.61-dev"', 1))
+            b'APP_VERSION = "0.3.61-dev"',
+            b'APP_VERSION = "0.3.62-dev"', 1))
         with self.assertRaisesRegex(RuntimeError, "package and recovery metadata are inconsistent"):
             bootstrap._validate_recovery_package(str(source))
 
@@ -1308,7 +1324,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         payload = {"result": {"status": {
             "print_stats": {"state": "printing"}, "box": box}}}
         response = io.BytesIO(json.dumps(payload).encode())
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                return_value=response) as urlopen:
             result = bootstrap.detect_menu_runtime(timeout=0.8)
         request = urlopen.call_args.args[0]
@@ -1321,7 +1337,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(result["cfs"]["filament_slots"], 4)
 
     def test_menu_runtime_fails_closed_when_native_query_is_unavailable(self):
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                side_effect=OSError("offline")) as urlopen:
             result = bootstrap.detect_menu_runtime(timeout=0.8)
         self.assertEqual(urlopen.call_count, 1)
@@ -1343,7 +1359,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                "same_material": 1, "map": "private-value",
                "serial_number": "PRIVATE_SERIAL", "uuid": "PRIVATE_UUID",
                "rfid": "PRIVATE_RFID"}
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                return_value=self.cfs_response(box)) as urlopen:
             result = bootstrap.detect_cfs_hardware()
         self.assertEqual(urlopen.call_args.args[0].full_url,
@@ -1363,7 +1379,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                "T2": self.cfs_connected_unit(),
                "T3": self.cfs_unused_unit(),
                "T4": self.cfs_connected_unit()}
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                return_value=self.cfs_response(box)):
             result = bootstrap.detect_cfs_hardware()
         self.assertEqual(result["status"], "CONNECTED")
@@ -1374,7 +1390,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         box = {"enable": 1, "state": "disconnect"}
         box.update({"T{0}".format(index): self.cfs_unused_unit()
                     for index in range(1, 5)})
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                return_value=self.cfs_response(box)):
             result = bootstrap.detect_cfs_hardware()
         self.assertEqual(result["status"], "NO_CFS_CONNECTED")
@@ -1392,7 +1408,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                          "T1": self.cfs_unused_unit()}
         results = []
         for box in (unused, disconnected, contradictory):
-            with mock.patch.object(bootstrap.urllib.request, "urlopen",
+            with mock.patch.object(urllib.request, "urlopen",
                                    return_value=self.cfs_response(box)):
                 results.append(bootstrap.detect_cfs_hardware())
         self.assertEqual([item["status"] for item in results],
@@ -1406,7 +1422,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         results = []
         for box in ({"enable": 1, "state": "connect", "T1": future},
                     {"enable": 1, "state": "connect", "T1": invalid_connect}):
-            with mock.patch.object(bootstrap.urllib.request, "urlopen",
+            with mock.patch.object(urllib.request, "urlopen",
                                    return_value=self.cfs_response(box)):
                 results.append(bootstrap.detect_cfs_hardware())
         self.assertEqual(results[0]["status"], "UNKNOWN")
@@ -1414,13 +1430,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(results[1]["status"], "CONTRADICTORY")
 
     def test_cfs_api_failure_and_missing_box_object_report_unknown(self):
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                side_effect=OSError("Moonraker unavailable")):
             offline = bootstrap.detect_cfs_hardware()
         self.assertEqual(offline["status"], "UNKNOWN")
         self.assertEqual(offline["units"], "UNKNOWN")
         self.assertEqual(offline["api"], "UNAVAILABLE")
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                return_value=io.BytesIO(
                                    b'{"result":{"status":{}}}')):
             absent = bootstrap.detect_cfs_hardware()
@@ -1430,7 +1446,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_cfs_does_not_infer_loaded_filament_from_material_metadata(self):
         box = {"enable": 1, "state": "connect", "filament": 1,
                "T1": self.cfs_connected_unit()}
-        with mock.patch.object(bootstrap.urllib.request, "urlopen",
+        with mock.patch.object(urllib.request, "urlopen",
                                return_value=self.cfs_response(box)):
             result = bootstrap.detect_cfs_hardware()
         self.assertEqual(result["filament_slots"], 4)
@@ -1619,7 +1635,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap.socket, "socket", return_value=probe), \
                 mock.patch.object(bootstrap.socket, "if_nameindex",
                                   return_value=[(1, "lo"), (2, "eth0"), (3, "wlan0")]), \
-                mock.patch.object(bootstrap.fcntl, "ioctl", side_effect=ioctl), \
+                mock.patch.object(fcntl, "ioctl", side_effect=ioctl), \
                 mock.patch.object(bootstrap, "_network_tool_outputs", return_value=[]):
             self.assertEqual(bootstrap.detect_ip_address(), "198.51.100.8")
 
@@ -1667,7 +1683,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             returncode=0, stdout="eth0 Link encap:Ethernet\n inet addr:192.0.2.60\n",
             stderr="")
         which = lambda name, path=None: "/bin/busybox" if name == "busybox" else None
-        with mock.patch.object(bootstrap.shutil, "which", side_effect=which), \
+        with mock.patch.object(shutil, "which", side_effect=which), \
                 mock.patch.object(bootstrap.subprocess, "run", return_value=completed) as run:
             outputs = list(bootstrap._network_tool_outputs())
         self.assertEqual(outputs[0][0], completed.stdout)

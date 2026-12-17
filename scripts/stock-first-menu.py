@@ -118,19 +118,26 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     except RuntimeError:
         runtime_thread = None
         read_runtime()
-    phase_started = time.perf_counter()
+    # Firmware identity includes a bounded native subprocess. Overlap it with
+    # the independent history read while retaining both verified results.
+    identity_result = {}
+
+    def read_identity():
+        started = time.perf_counter()
+        try:
+            approved = bootstrap.load_approved_identity(app_root)
+            identity_result["value"] = bootstrap.detect_device_identity(approved)
+        except (OSError, RuntimeError, ValueError):
+            identity_result["value"] = {}
+        finally:
+            identity_result["elapsed"] = time.perf_counter() - started
+
+    identity_thread = threading.Thread(target=read_identity, daemon=True)
     try:
-        approved = bootstrap.load_approved_identity(app_root)
-        observed = bootstrap.detect_device_identity(approved)
-        for key in ("model", "model_code", "firmware", "architecture",
-                    "platform", "os", "openwrt_version", "firmware_warning"):
-            info[key] = observed.get(key, "UNKNOWN")
-        info["firmware_validation"] = observed.get(
-            "firmware_build_validation", "UNKNOWN")
-        info["firmware_validation_source"] = "APPROVED_REFERENCE"
-    except (OSError, RuntimeError, ValueError):
-        pass
-    identity_elapsed = time.perf_counter() - phase_started
+        identity_thread.start()
+    except RuntimeError:
+        identity_thread = None
+        read_identity()
     # A recorded check is displayed separately and explicitly as historical;
     # it never changes the current comprehensive-audit status or operation guards.
     info["stock_integrity_source"] = "NOT_RUN_THIS_SESSION"
@@ -138,6 +145,16 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     info["latest_integrity_record"] = _latest_integrity_record(
         app_root, registry, bootstrap)
     integrity_history_elapsed = time.perf_counter() - phase_started
+    if identity_thread is not None:
+        identity_thread.join()
+    observed = identity_result.get("value", {})
+    for key in ("model", "model_code", "firmware", "architecture",
+                "platform", "os", "openwrt_version", "firmware_warning"):
+        info[key] = observed.get(key, "UNKNOWN")
+    info["firmware_validation"] = observed.get("firmware_build_validation", "UNKNOWN")
+    if observed:
+        info["firmware_validation_source"] = "APPROVED_REFERENCE"
+    identity_elapsed = identity_result["elapsed"]
     if runtime_thread is not None:
         runtime_thread.join()
     runtime = runtime_result["value"]

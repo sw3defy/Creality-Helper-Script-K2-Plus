@@ -1,5 +1,15 @@
 # Unresolved questions
 
+## Mandatory limits — physical performance remains open
+
+The v64 offline correction requires separate physical authorization before
+measurement. The v63 trace spent 43.816 s in pre/post scoped stock checks.
+The ROM and active portions were not separately timed, so the savings from
+read-only ROM reuse cannot be predicted on the printer. If the 30 s core
+limit remains out of reach, measure the remaining scoped checks and service
+work before proposing a safe correction. No permission to skip stock checks
+or repeat an update solely for profiling is implied.
+
 ## MA05 - v63 performance review pending
 
 Review the remaining startup and inclusive update overruns and Camera lifecycle

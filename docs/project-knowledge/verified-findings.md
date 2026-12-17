@@ -1,5 +1,16 @@
 # Verified findings
 
+## MA05 — v64 offline performance correction
+
+The v63 private trace recorded 21.503 s and 22.313 s for the two scoped stock
+checks, 9.642 s for incoming recovery consistency, and 12.918 s for Camera
+readiness. The v64 source traverses package metadata assignments once and
+avoids a second hash of protected config entries already in the inventory walk.
+A local Linux comparison measured recovery-package validation at 0.0885 s
+versus 0.0450 s and bootstrap process/import at 0.0660 s versus 0.0466 s.
+These workstation medians do not establish printer timings. The installed
+baseline remains 0.3.60-dev / v63.
+
 ## MA05 - v63 physical result - 17 December 2026
 
 The approved 0.3.60-dev / v63 update completed and the installed component
