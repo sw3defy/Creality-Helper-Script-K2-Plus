@@ -1,5 +1,15 @@
 # Test and validation register
 
+## MA05 - v63 preflight, 17 December 2026
+
+Local archive and component digests and recovery metadata matched the approved
+candidate. A read-only native check found standby, zero heater targets, ready
+Moonraker/Klipper, active Fluidd/Mainsail/Camera and no checked transaction
+journals. Retained v61/v62 were present and v63 was absent. Physical idle is
+not established by the native status interface. No transfer or update occurred;
+performance acceptance remains pending.
+
+
 ## MA05 - consolidated performance correction, offline
 
 - Targeted Linux checks: 35 passed in 1.116 s. Initial CI failed three stale

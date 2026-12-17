@@ -1,3 +1,9 @@
+## MA05 v63 acceptance - awaiting physical idle
+
+- Writer slot released. Branch development/stock-first, starting HEAD 017e008d45ecfd57407e50f34cc34f2576139. No transaction or installation was started.
+- Approved 0.3.60-dev / v63 archive and component hashes, 26 components and v62-to-v63 recovery metadata verified locally. Read-only SSH preflight verified installed 0.3.59-dev / v62 and component digest, native standby and zero heater targets, active Fluidd/Mainsail/Camera, native Moonraker ready, HTTP service responses, no checked journals, retained v61/v62 and no v63 conflict.
+- Native status does not establish physical CFS or other mechanical idle. Current owner confirmation is pending. No package was transferred. Next action after confirmation: repeat the immediate read-only gate, perform the one approved guarded update, then one Camera disable/activate cycle and measure startup and ready-menu times. No hardware commands or Option 06.
+
 ## MA05 performance correction - closeout
 
 - Writer slot: released after this closeout is pushed and the local and remote branch match. Branch development/stock-first; candidate source fe94c46b3665204827bfee2525c961b3aa7f00a3.
