@@ -1,3 +1,19 @@
+# Current handover — v68 physical acceptance
+
+- Branch: development/stock-first. Starting HEAD:
+  55a1e8d1d6c61ee8b7ba2d66981ab174ec0bfe1d.
+- One guarded update completed. Core 0.3.65-dev / recovery v68 is installed;
+  approved component digest matched. Native readiness and basic add-on checks
+  passed, including both JPEG snapshots. No checked transaction remains.
+- Performance failed: 97.197 s complete excluding transfer; 1.902 s standalone
+  startup. Both stock checks logged all eight timing fields. See
+  docs/v68-physical-acceptance.md. HFR-005 cadence is now 1/3.
+- No active updater or printer transaction from this assignment. No feature
+  cycles or hardware operations occurred. No v69 was prepared.
+- Next action: review the retained phase timings before any further authorized
+  performance work. Option 06 remains on hold.
+- Writer slot: released on publication and remote verification of this closeout.
+
 ## Verification efficiency — closeout
 
 - Branch `development/stock-first`. Source commit

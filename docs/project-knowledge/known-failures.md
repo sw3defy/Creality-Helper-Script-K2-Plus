@@ -1,3 +1,10 @@
+## v68 performance acceptance — 17 December 2026
+
+Functional checks passed within scope. The 97.197 s complete update and 1.902 s
+standalone startup exceeded their mandatory 30 s and 1 s limits. Scoped stock
+checks totalled 36.163 s. The healthy installation was retained without retry.
+See the [phase evidence](../v68-physical-acceptance.md).
+
 # Known failures and recovery findings
 
 ## Verification performance — target still unverified

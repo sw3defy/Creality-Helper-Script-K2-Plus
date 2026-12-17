@@ -1,3 +1,11 @@
+## v68 physical acceptance — 17 December 2026
+
+Core 0.3.65-dev / recovery v68 is installed. Essential native and add-on
+checks passed, including both JPEG snapshot routes. The complete update
+(97.197 s) and standalone startup (1.902 s) failed the 30 s and 1 s limits.
+See the [physical report](../v68-physical-acceptance.md) for scope and timings.
+No feature cycles or hardware operations were performed.
+
 # Project knowledge
 
 ## Offline verification efficiency candidate — 17 December 2026

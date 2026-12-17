@@ -1,3 +1,11 @@
+## v68 timing evidence — 17 December 2026
+
+The installed design retains live scoped pre/post verification and independent
+recovery. Both checks produced eight structured timing fields in the private log.
+The route/presentation phase before publication and ROM scope after publication
+were the largest measured phases. No additional scan or architectural change
+was made. The measurements do not establish the underlying cause of those costs.
+
 # Architecture decisions
 
 ## Efficient descriptor verification — offline candidate

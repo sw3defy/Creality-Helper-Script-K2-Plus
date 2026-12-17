@@ -1,3 +1,11 @@
+## v68 performance follow-up — 17 December 2026
+
+The measured pre-publication route/presentation phase (10.281190 s) and
+post-publication ROM scope (10.877989 s) need source-level attribution.
+Standalone launch exceeded the internal menu timer by 1.259 s; the difference
+is not yet decomposed. No new physical operation or v69 package is authorized
+by this report. Use the retained timing evidence before proposing a correction.
+
 # Unresolved questions
 
 ## Verification efficiency — remaining target evidence

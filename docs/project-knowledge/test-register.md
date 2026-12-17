@@ -1,3 +1,15 @@
+## v68 controlled physical acceptance — 17 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Package and update | PASS | One guarded v67→v68 update; approved archive and installed component digest matched. |
+| Native and add-ons | PASS, SCOPED | Klipper and Moonraker ready; Fluidd, Mainsail and Camera active; both normal snapshot routes returned valid JPEGs. Reference and retained recovery manifest identities preserved; v67/v68 bundles verified; checked journals absent. |
+| Update and startup | FAIL | Complete 97.197 s excluding 0.623 s transfer; internal 72.526 s; standalone startup 1.902 s. Limits are 30 s and 1 s. |
+| Stock timing evidence | PASS | Both scoped checks retained all eight numeric fields with complete=true. Pre 18.590 s, post 17.573 s. [Full timing report](../v68-physical-acceptance.md). |
+| Scope | LIMITED | No browser playback, feature cycles, CFS actuation, motion, reboot, comprehensive audit or repeated regression suite. |
+
+HFR-005 cadence is now **1/3** after this completed physical test assignment.
+
 # Test and validation register
 
 ## Verification efficiency — focused offline tests

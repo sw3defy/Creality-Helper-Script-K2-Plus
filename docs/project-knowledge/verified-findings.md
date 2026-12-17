@@ -1,3 +1,12 @@
+## v68 physical acceptance — 17 December 2026
+
+Direct guarded update and read-only post-checks confirmed Core 0.3.65-dev /
+recovery v68, the approved component digest, native readiness, active add-ons,
+valid JPEGs on both normal routes, unchanged reference and retained recovery
+manifest identities, and no checked pending journals. The v67 and v68
+recovery bundles verified. This is scoped functional evidence. See the
+[physical report](../v68-physical-acceptance.md) for measured boundaries.
+
 # Verified findings
 
 ## Verification efficiency — offline evidence
