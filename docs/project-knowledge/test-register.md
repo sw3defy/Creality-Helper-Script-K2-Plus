@@ -1,5 +1,18 @@
 # Test and validation register
 
+## v65 controlled deployment — 17 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Guarded update | PASS functionality / FAIL timing | Installed 0.3.62-dev / v65; approved 26-component digest matched. Internal update 121.182 s, SSH launch through ready menu 130.000 s, transfer-through-menu 136.853 s. Transfer 0.674 s; staged validation/extraction 1.066 s. Initial preflight excluded from these totals. Mandatory core maximum 30 s. |
+| Standalone startup | FAIL | Target startup through prompt 4.626 s versus 1 s. SSH-inclusive 6.182 s. One read-only Camera submenu open and cancel measured 0.059 s and 0.086 s respectively, including SSH round trip; target-only submenu durations were not captured. |
+| Essential postconditions | PASS | Native Klipper/Moonraker ready, standby, no pause/probe, heater targets zero at preflight. Fluidd/Mainsail/Camera active and basic endpoints healthy. Reference manifest valid, retained v63/v65 verified, checked journals absent. No physical CFS, motion or print test. |
+| Main timing contributors | MEASURED | Scoped stock checks 25.725 + 21.572 s; incoming recovery consistency 5.697 s; syntax 4.900 s; stopping services 6.208 s; starting/checking services 12.164 s; unaffected-service check 8.459 s. Nested timings overlap. |
+
+One approved deployment was performed. No lifecycle cycle or repeat update was
+run. The owner reaffirmed the standing idle instruction; native CFS mechanical
+activity remains electronically unknown. HFR is 2/3 after this test assignment.
+
 ## Shared-engine v65 offline correction
 
 | Check | Result | Scope |

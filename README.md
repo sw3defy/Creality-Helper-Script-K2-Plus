@@ -1,16 +1,15 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-Core 0.3.62-dev / recovery v65 is the next offline candidate. It scopes
-journaled Camera registry changes and removes duplicate history validation.
-The installed printer baseline remains 0.3.60-dev / v63. Physical performance
-acceptance is pending separate authorization. See the [test register](docs/project-knowledge/test-register.md).
+Core 0.3.62-dev / recovery v65 is installed on the development printer. Basic
+native and add-on health checks passed. The update and standalone startup exceeded mandatory
+performance limits. See the [test register](docs/project-knowledge/test-register.md).
 
 ## Current performance acceptance
 
 The mandatory limits are 1 s for startup, 0.2 s for submenu and return,
 15 s for feature operations, 30 s for core updates and 60 s for first
 installation. Measure through the ready menu, including local preparation.
-The installed v63 baseline has not met the limits. See the [performance procedure](docs/master-assignment-01-performance-acceptance.md)
+The installed v65 baseline has not met the limits. See the [performance procedure](docs/master-assignment-01-performance-acceptance.md)
 and [test register](docs/project-knowledge/test-register.md).
 
 ## Latest physical update attempt — failed safely (14 December 2026)

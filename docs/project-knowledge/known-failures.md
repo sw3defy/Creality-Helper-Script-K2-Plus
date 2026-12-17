@@ -1,5 +1,12 @@
 # Known failures and recovery findings
 
+## v65 physical performance — FAIL
+
+The guarded update completed in 121.182 s against 30 s; standalone startup
+took 4.626 s against 1 s. The two live scoped stock checks took 25.725 s and
+21.572 s. Service stop/start and unaffected-service verification also consumed
+time. Do not repeat the update to obtain a better measurement.
+
 ## Shared-engine performance remains unaccepted on hardware
 
 The latest physical evidence is v63. Startup, Camera lifecycle and core update

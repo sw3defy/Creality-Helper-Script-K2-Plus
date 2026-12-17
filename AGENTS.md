@@ -276,6 +276,11 @@ requested allocation is implemented.
   broaden the operation scope: installation, recovery, runtime switching,
   service restart, and hardware actions still need authorization in the current
   assignment.
+- The owner has asked not to be repeatedly prompted for physical idle. Treat
+  their standing report as idle unless they report activity. Still check live
+  native state and fail closed on active, contradictory, or unavailable required
+  safety evidence. This does not authorize installations or hardware actions.
+  Follow any assignment that explicitly requires a fresh physical observation.
 - Do not enable the public installer or enable features before their individual
   validation. Preserve menu numbering and validate features in numerical order.
 - Preserve the established camera functionality requirements for future feature

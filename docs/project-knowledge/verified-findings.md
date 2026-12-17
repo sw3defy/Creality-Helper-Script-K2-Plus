@@ -1,5 +1,14 @@
 # Verified findings
 
+## v65 controlled deployment — physical result
+
+The installed component digest matched the approved package. Retained v63 and
+v65, approved reference manifest, native Klipper/Moonraker readiness, active
+Fluidd/Mainsail/Camera state and basic HTTP health were verified. No checked
+transaction journal remained. Native CFS activity has no verified electronic
+signal; the owner supplied the standing idle report. No CFS or motion action
+was issued. Scoped stock checks passed before and after publication.
+
 ## Shared-engine v65 source review and offline evidence
 
 The v64 camera webcam transition fell back to full registry validation, including

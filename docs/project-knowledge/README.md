@@ -1,5 +1,11 @@
 # Project knowledge
 
+## v65 controlled deployment — 17 December 2026
+
+The guarded update installed 0.3.62-dev / recovery v65. Native readiness and
+the three active add-ons passed essential checks. Core update and standalone
+startup missed mandatory limits. See the test register for scope and timings.
+
 ## Shared-engine candidate — 17 December 2026
 
 Core 0.3.62-dev / recovery v65 is prepared offline for the installed v63

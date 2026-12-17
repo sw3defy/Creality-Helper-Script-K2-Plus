@@ -1,3 +1,11 @@
+## v65 controlled deployment — closeout
+
+- Writer slot released on publication of this closeout. Branch development/stock-first; candidate source 4982cc28b67f09d701baca1f73a3a9460b5457e9.
+- One authorized guarded update installed 0.3.62-dev / recovery v65. The approved component digest matched; retained v63/v65 and the reference manifest verified. Native Klipper/Moonraker were ready, Fluidd/Mainsail/Camera active and basic endpoints healthy. Checked journals absent.
+- Performance failed: 121.182 s internal update versus 30 s; 130.000 s SSH launch through menu, 136.853 s transfer through menu after initial preflight. Standalone startup 4.626 s versus 1 s. Read-only submenu open/cancel round trips were 0.059/0.086 s including SSH. No feature cycles, reboot or hardware commands were issued.
+- The owner reaffirmed the standing idle instruction. Live native state was checked; CFS mechanical activity remains electronically unknown. Full timing trace retained privately. HFR is 2/3. No active updater or checked transaction journal remains.
+- Next: review the measured stock checks and service overhead before any further correction. Do not repeat this update for profiling. Option 06 remains on hold; further deployment needs separate authorization.
+
 ## Shared-engine performance optimization — closeout
 
 - Writer slot released on publication of this closeout. Branch development/stock-first; implementation source 4982cc28b67f09d701baca1f73a3a9460b5457e9.
