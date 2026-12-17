@@ -1,5 +1,12 @@
 # Project knowledge
 
+## Shared-engine candidate — 17 December 2026
+
+Core 0.3.62-dev / recovery v65 is prepared offline for the installed v63
+baseline. The shared registry and history changes reduce redundant work while
+retaining full recovery verification. See the test register for measured local
+fixtures and outstanding physical acceptance. No printer operation was performed.
+
 ## Mandatory performance limits — 17 December 2026
 
 The owner made the previous preferred times mandatory for all options. Startup

@@ -793,8 +793,11 @@ class RecoveryManager:
         journal = self.bootstrap.load_json_unique(path)
         required = {"schema", "transaction", "operation", "owner_id",
                     "printer_host", "enabled", "create_if_missing"}
-        if (not isinstance(journal, dict) or set(journal) != required or
-                type(journal.get("schema")) is not int or journal["schema"] != 1 or
+        if (not isinstance(journal, dict) or
+                type(journal.get("schema")) is not int or journal["schema"] not in (1, 2) or
+                set(journal) != (required | ({"prior_registry_digest"} if journal["schema"] == 2 else set())) or
+                (journal["schema"] == 2 and not self.bootstrap.SHA_RE.fullmatch(
+                    str(journal.get("prior_registry_digest", "")))) or
                 not isinstance(journal.get("transaction"), str) or
                 not re.fullmatch(r"[0-9a-f]{32}", journal["transaction"]) or
                 journal.get("operation") != "remove" or

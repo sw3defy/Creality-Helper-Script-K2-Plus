@@ -1,5 +1,12 @@
 # Unresolved questions
 
+## v65 physical acceptance
+
+The printer has not received the v65 candidate. Core update, startup and affected
+feature lifecycle timings still require a separately authorized target run.
+The v63 trace does not separate ROM from mutable native stock verification time,
+so target savings and compliance with the 30 s core limit remain unknown.
+
 ## Mandatory limits — physical performance remains open
 
 The v64 offline correction requires separate physical authorization before

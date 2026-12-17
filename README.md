@@ -1,5 +1,10 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+Core 0.3.62-dev / recovery v65 is the next offline candidate. It scopes
+journaled Camera registry changes and removes duplicate history validation.
+The installed printer baseline remains 0.3.60-dev / v63. Physical performance
+acceptance is pending separate authorization. See the [test register](docs/project-knowledge/test-register.md).
+
 ## Current performance acceptance
 
 The mandatory limits are 1 s for startup, 0.2 s for submenu and return,

@@ -367,6 +367,17 @@ class ReferenceLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceError, "already exists"):
             reference.export_reference(result["path"], str(export))
 
+    def test_latest_history_append_verifies_once_under_lock(self):
+        library = self.root / "library"
+        library.mkdir(mode=0o700)
+        identity = "a" * 64
+        reference.append_history(str(library), "stock_capture", identity)
+        with mock.patch.object(reference, "validate_history",
+                               side_effect=AssertionError("duplicate chain scan")):
+            record = reference.append_latest_history(str(library), "core_update")
+        self.assertEqual(record["firmware_identity_sha256"], identity)
+        self.assertEqual(len(reference.validate_history(str(library))), 2)
+
     def test_chronological_history_chain_detects_tampering(self):
         result = self.capture()
         reference.append_history(str(self.library), "integrity_verification",

@@ -499,9 +499,15 @@ def validate_reference_manifest(reference_path):
 def append_history(library_root, event, firmware_identity_sha256, details=None,
                    clock=None):
     """Append a chained, private chronology record without raw device data."""
+    return _append_history(library_root, event, firmware_identity_sha256, details, clock)
+
+
+def _append_history(library_root, event, firmware_identity_sha256, details=None,
+                    clock=None, *, use_latest_identity=False):
     if event not in HISTORY_EVENTS:
         raise ReferenceError("Unsupported reference history event.")
-    if (not isinstance(firmware_identity_sha256, str) or len(firmware_identity_sha256) != 64 or
+    if not use_latest_identity and (
+            not isinstance(firmware_identity_sha256, str) or len(firmware_identity_sha256) != 64 or
             any(ch not in "0123456789abcdef" for ch in firmware_identity_sha256)):
         raise ReferenceError("A firmware identity digest is required for history.")
     if details is None:
@@ -516,27 +522,42 @@ def append_history(library_root, event, firmware_identity_sha256, details=None,
             stat.S_IMODE(root_info.st_mode) != 0o700):
         raise ReferenceError("Reference history directory is not private and verified.")
     path = os.path.join(library_root, "history.jsonl")
-    flags = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, 0o600)
+    flags = os.O_RDWR | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    if not use_latest_identity:
+        flags |= os.O_CREAT
+    try:
+        fd = os.open(path, flags, 0o600)
+    except FileNotFoundError as error:
+        raise ReferenceError("There is no captured firmware identity for history.") from error
     try:
         if fcntl is not None:
             fcntl.flock(fd, fcntl.LOCK_EX)
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
-                info.st_uid != root_info.st_uid or info.st_gid != root_info.st_gid):
+                info.st_uid != root_info.st_uid or info.st_gid != root_info.st_gid or
+                (use_latest_identity and stat.S_IMODE(info.st_mode) != 0o600)):
             raise ReferenceError("Reference history file is not a private regular file.")
         os.fchmod(fd, 0o600)
         previous = "0" * 64
+        latest_identity = None
         with os.fdopen(os.dup(fd), "rb") as stream:
             for line in stream:
                 try:
                     item = json.loads(line.decode("utf-8"))
                     digest = item.pop("sha256")
-                    if item.get("previous_sha256") != previous or _digest(_canonical(item)) != digest:
+                    if (item.get("previous_sha256") != previous or
+                            item.get("event") not in HISTORY_EVENTS or
+                            _digest(_canonical(item)) != digest):
                         raise ReferenceError("Reference history chain is invalid.")
                     previous = digest
+                    latest_identity = item.get("firmware_identity_sha256")
                 except (ValueError, KeyError, TypeError) as error:
                     raise ReferenceError("Reference history chain is invalid.") from error
+        if use_latest_identity:
+            if (not isinstance(latest_identity, str) or len(latest_identity) != 64 or
+                    any(ch not in "0123456789abcdef" for ch in latest_identity)):
+                raise ReferenceError("There is no captured firmware identity for history.")
+            firmware_identity_sha256 = latest_identity
         record = {
             "details": details,
             "event": event,
@@ -598,11 +619,9 @@ def validate_history(library_root):
 
 def append_latest_history(library_root, event, details=None, clock=None):
     """Append against the latest known device identity without inventing one."""
-    records = validate_history(library_root)
-    if not records:
-        raise ReferenceError("There is no captured firmware identity for history.")
-    return append_history(library_root, event,
-                          records[-1]["firmware_identity_sha256"], details, clock)
+    # Resolve the identity during the single locked chain verification.
+    return _append_history(library_root, event, None, details, clock,
+                           use_latest_identity=True)
 
 
 def _recover_capture(library_root, identity_digest):

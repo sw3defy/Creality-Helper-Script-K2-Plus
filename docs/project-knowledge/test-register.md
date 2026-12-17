@@ -1,5 +1,15 @@
 # Test and validation register
 
+## Shared-engine v65 offline correction
+
+| Check | Result | Scope |
+|---|---|---|
+| Focused Linux tests | PASS | 12 targeted cases passed after correcting one assertion; three follow-up cases passed for rejected version gaps, scoped webcam publication/removal and interrupted webcam recovery. |
+| Synthetic timing | PRELIMINARY | Median of three: 1,200-file unrelated frontend registry 0.1047 s to 0.0211 s; 501-record history 0.0039 s to 0.0021 s. No physical performance claim. |
+
+The 533-test suite was not repeated locally. No printer contact, transfer or
+installation occurred. HFR remains 1/3 during this development correction.
+
 ## MA05 — mandatory limits and v64 offline correction
 
 | Check | Result | Scope |

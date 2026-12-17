@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.61-dev"
+APP_VERSION = "0.3.62-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1635,7 +1635,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v64"
+RECOVERY_STORE = "approved-recovery-v65"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1886,19 +1886,32 @@ def _validate_recovery_package_against_retained(package, current_store,
         bridge_path = os.path.join(library, bridge_store, key)
         reject_symlink_components(library)
         if not os.path.lexists(bridge_path):
-            raise RuntimeError(
-                "A sequential retained recovery version is missing; cannot advance across a version gap.")
-        reject_symlink_components(bridge_path)
-        bridge_manifest = verify_retained_recovery(
-            bridge_path, key, build_fingerprint)
-        if (bridge_manifest.get("schema") != 2 or
-                bridge_manifest.get("recovery_store") != bridge_store):
-            raise RuntimeError(
-                "The intermediate retained recovery version is not version-bound.")
-        if any(bridge_manifest["files"][name] != current_manifest["files"][name]
-               for name in _retained_paths()):
-            raise RuntimeError(
-                "The intermediate recovery version does not preserve the approved stock references.")
+            # v64 was published for offline review and the verified physical
+            # baseline is v63. Advance directly to this exact v65 candidate
+            # only when no v64 bundle exists for this identity. Never replace
+            # an existing bridge or relax its validation when present.
+            bridge_parent = os.path.dirname(bridge_path)
+            if os.path.lexists(bridge_parent):
+                reject_symlink_components(bridge_parent)
+                secure_directory(bridge_parent, exact_mode=0o700)
+            if not (current_number == 63 and candidate_number == 65 and
+                    current_manifest.get("schema") == 2 and
+                    current_manifest.get("core_version") == "0.3.60-dev" and
+                    package["core_version"] == "0.3.62-dev"):
+                raise RuntimeError(
+                    "A sequential retained recovery version is missing; cannot advance across a version gap.")
+        else:
+            reject_symlink_components(bridge_path)
+            bridge_manifest = verify_retained_recovery(
+                bridge_path, key, build_fingerprint)
+            if (bridge_manifest.get("schema") != 2 or
+                    bridge_manifest.get("recovery_store") != bridge_store):
+                raise RuntimeError(
+                    "The intermediate retained recovery version is not version-bound.")
+            if any(bridge_manifest["files"][name] != current_manifest["files"][name]
+                   for name in _retained_paths()):
+                raise RuntimeError(
+                    "The intermediate recovery version does not preserve the approved stock references.")
     else:
         raise RuntimeError(
             "Changed recovery support must use the next sequential recovery version or a verified retained bridge.")
@@ -3420,6 +3433,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if not _timed_step(ui, "Staged installation verification",
                            _verify_staged_update_tree, stage, staged_checker):
             raise RuntimeError("The staged update failed ownership or package verification.")
+        staged_core_identity = _timed_step(
+            ui, "Verified staged core identity", _update_tree_metadata_identity, stage)
         if os.path.isdir(os.path.join(udisk_root, "stock-reference")):
             ui.progress("Verifying the device reference and retaining independent recovery...")
             reference = _timed_step(
@@ -3487,13 +3502,19 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                         "fluidd", {}).get("presentation"), dict)),
                 verified_registry=previous_registry,
                 verified_mount_identity=previous_mount_identity)
+        if _timed_step(ui, "Staged core identity recheck",
+                       _update_tree_metadata_identity, stage) != staged_core_identity:
+            raise RuntimeError("The verified staged core changed before publication.")
         features_to_publish, moved_tree = _timed_step(
             ui, "Relocating and verifying installed features",
             _relocate_installed_features, install, stage, previous_registry, feature_tree)
         if moved_tree != feature_tree or features_to_publish != _installed_feature_records(
                 previous_registry):
             raise RuntimeError("Installed feature state changed during core staging.")
-        merged_registry = _registry_for_core(stage)
+        # The staged core was hashed and its identity rechecked above. Keep
+        # those exact records rather than rehashing and potentially adopting a
+        # changed staged component after the feature-tree relocation.
+        merged_registry = dict(registry, features=dict(registry["features"]))
         merged_registry["features"].update(retained_features)
         staged_registry_path = os.path.join(stage, REGISTRY_NAME)
         os.unlink(staged_registry_path)
@@ -4218,7 +4239,7 @@ def _procd_state_transition(current, replacement):
     if len(changed) != 1:
         return None
     feature_id = changed[0]
-    if feature_id not in ("fluidd", "mainsail"):
+    if feature_id not in PROCD_FEATURE_RESOURCES:
         return None
     prior = current["features"][feature_id]
     incoming = replacement["features"][feature_id]
@@ -4246,6 +4267,88 @@ def _procd_state_transition(current, replacement):
         if state == "disabled" and paths:
             return None
     return feature_id
+
+
+def _camera_webcam_transition(current, replacement):
+    """Recognize only an isolated disabled-camera webcam ownership change."""
+    if (not isinstance(current, dict) or not isinstance(replacement, dict) or
+            set(current) != set(replacement) or
+            set(current) != {"schema", "transaction_state", "features"} or
+            any(current[key] != replacement[key] for key in ("schema", "transaction_state")) or
+            not isinstance(current["features"], dict) or
+            not isinstance(replacement["features"], dict) or
+            set(current["features"]) != set(replacement["features"])):
+        return None
+    changed = [key for key in current["features"]
+               if current["features"][key] != replacement["features"][key]]
+    if changed != ["camera"]:
+        return None
+    old, new = (registry["features"]["camera"] for registry in (current, replacement))
+    if (not isinstance(old, dict) or not isinstance(new, dict) or
+            old.get("transaction_state") != "disabled" or
+            new.get("transaction_state") != "disabled" or
+            "webcam" not in old or "webcam" not in new or
+            {k: v for k, v in old.items() if k != "webcam"} !=
+            {k: v for k, v in new.items() if k != "webcam"}):
+        return None
+    return "camera"
+
+
+def _camera_webcam_journal_matches(app_root, current, replacement):
+    """Bind the narrow metadata change to its durable intent and owned identity."""
+    path = os.path.join(os.path.dirname(os.path.abspath(app_root)),
+                        ".stock-first-camera-webcam-transaction.json")
+    if not os.path.lexists(path):
+        return False
+    secure_file(path, exact_mode=0o600)
+    journal = load_json_unique(path)
+    keys = {"schema", "transaction", "operation", "owner_id", "printer_host",
+            "enabled", "create_if_missing", "prior_registry_digest"}
+    if (not isinstance(journal, dict) or set(journal) != keys or
+            type(journal.get("schema")) is not int or journal["schema"] != 2 or
+            not re.fullmatch(r"[0-9a-f]{32}", str(journal.get("transaction", ""))) or
+            journal.get("operation") not in ("ensure", "remove") or
+            type(journal.get("enabled")) is not bool or
+            type(journal.get("create_if_missing")) is not bool or
+            not isinstance(journal.get("owner_id"), str) or
+            not CAMERA_OWNER_RE.fullmatch(journal["owner_id"]) or
+            not isinstance(journal.get("printer_host"), str) or
+            not CAMERA_HOST_RE.fullmatch(journal["printer_host"]) or
+            journal.get("prior_registry_digest") != registry_digest(current)):
+        return False
+    old = current["features"]["camera"]["webcam"]
+    new = replacement["features"]["camera"]["webcam"]
+    if old is not None and (not isinstance(old, dict) or
+                            old.get("owner_id") != journal["owner_id"]):
+        return False
+    if isinstance(old, dict):
+        entry = old.get("entry", {})
+        legacy = CAMERA_LEGACY_STREAM_RE.fullmatch(
+            entry.get("stream_url", "") if isinstance(entry, dict) else "")
+        if legacy and legacy.group(1) != journal["printer_host"]:
+            return False
+    identity_rel = "features/camera/camera.json"
+    entries = current["features"]["camera"]["owned_paths"]
+    matches = [item for item in entries if item.get("path") == identity_rel]
+    if len(matches) != 1:
+        return False
+    reject_symlink_components(os.path.join(app_root, identity_rel))
+    if _registry_entry(app_root, identity_rel) != matches[0]:
+        raise RuntimeError("The camera identity differs from its ownership record")
+    identity = load_json_unique(os.path.join(app_root, identity_rel))
+    if identity != {"schema": 1, "owner_id": journal["owner_id"],
+                    "printer_host": journal["printer_host"]}:
+        return False
+    if journal["operation"] == "remove":
+        return new is None and not journal["enabled"] and not journal["create_if_missing"]
+    expected = {"owner_id": journal["owner_id"], "name": "Stock First Camera",
+                "entry": {"name": "Stock First Camera", "location": "printer",
+                          "service": "webrtc-go2rtc", "target_fps": 15,
+                          "stream_url": CAMERA_STREAM_URL,
+                          "snapshot_url": CAMERA_SNAPSHOT_URL,
+                          "flip_horizontal": False, "flip_vertical": False,
+                          "rotation": 0}}
+    return new == expected
 
 
 def _verify_scoped_registry_feature(registry, app_root, feature_id, *,
@@ -4312,10 +4415,11 @@ def _procd_journal_matches(app_root, current, feature_id):
     return True
 
 
-def atomic_registry_update(path, app_root, replacement, approval_digest):
-    """Atomically publish a registry, scoping validation only for journal-bound
-    Fluidd/Mainsail procd state changes. Their lifecycle caller also performs
-    full affected-feature checks before and after this metadata transition.
+def atomic_registry_update(path, app_root, replacement, approval_digest, *,
+                           force_full_verification=False):
+    """Publish a registry, scoping only journal-bound changes.
+
+    Independent recovery requests full verification for interrupted transitions.
     """
     import tempfile
     expected = registry_digest(replacement)
@@ -4324,7 +4428,8 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
     reject_symlink_components(path)
     secure_file(path)
     current = load_json_unique(path)
-    scope = _procd_state_transition(current, replacement)
+    scope = None if force_full_verification else _procd_state_transition(current, replacement)
+    webcam_scope = None if force_full_verification else _camera_webcam_transition(current, replacement)
     journal_path = os.path.join(
         os.path.dirname(os.path.abspath(app_root)), PROCD_STATE_JOURNAL)
     journal_present = os.path.lexists(journal_path)
@@ -4332,12 +4437,21 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
         app_root, current, scope))
     if scope and journal_present and not journal_matches:
         raise RuntimeError("The procd journal does not bind this registry transition")
-    scoped = bool(scope and journal_matches)
+    webcam_matches = bool(webcam_scope and _camera_webcam_journal_matches(
+        app_root, current, replacement))
+    webcam_journal = os.path.join(os.path.dirname(os.path.abspath(app_root)),
+                                  ".stock-first-camera-webcam-transaction.json")
+    if webcam_scope and os.path.lexists(webcam_journal) and not webcam_matches:
+        raise RuntimeError("The webcam journal does not bind this registry transition")
+    scoped = bool((scope and journal_matches) or webcam_matches)
+    if webcam_matches:
+        scope = webcam_scope
     scope_mount_identity = (_update_mount_identity(app_root) if scoped else None)
     if scoped:
         validate_registry_data(current, app_root, verify_files=False)
         validate_registry_data(replacement, app_root, verify_files=False)
-        _verify_scoped_registry_feature(current, app_root, scope)
+        _verify_scoped_registry_feature(current, app_root, scope,
+                                        verify_owned=not webcam_matches)
         _verify_scoped_registry_feature(replacement, app_root, scope,
                                         verify_owned=False)
     else:
@@ -4360,10 +4474,14 @@ def atomic_registry_update(path, app_root, replacement, approval_digest):
         staged = load_json_unique(temporary)
         validate_registry_data(staged, app_root, verify_files=False)
         if scoped:
-            if (_procd_state_transition(current, staged) != scope or
-                    registry_digest(staged) != expected or
-                    not _procd_journal_matches(app_root, current, scope)):
-                raise RuntimeError("Staged procd registry transition changed")
+            transition_valid = (
+                _camera_webcam_transition(current, staged) == scope and
+                _camera_webcam_journal_matches(app_root, current, staged)
+                if webcam_matches else
+                _procd_state_transition(current, staged) == scope and
+                _procd_journal_matches(app_root, current, scope))
+            if not transition_valid or registry_digest(staged) != expected:
+                raise RuntimeError("Staged scoped registry transition changed")
         else:
             validate_registry_data(staged, app_root)
         secure_file(path)

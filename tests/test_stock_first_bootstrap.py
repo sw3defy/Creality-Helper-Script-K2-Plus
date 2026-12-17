@@ -232,9 +232,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         changes = {
             "bin/stock-first-bootstrap.py": (
                 (self.install / "bin/stock-first-bootstrap.py").read_bytes()
-                .replace(b'APP_VERSION = "0.3.61-dev"',
+                .replace(b'APP_VERSION = "0.3.62-dev"',
                          b'APP_VERSION = "0.3.58-dev"')
-                .replace(b'approved-recovery-v64', b'approved-recovery-v61')),
+                .replace(b'approved-recovery-v65', b'approved-recovery-v61')),
         }
         for relative in ("scripts/stock-first-ui.py",
                          "scripts/stock-first-feature-service.py"):
@@ -310,6 +310,38 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap.verify_retained_recovery(str(bridge), key, build)
         return library, key, build, prior, bridge
 
+    def retained_v63_and_v64(self):
+        library, key, build, _old, prior = self.retained_v62_and_v63()
+        bridge = library / "approved-recovery-v64" / key
+        bridge.parent.mkdir(mode=0o700)
+        shutil.copytree(prior, bridge)
+        path = bridge / "bin/stock-first-bootstrap.py"
+        source = path.read_bytes().replace(b'APP_VERSION = "0.3.60-dev"',
+                                           b'APP_VERSION = "0.3.61-dev"')
+        source = source.replace(b"approved-recovery-v63", b"approved-recovery-v64")
+        path.write_bytes(source)
+        manifest_path = bridge / "manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest.update(recovery_store="approved-recovery-v64", core_version="0.3.61-dev")
+        manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(source).hexdigest()
+        manifest_path.write_bytes(bootstrap.canonical(manifest))
+        bootstrap.verify_retained_recovery(str(bridge), key, build)
+        return library, key, build, prior, bridge
+
+    def make_installed_recovery_v63_with_v64(self):
+        library, key, build, prior, bridge = self.retained_v63_and_v64()
+        path = self.install / "bin/stock-first-bootstrap.py"
+        path.write_bytes((prior / "bin/stock-first-bootstrap.py").read_bytes())
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        core = registry["features"][bootstrap.CORE_FEATURE_ID]
+        core["version"] = "0.3.60-dev"
+        owned = next(item for item in core["owned_paths"]
+                     if item["path"] == "bin/stock-first-bootstrap.py")
+        owned.update(bootstrap._registry_entry(str(self.install), owned["path"]))
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        return library, key, build, prior, bridge
+
     def make_installed_recovery_v62_with_v63(self):
         library, key, build, prior, bridge = self.retained_v62_and_v63()
         path = self.install / "bin/stock-first-bootstrap.py"
@@ -329,7 +361,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         source = self.recovery_source_package()
         package_bootstrap = source / "scripts/stock-first-bootstrap.py"
         package_bootstrap.write_bytes(package_bootstrap.read_bytes().replace(
-            b"approved-recovery-v64", b"approved-recovery-v61"))
+            b"approved-recovery-v65", b"approved-recovery-v61"))
         for relative in ("scripts/stock-first-ui.py",
                          "scripts/stock-first-feature-service.py"):
             with (source / relative).open("ab") as stream:
@@ -353,35 +385,43 @@ class StockFirstBootstrapTests(unittest.TestCase):
             bootstrap._validate_recovery_package_against_retained(
                 package, "approved-recovery-v61", str(library), key, build)
 
-    def test_recovery_package_v64_preserves_verified_v62_and_v63(self):
-        library, key, build, prior, bridge = self.retained_v62_and_v63()
+    def test_recovery_package_v65_preserves_verified_v63_and_v64(self):
+        library, key, build, prior, bridge = self.retained_v63_and_v64()
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
         before = [(path / "manifest.json").read_bytes() for path in (prior, bridge)]
         result = bootstrap._validate_recovery_package_against_retained(
-            package, "approved-recovery-v62", str(library), key, build)
-        self.assertEqual(package["core_version"], "0.3.61-dev")
-        self.assertEqual(package["recovery_store"], "approved-recovery-v64")
+            package, "approved-recovery-v63", str(library), key, build)
+        self.assertEqual(package["core_version"], "0.3.62-dev")
+        self.assertEqual(package["recovery_store"], "approved-recovery-v65")
         self.assertEqual(len(package["support_digests"]), 17)
         self.assertEqual(result["schema"], 2)
         self.assertEqual([(path / "manifest.json").read_bytes()
                           for path in (prior, bridge)], before)
-        self.assertFalse((library / "approved-recovery-v64" / key).exists())
+        self.assertFalse((library / "approved-recovery-v65" / key).exists())
 
-    def test_recovery_package_v64_rejects_missing_intermediate_bundle(self):
-        library, key, build, old, _current_store = self.make_prior_recovery_v61()
-        self.retain_recovery_v62_bridge(library, key, build, old)
+    def test_recovery_package_v65_rejects_unapproved_version_gap(self):
+        library, key, build, _old, prior = self.retained_v62_and_v63()
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
-        with self.assertRaisesRegex(RuntimeError, "sequential retained recovery version is missing"):
+        with self.assertRaisesRegex(RuntimeError, "next sequential recovery"):
             bootstrap._validate_recovery_package_against_retained(
                 package, "approved-recovery-v62", str(library), key, build)
 
-    def test_recovery_package_advances_from_retained_v63_to_v64(self):
-        library, key, build, prior, bridge = self.retained_v62_and_v63()
+    def test_recovery_package_advances_from_retained_v63_to_v65(self):
+        library, key, build, prior, bridge = self.retained_v63_and_v64()
         before = (bridge / "manifest.json").read_bytes()
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
         bootstrap._validate_recovery_package_against_retained(
             package, "approved-recovery-v63", str(library), key, build)
         self.assertEqual((bridge / "manifest.json").read_bytes(), before)
+        self.assertFalse((library / "approved-recovery-v65" / key).exists())
+
+    def test_v65_advances_from_verified_v63_without_uninstalled_v64(self):
+        library, key, build, old, current = self.retained_v62_and_v63()
+        before = (current / "manifest.json").read_bytes()
+        package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
+        bootstrap._validate_recovery_package_against_retained(
+            package, "approved-recovery-v63", str(library), key, build)
+        self.assertEqual((current / "manifest.json").read_bytes(), before)
         self.assertFalse((library / "approved-recovery-v64" / key).exists())
 
     def test_installed_recovery_store_is_read_from_installed_bootstrap(self):
@@ -390,19 +430,19 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap_path = root / "bin/stock-first-bootstrap.py"
         bootstrap_path.parent.mkdir(mode=0o700)
         source = (TESTS.parent / "scripts/stock-first-bootstrap.py").read_bytes()
-        source = source.replace(b'APP_VERSION = "0.3.61-dev"',
+        source = source.replace(b'APP_VERSION = "0.3.62-dev"',
                                 b'APP_VERSION = "0.3.58-dev"')
-        source = source.replace(b'approved-recovery-v64', b'approved-recovery-v61')
+        source = source.replace(b'approved-recovery-v65', b'approved-recovery-v61')
         bootstrap_path.write_bytes(source)
         bootstrap_path.chmod(0o700)
         self.assertEqual(bootstrap._installed_recovery_store(str(root)),
                          "approved-recovery-v61")
 
-    def test_existing_v64_manifest_must_match_incoming_core_version(self):
-        library, key, build, old, bridge = self.retained_v62_and_v63()
+    def test_existing_v65_manifest_must_match_incoming_core_version(self):
+        library, key, build, old, bridge = self.retained_v63_and_v64()
         source = self.recovery_source_package()
         package = bootstrap._validate_recovery_package(str(source))
-        candidate = library / "approved-recovery-v64" / key
+        candidate = library / "approved-recovery-v65" / key
         candidate.parent.mkdir(mode=0o700, exist_ok=True)
         shutil.copytree(old, candidate)
         source_by_target = {target: source_rel for source_rel, target
@@ -410,7 +450,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest_path = candidate / "manifest.json"
         manifest = json.loads(manifest_path.read_bytes())
         manifest.update({"schema": 2,
-                         "recovery_store": "approved-recovery-v64",
+                         "recovery_store": "approved-recovery-v65",
                          "core_version": "0.3.59-dev"})
         for target in bootstrap.RECOVERY_SUPPORT:
             source_rel = source_by_target[target]
@@ -423,7 +463,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest_path.write_bytes(bootstrap.canonical(manifest))
         with self.assertRaisesRegex(RuntimeError, "core metadata differs"):
             bootstrap._validate_recovery_package_against_retained(
-                package, "approved-recovery-v62", str(library), key, build)
+                package, "approved-recovery-v63", str(library), key, build)
 
     def test_recovery_package_metadata_rejects_duplicate_assignment(self):
         source = self.recovery_source_package()
@@ -436,8 +476,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
         source = self.recovery_source_package()
         path = source / "scripts/stock-first-bootstrap.py"
         path.write_bytes(path.read_bytes().replace(
-            b'APP_VERSION = "0.3.61-dev"',
-            b'APP_VERSION = "0.3.62-dev"', 1))
+            b'APP_VERSION = "0.3.62-dev"',
+            b'APP_VERSION = "0.3.63-dev"', 1))
         with self.assertRaisesRegex(RuntimeError, "package and recovery metadata are inconsistent"):
             bootstrap._validate_recovery_package(str(source))
 
@@ -2454,7 +2494,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
         library, key, build, old_bundle, bridge = \
-            self.make_installed_recovery_v62_with_v63()
+            self.make_installed_recovery_v63_with_v64()
         bridge_before = {
             path.relative_to(bridge).as_posix(): path.read_bytes()
             for path in bridge.rglob("*") if path.is_file()}
@@ -2899,7 +2939,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
         library, key, build, old_bundle, bridge = \
-            self.make_installed_recovery_v62_with_v63()
+            self.make_installed_recovery_v63_with_v64()
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -2966,7 +3006,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.59-dev")
+                         "0.3.60-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)
@@ -3837,6 +3877,81 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap.atomic_registry_update(str(path), str(self.install), replacement, digest)
         updated = bootstrap.validate_registry(str(path), str(self.install))
         self.assertEqual(updated["features"]["stock-first-core"]["version"], "0.1.1-dev")
+
+    def test_camera_webcam_journal_scopes_registry_verification(self):
+        self.install_first()
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = bootstrap.validate_registry(str(registry_path), str(self.install))
+        camera = self.install / "features/camera"
+        camera.mkdir(parents=True, mode=0o700)
+        camera.parent.chmod(0o700)
+        camera.chmod(0o700)
+        owner = "12345678-1234-4234-8234-123456789abc"
+        identity = {"schema": 1, "owner_id": owner, "printer_host": "fixture.local"}
+        (camera / "camera.json").write_bytes(bootstrap.canonical(identity))
+        (camera / "camera.json").chmod(0o600)
+        (camera / "go2rtc").write_bytes(b"synthetic binary")
+        (camera / "go2rtc").chmod(0o700)
+        registry["features"]["camera"] = {
+            "version": "1.9.15", "transaction_state": "disabled", "webcam": None,
+            "service_resources": [], "owned_paths": [
+                bootstrap._registry_entry(str(self.install), "features/camera/" + name)
+                for name in ("camera.json", "go2rtc")]}
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        replacement = json.loads(json.dumps(registry))
+        replacement["features"]["camera"]["webcam"] = {
+            "owner_id": owner, "name": "Stock First Camera",
+            "entry": {"name": "Stock First Camera", "location": "printer",
+                      "service": "webrtc-go2rtc", "target_fps": 15,
+                      "stream_url": bootstrap.CAMERA_STREAM_URL,
+                      "snapshot_url": bootstrap.CAMERA_SNAPSHOT_URL,
+                      "flip_horizontal": False, "flip_vertical": False, "rotation": 0}}
+        journal = {"schema": 2, "transaction": "a" * 32, "operation": "ensure",
+                   "owner_id": owner, "printer_host": "fixture.local", "enabled": True,
+                   "create_if_missing": True,
+                   "prior_registry_digest": bootstrap.registry_digest(registry)}
+        journal_path = self.udisk / ".stock-first-camera-webcam-transaction.json"
+        bootstrap.write_exclusive(str(journal_path), bootstrap.canonical(journal))
+        bad = dict(journal, prior_registry_digest="0" * 64)
+        journal_path.write_bytes(bootstrap.canonical(bad))
+        with self.assertRaisesRegex(RuntimeError, "does not bind"):
+            bootstrap.atomic_registry_update(str(registry_path), str(self.install),
+                replacement, bootstrap.registry_digest(replacement))
+        journal_path.write_bytes(bootstrap.canonical(journal))
+        original_hash = bootstrap.sha256_file
+        hashed = []
+        def record_hash(path):
+            hashed.append(os.path.abspath(path))
+            return original_hash(path)
+        with mock.patch.object(bootstrap, "sha256_file", side_effect=record_hash):
+            bootstrap.atomic_registry_update(str(registry_path), str(self.install),
+                replacement, bootstrap.registry_digest(replacement))
+        self.assertNotIn(os.path.abspath(camera / "go2rtc"), hashed)
+        self.assertEqual(bootstrap.validate_registry(str(registry_path), str(self.install)),
+                         replacement)
+        removal = json.loads(json.dumps(replacement))
+        removal["features"]["camera"]["webcam"] = None
+        journal_path.write_bytes(bootstrap.canonical(dict(
+            journal, operation="remove", enabled=False, create_if_missing=False,
+            prior_registry_digest=bootstrap.registry_digest(replacement))))
+        hashed.clear()
+        with mock.patch.object(bootstrap, "sha256_file", side_effect=record_hash):
+            bootstrap.atomic_registry_update(str(registry_path), str(self.install),
+                removal, bootstrap.registry_digest(removal))
+        self.assertNotIn(os.path.abspath(camera / "go2rtc"), hashed)
+        self.assertEqual(bootstrap.validate_registry(str(registry_path), str(self.install)),
+                         removal)
+
+    def test_camera_procd_transition_is_scoped(self):
+        resources = [{"path": path} for path in bootstrap.PROCD_FEATURE_RESOURCES["camera"]]
+        before = {"schema": 1, "transaction_state": "committed", "features": {
+            "camera": {"transaction_state": "active", "service_resources": resources,
+                       "webcam": {"fixture": True}}}}
+        after = json.loads(json.dumps(before))
+        after["features"]["camera"].update(transaction_state="disabled", service_resources=[])
+        self.assertEqual(bootstrap._procd_state_transition(before, after), "camera")
+        after["features"]["camera"]["webcam"] = None
+        self.assertIsNone(bootstrap._procd_state_transition(before, after))
 
     def test_journal_bound_mainsail_procd_transition_scopes_registry_hashing(self):
         self.install_first()

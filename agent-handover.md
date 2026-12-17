@@ -1,3 +1,12 @@
+## Shared-engine performance optimization — active writer
+
+- Codex owns the writer slot on development/stock-first, starting at f2cade96a7ec6a838478a16fbe31a70d17416b76. Tracked checkout clean and remote matched at claim.
+- Offline v64 review and targeted shared-engine corrections only. No printer contact, transfers, installation, service changes or hardware operations authorized.
+- Installed baseline is last reported 0.3.60-dev / v63. Preserve all prior evidence and recovery bundles. HFR remains 1/3.
+- Next: inspect retained timing traces and current shared paths, consolidate justified improvements, focused tests and existing CI, then verify the single final candidate and release the slot.
+- Implementation now targets 0.3.62-dev / recovery v65. Journal-bound Camera registry updates avoid hashing unrelated frontend files; history validation is single-pass and staged core records are reused after identity recheck. The v63-to-v65 path preserves any retained v64 bridge.
+- Twelve focused cases were exercised, with the corrected assertion and changed recovery path passing in the follow-up. Synthetic registry and history timings are recorded in the test register. Next: publish the candidate, verify CI and archive identity, then release the slot. No printer operation was performed.
+
 ## Mandatory performance limits — closeout
 
 - Writer slot released on publication of this closeout. Codex completed the

@@ -1,5 +1,12 @@
 # Known failures and recovery findings
 
+## Shared-engine performance remains unaccepted on hardware
+
+The latest physical evidence is v63. Startup, Camera lifecycle and core update
+exceeded the mandatory limits. v65 removes demonstrated duplicate work offline;
+its end-to-end target timings remain unknown. Do not treat workstation fixture
+results as physical performance acceptance.
+
 ## Mandatory performance limits — current physical evidence
 
 The v63 startup was 3.061 s, Camera disable 44.641 s and activation 58.415 s.

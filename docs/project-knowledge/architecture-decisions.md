@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## Shared registry and history work — v65
+
+Journal-bound service state changes verify the affected feature. A disabled
+Camera webcam ownership change additionally requires the exact durable journal,
+prior registry digest and verified camera identity. Independent webcam recovery
+uses full registry verification. History appends resolve the latest identity
+while validating the chain once under the same lock. Core publication reuses
+the verified staged registry only after a staged metadata identity recheck.
+The v63-to-v65 path is limited to the exact documented baseline and candidate
+when no v64 bundle exists for that identity; existing bundles are verified and
+never replaced.
+
 ## Mandatory performance limits and scoped reuse
 
 The owner’s 17 December limits apply globally. The core update reuses the ROM

@@ -1102,12 +1102,13 @@ def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
                for name in pending):
             raise FeatureError("Another transaction is pending; camera registry was not changed")
         data = {
-            "schema": 1, "transaction": secrets.token_hex(16),
+            "schema": 2, "transaction": secrets.token_hex(16),
             "operation": operation,
+            "prior_registry_digest": bootstrap.registry_digest(registry),
             "owner_id": identity["owner_id"],
             "printer_host": identity["printer_host"],
             "enabled": enabled if operation == "ensure" else False,
-            "create_if_missing": create_if_missing,
+            "create_if_missing": create_if_missing if operation == "ensure" else False,
         }
         bootstrap.write_exclusive(journal_path, bootstrap.canonical(data), 0o600)
         bootstrap._sync_directory(udisk_root)
@@ -1132,7 +1133,8 @@ def _camera_webcam_transaction_profile(app_root, operation, *, enabled=False,
             fault_hook("native-updated")
         replacement = json.loads(json.dumps(registry))
         replacement["features"]["camera"]["webcam"] = saved
-        _replace_registry(bootstrap, registry_path, app_root, replacement)
+        if replacement != registry:
+            _replace_registry(bootstrap, registry_path, app_root, replacement)
         if fault_hook:
             fault_hook("registry-published")
         bootstrap.secure_file(journal_path)
@@ -1159,8 +1161,11 @@ def recover_camera_webcam_journal(independent_root, app_root):
     journal = core.load_json_unique(journal_path)
     required = {"schema", "transaction", "operation", "owner_id",
                 "printer_host", "enabled", "create_if_missing"}
-    if (not isinstance(journal, dict) or set(journal) != required or
-            type(journal.get("schema")) is not int or journal["schema"] != 1 or
+    if (not isinstance(journal, dict) or
+            type(journal.get("schema")) is not int or journal["schema"] not in (1, 2) or
+            set(journal) != (required | ({"prior_registry_digest"} if journal["schema"] == 2 else set())) or
+            (journal["schema"] == 2 and not SHA_RE.fullmatch(
+                str(journal.get("prior_registry_digest", "")))) or
             not re.fullmatch(r"[0-9a-f]{32}", str(journal.get("transaction"))) or
             journal.get("operation") not in ("ensure", "remove") or
             not re.fullmatch(
@@ -1194,7 +1199,7 @@ def recover_camera_webcam_journal(independent_root, app_root):
         replacement["features"]["camera"]["webcam"] = None
         core.atomic_registry_update(
             registry_path, app_root, replacement,
-            core.registry_digest(replacement))
+            core.registry_digest(replacement), force_full_verification=True)
     core.secure_file(journal_path)
     os.unlink(journal_path)
     core._sync_directory(udisk_root)

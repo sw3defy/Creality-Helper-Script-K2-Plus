@@ -623,7 +623,9 @@ class CameraWebcamJournalTests(unittest.TestCase):
                 return "a" * 64
 
             @staticmethod
-            def atomic_registry_update(_path, _app_root, value, _digest):
+            def atomic_registry_update(_path, _app_root, value, _digest, *, force_full_verification=False):
+                if not force_full_verification:
+                    raise AssertionError("Interrupted camera recovery must verify the full registry")
                 registry.clear()
                 registry.update(value)
                 registry_path.write_text(json.dumps(registry), encoding="ascii")

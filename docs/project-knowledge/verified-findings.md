@@ -1,5 +1,15 @@
 # Verified findings
 
+## Shared-engine v65 source review and offline evidence
+
+The v64 camera webcam transition fell back to full registry validation, including
+unrelated frontend payloads. The corrected journal-bound path verifies the camera
+identity and affected resources; recovery still verifies the full registry.
+An isolated Linux fixture with 1,200 unrelated frontend files measured median
+registry publication at 0.1047 s before and 0.0211 s after. A 501-record history
+fixture measured 0.0039 s and 0.0021 s. These are workstation measurements and
+do not establish target timings. The installed v63 baseline is unchanged.
+
 ## MA05 — v64 offline performance correction
 
 The v63 private trace recorded 21.503 s and 22.313 s for the two scoped stock

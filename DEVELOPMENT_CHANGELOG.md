@@ -1,5 +1,14 @@
 # Development changelog
 
+## Shared-engine performance correction — 17 December 2026
+
+- Prepare 0.3.62-dev / recovery v65 with scoped Camera service and webcam
+  registry transitions, a single locked history validation, and reuse of the
+  verified staged core identity. Recovery retains full verification.
+- Support the verified installed v63 baseline when the offline-only v64 bundle
+  is absent. Existing retained bundles remain protected. Physical timings are
+  pending separate authorization.
+
 ## Mandatory performance limits — 17 December 2026
 
 - Set mandatory limits of 1 s startup, 0.2 s submenu/return, 15 s feature
