@@ -1,5 +1,20 @@
 # Test and validation register
 
+## Verification efficiency — focused offline tests
+
+| Check | Result | Scope |
+|---|---|---|
+| Descriptor and scope | PASS | Seven focused Linux tests in 0.010 s cover identity, read bounds, mutation rejection, native scope and transaction reuse. |
+| Recovery migration | PASS | Four metadata cases passed; two update/rollback cases passed in 0.691 s in a root-owned Linux archive fixture. The initial attempt on a Windows-mounted checkout was rejected for unsafe ownership metadata. |
+| Synthetic comparison | MEASURED | Seven alternating runs per fixture; 17.9% and 21.5% improvement in sums of phase medians for mixed 865- and 1,800-file fixtures, 3.6% for larger files. See [measurements](../v68-verification-efficiency.md). |
+| Compiled prototype | NOT SELECTED | Equivalent fixture inventories and reusable identities matched. No consistent advantage over optimized Python; ARMv7 and library compatibility are unverified. |
+| GitHub CI | PENDING | Existing branch workflow will test this candidate. No full local suite was repeated. |
+| Physical acceptance | NOT RUN | v67 remains installed. No printer connection, scan or installation. |
+
+This is an offline development correction. HFR-005 remains the last review,
+with cadence 0/3. No new physical test assignment was performed.
+
+
 ## v67 performance evidence — focused offline correction
 
 | Check | Result | Scope |

@@ -1,5 +1,16 @@
 # Verified findings
 
+## Verification efficiency — offline evidence
+
+The optimized Python walker retained the same inventory and reusable identity
+evidence on three synthetic Linux fixtures. Its first and second passes were
+faster on the mixed-file fixtures. The compiled prototype did not consistently
+outperform it and requires an unverified target crypto library. Focused
+mutation, scope and synthetic v67-to-v68 recovery tests passed. See the
+[benchmark report](../v68-verification-efficiency.md). No target measurement
+or physical acceptance is claimed.
+
+
 ## v67 performance evidence review — 17 December 2026
 
 The retained v67 log contains stock-check totals but no subphase timings after

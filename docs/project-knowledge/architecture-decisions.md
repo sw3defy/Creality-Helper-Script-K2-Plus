@@ -1,5 +1,16 @@
 # Architecture decisions
 
+## Efficient descriptor verification — offline candidate
+
+Keep the existing descriptor-based Python checker and its native hashing
+library. Reuse each descriptor identity tuple within the current observation
+and bound read buffers to 4 KiB–1 MiB while reading through EOF. Preserve
+before/after identity, mount, ownership and live configuration checks.
+The benchmark-only C prototype is not a production dependency. Advance
+recovery to v68 for the changed checker; retain v67 unchanged. See the
+[benchmark report](../v68-verification-efficiency.md).
+
+
 ## Preserve structured stock timing evidence
 
 Record only fixed-name, bounded numeric stock subphase timings independently

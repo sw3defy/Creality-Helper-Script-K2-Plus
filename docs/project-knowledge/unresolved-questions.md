@@ -1,5 +1,15 @@
 # Unresolved questions
 
+## Verification efficiency — remaining target evidence
+
+The target split between filesystem latency, hashing and other stock phases
+remains unknown. The offline candidate reduces Python overhead, but its
+complete update and startup times have not been measured on the printer.
+A future necessary, separately authorized update can use the existing
+structured timing fields. Do not repeat a physical scan for profiling.
+No target performance pass or ARMv7 native verifier is established.
+
+
 ## v67 remaining attribution
 
 The target cost split within each scoped stock pass is unknown. The retained

@@ -276,13 +276,20 @@ def metadata(path):
     return entry
 
 def _stat_identity(info):
-    return tuple(getattr(info, field, None) for field in (
-        "st_dev", "st_ino", "st_mode", "st_uid", "st_gid", "st_nlink",
-        "st_size", "st_mtime_ns", "st_ctime_ns"))
+    try:
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+                info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    except AttributeError:
+        return tuple(getattr(info, field, None) for field in (
+            "st_dev", "st_ino", "st_mode", "st_uid", "st_gid", "st_nlink",
+            "st_size", "st_mtime_ns", "st_ctime_ns"))
 
 def _stat_object_identity(info):
-    return tuple(getattr(info, field, None) for field in (
-        "st_dev", "st_ino", "st_mode", "st_uid", "st_gid"))
+    try:
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid)
+    except AttributeError:
+        return tuple(getattr(info, field, None) for field in (
+            "st_dev", "st_ino", "st_mode", "st_uid", "st_gid"))
 
 def _entry_metadata(info):
     return {
@@ -296,8 +303,8 @@ def _native_code_path(path):
     # Configuration, databases, startup scripts and nginx are always hashed
     # live. ROM-identical code and static web assets can reuse a digest only
     # after checking the same open-file identity within this transaction.
-    return (any(path.startswith(root + "/") for root in (
-        "/usr/share/klipper/klippy", "/usr/share/moonraker")) and
+    return (path.startswith(("/usr/share/klipper/klippy/",
+                              "/usr/share/moonraker/")) and
         (path.endswith((".py", ".so", ".js", ".css", ".html", ".svg", ".png",
                         ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2")) or
          re.search(r"\.so(?:\.[0-9]+)+$", os.path.basename(path)) is not None))
@@ -415,8 +422,9 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
             file_fd = os.open(name, flags, dir_fd=dir_fd)
             try:
                 opened = os.fstat(file_fd)
+                opened_identity = _stat_identity(opened)
                 if (not stat.S_ISREG(opened.st_mode) or (before_child is not None and
-                        _stat_identity(before_child) != _stat_identity(opened))):
+                        _stat_identity(before_child) != opened_identity)):
                     raise RuntimeError("Integrity scan file changed during open")
                 entry = _entry_metadata(opened)
                 cached = None
@@ -424,28 +432,33 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
                                 code_evidence.get("scope") == "presentation")
                 eligible = (code_evidence is not None and
                             (presentation or _native_code_path(child_path)) and opened.st_nlink == 1 and
-                            all(value is not None for value in _stat_identity(opened)))
+                            None not in opened_identity)
                 if eligible:
                     cached = code_evidence["previous"].get(child_path)
-                    if cached is not None and cached[0] != _stat_identity(opened):
+                    if cached is not None and cached[0] != opened_identity:
                         cached = None
                 if cached is None:
                     hasher = hashlib.sha256()
-                    for chunk in iter(lambda: os.read(file_fd, 1048576), b""):
+                    chunk_size = max(4096, min(1048576, opened.st_size))
+                    while True:
+                        chunk = os.read(file_fd, chunk_size)
+                        if not chunk:
+                            break
                         hasher.update(chunk)
                     checksum = hasher.hexdigest()
                 else:
                     checksum = cached[1]
                     code_evidence["reused"] += 1
                 after = os.fstat(file_fd)
-                if _stat_identity(opened) != _stat_identity(after):
+                after_identity = _stat_identity(after)
+                if opened_identity != after_identity:
                     raise RuntimeError("Integrity scan file changed while hashing")
                 entry["type"] = "file"
                 entry["sha256"] = checksum
                 # Only ROM-identical code can be reused, and only while its
                 # open descriptor identity remains unchanged in this transaction.
                 if eligible and (presentation or entry == code_evidence["rom"].get(child_path)):
-                    code_evidence["next"][child_path] = (_stat_identity(after), checksum)
+                    code_evidence["next"][child_path] = (after_identity, checksum)
             finally:
                 os.close(file_fd)
             entries[child_key] = entry

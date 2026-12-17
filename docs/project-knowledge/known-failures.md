@@ -1,5 +1,14 @@
 # Known failures and recovery findings
 
+## Verification performance — target still unverified
+
+The last physical update took 96.199 s with 37.893 s in scoped stock checks.
+The offline walker improvement does not establish a 30 s target pass.
+Larger-file fixture gains were small. The C prototype adds a separate process
+and an unverified OpenSSL dependency without a consistent advantage.
+See the [benchmark report](../v68-verification-efficiency.md).
+
+
 ## v67 diagnostic truncation — corrected in source
 
 The private logger truncated checker stdout before stock subphase timings.

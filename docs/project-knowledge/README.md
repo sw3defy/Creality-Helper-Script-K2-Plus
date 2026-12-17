@@ -1,5 +1,13 @@
 # Project knowledge
 
+## Offline verification efficiency candidate — 17 December 2026
+
+Core 0.3.65-dev / recovery v68 optimizes the shared descriptor walker while
+retaining the existing integrity and recovery checks. The installed v67 baseline
+is unchanged. See the [benchmark and limits](../v68-verification-efficiency.md).
+No printer contact or deployment occurred.
+
+
 ## v67 performance evidence review — 17 December 2026
 
 The installed Core 0.3.64-dev / recovery v67 remains unchanged. A source-only
