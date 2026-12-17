@@ -1,5 +1,15 @@
 # Unresolved questions
 
+## v67 remaining performance evidence
+
+The physical update passed essential functional checks and failed the
+mandatory timing limits. The dominant measured stock checks exceed the
+entire core budget. Their subphase timings were lost to stdout truncation.
+Preserve structured numeric timings in a future focused correction, and
+measure launch overhead without repeating the update. Feature and
+first-install performance remain outside this acceptance. No v68 candidate
+was prepared. Option 06 remains on hold.
+
 ## v67 physical acceptance — pending
 
 The v67 candidate has no physical timing evidence. The allocation of 10 s for

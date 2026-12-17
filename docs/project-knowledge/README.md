@@ -1,5 +1,12 @@
 # Project knowledge
 
+## v67 physical acceptance — 17 December 2026
+
+Core 0.3.64-dev / recovery v67 is installed. Essential functional checks passed.
+The 96.199 s complete update and 1.310 s standalone startup exceeded the 30 s
+and 1 s limits. See the [physical report](../v67-physical-acceptance.md) for
+timings, evidence scope and the missing stock subphase measurements.
+
 ## v67 critical-path correction — offline candidate
 
 Core 0.3.64-dev / recovery v67 addresses duplicate service verification, live

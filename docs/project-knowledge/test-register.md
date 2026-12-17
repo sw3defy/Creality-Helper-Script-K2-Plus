@@ -1,5 +1,22 @@
 # Test and validation register
 
+## v67 controlled physical acceptance — 17 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Functional | PASS | One guarded v66→v67 update. Installed component digest, native readiness, active Fluidd/Mainsail/Camera, frontend responses, valid JPEGs on normal frontend routes, reference identity, retained recovery manifests and absence of checked journals verified. |
+| Core update | FAIL | 72.107 s internal, 76.055 s SSH launch through menu, 96.199 s complete preparation through menu excluding 0.711 s transfer. Mandatory maximum 30 s. |
+| Standalone startup | FAIL | One target shell launch through prompt took 1.310 s against 1 s. Internal 0.647 s excludes launch overhead. |
+| Live scoped stock | FAIL for critical-path budget | 19.946 s pre and 17.947 s post, 37.893 s combined. The parallel stock/service interval was 17.951 s. No duplicate service verification followed. |
+| Stock subphases | UNAVAILABLE | The private logger truncated captured checker stdout to 1,000 characters, before the appended subphase timings. Read-only inspection of both entries found none. No scan was repeated. |
+| Other operations | NOT RUN | No feature cycles, submenu timing, first installation, browser playback or mechanical CFS test. Prior evidence remains separate. |
+
+The complete envelope improved 27.708 s (22.36%) from v66. See the
+[physical report](../v67-physical-acceptance.md) for the phase boundaries,
+overlap and proposed measurement correction. The private timing trace is
+retained outside Git. No full regression suite was repeated. HFR is 2/3 after
+this completed test assignment.
+
 ## v67 critical-path correction — offline verification
 
 | Check | Result | Scope |

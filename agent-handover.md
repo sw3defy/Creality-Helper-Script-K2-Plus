@@ -1,3 +1,28 @@
+## v67 physical acceptance — closeout
+
+- Branch `development/stock-first`, starting HEAD
+  `e64c23dd1160a2fd88959750c9e9626885d87687`. Codex performed one
+  authorized guarded update from v66 to Core 0.3.64-dev / Recovery v67,
+  source `959cff35b1ec9a13d5ac5f617a1979add96cc6fa`. The package and installed
+  component digests matched. The reference and retained recovery manifests
+  were preserved, the new recovery verified, native services were ready,
+  all three add-ons stayed active, both frontend snapshots were valid JPEGs,
+  and checked journals were absent.
+- Functional acceptance passed within the essential check scope. Performance
+  failed. Complete preparation through ready menu was 96.199 s excluding
+  0.711 s transfer, internal update 72.107 s and standalone startup 1.310 s.
+  Scoped stock checks took 19.946 s and 17.947 s. The duplicate service check
+  was absent. The checker subphase timings were truncated in the private
+  operation log. See [the report](docs/v67-physical-acceptance.md).
+- No feature cycles, hardware commands, native restarts or reboot occurred.
+  No updater or transaction remains active. All retained bundles and user
+  artifacts are preserved. No new candidate was prepared. HFR is 2/3.
+- Next action is a focused offline review of retaining structured stock
+  subphase timings and launch overhead. Do not repeat the update for
+  profiling. Option 06 remains on hold.
+
+The Codex writer slot is released on publication and remote verification of this closeout.
+
 ## v67 critical-path correction — offline closeout
 
 - Branch `development/stock-first`. Source commit

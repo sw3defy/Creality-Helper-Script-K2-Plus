@@ -1,5 +1,21 @@
 # Verified findings
 
+## v67 controlled physical acceptance — 17 December 2026
+
+Core 0.3.64-dev / recovery v67 was installed once from source
+`959cff35b1ec9a13d5ac5f617a1979add96cc6fa`. The installed digest matched the
+approved component digest. Native readiness, both frontend endpoints, both
+normal-route JPEG snapshots, active add-on records, the approved reference
+identity, retained recovery manifests and checked journal absence passed.
+The owner standing idle report and live native state were used for the gate.
+
+The complete update took 96.199 s excluding transfer, with 72.107 s internal.
+Standalone target startup took 1.310 s. The two scoped stock checks took
+19.946 s and 17.947 s. The trace shows no repeated service check after the
+parallel branch. Stock subphase times were not retained. See the
+[physical report](../v67-physical-acceptance.md). No hardware actions or
+feature cycles were performed.
+
 ## v67 critical-path correction — source and offline findings
 
 The v66 duplicate service verification is removed when unchanged services

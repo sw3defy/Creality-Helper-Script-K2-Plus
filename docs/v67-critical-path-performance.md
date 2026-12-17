@@ -1,5 +1,12 @@
 # v67 critical-path performance correction
 
+## Subsequent physical result — 17 December 2026
+
+Core 0.3.64-dev / recovery v67 is now installed. Functional checks passed,
+but the 96.199 s complete update and 1.310 s standalone startup failed their
+limits. See [the physical acceptance report](v67-physical-acceptance.md).
+The offline measurements and planning allocations below remain historical.
+
 ## Scope and evidence
 
 Core 0.3.64-dev / recovery v67 is an offline candidate. The installed v66 baseline

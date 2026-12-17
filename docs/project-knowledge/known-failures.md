@@ -1,5 +1,14 @@
 # Known failures and recovery findings
 
+## v67 physical performance — FAIL
+
+The complete update took 96.199 s excluding transfer and standalone startup
+took 1.310 s. Both exceed their 30 s and 1 s limits. Scoped stock verification
+took 37.893 s combined. Captured checker stdout was truncated by the
+diagnostic logger before its subphase timings, preventing attribution to
+traversal, hashing or parsing. The measured totals remain valid. See the
+[physical report](../v67-physical-acceptance.md).
+
 ## v67 performance acceptance remains open
 
 The v66 stock checks took 49.501 s and the full update exceeded 30 s.

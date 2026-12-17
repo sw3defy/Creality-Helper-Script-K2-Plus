@@ -1,5 +1,14 @@
 # Architecture decisions
 
+## v67 physical timing evidence — 17 December 2026
+
+Retain the guarded v67 deployment and its transaction-bound verification.
+The two live scoped stock checks took 37.893 s combined, already above the
+30 s core limit. The next performance analysis should preserve live checks
+and retain numeric subphase timings independently of truncated diagnostic
+stdout. Do not repeat an installation or scan for profiling. The proposed
+diagnostic correction remains unimplemented.
+
 ## v67 transaction-bound verification
 
 Keep full live directory membership checks and reuse content hashes only for
