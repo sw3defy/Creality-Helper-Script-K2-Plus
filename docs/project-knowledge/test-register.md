@@ -1,3 +1,7 @@
+## Option 10 consolidation - 17 December 2026
+
+Option 10 retirement changes menu visibility only. Three focused Ubuntu tests passed for menu numbering and retained v69-to-v70 recovery compatibility in 0.491 s. No physical tests were authorized; HFR-005 remains 2/3.
+
 ## Option decisions and CI - 17 December 2026
 
 The owner approved retirement of 07, 08, 18, 21, 22, 23 and 30 and retained 13.

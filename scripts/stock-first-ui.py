@@ -34,7 +34,7 @@ RESET = "\033[0m"
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
     ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
-    ("03 / PRINTING & CALIBRATION", (9, 10, 11, 12)),
+    ("03 / PRINTING & CALIBRATION", (9, 11, 12)),
     ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
     ("05 / SYSTEM MAINTENANCE", (19, 20)),
     ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29)),
@@ -45,7 +45,7 @@ FEATURES = {
     1: "Stock Reference & Recovery Library",
     2: "Install / Restore Stock Moonraker", 3: "Install / Update Full Fluidd",
     4: "Install / Update Full Mainsail", 5: "Camera Support",
-    9: "M600 Filament Change Support", 10: "Klipper Adaptive Meshing & Purging (KAMP)",
+    9: "M600 Filament Change Support",
     11: "Improved Shapers Calibrations", 12: "Moonraker Timelapse",
     13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
     16: "Mobileraker Companion", 17: "Git Backup",

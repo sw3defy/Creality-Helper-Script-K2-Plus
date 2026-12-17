@@ -1,3 +1,7 @@
+## Option 10 consolidation - 17 December 2026
+
+The historical KAMP installer adds third-party configuration includes and can edit Moonraker configuration. Its removal from the menu does not change native meshing or purging. The owner approved retirement of Option 10. Native KAMP equivalence is not established.
+
 ## Owner option decision - 17 December 2026
 
 The historical Z-offset installer adds SAVE_Z_OFFSET, SET_Z_OFFSET and RESET_Z_OFFSET wrappers. Creality’s published probe implementation registers Z_OFFSET_APPLY_PROBE when configured. An aftermarket probe’s compatibility depends on its own configuration. The guarded updater implements core publication and recovery. The owner chose to retain the separate HelixScreen option.

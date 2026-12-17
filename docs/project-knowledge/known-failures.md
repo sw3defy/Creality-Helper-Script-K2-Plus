@@ -1,3 +1,7 @@
+## Option 10 consolidation - 17 December 2026
+
+No new physical failures were observed. The candidate has no measured target performance or installation result.
+
 ## Owner option decision - 17 December 2026
 
 No new physical failures were observed. Option 13 remains locked pending its own compatibility and recovery evidence.

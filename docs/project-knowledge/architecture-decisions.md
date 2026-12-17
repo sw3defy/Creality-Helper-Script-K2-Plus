@@ -1,3 +1,7 @@
+## Option 10 consolidation - 17 December 2026
+
+Retire Option 10 from the Helper Script menu. Do not remove or change native meshing and purging. Retain the previous retirements, Option 19 and locked Option 13.
+
 ## Owner option decision - 17 December 2026
 
 Remove only the owner-approved menu entries 07, 08, 18, 21, 22, 23 and 30. Retain HelixScreen (13) as an alternative screen. The existing guarded updater continues to handle core updates and recovery.

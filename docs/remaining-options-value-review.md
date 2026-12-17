@@ -3,7 +3,7 @@
 This review uses the existing native/frontend findings, the menu source and
 the historical scripts at `2cc1e1b9bc72bb9a4caa7a11ca7867df3c5f1cb7`.
 It does not establish new physical parity. The owner approved retirement of
-07, 08, 18, 21, 22, 23 and 30 on 17 December 2026. HelixScreen (13) is
+07, 08, 10, 18, 21, 22, 23 and 30 on 17 December 2026. HelixScreen (13) is
 an alternative screen and remains listed and locked. Numbers 31 and 32 remain reserved for recovery.
 
 | Option | Existing capability and assessment | Recommendation |
@@ -11,7 +11,7 @@ an alternative screen and remains listed and locked. Numbers 31 and 32 remain re
 | 07 Useful Macros | Native START_PRINT and END_PRINT are preserved by the historical script. Its extra calibration and chamber wrappers add no demonstrated required workflow. | Retired |
 | 08 Save Z-Offset Macros | The historical wrapper calls Z_OFFSET_APPLY_PROBE and SAVE_CONFIG, and its set/reset commands request movement. The probe command is available when the matching probe implementation is configured. Removing the wrappers leaves native probe support unchanged. | Retired |
 | 09 M600 Filament Change | Native CFS and pause paths exist. The historical single-spool wrapper adds a different manual workflow with movement and heating. Safe native equivalence is unverified. | Keep locked |
-| 10 KAMP | Adaptive meshing and purging may differ from native behavior. The historical installer changes native configuration and restarts services. | Keep locked |
+| 10 KAMP | The owner approved retirement. The historical installer adds external adaptive meshing and purge macros and modifies native configuration. Native meshing and purging remain untouched; equivalent KAMP behavior is not claimed. | Retired |
 | 11 Improved Shapers | Native SHAPER_CALIBRATE exists. Additional belt and graph workflows have unverified hardware requirements. | Keep locked |
 | 12 Timelapse | Frontend controls alone do not supply the Moonraker timelapse component. The historical installer changes native configuration and restarts services. Native capture parity and a safe integration are unproven. | Keep locked |
 | 13 HelixScreen | HelixScreen is an alternative touchscreen, not the native screen. Its historical installer requires reboot. The owner chose to retain it. | Keep locked |

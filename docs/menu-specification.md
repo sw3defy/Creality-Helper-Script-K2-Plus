@@ -10,8 +10,8 @@ installer and release status remain unchanged.
 | 03 | Install / Update Full Fluidd | Locked pending production package and lifecycle acceptance. |
 | 04 | Install / Update Full Mainsail | Locked pending production package and lifecycle acceptance. |
 | 05 | Camera Support | Locked pending independently owned, persistent, authenticated runtime and recovery acceptance. |
-| 06, 07, 08, 18, 21, 22, 23, 30 | Retired | Omitted from the menu with owner approval. Native controls remain unchanged. |
-| 09–17, 20 | Printing, integrations and restore | Locked. HelixScreen remains listed as an alternative touchscreen. |
+| 06, 07, 08, 10, 18, 21, 22, 23, 30 | Retired | Omitted from the menu with owner approval. Native controls remain unchanged. |
+| 09, 11–17, 20 | Printing, integrations and restore | Locked. HelixScreen remains listed as an alternative touchscreen. |
 | 19 | Backup Klipper configuration | Creates a private, verified copy of the current configuration. Offline implementation; physical timing and compatibility remain unverified. |
 | 24 | View Klipper log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
 | 25 | View Moonraker log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
@@ -34,6 +34,6 @@ means the requested installation, restoration, or runtime action has not
 passed all required verification. A displayed status must not imply a feature
 is installed, healthy, or verified unless the corresponding live check passed.
 
-The owner retired options 06, 07, 08, 18, 21, 22, 23 and 30. Their numbers
+The owner retired options 06, 07, 08, 10, 18, 21, 22, 23 and 30. Their numbers
 remain reserved. HelixScreen remains listed at 13 as an alternative touchscreen.
 All other option numbers and historical test IDs are unchanged.

@@ -1,3 +1,7 @@
+## Option 10 consolidation - 17 December 2026
+
+Option 10 is retired with owner approval. The consolidated candidate retains the earlier retirements and Option 19 backup. Option 13 remains listed.
+
 ## Owner option decision - 17 December 2026
 
 The owner approved retirement of 07, 08, 18, 21, 22, 23 and 30. Option 13 remains listed as an alternative touchscreen. See the [review](../remaining-options-value-review.md).

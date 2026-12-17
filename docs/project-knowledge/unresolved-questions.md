@@ -1,3 +1,7 @@
+## Option 10 consolidation - 17 December 2026
+
+Options 09 and 11 retain unverified native compatibility and motion-sensitive behavior. Option 12 would require a separately scoped timelapse integration. Option 13 remains locked and retained. Candidate physical performance and Option 19 filesystem compatibility remain unverified.
+
 ## Owner option decision - 17 December 2026
 
 Option 13 remains locked. Its alternative touchscreen behavior and recovery have not been physically accepted. Option 19 remains physically unverified.

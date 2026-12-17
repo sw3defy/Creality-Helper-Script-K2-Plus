@@ -4293,7 +4293,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def test_development_menu_preserves_legacy_labels_and_public_stub(self):
         menu = (TESTS.parent / "scripts/stock-first-menu.sh").read_text()
         ui_module = bootstrap._load_ui(str(TESTS.parent))
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)) - {6, 7, 8, 18, 21, 22, 23, 30})
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)) - {6, 7, 8, 10, 18, 21, 22, 23, 30})
         self.assertIn("stock-first-menu.py", menu)
         public = (TESTS.parent / "helper.sh").read_text()
         self.assertIn("Installation is temporarily suspended", public)

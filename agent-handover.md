@@ -1,3 +1,11 @@
+# Active writer - Codex
+
+- Branch `development/stock-first`, starting at `ee06a02e712837c04af8ef1cebd271480efae879`.
+- Owner approved retirement of Option 10. Consolidate with the prior removals and Option 19, verify a single candidate offline, and publish source and handover.
+- Option 10 is removed from the menu. Option 13 remains listed and locked. Option 19 remains implemented offline.
+- Three focused Ubuntu tests passed, including menu numbering and retained v69-to-v70 recovery compatibility. No printer contact or deployment is authorized. HFR-005 remains 2/3.
+- Next: build and verify the single 0.3.67-dev / v70 candidate from the committed source, confirm CI, then release the writer slot.
+
 # Current handover - owner-approved option simplification
 
 - Branch `development/stock-first`. Implementation commit `839eb7b5e2c4233e814165e1edb777dc32b7bbb7` passed [CI 50130396251](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50130396251), 577 tests on Python 3.9.25 and 3.15.2.
