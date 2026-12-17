@@ -1,10 +1,23 @@
-## Performance evidence — writer claim
+## Performance evidence — closeout
 
-- **Writer slot: Codex active.** Branch `development/stock-first`, starting
-  HEAD `7b95d93a62154c6a14e794a2ac3f4c8c9fdc1e3e`, clean and matching origin.
-- Scope is offline logging correction, retained-trace/source analysis, focused
-  tests and existing CI. Keep Core 0.3.64-dev / Recovery v67 installed. No
-  printer contact, deployment, repeated scans or feature tests. HFR is 2/3.
+- Branch `development/stock-first`. Source commit
+  `c62fd99199c9862c0a16d996fbd1664bf670d3cb` is published.
+  [CI 50044614383](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50044614383)
+  passed 558 tests on Python 3.9.25 (57.814 s) and Python 3.15.2 (65.807 s).
+- Structured numeric stock subphase evidence is preserved separately from
+  truncated output. Three focused Linux tests passed in 0.024 s. The
+  [evidence review](docs/v67-performance-evidence.md) documents the retained
+  timings, source paths, offline comparisons and uncertainty.
+- The last physical baseline remains Core 0.3.64-dev / recovery v67.
+  No printer contact, installation, physical scan or feature operation occurred.
+  No new package, transaction or physical acceptance was started.
+- HFR-005 is recorded in the test register, with cadence 0/3. No writer
+  operation, test or updater remains in progress from this assignment.
+  The next action is to use complete structured timings in a future necessary,
+  separately authorized update. Do not repeat an update for profiling.
+  Option 06 remains on hold.
+
+The Codex writer slot is released on publication and remote verification of this closeout.
 
 ## v67 physical acceptance — closeout
 

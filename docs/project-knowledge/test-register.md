@@ -8,10 +8,26 @@
 | Recovery comparison | MEASURED OFFLINE | Nine alternating warm Linux fixture runs: v66 0.052220 s, v67 0.051060 s median. No target attribution follows from these timings. |
 | Menu comparison | MEASURED OFFLINE | Synthetic Linux shell-to-prompt medians: v66 0.025853 s, v67 0.020843 s. No physical startup was repeated. |
 | Target evidence | REUSED | v67 96.199 s complete update, 1.310 s startup, 19.946 s pre and 17.947 s post stock checks. Target subphase timings were lost to log truncation. |
-| GitHub CI | PENDING | Existing branch workflow will verify this source change. No complete local regression was repeated. |
+| GitHub CI | PASS | [Run 50044614383](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50044614383) passed 558 tests on Python 3.9.25 in 57.814 s and Python 3.15.2 in 65.807 s. No complete local regression was repeated. |
 
 See the [evidence review](../v67-performance-evidence.md) for phase boundaries,
-source findings and remaining uncertainty. HFR remains 2/3 pending closeout.
+source findings and remaining uncertainty.
+
+### HFR-005 — historical findings review
+
+Reviewed the retained v57, v63, v65, v66 and v67 timing records, the
+HFR-004 comparison and the v66/v67 source paths. The v57 112.989 s
+launch-to-menu result passed the then-current 120 s limit. The v65 121.182 s
+internal, v66 97.103 s internal and v67 72.107 s internal results are not
+complete preparation-to-menu measurements. v67 improved the comparable complete
+envelope to 96.199 s from v66's 123.907 s, but still missed the 30 s limit.
+
+The v67 live stock passes totalled 37.893 s, and the duplicate service check
+was absent. Recovery and startup regressions cannot be attributed from the
+retained target trace. The structured logging correction and focused offline
+comparison do not establish a physical performance pass. No physical test was
+repeated. HFR cadence is **0/3 after HFR-005**.
+
 
 
 ## v67 controlled physical acceptance — 17 December 2026
