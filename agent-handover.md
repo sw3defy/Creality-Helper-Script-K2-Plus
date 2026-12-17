@@ -1,20 +1,22 @@
-# Current handover - v69 acceptance and Option 06 development
+# Current handover - v69 accepted, Option 06 offline development
 
-- Writer slot: Codex active through publication and CI verification. Base
-  `c99f9637cf73a498d18c05e763a5a82deb052815`, branch `development/stock-first`.
-- One guarded v68 to v69 update completed. Core 0.3.66-dev / recovery v69,
-  approved component digest verified. Native readiness, both frontends and
-  both JPEG routes passed. Reference and retained recovery preserved; checked
-  journals absent. Temporary transfer staging was verified and removed.
-- Performance failed at 90.448 s to the first ready prompt excluding 0.727 s
-  transfer, and 1.221 s standalone startup. Transfer staging cleanup took
-  0.530 s after the prompt, outside the measured envelope. No repeat update.
-- Offline Option 06 planner and six focused tests completed. The planner is
-  not installed or connected to the menu. Native definitions were unchanged.
-  See [development scope](docs/option06-fans-control-development.md).
-- HFR-005 is 2/3. No further printer operations or active transactions.
-  Next action is to verify the source CI and release the writer slot. Future
-  work is the reversible Option 06 integration; no physical approval exists.
+- Branch `development/stock-first`. Implementation commit `4225c93487aeb8c690c8a1e78932faf88f8e7c34` is
+  published. [CI 50104972798](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50104972798)
+  passed 576 tests on Python 3.9.25 and 3.15.2.
+- One guarded update installed Core 0.3.66-dev / recovery v69. Native readiness,
+  both frontends and JPEG routes passed; reference and retained recovery were
+  preserved and checked journals absent. Temporary transfer staging was
+  verified and removed. No active updater or transaction remains.
+- Performance failed at 90.448 s to first ready prompt excluding transfer
+  and 1.221 s standalone startup. Transfer cleanup took 0.530 s after the
+  prompt, outside the measured envelope. See [report](docs/v69-physical-acceptance.md).
+- Option 06 offline fan planning is implemented and tested. It is not installed,
+  wired to the menu or physically accepted. No fan commands were sent. See
+  [development scope](docs/option06-fans-control-development.md).
+- HFR-005 remains 2/3. Next action is reversible Option 06 integration against
+  verified native definitions. No further physical work or v70 is authorized.
+- Writer slot: Codex released after publication and remote verification of
+  this documentation-only closeout.
 
 # Current handover - no-repeat v69 acceptance scope
 

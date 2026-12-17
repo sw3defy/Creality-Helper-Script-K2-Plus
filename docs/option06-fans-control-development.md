@@ -29,6 +29,10 @@ and [F008 output definitions](https://github.com/CrealityOfficial/K2_Series_Klip
 This source supports the offline model. It does not prove the installed
 firmware's live fan definitions or physical behavior.
 
+The [existing CI workflow](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50104972798)
+passed 576 tests on both supported Python versions. The six focused planner
+tests passed separately on Ubuntu. No physical fan test ran.
+
 ## Remaining integration and acceptance
 
 The shared menu, ownership, lifecycle and recovery do not yet install or expose
