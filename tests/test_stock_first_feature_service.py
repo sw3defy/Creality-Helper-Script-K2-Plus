@@ -1595,7 +1595,8 @@ class ProcdServiceContractTests(unittest.TestCase):
             install_path, manager.bootstrap, manager,
             verified_transaction=True,
             validated_registry=verify_scope.return_value,
-            verified_mount_identity=manager.bootstrap._update_mount_identity.return_value)
+            verified_mount_identity=manager.bootstrap._update_mount_identity.return_value,
+            expected_package_sha256=None)
         progress = [call.args[0] for call in manager.ui.progress.call_args_list]
         self.assertTrue(any("procd start command" in item for item in progress))
         self.assertTrue(any("service readiness" in item and "health checks" in item

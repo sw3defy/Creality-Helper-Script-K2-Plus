@@ -310,6 +310,20 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap.verify_retained_recovery(str(bridge), key, build)
         return library, key, build, prior, bridge
 
+    def make_installed_recovery_v62_with_v63(self):
+        library, key, build, prior, bridge = self.retained_v62_and_v63()
+        path = self.install / "bin/stock-first-bootstrap.py"
+        path.write_bytes((prior / "bin/stock-first-bootstrap.py").read_bytes())
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        core = registry["features"][bootstrap.CORE_FEATURE_ID]
+        core["version"] = "0.3.59-dev"
+        owned = next(item for item in core["owned_paths"]
+                     if item["path"] == "bin/stock-first-bootstrap.py")
+        owned.update(bootstrap._registry_entry(str(self.install), owned["path"]))
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        return library, key, build, prior, bridge
+
     def test_recovery_package_rejects_three_changed_files_under_v61(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
         source = self.recovery_source_package()
@@ -353,13 +367,13 @@ class StockFirstBootstrapTests(unittest.TestCase):
                           for path in (prior, bridge)], before)
         self.assertFalse((library / "approved-recovery-v64" / key).exists())
 
-    def test_recovery_package_v63_rejects_missing_intermediate_bundle(self):
+    def test_recovery_package_v64_rejects_missing_intermediate_bundle(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
-        source = self.recovery_source_package()
-        package = bootstrap._validate_recovery_package(str(source))
+        self.retain_recovery_v62_bridge(library, key, build, old)
+        package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
         with self.assertRaisesRegex(RuntimeError, "sequential retained recovery version is missing"):
             bootstrap._validate_recovery_package_against_retained(
-                package, "approved-recovery-v61", str(library), key, build)
+                package, "approved-recovery-v62", str(library), key, build)
 
     def test_recovery_package_advances_from_retained_v63_to_v64(self):
         library, key, build, prior, bridge = self.retained_v62_and_v63()
@@ -2053,7 +2067,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             return self.incoming_checker_callback(checker_path, reference)
 
         def installed_checker(app_root, print_output=True, logger=None, event=None,
-                              *, operation_scoped=False):
+                              *, operation_scoped=False, session=None):
             installed_calls.append((app_root, operation_scoped))
             checker_path = os.path.join(
                 app_root, "scripts", "integrity", "stock-integrity-check.py")
@@ -2439,10 +2453,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                              for path in self.install.rglob("*")))
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
-        library, key, build, old_bundle, _current_store = \
-            self.make_prior_recovery_v61()
-        bridge = self.retain_recovery_v62_bridge(
-            library, key, build, old_bundle)
+        library, key, build, old_bundle, bridge = \
+            self.make_installed_recovery_v62_with_v63()
         bridge_before = {
             path.relative_to(bridge).as_posix(): path.read_bytes()
             for path in bridge.rglob("*") if path.is_file()}
@@ -2886,10 +2898,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                 registry, str(TESTS.parent)), set())
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
-        library, key, build, old_bundle, _current_store = \
-            self.make_prior_recovery_v61()
-        bridge = self.retain_recovery_v62_bridge(
-            library, key, build, old_bundle)
+        library, key, build, old_bundle, bridge = \
+            self.make_installed_recovery_v62_with_v63()
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -2956,7 +2966,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.58-dev")
+                         "0.3.59-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)
