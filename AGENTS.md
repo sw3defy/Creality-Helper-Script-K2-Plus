@@ -698,3 +698,24 @@ The critical-path design and its unmeasured physical limits are recorded in
   the target device under the approved test scope. Record the platform,
   interpreter, exact operation, elapsed result, and exclusions in the test
   register.
+
+## Mandatory no-repeat assignment scope
+
+Before a test assignment, read the six project-knowledge documents, the latest
+handover and HFR-001 through HFR-005. Use the latest superseding evidence.
+Identify the genuinely new work, the evidence being reused, why each new test
+is necessary, the implementation being improved and how it advances practical
+acceptance. Repeat a passed operation only when a documented change invalidates
+its evidence. Preserve the project-wide HFR counter.
+
+For the separately authorized v69 physical acceptance, use one guarded v68 to
+v69 update. Limit checks to mandatory live safety, ownership and package gates,
+complete preparation-to-ready timing, the existing two structured stock timing
+records, one standalone startup, essential native/add-on health, installed
+identity, retained recovery, reference preservation and transaction completion.
+Use normal frontend addresses for snapshot health. Do not repeat full suites,
+benchmarks, audits, recovery capture, feature cycles, streaming, CFS work or
+submenu timing. Stop on a failed safety guard. Keep a healthy installation if
+only performance fails. Review the measured critical path before proposing any
+further candidate; never prepare v70 automatically. Separate owner approval
+is required before printer contact or deployment. Option 06 remains on hold.

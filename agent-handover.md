@@ -1,3 +1,21 @@
+# Current handover - no-repeat v69 acceptance scope
+
+- Branch `development/stock-first`. Starting HEAD
+  `2d4323b550f1ec87572b5b28901d2ee6d9516459`. Policy-only changes in
+  `AGENTS.md`, `docs/v69-critical-path-correction.md`, the project-knowledge
+  README and test register, and this handover. No source or tests changed.
+- Reviewed the six knowledge records and HFR-001 through HFR-005. HFR stays
+  1/3. The v68 physical baseline and passing v69 CI remain the evidence.
+  No printer contact, transfer, update, feature cycle or hardware action.
+- Candidate 0.3.66-dev / v69, source
+  `ef5999c5e3751223b58b5a8b1f37e412fbc93fd8`, remains offline. The exact
+  package identity is recorded in the [scope](docs/v69-critical-path-correction.md).
+- Next action is the single guarded physical acceptance only after separate
+  owner authorization. Follow the bounded scope in the linked record. No v70
+  preparation or Option 06 work is authorized.
+- Writer slot: Codex released after publication and remote verification of
+  this policy-only closeout.
+
 # Current handover — measured critical-path correction
 
 - Branch `development/stock-first`. Candidate source

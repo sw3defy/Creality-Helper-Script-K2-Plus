@@ -126,3 +126,26 @@ predecessor. The corrected source commit changes those fixtures and preserves
 the packaged implementation bytes. [Run 50085699415](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50085699415)
 passed all 570 tests on Python 3.15.2 in 46.829 s and Python 3.9.25 in
 59.338 s. No tests were skipped.
+
+## Pending physical acceptance scope
+
+This amendment changes the acceptance scope only. The installed v68 baseline
+and the verified v69 candidate are unchanged. No printer contact or deployment
+is authorized by the amendment.
+
+- New evidence requires a single separately authorized v68 to v69 update, using
+  the existing instrumentation for both stock checks, one standalone startup,
+  and essential postconditions through the ready menu. Verify the approved
+  package and live safety/ownership gates before mutation.
+- Reuse the v68 physical report, its accepted functional scope, the retained
+  recovery/reference evidence, and the passing v69 CI run 50085699415. The
+  changed implementation removes duplicate source/layout work, shares bootstrap
+  imports and batches menu output. Target timings remain unmeasured for v69.
+- Verify only native readiness, frontend and normal-address snapshot health,
+  component identity, retained recovery, unchanged reference and no pending
+  transaction. No browser streaming, feature cycles, repeated audits, benchmarks,
+  CFS investigation or submenu tests are needed for unchanged paths.
+- Report transfer separately and compare equivalent complete timing boundaries.
+  If only performance fails, retain the healthy installation and review the
+  measured critical path before proposing any further candidate. Do not prepare
+  v70 automatically. Option 06 remains on hold.

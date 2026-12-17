@@ -1,3 +1,9 @@
+## No-repeat acceptance scope
+
+The [v69 acceptance scope](../v69-critical-path-correction.md#pending-physical-acceptance-scope)
+records the single future authorized update and the historical evidence to reuse.
+Installed v68 remains unchanged. No deployment approval is implied.
+
 ## Measured critical-path correction — 17 December 2026
 
 The offline 0.3.66-dev / recovery v69 candidate removes repeated source and

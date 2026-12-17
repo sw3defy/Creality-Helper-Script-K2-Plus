@@ -1,3 +1,11 @@
+## v69 no-repeat amendment - policy only
+
+No test assignment or physical operation was completed by this amendment.
+HFR-005 remains 1/3. Reuse the v68 physical acceptance and v69 passing CI
+50085699415. The next separately authorized physical test is one guarded v68 to
+v69 update with the existing stock timing fields, one standalone startup and
+essential postconditions only. See the [acceptance scope](../v69-critical-path-correction.md#pending-physical-acceptance-scope).
+
 ## Critical-path correction — focused offline tests
 
 | Check | Result | Scope |
