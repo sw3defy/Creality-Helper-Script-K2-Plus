@@ -1,5 +1,21 @@
 # Test and validation register
 
+## MA05 - v63 controlled physical acceptance - 17 December 2026
+
+| Check | Result | Measured scope |
+|---|---|---|
+| Core update | FAIL inclusive maximum | Guarded update completed. Updater 108.363 s; SSH launch to ready menu 114.176 s. Transfer 0.782 s, staged validation/extraction 0.577 s. Transfer start to ready menu 122.312 s, or 121.530 s excluding transfer. Initial local hash and pre-transfer gate were outside this timer, so the complete user experience is longer. No retry. |
+| Standalone startup | FAIL | 3.061 s through prompt versus 3 s maximum; SSH client through prompt 5.422 s including connection overhead. |
+| Camera disable | PASS maximum / FAIL preference | 44.641 s through ready menu, versus 60 s maximum and 15 s preference. Base disable 18.704 s; Camera disable 41.614 s. |
+| Camera activation | PASS maximum / FAIL preference | 58.415 s through ready menu. Base enable 31.302 s, including 12.918 s of service readiness over 113 checks. |
+| Final scoped state | PASS | Installed 0.3.60-dev / v63 and 26-component digest matched. Native services ready, standby, no checked journals; Fluidd, Mainsail and Camera active. Both frontend Moonraker routes returned ready and both LAN snapshot routes returned JPEG. Stock reference library and retained v61/v62/v63 present. |
+
+The approved update and one Camera cycle were performed once. No new browser
+playback, OrcaSlicer upload, mechanical CFS activity or motion was tested.
+Private phase traces are retained. The completed test assignment advances HFR
+to 1/3 after HFR-003. Performance acceptance remains open.
+
+
 ## MA05 - v63 preflight, 17 December 2026
 
 Local archive and component digests and recovery metadata matched the approved

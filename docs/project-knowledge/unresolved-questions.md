@@ -1,5 +1,12 @@
 # Unresolved questions
 
+## MA05 - v63 performance review pending
+
+Review the remaining startup and inclusive update overruns and Camera lifecycle
+overhead using the retained traces. No further physical attempt is needed to
+establish these results. Option 06 remains on hold pending review.
+
+
 ## MA05 - candidate physical acceptance
 
 Measure startup and affected lifecycle operations through the ready menu only

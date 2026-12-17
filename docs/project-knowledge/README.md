@@ -1,5 +1,13 @@
 # Project knowledge
 
+## MA05 - v63 physical acceptance
+
+Core 0.3.60-dev / recovery v63 is installed. All add-ons are active and native
+services respond. Startup and inclusive update timing missed their maxima;
+Camera lifecycle times met the 60 s maximum. See the test register for scope
+and remaining performance gaps.
+
+
 ## MA05 - consolidated performance candidate
 
 Core 0.3.60-dev / recovery v63 is prepared offline for review. The installed

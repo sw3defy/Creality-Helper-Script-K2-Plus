@@ -1,5 +1,14 @@
 # Verified findings
 
+## MA05 - v63 physical result - 17 December 2026
+
+The approved 0.3.60-dev / v63 update completed and the installed component
+digest matched. The reference library and retained v61/v62/v63 were present.
+After one Camera disable/activate cycle, all three add-ons were active and
+native readiness and both frontend Moonraker routes passed. Both LAN snapshot
+routes returned JPEG. Browser playback and upload behavior were not retested.
+
+
 ## MA05 - 0.3.60-dev offline correction
 
 Retained v62 timings establish Camera disable at 42.481 s and activation at

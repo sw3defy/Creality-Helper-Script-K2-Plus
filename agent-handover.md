@@ -1,3 +1,11 @@
+## MA05 v63 physical acceptance - closeout
+
+- Writer slot released after publication and matching local/remote HEAD. Branch development/stock-first; starting HEAD b003511d9f42403efc81b8a9ed62f21d6b960bef.
+- The one approved 0.3.60-dev / v63 update completed. Installed component digest matched the approved package. Retained v61/v62/v63 and stock reference library present. Native standby, no checked journals, Fluidd/Mainsail/Camera active, native Moonraker ready and JPEG snapshots on 4408/4409 verified.
+- Timings: startup 3.061 s (FAIL, 3 s maximum); Camera disable 44.641 s and activation 58.415 s through ready menu (both within 60 s, above 15 s preference). No retries.
+- Core updater 108.363 s; SSH launch through menu 114.176 s. Transfer 0.782 s, staged validation/extraction 0.577 s. Transfer-through-menu 122.312 s; 121.530 s excluding transfer, with initial pre-transfer gate and local hash outside this timer. Inclusive maximum FAIL. See test register for scope.
+- Private traces retained. No motion, heating, homing, calibration, CFS actuation, printing, native restart or reboot requested. No active transaction. Next: review the timing failures; do not repeat installation or advance to Option 06.
+
 ## MA05 v63 acceptance - awaiting physical idle
 
 - Writer slot released. Branch development/stock-first, starting HEAD 017e008d45ecfd57407e50f34cc34f2576139. No transaction or installation was started.

@@ -1,5 +1,15 @@
 # Known failures and recovery findings
 
+## MA05 - v63 performance gaps - 17 December 2026
+
+Startup took 3.061 s against a 3 s maximum. Camera disable and activation took
+44.641 s and 58.415 s through the ready menu, within 60 s but above the 15 s
+preference. Activation readiness used 113 checks over 12.918 s. The core
+transfer-through-menu interval was 122.312 s, or 121.530 s excluding transfer,
+before the initial local hash and pre-transfer gate. The inclusive 120 s
+maximum was missed despite the 108.363 s internal update timer.
+
+
 ## MA05 - performance acceptance remains open
 
 The v62 physical observations remain the latest target evidence. The 0.3.60-dev
