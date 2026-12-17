@@ -1,11 +1,27 @@
-## Next-generation verification efficiency — writer claim
+## Verification efficiency — closeout
 
-- **Writer slot: Codex active.** Branch `development/stock-first`,
-  starting HEAD `4327e6a5d998e4258de7ef1e931d766dfb98689d`, clean and matching
-  origin. HFR-005 completed, counter 0/3.
-- Offline verification-engine evaluation only. No printer contact, deployment,
-  feature cycles or package solely for profiling. Installed v67 remains the
-  last reported baseline. Option 06 remains on hold.
+- Branch `development/stock-first`. Source commit
+  `860662e17a7a22d423fb5c2da501fd26405d3579` is published.
+  [CI 50047891837](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50047891837)
+  passed 562 tests on Python 3.9.25 and 3.15.2.
+- The shared Python checker reduces repeated identity processing and bounds
+  hash buffer sizes. A benchmark-only compiled prototype did not consistently
+  improve on it. [Measurements and limitations](docs/v68-verification-efficiency.md)
+  distinguish offline results from the unchanged physical baseline.
+- Core 0.3.65-dev / recovery v68 is prepared offline. The verified 221,084-byte
+  archive SHA-256 is `abd2e1782c3c34b05b76ed4e9aa300596161c1347f3e058faaaa76e2cae56718`.
+  The component digest is `2245c574ad0258709f3ddefbce9fbe69ea49b1d4c0812714dbf186bc40d513ca`.
+  Unchanged package components retain the v67 archive bytes. Only the
+  bootstrap and checker differ from the prior archive.
+- Focused tests and synthetic migration/rollback checks passed. The previous
+  v67 recovery bundle is preserved in the synthetic tests. No printer contact,
+  deployment, stock scan or feature operation occurred. v67 remains installed.
+- HFR-005 remains the last review, counter 0/3. No test, updater or transaction
+  is in progress from this assignment. Next action is independent review and
+  separate authorization if physical acceptance is later wanted. The 30 s
+  update and 1 s startup limits remain unverified. Option 06 remains on hold.
+
+The Codex writer slot is released on publication and remote verification of this closeout.
 
 ## Performance evidence — closeout
 

@@ -64,3 +64,17 @@ v67-to-v68 migration and rollback checks preserve the previous bundle.
 No printer contact, physical scan, installation or feature cycle occurred.
 The 30 s update and 1 s startup limits remain unverified for this candidate.
 Option 06 remains on hold.
+
+## Candidate identity
+
+- Source: `860662e17a7a22d423fb5c2da501fd26405d3579`
+- Archive: `core-0.3.65-dev-860662e17a7a22d423fb5c2da501fd26405d3579.zip`
+- Size: 221,084 bytes
+- SHA-256: `abd2e1782c3c34b05b76ed4e9aa300596161c1347f3e058faaaa76e2cae56718`
+- Component digest: `2245c574ad0258709f3ddefbce9fbe69ea49b1d4c0812714dbf186bc40d513ca`
+
+The archive contains the 26 mapped components. Its unchanged components retain
+the verified v67 archive bytes, including historical line endings where Git
+normalizes them. Only the bootstrap and checker changed. Offline archive
+integrity, source syntax and v67/v68 recovery metadata passed. No package was
+transferred to the printer.

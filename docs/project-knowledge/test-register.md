@@ -8,7 +8,8 @@
 | Recovery migration | PASS | Four metadata cases passed; two update/rollback cases passed in 0.691 s in a root-owned Linux archive fixture. The initial attempt on a Windows-mounted checkout was rejected for unsafe ownership metadata. |
 | Synthetic comparison | MEASURED | Seven alternating runs per fixture; 17.9% and 21.5% improvement in sums of phase medians for mixed 865- and 1,800-file fixtures, 3.6% for larger files. See [measurements](../v68-verification-efficiency.md). |
 | Compiled prototype | NOT SELECTED | Equivalent fixture inventories and reusable identities matched. No consistent advantage over optimized Python; ARMv7 and library compatibility are unverified. |
-| GitHub CI | PENDING | Existing branch workflow will test this candidate. No full local suite was repeated. |
+| GitHub CI | PASS | [Run 50047891837](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50047891837) passed 562 tests on Python 3.9.25 in 58.315 s and Python 3.15.2 in 51.136 s. No full local suite was repeated. |
+| Candidate archive | PASS, OFFLINE | 26 mapped components, syntax and v67/v68 recovery metadata verified. See the [candidate identity](../v68-verification-efficiency.md). |
 | Physical acceptance | NOT RUN | v67 remains installed. No printer connection, scan or installation. |
 
 This is an offline development correction. HFR-005 remains the last review,
