@@ -1,3 +1,21 @@
+# Current handover - v69 acceptance and Option 06 development
+
+- Writer slot: Codex active through publication and CI verification. Base
+  `c99f9637cf73a498d18c05e763a5a82deb052815`, branch `development/stock-first`.
+- One guarded v68 to v69 update completed. Core 0.3.66-dev / recovery v69,
+  approved component digest verified. Native readiness, both frontends and
+  both JPEG routes passed. Reference and retained recovery preserved; checked
+  journals absent. Temporary transfer staging was verified and removed.
+- Performance failed at 90.448 s to the first ready prompt excluding 0.727 s
+  transfer, and 1.221 s standalone startup. Transfer staging cleanup took
+  0.530 s after the prompt, outside the measured envelope. No repeat update.
+- Offline Option 06 planner and six focused tests completed. The planner is
+  not installed or connected to the menu. Native definitions were unchanged.
+  See [development scope](docs/option06-fans-control-development.md).
+- HFR-005 is 2/3. No further printer operations or active transactions.
+  Next action is to verify the source CI and release the writer slot. Future
+  work is the reversible Option 06 integration; no physical approval exists.
+
 # Current handover - no-repeat v69 acceptance scope
 
 - Branch `development/stock-first`. Starting HEAD

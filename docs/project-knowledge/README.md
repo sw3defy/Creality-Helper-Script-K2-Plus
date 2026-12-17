@@ -1,3 +1,17 @@
+## Option 06 development started
+
+Following scoped functional acceptance of v69, the offline
+[fan planner](../option06-fans-control-development.md) provides native-command
+presets and save/restore planning. Integration and physical acceptance remain
+pending. No printer operation was performed for Option 06.
+
+## v69 physical acceptance - 17 December 2026
+
+Core 0.3.66-dev / recovery v69 is installed. Scoped functional checks passed.
+The 90.448 s complete update and 1.221 s standalone startup failed the mandatory
+30 s and 1 s limits. See the [physical report](../v69-physical-acceptance.md).
+Option 06 development may now proceed offline under the owner's authorization.
+
 ## No-repeat acceptance scope
 
 The [v69 acceptance scope](../v69-critical-path-correction.md#pending-physical-acceptance-scope)

@@ -1,3 +1,20 @@
+## Option 06 - offline source review
+
+The public Creality F008 reference defines native M106/M107 with per-channel
+minimums and Qmode behavior. The historical helper fan script directly writes
+pins and modifies the native include list. The new offline planner delegates to
+the native commands and refuses unsupported Qmode or ambiguous values. Live
+firmware equivalence remains unverified. [Development record](../option06-fans-control-development.md)
+
+## v69 physical acceptance - 17 December 2026
+
+One guarded update installed 0.3.66-dev / recovery v69 with the approved digest.
+Native readiness, both frontends, camera health and both JPEG routes passed.
+The reference and retained recovery identities were preserved and no checked
+journal remained. Performance failed at 90.448 s complete and 1.221 s startup.
+[Scoped physical report](../v69-physical-acceptance.md) includes the two complete
+structured stock timing records. No hardware operations or feature cycles ran.
+
 ## Critical-path source review — 17 December 2026
 
 The v68 route verifier can reuse unchanged descriptor identities within the

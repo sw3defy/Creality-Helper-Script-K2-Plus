@@ -708,14 +708,10 @@ is necessary, the implementation being improved and how it advances practical
 acceptance. Repeat a passed operation only when a documented change invalidates
 its evidence. Preserve the project-wide HFR counter.
 
-For the separately authorized v69 physical acceptance, use one guarded v68 to
-v69 update. Limit checks to mandatory live safety, ownership and package gates,
-complete preparation-to-ready timing, the existing two structured stock timing
-records, one standalone startup, essential native/add-on health, installed
-identity, retained recovery, reference preservation and transaction completion.
-Use normal frontend addresses for snapshot health. Do not repeat full suites,
-benchmarks, audits, recovery capture, feature cycles, streaming, CFS work or
-submenu timing. Stop on a failed safety guard. Keep a healthy installation if
-only performance fails. Review the measured critical path before proposing any
-further candidate; never prepare v70 automatically. Separate owner approval
-is required before printer contact or deployment. Option 06 remains on hold.
+The authorized v69 acceptance completed with functional PASS and performance
+FAIL. Retain the healthy installation and use the [physical report](docs/v69-physical-acceptance.md).
+The owner has authorized offline Option 06 development after functional PASS.
+No Option 06 physical deployment or fan actuation is authorized. Review native
+fan behavior and preserve original macro definitions. Do not prepare v70
+automatically or repeat accepted v69 tests. Future physical operations require
+separate exact authorization and live safety gates.

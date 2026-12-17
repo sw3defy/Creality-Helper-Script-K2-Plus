@@ -1,3 +1,17 @@
+## Option 06 integration pending
+
+The offline planner has no live native-definition verification, menu integration
+or transactional installation. Verify the exact approved native profile and
+prepare the reversible integration before requesting physical acceptance.
+[Development record](../option06-fans-control-development.md) lists the gates.
+
+## v69 performance follow-up
+
+Functional acceptance passed within the authorized scope. The 30 s update and
+1 s startup limits remain unmet. The source of the ROM/route phase shift is
+unresolved. No repeated physical profiling or automatic v70 is authorized.
+See the [physical report](../v69-physical-acceptance.md).
+
 ## v69 target performance
 
 No target measurements exist for the offline candidate. The remaining

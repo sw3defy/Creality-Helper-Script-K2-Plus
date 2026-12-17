@@ -1,3 +1,11 @@
+## v69 performance acceptance - 17 December 2026
+
+The healthy v69 installation exceeded the 30 s core-update and 1 s startup
+limits at 90.448 s and 1.221 s. The sequential live stock checks took 32.206 s
+combined. Do not retry for profiling or automatically prepare v70. The cause of
+the shift between ROM and route costs remains unproven.
+[Physical report](../v69-physical-acceptance.md)
+
 ## Critical-path limits remain unproven
 
 The v68 complete update took 97.197 s and startup took 1.902 s. The two

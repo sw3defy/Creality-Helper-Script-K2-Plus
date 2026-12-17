@@ -1,3 +1,11 @@
+## Option 06 - native fan command planning
+
+Develop helper-side preset and save/restore plans against the native F008
+M106/M107 behavior. Keep the planner free of network access and stock changes.
+Do not reuse the legacy direct-pin, heater or printer.cfg modifications.
+Menu integration, independent ownership and physical acceptance remain pending.
+See [Option 06 development](../option06-fans-control-development.md).
+
 ## Scoped work reuse — v69 offline candidate
 
 Keep the existing live pre/post stock checks and independent recovery guards.

@@ -1,3 +1,25 @@
+## Option 06 - offline fan planner
+
+Six focused synthetic tests passed on Ubuntu Linux in 0.001 s of test execution
+(0.064 s including process launch). They cover bounded native commands, inverse
+minimum mapping, unchanged outputs, Qmode, invalid values and identity changes.
+No printer contact or fan actuation occurred. The planner is not integrated or
+physically accepted. HFR-005 remains 2/3 for the completed v69 physical test;
+this focused development work is part of the same master assignment.
+
+## v69 controlled physical acceptance - 17 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Functional | PASS | One guarded v68 to v69 update; installed digest, native readiness, active add-ons, both JPEG routes, unchanged reference, retained recovery and absent journals verified. |
+| Performance | FAIL | 90.448 s to first ready prompt excluding 0.727 s transfer, 65.130 s internal, 1.221 s standalone startup. Transfer staging cleanup took 0.530 s after the prompt and was outside the measured envelope. Mandatory limits 30 s and 1 s. |
+| Stock evidence | PASS | Both eight-field structured timing records complete; 16.722 s before and 15.484 s after. |
+| Other tests | NOT RUN | No repeated feature cycles, streaming, CFS, submenu timing or full regression. |
+
+[Physical report](../v69-physical-acceptance.md) records timings and boundaries.
+HFR-005 cadence is 2/3 after this completed physical assignment. Functional
+acceptance permits offline Option 06 development under the new authorization.
+
 ## v69 no-repeat amendment - policy only
 
 No test assignment or physical operation was completed by this amendment.
