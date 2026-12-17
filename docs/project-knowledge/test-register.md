@@ -1,3 +1,10 @@
+## Option 06 retirement CI correction
+
+CI 50123648539 exposed three synthetic v68-to-v70 cases without the required
+retained v69 bridge. The fixture now preserves a verified synthetic v69 bridge.
+The three affected tests passed in an isolated root-owned Ubuntu checkout.
+Production recovery guards were unchanged. CI verification is pending.
+
 ## Option 06 retirement and Option 07 review - 17 December 2026
 
 Source review only for feature value. No printer contact, fan commands or

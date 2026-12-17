@@ -11,7 +11,9 @@
 - The source version is 0.3.67-dev / recovery v70 because the recovery-owned UI
   changed. No package or physical update was prepared or installed.
 - Six focused Ubuntu checks passed after two bootstrap checks were rerun as
-  root. HFR-005 remains 2/3. Publication and CI verification are pending.
+  root. HFR-005 remains 2/3. Initial CI failed on three synthetic recovery fixtures. The fixtures now retain
+  the v69 bridge, and the three affected tests passed in isolated Ubuntu.
+  CI verification is pending.
 - Next action is to publish the simplification and verify CI, then release the
   writer slot. No Option 07 implementation is justified yet.
 

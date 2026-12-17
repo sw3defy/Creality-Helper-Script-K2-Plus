@@ -407,6 +407,20 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest.update(recovery_store="approved-recovery-v68", core_version="0.3.65-dev")
         manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
         manifest_path.write_bytes(bootstrap.canonical(manifest))
+        # A v68-to-v70 fixture retains the verified v69 bridge.
+        bridge = library / "approved-recovery-v69" / key
+        bridge.parent.mkdir(mode=0o700)
+        shutil.copytree(current, bridge)
+        bridge_bootstrap = bridge / "bin/stock-first-bootstrap.py"
+        bridge_data = bridge_bootstrap.read_bytes().replace(
+            b'APP_VERSION = "0.3.67-dev"', b'APP_VERSION = "0.3.66-dev"')
+        bridge_data = bridge_data.replace(b"approved-recovery-v70", b"approved-recovery-v69")
+        bridge_bootstrap.write_bytes(bridge_data)
+        bridge_manifest_path = bridge / "manifest.json"
+        bridge_manifest = json.loads(bridge_manifest_path.read_bytes())
+        bridge_manifest.update(recovery_store="approved-recovery-v69", core_version="0.3.66-dev")
+        bridge_manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(bridge_data).hexdigest()
+        bridge_manifest_path.write_bytes(bootstrap.canonical(bridge_manifest))
         shutil.rmtree(current)  # Only the synthetic fixture's incoming bundle.
         (self.install / "bin/stock-first-bootstrap.py").write_bytes(data)
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -455,29 +469,14 @@ class StockFirstBootstrapTests(unittest.TestCase):
                     recovery_store="approved-recovery-v65", recovery_number=65)
 
     def test_current_package_advances_from_retained_v68(self):
-        self.install_first()
-        current = self.retained_bundle()
-        library, key = current.parent.parent, current.name
-        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
-        prior = library / "approved-recovery-v68" / key
-        prior.parent.mkdir(mode=0o700)
-        shutil.copytree(current, prior)
-        path = prior / "bin/stock-first-bootstrap.py"
-        data = path.read_bytes().replace(b'APP_VERSION = "0.3.67-dev"',
-                                         b'APP_VERSION = "0.3.65-dev"')
-        data = data.replace(b'approved-recovery-v70', b'approved-recovery-v68')
-        path.write_bytes(data)
+        library, key, build, prior = self.make_installed_recovery_v68()
         manifest_path = prior / "manifest.json"
-        manifest = json.loads(manifest_path.read_bytes())
-        manifest.update(recovery_store="approved-recovery-v68", core_version="0.3.65-dev")
-        manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
-        manifest_path.write_bytes(bootstrap.canonical(manifest))
-        shutil.rmtree(current)  # Only the temporary fixture's candidate bundle.
+        before = manifest_path.read_bytes()
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
         bootstrap._validate_recovery_package_against_retained(
             package, "approved-recovery-v68", str(library), key, build)
-        self.assertEqual(manifest_path.read_bytes(), bootstrap.canonical(manifest))
-        self.assertFalse(current.exists())
+        self.assertEqual(manifest_path.read_bytes(), before)
+        self.assertFalse((library / bootstrap.RECOVERY_STORE / key).exists())
 
     def test_current_recovery_advances_from_retained_v69(self):
         self.install_first()
