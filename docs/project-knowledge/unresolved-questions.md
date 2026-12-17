@@ -1,5 +1,16 @@
 # Unresolved questions
 
+## v67 remaining attribution
+
+The target cost split within each scoped stock pass is unknown. The retained
+logs do not contain the individual timings. The recovery slowdown may involve
+concurrent native identity work, but contention is unproven. The standalone
+startup remainder includes launch, pre-timer work and prompt detection.
+Capture structured phases only during a future necessary, separately
+authorized update. Do not repeat physical work for profiling. No v68 package
+or performance pass is claimed; Option 06 remains on hold.
+
+
 ## v67 remaining performance evidence
 
 The physical update passed essential functional checks and failed the

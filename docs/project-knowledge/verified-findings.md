@@ -1,5 +1,18 @@
 # Verified findings
 
+## v67 performance evidence review — 17 December 2026
+
+The retained v67 log contains stock-check totals but no subphase timings after
+stdout truncation. Source review confirms live inventory, presentation and
+configuration checks remain in the first pass, with identity-bound reuse in
+the second. The new source-only logging change preserves bounded numeric
+phase fields independently of stdout. Focused offline logger tests passed.
+The recovery validator is structurally unchanged from v66 and warm Linux
+fixture timings do not reproduce the target regression. The 0.663 s outside
+the v67 menu's internal timer is not solely interpreter launch time. See the
+[evidence review](../v67-performance-evidence.md).
+
+
 ## v67 controlled physical acceptance — 17 December 2026
 
 Core 0.3.64-dev / recovery v67 was installed once from source

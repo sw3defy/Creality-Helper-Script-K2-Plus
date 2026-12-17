@@ -4240,6 +4240,34 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
         raise
 
 
+# Keep diagnostic fields independent of checker stdout, which is deliberately
+# truncated by the private logger. Names are fixed and values are bounded.
+STOCK_TIMING_PHASES = (
+    "reference and firmware identity",
+    "ROM reference scope",
+    "live native filesystem inventory",
+    "registered native routes and presentation",
+    "native configuration reference and calibration",
+    "live configuration inventory",
+    "approved inventory validation",
+    "comparison and final identity checks",
+)
+
+
+def _stock_timing_evidence(timings):
+    """Return bounded numeric evidence only; partial checks remain identifiable."""
+    seconds = {}
+    if isinstance(timings, dict):
+        for phase in STOCK_TIMING_PHASES:
+            value = timings.get(phase)
+            if type(value) in (int, float) and 0 <= value <= 86400:
+                seconds[phase] = round(value, 6)
+    return {"seconds_by_phase": seconds,
+            "complete": isinstance(timings, dict) and
+            set(timings) == set(STOCK_TIMING_PHASES) and
+            len(seconds) == len(STOCK_TIMING_PHASES)}
+
+
 class ScopedStockCheckSession:
     """Share bounded, live-identity-checked evidence within a locked update."""
     def __init__(self, source_root, expected_digest):
@@ -4282,7 +4310,9 @@ class ScopedStockCheckSession:
             self.reference_cache.clear()
             self.presentation_cache.clear()
             self.manifest_cache.clear()
-        return subprocess.CompletedProcess(args, code, output.getvalue(), "")
+        result = subprocess.CompletedProcess(args, code, output.getvalue(), "")
+        result.stock_verification = _stock_timing_evidence(timings)
+        return result
 
 
 def run_checker_file(checker, reference, print_output=True, logger=None,
@@ -4306,11 +4336,14 @@ def run_checker_file(checker, reference, print_output=True, logger=None,
                                 text=True,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
     if logger and not print_output:
-        logger.record(event, {
+        details = {
             "returncode": result.returncode,
             "stdout": (result.stdout or "")[-12000:],
             "stderr": (result.stderr or "")[-12000:],
-        })
+        }
+        if hasattr(result, "stock_verification"):
+            details["stock_verification"] = result.stock_verification
+        logger.record(event, details)
     return result.returncode
 
 

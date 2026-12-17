@@ -1,5 +1,15 @@
 # Architecture decisions
 
+## Preserve structured stock timing evidence
+
+Record only fixed-name, bounded numeric stock subphase timings independently
+of truncated diagnostic output. Mark incomplete phase coverage explicitly.
+These fields are diagnostic only and never authorize an operation or replace
+live verification. Keep the existing transaction-bound integrity checks.
+A future deployment must advance the recovery version when its support
+content changes. No replacement candidate is prepared by this review.
+
+
 ## v67 physical timing evidence — 17 December 2026
 
 Retain the guarded v67 deployment and its transaction-bound verification.

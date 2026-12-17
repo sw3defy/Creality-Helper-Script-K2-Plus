@@ -1,5 +1,15 @@
 # Known failures and recovery findings
 
+## v67 diagnostic truncation — corrected in source
+
+The private logger truncated checker stdout before stock subphase timings.
+The source correction records bounded numeric phase data separately, including
+an incomplete marker for interrupted checks. The original v67 measurements
+cannot be reconstructed. No target deployment or new scan was performed.
+The 30 s update and 1 s startup limits remain unachieved on the last target
+measurement.
+
+
 ## v67 physical performance — FAIL
 
 The complete update took 96.199 s excluding transfer and standalone startup

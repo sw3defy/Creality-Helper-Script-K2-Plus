@@ -1,5 +1,19 @@
 # Test and validation register
 
+## v67 performance evidence — focused offline correction
+
+| Check | Result | Scope |
+|---|---|---|
+| Structured timing logging | PASS | Three focused Linux tests, 0.024 s. Complete and partial phase data survive the private logger's stdout truncation; invalid values are rejected and phase names match the checker. |
+| Recovery comparison | MEASURED OFFLINE | Nine alternating warm Linux fixture runs: v66 0.052220 s, v67 0.051060 s median. No target attribution follows from these timings. |
+| Menu comparison | MEASURED OFFLINE | Synthetic Linux shell-to-prompt medians: v66 0.025853 s, v67 0.020843 s. No physical startup was repeated. |
+| Target evidence | REUSED | v67 96.199 s complete update, 1.310 s startup, 19.946 s pre and 17.947 s post stock checks. Target subphase timings were lost to log truncation. |
+| GitHub CI | PENDING | Existing branch workflow will verify this source change. No complete local regression was repeated. |
+
+See the [evidence review](../v67-performance-evidence.md) for phase boundaries,
+source findings and remaining uncertainty. HFR remains 2/3 pending closeout.
+
+
 ## v67 controlled physical acceptance — 17 December 2026
 
 | Check | Result | Scope |

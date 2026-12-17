@@ -1,3 +1,11 @@
+## Performance evidence — writer claim
+
+- **Writer slot: Codex active.** Branch `development/stock-first`, starting
+  HEAD `7b95d93a62154c6a14e794a2ac3f4c8c9fdc1e3e`, clean and matching origin.
+- Scope is offline logging correction, retained-trace/source analysis, focused
+  tests and existing CI. Keep Core 0.3.64-dev / Recovery v67 installed. No
+  printer contact, deployment, repeated scans or feature tests. HFR is 2/3.
+
 ## v67 physical acceptance — closeout
 
 - Branch `development/stock-first`, starting HEAD

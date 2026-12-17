@@ -1,5 +1,14 @@
 # Project knowledge
 
+## v67 performance evidence review — 17 December 2026
+
+The installed Core 0.3.64-dev / recovery v67 remains unchanged. A source-only
+correction retains numeric stock-check subphase timings outside truncated
+stdout. The [evidence review](../v67-performance-evidence.md) distinguishes
+measured target costs, offline comparisons and unresolved attribution. No
+printer contact or replacement package was authorized.
+
+
 ## v67 physical acceptance — 17 December 2026
 
 Core 0.3.64-dev / recovery v67 is installed. Essential functional checks passed.
