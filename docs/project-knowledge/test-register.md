@@ -1,5 +1,61 @@
 # Test and validation register
 
+## v66 controlled physical acceptance — 17 December 2026
+
+One authorized update installed Core 0.3.63-dev / Recovery v66 from source
+`c532fb2e2cc2a2597565f81ae6710339fda559f7`. The approved 217592-byte archive
+and installed component digest matched. Native Klipper/Moonraker were ready,
+the printer reported standby, all three add-ons remained active, both frontend
+ports responded, and each snapshot URL returned a bounded valid JPEG. The
+approved reference manifest and retained v65/v66 bundles verified. Other
+retained version directories remained present. No checked journal remained.
+The updater reported the approved reference bytes unchanged. No hardware
+commands, native restarts, feature cycles or reboot were requested.
+
+| Check | Result | Scope |
+|---|---|---|
+| Functional | PASS | Installed component digest matched the approved candidate. Native readiness, Fluidd 4408, Mainsail 4409, Camera health and JPEG snapshots on both frontend routes passed. No browser playback or mechanical CFS test was run. |
+| Core update | FAIL | 97.103 s internal, 101.875 s SSH launch through ready menu versus 30 s maximum. Complete local-preparation/preflight-through-menu envelope 123.907 s excluding 0.706 s transfer, 124.613 s including transfer. |
+| Startup | FAIL | One standalone target shell-launch through prompt took 1.101 s versus 1 s maximum. Menu instrumentation reported 0.409 s and the earlier update render took 0.025 s. The instrumentation excludes some launch overhead. |
+| Other limits | NOT RUN | No submenu, feature lifecycle or first-install cycles were repeated. Their existing evidence remains separate. |
+
+Local archive/component preparation took 0.032 s, read-only preflight 15.637 s,
+and staged validation/extraction 0.539 s. SSH and controller overhead is included
+in the complete envelope. The first post-check used loopback for a camera URL
+and received HTTP 421. Read-only requests to the normal frontend addresses
+then returned valid JPEGs. The update was not repeated.
+
+The private trace records the individual phases. Key timings follow. Nested
+and parallel measurements must not be added as independent elapsed time.
+
+| Phase | Seconds |
+|---|---:|
+| Incoming hashes / recovery consistency | 0.085 / 4.543 |
+| Syntax / concurrent firmware identity | 4.507 / 4.988 |
+| Installed ownership / stock reference identity | 4.220 / 4.788 |
+| Live stock checks before / after publication | 20.649 / 28.852 |
+| Core staging / reference staging / recovery publication | 0.364 / 0.216 / 1.144 |
+| Feature relocation / relocated ownership validation | 2.978 / 1.103 |
+| Stage durability / atomic exchange and parent sync | 0.052 / 0.006 |
+| Parallel stock/service verification | 28.860 |
+| Subsequent registered service verification | 8.754 |
+| History / journal completion / old-core cleanup | 1.130 / 0.010 / 0.328 |
+| Menu render | 0.025 |
+
+The source and trace show that the unchanged-service verification ran in
+parallel with the post-check and again afterward. The second pass is an
+identified redundant branch. The two live stock passes alone total 49.501 s,
+already above the 30 s limit. Do not repeat the update for profiling.
+
+### HFR-004 — historical findings review
+
+Reviewed the retained v45, v57, v63, v65 and v66 timing records and the v66
+service-verification branch. v65 took 121.182 s internally and 130.000 s from
+SSH launch to menu. v66 improved those measurements to 97.103 s and 101.875 s.
+The scoped stock total increased from 47.297 s to 49.501 s. Historical totals
+have different preflight boundaries, so only comparable timers are compared.
+No additional physical test was run. HFR cadence is **0/3 after HFR-004**.
+
 ## Core 0.3.63-dev / recovery v66 — offline architecture correction
 
 | Check | Result | Scope |

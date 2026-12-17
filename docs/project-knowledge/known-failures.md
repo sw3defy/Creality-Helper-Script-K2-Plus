@@ -1,5 +1,14 @@
 # Known failures and recovery findings
 
+## v66 physical performance — FAIL
+
+Core update reached the ready menu in 101.875 s from SSH launch, above 30 s.
+Standalone target startup took 1.101 s, above 1 s. The two live scoped stock
+checks alone took 49.501 s. The unchanged-service verification ran in parallel
+with the post-check and again afterward for 8.754 s. The duplicate branch is
+confirmed in source. Removing it alone cannot meet the limit. Do not repeat
+the update for profiling or weaken live integrity checks.
+
 ## v66 performance remains unaccepted on hardware
 
 The v65 physical update took 121.182 s against 30 s and startup took 4.626 s

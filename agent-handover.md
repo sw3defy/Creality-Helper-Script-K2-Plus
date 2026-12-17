@@ -1,11 +1,21 @@
+## v66 physical acceptance — closeout
+
+- Branch `development/stock-first`, starting HEAD `351e9dda821aef841a6ff5baac78ab49001f968a`. The checkout was initially clean and matched origin. This closeout records the one authorized update.
+- Core 0.3.63-dev / recovery v66 installed from `c532fb2e2cc2a2597565f81ae6710339fda559f7`. The approved package and installed component digest matched. Native readiness, both frontend endpoints and JPEG snapshots, active add-on records, the approved reference and retained v65/v66 verified. Checked journals were absent.
+- Functional acceptance passed within that scope. Performance failed. The update took 101.875 s from SSH launch through the ready menu, 123.907 s including local preparation and preflight with transfer excluded. Standalone target startup took 1.101 s. See the test register for phase timings and the duplicate service check.
+- The first loopback snapshot probe returned 421. Requests to the normal frontend addresses passed. No update was repeated. No feature cycles, hardware commands, native restarts or reboot were requested. The root-only transfer staging copy was left untouched after the transaction.
+- Private timing logs were retained. No updater or transaction from this assignment remains active. HFR-004 completed and the counter is 0/3. Only documentation changed after the installed source commit.
+- Next action is a separately authorized offline correction of the duplicate service check and remaining performance critical path. Keep the v66 installation and all add-ons intact. Option 06 remains on hold; no further deployment is authorized.
+
+The Codex writer slot is released.
+
 ## Fundamental performance architecture — closeout
 
 - Branch `development/stock-first`. Candidate source `c532fb2e2cc2a2597565f81ae6710339fda559f7` contains the corrected fixtures after the initial CI failure. Runtime source is unchanged from `dbcf5a5`.
 - Core 0.3.63-dev / recovery v66 separates scoped live checks from immutable ROM references, binds staged bytes to verified incoming hashes, overlaps unaffected readiness checks, and renders the menu before background observations. Focused Linux checks passed.
 - [CI 50021003198](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50021003198) passed 547 tests on each supported Python version. The first run failed on two stale version fixtures; the correction and three focused follow-up cases passed.
 - Verified archive `core-0.3.63-dev-c532fb2e2cc2a2597565f81ae6710339fda559f7.zip`, 217592 bytes, SHA-256 `ce98ebb904ea817c1bdf7e3182d5fd13dec0655349842dbe49e84be0bc7aebee`, component digest `520bc9acfee21e43923ef1cfb711497c9234231ad8fba7a77142f584f4617771`. The 26 components, syntax and v65-to-v66 recovery metadata were verified offline.
-- No printer contact, transfer, installation or hardware operation occurred. The reported installed baseline remains 0.3.62-dev / v65. No transaction or test process remains active. HFR remains 2/3. Physical timing is unverified and the 30 s core target is not established by the budget.
-- Next action is separate owner authorization for one controlled deployment of this exact candidate. Measure through the ready menu, preserve existing features and recovery bundles, and keep Option 06 on hold.
+- At this offline checkpoint no printer contact, transfer, installation or hardware operation occurred. The subsequent v66 physical result is recorded above.
 
 The Codex writer slot is released.
 

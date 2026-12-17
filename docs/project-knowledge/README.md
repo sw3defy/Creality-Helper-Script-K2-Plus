@@ -1,17 +1,26 @@
 # Project knowledge
 
-## Shared critical-path redesign — offline candidate
+## v66 physical acceptance — 17 December 2026
+
+Core 0.3.63-dev / recovery v66 is installed. Essential native, frontend,
+snapshot, reference and recovery checks passed. The update and standalone
+startup missed their mandatory limits. See the [test register](test-register.md)
+for the measured boundaries and the [architecture record](../fundamental-performance-architecture.md)
+for the remaining critical path. No feature cycles were repeated.
+
+## Shared critical-path redesign — earlier offline candidate
 
 Core 0.3.63-dev / recovery v66 separates scoped live checks from immutable ROM
 reference work and renders the menu before background observations. See
 [the architecture and timing budget](../fundamental-performance-architecture.md).
-The installed printer remains at 0.3.62-dev / v65. Physical performance is pending.
+At that checkpoint the printer remained at 0.3.62-dev / v65. The subsequent
+physical result is recorded above.
 
 Candidate source `c532fb2e2cc2a2597565f81ae6710339fda559f7` passed
 [CI 50021003198](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50021003198)
 with 547 tests on each supported Python version. The verified archive SHA-256 is
 `ce98ebb904ea817c1bdf7e3182d5fd13dec0655349842dbe49e84be0bc7aebee`.
-No physical deployment was authorized or performed.
+No physical deployment was performed during that offline assignment.
 
 ## v65 controlled deployment — 17 December 2026
 

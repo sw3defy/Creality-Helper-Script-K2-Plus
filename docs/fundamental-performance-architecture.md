@@ -1,10 +1,22 @@
 # Shared performance architecture
 
-## Scope and evidence
+## v66 physical result — 17 December 2026
 
-Core 0.3.63-dev / recovery v66 is an offline candidate for the installed
-0.3.62-dev / v65 baseline. No printer connection or deployment was made for
-this assignment. The existing v65 physical trace is the comparison point.
+The approved 0.3.63-dev / v66 update succeeded functionally. It took 97.103 s
+internally and 101.875 s from SSH launch to the ready menu. The full local
+preparation and preflight envelope took 123.907 s excluding 0.706 s transfer.
+Standalone target launch through prompt took 1.101 s. Both mandatory limits
+failed. The two live stock checks took 20.649 s and 28.852 s, totalling
+49.501 s. A second registered service check followed the parallel verification
+and took 8.754 s. The source branch permits this duplicate. Removing it alone
+cannot meet 30 s. Feature lifecycle and first-install limits were not retested.
+See the test register for evidence and timing scope.
+
+## Earlier offline scope and evidence
+
+The offline architecture assignment prepared Core 0.3.63-dev / recovery v66
+for the then-installed 0.3.62-dev / v65 baseline. No printer connection was
+made in that assignment. The later physical result is recorded above.
 The mandatory limits remain 1 s for startup, 0.2 s for submenu and return,
 15 s for feature operations, 30 s for core updates and 60 s for first install.
 

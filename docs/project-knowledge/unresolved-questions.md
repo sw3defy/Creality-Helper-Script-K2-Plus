@@ -1,12 +1,13 @@
 # Unresolved questions
 
-## v66 physical acceptance
+## v66 physical acceptance — remaining performance gaps
 
-Measure the next separately authorized update through the ready menu, including
-both live stock passes, staged publication and unchanged-service readiness.
-Verify startup and affected feature timings without repeating accepted tests.
-The 30 s core and 15 s lifecycle limits remain open. No printer access is
-authorized by the offline architecture assignment.
+Functional deployment passed. The 30 s core and 1 s startup limits failed.
+The 49.501 s live stock checks exceed the core budget on their own. A duplicate
+8.754 s service verification is also confirmed. A safe architecture for the
+remaining live verification and launch overhead is still needed. The 15 s
+feature and 60 s first-install limits were not tested in this assignment.
+Do not repeat the successful deployment to improve the measurement.
 
 ## v65 physical performance
 

@@ -1,5 +1,16 @@
 # Verified findings
 
+## v66 controlled deployment — physical result
+
+One guarded update installed 0.3.63-dev / v66 with the approved component
+digest. Native readiness, both frontend endpoints, both JPEG snapshot routes,
+the approved reference manifest and retained v65/v66 bundles verified. All
+three add-ons remained active and checked journals were absent. This scope
+does not establish browser playback, physical CFS behavior or a full audit.
+The update took 101.875 s from SSH launch to ready menu and standalone target
+startup took 1.101 s. Both missed their limits. See the test register for
+the complete timing boundaries and the corrected loopback snapshot probe.
+
 ## Core 0.3.63-dev / v66 — source and offline findings
 
 The v65 trace records 47.297 s across scoped stock checks and 18.372 s stopping
@@ -7,7 +18,8 @@ and starting services. The candidate separates immutable ROM reference handling
 from live native checks, reuses only identity-bound code hashes within an update,
 and checks staged bytes against the original incoming hashes. Unchanged service
 readiness can overlap the post-check. The menu renders before background status
-collection. Physical timing and compatibility remain unverified. The detailed
+collection. Physical timing and compatibility remained unverified at that
+offline checkpoint. The subsequent v66 result is recorded above. The detailed
 budget is in [the architecture record](../fundamental-performance-architecture.md).
 
 ## v65 controlled deployment — physical result

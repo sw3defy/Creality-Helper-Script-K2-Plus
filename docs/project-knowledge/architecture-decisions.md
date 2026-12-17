@@ -1,5 +1,14 @@
 # Architecture decisions
 
+## v66 physical critical path
+
+Retain the verified v66 installation. Its live pre/post scoped stock checks
+totalled 49.501 s. The trace and source identify a second 8.754 s registered
+service verification after the parallel check. Correct the duplicate branch
+in a future authorized source change. Removing it alone cannot meet 30 s.
+The 0.409 s in-process startup timer omits launch overhead. Use target launch
+through prompt for acceptance and retain the mandatory live checks.
+
 ## Scoped live verification and interactive startup — 17 December 2026
 
 Use the approved ROM manifest only with a verified live build identity and an
