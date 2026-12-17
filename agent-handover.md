@@ -1,10 +1,13 @@
-## Fundamental performance architecture — active writer
+## Fundamental performance architecture — closeout
 
-- Codex owns the writer slot on development/stock-first, based on 28400378ce5d8ef1cb0136ffce933847d0441c90. The installed baseline remains 0.3.62-dev / recovery v65.
-- The offline 0.3.63-dev / v66 candidate separates scoped live checks from immutable ROM references, binds staged bytes to verified incoming hashes, overlaps unaffected readiness checks, and renders the menu before background observations.
-- Focused Linux tests passed, including changed-package rejection, v65-to-v66 migration, scoped integrity and menu behavior. One obsolete migration fixture was updated after the guard rejected its version gap. No printer contact, transfer or installation occurred. HFR remains 2/3.
-- Next action is to publish the implementation, verify existing CI, build and verify the single candidate archive, then record the result and release the writer slot. Physical timing remains unverified.
-- Initial source commit dbcf5a5 passed archive checks but CI found two stale version fixtures. They were corrected without changing runtime code; three focused follow-up cases passed. Publish the fixture correction and verify CI before finalizing the candidate identity and releasing the slot.
+- Branch `development/stock-first`. Candidate source `c532fb2e2cc2a2597565f81ae6710339fda559f7` contains the corrected fixtures after the initial CI failure. Runtime source is unchanged from `dbcf5a5`.
+- Core 0.3.63-dev / recovery v66 separates scoped live checks from immutable ROM references, binds staged bytes to verified incoming hashes, overlaps unaffected readiness checks, and renders the menu before background observations. Focused Linux checks passed.
+- [CI 50021003198](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50021003198) passed 547 tests on each supported Python version. The first run failed on two stale version fixtures; the correction and three focused follow-up cases passed.
+- Verified archive `core-0.3.63-dev-c532fb2e2cc2a2597565f81ae6710339fda559f7.zip`, 217592 bytes, SHA-256 `ce98ebb904ea817c1bdf7e3182d5fd13dec0655349842dbe49e84be0bc7aebee`, component digest `520bc9acfee21e43923ef1cfb711497c9234231ad8fba7a77142f584f4617771`. The 26 components, syntax and v65-to-v66 recovery metadata were verified offline.
+- No printer contact, transfer, installation or hardware operation occurred. The reported installed baseline remains 0.3.62-dev / v65. No transaction or test process remains active. HFR remains 2/3. Physical timing is unverified and the 30 s core target is not established by the budget.
+- Next action is separate owner authorization for one controlled deployment of this exact candidate. Measure through the ready menu, preserve existing features and recovery bundles, and keep Option 06 on hold.
+
+The Codex writer slot is released.
 
 ## v65 controlled deployment — closeout
 

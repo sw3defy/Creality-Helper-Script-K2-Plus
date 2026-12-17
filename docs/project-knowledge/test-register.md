@@ -18,6 +18,15 @@ historical fixtures still referenced v65 or attempted a v63-to-v66 migration.
 The fixtures now exercise the intended installed version and rollback path;
 three focused follow-up cases passed. The implementation and guards were unchanged.
 
+[CI 50021003198](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50021003198)
+passed 547 tests on Python 3.9.25 in 44.966 s and Python 3.15.2 in 61.155 s.
+Candidate source `c532fb2e2cc2a2597565f81ae6710339fda559f7` produced the
+217592-byte archive with SHA-256
+`ce98ebb904ea817c1bdf7e3182d5fd13dec0655349842dbe49e84be0bc7aebee` and
+component digest `520bc9acfee21e43923ef1cfb711497c9234231ad8fba7a77142f584f4617771`.
+The 26 components, syntax and v65-to-v66 recovery metadata passed offline.
+The source changes after the initial implementation were test fixtures only.
+
 ## v65 controlled deployment — 17 December 2026
 
 | Check | Result | Scope |

@@ -53,6 +53,18 @@ hash passes, but their separate physical costs were not retained. The 45.495 s
 figure is a conservative residual estimate, not a measured candidate duration or
 a lower bound. It does not demonstrate a 30 s pass.
 
+Even with a zero-cost stock scan, that estimate exceeds 30 s by 15.495 s. A
+possible next architecture is a read-only preparation phase that overlaps
+independent ownership, reference, recovery and syntax checks, followed by one
+serialized publication. Using the old 6.117, 6.962, 5.697 and 4.900 s readings,
+perfect overlap could save at most 16.714 s if they were disjoint and independent.
+That leaves approximately 28.781 s before the new live stock checks. Storage
+contention and dependencies can reduce the saving. This is a feasibility
+estimate, not an implemented or measured pass. If live verification exceeds the
+remaining budget, a versioned immutable core deployment with an independently
+verified rollback pointer would need a separate design and measured filesystem
+support. Preserve live native checks and durability in either design.
+
 The remaining limit is live native verification and the other serialized
 ownership, recovery, syntax, publication and durability work. The old trace
 does not establish the candidate cost of these phases. No 15 s feature or 1 s
