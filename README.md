@@ -10,8 +10,7 @@ acceptance is pending separate authorization. See the [test register](docs/proje
 The mandatory limits are 1 s for startup, 0.2 s for submenu and return,
 15 s for feature operations, 30 s for core updates and 60 s for first
 installation. Measure through the ready menu, including local preparation.
-Core 0.3.61-dev / recovery v64 is an offline correction. The installed v63
-baseline has not met the new limits. See the [performance procedure](docs/master-assignment-01-performance-acceptance.md)
+The installed v63 baseline has not met the limits. See the [performance procedure](docs/master-assignment-01-performance-acceptance.md)
 and [test register](docs/project-knowledge/test-register.md).
 
 ## Latest physical update attempt — failed safely (14 December 2026)

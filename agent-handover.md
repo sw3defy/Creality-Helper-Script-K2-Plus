@@ -1,11 +1,11 @@
-## Shared-engine performance optimization — active writer
+## Shared-engine performance optimization — closeout
 
-- Codex owns the writer slot on development/stock-first, starting at f2cade96a7ec6a838478a16fbe31a70d17416b76. Tracked checkout clean and remote matched at claim.
-- Offline v64 review and targeted shared-engine corrections only. No printer contact, transfers, installation, service changes or hardware operations authorized.
-- Installed baseline is last reported 0.3.60-dev / v63. Preserve all prior evidence and recovery bundles. HFR remains 1/3.
-- Next: inspect retained timing traces and current shared paths, consolidate justified improvements, focused tests and existing CI, then verify the single final candidate and release the slot.
-- Implementation now targets 0.3.62-dev / recovery v65. Journal-bound Camera registry updates avoid hashing unrelated frontend files; history validation is single-pass and staged core records are reused after identity recheck. The v63-to-v65 path preserves any retained v64 bridge.
-- Twelve focused cases were exercised, with the corrected assertion and changed recovery path passing in the follow-up. Synthetic registry and history timings are recorded in the test register. Next: publish the candidate, verify CI and archive identity, then release the slot. No printer operation was performed.
+- Writer slot released on publication of this closeout. Branch development/stock-first; implementation source 4982cc28b67f09d701baca1f73a3a9460b5457e9.
+- Core 0.3.62-dev / recovery v65 scopes journal-bound Camera registry verification, validates history once under lock and reuses verified staged core records after identity recheck. The v63-to-v65 path preserves any retained v64 bridge.
+- [CI run 50007955695](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50007955695) passed 537 tests on both supported Python versions. Focused results and fixture timings are in the test register.
+- Verified archive: core-0.3.62-dev-4982cc28b67f09d701baca1f73a3a9460b5457e9.zip, 216192 bytes, SHA-256 aab40e90c2ac8f6678b18c88a54677d790d75c6b3cde0162f29baf191f44cc2b. Component digest 71860cf7315618a9330ecdcf7122f4c3b573dbba39cd3541ba3bd44a36933b3a. Archive, syntax and recovery metadata verified offline.
+- No printer contact, transfer, installation or hardware operation occurred. Last reported installed baseline remains 0.3.60-dev / v63. No transaction was started. HFR remains 1/3.
+- Next action: separate owner authorization for one controlled deployment of this exact candidate. Target timings remain unmeasured; Option 06 stays on hold.
 
 ## Mandatory performance limits — closeout
 

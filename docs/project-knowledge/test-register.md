@@ -10,6 +10,14 @@
 The 533-test suite was not repeated locally. No printer contact, transfer or
 installation occurred. HFR remains 1/3 during this development correction.
 
+[CI run 50007955695](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50007955695)
+passed 537 tests on Python 3.9.25 in 55.545 s and Python 3.15.2 in 62.613 s.
+Source 4982cc28b67f09d701baca1f73a3a9460b5457e9 produced the 216192-byte
+0.3.62-dev / v65 archive, SHA-256
+`aab40e90c2ac8f6678b18c88a54677d790d75c6b3cde0162f29baf191f44cc2b`.
+Component digest `71860cf7315618a9330ecdcf7122f4c3b573dbba39cd3541ba3bd44a36933b3`.
+Archive contents, 26 components, syntax and v63-to-v65 metadata passed offline.
+
 ## MA05 — mandatory limits and v64 offline correction
 
 | Check | Result | Scope |
