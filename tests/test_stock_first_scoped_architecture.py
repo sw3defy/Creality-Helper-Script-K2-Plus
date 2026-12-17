@@ -60,6 +60,15 @@ class ScopedArchitectureTests(unittest.TestCase):
         self.assertEqual(load_ui.call_count, 1)
         self.assertEqual(ui.menu.call_args.args[0]["state"], "PENDING")
 
+    def test_deferred_site_initialization_precedes_operation_engine(self):
+        import site
+        events = []
+        with mock.patch.object(menu.sys, "flags", mock.Mock(no_site=1)), \
+             mock.patch.object(site, "main", side_effect=lambda: events.append("site")), \
+             mock.patch.object(menu, "load_installed", side_effect=lambda *_: events.append("engine")):
+            menu._load_operation_engine("/fixture")
+        self.assertEqual(events, ["site", "engine"])
+
     def test_submenu_cancel_never_loads_the_engine_and_stale_choice_is_rejected(self):
         ui = mock.Mock()
         ui.menu.side_effect = [3, 0]
@@ -119,6 +128,30 @@ class ScopedArchitectureTests(unittest.TestCase):
             self.assertEqual(checker.collect_scoped_rom_reference(firmware), {"full": True})
             full.assert_called_once()
 
+    def test_scoped_rom_reuses_only_the_same_readonly_mount(self):
+        cache = {}
+        firmware = {"/usr/share/klipper/klippy/a.py": {"sha256": "approved"}}
+
+        def collect(_root, entries, _prefix):
+            entries["/etc/nginx/nginx.conf"] = {"sha256": "rom"}
+
+        with mock.patch.object(checker, "readonly_rom_identity", return_value=(1, 2)) as identity, \
+             mock.patch.object(checker, "collect", side_effect=collect) as scan:
+            first = checker.collect_scoped_rom_reference(firmware, cache)
+            self.assertEqual(checker.collect_scoped_rom_reference(firmware, cache), first)
+            self.assertEqual(scan.call_count, 1)
+            identity.return_value = (1, 3)
+            self.assertEqual(checker.collect_scoped_rom_reference(firmware, cache), first)
+            self.assertEqual(scan.call_count, 2)
+
+    def test_native_static_scope_excludes_configuration_and_services(self):
+        root = "/usr/share/moonraker/"
+        for path in ("component.py", "lib.so.2", "web/app.js", "web/font.woff2"):
+            self.assertTrue(checker._native_code_path(root + path))
+        for path in ("moonraker.conf", "database.db", "settings.json", "lib.so.conf"):
+            self.assertFalse(checker._native_code_path(root + path))
+        self.assertFalse(checker._native_code_path("/etc/init.d/native.py"))
+
     def test_baseline_parse_is_reused_only_after_live_digest_verification(self):
         with tempfile.TemporaryDirectory() as temporary, \
              mock.patch.object(checker, "secure_reference"), \
@@ -134,6 +167,52 @@ class ScopedArchitectureTests(unittest.TestCase):
             path.write_bytes(b'{"fixture":2}')
             with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
                 checker.approved_baseline(str(path), str(checksum), cache)
+
+    @unittest.skipUnless(os.name == "posix", "descriptor-based Linux fixture")
+    def test_presentation_reuses_only_verified_unchanged_files_on_same_mount(self):
+        mounts = load("scripts/stock-first-mounts.py", "scoped_mounts")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            file = root / "assets" / "app.js"
+            file.write_bytes(b"first")
+            expected = mounts.tree_digest(str(root))
+            cache = {}
+            verify = lambda mount: checker._presentation_tree_digest(
+                str(root), expected, mounts, cache, mount)
+            self.assertEqual(verify((1, 2)), expected)
+            with mock.patch.object(checker.os, "read", wraps=os.read) as read:
+                self.assertEqual(verify((1, 2)), expected)
+                read.assert_not_called()
+                self.assertEqual(verify((1, 3)), expected)
+                self.assertGreater(read.call_count, 0)
+            file.write_bytes(b"other")
+            self.assertNotEqual(verify((1, 3)), expected)
+            self.assertNotIn(str(root), cache)
+            file.write_bytes(b"first")
+            self.assertEqual(verify((1, 3)), expected)
+            (root / "extra").write_bytes(b"unexpected")
+            self.assertNotEqual(verify((1, 3)), expected)
+            (root / "extra").unlink()
+            (root / "link").symlink_to(file)
+            with self.assertRaisesRegex(RuntimeError, "Links and special"):
+                verify((1, 3))
+
+    def test_inventory_live_bytes_are_checked_before_parse_reuse(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+             mock.patch.object(checker, "secure_reference"), \
+             mock.patch.object(checker, "CONFIG_ROOT", temporary):
+            path = Path(temporary) / "inventory.json"
+            checksum = Path(temporary) / "inventory.sha256"
+            entries = {temporary: {"type": "directory", "mode": 0o700, "uid": 0, "gid": 0}}
+            path.write_text(json.dumps(entries))
+            checksum.write_text(hashlib.sha256(path.read_bytes()).hexdigest())
+            cache = {}
+            first = checker.approved_inventory(str(path), str(checksum), cache)
+            self.assertIs(checker.approved_inventory(str(path), str(checksum), cache), first)
+            path.write_text("{}")
+            with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+                checker.approved_inventory(str(path), str(checksum), cache)
 
     @unittest.skipUnless(os.name == "posix", "descriptor-based Linux fixture")
     def test_reuse_requires_same_open_file_and_never_caches_configuration(self):

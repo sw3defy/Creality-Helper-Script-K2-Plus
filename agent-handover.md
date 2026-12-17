@@ -1,3 +1,17 @@
+## v67 critical-path correction — publication in progress
+
+- Codex owns the writer slot on `development/stock-first`. The starting
+  checkpoint was `f3e94c008782168f90c30cc241ed037d6a4592ae`.
+- Core 0.3.64-dev / recovery v67 is implemented offline. The duplicate service
+  check, scoped stock traversal, reference parsing, feature relocation and menu
+  launch paths were corrected. The focused Linux checks passed. See the
+  [critical-path budget](docs/v67-critical-path-performance.md).
+- The printer remains at 0.3.63-dev / v66. No printer contact, transfer,
+  installation, service operation or hardware command occurred. Physical
+  performance remains unverified. Option 06 remains on hold.
+- Next action is to publish the source, verify both GitHub CI jobs, prepare and
+  verify one candidate archive, then release the writer slot.
+
 ## v66 physical acceptance — closeout
 
 - Branch `development/stock-first`, starting HEAD `351e9dda821aef841a6ff5baac78ab49001f968a`. The checkout was initially clean and matched origin. This closeout records the one authorized update.

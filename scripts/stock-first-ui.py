@@ -2,12 +2,26 @@
 """Shared, dependency-free terminal UI for Stock First."""
 
 import os
-import shutil
 import stat
 import sys
 import time
 
 sys.dont_write_bytecode = True
+
+
+def _terminal_columns():
+    """Resolve terminal width without importing the full file-copy module."""
+    try:
+        columns = int(os.environ.get("COLUMNS", "0"))
+        if columns > 0:
+            return columns
+    except ValueError:
+        pass
+    try:
+        columns = os.get_terminal_size(sys.__stdout__.fileno()).columns
+        return columns if columns > 0 else 80
+    except (AttributeError, OSError, ValueError):
+        return 80
 
 CYAN = "\033[96m"
 BLUE = "\033[94m"
@@ -166,7 +180,7 @@ class TerminalUI:
             self.color = (bool(color) and self.interactive and
                           os.environ.get("NO_COLOR") is None and
                           os.environ.get("TERM", "") != "dumb")
-        default_width = shutil.get_terminal_size((80, 24)).columns
+        default_width = _terminal_columns()
         self.width = max(20, min(int(width or default_width), 100))
         self.unicode = _supports_unicode(self.output)
         self._active_color = False

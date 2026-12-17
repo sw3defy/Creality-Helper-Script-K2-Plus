@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.63-dev"
+APP_VERSION = "0.3.64-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1635,7 +1635,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v66"
+RECOVERY_STORE = "approved-recovery-v67"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -2406,14 +2406,17 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
     except Exception:
         cfs = {"status": "UNKNOWN", "units": "UNKNOWN",
                "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
+    # Only the mapped components are staged or retained. Do not traverse an
+    # arbitrary checkout, extracted documentation or unrelated user files.
     package_size = 0
-    for root, dirs, files in os.walk(source_root):
-        dirs[:] = [name for name in dirs if name != ".git"]
-        for name in files:
-            try:
-                package_size += os.path.getsize(os.path.join(root, name))
-            except OSError:
-                continue
+    for relative in SOURCE_COMPONENTS:
+        path = os.path.join(source_root, *relative.split("/"))
+        reject_symlink_components(path)
+        info = os.lstat(path)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022):
+            raise RuntimeError("Incoming update component metadata is unsafe.")
+        package_size += info.st_size
     free = shutil.disk_usage(udisk_root).free
     required = package_size * 3 + 16 * 1024 * 1024
     if free < required:
@@ -2595,7 +2598,8 @@ def _installed_feature_records(registry):
             if key != CORE_FEATURE_ID}
 
 
-def _relocate_installed_features(install, stage, registry, expected_digest=None):
+def _relocate_installed_features(install, stage, registry, expected_digest=None,
+                                 expected_metadata_identity=None):
     """Move the verified feature tree once; never copy large installed payloads."""
     features = _installed_feature_records(registry)
     source = os.path.join(install, "features")
@@ -2611,9 +2615,17 @@ def _relocate_installed_features(install, stage, registry, expected_digest=None)
         os.rename(source, target)
         _sync_directory(install)
         _sync_directory(stage)
-        tree_digest = _feature_tree_digest(target)
-        if tree_digest != expected_digest:
-            raise RuntimeError("Installed feature data changed during core staging.")
+        if expected_metadata_identity is not None:
+            # The ownership guard already hashed these exact files. A rename
+            # preserves their inode identities; verify the complete live
+            # shape and file metadata rather than reading the payload again.
+            if _update_tree_metadata_identity(target) != expected_metadata_identity:
+                raise RuntimeError("Installed feature data changed during core staging.")
+            tree_digest = expected_digest
+        else:
+            tree_digest = _feature_tree_digest(target)
+            if tree_digest != expected_digest:
+                raise RuntimeError("Installed feature data changed during core staging.")
     else:
         if os.path.lexists(source) or os.path.lexists(target):
             raise RuntimeError("Unregistered feature data blocks the core update.")
@@ -3186,27 +3198,29 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         return_records=True)
     if _source_component_identity(source_root) != source_identity:
         raise RuntimeError("Incoming update package changed while hashing.")
-    recovery_package = _timed_step(
-        ui, "Incoming recovery-package consistency",
-        _validate_recovery_package, source_root, check_syntax=True,
-        source_digests=source_digests)
-    # Native identity inspection and source compilation are independent and
-    # read-only. Complete both before the existing preflight and recovery gates.
-    if preflight is None and verified_identity is None:
-        from concurrent.futures import ThreadPoolExecutor
-        def identify_native():
-            started = time.monotonic()
-            value = _live_firmware_identity(source_root, system_root)
-            return value, time.monotonic() - started
-        with ThreadPoolExecutor(max_workers=1) as pool:
+    # Native identity inspection is independent of package syntax and metadata
+    # validation. Both must finish before the existing preflight and recovery
+    # gates; overlap the read-only work without sharing mutable state.
+    def identify_native():
+        started = time.monotonic()
+        value = _live_firmware_identity(source_root, system_root)
+        return value, time.monotonic() - started
+
+    with contextlib.ExitStack() as stack:
+        identity = None
+        if preflight is None and verified_identity is None:
+            from concurrent.futures import ThreadPoolExecutor
+            pool = stack.enter_context(ThreadPoolExecutor(max_workers=1))
             identity = pool.submit(identify_native)
-            _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root,
-                        bootstrap_checked=True)
-            verified_identity, elapsed = identity.result()
-            ui.progress("[TIME] Concurrent native firmware identity: {:.3f} s".format(elapsed))
-    else:
+        recovery_package = _timed_step(
+            ui, "Incoming recovery-package consistency",
+            _validate_recovery_package, source_root, check_syntax=True,
+            source_digests=source_digests)
         _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root,
                     bootstrap_checked=True)
+        if identity is not None:
+            verified_identity, elapsed = identity.result()
+            ui.progress("[TIME] Concurrent native firmware identity: {:.3f} s".format(elapsed))
     if preflight:
         preflight_result = preflight(udisk_root, source_root)
     else:
@@ -3460,7 +3474,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             ui.progress("Verifying the device reference and retaining independent recovery...")
             reference = _timed_step(
                 ui, "Stock reference identity verification",
-                ref.validate_reference_manifest, os.path.join(library, key))
+                ref.validate_reference_manifest, os.path.join(library, key),
+                **({"cache": stock_session.manifest_cache} if stock_session else {}))
             if reference["firmware_identity"] != identity:
                 raise RuntimeError("The existing stock reference belongs to another identity.")
             incoming_bootstrap = _import_module(
@@ -3481,9 +3496,6 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 "package_digest": package_before,
                 "transaction_state": "publishing",
             })
-        if _timed_step(ui, "Pre-publication tree identity",
-                       _update_tree_metadata_identity, install) != previous_tree_identity:
-            raise RuntimeError("Installed files or mount identity changed while staging the core update.")
         if _timed_step(ui, "Pre-publication installation identity",
                        _update_tree_inode, install) != previous_inode:
             raise RuntimeError("The installed directory changed while staging the core update.")
@@ -3494,6 +3506,15 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                                     _feature_tree_digest, feature_root,
                                     verified_file_digests=verified_feature_digests)
                         if feature_directories(previous_registry) else None)
+        feature_metadata_identity = (_timed_step(
+            ui, "Installed feature metadata identity", _update_tree_metadata_identity,
+            feature_root) if feature_tree is not None else None)
+        # Check the whole verified tree after taking the feature snapshot, so
+        # no changed file can be adopted between ownership verification and
+        # the snapshot used for the rename.
+        if _timed_step(ui, "Pre-publication tree identity",
+                       _update_tree_metadata_identity, install) != previous_tree_identity:
+            raise RuntimeError("Installed files or mount identity changed while staging the core update.")
         durability_started = time.monotonic()
         for root, _dirs, files in os.walk(stage, topdown=False):
             for name in files:
@@ -3528,7 +3549,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             raise RuntimeError("The verified staged core changed before publication.")
         features_to_publish, moved_tree = _timed_step(
             ui, "Relocating and verifying installed features",
-            _relocate_installed_features, install, stage, previous_registry, feature_tree)
+            _relocate_installed_features, install, stage, previous_registry, feature_tree,
+            feature_metadata_identity)
         if moved_tree != feature_tree or features_to_publish != _installed_feature_records(
                 previous_registry):
             raise RuntimeError("Installed feature state changed during core staging.")
@@ -3586,6 +3608,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 # while checking the still-running, unchanged add-ons once.
                 from concurrent.futures import ThreadPoolExecutor
                 mount = _update_mount_identity(install)
+                verified_service_mount = mount
                 with ThreadPoolExecutor(max_workers=1) as pool:
                     started = time.monotonic()
                     health = pool.submit(manage_registered_addon_services,
@@ -3602,11 +3625,17 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                                            run_checker, install, **check_args)
             if stock_result != 0:
                 raise RuntimeError("The updated installation failed post-publication stock integrity.")
-            if logger:
-                logger.record("installed_post_update_transaction_verification", {
-                    "result": "verified",
-                    "stock_check": "operation-scoped check passed after atomic publication",
-                })
+        if unaffected_checked:
+            registry_path = os.path.join(install, REGISTRY_NAME)
+            secure_file(registry_path, 0o600)
+            if (load_json_unique(registry_path) != registry or
+                    _update_mount_identity(install) != verified_service_mount):
+                raise RuntimeError("The verified add-on service context changed during stock verification.")
+        if logger and (post_install_checker is None and staged_checker is None):
+            logger.record("installed_post_update_transaction_verification", {
+                "result": "verified",
+                "stock_check": "operation-scoped check passed after atomic publication",
+            })
         references_check_started = time.monotonic()
         after_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                       for relative in before_refs}
@@ -3652,7 +3681,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                 feature_ids=unaffected_service_ids,
                 verified_registry=registry,
                 verified_mount_identity=verified_service_mount)
-        elif not addon_services_stopped:
+        elif not addon_services_stopped and not unaffected_checked:
             verified_service_mount = _timed_step(
                 ui, "Verified service mount identity",
                 _update_mount_identity, install)
@@ -4220,6 +4249,8 @@ class ScopedStockCheckSession:
         self.rom_cache = {}
         self.active_cache = {}
         self.reference_cache = {}
+        self.presentation_cache = {}
+        self.manifest_cache = {}
 
     def check(self, checker, args):
         if sha256_file(checker) != self.expected_digest:
@@ -4231,18 +4262,26 @@ class ScopedStockCheckSession:
         # Resolve the reference helper beside the checker actually being verified.
         self.module.__file__ = checker
         output = io.StringIO()
+        timings = {}
         with contextlib.redirect_stdout(output):
             try:
                 code = self.module.main(args, rom_cache=self.rom_cache,
                                         active_cache=self.active_cache,
-                                        reference_cache=self.reference_cache)
+                                        reference_cache=self.reference_cache,
+                                        presentation_cache=self.presentation_cache,
+                                        manifest_cache=self.manifest_cache,
+                                        timings=timings)
             except Exception as error:
                 print("ERROR:", error)
                 code = 1
+            for name, elapsed in timings.items():
+                print("[TIME] Stock {}: {:.3f} s".format(name, elapsed))
         if code:
             self.rom_cache.clear()
             self.active_cache.clear()
             self.reference_cache.clear()
+            self.presentation_cache.clear()
+            self.manifest_cache.clear()
         return subprocess.CompletedProcess(args, code, output.getvalue(), "")
 
 

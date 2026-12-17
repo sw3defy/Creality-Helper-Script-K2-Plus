@@ -83,6 +83,16 @@ def load_installed(path, name):
     return load(path, name)
 
 
+def _load_operation_engine(app_root):
+    # The presentation launcher skips site initialization. Restore the normal
+    # interpreter environment before dispatching any operation.
+    if sys.flags.no_site:
+        import site
+        site.main()
+    return load_installed(os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
+                          "stock_first_bootstrap")
+
+
 def _presentation_registry(app_root):
     """Read only secure menu metadata. Operations revalidate with the engine."""
     if os.path.realpath(app_root) != os.path.abspath(app_root):
@@ -229,8 +239,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
     if choice == 0:
         ui.line("Goodbye.", ui_module.CYAN)
         return 0
-    bootstrap = bootstrap_module or load_installed(
-        os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "stock_first_bootstrap")
+    bootstrap = bootstrap_module or _load_operation_engine(app_root)
     if choice == -1:
         return run(app_root, bootstrap_module=bootstrap)
     return run(app_root, bootstrap_module=bootstrap, startup_started=started,

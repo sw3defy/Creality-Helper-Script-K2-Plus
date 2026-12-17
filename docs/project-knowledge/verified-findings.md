@@ -1,5 +1,16 @@
 # Verified findings
 
+## v67 critical-path correction — source and offline findings
+
+The v66 duplicate service verification is removed when unchanged services
+were checked alongside the post-publication stock scan. Transaction-bound
+metadata and mount checks remain in place. The scoped checker records separate
+stock subphases, reuses only verified unchanged files, and retains live hashing
+for mutable configuration. The reference manifest is read and hashed live
+before its parsed validation can be reused. Focused Linux tests passed.
+The [timing budget](../v67-critical-path-performance.md) distinguishes synthetic
+measurements from physical evidence. No v67 printer measurements exist.
+
 ## v66 controlled deployment — physical result
 
 One guarded update installed 0.3.63-dev / v66 with the approved component

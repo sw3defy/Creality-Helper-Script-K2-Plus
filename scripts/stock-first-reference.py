@@ -432,7 +432,7 @@ def validate_reference(reference_path):
     return manifest
 
 
-def validate_reference_manifest(reference_path):
+def validate_reference_manifest(reference_path, cache=None):
     """Validate the immutable reference identity/manifest without rehashing its trees.
 
     This is for routine operations that have already verified the retained recovery
@@ -466,8 +466,29 @@ def validate_reference_manifest(reference_path):
                 info.st_nlink != 1 or info.st_uid != root_info.st_uid or
                 info.st_gid != root_info.st_gid or stat.S_IMODE(info.st_mode) != 0o600):
             raise ReferenceError("Reference manifest metadata is invalid.")
-        with open(manifest_path, "rb") as stream:
-            raw = stream.read()
+        def file_identity(item):
+            return (item.st_dev, item.st_ino, item.st_mode, item.st_uid, item.st_gid,
+                    item.st_nlink, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+
+        descriptor = os.open(manifest_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) |
+                             getattr(os, "O_NONBLOCK", 0))
+        try:
+            opened = os.fstat(descriptor)
+            if file_identity(opened) != file_identity(info):
+                raise ReferenceError("Reference manifest changed during open.")
+            with os.fdopen(descriptor, "rb", closefd=False) as stream:
+                raw = stream.read()
+            if (file_identity(os.fstat(descriptor)) != file_identity(opened) or
+                    file_identity(os.lstat(manifest_path)) != file_identity(opened)):
+                raise ReferenceError("Reference manifest changed during read.")
+        finally:
+            os.close(descriptor)
+        # Always read and hash the live bytes. Only the expensive JSON parsing
+        # and canonical validation can be reused within the current update.
+        identity = (reference_path, root_info.st_dev, root_info.st_ino,
+                    file_identity(opened), _digest(raw))
+        if cache is not None and cache.get("identity") == identity:
+            return cache["manifest"]
 
         def unique_object(pairs):
             value = {}
@@ -491,6 +512,9 @@ def validate_reference_manifest(reference_path):
                     {key: value for key, value in manifest.items()
                      if key != "manifest_sha256"}))):
             raise ReferenceError("Reference manifest integrity check failed.")
+        if cache is not None:
+            cache.clear()
+            cache.update(identity=identity, manifest=manifest)
         return manifest
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise ReferenceError("Reference manifest could not be verified.") from error

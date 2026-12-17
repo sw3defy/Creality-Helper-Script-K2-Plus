@@ -1,5 +1,12 @@
 # Known failures and recovery findings
 
+## v67 performance acceptance remains open
+
+The v66 stock checks took 49.501 s and the full update exceeded 30 s.
+The v67 source removes duplicate service verification and reduces repeated
+work, but the live stock subphase costs and the target launch time remain
+unmeasured on the printer. The 30 s budget is an allocation, not a pass.
+
 ## v66 physical performance — FAIL
 
 Core update reached the ready menu in 101.875 s from SSH launch, above 30 s.

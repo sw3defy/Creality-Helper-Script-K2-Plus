@@ -1,5 +1,18 @@
 # Test and validation register
 
+## v67 critical-path correction — offline verification
+
+| Check | Result | Scope |
+|---|---|---|
+| Scoped verification, menu and reference | PASS | 20 focused Linux tests, 0.019 s test execution. Includes descriptor changes, mount invalidation, reference mutation, deferred startup and existing Fluidd presentation checks. |
+| Core transaction and recovery | PASS | 7 focused Linux tests, 1.118 s test execution. Includes one service check, changed feature metadata, retained v66 migration and rollback. |
+| Shell syntax | PASS | `sh -n` on the changed launcher. |
+| Synthetic timing | MEASURED | See [the timing budget](../v67-critical-path-performance.md). No printer contact or physical timing. |
+| Physical acceptance | PENDING | v66 remains installed. The 1 s startup and 30 s full update limits are unverified for v67. No feature cycles were repeated. |
+
+HFR-004 remains the last historical review. The completed offline assignment
+advances the counter to 1/3. Existing physical results remain unchanged.
+
 ## v66 controlled physical acceptance — 17 December 2026
 
 One authorized update installed Core 0.3.63-dev / Recovery v66 from source

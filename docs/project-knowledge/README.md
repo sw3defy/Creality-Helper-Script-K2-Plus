@@ -1,5 +1,12 @@
 # Project knowledge
 
+## v67 critical-path correction — offline candidate
+
+Core 0.3.64-dev / recovery v67 addresses duplicate service verification, live
+filesystem traversal, reference validation and startup overhead. The installed
+v66 baseline is unchanged. See [the timing budget](../v67-critical-path-performance.md)
+for measured fixture results and the remaining physical acceptance gaps.
+
 ## v66 physical acceptance — 17 December 2026
 
 Core 0.3.63-dev / recovery v66 is installed. Essential native, frontend,

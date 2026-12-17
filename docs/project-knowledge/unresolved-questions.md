@@ -1,5 +1,13 @@
 # Unresolved questions
 
+## v67 physical acceptance — pending
+
+The v67 candidate has no physical timing evidence. The allocation of 10 s for
+both live stock passes and 3 s for ownership/reference preparation is unproven.
+A separately authorized deployment would need the new subphase trace and the
+complete ready-menu time. Feature and first-install limits were not retested.
+No physical operation was authorized for this correction.
+
 ## v66 physical acceptance — remaining performance gaps
 
 Functional deployment passed. The 30 s core and 1 s startup limits failed.

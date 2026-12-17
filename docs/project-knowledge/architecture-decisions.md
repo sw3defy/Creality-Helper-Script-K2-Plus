@@ -1,5 +1,15 @@
 # Architecture decisions
 
+## v67 transaction-bound verification
+
+Keep full live directory membership checks and reuse content hashes only for
+verified unchanged open files on the same mount during one locked update.
+Configuration, databases, nginx and startup files remain live-hashed. Reuse
+reference parsing only after reading and hashing the live manifest. Compare
+feature metadata across the same-filesystem move after ownership verification.
+Keep the independent recovery journal and complete audit paths intact. See
+[the critical-path budget](../v67-critical-path-performance.md).
+
 ## v66 physical critical path
 
 Retain the verified v66 installation. Its live pre/post scoped stock checks

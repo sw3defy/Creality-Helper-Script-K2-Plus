@@ -83,6 +83,23 @@ class ReferenceLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceError, "failed source-copy"):
             reference.validate_reference(result["path"])
 
+    def test_manifest_cache_revalidates_live_bytes_and_metadata(self):
+        result = self.capture()
+        root = pathlib.Path(result["path"])
+        manifest = root / "manifest.json"
+        cache = {}
+        with mock.patch.object(reference, "_canonical", wraps=reference._canonical) as canonical:
+            first = reference.validate_reference_manifest(str(root), cache=cache)
+            self.assertIs(reference.validate_reference_manifest(str(root), cache=cache), first)
+            self.assertEqual(canonical.call_count, 1)
+            with manifest.open("ab") as stream:
+                stream.write(b"\n")
+            self.assertEqual(reference.validate_reference_manifest(str(root), cache=cache), first)
+            self.assertEqual(canonical.call_count, 2)
+        manifest.chmod(0o644)
+        with self.assertRaisesRegex(reference.ReferenceError, "metadata is invalid"):
+            reference.validate_reference_manifest(str(root), cache=cache)
+
     def test_preexisting_active_modification_is_separate_from_rom(self):
         (self.rom / "etc/rc.local").write_text("# vendor baseline\n")
         active_file = self.active / "etc/rc.local"

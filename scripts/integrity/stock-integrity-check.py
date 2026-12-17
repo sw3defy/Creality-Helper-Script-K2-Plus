@@ -294,10 +294,13 @@ def _entry_metadata(info):
 
 def _native_code_path(path):
     # Configuration, databases, startup scripts and nginx are always hashed
-    # live. Only ROM-identical Python/shared-library code is eligible.
+    # live. ROM-identical code and static web assets can reuse a digest only
+    # after checking the same open-file identity within this transaction.
     return (any(path.startswith(root + "/") for root in (
         "/usr/share/klipper/klippy", "/usr/share/moonraker")) and
-        (path.endswith((".py", ".so")) or ".so." in os.path.basename(path)))
+        (path.endswith((".py", ".so", ".js", ".css", ".html", ".svg", ".png",
+                        ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2")) or
+         re.search(r"\.so(?:\.[0-9]+)+$", os.path.basename(path)) is not None))
 
 
 def _active_mount_identity():
@@ -376,12 +379,22 @@ def _collect_descriptor_directory(path, dir_fd, entries, prefix, code_evidence=N
 def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=None):
     """Add a pre-opened directory's children without repeating ancestor stats."""
     before = os.fstat(dir_fd)
-    for name in sorted(os.listdir(dir_fd)):
-        before_child = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+    if os.scandir in os.supports_fd:
+        # Directory type hints avoid a separate lstat for every regular file.
+        # They never authorize access: O_NOFOLLOW and fstat below establish
+        # the opened type, and the directory identity is checked afterward.
+        with os.scandir(dir_fd) as iterator:
+            children = sorted((entry.name, entry.is_file(follow_symlinks=False))
+                              for entry in iterator)
+    else:
+        children = [(name, False) for name in sorted(os.listdir(dir_fd))]
+    for name, regular_hint in children:
+        before_child = (None if regular_hint else
+                        os.stat(name, dir_fd=dir_fd, follow_symlinks=False))
         child_path = os.path.join(path, name)
         child_key = child_path[len(prefix):] if prefix else child_path
-        entry = _entry_metadata(before_child)
-        mode = before_child.st_mode
+        entry = _entry_metadata(before_child) if before_child is not None else {}
+        mode = before_child.st_mode if before_child is not None else stat.S_IFREG
         if stat.S_ISDIR(mode):
             child_fd = os.open(
                 name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW |
@@ -402,12 +415,15 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
             file_fd = os.open(name, flags, dir_fd=dir_fd)
             try:
                 opened = os.fstat(file_fd)
-                if (not stat.S_ISREG(opened.st_mode) or
-                        _stat_identity(before_child) != _stat_identity(opened)):
+                if (not stat.S_ISREG(opened.st_mode) or (before_child is not None and
+                        _stat_identity(before_child) != _stat_identity(opened))):
                     raise RuntimeError("Integrity scan file changed during open")
+                entry = _entry_metadata(opened)
                 cached = None
+                presentation = (code_evidence is not None and
+                                code_evidence.get("scope") == "presentation")
                 eligible = (code_evidence is not None and
-                            _native_code_path(child_path) and opened.st_nlink == 1 and
+                            (presentation or _native_code_path(child_path)) and opened.st_nlink == 1 and
                             all(value is not None for value in _stat_identity(opened)))
                 if eligible:
                     cached = code_evidence["previous"].get(child_path)
@@ -428,7 +444,7 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
                 entry["sha256"] = checksum
                 # Only ROM-identical code can be reused, and only while its
                 # open descriptor identity remains unchanged in this transaction.
-                if eligible and entry == code_evidence["rom"].get(child_path):
+                if eligible and (presentation or entry == code_evidence["rom"].get(child_path)):
                     code_evidence["next"][child_path] = (_stat_identity(after), checksum)
             finally:
                 os.close(file_fd)
@@ -572,7 +588,8 @@ def reconcile_reference_scope(rom, firmware, active, worker_identity=None):
 
 def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
                                native_nginx_path="/etc/nginx/nginx.conf",
-                               reference_scope="comprehensive"):
+                               reference_scope="comprehensive", presentation_cache=None,
+                               mount_identity=None, manifest_cache=None):
     """Return only exact, hash-verified procd additions in the ownership registry."""
     registry_path = os.path.join(app_root, "ownership-registry.json")
     try:
@@ -591,7 +608,10 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
     for feature_id, feature in registry["features"].items():
         if isinstance(feature, dict) and "presentation" in feature:
             verify_fluidd_presentation(feature, app_root,
-                                       reference_scope=reference_scope)
+                                       reference_scope=reference_scope,
+                                       presentation_cache=presentation_cache,
+                                       mount_identity=mount_identity,
+                                       manifest_cache=manifest_cache)
         if isinstance(feature, dict) and "nginx_route" in feature:
             if feature_id != "camera" or feature.get("version") != "1.9.15":
                 raise RuntimeError("Native nginx change has an unrecognized Helper Script owner")
@@ -732,8 +752,45 @@ def _load_owned_module(path, name, *, package_component=False):
     return module
 
 
-def verify_fluidd_presentation(feature, app_root, *,
-                               reference_scope="comprehensive"):
+def _presentation_tree_digest(root, expected, mounts, cache=None, mount_identity=None):
+    """Verify the complete tree, reusing only unchanged open files in this update.
+
+    Directory membership and metadata are collected live on every pass. A
+    previous digest is eligible only after the entire tree matched its approved
+    digest, on the same mount and with the same descriptor identity.
+    """
+    if cache is None or mount_identity is None or not _descriptor_walk_supported():
+        return mounts.tree_digest(root)
+    prior = cache.get(root, {})
+    files = (prior.get("files", {}) if prior.get("identity") == mount_identity and
+             prior.get("expected") == expected else {})
+    evidence = {"scope": "presentation", "previous": files, "next": {}, "reused": 0}
+    entries = {}
+    collect(root, entries, code_evidence=evidence)
+    records = []
+    for path, entry in entries.items():
+        if path == root:
+            continue
+        kind = entry["type"]
+        if kind not in ("file", "directory"):
+            raise RuntimeError("Links and special files are not accepted in Fluidd trees")
+        relative = os.path.relpath(path, root).replace(os.sep, "/")
+        records.append((relative, kind, entry["mode"] & 0o777, entry["uid"],
+                        entry["gid"], entry.get("sha256", "")))
+    records.sort(key=lambda item: item[0])
+    encoded = json.dumps(records, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+    actual = hashlib.sha256(encoded).hexdigest()
+    if actual == expected:
+        cache[root] = {"identity": mount_identity, "expected": expected,
+                       "files": evidence["next"]}
+    else:
+        cache.pop(root, None)
+    return actual
+
+
+def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehensive",
+                               presentation_cache=None, mount_identity=None,
+                               manifest_cache=None):
     """Verify native Fluidd against its approved ROM tree through mount states."""
     presentation = feature.get("presentation")
     if not isinstance(presentation, dict) or set(presentation) != {
@@ -777,14 +834,21 @@ def verify_fluidd_presentation(feature, app_root, *,
     if reference_scope == "comprehensive":
         manifest = reference.validate_reference(reference_root)
     elif reference_scope == "operation":
-        manifest = reference.validate_reference_manifest(reference_root)
+        if manifest_cache is None:
+            manifest = reference.validate_reference_manifest(reference_root)
+        else:
+            manifest = reference.validate_reference_manifest(reference_root, cache=manifest_cache)
     else:
         raise RuntimeError("Fluidd presentation reference scope is invalid")
     if (manifest.get("manifest_sha256") != presentation["reference_manifest_sha256"] or
             manifest.get("firmware_identity_sha256") != identity):
         raise RuntimeError("Fluidd route does not match the approved device reference")
     rom_tree = os.path.join(reference_root, "original-rom", "usr", "share", "fluidd")
-    if mounts.tree_digest(rom_tree) != presentation["native_tree_sha256"]:
+    def tree_digest(root, expected):
+        return _presentation_tree_digest(root, expected, mounts,
+            presentation_cache if reference_scope == "operation" else None, mount_identity)
+
+    if tree_digest(rom_tree, presentation["native_tree_sha256"]) != presentation["native_tree_sha256"]:
         raise RuntimeError("The registered native Fluidd tree differs from approved ROM")
 
     mountinfo = mounts._read_mountinfo()
@@ -801,18 +865,18 @@ def verify_fluidd_presentation(feature, app_root, *,
                            read_only=True)
         if "ro" not in set(view_records[0]["mount_options"].split(",")):
             raise RuntimeError("The preserved native Fluidd view is not read-only")
-        if (mounts.tree_digest(presentation["native_view"]) !=
+        if (tree_digest(presentation["native_view"], presentation["native_tree_sha256"]) !=
                 presentation["native_tree_sha256"] or
-                mounts.tree_digest(presentation["target"]) !=
+                tree_digest(presentation["target"], presentation["public_tree_sha256"]) !=
                 presentation["public_tree_sha256"]):
             raise RuntimeError("The active Fluidd presentation differs from its manifest")
         return "active"
     if view_records:
         mounts.verify_bind(presentation["native_root"], presentation["native_view"],
                            read_only=True)
-        if mounts.tree_digest(presentation["native_view"]) != presentation["native_tree_sha256"]:
+        if tree_digest(presentation["native_view"], presentation["native_tree_sha256"]) != presentation["native_tree_sha256"]:
             raise RuntimeError("The preserved native Fluidd view differs from approved ROM")
-    elif mounts.tree_digest(presentation["native_root"]) != presentation["native_tree_sha256"]:
+    elif tree_digest(presentation["native_root"], presentation["native_tree_sha256"]) != presentation["native_tree_sha256"]:
         raise RuntimeError("The visible native Fluidd tree differs from approved ROM")
     return "native-visible"
 
@@ -1195,39 +1259,77 @@ def valid_native_backup(path, firmware):
         return False
 
 def secure_reference(path):
-    entry = metadata(path)
-
+    check_parents(path)
     info = os.lstat(path)
-    if entry["type"] != "file" or info.st_nlink != 1:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise RuntimeError("Invalid reference file")
-
-    if (entry["uid"] != 0 or entry["gid"] != 0 or
-            entry["mode"] & 0o022):
+    if info.st_uid != 0 or info.st_gid != 0 or stat.S_IMODE(info.st_mode) & 0o022:
         raise RuntimeError("Insecure reference permissions")
+
+
+def _read_secure_reference(path):
+    """Read and validate the same descriptor once, without following a link."""
+    secure_reference(path)
+    before = os.lstat(path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    descriptor = os.open(path, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if (_stat_identity(before) != _stat_identity(opened) or
+                not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1 or
+                opened.st_uid != 0 or opened.st_gid != 0 or opened.st_mode & 0o022):
+            raise RuntimeError("Reference changed during open")
+        chunks = []
+        for chunk in iter(lambda: os.read(descriptor, 1048576), b""):
+            chunks.append(chunk)
+        if (_stat_identity(opened) != _stat_identity(os.fstat(descriptor)) or
+                _stat_identity(opened) != _stat_identity(os.lstat(path))):
+            raise RuntimeError("Reference changed during read")
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
 
 
 def approved_baseline(path, checksum_path, cache=None):
     """Revalidate live bytes on every check; reuse only parsed transaction data."""
-    secure_reference(path)
-    secure_reference(checksum_path)
-    with open(checksum_path, encoding="ascii") as stream:
-        expected = stream.read().strip()
+    expected = _read_secure_reference(checksum_path).decode("ascii").strip()
     if not SHA256_RE.fullmatch(expected):
         raise RuntimeError("Invalid baseline checksum")
-    if cache is not None and cache.get("sha256") == expected:
-        if digest(path) != expected:
-            raise RuntimeError("Baseline checksum mismatch")
-        return cache["baseline"]
-    with open(path, "rb") as stream:
-        raw = stream.read()
+    raw = _read_secure_reference(path)
     if hashlib.sha256(raw).hexdigest() != expected:
         raise RuntimeError("Baseline checksum mismatch")
+    if cache is not None and cache.get("sha256") == expected:
+        return cache["baseline"]
     baseline = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
     validate_reference_metadata(baseline)
     if cache is not None:
         cache.clear()
         cache.update(sha256=expected, baseline=baseline)
     return baseline
+
+
+def approved_inventory(path, checksum_path, cache=None):
+    expected = _read_secure_reference(checksum_path).decode("ascii").strip()
+    if not SHA256_RE.fullmatch(expected):
+        raise RuntimeError("Invalid inventory checksum")
+    raw = _read_secure_reference(path)
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise RuntimeError("Inventory checksum mismatch")
+    if cache is not None and cache.get("sha256") == expected:
+        return cache["entries"]
+    entries = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    if (not isinstance(entries, dict) or
+            entries.get(CONFIG_ROOT, {}).get("type") != "directory"):
+        raise RuntimeError("Invalid configuration inventory root")
+    for name, entry in entries.items():
+        if (not isinstance(name, str) or os.path.normpath(name) != name or
+                (name != CONFIG_ROOT and not name.startswith(CONFIG_ROOT + os.sep))):
+            raise RuntimeError("Invalid inventory path")
+        validate_entry(entry)
+    if cache is not None:
+        cache.clear()
+        cache.update(sha256=expected, entries=entries)
+    return entries
 
 def compare(expected, actual, scope, issues, counts):
     for path in sorted(expected):
@@ -1302,7 +1404,7 @@ def readonly_rom_identity():
 def collect_rom_reference(cache=None):
     """Reuse only an unchanged read-only mount within one locked update."""
     identity = readonly_rom_identity() if cache is not None else None
-    if identity is not None and cache.get("identity") == identity:
+    if identity is not None and cache.get("identity") == identity and "entries" in cache:
         return cache["entries"]
     entries = {}
     for root in ROOTS:
@@ -1328,15 +1430,36 @@ def collect_scoped_rom_reference(firmware, cache=None):
     identity = readonly_rom_identity()
     if identity is None:
         return collect_rom_reference(cache)
-    entries = {path: entry for path, entry in firmware.items()
-               if not is_within(path, NGINX_ROOT)}
-    collect("/rom" + NGINX_ROOT, entries, "/rom")
+    if (cache is not None and cache.get("identity") == identity and
+            "scoped_nginx" in cache):
+        nginx = cache["scoped_nginx"]
+    else:
+        nginx = {}
+        collect("/rom" + NGINX_ROOT, nginx, "/rom")
     if readonly_rom_identity() != identity:
         raise RuntimeError("ROM mount changed during scoped integrity verification")
+    if cache is not None and (cache.get("identity") != identity or
+                              "scoped_nginx" not in cache):
+        cache.clear()
+        cache.update(identity=identity, scoped_nginx=nginx)
+    entries = {path: entry for path, entry in firmware.items()
+               if not is_within(path, NGINX_ROOT)}
+    entries.update(nginx)
     return entries
 
 
-def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
+def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
+         presentation_cache=None, manifest_cache=None, timings=None):
+    import time
+    last_phase = time.monotonic()
+
+    def phase(name):
+        nonlocal last_phase
+        now = time.monotonic()
+        if timings is not None:
+            timings[name] = now - last_phase
+        last_phase = now
+
     argv = sys.argv if argv is None else argv
     operation_scoped = len(argv) == 6 and argv[5] == "--operation-scoped"
     if len(argv) != (6 if operation_scoped else 5):
@@ -1387,11 +1510,13 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
         raise RuntimeError("Build fingerprint mismatch")
 
     print("[PASS] Baseline and build fingerprint")
+    phase("reference and firmware identity")
 
     if operation_scoped:
         rom = collect_scoped_rom_reference(firmware, rom_cache)
     else:
         rom = collect_rom_reference(rom_cache if operation_scoped else None)
+    phase("ROM reference scope")
 
     mount_identity = (_active_mount_identity() if operation_scoped and
                       active_cache is not None else None)
@@ -1409,9 +1534,14 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
             evidence["reused"]))
     elif active_cache is not None:
         active_cache.clear()
+    phase("live native filesystem inventory")
 
     registered_procd = registered_procd_additions(
-        reference_scope="operation" if operation_scoped else "comprehensive")
+        reference_scope="operation" if operation_scoped else "comprehensive",
+        presentation_cache=presentation_cache if operation_scoped else None,
+        mount_identity=mount_identity,
+        manifest_cache=manifest_cache if operation_scoped else None)
+    phase("registered native routes and presentation")
     needs_worker_identity = any(
         path in active and path not in rom for path in NGINX_RUNTIME_DIRECTORIES)
     firmware = reconcile_reference_scope(
@@ -1452,6 +1582,7 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
             )
 
     print("[PASS] Stock configuration references")
+    phase("native configuration reference and calibration")
 
     printer_config_path = os.path.join(CONFIG_ROOT, "printer.cfg")
     stock_printer_path = os.path.join(template_root, "printer.cfg")
@@ -1503,6 +1634,7 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
     # The complete inventory walk also hashes these protected files.
     actual_inventory = {}
     collect(CONFIG_ROOT, actual_inventory)
+    phase("live configuration inventory")
     active_configs = {path: actual_inventory[path] for path in configs
                       if path in actual_inventory}
 
@@ -1527,34 +1659,9 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
     inventory_path = os.path.abspath(argv[3])
     inventory_checksum = os.path.abspath(argv[4])
 
-    secure_reference(inventory_path)
-    secure_reference(inventory_checksum)
-
-    with open(inventory_checksum, encoding="ascii") as f:
-        inventory_hash = f.read().strip()
-
-    if len(inventory_hash) != 64:
-        raise RuntimeError("Invalid inventory checksum")
-
-    int(inventory_hash, 16)
-
-    if digest(inventory_path) != inventory_hash:
-        raise RuntimeError("Inventory checksum mismatch")
-
-    expected_inventory = load_json_unique(inventory_path)
-    if not isinstance(expected_inventory, dict):
-        raise RuntimeError("Malformed configuration inventory")
-
-    # Validate the complete inventory once. The later set comparison retains
-    # V3.1's explicit detection of entries added since reference creation.
-    if expected_inventory.get(CONFIG_ROOT, {}).get("type") != "directory":
-        raise RuntimeError("Invalid configuration inventory root")
-    for path, entry in expected_inventory.items():
-        if (not isinstance(path, str) or os.path.normpath(path) != path or
-                (path != CONFIG_ROOT and
-                 not path.startswith(CONFIG_ROOT + os.sep))):
-            raise RuntimeError("Invalid inventory path")
-        validate_entry(entry)
+    inventory_cache = (reference_cache.setdefault("inventory", {})
+                       if operation_scoped and reference_cache is not None else None)
+    expected_inventory = approved_inventory(inventory_path, inventory_checksum, inventory_cache)
 
     for path, entry in configs.items():
         if expected_inventory.get(path) != entry:
@@ -1565,6 +1672,7 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
     # The inventory is the complete configuration-directory reference.
     if not set(configs).issubset(expected_inventory):
         raise RuntimeError("Configuration references missing from inventory")
+    phase("approved inventory validation")
 
     inventory_counts = Counter()
     inventory_expected = dict(expected_inventory)
@@ -1649,6 +1757,9 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None):
 
     if rom_cache and rom_cache.get("identity") != readonly_rom_identity():
         raise RuntimeError("ROM mount changed during integrity verification")
+    if mount_identity is not None and _active_mount_identity() != mount_identity:
+        raise RuntimeError("Native mount identity changed during integrity verification")
+    phase("comparison and final identity checks")
 
     if issues:
         print("")
