@@ -1,3 +1,7 @@
+## Consolidated candidate verification - 17 December 2026
+
+The [v70 candidate](../v70-consolidated-candidate.md) awaits separate review and deployment authorization. Device-specific recovery creation and all physical timing limits remain unverified. Options 09, 11 and 12 remain locked pending safe, distinct scopes.
+
 ## Option 10 consolidation - 17 December 2026
 
 Options 09 and 11 retain unverified native compatibility and motion-sensitive behavior. Option 12 would require a separately scoped timelapse integration. Option 13 remains locked and retained. Candidate physical performance and Option 19 filesystem compatibility remain unverified.

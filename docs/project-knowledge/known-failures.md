@@ -1,3 +1,7 @@
+## Consolidated candidate verification - 17 December 2026
+
+No physical performance or compatibility result exists for the v70 candidate. Do not treat offline validation as a target pass.
+
 ## Option 10 consolidation - 17 December 2026
 
 No new physical failures were observed. The candidate has no measured target performance or installation result.

@@ -1,3 +1,7 @@
+## Consolidated candidate verification - 17 December 2026
+
+[CI 50161641315](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50161641315) passed 577 tests on each supported Python version for `cc38b70`. The archive passed existing package validation for 27 components and 17 recovery-support files. No physical tests were repeated.
+
 ## Option 10 consolidation - 17 December 2026
 
 Option 10 retirement changes menu visibility only. Three focused Ubuntu tests passed for menu numbering and retained v69-to-v70 recovery compatibility in 0.491 s. No physical tests were authorized; HFR-005 remains 2/3.

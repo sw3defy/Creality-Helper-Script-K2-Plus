@@ -1,10 +1,10 @@
-# Active writer - Codex
+# Current handover - consolidated v70 candidate
 
-- Branch `development/stock-first`, starting at `ee06a02e712837c04af8ef1cebd271480efae879`.
-- Owner approved retirement of Option 10. Consolidate with the prior removals and Option 19, verify a single candidate offline, and publish source and handover.
-- Option 10 is removed from the menu. Option 13 remains listed and locked. Option 19 remains implemented offline.
-- Three focused Ubuntu tests passed, including menu numbering and retained v69-to-v70 recovery compatibility. No printer contact or deployment is authorized. HFR-005 remains 2/3.
-- Next: build and verify the single 0.3.67-dev / v70 candidate from the committed source, confirm CI, then release the writer slot.
+- Branch `development/stock-first`. Source `cc38b70026c0c2cc62b38432919ac27d4363076b` passed [CI 50161641315](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50161641315), 577 tests on Python 3.9.25 and 3.15.2.
+- Option 10 is retired with owner approval. Prior retirements remain in place, Option 19 remains implemented offline and Option 13 remains listed and locked. Native meshing and purging are unchanged.
+- Core 0.3.67-dev / recovery v70 archive: 229,555 bytes, SHA-256 `75bbfaa74b668817cec7bd6931115f58d64091cb264776276c942247072cdd6a`; component digest `7abf06644cdd78ea6de0854e7284614b6af780a55b27d9e9aaeba65fc7b69815`. See [candidate evidence](docs/v70-consolidated-candidate.md).
+- Three focused tests, source/package checks and synthetic v69-to-v70 recovery compatibility passed. No printer contact, deployment or physical acceptance occurred. HFR-005 remains 2/3.
+- Writer slot released. Next action is independent candidate review and separate owner authorization before any deployment.
 
 # Current handover - owner-approved option simplification
 

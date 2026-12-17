@@ -1,3 +1,7 @@
+## Consolidated candidate verification - 17 December 2026
+
+The [consolidated v70 candidate](../v70-consolidated-candidate.md) is prepared offline. Option 10 is retired; Option 19 remains implemented offline and Option 13 retained.
+
 ## Option 10 consolidation - 17 December 2026
 
 Option 10 is retired with owner approval. The consolidated candidate retains the earlier retirements and Option 19 backup. Option 13 remains listed.

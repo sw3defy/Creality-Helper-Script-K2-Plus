@@ -1,3 +1,7 @@
+## Consolidated candidate verification - 17 December 2026
+
+The v70 candidate preserves native meshing and purging and retires only the approved Helper Script KAMP entry. It carries the existing recovery support and Option 19 backup.
+
 ## Option 10 consolidation - 17 December 2026
 
 Retire Option 10 from the Helper Script menu. Do not remove or change native meshing and purging. Retain the previous retirements, Option 19 and locked Option 13.
