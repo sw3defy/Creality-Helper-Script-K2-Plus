@@ -221,7 +221,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(7, 24) or choice == 30:
+        if choice in range(7, 24) and choice != 19:
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
@@ -480,6 +480,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             registry, statuses = _run_camera_operation(
                 ui, choice, app_root, bootstrap, ui_module, registry, statuses,
                 selected=selected)
+        elif choice == 19:
+            _timed_operation(ui, "Configuration backup",
+                             lambda: _config_backup_action(ui, app_root, bootstrap))
         elif choice == 24:
             _timed_operation(ui, "Klipper log viewer",
                              lambda: _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log"))
@@ -500,6 +503,68 @@ def run(app_root, already_verified=False, bootstrap_module=None,
         else:
             name = ui_module.FEATURES[choice]
             ui.status("WARN", name + " is locked pending individual validation.")
+
+
+def _verified_core_component(app_root, bootstrap, registry, relative):
+    core = registry.get("features", {}).get(bootstrap.CORE_FEATURE_ID, {})
+    entries = [item for item in core.get("owned_paths", [])
+               if item.get("path") == relative]
+    path = os.path.join(app_root, *relative.split("/"))
+    bootstrap.reject_symlink_components(path)
+    if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
+        raise RuntimeError("The required Helper Script component differs from ownership.")
+    return load_installed(path, "stock_first_" + relative.replace("/", "_").replace("-", "_"))
+
+
+def _config_backup_action(ui, app_root, bootstrap):
+    """Create a private snapshot without changing native configuration."""
+    try:
+        if not ui.confirm("Back up the current configuration folder to a private "
+                          "Helper Script archive? It may contain credentials. "
+                          "Native files will remain unchanged."):
+            ui.status("WARN", "Configuration backup cancelled.")
+            return
+        udisk_root = os.path.dirname(app_root)
+        with bootstrap.operation_lock(udisk_root):
+            registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+            bootstrap.reject_symlink_components(registry_path)
+            bootstrap.secure_file(registry_path)
+            registry = bootstrap.load_json_unique(registry_path)
+            bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+            backup = _verified_core_component(
+                app_root, bootstrap, registry, "scripts/stock-first-config-backup.py")
+            recovery = _verified_core_component(
+                app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+            baseline = _verified_core_component(
+                app_root, bootstrap, registry, "scripts/integrity/stock-baseline.py")
+            manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+            manager._require_no_owned_exchange()
+            if os.path.lexists(manager.journal_path):
+                raise RuntimeError("An interrupted recovery must be resolved first.")
+            safe, reason = recovery.evaluate_static_uninstall_status(manager.state_probe())
+            if not safe:
+                raise RuntimeError(reason)
+            started = last_report = time.monotonic()
+
+            def progress(done, total, bytes_done, bytes_total):
+                nonlocal last_report
+                now = time.monotonic()
+                if now - last_report >= 0.5 or done == total:
+                    ui.operation_progress("Configuration backup", "Current configuration",
+                                          "Copying files", elapsed=now - started, completed=done, total=total,
+                                          bytes_done=bytes_done, bytes_total=bytes_total)
+                    last_report = now
+
+            path = backup.create_backup(
+                udisk_root, os.path.join(udisk_root, "printer_data", "config"),
+                baseline._rename_noreplace, progress=progress)
+        ui.status("OK", "Verified configuration backup saved to " + path)
+    except Exception as error:
+        ui.status("FAIL", "Configuration backup could not be verified.")
+        ui.status("WARN", str(error))
+    except KeyboardInterrupt:
+        ui.status("WARN", "Configuration backup interrupted. Check the private backup "
+                          "directory before retrying.")
 
 
 def _timed_operation(ui, label, callback):

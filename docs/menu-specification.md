@@ -10,15 +10,16 @@ installer and release status remain unchanged.
 | 03 | Install / Update Full Fluidd | Locked pending production package and lifecycle acceptance. |
 | 04 | Install / Update Full Mainsail | Locked pending production package and lifecycle acceptance. |
 | 05 | Camera Support | Locked pending independently owned, persistent, authenticated runtime and recovery acceptance. |
-| 06 | Retired | Omitted from the menu. Native fan controls remain unchanged. |
-| 07–23 | Printing macros, integrations, backup/restore, and service controls | Locked pending demonstrated additional value and individual compatibility, lifecycle, recovery, and safety acceptance. |
+| 06, 07, 08, 18, 21, 22, 23, 30 | Retired | Omitted from the menu with owner approval. Native controls remain unchanged. |
+| 09–17, 20 | Printing, integrations and restore | Locked. HelixScreen remains listed as an alternative touchscreen. |
+| 19 | Backup Klipper configuration | Creates a private, verified copy of the current configuration. Offline implementation; physical timing and compatibility remain unverified. |
 | 24 | View Klipper log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
 | 25 | View Moonraker log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
 | 26 | Show installed features | Read-only ownership-registry listing; does not claim runtime health. |
 | 27 | Check add-on updates | Read-only informational response; reports unavailable and does not check the network. |
 | 28 | Audit Moonraker configuration | Read-only file/topology summary for the two known config files and native startup references. Does not follow unknown includes or validate config semantics. |
 | 29 | K2 Plus Firmware Inspector | Read-only approved-reference summary plus current native firmware version/source and separate build-validation status. A missing reference must not hide a detected native version. |
-| 30 | Safe Update Manager | Locked pending feature-specific update validation. |
+| 30 | Retired | The guarded core updater covers core publication and recovery. |
 | 31 | Revert to Stock Creality | Shared independent recovery path; CFS mechanical-idle state is unresolved on the verified target. |
 | 32 | Complete Uninstall | Shared independent recovery path with its existing static-only safety predicate. |
 | 00 | Exit | Exit the development menu. |
@@ -33,13 +34,6 @@ means the requested installation, restoration, or runtime action has not
 passed all required verification. A displayed status must not imply a feature
 is installed, healthy, or verified unless the corresponding live check passed.
 
-The legacy options continue as 07 Useful Macros,
-08 Save Z-Offset Macros, 09 M600 Filament Change Support, 10 KAMP, 11 Improved
-Shapers Calibrations, 12 Timelapse, 13 HelixScreen, 14 Entware, 15
-OctoEverywhere, 16 Mobileraker Companion, 17 Git Backup, 18 Remove a feature,
-19 Backup Klipper configuration, 20 Restore Klipper configuration, 21 Restart
-Klipper, 22 Restart Moonraker, 23 Restart Nginx, 24 View Klipper log, 25 View
-Moonraker log, 26 Show installed features, 27 Check add-on updates, 28 Audit
-Moonraker configuration, 29 K2 Plus Firmware Inspector, and 30 Safe Update
-Manager. Option 06 is retired and its number is reserved. Other options and
-historical test IDs are not renumbered.
+The owner retired options 06, 07, 08, 18, 21, 22, 23 and 30. Their numbers
+remain reserved. HelixScreen remains listed at 13 as an alternative touchscreen.
+All other option numbers and historical test IDs are unchanged.

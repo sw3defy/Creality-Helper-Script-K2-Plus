@@ -34,35 +34,26 @@ RESET = "\033[0m"
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
     ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
-    ("03 / PRINTING & CALIBRATION", (7, 8, 9, 10, 11, 12)),
+    ("03 / PRINTING & CALIBRATION", (9, 10, 11, 12)),
     ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
-    ("05 / SYSTEM MAINTENANCE", (18, 19, 20, 21, 22, 23)),
-    ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29, 30)),
+    ("05 / SYSTEM MAINTENANCE", (19, 20)),
+    ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29)),
     ("07 / RECOVERY", (31, 32)),
 )
 
-_LEGACY_FEATURES = {
-    6: "Useful Macros (START_PRINT / END_PRINT)",
-    7: "Save Z-Offset Macros", 8: "M600 Filament Change Support",
-    9: "Klipper Adaptive Meshing & Purging (KAMP)",
-    10: "Improved Shapers Calibrations", 11: "Moonraker Timelapse",
-    12: "HelixScreen", 13: "Entware Package Manager", 14: "OctoEverywhere",
-    15: "Mobileraker Companion", 16: "Git Backup", 17: "Remove a feature",
-    18: "Backup Klipper configuration", 19: "Restore Klipper configuration",
-    20: "Restart Klipper", 21: "Restart Moonraker", 22: "Restart Nginx",
-    23: "View Klipper log", 24: "View Moonraker log",
-    25: "Show installed features", 26: "Check add-on updates",
-    27: "Audit Moonraker configuration", 28: "K2 Plus Firmware Inspector",
-    29: "Safe Update Manager",
+FEATURES = {
+    1: "Stock Reference & Recovery Library",
+    2: "Install / Restore Stock Moonraker", 3: "Install / Update Full Fluidd",
+    4: "Install / Update Full Mainsail", 5: "Camera Support",
+    9: "M600 Filament Change Support", 10: "Klipper Adaptive Meshing & Purging (KAMP)",
+    11: "Improved Shapers Calibrations", 12: "Moonraker Timelapse",
+    13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
+    16: "Mobileraker Companion", 17: "Git Backup",
+    19: "Backup Klipper configuration", 20: "Restore Klipper configuration",
+    24: "View Klipper log", 25: "View Moonraker log", 26: "Show installed features",
+    27: "Check add-on updates", 28: "Audit Moonraker configuration",
+    29: "K2 Plus Firmware Inspector",
 }
-FEATURES = {1: "Stock Reference & Recovery Library"}
-FEATURES.update({
-    2: "Install / Restore Stock Moonraker",
-    3: "Install / Update Full Fluidd",
-    4: "Install / Update Full Mainsail",
-    5: "Camera Support",
-})
-FEATURES.update({number + 1: name for number, name in _LEGACY_FEATURES.items()})
 FEATURES[31] = "Revert to Stock Creality"
 FEATURES[32] = "Complete Uninstall"
 
@@ -533,6 +524,7 @@ def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
     statuses[1] = "READ ONLY"
+    statuses[19] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):
         statuses[number] = "READ ONLY"
     return statuses

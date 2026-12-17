@@ -1,3 +1,14 @@
+## Owner option decision - 17 December 2026
+
+The owner approved retirement of 07, 08, 18, 21, 22, 23 and 30. Option 13 remains listed as an alternative touchscreen. See the [review](../remaining-options-value-review.md).
+
+## Remaining options review - 17 December 2026
+
+[The value review](../remaining-options-value-review.md) covers Options 07-30.
+All remaining menu entries are preserved pending owner consent for any retirement.
+Option 19 now has an offline implementation for private, on-demand current
+configuration backups. Physical compatibility and timing remain unverified.
+
 ## Feature value review - 17 December 2026
 
 Option 06 was retired. Native M106/M107 already provide the underlying fan

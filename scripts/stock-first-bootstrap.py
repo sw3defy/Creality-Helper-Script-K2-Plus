@@ -41,6 +41,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-recovery.py": "scripts/stock-first-recovery.py",
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
+    "scripts/stock-first-config-backup.py": "scripts/stock-first-config-backup.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
     "scripts/stock-first-mounts.py": "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",

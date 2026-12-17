@@ -1,3 +1,16 @@
+## Owner option decision - 17 December 2026
+
+Owner approved retirements 07, 08, 18, 21, 22, 23 and 30; 13 is retained. Focused offline checks cover menu numbering and configuration backup. No physical test was performed.
+
+## Option 19 offline backup - 17 December 2026
+
+Six focused Ubuntu tests passed for private archives, source preservation,
+link and special-file rejection, changed-source abort, destination safety,
+publication failure and menu safety gates. One focused menu test also passed.
+Tests used synthetic files only. No printer contact or native modifications
+occurred. Physical performance and compatibility remain unverified. HFR-005
+stays 2/3 because no physical test assignment was completed.
+
 ## Option 06 retirement CI correction
 
 CI 50123648539 exposed three synthetic v68-to-v70 cases without the required

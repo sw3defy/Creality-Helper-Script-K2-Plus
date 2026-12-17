@@ -1,3 +1,15 @@
+## Owner option decision - 17 December 2026
+
+Remove only the owner-approved menu entries 07, 08, 18, 21, 22, 23 and 30. Retain HelixScreen (13) as an alternative screen. The existing guarded updater continues to handle core updates and recovery.
+
+## Remaining options and private configuration backups
+
+Preserve all menu entries until the owner explicitly approves retirement.
+Option 19 creates a new private user archive outside the removable installation.
+It does not modify native configuration or the approved stock reference. The
+shared operation lock and scoped ownership checks protect the action. Restore
+remains a separate locked option. See [the review](../remaining-options-value-review.md).
+
 ## Feature value before implementation - owner decision
 
 Compare each proposed option with existing native Creality and frontend behavior.

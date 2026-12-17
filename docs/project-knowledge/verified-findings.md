@@ -1,3 +1,16 @@
+## Owner option decision - 17 December 2026
+
+The historical Z-offset installer adds SAVE_Z_OFFSET, SET_Z_OFFSET and RESET_Z_OFFSET wrappers. Creality’s published probe implementation registers Z_OFFSET_APPLY_PROBE when configured. An aftermarket probe’s compatibility depends on its own configuration. The guarded updater implements core publication and recovery. The owner chose to retain the separate HelixScreen option.
+
+## Remaining options source review - 17 December 2026
+
+The historical scripts and existing Moonraker/frontend comparison support the
+[option-by-option review](../remaining-options-value-review.md). Native parity
+for untested controls remains unknown. No menu entry was retired without owner
+consent. Option 19 is the first distinct non-native-writing workflow selected
+for implementation. It creates a new snapshot of current configuration rather
+than overwriting the fixed stock reference.
+
 ## Option 06 and 07 value review - 17 December 2026
 
 The previously reviewed public F008 source defines native M106/M107 with Qmode

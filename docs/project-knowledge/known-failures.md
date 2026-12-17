@@ -1,3 +1,15 @@
+## Owner option decision - 17 December 2026
+
+No new physical failures were observed. Option 13 remains locked pending its own compatibility and recovery evidence.
+
+## Option 19 limits
+
+The offline backup rejects links, filesystem crossings, changing source files,
+unsafe destination permissions and oversized configuration trees. These are
+fail-closed outcomes. Target filesystem support and the 15 s operation limit
+have not been measured. Interrupted writes may leave a private partial archive
+for review. No native restore or automatic deletion is provided.
+
 ## Retired fan option and remaining uncertainty
 
 The exact frontend fan-slider command mapping remains unverified. A native

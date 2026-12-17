@@ -11,6 +11,12 @@ and the numbering of other options. Avoid extra dependencies, maintenance and
 installation work for convenience alone. Do not run physical tests to justify
 an unnecessary feature or deploy a core update solely to retire one.
 
+Present proposed retirements to the owner and obtain explicit consent before
+removing any menu option or implementation. Preserve undecided options and
+their numbers. A value review alone grants no retirement authority. The owner
+approved retirement of 07, 08, 18, 21, 22, 23 and 30, and retained 13 as an
+alternative touchscreen.
+
 ## Mandatory performance limits — owner decision, 17 December 2026
 
 These limits supersede all earlier preferred and maximum times for the listed

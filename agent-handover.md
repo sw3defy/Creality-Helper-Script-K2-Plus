@@ -1,3 +1,10 @@
+# Active writer - Codex
+
+- Branch `development/stock-first`, starting at `6797db684b2b6ecd2f7e2d8c45cde0129fef6bf8`.
+- The owner approved retiring 07, 08, 18, 21, 22, 23 and 30. Option 13 remains listed as an alternative touchscreen. No native files or printer resources were changed.
+- Option 19 private configuration backup is implemented offline. Physical compatibility and timing remain unverified. HFR-005 remains 2/3.
+- Next action: verify focused menu changes and CI, publish, then release the writer slot.
+
 # Current handover - Option 06 retired, Option 07 value review
 
 - Branch `development/stock-first`. Source `8d8123739ee766c5d89f5c83861154aa796b35d4`.
@@ -1459,3 +1466,8 @@ The Codex writer slot is active.
 - **Physical safety:** no files were transferred, no transaction was started, and no printer state/configuration/service was changed in this assignment. Do not retry the rejected v58 package. Do not deploy a new package without its exact identity and separate owner approval. No CFS/motion/heating/reboot operations.
 - **Preserve:** prior six modified documentation files; the failed v58 ZIP and target staging; the owner's G-code quarantine and legitimate copy; retained v57/v58 and approved reference data; all unrelated artifacts. HFR remains 2/3 until a test assignment completes.
 - **Next:** finish offline assessment of the narrow sequential bridge, implement only if the existing retained-v58 checks can be reused safely; run focused regression and existing GitHub CI; prepare a new `.56-dev` / v59 package only if all guards pass; report its exact hashes for owner review before physical installation.
+# Active writer - Codex
+
+- Writer slot claimed from `6797db684b2b6ecd2f7e2d8c45cde0129fef6bf8` for
+  Options 07–30 value review and the first justified offline implementation.
+- No printer contact or deployment authorized. HFR-005 remains 2/3.
