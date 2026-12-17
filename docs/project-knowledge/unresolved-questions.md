@@ -4,11 +4,10 @@ Option 13 remains locked. Its alternative touchscreen behavior and recovery have
 
 ## Remaining option decisions
 
-Owner consent is pending for the proposed retirements of 07, 08, 13, 18,
-21, 22, 23 and 30. All remain in the menu. Option 19 needs separately authorized
-physical acceptance for target filesystem compatibility and the 15 s limit.
-The other locked options retain the evidence gaps in the
-[review](../remaining-options-value-review.md).
+Option 13 remains locked pending alternative touchscreen compatibility and
+recovery evidence. Option 19 needs separately authorized physical acceptance
+for target filesystem compatibility and the 15 s limit. Other locked options
+retain the evidence gaps in the [review](../remaining-options-value-review.md).
 
 ## Option 07 value remains unestablished
 

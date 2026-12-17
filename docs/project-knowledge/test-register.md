@@ -1,6 +1,11 @@
-## Owner option decision - 17 December 2026
+## Option decisions and CI - 17 December 2026
 
-Owner approved retirements 07, 08, 18, 21, 22, 23 and 30; 13 is retained. Focused offline checks cover menu numbering and configuration backup. No physical test was performed.
+The owner approved retirement of 07, 08, 18, 21, 22, 23 and 30 and retained 13.
+[CI 50130396251](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50130396251)
+passed 577 tests on each of Python 3.9.25 and 3.15.2 at commit `839eb7b`.
+Eight focused Ubuntu tests passed before publication. Archived source had no
+CRLF endings and three archived Stock First shell scripts passed syntax checks.
+No physical tests were performed. HFR-005 remains 2/3.
 
 ## Option 19 offline backup - 17 December 2026
 

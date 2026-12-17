@@ -4,7 +4,7 @@ Remove only the owner-approved menu entries 07, 08, 18, 21, 22, 23 and 30. Retai
 
 ## Remaining options and private configuration backups
 
-Preserve all menu entries until the owner explicitly approves retirement.
+Preserve menu entries until the owner explicitly approves retirement. The owner approved 07, 08, 18, 21, 22, 23 and 30.
 Option 19 creates a new private user archive outside the removable installation.
 It does not modify native configuration or the approved stock reference. The
 shared operation lock and scoped ownership checks protect the action. Restore

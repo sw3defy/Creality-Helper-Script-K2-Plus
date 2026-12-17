@@ -1,9 +1,10 @@
-# Active writer - Codex
+# Current handover - owner-approved option simplification
 
-- Branch `development/stock-first`, starting at `6797db684b2b6ecd2f7e2d8c45cde0129fef6bf8`.
-- The owner approved retiring 07, 08, 18, 21, 22, 23 and 30. Option 13 remains listed as an alternative touchscreen. No native files or printer resources were changed.
-- Option 19 private configuration backup is implemented offline. Physical compatibility and timing remain unverified. HFR-005 remains 2/3.
-- Next action: verify focused menu changes and CI, publish, then release the writer slot.
+- Branch `development/stock-first`. Implementation commit `839eb7b5e2c4233e814165e1edb777dc32b7bbb7` passed [CI 50130396251](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50130396251), 577 tests on Python 3.9.25 and 3.15.2.
+- Owner approved retirement of 07, 08, 18, 21, 22, 23 and 30. Option 13 remains listed and locked as an alternative touchscreen. Native controls are unchanged.
+- Option 19 private current-configuration backup is implemented offline. Eight focused tests passed, including menu numbering, backup safety and dispatch. Archived Python and shell files use LF; three archived shell scripts passed syntax checks.
+- No printer contact, deployment, package preparation or native modification occurred. Physical backup compatibility and the 15-second limit remain unverified. HFR-005 remains 2/3.
+- Writer slot released. Next action is review of Option 19 for separately authorized physical acceptance; no deployment is authorized by this handover.
 
 # Current handover - Option 06 retired, Option 07 value review
 
@@ -1466,8 +1467,3 @@ The Codex writer slot is active.
 - **Physical safety:** no files were transferred, no transaction was started, and no printer state/configuration/service was changed in this assignment. Do not retry the rejected v58 package. Do not deploy a new package without its exact identity and separate owner approval. No CFS/motion/heating/reboot operations.
 - **Preserve:** prior six modified documentation files; the failed v58 ZIP and target staging; the owner's G-code quarantine and legitimate copy; retained v57/v58 and approved reference data; all unrelated artifacts. HFR remains 2/3 until a test assignment completes.
 - **Next:** finish offline assessment of the narrow sequential bridge, implement only if the existing retained-v58 checks can be reused safely; run focused regression and existing GitHub CI; prepare a new `.56-dev` / v59 package only if all guards pass; report its exact hashes for owner review before physical installation.
-# Active writer - Codex
-
-- Writer slot claimed from `6797db684b2b6ecd2f7e2d8c45cde0129fef6bf8` for
-  Options 07–30 value review and the first justified offline implementation.
-- No printer contact or deployment authorized. HFR-005 remains 2/3.
