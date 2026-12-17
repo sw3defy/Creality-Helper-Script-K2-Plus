@@ -1,21 +1,20 @@
 # Current handover - Option 06 retired, Option 07 value review
 
-- Writer: Codex. Branch `development/stock-first`. Starting commit
-  `7f5ce5b8eeb09c44ab22e1afb6f856d0cc7fd114`.
-- Removed the unused fan planner, its exclusive tests and menu entry 06.
+- Branch `development/stock-first`. Source `8d8123739ee766c5d89f5c83861154aa796b35d4`.
+- Option 06 was removed from the menu and source with its exclusive tests.
   Native fan controls and existing frontends remain unchanged. Other menu
   numbers are preserved. No printer contact or deployment occurred.
-- Reviewed Option 07 against the historical script and native findings. Native
-  print macros already cover the named workflow. Extra wrappers have no
-  established unmet need and remain locked.
-- The source version is 0.3.67-dev / recovery v70 because the recovery-owned UI
+- Option 07's historical script preserves native print macros and adds separate
+  maintenance wrappers. No distinct unmet need is established. Option 07
+  remains locked pending a justified scope.
+- Source metadata is 0.3.67-dev / recovery v70 because the recovery-owned UI
   changed. No package or physical update was prepared or installed.
-- Six focused Ubuntu checks passed after two bootstrap checks were rerun as
-  root. HFR-005 remains 2/3. Initial CI failed on three synthetic recovery fixtures. The fixtures now retain
-  the v69 bridge, and the three affected tests passed in isolated Ubuntu.
-  CI verification is pending.
-- Next action is to publish the simplification and verify CI, then release the
-  writer slot. No Option 07 implementation is justified yet.
+- Six focused Ubuntu checks passed. Initial CI exposed a missing synthetic
+  v69 bridge in three fixtures. The corrected [CI 50124330968](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50124330968)
+  passed 571 tests on both supported Python versions. HFR-005 remains 2/3.
+- Writer slot: Codex released after publication and remote verification.
+- Next action is a value review for any newly proposed Option 07 scope. No
+  physical action is authorized.
 
 # Current handover - v69 accepted, Option 06 offline development
 

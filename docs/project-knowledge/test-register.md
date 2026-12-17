@@ -3,7 +3,8 @@
 CI 50123648539 exposed three synthetic v68-to-v70 cases without the required
 retained v69 bridge. The fixture now preserves a verified synthetic v69 bridge.
 The three affected tests passed in an isolated root-owned Ubuntu checkout.
-Production recovery guards were unchanged. CI verification is pending.
+Production recovery guards were unchanged. CI 50124330968 passed 571 tests
+on Python 3.9.25 and 3.15.2.
 
 ## Option 06 retirement and Option 07 review - 17 December 2026
 
