@@ -1,5 +1,22 @@
 # Creality K2 Plus — Helper Script
 
+## Current development — 18 December 2026
+
+**Public installation remains disabled.** Core 0.3.73-dev / recovery v76 is the
+installed scoped-acceptance baseline. Full Fluidd uses 4408, Full Mainsail 4409,
+and native Moonraker 7125. Native Fluidd returns on 4408 when Full Fluidd is disabled.
+
+Core **0.3.76-dev / recovery v79** is an offline review candidate. Option 17
+supports opt-in private GitHub backup using optional Entware Git. Only
+allowlisted reconstructed numeric settings enter the new history or remote;
+Option 19 remains an independent full private archive. Option 11 compares existing
+PSD exports. Option 09 was retired with owner consent. Options 13, 15 and 16
+remain limited or blocked. Native restore is not authorized.
+
+[Functional review and setup](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v79-functional-review.md) · [Regression CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50333023097)
+
+Earlier instructions below are historical and do not authorize installation.
+
 ## Current development status — 18 December 2026
 
 **Public installation and executable releases remain disabled.** Core 0.3.73-dev
