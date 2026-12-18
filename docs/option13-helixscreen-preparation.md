@@ -1,3 +1,10 @@
+## Current decision — 18 December 2026
+
+The v73 acceptance did not change the on-printer screen restriction. The
+upstream K2 installation conflicts with native screen, camera and AI behavior.
+Retain the existing separate-desktop planner and keep Option 13 locked. No
+printer screen, native service or firmware changes are proposed.
+
 # Option 13 — HelixScreen preparation
 
 HelixScreen is an alternative touchscreen. Keep option 13 listed and locked

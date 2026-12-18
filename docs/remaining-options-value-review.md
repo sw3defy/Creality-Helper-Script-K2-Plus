@@ -1,3 +1,11 @@
+## Follow-up — 18 December 2026
+
+Option 17 now has an offline local Git history implementation. It reuses the
+verified configuration snapshot, creates private full bundles and never
+contacts a remote. The printer's Git availability and timing remain untested.
+Options 13–16 retain the restrictions below. See
+[Option 17 scope](option17-local-git-backup.md).
+
 # Remaining option value review
 
 This review uses the existing native/frontend findings, the menu source and

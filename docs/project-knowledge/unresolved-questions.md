@@ -1,3 +1,17 @@
+## v73 acceptance gaps — 18 December 2026
+
+The installed v73 frontend discovery defect remains until a separately
+authorized bridge update. UI editing and cross-frontend synchronization after
+that correction need confirmation. Actual recording, rendering, playback,
+download and resource use require the next owner-authorized normal print.
+Physical performance remains outside the limits.
+
+Option 13 on-printer HelixScreen remains blocked by upstream native screen,
+camera and AI conflicts. The existing separate Linux desktop launch planner
+is available for preparation only. Options 14–16 require a justified package
+manager or external service/account scope. Option 17 local Git history is
+implemented offline; target Git availability and operation time are unverified.
+
 ## v73 physical timelapse acceptance — 18 December 2026
 
 The replacement candidate needs exact-package owner authorization before transfer

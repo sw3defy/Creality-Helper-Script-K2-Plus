@@ -1,3 +1,10 @@
+## v73 acceptance and follow-up — 18 December 2026
+
+The [physical report](../v73-physical-acceptance.md) records the installed
+baseline, timing failures and incomplete frontend discovery. The bridge
+ordering correction and local Git backup are offline work. No v74 deployment
+has been authorized. HFR-006 advances to 1/3.
+
 ## Automatic timelapse correction — 18 December 2026
 
 The approved v72 archive remains unchanged. Source review found capture and

@@ -1,3 +1,12 @@
+## v73 physical observations — 18 December 2026
+
+The [acceptance report](../v73-physical-acceptance.md) records the exact
+installed identity, native readiness, snapshots, encoder detection, rejected
+unauthorized requests and same-value settings persistence through the service
+API. Direct panel routes loaded, but normal navigation and projected settings
+failed. An isolated browser test of the proposed listener ordering restored
+both navigation entries. Recording and export await a normal authorized print.
+
 ## Automatic timelapse correction — 18 December 2026
 
 Source review confirmed v72 defaults disabled capture and rendering and rejects

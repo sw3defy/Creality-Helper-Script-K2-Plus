@@ -1,3 +1,16 @@
+## v73 physical acceptance — 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Guarded update and existing services | PASS, PHYSICAL | One v70 to v73 update, Fluidd and Mainsail updates, and Option 12 installation. Installed digest, reference preservation, retained manifests, registry structure and no pending journals checked. Native readiness and JPEG snapshots passed. |
+| Timelapse | PARTIAL, PHYSICAL | Defaults, encoder detection, rejection of invalid credentials/origins and same-value service settings persistence passed. Automatic frontend navigation failed. Recording and exports deferred to a normal authorized print. |
+| Timing | FAIL, PHYSICAL | Core 86.053 s launch to ready, Fluidd 96.038 s, Mainsail 55.880 s and timelapse 41.374 s through the menu. See the [report](../v73-physical-acceptance.md) for boundaries and phase times. |
+| Bridge correction | PASS, OFFLINE | A focused Node fixture and an isolated browser interception demonstrated early listener registration. Installed v73 remains unchanged. |
+| Option 17 | PASS, OFFLINE | Four root Linux synthetic Git tests cover private history, preserved prior bundles, corrupt data, unsafe permissions and source links. Existing menu guard and v73-to-v74 recovery tests passed. Windows ran the Node fixture. Target performance and Git availability remain unverified. |
+
+HFR-006 remains complete. This completed bounded test assignment advances the
+counter to **1/3**. No additional physical tests were run.
+
 ## Automatic timelapse correction — 18 December 2026
 
 | Check | Result | Scope |

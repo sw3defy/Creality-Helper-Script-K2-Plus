@@ -48,7 +48,7 @@ FEATURES = {
     9: "M600 Filament Change Support",
     11: "Improved Shapers Calibrations", 12: "Standalone Timelapse",
     13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
-    16: "Mobileraker Companion", 17: "Git Backup",
+    16: "Mobileraker Companion", 17: "Git Backup (local only)",
     19: "Backup Klipper configuration", 20: "Restore Klipper configuration",
     24: "View Klipper log", 25: "View Moonraker log", 26: "Show installed features",
     27: "Check add-on updates", 28: "Audit Moonraker configuration",
@@ -524,6 +524,7 @@ def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
     statuses[1] = "READ ONLY"
+    statuses[17] = "AVAILABLE"
     statuses[19] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):
         statuses[number] = "READ ONLY"

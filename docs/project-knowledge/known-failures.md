@@ -1,3 +1,12 @@
+## v73 timelapse discovery and timing — 18 December 2026
+
+The installed bridges registered the timelapse listener after the frontend
+handler. Both direct panel routes loaded, but normal navigation omitted
+Timelapse. The proposed source correction restored navigation in an isolated
+browser and has not been installed. The core and frontend update durations
+exceeded their limits. See the [physical report](../v73-physical-acceptance.md).
+Do not repeat the successful installation or cycle services for timing.
+
 ## v72 automatic capture mismatch — 18 December 2026
 
 The approved v72 source defaulted capture and automatic rendering to off and

@@ -1,3 +1,16 @@
+## Frontend timelapse response ordering — 18 December 2026
+
+Register the owned timelapse listener when the relevant WebSocket is
+constructed, before the frontend assigns its message handler. Project the
+capability only after the existing authorized service check. The change is
+limited to the two owned frontend bridges and requires their update to load.
+Keep native Moonraker and all native configuration unchanged.
+
+Option 17 provides local private Git bundles with version history from the
+existing verified snapshot mechanism. It contacts no remote, installs no Git
+dependency and preserves prior bundles as user data. Option 19 remains the
+independent single-snapshot archive.
+
 ## Standalone timelapse defaults — 18 December 2026
 
 Keep timelapse passive and independent of native Moonraker. Enable capture and

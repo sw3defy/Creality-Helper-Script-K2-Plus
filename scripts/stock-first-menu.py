@@ -312,7 +312,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(7, 24) and choice not in (12, 19):
+        if choice in range(7, 24) and choice not in (12, 17, 19):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
@@ -574,6 +574,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
         elif choice == 12:
             _timed_operation(ui, "Timelapse operation", lambda: _timelapse_action(
                 ui, app_root, bootstrap, selected=selected))
+        elif choice == 17:
+            _timed_operation(ui, "Local Git backup",
+                             lambda: _config_backup_action(ui, app_root, bootstrap, versioned=True))
         elif choice == 19:
             _timed_operation(ui, "Configuration backup",
                              lambda: _config_backup_action(ui, app_root, bootstrap))
@@ -611,12 +614,16 @@ def _verified_core_component(app_root, bootstrap, registry, relative):
     return load_installed(path, "stock_first_" + relative.replace("/", "_").replace("-", "_"))
 
 
-def _config_backup_action(ui, app_root, bootstrap):
+def _config_backup_action(ui, app_root, bootstrap, versioned=False):
     """Create a private snapshot without changing native configuration."""
     try:
-        if not ui.confirm("Back up the current configuration folder to a private "
-                          "Helper Script archive? It may contain credentials. "
-                          "Native files will remain unchanged."):
+        description = (
+            "Save a private local Git history bundle of the current configuration? "
+            "It may contain credentials. No remote will be contacted."
+            if versioned else
+            "Back up the current configuration folder to a private "
+            "Helper Script archive? It may contain credentials. Native files will remain unchanged.")
+        if not ui.confirm(description):
             ui.status("WARN", "Configuration backup cancelled.")
             return
         udisk_root = os.path.dirname(app_root)
@@ -650,9 +657,15 @@ def _config_backup_action(ui, app_root, bootstrap):
                                           bytes_done=bytes_done, bytes_total=bytes_total)
                     last_report = now
 
-            path = backup.create_backup(
-                udisk_root, os.path.join(udisk_root, "printer_data", "config"),
-                baseline._rename_noreplace, progress=progress)
+            source = os.path.join(udisk_root, "printer_data", "config")
+            if versioned:
+                git_backup = _verified_core_component(
+                    app_root, bootstrap, registry, "scripts/stock-first-git-backup.py")
+                path = git_backup.create_git_backup(
+                    udisk_root, source, backup, baseline._rename_noreplace, progress=progress)
+            else:
+                path = backup.create_backup(
+                    udisk_root, source, baseline._rename_noreplace, progress=progress)
         ui.status("OK", "Verified configuration backup saved to " + path)
     except Exception as error:
         ui.status("FAIL", "Configuration backup could not be verified.")

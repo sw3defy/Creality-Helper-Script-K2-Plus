@@ -1,3 +1,16 @@
+# Active writer — Codex
+
+The authorized v73 physical operation is complete. Installed Core 0.3.70-dev /
+recovery v73 remains active. The [physical report](docs/v73-physical-acceptance.md)
+records the frontend discovery defect and timing failures. Offline v74 work
+covers the proven bridge correction and private local Git backup. No further
+printer operations are authorized. Source publication and CI verification remain
+in progress; preserve all prior artifacts and retained recovery bundles.
+
+# Active writer — Codex
+
+Authorized single v73 installation and scoped Option 03/04/12 acceptance. Starting at bd104f9 on development/stock-first. Preserve all prior state; stop on failed guards. No hardware operations or native service restarts.
+
 # Handover — v73 automatic timelapse candidate
 
 - Branch `development/stock-first`; source `90997d0eb379f5c4edd1908c48e619b9d12b67fa`.

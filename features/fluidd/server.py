@@ -417,6 +417,14 @@ if (window.HTMLMediaElement && window.Element) {
     }).catch(() => {});
   };
 }
+// Register before the frontend assigns onmessage. On WebSocket targets,
+// a listener added on first send can run after that handler, exposing the
+// unprojected response before the timelapse capability is available.
+window.WebSocket = new Proxy(NativeWebSocket, {construct(target, args, newTarget) {
+  const socket = Reflect.construct(target, args, newTarget);
+  if (lapseEndpoint(socket)) lapseState(socket);
+  return socket;
+}});
 NativeWebSocket.prototype.send = function(data) {
   if (this.readyState !== NativeWebSocket.OPEN || typeof data !== "string") {
     return nativeSend.call(this, data);
