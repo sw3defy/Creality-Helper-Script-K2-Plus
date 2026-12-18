@@ -4,6 +4,17 @@ The installed Core 0.3.73-dev / recovery v76 remains unchanged. This work was
 offline only. No printer connection, account creation, credential provisioning,
 hardware action or deployment took place. Public installation stays disabled.
 
+## Offline package identity
+
+- Source `8a1db81a72df0919499aaff868f480f491ab5e43`
+- Archive `core-0.3.76-dev-8a1db81a72df0919499aaff868f480f491ab5e43.zip`
+- Size 316,142 bytes
+- SHA-256 `ed004f2cdd5a0e51c3bba665c2e9b8943c1081719ef5f128ccf63c9b2b9df9bc`
+- Component digest `fd661c4257410500b0c46948474eaa44fafa16325aa7ecea51248b6f995f9df9`
+- ZIP CRC, LF source, shell and Python syntax, component identity and the 28
+  recovery-support entries passed an offline package check. This is a review
+  artifact, without physical installation approval.
+
 ## Menu and acceptance boundaries
 
 | Options | Current development state |

@@ -1,3 +1,12 @@
+## v79 final source CI and publication — 18 December 2026
+
+[CI 50333023097](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50333023097)
+passed 669 tests on each of Python 3.9.25 and 3.15.2 in 45.352 s and 69.176 s.
+Source: `8a1db81a72df0919499aaff868f480f491ab5e43`. The corrected
+source supersedes the failed CI recorded below. The package passed offline
+archive, syntax, component and recovery checks. No printer operation occurred.
+HFR remains 0/3 for this development assignment.
+
 ## v79 focused offline checks — 18 December 2026
 
 The focused Linux run passed 13 tests for PSD analysis, isolated companion
@@ -7,12 +16,12 @@ check passed. The UI suite passed 48 tests. Synthetic GitHub responses and a
 local Git repository were used. No printer connection or live upload occurred.
 Public Entware package downloads matched their pinned hashes on the development
 computer. Target ARMv7 execution remains unverified. HFR remains 0/3 for this
-development assignment. The normal CI result is recorded with publication.
+development assignment. Final CI is recorded below.
 
 CI 50332485392 exposed a recovery fixture mismatch, an unregistered bytecode
 suppression flag in the new dynamic importer, and a recovery fixture interface
 assumption on both Python versions. The four affected Linux checks passed
-after correction. The replacement source requires its own CI result.
+after correction. The replacement source passed the CI run below.
 
 ## v78 final offline validation — 18 December 2026
 

@@ -1,3 +1,16 @@
+## v79 publication verification — 18 December 2026
+
+[CI 50333023097](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50333023097)
+passed on both Python versions. The documentation-only [README PR 26](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/26)
+and [Web Wiki PR 9](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/9)
+were merged. [Deploy Wiki 50333667879](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50333667879)
+passed. The rendered homepage, announcement, changelog and affected feature
+pages returned HTTP 200 and displayed the current scope. GitHub Wiki commit
+`702f75952a68f304841eb73a6ba05ac15faa1035` matches its remote.
+The public README and GitHub Wiki pages were also checked. Issue 20 and historical
+PR 23 received the current status. No public installer or executable release
+was enabled.
+
 ## v79 offline functional findings — 18 December 2026
 
 Source review and synthetic tests support read-only PSD analysis, isolated

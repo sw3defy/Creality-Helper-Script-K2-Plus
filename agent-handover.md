@@ -1,11 +1,30 @@
-# Active writer — Codex
+# Handover — consolidated v79 offline candidate
 
-- Branch `development/stock-first`, starting at `399e8c0a2b6775aee3a55b6591d35e0d94dacf4f`; local and remote match, tracked tree clean.
-- Assignment: complete remaining useful functionality offline. Only Option 09 is newly authorized for retirement. Retain 11 and 14. No printer contact or physical operations.
-- HFR 0/3 after HFR-007. No test, deployment or transaction in progress. Installed v76 remains unchanged.
-- Current checkpoint: v79 offline integration and focused checks are complete.
-  Publish source, verify CI and documentation deployment, record package identity,
-  then release the writer slot. No printer operation is authorized.
+- Branch `development/stock-first`. Source
+  `8a1db81a72df0919499aaff868f480f491ab5e43`. The publication commit
+  containing this handover records the final release.
+- Installed Core 0.3.73-dev / recovery v76 remains unchanged. This assignment
+  was offline only. No printer access, deployment, hardware operation, live
+  GitHub backup credentials or external account creation occurred.
+- [v79 review](docs/v79-functional-review.md) records the package identity,
+  menu status, security boundaries and remaining limitations. The source passed
+  [CI 50333023097](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50333023097)
+  with 669 tests on each supported Python version. HFR remains 0/3.
+- Option 17 supports opt-in private GitHub history of allowlisted numeric
+  settings. Option 19 remains independent. Options 13, 15 and 16 retain the
+  documented blockers; native Option 20 application remains locked.
+- [README PR 26](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/26)
+  and [Web Wiki PR 9](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/9)
+  merged. GitHub Wiki `702f75952a68f304841eb73a6ba05ac15faa1035` matches remote.
+  [Deploy Wiki](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50333667879)
+  passed and rendered pages were checked. Issue 20 and historical PR 23 were
+  updated. Public installation remains disabled.
+- No tests, transactions or deployments are in progress. No physical approval
+  is pending for execution. Next action is owner review of the offline
+  candidate and its documented limitations. Physical acceptance needs separate
+  authorization.
+
+The Codex writer slot is released.
 
 # Handover — consolidated v78 offline candidate
 
