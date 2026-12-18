@@ -2839,3 +2839,7 @@ The review archive passed existing package, committed-blob, syntax and LF checks
 | Native idle indicators | INCOMPLETE | Native print, pause, probe and target indicators were safe at observation; CFS operation-idle remains unverified. No full stock scan. |
 | HelixScreen plan | PASS, OFFLINE | Four focused tests in 0.001 s cover native port, IPv6, invalid inputs and plan output. No launch, connection or installation. |
 | HFR | 0/3 unchanged | This is a read-only review and offline preparation, with no completed physical acceptance assignment. |
+
+[CI 50255384238](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50255384238)
+passed 616 tests on each Python version at source `7a68547`. The suites took
+42.073 s and 50.354 s on Python 3.9.25 and 3.15.2 respectively.

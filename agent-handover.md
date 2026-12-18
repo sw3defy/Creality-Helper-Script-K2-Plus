@@ -1,6 +1,6 @@
-# Active writer — Codex compatibility review
+# Current handover — compatibility review complete
 
-Codex owns the writer slot on `development/stock-first` from
+Codex reviewed `development/stock-first` from
 `19302059c6196a5b0c9d96c757449c3222f13728`. The bounded native review is complete:
 v71 activation remains blocked by the active configuration/loader layout,
 unverified bytecode policy and unknown CFS operation state. The independent
@@ -8,9 +8,14 @@ HelixScreen desktop launch planner passed four focused offline tests. No native
 changes, service restarts, hardware actions or package rebuild occurred.
 
 See [native review](docs/option12-native-compatibility-review.md) and
-[HelixScreen preparation](docs/option13-helixscreen-preparation.md). No test or
-transaction remains active. HFR remains 0/3. Next action is to verify the
-publication CI, then release the writer slot. No physical approval is pending.
+[HelixScreen preparation](docs/option13-helixscreen-preparation.md). Source
+`7a68547db85fab8c7ea1ef9f8a113d67520654ee` passed
+[CI 50255384238](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50255384238),
+616 tests on both Python versions. No test or transaction remains active. HFR
+remains 0/3. No physical approval is pending. Next action is independent review
+of a supported native loader and CFS idle predicate before any activation.
+
+The Codex writer slot is released.
 
 # Previous handover — Option 12 v71 candidate
 
