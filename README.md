@@ -1,8 +1,40 @@
 # Creality K2 Plus — Helper Script
 
-## Development status — 3 December 2026
+## Development update — 18 December 2026
 
-**Public installation and executable releases are disabled.** Do not run legacy installer commands or treat current development work as a production release. Existing installations are not automatically changed.
+**Core 0.3.67-dev / Recovery v70 is installed on our K2 Plus test printer.** The controlled update preserved the approved stock reference and retained recovery bundles. Native Klipper/Moonraker readiness, Full Fluidd (1.38.1, port 4408), Full Mainsail (2.19.0, port 4409) and Camera Support (Option 05, go2rtc 1.9.15) passed scoped functional checks, including JPEG snapshots on both dashboard ports. Native Moonraker remains authoritative on port 7125. Earlier browser testing demonstrated simultaneous live video in both dashboards, and the owner confirmed native Creality Print camera access. Live playback was not repeated for the v70 update.
+
+### Performance progress
+
+| Operation | Measured on v70 | Mandatory maximum | Result |
+|---|---:|---:|---|
+| Standalone menu startup | 0.871 s | 1 s | PASS |
+| Option 19 configuration backup | 7.843 s | 15 s | PASS |
+| Core update (internal) | 69.962 s | 30 s | FAIL |
+
+The complete update time was not retained due to a controller reporting error; the internal update alone exceeded the limit. The reporting defect has been corrected offline. The previous v63 menu startup was 3.061 s. The remaining mandatory limits are 0.2 s for submenu opening and return, 15 s for each ordinary feature install/activate/deactivate/update/repair/remove, 60 s for first installation and 5 s for health checks. Earlier feature lifecycle timings remain historical; these limits are not blanket acceptance claims. We continue to improve shared performance without bypassing integrity, authentication, ownership or recovery safeguards.
+
+### Features and roadmap
+
+| Option | Current development status |
+|---|---|
+| 03 Full Fluidd | Installed and functionally verified within the tested scope |
+| 04 Full Mainsail | Installed and functionally verified within the tested scope |
+| 05 Camera Support | Installed; earlier live-video evidence and current snapshot checks |
+| 19 Configuration backup | Physically tested: private archive, verified hashes and permissions; no restoration performed |
+| 27 Add-on update checker | Read-only implementation passes offline tests; target network compatibility pending |
+| 12 Timelapse | Lifecycle and independent recovery developed offline in v71; native loader/configuration compatibility prevents activation. A separate passive approach is being evaluated. |
+| 13 HelixScreen | Separate-desktop launch planner developed offline; on-printer integration remains locked to preserve the original screen and native AI functionality. |
+
+Redundant options 06, 07, 08, 10 (KAMP), 18, 21, 22, 23 and 30 have been retired without renumbering the remaining menu options or removing native functionality. Our goal is meaningful additional functionality, not duplicated native features. Revert to Stock (31) and Complete Uninstall (32) remain essential.
+
+The unreleased **Core 0.3.68-dev / Recovery v71** review candidate has not been installed. The latest development checkpoint passed **616 tests on each of Python 3.9.25 and 3.15.2** ([CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50255384238)). Offline tests do not establish physical acceptance. [v70 acceptance report](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v70-physical-acceptance.md) · [Development checkpoint](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/4037aabe08b6bd35c1e7025a976ca4e7719c0d53).
+
+**OrcaSlicer:** the owner-confirmed working configuration on the project printer uses the **Creality Print host type** with the printer address and **Mainsail as Device UI on port 4409**. Broader compatibility remains pending.
+
+**Public installation and executable releases remain disabled.** Legacy script support is discontinued. No release date is announced. Model-specific validation and the existing motion safety hold remain in place.
+
+**STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND. ALWAYS REVERSIBLE.**
 
 ### Stock First architecture
 
@@ -13,12 +45,6 @@
 - Camera integration is a separate feature under Option 05.
 
 These are architectural requirements, not a declaration of physical feature acceptance.
-
-### Current development evidence
-
-The next development core package is `0.3.8-dev`; it fixes the Option 04 Mainsail menu dispatch so it reaches the existing independently owned Mainsail v2.19.0 lifecycle on port 4409. This code has not been installed on the printer. GitHub Actions run [47186300940](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/47186300940) passed all 293 tests on Python 3.9.25 and 3.15.2 with Node.js and no skips. Earlier focused Fluidd route/lifecycle evidence remains 154/154. These offline checks do not establish compatibility with the printer's nginx worker, OpenWrt filesystem/overlay, procd, native runtime behavior, or physical startup.
-
-Historical physical tests of the printer, Full Fluidd, camera, CFS and recovery remain historical evidence; they do not accept the current frontend route implementation. An unresolved Home-Z motion incident has suspended physical motion testing. Mainsail target preflight/install is pending explicit owner approval; Full Fluidd target acceptance, native behavioral parity, and Camera Option 05 acceptance remain pending or blocked.
 
 ### History and links
 
