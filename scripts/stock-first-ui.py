@@ -49,7 +49,7 @@ FEATURES = {
     11: "Improved Shapers Calibrations", 12: "Standalone Timelapse",
     13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
     16: "Mobileraker Companion", 17: "Git Backup (local only)",
-    19: "Backup Klipper configuration", 20: "Restore Klipper configuration",
+    19: "Backup Klipper configuration", 20: "Prepare selective configuration restore",
     24: "View Klipper log", 25: "View Moonraker log", 26: "Show installed features",
     27: "Check add-on updates", 28: "Audit Moonraker configuration",
     29: "K2 Plus Firmware Inspector",
@@ -527,6 +527,7 @@ def safe_status_from_registry(registry):
     # No trusted Git dependency has been established on the target.
     statuses[17] = "LOCKED"
     statuses[19] = "AVAILABLE"
+    statuses[20] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):
         statuses[number] = "READ ONLY"
     return statuses

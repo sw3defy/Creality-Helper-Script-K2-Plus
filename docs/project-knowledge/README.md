@@ -1,3 +1,11 @@
+## v76 acceptance and next offline candidate — 18 December 2026
+
+Core 0.3.73-dev / recovery v76 is installed and functionally accepted within
+the [physical report](../v76-physical-acceptance.md). Core update and startup
+missed their timing limits. Option 20 adds a private selective restore review
+in the next offline candidate. Native application is still locked. HFR-007
+is complete and the counter is 0/3.
+
 ## v76 publication - 18 December 2026
 
 [The v76 candidate](../v76-component-updates.md) passed both CI jobs with 643

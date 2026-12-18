@@ -1,3 +1,12 @@
+## v76 acceptance and selective restore review — 18 December 2026
+
+- Core 0.3.73-dev / recovery v76 passed scoped functional acceptance. Update
+  88.707 s and startup 1.265 s failed their limits. HFR-007 completed.
+- The next offline core prepares private selective restore reviews from
+  existing backups, including current bytes for recovery. It does not apply
+  changes to native configuration. Option 17 remains locked.
+- Timelapse capture and export await a normal authorized print.
+
 # Development changelog
 
 ## Option 12 offline timelapse and Option 13 preparation - 18 December 2026

@@ -312,7 +312,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(7, 24) and choice not in (12, 19):
+        if choice in range(7, 24) and choice not in (12, 19, 20):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
@@ -579,6 +579,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
         elif choice == 19:
             _timed_operation(ui, "Configuration backup",
                              lambda: _config_backup_action(ui, app_root, bootstrap))
+        elif choice == 20:
+            _timed_operation(ui, "Selective restore review",
+                             lambda: _config_restore_review_action(ui, app_root, bootstrap))
         elif choice == 24:
             _timed_operation(ui, "Klipper log viewer",
                              lambda: _tail(ui, os.path.join(logs, "klippy.log"), "Klipper log"))
@@ -673,6 +676,76 @@ def _config_backup_action(ui, app_root, bootstrap, versioned=False):
         ui.status("WARN", "Configuration backup interrupted. Check the private backup "
                           "directory before retrying.")
 
+
+
+def _config_restore_review_action(ui, app_root, bootstrap):
+    """Prepare a private review only; never apply changes to native configuration."""
+    try:
+        udisk_root = os.path.dirname(app_root)
+        with bootstrap.operation_lock(udisk_root):
+            registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+            bootstrap.reject_symlink_components(registry_path)
+            bootstrap.secure_file(registry_path)
+            registry = bootstrap.load_json_unique(registry_path)
+            bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+            def component(relative):
+                return _verified_core_component(app_root, bootstrap, registry, relative)
+            backup = component("scripts/stock-first-config-backup.py")
+            restore = component("scripts/stock-first-config-restore.py")
+            recovery = component("scripts/stock-first-recovery.py")
+            baseline = component("scripts/integrity/stock-baseline.py")
+            manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+            manager._require_no_owned_exchange()
+            if os.path.lexists(manager.journal_path):
+                raise RuntimeError("An interrupted recovery must be resolved first.")
+            safe, reason = recovery.evaluate_static_uninstall_status(manager.state_probe())
+            if not safe:
+                raise RuntimeError(reason)
+            names = restore.list_backups(backup, udisk_root)
+            if not names:
+                ui.status("WARN", "No private configuration backups were found.")
+                return
+            for index, name in enumerate(names, 1):
+                ui.line("{}  {}".format(index, name))
+            ui.line("Choose a backup number, or press Enter to cancel.")
+            answer = ui._read()
+            if not answer or not answer.strip().isdigit():
+                ui.status("WARN", "Restore review cancelled.")
+                return
+            index = int(answer.strip()) - 1
+            if not 0 <= index < len(names):
+                raise RuntimeError("Choose a listed backup.")
+            name = names[index]
+            paths, digest = restore.inspect_backup(backup, udisk_root, name)
+            for index, path in enumerate(paths, 1):
+                ui.line("{}  {}".format(index, path))
+            ui.line("Enter up to 16 file numbers separated by commas, or press Enter to cancel.")
+            answer = ui._read()
+            if not answer or not answer.strip():
+                ui.status("WARN", "Restore review cancelled.")
+                return
+            parts = [part.strip() for part in answer.split(",")]
+            if (not all(part.isdigit() for part in parts) or len(parts) > restore.MAX_SELECTION
+                    or len(set(parts)) != len(parts)):
+                raise RuntimeError("Choose distinct listed file numbers.")
+            indices = [int(part) - 1 for part in parts]
+            if any(not 0 <= i < len(paths) for i in indices) or len(set(indices)) != len(indices):
+                raise RuntimeError("Choose distinct listed file numbers.")
+            selected = [paths[i] for i in indices]
+            if not ui.confirm("Prepare a private review of the selected files and their current "
+                              "versions? Native configuration will remain unchanged."):
+                ui.status("WARN", "Restore review cancelled.")
+                return
+            source = os.path.join(udisk_root, "printer_data", "config")
+            path = restore.prepare_review(backup, udisk_root, source, name, digest, selected,
+                                          baseline._rename_noreplace)
+        ui.status("OK", "Private restore review saved to " + path)
+        ui.status("WARN", "Native configuration was not changed. Applying it requires separate review and approval.")
+    except (EOFError, KeyboardInterrupt):
+        ui.status("WARN", "Restore review cancelled. Check the private review directory if interrupted.")
+    except Exception as error:
+        ui.status("FAIL", "Restore review could not be verified. Native configuration was not changed.")
+        ui.status("WARN", str(error))
 
 def _timed_operation(ui, label, callback):
     begin = getattr(ui, "begin_timed_operation", None)

@@ -1,3 +1,14 @@
+## v76 physical acceptance — 18 December 2026
+
+The exact installed digest, native readiness, both dashboards, JPEG routes,
+Timelapse panels and settings, and Option 17 lock passed within the observed
+scope. Update took 88.707 s and standalone SSH launch 1.265 s, both failures
+against their limits. See the [physical report](../v76-physical-acceptance.md)
+for measurement boundaries. Changed-bridge physical updates remain unverified.
+
+The new Option 20 source prepares a private review of selected backup files and
+their current versions. It does not write native configuration.
+
 ## v75 physical verification - 18 December 2026
 
 The exact authorized v75 package and installed digest matched. Normal Fluidd

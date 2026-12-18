@@ -21,15 +21,15 @@ an alternative screen and remains listed and locked. Numbers 31 and 32 remain re
 | 09 M600 Filament Change | Native CFS and pause paths exist. The historical single-spool wrapper adds a different manual workflow with movement and heating. Safe native equivalence is unverified. | Keep locked |
 | 10 KAMP | The owner approved retirement. The historical installer adds external adaptive meshing and purge macros and modifies native configuration. Native meshing and purging remain untouched; equivalent KAMP behavior is not claimed. | Retired |
 | 11 Improved Shapers | Native SHAPER_CALIBRATE exists. Additional belt and graph workflows have unverified hardware requirements. | Keep locked |
-| 12 Timelapse | The [standalone service](option12-standalone.md) adds opt-in time-based capture and export through the existing camera and frontend panels without loading a native component. | Integrated offline; physical acceptance pending |
+| 12 Timelapse | The [standalone service](option12-standalone.md) supplies capture and export through existing camera and frontend panels without loading a native component. | Installed; panels and settings verified. Recording and export await a normal authorized print. |
 | 13 HelixScreen | An alternative touchscreen retained by the owner. The [upstream K2 guide](option13-helixscreen-preparation.md) describes native screen and AI changes that require further review. | Prepared for subsequent review; keep locked |
 | 14 Entware | A package manager supplies external tools beyond native controls. Its broad system changes and dependencies need a separately justified scope. | Keep locked |
 | 15 OctoEverywhere | Remote access may differ from Creality's existing remote workflow. External account, network and security requirements remain unverified. | Keep locked |
 | 16 Mobileraker Companion | External notifications may add value beyond the native app. The integration and account requirements remain unverified. | Keep locked |
-| 17 Git Backup | Version history and off-device copies could differ from local snapshots. The historical script is a placeholder. Remote publication could disclose private configuration. | Keep locked |
+| 17 Git Backup | The offline local-only implementation requires a trusted Git executable. No remote publication is allowed. | Locked until trusted Git is available |
 | 18 Remove a feature | Existing feature menus already provide removal. A separate generic removal path would duplicate ownership and recovery controls. | Retired |
 | 19 Backup Klipper configuration | The stock reference is a fixed recovery baseline. An on-demand copy of the current configuration provides a distinct user backup without altering native files. | One v70 physical backup passed in 7.843 s |
-| 20 Restore Klipper configuration | Restoring selected user data differs from reverting add-ons. A bulk restore could overwrite live calibration, CFS or safety state. | Keep locked |
+| 20 Restore Klipper configuration | Private selective review bundles contain requested and current bytes from selected existing files. Bulk restoration could overwrite calibration, CFS or safety state. | Review implemented offline; native apply locked pending exact approval and recovery design. |
 | 21 Restart Klipper | Native service supervision already manages the service. A standalone restart adds disruption and no new capability. | Retired |
 | 22 Restart Moonraker | Native service supervision already manages the service. A standalone restart adds disruption and no new capability. | Retired |
 | 23 Restart Nginx | Native service supervision already manages the service. A standalone restart adds disruption and no new capability. | Retired |
@@ -47,7 +47,7 @@ The menu creates a private, timestamped archive of the current configuration
 folder. It preserves file bytes and records metadata and SHA-256 values in the
 archive. The stock reference, native configuration, G-code and existing backups
 remain untouched. Archives are user data outside the removable installation and
-are preserved by recovery and uninstall. No restore action is implemented.
+are preserved by recovery and uninstall. Option 20 can prepare a private selective review without modifying the source.
 
 The operation uses the shared lock, verifies the affected core components and
 checks native readiness before reading. It rejects links, special files,
@@ -60,3 +60,14 @@ for review. No automatic cleanup of unknown files is performed.
 The limit is 4,096 entries, 32 MiB total, 8 MiB per file and 32 directory
 levels. These bounds prevent an incomplete backup from being reported as
 successful. Physical timing and compatibility remain unverified.
+
+
+## Option 20 review boundary
+
+The next offline candidate selects files from an existing private Option 19
+archive and writes a new root-only review archive. It verifies selected backup
+content and records the current bytes and metadata alongside the requested
+bytes. It does not write, delete, apply or restart anything in native
+configuration. Missing current files, links, changed archives and unsafe
+metadata fail closed. Native application remains locked until an exact
+path-specific change and rollback have been reviewed and authorized.

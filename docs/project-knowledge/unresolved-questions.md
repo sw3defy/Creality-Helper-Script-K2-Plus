@@ -1,3 +1,12 @@
+## v76 and selective restore — 18 December 2026
+
+Actual Timelapse recording, rendering, playback, download and resource use
+await the next owner-authorized normal print. A real changed-bridge update
+remains unverified until needed. Option 20 prepares reviews only. Applying a
+specific native change needs a verified safe target, exact approval and
+transactional recovery. Option 13 remains blocked by native screen/AI
+compatibility. Core and menu performance remain outside mandatory limits.
+
 ## Remaining v75 and v76 acceptance - 18 December 2026
 
 Timelapse recording, rendering, playback, downloading and resource use await

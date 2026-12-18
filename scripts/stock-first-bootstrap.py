@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.73-dev"
+APP_VERSION = "0.3.74-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -42,6 +42,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
     "scripts/stock-first-config-backup.py": "scripts/stock-first-config-backup.py",
+    "scripts/stock-first-config-restore.py": "scripts/stock-first-config-restore.py",
     "scripts/stock-first-git-backup.py": "scripts/stock-first-git-backup.py",
     "scripts/stock-first-timelapse.py": "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
@@ -1702,7 +1703,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v76"
+RECOVERY_STORE = "approved-recovery-v77"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",

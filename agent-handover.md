@@ -1,3 +1,10 @@
+# Active writer — Codex
+
+Assignment: v76 physical acceptance and offline Option 20 review.
+Installed Core 0.3.73-dev / recovery v76, one authorized update completed.
+No further printer contact or deployment. HFR-007 complete, counter 0/3.
+Next action: publish and verify the offline candidate and documentation.
+
 # Handover - v75 accepted within scope, v76 offline
 
 - Branch `development/stock-first`. Source

@@ -1,3 +1,13 @@
+## Selective restore review — 18 December 2026
+
+Option 20 reads an existing private Option 19 archive and stages selected
+requested and current bytes in a new private review archive. It validates the
+selected content and preserves the original archive and live configuration.
+There is no native write or automatic apply path. A future native change
+requires exact path, build, diff, owner approval and independently recoverable
+transaction. Protected motion, safety and calibration files remain excluded
+from automatic changes.
+
 ## Shared component transactions - 18 December 2026
 
 The v76 offline candidate stages only changed owned files for same-layout

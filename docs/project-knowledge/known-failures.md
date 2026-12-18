@@ -1,3 +1,12 @@
+## v76 performance limits — 18 December 2026
+
+The update took 88.707 s through the ready menu and standalone SSH launch took
+1.265 s. Both exceed their 30 s and 1 s limits. Live stock verification and
+service handling remain significant costs. The shared service entry point
+changed in v76, so the current conservative comparison restarted Fluidd even
+though the source diff changed lifecycle methods. No safety guard was bypassed
+and no repeat installation is justified. See the [report](../v76-physical-acceptance.md).
+
 ## v75 timing and menu status - 18 December 2026
 
 The authorized v75 core, Fluidd and Mainsail operations took 77.840 s,

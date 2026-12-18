@@ -1,3 +1,38 @@
+## v76 physical acceptance and HFR-007 — 18 December 2026
+
+The [v76 report](../v76-physical-acceptance.md) records one authorized update,
+functional PASS within scope and timing FAIL. Launch to ready took 88.707 s
+against 30 s, compared with v75's 77.840 s. Standalone launch to prompt over
+SSH took 1.265 s against 1 s. The complete preparation envelope was not captured.
+Native readiness, both frontends, JPEGs, Timelapse panels and settings, the
+Option 17 lock, reference preservation and journal completion passed.
+
+### HFR-007 — historical findings review
+
+Reviewed HFR-001 through HFR-006, the current register and v75/v76 reports.
+Historical motion and CFS incidents remain bounded by their original evidence.
+The v70 backup passed in 7.843 s; v75 core and frontend updates exceeded their
+limits. v76 still exceeds the core and startup limits. The live stock passes
+totalled 27.981 s; the Fluidd service restart followed a whole-file runtime
+dependency comparison even though the changed functions were lifecycle code.
+The unchanged-service and stock checks retain independent safety purposes.
+Do not repeat frontend cycles, full stock audits, CFS tests or accepted hardware
+checks for these findings.
+
+Option 06 and other retired options stay retired. Native M600 and shaper
+workflows remain preferred pending evidence of a distinct safe benefit.
+Option 12 remains active, 13 locked, 17 locked, 19 preserved and 27 read-only.
+Option 20 now prepares a private selective review with both requested and
+current bytes. Native application remains locked pending exact path-specific
+approval and a verified transaction. No native file is modified by the review.
+
+HFR cadence is **0/3 after HFR-007**. Six focused Linux restore-review tests passed in 0.010 s. Three affected
+recovery migration/rollback tests and one Timelapse boundary test passed in
+0.902 s with five of the restore tests on a secure Linux fixture. The first
+attempt from a Windows mount failed the expected source-permission guard;
+the secure Linux fixture passed. The completed physical assignment
+advances the counter once.
+
 ## v76 final offline verification - 18 December 2026
 
 [CI 50291007566](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50291007566)

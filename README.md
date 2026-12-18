@@ -1,3 +1,16 @@
+## Current development status — 18 December 2026
+
+Core 0.3.73-dev / recovery v76 passed scoped functional checks on the
+development printer. The update (88.707 s) and standalone startup (1.265 s)
+missed the 30 s and 1 s limits. Full Fluidd 4408, Full Mainsail 4409 and
+native Moonraker 7125 remain the required ports. Camera snapshots and both
+Timelapse panels passed within scope. Actual recording and export await a
+normal authorized print. See the [physical report](docs/v76-physical-acceptance.md).
+
+The next offline candidate adds a private selective restore review for
+Option 20. It does not apply changes to native configuration. The public
+installer remains disabled.
+
 # Creality K2 Plus Helper Script — Stock First development
 
 Core 0.3.62-dev / recovery v65 is installed on the development printer. Basic
