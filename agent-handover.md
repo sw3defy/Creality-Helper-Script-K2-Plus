@@ -1,9 +1,12 @@
-# Active writer - Codex Option 12 offline development
+# Current handover - Option 12 offline development
 
-- Codex owns the writer slot on development/stock-first, starting HEAD 09ddbaed121ff20166b6ce2a9beb8a13e46b3ec2.
-- Added the passive timelapse component, guarded file transaction and timing observer. Option 13 preparation and all six knowledge records are updated. Option 27 is retained. The menu remains locked for Option 12 pending shared ownership, native service and independent recovery integration.
-- Focused Linux tests passed, 17 tests in 0.019 s. No printer contact, deployment, hardware operations or full local regression occurred.
-- Next action is publish the changes, verify the existing GitHub CI and release the writer slot. No transaction or test process remains.
+- Branch development/stock-first. Source a82c3c3dfa2ade9a5dd9f818f29481a875bc6233 is published. [CI 50248159310](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50248159310) passed 599 tests on Python 3.9.25 and 3.15.2.
+- The passive timelapse component, guarded lifecycle controller and timing observer are implemented offline. The focused Linux run passed 17 tests in 0.019 s. Option 13 preparation and all six knowledge records are updated. Option 27 is retained.
+- Option 12 remains locked pending shared ownership, native service and independent recovery integration. Target loader, frontend behavior and resource use remain unverified. Option 13 remains locked because the upstream on-printer path affects native screen and AI functions.
+- No printer contact, deployment, hardware operations or new core package occurred. HFR remains 0/3. No transaction or test process remains.
+- Next action is integrate the reviewed Option 12 lifecycle with shared ownership and independent recovery before preparing a consolidated candidate. Physical changes require separate exact authorization.
+
+The Codex writer slot is released.
 
 # Current handover - v70 accepted within scope
 

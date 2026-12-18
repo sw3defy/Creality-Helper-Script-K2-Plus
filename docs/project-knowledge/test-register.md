@@ -2806,5 +2806,6 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Check | Result | Scope |
 |---|---|---|
 | Focused Linux tests | PASS, 17 tests in 0.019 s | Synthetic component API, passive state transitions, frame/export restrictions, file rollback and interrupted recovery, and timing observer. FFmpeg and Moonraker are mocked. |
+| GitHub CI | PASS, 599 tests each | [Run 50248159310](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50248159310) passed Python 3.9.25 in 44.745 s and 3.15.2 in 62.187 s on source a82c3c3. |
 | Native compatibility | PENDING | No printer contact, native reload, frontend streaming or physical capture. |
 | HFR | 0/3 | Development checks do not constitute a completed physical test assignment. HFR-006 remains the latest review. |
