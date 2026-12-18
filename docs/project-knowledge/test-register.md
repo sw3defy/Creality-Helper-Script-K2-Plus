@@ -1,3 +1,13 @@
+## v75 physical acceptance and v76 focused tests - 18 December 2026
+
+| Check | Result |
+|---|---|
+| v75 guarded update and frontend updates | PASS, PHYSICAL within scope. One direct core update and one normal update per frontend; see [report](../v75-physical-acceptance.md). |
+| Timelapse dashboard | PASS, PHYSICAL within scope. Both actual panels, editable synchronized setting, restoration, automatic flags, invalid authentication and JPEG routes verified. Recording and export remain pending. |
+| Timing | FAIL, PHYSICAL. Core 77.840 s, Fluidd 104.414 s, Mainsail 59.279 s through ready menu. Core preparation 15.288 s includes 0.976 s transfer. |
+| v76 focused lifecycle | PASS, OFFLINE. Seven component tests, 40 Mainsail and 80 feature-service tests passed in isolated Linux. Two focused recovery migration tests and one Timelapse boundary test passed. No full local suite repeated. |
+| HFR | HFR-006 remains complete. This completed bounded test assignment advances the counter from 1/3 to 2/3. |
+
 ## v75 correction and CI — 18 December 2026
 
 [CI 50285779919](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50285779919)

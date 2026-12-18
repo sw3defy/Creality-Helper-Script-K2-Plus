@@ -902,6 +902,122 @@ class RecoveryManager:
             os.unlink(path)
             self.bootstrap._sync_directory(self.udisk_root)
 
+    def transact_feature_components(self, feature_id, files, *, version=None,
+                                    presentation=None, confirm=None, phase_hook=None):
+        """Replace only changed files in an existing, disabled, same-layout feature.
+
+        Structural changes use transact_static_feature instead. The independent
+        bootstrap can restore every changed file from immutable snapshots.
+        """
+        core = self.bootstrap
+        with core.operation_lock(self.udisk_root):
+            self._require_no_owned_exchange()
+            if os.path.lexists(self.journal_path):
+                raise RecoveryError("Complete Uninstall is already pending.")
+            registry, history, identity = self._verify_static_feature_preconditions(
+                feature_id, return_context=True)
+            self._reject_unowned_bytecode()
+            self._retained_bundle(audit_live=False, installed_support_verified=True,
+                                  history=history, identity=identity)
+            old_feature = registry["features"].get(feature_id)
+            if not old_feature or old_feature["transaction_state"] != "disabled":
+                raise RecoveryError("Component updates require a disabled owned feature.")
+            if not isinstance(files, dict) or not files:
+                raise RecoveryError("The component update has no files.")
+            replacement = json.loads(json.dumps(registry))
+            feature = replacement["features"][feature_id]
+            entries = {item["path"]: item for item in feature["owned_paths"]}
+            for path, payload in files.items():
+                if (path not in entries or not isinstance(payload, tuple) or len(payload) != 3):
+                    raise RecoveryError("A component is outside the registered feature.")
+                data, digest, mode = payload
+                if (not isinstance(data, bytes) or mode != entries[path]["mode"] or
+                        hashlib.sha256(data).hexdigest() != digest):
+                    raise RecoveryError("A component's content or metadata is invalid.")
+                entries[path]["sha256"] = digest
+            if version is not None:
+                feature["version"] = version
+            if presentation is not None:
+                feature["presentation"] = json.loads(json.dumps(presentation))
+            old, new, changed = core._component_registry_plan(
+                registry, replacement, feature_id, self.app_root)
+            if not changed:
+                if replacement != registry:
+                    raise RecoveryError("Metadata-only changes require the full feature transaction.")
+                return True
+            if not (confirm or self.ui.confirm)("Update the changed owned components of '{}'?".format(feature_id)):
+                return False
+            stage = tempfile.mkdtemp(prefix=".stock-first-feature-", dir=self.udisk_root)
+            journal_path = os.path.join(self.udisk_root, core.FEATURE_UPDATE_JOURNAL)
+            journal_created = False
+            try:
+                prior_path = os.path.join(self.app_root, core.REGISTRY_NAME)
+                core.secure_file(prior_path, 0o600)
+                with open(prior_path, "rb") as stream:
+                    prior_bytes = stream.read()
+                incoming_bytes = core.canonical(replacement)
+                core.write_exclusive(os.path.join(stage, "registry.previous"), prior_bytes)
+                core.write_exclusive(os.path.join(stage, "registry.incoming"), incoming_bytes)
+                core.write_exclusive(os.path.join(stage, "registry.publish"), incoming_bytes)
+                for index, relative in enumerate(changed):
+                    target = os.path.join(self.app_root, *relative.split("/"))
+                    core.reject_symlink_components(target)
+                    if core._registry_entry(self.app_root, relative) != old[relative]:
+                        raise RecoveryError("An owned component changed before staging.")
+                    with open(target, "rb") as stream:
+                        previous = stream.read()
+                    if hashlib.sha256(previous).hexdigest() != old[relative]["sha256"]:
+                        raise RecoveryError("A component changed while taking its snapshot.")
+                    core.write_exclusive(os.path.join(stage, "old-{:04d}".format(index)),
+                                         previous, old[relative]["mode"])
+                    core.write_exclusive(os.path.join(stage, "new-{:04d}".format(index)),
+                                         files[relative][0], new[relative]["mode"])
+                core._sync_directory(stage)
+                core._sync_directory(self.udisk_root)
+                journal = {
+                    "schema": 3, "kind": "scoped-components",
+                    "transaction_dir": os.path.basename(stage), "feature_id": feature_id,
+                    "paths": changed, "prior_registry": hashlib.sha256(prior_bytes).hexdigest(),
+                    "incoming_registry": hashlib.sha256(incoming_bytes).hexdigest(),
+                }
+                core.write_exclusive(journal_path, core.canonical(journal))
+                journal_created = True
+                core._sync_directory(self.udisk_root)
+                if phase_hook:
+                    phase_hook("journal-published")
+                for index, relative in enumerate(changed):
+                    target = os.path.join(self.app_root, *relative.split("/"))
+                    core.reject_symlink_components(target)
+                    if core._registry_entry(self.app_root, relative) != old[relative]:
+                        raise RecoveryError("An owned component changed before publication.")
+                    staged = os.path.join(stage, "new-{:04d}".format(index))
+                    core.secure_file(staged, new[relative]["mode"])
+                    if core.sha256_file(staged) != new[relative]["sha256"]:
+                        raise RecoveryError("A staged component changed.")
+                    os.replace(staged, target)
+                    core._sync_directory(os.path.dirname(target))
+                    core._sync_directory(stage)
+                    if phase_hook:
+                        phase_hook("component-published")
+                os.replace(os.path.join(stage, "registry.publish"), prior_path)
+                core._sync_directory(self.app_root)
+                core._sync_directory(stage)
+                if phase_hook:
+                    phase_hook("registry-published")
+                if self._verify_feature_scope(feature_id, verify_recovery_support=False) != replacement:
+                    raise RecoveryError("The component update did not verify.")
+                if not self._record_library_event("feature_update", {
+                        "feature": feature_id, "state": "verified"}):
+                    raise RecoveryError("The component update could not be recorded.")
+                core._verify_component_stage(stage, old, new, changed, journal)
+                core._clear_core_update_journal(journal_path)
+                journal_created = False
+                return True
+            finally:
+                if not journal_created and not os.path.lexists(journal_path) and os.path.isdir(stage):
+                    shutil.rmtree(stage)
+                    core._sync_directory(self.udisk_root)
+
     def transact_static_feature(self, action, feature_id, *, version=None, files=None,
                                 confirm=None, fault_hook=None, feature_metadata=None,
                                 phase_hook=None):

@@ -305,14 +305,16 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         with mock.patch.object(service, "_read_registry_metadata",
                                 return_value=("registry", registry)), \
                 mock.patch.object(service, "_verify_feature_scope"), \
-                mock.patch.object(service, "_core_owned_source", return_value="recovery-server"), \
-                mock.patch.object(service, "prepare_fluidd_files", return_value=payload), \
+                mock.patch.object(service, "_retained_frontend_component", return_value=(
+                    {service.SERVER_REL: payload[service.SERVER_REL]}, {})), \
+                mock.patch.object(service, "prepare_fluidd_files") as prepare, \
                 mock.patch.object(service, "disable_procd") as disable, \
                 mock.patch.object(service, "activate_procd") as activate:
             self.assertTrue(lifecycle.update("pinned-mainsail.zip",
                                              confirm=lambda _message: True))
         disable.assert_not_called()
         activate.assert_not_called()
+        prepare.assert_not_called()
         recovery.bootstrap.operation_lock.assert_called_once_with(recovery.udisk_root)
         recovery._require_no_owned_exchange.assert_called_once_with()
         recovery.transact_static_feature.assert_not_called()

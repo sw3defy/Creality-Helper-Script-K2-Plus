@@ -1,3 +1,12 @@
+## Shared component transactions - 18 December 2026
+
+The v76 offline candidate stages only changed owned files for same-layout
+disabled features. A schema-3 journal and independent recovery bind exact
+file and registry identities; structural changes retain the existing full-tree
+transaction. Frontends reuse their pinned installed distributions for bridge
+updates. Live stock and ownership checks remain mandatory. See the
+[implementation record](../v76-component-updates.md).
+
 ## Timelapse service ownership in the checker — 18 December 2026
 
 The checker must recognize only the exact registered Timelapse 2.1.0 procd

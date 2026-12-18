@@ -706,7 +706,8 @@ class FluiddPackageBindingTests(unittest.TestCase):
         }
         self.registry = {"features": {"stock-first-core": core_feature}}
         self.recovery = mock.Mock()
-        self.recovery.bootstrap = object()
+        self.recovery.bootstrap = mock.Mock()
+        self.recovery.bootstrap.operation_lock.return_value = mock.MagicMock()
         self.recovery.transact_static_feature.return_value = True
 
     def test_presentation_record_binds_package_to_latest_approved_native_reference(self):
@@ -944,7 +945,7 @@ class FluiddPackageBindingTests(unittest.TestCase):
         activate.assert_called_once()
 
     def test_update_uses_core_owned_recovery_server_source(self):
-        feature = {"version": service.FEATURE_VERSION,
+        feature = {"version": "1.37.0",
                    "transaction_state": "disabled", "owned_paths": []}
         registry = {"features": dict(self.registry["features"], fluidd=feature)}
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
@@ -963,7 +964,7 @@ class FluiddPackageBindingTests(unittest.TestCase):
         metadata.assert_called_once()
 
     def test_active_update_restores_native_route_before_metadata_validation(self):
-        feature = {"version": service.FEATURE_VERSION,
+        feature = {"version": "1.37.0",
                    "transaction_state": "active", "owned_paths": []}
         registry = {"features": dict(self.registry["features"], fluidd=feature)}
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)
@@ -998,7 +999,7 @@ class FluiddPackageBindingTests(unittest.TestCase):
                          events)
 
     def test_active_update_reactivates_if_metadata_preparation_fails(self):
-        feature = {"version": service.FEATURE_VERSION,
+        feature = {"version": "1.37.0",
                    "transaction_state": "active", "owned_paths": []}
         registry = {"features": dict(self.registry["features"], fluidd=feature)}
         lifecycle = service.FluiddLifecycle(str(self.app_root), self.recovery)

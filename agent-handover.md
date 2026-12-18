@@ -1,3 +1,20 @@
+# Active writer - Codex
+
+The authorized v75 physical acceptance and normal frontend updates completed.
+Installed Core 0.3.72-dev / recovery v75 remains healthy within the checked
+scope. Timing failed; see docs/v75-physical-acceptance.md. No further printer
+access is authorized. The offline v76 component transaction is implemented
+and focused tests passed. Next action is to verify source CI and package
+identity, publish the candidate record, and release the writer slot.
+
+# Active writer — Codex
+
+Owner authorized one exact v75 installation, direct from v73, followed by
+normal Fluidd/Mainsail updates and scoped dashboard verification. Afterward
+implement shared component-level updates offline only. Stop on any failed
+guard. No native changes, hardware commands, reboot or further deployment.
+Option 17 is locked for missing Git; do not repeat its inspection.
+
 # Handover — v74 stopped, v75 candidate ready
 
 - Branch `development/stock-first`. Source

@@ -1,3 +1,11 @@
+## Remaining v75 and v76 acceptance - 18 December 2026
+
+Timelapse recording, rendering, playback, downloading and resource use await
+the next owner-authorized normal print. Physical v76 component-update behavior
+and timings are unverified. Option 17 remains incorrectly available on the
+installed v75 menu; the offline candidate locks it. Option 13 remains blocked
+by native touchscreen and AI conflicts. No further deployment is authorized.
+
 ## v75 physical acceptance pending — 18 December 2026
 
 The v74 attempt stopped at the live integrity guard. A corrected v75 package

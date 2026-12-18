@@ -524,7 +524,8 @@ def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
     statuses[1] = "READ ONLY"
-    statuses[17] = "AVAILABLE"
+    # No trusted Git dependency has been established on the target.
+    statuses[17] = "LOCKED"
     statuses[19] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):
         statuses[number] = "READ ONLY"

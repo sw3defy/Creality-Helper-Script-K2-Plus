@@ -1439,6 +1439,65 @@ def _feature_payload_matches_registry(feature, feature_id, version, files):
     return bool(incoming) and installed == incoming
 
 
+def _retained_frontend_component(app_root, bootstrap, registry):
+    """Reuse a verified installed distribution when only its owned bridge changed."""
+    feature = registry["features"].get(FEATURE_ID)
+    if not feature or feature.get("version") != FEATURE_VERSION:
+        return None
+    manifest_path = _feature_owned_source(registry, app_root, FEATURE_ID, MANIFEST_REL)
+    with open(manifest_path, "rb") as stream:
+        manifest = json.loads(stream.read(MAX_FILE_BYTES + 1).decode("ascii"))
+    if (not isinstance(manifest, dict) or set(manifest) !=
+            {"schema", "version", "package_sha256", "files"} or
+            manifest["schema"] != 1 or manifest["version"] != FEATURE_VERSION or
+            not isinstance(manifest["files"], dict) or
+            not SHA_RE.fullmatch(str(manifest["package_sha256"]))):
+        raise FeatureError("The installed frontend manifest is invalid")
+    if manifest["package_sha256"] != EXPECTED_PACKAGE_SHA256:
+        return None
+    expected = {SERVER_REL, MANIFEST_REL}
+    for relative, digest in manifest["files"].items():
+        if not _safe_zip_name(relative) or not SHA_RE.fullmatch(str(digest)):
+            raise FeatureError("The installed frontend asset manifest is invalid")
+        expected.add(FEATURE_REL + "/www/" + relative)
+    entries = {item["path"]: item for item in feature["owned_paths"]}
+    if ("index.html" not in manifest["files"] or set(entries) != expected or
+            any(entries[FEATURE_REL + "/www/" + name]["sha256"] != digest
+                for name, digest in manifest["files"].items())):
+        raise FeatureError("The installed frontend assets differ from their ownership manifest")
+    source = _core_owned_source(registry, app_root, RECOVERY_SERVER_REL)
+    with open(source, "rb") as stream:
+        data = stream.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES or entries[SERVER_REL]["mode"] != 0o600:
+        raise FeatureError("The frontend bridge component is invalid")
+    return {SERVER_REL: (data, sha256_bytes(data), 0o600)}, manifest
+
+
+def _retained_fluidd_presentation(app_root, registry, bridge, manifest):
+    """Read verified retained assets only to derive the changed public presentation."""
+    files = dict(bridge)
+    bootstrap = _load_bootstrap_module(app_root)
+    entries = {item["path"]: item for item in registry["features"]["fluidd"]["owned_paths"]}
+    for relative, digest in manifest["files"].items():
+        path = FEATURE_REL + "/www/" + relative
+        absolute = os.path.join(app_root, *path.split("/"))
+        bootstrap.reject_symlink_components(absolute)
+        bootstrap.secure_file(absolute, entries[path]["mode"])
+        with open(absolute, "rb") as stream:
+            data = stream.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES or sha256_bytes(data) != digest:
+            raise FeatureError("A retained Fluidd asset changed")
+        files[path] = (data, digest, entries[path]["mode"])
+    encoded = (json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+    files[MANIFEST_REL] = (encoded, sha256_bytes(encoded), 0o600)
+    return fluidd_presentation_metadata(files, app_root)
+
+
+def _same_component_layout(feature, files):
+    entries = {item["path"]: item["mode"] for item in feature["owned_paths"]}
+    return bool(files) and entries == {path: value[2] for path, value in files.items()}
+
+
 def _call_procd(action, *, runner=subprocess.run, timeout=20):
     result = runner([PROCD_INIT, action], check=False,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -2852,8 +2911,6 @@ class FluiddLifecycle:
             raise FeatureError("Only the pinned official {} v{} package is accepted".format(
                 FEATURE_LABEL, FEATURE_VERSION))
         _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
-        if FEATURE_ID != "mainsail":
-            _verify_feature_scope(self.recovery, FEATURE_ID)
         feature = registry["features"].get(FEATURE_ID)
         if not feature:
             raise FeatureError("Fluidd is not installed")
@@ -2861,6 +2918,53 @@ class FluiddLifecycle:
                 "Update the independently owned {} files, preserving native Creality services?".format(
                     FEATURE_LABEL)):
             return False
+        # A core-owned bridge can change while the official frontend archive
+        # stays identical. Verify the installed ownership and pinned manifest
+        # before reusing its assets; never extract or replace them in this case.
+        with self.bootstrap.operation_lock(self.recovery.udisk_root):
+            self.recovery._require_no_owned_exchange()
+            _registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+            _verify_feature_scope(self.recovery, FEATURE_ID)
+            feature = registry["features"].get(FEATURE_ID)
+            if not feature:
+                raise FeatureError("The frontend is not installed")
+            retained = _retained_frontend_component(self.app_root, self.bootstrap, registry)
+            if FEATURE_ID == "fluidd" and not feature.get("presentation"):
+                retained = None
+            if retained is not None:
+                bridge, manifest = retained
+                entry = next(item for item in feature["owned_paths"] if item["path"] == SERVER_REL)
+                if bridge[SERVER_REL][1] == entry["sha256"]:
+                    reporter = getattr(self.recovery.ui, "progress", None)
+                    if callable(reporter):
+                        reporter("{} already has the verified bridge and assets; no files changed.".format(
+                            FEATURE_LABEL))
+                    return True
+        if retained is not None:
+            was_active = feature["transaction_state"] == "active"
+            if was_active and not self.disable(confirm=lambda _message: True):
+                return False
+            try:
+                presentation = None
+                if FEATURE_ID == "fluidd":
+                    presentation = _retained_fluidd_presentation(
+                        self.app_root, registry, bridge, manifest)["presentation"]
+            except BaseException:
+                if was_active:
+                    activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
+                raise
+            updated = self.recovery.transact_feature_components(
+                FEATURE_ID, bridge, version=FEATURE_VERSION, presentation=presentation,
+                confirm=lambda _message: True,
+                phase_hook=(lambda phase: fault_hook() if phase == "registry-published"
+                            else None) if fault_hook else None)
+            if not updated:
+                if was_active:
+                    activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
+                return False
+            if was_active:
+                return activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
+            return True
         was_active = feature.get("transaction_state") == "active"
         files = None
         feature_metadata = None
@@ -2905,10 +3009,22 @@ class FluiddLifecycle:
                 activate_procd(self.app_root, self.recovery,
                                confirm=lambda _message: True)
             raise
-        if not self.recovery.transact_static_feature(
+        same_layout = _same_component_layout(feature, files)
+        changed = same_layout and any(
+            item["sha256"] != files[item["path"]][1] for item in feature["owned_paths"])
+        if changed:
+            updated = self.recovery.transact_feature_components(
+                FEATURE_ID, files, version=FEATURE_VERSION,
+                presentation=(feature_metadata or {}).get("presentation"),
+                confirm=lambda _message: True,
+                phase_hook=(lambda phase: fault_hook() if phase == "registry-published"
+                            else None) if fault_hook else None)
+        else:
+            updated = self.recovery.transact_static_feature(
                 "update", FEATURE_ID, version=FEATURE_VERSION, files=files,
                 confirm=lambda _message: True, fault_hook=fault_hook,
-                feature_metadata=feature_metadata):
+                feature_metadata=feature_metadata)
+        if not updated:
             if was_active:
                 activate_procd(self.app_root, self.recovery, confirm=lambda _message: True)
             return False

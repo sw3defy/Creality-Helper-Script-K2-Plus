@@ -1,3 +1,13 @@
+## v75 physical verification - 18 December 2026
+
+The exact authorized v75 package and installed digest matched. Normal Fluidd
+and Mainsail updates completed. Both actual Timelapse panels opened and a
+Mainsail settings change was visible in Fluidd, then restored. Capture and
+rendering remained enabled. Native readiness, both JPEG routes, invalid-auth
+rejection, reference and recovery preservation and no pending transaction
+passed within the observed scope. See the [physical report](../v75-physical-acceptance.md).
+No print, motion or CFS actuation was initiated.
+
 ## v74 pre-publication guard — 18 December 2026
 
 The live incoming checker rejected the registered Timelapse 2.1.0 service

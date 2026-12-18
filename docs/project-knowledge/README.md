@@ -1,3 +1,12 @@
+## v75 acceptance and v76 offline candidate - 18 December 2026
+
+The [v75 physical report](../v75-physical-acceptance.md) records the verified
+core and frontend updates, live Timelapse panels and settings synchronization,
+and failed timing limits. [v76](../v76-component-updates.md) introduces shared
+changed-component updates offline. The installed v75 Option 17 menu remains
+incorrectly available; the candidate locks it. Recording and export await a
+normal authorized print. No further printer operations are authorized.
+
 ## v75 candidate — 18 December 2026
 
 The [v75 candidate](../v75-timelapse-integrity-candidate.md) corrects the

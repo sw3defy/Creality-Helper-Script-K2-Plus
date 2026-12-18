@@ -1,3 +1,12 @@
+## v75 timing and menu status - 18 December 2026
+
+The authorized v75 core, Fluidd and Mainsail operations took 77.840 s,
+104.414 s and 59.279 s through the ready menu, exceeding 30/15/15 s limits.
+The installed menu still labels Option 17 available despite missing trusted
+Git. Do not retry or patch the printer without authorization. The offline
+candidate addresses redundant frontend processing and locks Option 17.
+See the [physical report](../v75-physical-acceptance.md).
+
 ## v74 checker omitted standalone Timelapse — 18 December 2026
 
 The incoming checker failed closed on the existing registered Timelapse

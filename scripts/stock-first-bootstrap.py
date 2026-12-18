@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.72-dev"
+APP_VERSION = "0.3.73-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1702,7 +1702,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v75"
+RECOVERY_STORE = "approved-recovery-v76"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -3022,6 +3022,153 @@ def _feature_tree_digest(path, *, verified_file_digests=None):
     return hashlib.sha256(canonical(records)).hexdigest()
 
 
+def _component_registry_plan(prior, incoming, feature_id, install):
+    """Validate a same-layout, disabled-feature update and return changed paths."""
+    for registry in (prior, incoming):
+        validate_registry_data(registry, install, verify_files=False)
+    if (not isinstance(feature_id, str) or not FEATURE_ID_RE.fullmatch(feature_id)
+            or feature_id == CORE_FEATURE_ID):
+        raise RuntimeError("Invalid component update feature.")
+    before = prior["features"].get(feature_id)
+    after = incoming["features"].get(feature_id)
+    if (not isinstance(before, dict) or not isinstance(after, dict)
+            or before["transaction_state"] != "disabled"
+            or after["transaction_state"] != "disabled"):
+        raise RuntimeError("Component updates require a disabled owned feature.")
+    other_before = dict(prior["features"])
+    other_after = dict(incoming["features"])
+    del other_before[feature_id], other_after[feature_id]
+    if other_before != other_after:
+        raise RuntimeError("A component update changed another feature.")
+    fixed = {"version", "owned_paths", "presentation"}
+    if ({k: v for k, v in before.items() if k not in fixed} !=
+            {k: v for k, v in after.items() if k not in fixed} or
+            ("presentation" in before) != ("presentation" in after)):
+        raise RuntimeError("A component update changed feature lifecycle metadata.")
+    old = {entry["path"]: entry for entry in before["owned_paths"]}
+    new = {entry["path"]: entry for entry in after["owned_paths"]}
+    prefix = "features/" + feature_id + "/"
+    if (not old or set(old) != set(new) or
+            len(old) != len(before["owned_paths"]) or len(new) != len(after["owned_paths"]) or
+            any(not path.startswith(prefix) for path in old)):
+        raise RuntimeError("Component updates cannot change the owned file layout.")
+    changed = []
+    for path in sorted(old):
+        if ({k: v for k, v in old[path].items() if k != "sha256"} !=
+                {k: v for k, v in new[path].items() if k != "sha256"}):
+            raise RuntimeError("Component updates cannot change file metadata.")
+        if old[path]["sha256"] != new[path]["sha256"]:
+            changed.append(path)
+    return old, new, changed
+
+
+def _verify_component_stage(transaction, old, new, changed, journal):
+    """Reject unknown transaction contents before recovery or cleanup."""
+    expected = {"registry.previous": (0o600, journal["prior_registry"]),
+                "registry.incoming": (0o600, journal["incoming_registry"]),
+                "registry.publish": (0o600, journal["incoming_registry"])}
+    for index, relative in enumerate(changed):
+        expected["old-{:04d}".format(index)] = (old[relative]["mode"], old[relative]["sha256"])
+        expected["new-{:04d}".format(index)] = (new[relative]["mode"], new[relative]["sha256"])
+    names = set(os.listdir(transaction))
+    if not names.issubset(expected):
+        raise RuntimeError("The component transaction contains unknown files.")
+    for name in names:
+        mode, digest = expected[name]
+        path = os.path.join(transaction, name)
+        secure_file(path, mode)
+        if sha256_file(path) != digest:
+            raise RuntimeError("A component transaction snapshot changed.")
+
+
+def _restore_component_feature_transaction(udisk_root, install, journal_path, *,
+                                           recovery_hook=None):
+    """Restore changed files from immutable snapshots; safe to interrupt again."""
+    import shutil
+    secure_file(journal_path)
+    journal = load_json_unique(journal_path)
+    required = {"schema", "kind", "transaction_dir", "feature_id", "paths",
+                "prior_registry", "incoming_registry"}
+    if (not isinstance(journal, dict) or set(journal) != required or
+            type(journal["schema"]) is not int or journal["schema"] != 3 or
+            journal["kind"] != "scoped-components" or
+            not isinstance(journal["transaction_dir"], str) or
+            not re.fullmatch(r"\.stock-first-feature-[a-z0-9_]+", journal["transaction_dir"]) or
+            any(not isinstance(journal[k], str) or not re.fullmatch(r"[0-9a-f]{64}", journal[k])
+                for k in ("prior_registry", "incoming_registry"))):
+        raise RuntimeError("The component transaction journal is invalid.")
+    transaction = os.path.join(udisk_root, journal["transaction_dir"])
+    reject_symlink_components(transaction)
+    secure_directory(transaction, exact_mode=0o700)
+    reject_symlink_components(install)
+    secure_directory(install, exact_mode=0o700)
+    registry_path = os.path.join(install, REGISTRY_NAME)
+    secure_file(registry_path, 0o600)
+    registry_digest = sha256_file(registry_path)
+    if registry_digest not in (journal["prior_registry"], journal["incoming_registry"]):
+        raise RuntimeError("The current registry is outside the component transaction.")
+    snapshots = []
+    for name, key in (("registry.previous", "prior_registry"),
+                      ("registry.incoming", "incoming_registry")):
+        path = os.path.join(transaction, name)
+        if (name == "registry.previous" and not os.path.lexists(path)
+                and registry_digest == journal["prior_registry"]):
+            path = registry_path
+        secure_file(path, 0o600)
+        if sha256_file(path) != journal[key]:
+            raise RuntimeError("A component registry snapshot changed.")
+        snapshots.append(load_json_unique(path))
+    old, new, changed = _component_registry_plan(*snapshots, journal["feature_id"], install)
+    if not changed or journal["paths"] != changed:
+        raise RuntimeError("The component journal does not match its registry snapshots.")
+    _verify_component_stage(transaction, old, new, changed, journal)
+    observed_digests = {}
+    # Verify the complete affected ownership boundary before restoring anything.
+    for path, entry in old.items():
+        target = os.path.join(install, *path.split("/"))
+        reject_symlink_components(target)
+        metadata = _registry_entry_metadata(install, path)
+        if metadata != {k: entry[k] for k in ("path", "mode", "uid", "gid")}:
+            raise RuntimeError("A component file has unexpected metadata.")
+        observed = sha256_file(target)
+        if observed not in (entry["sha256"], new[path]["sha256"]):
+            raise RuntimeError("A component file is outside the transaction.")
+        observed_digests[path] = observed
+    feature_root = os.path.join(install, "features", journal["feature_id"])
+    _feature_tree_digest(feature_root, verified_file_digests={
+        p.split("/", 2)[2]: e["sha256"] for p, e in old.items()})
+    for index, relative in enumerate(changed):
+        backup = os.path.join(transaction, "old-{:04d}".format(index))
+        if observed_digests[relative] != old[relative]["sha256"] and not os.path.isfile(backup):
+            raise RuntimeError("A required component rollback snapshot is missing.")
+    for index, relative in enumerate(changed):
+        target = os.path.join(install, *relative.split("/"))
+        if observed_digests[relative] == old[relative]["sha256"]:
+            continue
+        backup = os.path.join(transaction, "old-{:04d}".format(index))
+        os.replace(backup, target)
+        _sync_directory(os.path.dirname(target))
+        _sync_directory(transaction)
+        if recovery_hook:
+            recovery_hook("component-restored")
+    if registry_digest != journal["prior_registry"]:
+        os.replace(os.path.join(transaction, "registry.previous"), registry_path)
+        _sync_directory(install)
+        _sync_directory(transaction)
+        if recovery_hook:
+            recovery_hook("component-registry-restored")
+    if sha256_file(registry_path) != journal["prior_registry"]:
+        raise RuntimeError("The component registry did not restore exactly.")
+    for relative, entry in old.items():
+        if _registry_entry(install, relative) != entry:
+            raise RuntimeError("The component rollback did not verify.")
+    _clear_core_update_journal(journal_path)
+    _sync_directory(udisk_root)
+    shutil.rmtree(transaction)
+    _sync_directory(udisk_root)
+    return True
+
+
 def _restore_scoped_feature_transaction(udisk_root, install, journal_path, *,
                                         recovery_hook=None):
     """Roll back one feature-only journal without replacing the installation."""
@@ -3164,6 +3311,9 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
         return False
     secure_file(path)
     journal = load_json_unique(path)
+    if feature and isinstance(journal, dict) and journal.get("schema") == 3:
+        return _restore_component_feature_transaction(
+            udisk_root, install, path, recovery_hook=recovery_hook)
     if feature and isinstance(journal, dict) and journal.get("schema") == 2:
         return _restore_scoped_feature_transaction(
             udisk_root, install, path, recovery_hook=recovery_hook)

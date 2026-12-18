@@ -1,3 +1,12 @@
+## Component-level updates and dependency availability
+
+For a same-layout owned feature, prefer the shared journaled component
+transaction when only owned components change. Preserve verified unchanged
+assets and running services where possible. Retain the full-tree transaction
+for structural changes and all applicable live safety, ownership, stock and
+independent recovery gates. Never claim an offline timing as physical
+acceptance. Keep Option 17 locked until a trusted Git dependency is established.
+
 # Permanent development rules
 
 ## Feature value and simplification

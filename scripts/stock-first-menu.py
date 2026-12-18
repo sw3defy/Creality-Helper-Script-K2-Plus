@@ -312,7 +312,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(7, 24) and choice not in (12, 17, 19):
+        if choice in range(7, 24) and choice not in (12, 19):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
@@ -575,8 +575,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             _timed_operation(ui, "Timelapse operation", lambda: _timelapse_action(
                 ui, app_root, bootstrap, selected=selected))
         elif choice == 17:
-            _timed_operation(ui, "Local Git backup",
-                             lambda: _config_backup_action(ui, app_root, bootstrap, versioned=True))
+            ui.status("WARN", "Local Git backup is locked until a trusted Git dependency is available.")
         elif choice == 19:
             _timed_operation(ui, "Configuration backup",
                              lambda: _config_backup_action(ui, app_root, bootstrap))
