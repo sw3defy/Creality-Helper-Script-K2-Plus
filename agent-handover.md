@@ -1,3 +1,10 @@
+# Active writer - Codex Option 12 offline development
+
+- Codex owns the writer slot on development/stock-first, starting HEAD 09ddbaed121ff20166b6ce2a9beb8a13e46b3ec2.
+- Added the passive timelapse component, guarded file transaction and timing observer. Option 13 preparation and all six knowledge records are updated. Option 27 is retained. The menu remains locked for Option 12 pending shared ownership, native service and independent recovery integration.
+- Focused Linux tests passed, 17 tests in 0.019 s. No printer contact, deployment, hardware operations or full local regression occurred.
+- Next action is publish the changes, verify the existing GitHub CI and release the writer slot. No transaction or test process remains.
+
 # Current handover - v70 accepted within scope
 
 - Branch development/stock-first. Source 6e69c33f14d764e7bba65e8104418b712a973821

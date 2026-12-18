@@ -1894,3 +1894,13 @@ Measure core update and affected lifecycle/menu operations through the ready
 prompt, including local extraction. Verify existing native and add-on health
 without repeating accepted unrelated operations. Whether the corrections meet
 target hardware timing limits remains unknown.
+
+## Option 12 and 13 acceptance gaps - 18 December 2026
+
+Option 12 still needs native loader and bytecode-policy evidence, shared
+ownership and independent recovery integration, authorized service lifecycle
+validation, and physical frontend and Creality Print coexistence checks.
+Rendering and resource use on the printer remain unverified. Option 13's
+documented on-printer path affects native screen and AI functions. Evaluate a
+separate screen before proposing a native change. See the
+[HelixScreen preparation](../option13-helixscreen-preparation.md).

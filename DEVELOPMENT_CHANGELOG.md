@@ -1,5 +1,13 @@
 # Development changelog
 
+## Option 12 offline timelapse and Option 13 preparation - 18 December 2026
+
+- Added a passive, fixed-camera timelapse component and guarded file transaction
+  for offline review. Native lifecycle integration and physical acceptance remain
+  pending; the menu stays locked.
+- Recorded the upstream HelixScreen K2 native-functionality tradeoffs.
+- Corrected the offline controller timing observer. Option 27 remains unchanged.
+
 ## Shared-engine performance correction — 17 December 2026
 
 - Prepare 0.3.62-dev / recovery v65 with scoped Camera service and webcam

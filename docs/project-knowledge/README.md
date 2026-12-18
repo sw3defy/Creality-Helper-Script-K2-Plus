@@ -1019,3 +1019,13 @@ Core 0.3.60-dev / Recovery v63 is an offline candidate. It scopes routine
 camera verification and overlaps the menu's bounded native metadata read with
 local work. Physical timing acceptance is pending. See the latest test
 register entry for evidence and limitations.
+
+## Option 12 development and Option 13 preparation - 18 December 2026
+
+The [timelapse development record](../option12-timelapse-development.md)
+describes the offline passive component, file transaction and remaining native
+recovery integration. [HelixScreen preparation](../option13-helixscreen-preparation.md)
+records the upstream native-screen conflict. Both options remain locked.
+Option 27 remains available in source for the next consolidated update.
+The [timing observer](../../tools/acceptance_timing.py) corrects the controller's
+success-banner handling offline. No printer operation was performed.

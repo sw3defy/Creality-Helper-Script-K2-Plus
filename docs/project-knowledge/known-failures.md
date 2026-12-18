@@ -2140,3 +2140,10 @@ The installed v62 camera enable/disable and standalone startup exceeded their
 limits. The v63 source correction reduces repeated registry and route checks;
 physical durations remain unverified. Core time is still dominated in the
 retained trace by mandatory stock checks. No target performance pass is claimed.
+## Controller timing banner - 18 December 2026
+
+The v70 controller checked mixed-case success text while the terminal emitted
+`UPDATE SUCCESSFUL`. It could raise before reporting the full elapsed time.
+The offline observer now recognizes the actual banner and measures through the
+subsequent ready prompt. It records elapsed time on failure without inventing a
+ready time. The historical v70 result remains incomplete and was not rerun.

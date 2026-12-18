@@ -4078,3 +4078,17 @@ history metadata and 0.340 s for the live printer/CFS query. The candidate
 retains pre/post core stock checks and historical-chain validation, while
 overlapping the display-only query with local startup work. Savings on the
 physical printer have not been measured.
+
+## Option 12 and Option 13 source findings - 18 December 2026
+
+The upstream Moonraker Timelapse component registers the frontend endpoints and
+can issue setup and hyperlapse G-code. The offline implementation instead
+reads print state and captures from the fixed existing camera endpoint. The
+focused synthetic tests cover its settings, capture state, exports and file
+rollback. They do not establish native compatibility. See the
+[development record](../option12-timelapse-development.md).
+
+The [upstream HelixScreen K2 guide](https://helixscreen.org/guide/install-k2/)
+reports that on-printer installation replaces the Creality screen and its AI
+failure detection and affects cloud camera access. This is upstream evidence,
+not a result observed on the owner's printer.

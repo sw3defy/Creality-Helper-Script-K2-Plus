@@ -37,3 +37,8 @@ is installed, healthy, or verified unless the corresponding live check passed.
 The owner retired options 06, 07, 08, 10, 18, 21, 22, 23 and 30. Their numbers
 remain reserved. HelixScreen remains listed at 13 as an alternative touchscreen.
 All other option numbers and historical test IDs are unchanged.
+
+Option 12 has a [development-only passive timelapse component](option12-timelapse-development.md).
+It remains locked until the shared installation and recovery lifecycle and
+physical compatibility are accepted. [Option 13 preparation](option13-helixscreen-preparation.md)
+records the native-functionality conflict in the upstream on-printer installer.

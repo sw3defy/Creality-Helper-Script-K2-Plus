@@ -2800,3 +2800,11 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Focused Linux tests | **PASS: 32 tests in 1.010 s** | Isolated root-owned fixtures on Python 3.14.4, covering camera lifecycle ordering/route rollback, recovery migration, transaction identity reuse, metadata and native preflight. No physical printer access. |
 | Physical acceptance | **PENDING** | Candidate 0.3.60-dev / v63 is not installed. Measure through ready menu, including extraction and excluding external downloads; no new target timings are claimed. |
 | HFR | **0/3 unchanged** | This offline correction does not complete physical performance acceptance. |
+
+## Option 12 and timing observer - 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Focused Linux tests | PASS, 17 tests in 0.019 s | Synthetic component API, passive state transitions, frame/export restrictions, file rollback and interrupted recovery, and timing observer. FFmpeg and Moonraker are mocked. |
+| Native compatibility | PENDING | No printer contact, native reload, frontend streaming or physical capture. |
+| HFR | 0/3 | Development checks do not constitute a completed physical test assignment. HFR-006 remains the latest review. |

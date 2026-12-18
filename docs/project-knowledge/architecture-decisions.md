@@ -1795,3 +1795,12 @@ feature, recovery, native authorization or route verification. Core updates
 may reuse hashes and firmware identity within the same locked transaction;
 existing package rechecks, mount/ownership checks and pre/post stock checks
 remain mandatory. The menu's single parallel native query is display-only.
+## Passive timelapse boundary - 18 December 2026
+
+Prefer the existing camera bridge and native Moonraker authorization. Option
+12's offline component uses read-only print-state queries and fixed-source
+snapshots; it never sends G-code or modifies native print macros. Native loading
+requires an explicitly reviewed configuration and module change. Keep the menu
+locked until the shared ownership, service and independent recovery lifecycle
+is integrated and verified. Preserve recordings on removal. See the
+[design and rollback scope](../option12-timelapse-development.md).
