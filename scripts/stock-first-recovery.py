@@ -55,7 +55,7 @@ def frontend_recovery_port(feature_id, feature):
 
 
 def _stop_owned_frontend(feature_id, feature, app_root):
-    if feature_id not in FRONTEND_DEFAULT_PORTS:
+    if feature_id not in FRONTEND_DEFAULT_PORTS and feature_id != "github-backup":
         return False
     path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     module = importlib.util.spec_from_file_location(
@@ -73,6 +73,7 @@ def _stop_owned_frontend(feature_id, feature, app_root):
 
 
 RECOVERY_HANDLERS = {"fluidd": _stop_owned_frontend,
+                     "github-backup": _stop_owned_frontend,
                      "mainsail": _stop_owned_frontend,
                      "camera": _stop_owned_frontend,
                      "timelapse-standalone": _stop_owned_frontend}
@@ -1058,7 +1059,7 @@ class RecoveryManager:
         with core.operation_lock(self.udisk_root):
             self._require_no_owned_exchange(
                 allow_procd_removal=(action == "remove" and
-                                     feature_id in FRONTEND_DEFAULT_PORTS))
+                                     feature_id in self.bootstrap.PROCD_FEATURE_RESOURCES))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
             preflight_started = time.monotonic()
@@ -1075,6 +1076,11 @@ class RecoveryManager:
                 "[TIME] {} prerequisites: {:.3f}s".format(
                     feature_id, time.monotonic() - preflight_started))
             old = registry["features"].get(feature_id)
+            if feature_id == "entware" and "github-backup" in registry["features"]:
+                manifest = (files or {}).get("features/entware/manifest.json")
+                if (action == "remove" or not manifest or
+                        "git" not in json.loads(manifest[0]).get("packages", [])):
+                    raise RecoveryError("Remove the Git Backup dependency first.")
             if (action == "install") != (old is None):
                 raise RecoveryError("The feature's installed state does not match the request.")
             if not (confirm or self.ui.confirm)(
@@ -1875,7 +1881,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), PROCD_JOURNAL)
         self.bootstrap.secure_file(procd_journal_path)
         procd_journal = self.bootstrap.load_json_unique(procd_journal_path)
-        if procd_journal.get("feature") in FRONTEND_DEFAULT_PORTS:
+        if procd_journal.get("feature") in self.bootstrap.PROCD_FEATURE_RESOURCES:
             module.configure_feature(procd_journal["feature"])
         else:
             module.configure_from_service_resources(
@@ -1930,7 +1936,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), LIFECYCLE_JOURNAL)
         self.bootstrap.secure_file(lifecycle_journal_path)
         lifecycle_journal = self.bootstrap.load_json_unique(lifecycle_journal_path)
-        if lifecycle_journal.get("feature") in FRONTEND_DEFAULT_PORTS:
+        if lifecycle_journal.get("feature") in self.bootstrap.PROCD_FEATURE_RESOURCES:
             service_module.configure_feature(lifecycle_journal["feature"])
         try:
             recovered = service_module.recover_lifecycle_journal(

@@ -5,7 +5,19 @@ transaction when only owned components change. Preserve verified unchanged
 assets and running services where possible. Retain the full-tree transaction
 for structural changes and all applicable live safety, ownership, stock and
 independent recovery gates. Never claim an offline timing as physical
-acceptance. Keep Option 17 locked until a trusted Git dependency is established.
+acceptance. Option 17 uses verified private Entware Git and a separately
+confirmed private GitHub repository as described below.
+
+## Option 17 GitHub configuration backup
+
+Retain the local Git foundation and use Option 14's private, pinned Git runtime.
+Remote synchronization is opt-in and limited to a user-owned private GitHub
+repository. Verify visibility and write access before each write, never force
+push, and keep credentials outside backup history. Only reconstructed, explicitly
+allowlisted non-sensitive values may enter the new Git history or remote.
+Preserve legacy history and user files. Keep Option 19 independent and use
+Option 20 for selective review. Removing Option 14 must not break Option 17.
+No live credentials, repository creation or printer upload during offline work.
 
 # Permanent development rules
 
@@ -34,6 +46,10 @@ removing any menu option or implementation. Preserve undecided options and
 their numbers. A value review alone grants no retirement authority. The owner
 approved retirement of 07, 08, 10, 18, 21, 22, 23 and 30, and retained 13 as an
 alternative touchscreen.
+
+The owner also approved retiring Option 09 in the v79 offline assignment.
+Options 11, 13, 14, 15, 16, 17 and 20 remain listed. A compatibility blocker
+does not authorize retiring an option.
 
 ## Mandatory performance limits — owner decision, 17 December 2026
 

@@ -34,7 +34,7 @@ RESET = "\033[0m"
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
     ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
-    ("03 / PRINTING & CALIBRATION", (9, 11, 12)),
+    ("03 / PRINTING & CALIBRATION", (11, 12)),
     ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
     ("05 / SYSTEM MAINTENANCE", (19, 20)),
     ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29)),
@@ -45,10 +45,9 @@ FEATURES = {
     1: "Stock Reference & Recovery Library",
     2: "Install / Restore Stock Moonraker", 3: "Install / Update Full Fluidd",
     4: "Install / Update Full Mainsail", 5: "Camera Support",
-    9: "M600 Filament Change Support",
-    11: "Improved Shapers Calibrations", 12: "Standalone Timelapse",
+    11: "Input Shaper Analysis", 12: "Standalone Timelapse",
     13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
-    16: "Mobileraker Companion", 17: "Git Backup (local only)",
+    16: "Mobileraker Companion", 17: "GitHub Configuration Backup",
     19: "Backup Klipper configuration", 20: "Prepare selective configuration restore",
     24: "View Klipper log", 25: "View Moonraker log", 26: "Show installed features",
     27: "Check add-on updates", 28: "Audit Moonraker configuration",
@@ -524,8 +523,12 @@ def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
     statuses[1] = "READ ONLY"
-    # No trusted Git dependency has been established on the target.
-    statuses[17] = "LOCKED"
+    statuses[11] = "READ ONLY"
+    statuses[13] = "READ ONLY"
+    statuses[14] = "AVAILABLE"
+    statuses[15] = "BLOCKED"
+    statuses[16] = "BLOCKED"
+    statuses[17] = "AVAILABLE"
     statuses[19] = "AVAILABLE"
     statuses[20] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):

@@ -1,3 +1,15 @@
+## Option 17 private GitHub backup — supersedes local-only policy
+
+Option 14 provides an optional, pinned private Entware runtime with Git.
+Option 17 uses a disposable, network-disabled Git environment for local history
+and a separate authenticated GitHub API client for explicitly confirmed uploads.
+Verify private visibility and write access before each write. Never force-push,
+include credentials in commits, or publish raw configuration. The new history
+contains only reconstructed allowlisted numeric settings. Preserve existing
+local history and remote repositories on disconnect or uninstall. Option 19
+remains independent, and Option 20 imports sanitized snapshots for review only.
+An installed Option 17 blocks removal of its Option 14 Git dependency.
+
 ## Native restore boundary — 18 December 2026
 
 Selective restore requires an exact approved build, path and byte pair.

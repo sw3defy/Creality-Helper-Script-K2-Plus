@@ -1,3 +1,13 @@
+## v79 offline functional findings — 18 December 2026
+
+Source review and synthetic tests support read-only PSD analysis, isolated
+pinned Entware package preparation, and private GitHub backup handling. The
+Entware base and Git archives were fetched from the public upstream feed and
+matched their pinned hashes on the development computer. This does not prove
+ARMv7 execution on the printer. GitHub tests used simulated responses and a
+local Git repository; no live credentials or printer configuration were sent.
+See the [functional review](../v79-functional-review.md) for scope.
+
 ## v78 source findings — 18 December 2026
 
 Option 20 now prepares bounded private diffs and supports a journaled,

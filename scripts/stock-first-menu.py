@@ -312,7 +312,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(7, 24) and choice not in (12, 19, 20):
+        if choice in range(7, 24) and choice not in (11, 12, 13, 14, 15, 16, 17, 19, 20):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
@@ -571,11 +571,23 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             registry, statuses = _run_camera_operation(
                 ui, choice, app_root, bootstrap, ui_module, registry, statuses,
                 selected=selected)
+        elif choice == 11:
+            _timed_operation(ui, "Input shaper analysis", lambda: _shaper_analysis_action(
+                ui, app_root, bootstrap))
         elif choice == 12:
             _timed_operation(ui, "Timelapse operation", lambda: _timelapse_action(
                 ui, app_root, bootstrap, selected=selected))
+        elif choice == 13:
+            _timed_operation(ui, "HelixScreen preparation", lambda: _helixscreen_plan(ui))
+        elif choice == 14:
+            _timed_operation(ui, "Entware operation",
+                             lambda: _entware_action(ui, app_root, bootstrap))
+        elif choice in (15, 16):
+            _timed_operation(ui, "Companion preparation", lambda: _companion_review(
+                ui, app_root, bootstrap, "octoeverywhere" if choice == 15 else "mobileraker"))
         elif choice == 17:
-            ui.status("WARN", "Local Git backup is locked until a trusted Git dependency is available.")
+            _timed_operation(ui, "GitHub Configuration Backup",
+                             lambda: _github_action(ui, app_root, bootstrap))
         elif choice == 19:
             _timed_operation(ui, "Configuration backup",
                              lambda: _config_backup_action(ui, app_root, bootstrap))
@@ -614,6 +626,320 @@ def _verified_core_component(app_root, bootstrap, registry, relative):
     if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
         raise RuntimeError("The required Helper Script component differs from ownership.")
     return load_installed(path, "stock_first_" + relative.replace("/", "_").replace("-", "_"))
+
+
+def _read_managed_registry(app_root, bootstrap):
+    path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+    bootstrap.secure_file(path)
+    registry = bootstrap.load_json_unique(path)
+    bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+    return registry
+
+
+def _helixscreen_plan(ui):
+    """Prepare a separate-desktop command without connecting or changing the printer."""
+    try:
+        # The menu engine verifies the installed helper before use.
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bootstrap = _load_operation_engine(root)
+        registry = _read_managed_registry(root, bootstrap)
+        plan = _verified_core_component(root, bootstrap, registry, "scripts/stock-first-helixscreen-plan.py")
+        ui.line("HelixScreen on the printer would replace native screen and AI functions.")
+        ui.line("For a separate Linux x86_64 desktop, enter the printer hostname or IP.")
+        host = ui._read()
+        if not host or not host.strip():
+            return
+        import shlex
+        endpoint = plan.moonraker_endpoint(host.strip())
+        ui.line("Run on the separate desktop after installing upstream HelixScreen:")
+        ui.line(shlex.join(["helix-screen", "--moonraker", endpoint]))
+        ui.line("The native screen stays unchanged. Desktop authentication and parity remain unverified.")
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("WARN", str(error))
+
+
+def _entware_action(ui, app_root, bootstrap):
+    try:
+        registry = _read_managed_registry(app_root, bootstrap)
+        entware = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-entware.py")
+        recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        feature = registry["features"].get("entware")
+        if not entware.compatible():
+            raise ValueError("The private Entware runtime requires ARMv7 Linux.")
+        if feature:
+            ui.line("Entware actions: update/repair, remove, cancel")
+            action = _read_feature_action(ui, ("update", "repair", "remove"))
+        else:
+            action = "install"
+        if action in (None, "cancel"):
+            return
+        if action == "remove":
+            manager.transact_static_feature("remove", "entware")
+            ui.status("OK", "Private Entware removed; user backups remain.")
+            return
+        ui.line("Package selection: base or git (base plus Git).")
+        selection = _read_feature_action(ui, ("base", "git"))
+        if selection in (None, "cancel"):
+            return
+        if not ui.confirm("Download and verify the pinned Entware packages into the private Helper "
+                          "Script environment? System /opt and native packages remain unchanged."):
+            return
+        files = entware.build_payloads(selection == "git")
+        manager.transact_static_feature("install" if action == "install" else "update",
+            "entware", version="1.0.0", files=files, confirm=lambda _message: True)
+        ui.status("OK", "Private Entware packages verified and installed.")
+    except Exception as error:
+        ui.status("FAIL", "Entware operation did not complete.")
+        ui.status("WARN", str(error))
+
+
+def _companion_review(ui, app_root, bootstrap, feature):
+    """Present the prepared upstream launch plan without starting a service."""
+    try:
+        registry = _read_managed_registry(app_root, bootstrap)
+        companion = _verified_core_component(app_root, bootstrap, registry,
+                                            "scripts/stock-first-companions.py")
+        feature_root = os.path.join(app_root, "features", feature)
+        state = os.path.join(os.path.dirname(app_root), "stock-first-companion-data", feature)
+        plan = companion.launch_plan(feature, feature_root, state)
+        ui.status("INFO", "Pinned upstream source: " + companion.SPECS[feature]["revision"])
+        ui.status("INFO", "Prepared isolated launch arguments: " + " ".join(plan["argv"][:3]))
+        ui.status("WARN", "Activation is blocked until a complete ARMv7 wheel set, isolated "
+                  "runtime and native authentication are verified. No service was started.")
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("WARN", str(error))
+
+
+def _github_action(ui, app_root, bootstrap):
+    """Manage a private repository connection and the optional owned scheduler."""
+    import hashlib
+    import getpass
+    import warnings
+    try:
+        registry = _read_managed_registry(app_root, bootstrap)
+        def component(path):
+            return _verified_core_component(app_root, bootstrap, registry, path)
+        gh = component("scripts/stock-first-github-backup.py")
+        entware = component("scripts/stock-first-entware.py")
+        recovery = component("scripts/stock-first-recovery.py")
+        service = component("scripts/stock-first-feature-service.py")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        feature = registry["features"].get("github-backup")
+        action = "setup"
+        if feature:
+            ui.line("GitHub backup actions: setup, backup, history, recover, automatic, "
+                    "disable, settings, disconnect, cancel")
+            action = _read_feature_action(ui, ("setup", "backup", "history", "recover",
+                                                "automatic", "disable", "settings", "disconnect"))
+        if action in (None, "cancel"):
+            return
+        if action == "disable":
+            with service.feature_profile("github-backup"):
+                life = service.FluiddLifecycle(app_root, manager)
+                if life.disable():
+                    ui.status("OK", "Automatic GitHub backups disabled.")
+            return
+        if action == "disconnect":
+            with service.feature_profile("github-backup"):
+                life = service.FluiddLifecycle(app_root, manager)
+                if life.remove():
+                    ui.status("OK", "Connection removed. Local and remote history remain.")
+            return
+        if action in ("setup", "settings"):
+            ent = registry["features"].get("entware")
+            if not ent or not entware.compatible():
+                raise ValueError("Install Option 14 with its Git package first.")
+            manager._verify_feature_scope("entware")
+            manifest = next((e for e in ent["owned_paths"] if e["path"] == entware.MANIFEST), None)
+            if not manifest or json.loads(entware._owned_bytes(app_root, manifest)).get(
+                    "packages") != list(entware.GIT):
+                raise ValueError("Install Option 14 with its Git package first.")
+            ui.line("Enter the HTTPS URL of your private GitHub repository, initialized with a README.")
+            url = ui._read()
+            if not url:
+                return
+            gh.repository(url.strip())
+            if not ui.confirm("Verify access to this private repository with a fine-grained GitHub "
+                              "token? No configuration will be uploaded during setup."):
+                return
+            if not sys.stdin.isatty():
+                raise ValueError("A private interactive terminal is required for the token.")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                token = getpass.getpass("Repository-scoped GitHub token: ")
+            client = gh.GitHub(url.strip(), token)
+            client.verify_private()
+            old_config = gh.connection(app_root, bootstrap, registry)[0] if feature else None
+            config = {"url": url.strip(), "interval_minutes": (
+                old_config["interval_minutes"] if old_config else 1440),
+                "on_change": old_config["on_change"] if old_config else False}
+            values = {"settings.json": json.dumps(gh.settings(config), sort_keys=True).encode(),
+                      "credentials.json": json.dumps({"token": token}).encode()}
+            source = os.path.join(app_root, "scripts", "stock-first-github-backup.py")
+            with open(source, "rb") as stream:
+                values["server.py"] = stream.read()
+            entry = next(e for e in registry["features"][bootstrap.CORE_FEATURE_ID]["owned_paths"]
+                         if e["path"] == "scripts/stock-first-github-backup.py")
+            if hashlib.sha256(values["server.py"]).hexdigest() != entry["sha256"]:
+                raise ValueError("Backup service source changed.")
+            identity = hashlib.sha256(b"stock-first-github-backup-v1").hexdigest()
+            values["manifest.json"] = json.dumps({"schema": 1, "version": "1.0.0",
+                                                   "package_sha256": identity}).encode()
+            files = {"features/github-backup/" + name: (data, hashlib.sha256(data).hexdigest(), 0o600)
+                     for name, data in values.items()}
+            with service.feature_profile("github-backup"):
+                life = service.FluiddLifecycle(app_root, manager)
+                active = bool(feature and feature.get("transaction_state") == "active")
+                if active and not life.disable(confirm=lambda _message: True):
+                    return
+                manager.transact_static_feature("update" if feature else "install",
+                    "github-backup", version="1.0.0", files=files, confirm=lambda _message: True)
+                if active:
+                    life.activate(confirm=lambda _message: True)
+            ui.status("OK", "Private repository access verified and connection saved. "
+                      "No backup uploaded.")
+            return
+        config, client = gh.connection(app_root, bootstrap, registry)
+        if action == "backup":
+            if not ui.confirm("Create a private local Git backup and upload only the supported "
+                              "non-sensitive numeric settings to your private repository?"):
+                return
+            backup = component("scripts/stock-first-config-backup.py")
+            git = component("scripts/stock-first-git-backup.py")
+            baseline = component("scripts/integrity/stock-baseline.py")
+            local, result = gh.run_backup(app_root, bootstrap, recovery, backup, git, entware, baseline)
+            ui.status("INFO", "Local history: " + ("created" if local else "unchanged"))
+            ui.status("WARN" if result.startswith(("remote unavailable", "remote skipped")) else "OK",
+                      "GitHub: " + result)
+        elif action in ("history", "recover"):
+            ui.line("Choose local or github backup history, or cancel.")
+            origin = _read_feature_action(ui, ("local", "github"))
+            if origin in (None, "cancel"):
+                return
+            git = component("scripts/stock-first-git-backup.py")
+            if origin == "local":
+                commits = [entry["commit"] for entry in git.github_history(os.path.dirname(app_root))]
+            else:
+                if not ui.confirm("Read the private GitHub backup history?"):
+                    return
+                history = client.history()
+                commits = [item["sha"] for item in history if isinstance(item, dict) and
+                           isinstance(item.get("sha"), str) and gh.SHA.fullmatch(item["sha"])]
+            if not commits:
+                ui.status("INFO", "No backups found in the selected history.")
+                return
+            for index, commit in enumerate(commits, 1):
+                ui.line("{}  {}".format(index, commit))
+            if action == "recover" and commits:
+                ui.line("Select a commit number to import a sanitized review archive, or Enter to cancel.")
+                answer = ui._read()
+                if not answer or not answer.strip().isdigit() or not 1 <= int(answer) <= len(commits):
+                    return
+                if origin == "local":
+                    with bootstrap.operation_lock(os.path.dirname(app_root)):
+                        manager._require_no_owned_exchange()
+                        manager._verify_feature_scope("entware")
+                        payload = {"format": gh.FORMAT, "files": git.read_github_history(
+                            os.path.dirname(app_root), int(answer), lambda stage: entware.git_sandbox(
+                                app_root, registry, stage))}
+                    gh.validate_payload(payload)
+                else:
+                    payload = client.read(commits[int(answer) - 1])
+                if payload is None:
+                    raise ValueError("The selected commit has no supported snapshot.")
+                if ui.confirm("Import these sanitized settings for selective review in Option 20? "
+                              "No native configuration will be changed."):
+                    backup = component("scripts/stock-first-config-backup.py")
+                    baseline = component("scripts/integrity/stock-baseline.py")
+                    path = gh.import_review(payload, os.path.dirname(app_root), backup,
+                                            baseline._rename_noreplace)
+                    ui.status("OK", "Private review archive created: " + path)
+        elif action == "automatic":
+            ui.line("Enter an interval in minutes (15–10080), or Enter to cancel.")
+            answer = ui._read()
+            if not answer or not answer.strip().isdigit():
+                return
+            config["interval_minutes"] = int(answer)
+            config["on_change"] = ui.confirm("Also back up after a detected configuration change?")
+            gh.settings(config)
+            if not ui.confirm("Enable automatic local backups and private GitHub synchronization "
+                              "at the selected interval, starting with an immediate backup?"):
+                return
+            with service.feature_profile("github-backup"):
+                life = service.FluiddLifecycle(app_root, manager)
+                if feature.get("transaction_state") == "active":
+                    life.disable(confirm=lambda _message: True)
+                files = {}
+                for item in feature["owned_paths"]:
+                    name = item["path"].split("/")[-1]
+                    relative = item["path"]
+                    bootstrap.reject_symlink_components(os.path.join(app_root, *relative.split("/")))
+                    if bootstrap._registry_entry(app_root, relative) != item:
+                        raise ValueError("Backup settings changed.")
+                    if name == "settings.json":
+                        data = json.dumps(config, sort_keys=True).encode()
+                    else:
+                        with open(os.path.join(app_root, *relative.split("/")), "rb") as stream:
+                            data = stream.read()
+                        if hashlib.sha256(data).hexdigest() != item["sha256"]:
+                            raise ValueError("Backup settings changed.")
+                    files[item["path"]] = (data, hashlib.sha256(data).hexdigest(), item["mode"])
+                manager.transact_static_feature("update", "github-backup", version="1.0.0",
+                                                files=files, confirm=lambda _message: True)
+                life.activate(confirm=lambda _message: True)
+            ui.status("OK", "Automatic backup service enabled.")
+        if feature and feature.get("transaction_state") == "active":
+            ui.status("INFO", "Automatic backup is enabled.")
+    except Exception:
+        # Exception messages may originate from credential handling or a remote API.
+        ui.status("FAIL", "GitHub backup did not complete. Check the private repository, "
+                  "scoped token, Entware Git and native idle safeguards.")
+
+
+def _shaper_analysis_action(ui, app_root, bootstrap):
+    """Review existing measurements only. No Klipper commands are issued."""
+    try:
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.secure_file(registry_path)
+        registry = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+        analysis = _verified_core_component(
+            app_root, bootstrap, registry, "scripts/stock-first-shaper-analysis.py")
+        names = analysis.list_exports()
+        if not names:
+            ui.status("WARN", "No supported existing Klipper PSD exports were found in /tmp.")
+            return
+        ui.line("Existing measurements only. No motion or calibration will be started.")
+        for index, name in enumerate(names, 1):
+            ui.line("{}  {}".format(index, name))
+        ui.line("Select one or two export numbers separated by a comma, or press Enter to cancel.")
+        answer = ui._read()
+        if not answer or not answer.strip():
+            return
+        parts = [part.strip() for part in answer.split(",")]
+        if (len(parts) not in (1, 2) or not all(part.isdigit() for part in parts) or
+                len(set(parts)) != len(parts) or
+                any(not 1 <= int(part) <= len(names) for part in parts)):
+            raise ValueError("Select one or two different listed exports.")
+        exports = [(names[int(part) - 1], analysis.read_export("/tmp", names[int(part) - 1]))
+                   for part in parts]
+        if len(exports) == 2:
+            comparison = analysis.compare(exports[0][1], exports[1][1])
+            ui.status("INFO", "Peak difference: {:.1f} Hz".format(comparison["peak_difference_hz"]))
+        for name, rows in exports:
+            result = analysis.analyze(rows)
+            ui.status("INFO", "{}: peak {:.1f} Hz".format(name, result["peak_hz"]))
+            for item in result["comparisons"]:
+                ui.status("INFO", ("{} at {} Hz, modeled residual {:.1%}, "
+                    "time spread {:.1f} ms").format(item["type"], item["frequency_hz"],
+                        item["residual_power_fraction"], item["time_spread_ms"]))
+        if ui.confirm("Save a private HTML comparison report? Native settings will remain unchanged."):
+            path = analysis.save_report(exports, os.path.dirname(app_root))
+            ui.status("OK", "Private report saved to " + path)
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("FAIL", "Input shaper analysis could not be completed.")
+        ui.status("WARN", str(error))
 
 
 def _config_backup_action(ui, app_root, bootstrap, versioned=False):

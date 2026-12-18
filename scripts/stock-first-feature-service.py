@@ -48,6 +48,10 @@ PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
 PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
 PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
 FEATURE_PROFILES = {
+    "github-backup": {
+        "label": "GitHub Backup", "version": "1.0.0", "port": 0, "start": 99, "stop": 15,
+        "package_sha256": hashlib.sha256(b"stock-first-github-backup-v1").hexdigest(),
+    },
     "timelapse-standalone": {
         "label": "Timelapse", "version": "2.1.0", "port": 4411,
         "start": 98, "stop": 13,
@@ -103,6 +107,8 @@ def configure_feature(feature_id):
     SERVER_REL = FEATURE_REL + "/server.py"
     MANIFEST_REL = FEATURE_REL + "/manifest.json"
     RECOVERY_SERVER_REL = "scripts/stock-first-feature-payload/{}-server.py".format(feature_id)
+    if feature_id == "github-backup":
+        RECOVERY_SERVER_REL = "scripts/stock-first-github-backup.py"
     RUNTIME_PORT = profile["port"]
     EXPECTED_PACKAGE_SHA256 = profile["package_sha256"]
     PROCD_INIT = "/etc/init.d/stock-first-" + feature_id
@@ -112,6 +118,9 @@ def configure_feature(feature_id):
     elif feature_id == "mainsail":
         PROCD_START_LINK = "/etc/rc.d/S96stock-first-mainsail"
         PROCD_STOP_LINK = "/etc/rc.d/K11stock-first-mainsail"
+    elif feature_id == "github-backup":
+        PROCD_START_LINK = "/etc/rc.d/S99stock-first-github-backup"
+        PROCD_STOP_LINK = "/etc/rc.d/K15stock-first-github-backup"
     elif feature_id == "timelapse-standalone":
         PROCD_START_LINK = "/etc/rc.d/S98stock-first-timelapse-standalone"
         PROCD_STOP_LINK = "/etc/rc.d/K13stock-first-timelapse-standalone"
@@ -334,6 +343,12 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
     registry = _wait_for_fluidd_dependencies(app_root)
     if not registry:
         return 0
+    if FEATURE_ID == "github-backup":
+        for name in ("server.py", "settings.json", "credentials.json", "manifest.json"):
+            _feature_owned_source(registry, app_root, FEATURE_ID, FEATURE_REL + "/" + name)
+        executable = os.path.realpath(python)
+        os.execv(executable, [executable, "-B", os.path.join(app_root, SERVER_REL),
+                             "--serve", "--feature-root", os.path.join(app_root, FEATURE_REL)])
     if FEATURE_ID == "fluidd":
         bootstrap = _load_bootstrap_module(app_root)
         feature = registry["features"].get("fluidd", {})
@@ -1685,6 +1700,8 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
         if not verified_transaction:
             for item in feature["service_resources"]:
                 _verify_procd_entry_metadata(item)
+        if FEATURE_ID == "github-backup":
+            return len(_github_processes(app_root, include_supervisor=False)) == 1
         if FEATURE_ID == "fluidd":
             return _fluidd_route_is_healthy(
                 app_root, bootstrap, registry, verify_content=False)
@@ -2348,7 +2365,9 @@ def camera_ports_available(*, socket_factory=socket.socket):
 
 def _verify_procd_stopped(app_root):
     """Verify the exact supervised process and camera listeners are gone."""
-    if FEATURE_ID == "fluidd":
+    if FEATURE_ID == "github-backup":
+        matches = _github_processes(app_root, include_supervisor=True)
+    elif FEATURE_ID == "fluidd":
         matches = _find_fluidd_route_supervisors(
             app_root, verify_executable_content=False)
     else:
@@ -2361,6 +2380,29 @@ def _verify_procd_stopped(app_root):
         raise FeatureError(
             "A registered Camera Support listener remains after procd stop")
     return True
+
+
+def _github_processes(app_root, include_supervisor=False, proc_root="/proc"):
+    """Match only the exact root-owned headless worker or its startup supervisor."""
+    python = os.path.realpath("/usr/bin/python3")
+    expected = [python, "-B", os.path.join(app_root, "features", "github-backup", "server.py"),
+                "--serve", "--feature-root", os.path.join(app_root, "features", "github-backup")]
+    supervisor = ["/usr/bin/python3", "-B", os.path.join(app_root, "scripts", "stock-first-feature-service.py"),
+                  "--supervise-github-backup"]
+    matches = []
+    for pid in os.listdir(proc_root):
+        if not pid.isdigit():
+            continue
+        try:
+            argv = _proc_argv(int(pid), proc_root)
+        except FeatureError:
+            continue
+        if argv == expected or include_supervisor and argv == supervisor:
+            record = _proc_record(int(pid), proc_root, verify_executable_content=False, argv=argv)
+            if record["uid"] != 0 or record["executable"] != python:
+                raise FeatureError("The GitHub backup process identity differs.")
+            matches.append(record)
+    return matches
 
 
 def _wait_camera_procd_stopped(app_root, *, clock=time.monotonic,
@@ -3510,6 +3552,7 @@ def main(argv=None):
     modes.add_argument("--supervise-camera", action="store_true")
     modes.add_argument("--check-timelapse-standalone-enabled", action="store_true")
     modes.add_argument("--supervise-timelapse-standalone", action="store_true")
+    modes.add_argument("--supervise-github-backup", action="store_true")
     modes.add_argument("--restore-fluidd-route", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -3519,6 +3562,8 @@ def main(argv=None):
             configure_feature("camera")
         if args.check_timelapse_standalone_enabled or args.supervise_timelapse_standalone:
             configure_feature("timelapse-standalone")
+        if args.supervise_github_backup:
+            configure_feature("github-backup")
         if args.restore_fluidd_route:
             configure_feature("fluidd")
             restore_registered_fluidd_route()

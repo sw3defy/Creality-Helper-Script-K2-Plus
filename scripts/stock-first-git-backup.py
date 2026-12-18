@@ -12,6 +12,7 @@ import time
 import zipfile
 
 DIRECTORY = "stock-first-git-backups"
+GITHUB_DIRECTORY = "stock-first-github-local-history"
 REF = "refs/heads/config-history"
 MAX_BUNDLE = 128 * 1024 * 1024
 MAX_SNAPSHOTS = 100
@@ -114,10 +115,102 @@ def _import_stream(archive, stream, parent):
         stream.write(b"\ndone\n")
 
 
+def github_history(udisk_root):
+    """List verified metadata from the separate sanitized history, without network access."""
+    root = os.path.join(udisk_root, GITHUB_DIRECTORY)
+    if not os.path.lexists(root):
+        return []
+    _private_directory(root)
+    names = sorted(os.listdir(root))
+    if (len(names) > MAX_SNAPSHOTS or
+            names != ["{:08d}".format(i) for i in range(1, len(names) + 1)]):
+        raise RuntimeError("The private Git history has unexpected entries.")
+    result = []
+    for name in names:
+        folder = os.path.join(root, name)
+        _private_directory(folder)
+        if set(os.listdir(folder)) != {"history.bundle", "manifest.json"}:
+            raise RuntimeError("A private Git history entry is incomplete.")
+        meta = json.loads(_private_read(os.path.join(folder, "manifest.json"), 4096))
+        if (not isinstance(meta, dict) or set(meta) != {"schema", "sequence", "commit", "bundle_sha256"}
+                or meta["schema"] != 1 or meta["sequence"] != int(name)
+                or not isinstance(meta["commit"], str) or not HEX.fullmatch(meta["commit"])
+                or not isinstance(meta["bundle_sha256"], str) or not SHA.fullmatch(meta["bundle_sha256"])):
+            raise RuntimeError("A private Git history entry is invalid.")
+        result.append(meta)
+    return result
+
+
+def read_github_history(udisk_root, sequence, sandbox):
+    """Read a verified sanitized snapshot using the private, network-disabled Git runtime."""
+    history = github_history(udisk_root)
+    if type(sequence) is not int or not 1 <= sequence <= len(history):
+        raise ValueError("Select an existing private history entry.")
+    meta = history[sequence - 1]
+    path = os.path.join(udisk_root, GITHUB_DIRECTORY, "{:08d}".format(sequence), "history.bundle")
+    data = _private_read(path, MAX_BUNDLE)
+    if hashlib.sha256(data).hexdigest() != meta["bundle_sha256"]:
+        raise RuntimeError("The private Git bundle failed verification.")
+    with tempfile.TemporaryDirectory(prefix="stock-first-git-read-") as stage:
+        enter = sandbox(stage)
+        bundle = os.path.join(stage, "history.bundle")
+        with open(bundle, "xb") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(data)
+        env = {"PATH": "/opt/bin", "HOME": "/", "TMPDIR": "/tmp", "LC_ALL": "C",
+               "GIT_EXEC_PATH": "/opt/bin", "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_CONFIG_GLOBAL": "/opt/etc/stock-first-empty.gitconfig",
+               "GIT_CONFIG_SYSTEM": "/opt/etc/stock-first-empty.gitconfig",
+               "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file",
+               "GIT_NO_REPLACE_OBJECTS": "1"}
+        deadline = time.monotonic() + 15
+        def git(args):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("Private Git history read timed out.")
+            try:
+                result = subprocess.run(["/opt/bin/git", "-c", "gc.auto=0"] + args,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    env=env, preexec_fn=enter, timeout=remaining, check=False)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError("Private Git history read timed out.") from None
+            if result.returncode or len(result.stdout) > 2 * 1024 * 1024:
+                raise RuntimeError("Private Git history could not be read.")
+            return result.stdout
+        if git(["--version"]).strip() != b"git version 2.50.1":
+            raise RuntimeError("The private Git runtime version could not be verified.")
+        git(["init", "--bare", "--template=", "/repo"])
+        base = ["--git-dir", "/repo"]
+        if git(base + ["bundle", "list-heads", "/history.bundle"]).decode().splitlines() != [
+                meta["commit"] + " " + REF]:
+            raise RuntimeError("The private Git bundle head differs.")
+        git(base + ["bundle", "verify", "/history.bundle"])
+        git(base + ["bundle", "unbundle", "/history.bundle"])
+        commit = meta["commit"]
+        manifest = json.loads(git(base + ["show", commit + ":manifest.json"]))
+        entries = manifest.get("entries") if isinstance(manifest, dict) else None
+        if not isinstance(entries, dict) or len(entries) > 3:
+            raise RuntimeError("The private Git snapshot is invalid.")
+        files = {}
+        for name, entry in entries.items():
+            if name not in ("printer.cfg", "printer_params.cfg", "input_shaper.cfg") or not isinstance(entry, dict):
+                raise RuntimeError("The private Git snapshot contains an unsupported file.")
+            content = git(base + ["show", commit + ":config/" + name])
+            if hashlib.sha256(content).hexdigest() != entry.get("sha256"):
+                raise RuntimeError("The private Git snapshot content differs.")
+            files[name] = content.decode("utf-8")
+        return files
+
+
 def create_git_backup(udisk_root, source_directory, backup, rename_noreplace,
-                      seconds=15, progress=None):
+                      seconds=15, progress=None, sandbox=None, snapshot_callback=None,
+                      skip_unchanged=False, snapshot_transform=None, directory=DIRECTORY):
     """Publish a new private full bundle. Never contact a remote or modify source."""
-    executable = git_executable()
+    if directory not in (DIRECTORY, GITHUB_DIRECTORY):
+        raise ValueError("Invalid private Git history directory.")
+    if directory == GITHUB_DIRECTORY and snapshot_transform is None:
+        raise ValueError("GitHub history requires sanitized snapshots.")
+    executable = "/opt/bin/git" if sandbox else git_executable()
     deadline = time.monotonic() + seconds
 
     def remaining():
@@ -129,13 +222,13 @@ def create_git_backup(udisk_root, source_directory, backup, rename_noreplace,
     root_fd = backup._open_directory(udisk_root)
     try:
         try:
-            os.mkdir(DIRECTORY, 0o700, dir_fd=root_fd)
+            os.mkdir(directory, 0o700, dir_fd=root_fd)
             os.fsync(root_fd)
         except FileExistsError:
             pass
     finally:
         os.close(root_fd)
-    root = os.path.join(udisk_root, DIRECTORY)
+    root = os.path.join(udisk_root, directory)
     root_info = _private_directory(root)
     names = sorted(os.listdir(root))
     if (len(names) >= MAX_SNAPSHOTS or
@@ -162,23 +255,44 @@ def create_git_backup(udisk_root, source_directory, backup, rename_noreplace,
         parent = meta["commit"]
 
     with tempfile.TemporaryDirectory(prefix=".stage-", dir=root) as stage:
+        enter = sandbox(stage) if sandbox else None
         repo = os.path.join(stage, "repo")
+        if sandbox and previous:
+            copied = os.path.join(stage, "previous.bundle")
+            with open(copied, "xb") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(_private_read(previous, MAX_BUNDLE))
+            if _private_read(copied, MAX_BUNDLE, digest=True) != meta["bundle_sha256"]:
+                raise RuntimeError("The private Git input changed.")
+            previous = copied
         env = {"PATH": "/usr/bin:/bin", "HOME": stage, "LC_ALL": "C",
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
                "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_TERMINAL_PROMPT": "0",
                "GIT_ALLOW_PROTOCOL": "file", "GIT_NO_REPLACE_OBJECTS": "1"}
+        if sandbox:
+            env.update({"PATH": "/opt/bin", "HOME": "/", "TMPDIR": "/tmp",
+                        "GIT_EXEC_PATH": "/opt/bin",
+                        "GIT_CONFIG_GLOBAL": "/opt/etc/stock-first-empty.gitconfig",
+                        "GIT_CONFIG_SYSTEM": "/opt/etc/stock-first-empty.gitconfig"})
 
         def git(args, stdin=subprocess.DEVNULL):
+            if sandbox:
+                args = [("/" + os.path.relpath(arg, stage).replace(os.sep, "/"))
+                        if isinstance(arg, str) and arg.startswith(stage + os.sep) else arg
+                        for arg in args]
             try:
                 result = subprocess.run([executable, "-c", "gc.auto=0"] + args, stdin=stdin,
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                        env=env, timeout=remaining(), check=False)
+                                        env=env, timeout=remaining(), check=False,
+                                        **({"preexec_fn": enter} if enter else {}))
             except subprocess.TimeoutExpired:
                 raise RuntimeError("Git backup exceeded its operation time limit.") from None
             if result.returncode:
                 raise RuntimeError("The local Git backup operation failed.")
             return result.stdout.strip()
 
+        if sandbox and git(["--version"]) != b"git version 2.50.1":
+            raise RuntimeError("The private Git runtime version could not be verified.")
         git(["init", "--bare", "--template=", repo])
         base = ["--git-dir", repo]
         if previous:
@@ -196,6 +310,19 @@ def create_git_backup(udisk_root, source_directory, backup, rename_noreplace,
 
         snapshot = backup.create_backup(stage, source_directory, rename_noreplace,
                                         progress=snapshot_progress)
+        if snapshot_callback:
+            snapshot_callback(snapshot)
+        if snapshot_transform:
+            snapshot = snapshot_transform(snapshot, stage)
+        if skip_unchanged and parent:
+            def content_identity(manifest):
+                return {name: {k: v for k, v in entry.items() if k != "mtime_ns"}
+                        for name, entry in manifest["entries"].items()}
+            with zipfile.ZipFile(snapshot) as archive:
+                current = json.loads(archive.read("manifest.json"))
+            previous_manifest = json.loads(git(base + ["show", parent + ":manifest.json"]))
+            if content_identity(current) == content_identity(previous_manifest):
+                return None
         stream_path = os.path.join(stage, "import")
         with open(stream_path, "xb") as stream:
             os.chmod(stream_path, 0o600)

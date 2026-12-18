@@ -1,3 +1,9 @@
+## v79 offline functional development — 18 December 2026
+
+The [functional review](../v79-functional-review.md) describes the consolidated
+offline candidate, the Option 17 GitHub amendment and remaining blockers.
+Installed v76 is unchanged. No physical validation was performed.
+
 ## v78 documentation publication — 18 December 2026
 
 The public README [PR 25](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/25)

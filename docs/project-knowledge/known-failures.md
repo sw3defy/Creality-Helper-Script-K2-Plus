@@ -1,3 +1,13 @@
+## v79 outstanding compatibility limits — 18 December 2026
+
+On-printer HelixScreen remains blocked by upstream native screen and AI changes.
+OctoEverywhere and Mobileraker have pinned source and launch plans, but lack a
+verified complete ARMv7 dependency bundle and target execution evidence. Do not
+mark their services installed or healthy. Option 11 compares separate
+single-dataset PSD exports; multi-dataset formats remain unsupported. Option 17 remote
+history deliberately excludes unsupported fields and files. Native Option 20
+application remains blocked until an exact safe target is approved.
+
 ## v78 remaining limitations — 18 December 2026
 
 No native restore target is approved and native CFS idle is not verified.

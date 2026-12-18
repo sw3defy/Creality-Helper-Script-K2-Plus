@@ -1,3 +1,13 @@
+## Current offline development — Core 0.3.76-dev / Recovery v79
+
+Public installation remains disabled. The installed v76 baseline is unchanged.
+The [functional review](docs/v79-functional-review.md) records the current
+menu, limitations and Option 17 private GitHub backup setup. Option 17 uses
+optional Entware Git and uploads only allowlisted, reconstructed settings after
+explicit private-repository authorization. Option 19 remains independent.
+Options 13, 15 and 16 retain the documented compatibility limits. No physical
+acceptance or live GitHub backup has been performed for v79.
+
 ## Current offline candidate — 18 December 2026
 
 Core 0.3.75-dev / recovery v78 extends Option 20 with private comparisons and

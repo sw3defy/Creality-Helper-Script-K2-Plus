@@ -1,3 +1,14 @@
+## v79 focused offline checks — 18 December 2026
+
+The focused Linux run passed 13 tests for PSD analysis, isolated companion
+plans, Entware boundaries, private GitHub verification, sanitization, local
+Git history and v76-to-v79 recovery migration. A further exact service-profile
+check passed. The UI suite passed 48 tests. Synthetic GitHub responses and a
+local Git repository were used. No printer connection or live upload occurred.
+Public Entware package downloads matched their pinned hashes on the development
+computer. Target ARMv7 execution remains unverified. HFR remains 0/3 for this
+development assignment. The normal CI result is recorded with publication.
+
 ## v78 final offline validation — 18 December 2026
 
 Final focused v78 build-guard checks passed 9 tests on Linux. These cover live

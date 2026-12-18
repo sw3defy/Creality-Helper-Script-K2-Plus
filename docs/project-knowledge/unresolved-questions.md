@@ -1,3 +1,12 @@
+## v79 remaining acceptance — 18 December 2026
+
+Verify the private Entware Git runtime and Option 17 lifecycle on the target only
+under separate authorization. Establish a complete compatible ARMv7 wheel set,
+native authentication and safe service behavior before enabling Options 15–16.
+HelixScreen on-printer use requires a way to preserve native screen and AI.
+Timelapse recording/export await a normal authorized print. No new physical
+operation is authorized by this offline assignment.
+
 ## v78 remaining acceptance — 18 December 2026
 
 Confirm a specific safe native restore target and live activity predicate

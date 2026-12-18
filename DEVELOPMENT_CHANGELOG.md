@@ -1,3 +1,16 @@
+## Core 0.3.76-dev / Recovery v79 — offline functional work
+
+- Retired owner-approved Option 09. Native pause, meshing, purge and CFS remain
+  unchanged. Added read-only existing-PSD analysis and private reports to 11.
+- Added a private pinned Entware package environment for 14, with optional Git.
+  Option 17 uses it for opt-in private GitHub synchronization, sanitized local
+  history, scheduled backups and selective review through Option 20.
+- Added separate-desktop HelixScreen planning and pinned companion launch and
+  dependency-review preparation. On-printer HelixScreen and both companion
+  services remain blocked pending the documented compatibility evidence.
+- No printer deployment, native changes or external account operations occurred.
+  See [the review](docs/v79-functional-review.md) for boundaries and setup.
+
 ## Core 0.3.75-dev / recovery v78 — offline
 
 - Added bounded private restore diffs and an exact-policy, journaled selective

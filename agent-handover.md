@@ -1,3 +1,12 @@
+# Active writer — Codex
+
+- Branch `development/stock-first`, starting at `399e8c0a2b6775aee3a55b6591d35e0d94dacf4f`; local and remote match, tracked tree clean.
+- Assignment: complete remaining useful functionality offline. Only Option 09 is newly authorized for retirement. Retain 11 and 14. No printer contact or physical operations.
+- HFR 0/3 after HFR-007. No test, deployment or transaction in progress. Installed v76 remains unchanged.
+- Current checkpoint: v79 offline integration and focused checks are complete.
+  Publish source, verify CI and documentation deployment, record package identity,
+  then release the writer slot. No printer operation is authorized.
+
 # Handover — consolidated v78 offline candidate
 
 - Branch `development/stock-first`. Source `eba98185edf03f403cdf5af200196d746272139e`;

@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.75-dev"
+APP_VERSION = "0.3.76-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -44,6 +44,11 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-config-backup.py": "scripts/stock-first-config-backup.py",
     "scripts/stock-first-config-restore.py": "scripts/stock-first-config-restore.py",
     "scripts/stock-first-git-backup.py": "scripts/stock-first-git-backup.py",
+    "scripts/stock-first-entware.py": "scripts/stock-first-entware.py",
+    "scripts/stock-first-github-backup.py": "scripts/stock-first-github-backup.py",
+    "scripts/stock-first-shaper-analysis.py": "scripts/stock-first-shaper-analysis.py",
+    "scripts/stock-first-companions.py": "scripts/stock-first-companions.py",
+    "tools/helixscreen_remote_plan.py": "scripts/stock-first-helixscreen-plan.py",
     "scripts/stock-first-timelapse.py": "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
     "scripts/stock-first-mounts.py": "scripts/stock-first-feature-payload/fluidd-mounts.py",
@@ -93,6 +98,13 @@ FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
 FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
 FLUIDD_PUBLIC_PREFIX = "/tmp/stock-first-fluidd-"
 PROCD_FEATURE_RESOURCES = {
+    "github-backup": {
+        "/etc/init.d/stock-first-github-backup": ("file", 0o755, None),
+        "/etc/rc.d/S99stock-first-github-backup": ("symlink", 0o777,
+            "../init.d/stock-first-github-backup"),
+        "/etc/rc.d/K15stock-first-github-backup": ("symlink", 0o777,
+            "../init.d/stock-first-github-backup"),
+    },
     "timelapse-standalone": {
         "/etc/init.d/stock-first-timelapse-standalone": ("file", 0o755, None),
         "/etc/rc.d/S98stock-first-timelapse-standalone": ("symlink", 0o777,
@@ -1735,7 +1747,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v78"
+RECOVERY_STORE = "approved-recovery-v79"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1745,6 +1757,9 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-feature-service.py",
     "scripts/stock-first-config-backup.py",
     "scripts/stock-first-config-restore.py",
+    "scripts/stock-first-entware.py",
+    "scripts/stock-first-git-backup.py",
+    "scripts/stock-first-github-backup.py",
     "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-payload/timelapse-component.py",
     "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
@@ -1779,7 +1794,12 @@ V78_RESTORE_RECOVERY_SUPPORT = frozenset((
     "scripts/stock-first-config-backup.py",
     "scripts/stock-first-config-restore.py",
 ))
-V77_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - V78_RESTORE_RECOVERY_SUPPORT
+V79_RECOVERY_SUPPORT = frozenset((
+    "scripts/stock-first-entware.py", "scripts/stock-first-git-backup.py",
+    "scripts/stock-first-github-backup.py",
+))
+V78_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - V79_RECOVERY_SUPPORT
+V77_RECOVERY_SUPPORT = V78_RECOVERY_SUPPORT - V78_RESTORE_RECOVERY_SUPPORT
 V71_RECOVERY_SUPPORT = V77_RECOVERY_SUPPORT - STANDALONE_RECOVERY_SUPPORT
 LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
 
@@ -1789,7 +1809,10 @@ LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
 # update this impact map and its focused tests with that change.
 CORE_SERVICE_RUNTIME_IMPACTS = {
     "scripts/stock-first-feature-service.py": frozenset(
-        ("fluidd",)),
+        ("fluidd", "github-backup")),
+    "scripts/stock-first-github-backup.py": frozenset(("github-backup",)),
+    "scripts/stock-first-git-backup.py": frozenset(("github-backup",)),
+    "scripts/stock-first-entware.py": frozenset(("github-backup",)),
     "scripts/stock-first-mounts.py": frozenset(
         ("fluidd",)),
 }
@@ -1821,7 +1844,8 @@ def verify_retained_recovery(path, key, build_fingerprint):
     version = int(match.group(1))
     support = (LEGACY_RECOVERY_SUPPORT if version < 71 else
                V71_RECOVERY_SUPPORT if version == 71 else
-               V77_RECOVERY_SUPPORT if version < 78 else frozenset(RECOVERY_SUPPORT))
+               V77_RECOVERY_SUPPORT if version < 78 else
+               V78_RECOVERY_SUPPORT if version == 78 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
@@ -2043,6 +2067,9 @@ def _validate_recovery_package_against_retained(package, current_store,
                 # not recognize the already installed standalone timelapse.
                 # Preserve a retained v74 if present; never overwrite it.
                 (73, 75, "0.3.70-dev", "0.3.72-dev"),
+                # v78 was an offline candidate; v77 can also be the active
+                # baseline on a separately accepted installation.
+                (77, 79, "0.3.74-dev", "0.3.76-dev"),
             }
             transition = (current_number, candidate_number,
                           current_manifest.get("core_version"), package["core_version"])
@@ -2062,12 +2089,15 @@ def _validate_recovery_package_against_retained(package, current_store,
                 raise RuntimeError(
                     "The intermediate recovery version does not preserve the approved stock references.")
     elif (current_number, candidate_number, current_manifest.get("core_version"),
-          package["core_version"]) == (70, 73, "0.3.67-dev", "0.3.70-dev"):
+          package["core_version"]) in ((70, 73, "0.3.67-dev", "0.3.70-dev"),
+                                       (76, 79, "0.3.73-dev", "0.3.76-dev")):
         # v71 and v72 may have been published without being installed. Preserve
         # each retained bridge and verify its reference identity before advancing.
         if current_manifest.get("schema") != 2:
             raise RuntimeError("The installed recovery is not version-bound.")
-        for number, version in ((71, "0.3.68-dev"), (72, "0.3.69-dev")):
+        bridges = (((71, "0.3.68-dev"), (72, "0.3.69-dev")) if current_number == 70 else
+                   ((77, "0.3.74-dev"), (78, "0.3.75-dev")))
+        for number, version in bridges:
             bridge_store = "approved-recovery-v{}".format(number)
             bridge_path = os.path.join(library, bridge_store, key)
             reject_symlink_components(library)

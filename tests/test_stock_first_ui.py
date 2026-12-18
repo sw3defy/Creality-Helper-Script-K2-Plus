@@ -575,7 +575,7 @@ class StockFirstUITests(unittest.TestCase):
                          {31: "AVAILABLE", 32: "AVAILABLE"})
         self.assertEqual(choice, 2)
         text = output.getvalue()
-        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)) - {6, 7, 8, 10, 18, 21, 22, 23, 30})
+        self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)) - {6, 7, 8, 9, 10, 18, 21, 22, 23, 30})
         self.assertNotIn("Fans Control Macros", text)
         for title in ("01 / STOCK REFERENCE & RECOVERY LIBRARY",
                       "02 / STOCK MOONRAKER & WEB INTERFACES",
