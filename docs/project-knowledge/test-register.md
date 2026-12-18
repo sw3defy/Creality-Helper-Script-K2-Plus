@@ -6,6 +6,8 @@
 | Recovery migration | PASS, OFFLINE | Focused v70-to-v73 test covers absent and retained v71/v72 bridges, preservation and corrupt bridge rejection. |
 | Physical acceptance | NOT RUN | v72 was not deployed. The corrected candidate requires new authorization. No printer contact. |
 
+CI [50273640864](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50273640864) passed 628 tests on Python 3.9.25 (64.788 s) and 3.15.2 (65.228 s). Archive validation passed on Linux.
+
 HFR-006 remains complete; counter 0/3. The physical test assignment is
 interrupted pending the corrected package authorization.
 

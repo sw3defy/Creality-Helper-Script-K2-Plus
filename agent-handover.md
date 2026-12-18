@@ -1,6 +1,22 @@
-# Active writer — Codex
+# Handover — v73 automatic timelapse candidate
 
-Offline correction of v72 automatic timelapse defaults and encoder fallback. Preserve approved v72 bytes; replacement requires separate deployment authorization. No printer contact or hardware operations. Branch development/stock-first, starting 2873e0d.
+- Branch `development/stock-first`; source `90997d0eb379f5c4edd1908c48e619b9d12b67fa`.
+- [CI 50273640864](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50273640864)
+  passed 628 tests on both supported Python versions. The archive and exact
+  identities are in the [v73 candidate record](docs/v73-automatic-timelapse-candidate.md).
+- The approved v72 package was not installed. Source review found automatic
+  capture and rendering disabled by default and FFmpeg required at startup.
+  The separately versioned v73 correction preserves saved settings and permits
+  capture without libx264. No printer contact or hardware operation occurred.
+- Live panels, authentication, target encoder, recording, export and performance
+  remain unverified. HFR remains 0/3. No test or transaction is in progress.
+  Next action is owner review and separate authorization of the exact v73
+  package before any deployment. Option 13 remains locked because the on-printer
+  path conflicts with native screen and AI behavior.
+- All changed paths are included in the source and publication commits. Preserve
+  prior packages, references and user data.
+
+The Codex writer slot is released.
 
 # Handover — standalone timelapse candidate
 
