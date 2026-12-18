@@ -1,13 +1,25 @@
-# Active writer — Codex
+# Handover — v73 physical acceptance and v74 offline candidate
 
-The authorized v73 physical operation is complete. Installed Core 0.3.70-dev /
-recovery v73 remains active. The [physical report](docs/v73-physical-acceptance.md)
-records the frontend discovery defect and timing failures. Offline v74 work
-covers the proven bridge correction and private local Git backup. No further
-printer operations are authorized. Source publication and CI verification remain
-in progress; preserve all prior artifacts and retained recovery bundles.
+- Branch `development/stock-first`. Source `b3d89c4e17f6264cf7fd78af991db64e6c3777fc`.
+  The publication commit containing this handover includes the validated archive
+  and candidate record. No staged or unrelated untracked files are intended.
+- Installed Core 0.3.70-dev / recovery v73 remains active. The authorized
+  update and scoped feature operations completed. [Physical report](docs/v73-physical-acceptance.md)
+  records partial timelapse acceptance and failed timing limits. No pending
+  printer transaction was found at the final check. No further printer access.
+- Offline Core 0.3.71-dev / recovery v74 fixes frontend listener ordering and
+  adds Option 17 local private Git backup. [Candidate identity](docs/v74-frontend-discovery-candidate.md).
+  [CI 50281860382](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50281860382)
+  passed 634 tests on both Python versions. HFR is 1/3.
+- No test, deployment or transaction is in progress. The next action is owner
+  review and separate authorization of the exact candidate before any physical
+  update. Actual timelapse recording and export await a separately authorized
+  normal print. Option 17 target Git availability and timing remain unverified.
+- All retained packages, stock references and user data remain preserved.
 
-# Active writer — Codex
+The Codex writer slot is released.
+
+# Previous writer — Codex
 
 Authorized single v73 installation and scoped Option 03/04/12 acceptance. Starting at bd104f9 on development/stock-first. Preserve all prior state; stop on failed guards. No hardware operations or native service restarts.
 

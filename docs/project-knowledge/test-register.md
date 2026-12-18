@@ -1,3 +1,13 @@
+## v74 offline correction and publication — 18 December 2026
+
+[CI 50281860382](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50281860382)
+passed 634 tests on Python 3.9.25 (63.397 s) and 3.15.2 (52.926 s).
+The first CI run failed on a WebSocket test double and the synthetic prior
+recovery fixture. Focused bridge and migration tests passed after correction.
+Linux extraction verified the [v74 archive](../v74-frontend-discovery-candidate.md),
+component digest, recovery metadata, syntax and LF endings. The candidate
+has not been installed. HFR remains 1/3 after the v73 physical assignment.
+
 ## v73 physical acceptance — 18 December 2026
 
 | Check | Result | Scope |

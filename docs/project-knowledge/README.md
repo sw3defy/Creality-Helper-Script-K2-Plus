@@ -1,3 +1,10 @@
+## v74 candidate — 18 December 2026
+
+The [validated candidate](../v74-frontend-discovery-candidate.md) contains the
+frontend listener-order correction and Option 17 local Git history backup.
+Both Python CI jobs passed 634 tests. Installed v73 remains unchanged after
+physical acceptance. A separate owner authorization is required to deploy v74.
+
 ## v73 acceptance and follow-up — 18 December 2026
 
 The [physical report](../v73-physical-acceptance.md) records the installed
