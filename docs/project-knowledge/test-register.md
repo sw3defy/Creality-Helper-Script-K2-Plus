@@ -1,3 +1,12 @@
+## v77 offline validation — 18 December 2026
+
+[CI 50311042389](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50311042389)
+passed 649 tests on both Python versions at source 54d1e7f. The
+[v77 candidate](../v77-selective-restore-review.md) passed archive, syntax and
+recovery metadata checks. Six focused restore-review tests passed in 0.010 s.
+The selected content was staged only in synthetic fixtures. Native apply
+remains locked and no v77 deployment occurred.
+
 ## v76 physical acceptance and HFR-007 — 18 December 2026
 
 The [v76 report](../v76-physical-acceptance.md) records one authorized update,

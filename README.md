@@ -7,8 +7,9 @@ native Moonraker 7125 remain the required ports. Camera snapshots and both
 Timelapse panels passed within scope. Actual recording and export await a
 normal authorized print. See the [physical report](docs/v76-physical-acceptance.md).
 
-The next offline candidate adds a private selective restore review for
-Option 20. It does not apply changes to native configuration. The public
+The offline Core 0.3.74-dev / recovery v77 candidate adds a private selective
+restore review for Option 20. It does not apply changes to native configuration.
+See the [candidate record](docs/v77-selective-restore-review.md). The public
 installer remains disabled.
 
 # Creality K2 Plus Helper Script — Stock First development

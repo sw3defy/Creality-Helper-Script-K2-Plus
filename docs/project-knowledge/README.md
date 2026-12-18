@@ -1,3 +1,9 @@
+## v77 offline candidate — 18 December 2026
+
+[Selective restore review](../v77-selective-restore-review.md) adds private
+preparation of selected files and their current versions. CI passed 649 tests
+on both Python versions. The installed v76 baseline remains unchanged.
+
 ## v76 acceptance and next offline candidate — 18 December 2026
 
 Core 0.3.73-dev / recovery v76 is installed and functionally accepted within
