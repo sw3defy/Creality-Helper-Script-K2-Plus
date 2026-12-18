@@ -227,7 +227,7 @@ def _presentation_registry(app_root):
 
 def _presentation_statuses(ui_module, registry, recovery_path, failed=False):
     statuses = ui_module.safe_status_from_registry(registry)
-    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse")):
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse-standalone")):
         feature = registry.get("features", {}).get(name)
         statuses[number] = ("AVAILABLE" if feature is None else
                             "INSTALLED" if isinstance(feature, dict) and
@@ -316,7 +316,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera", 12: "timelapse"}.get(choice)
+        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera", 12: "timelapse-standalone"}.get(choice)
         feature = registry.get("features", {}).get(feature_id, {}) if feature_id else {}
         state = feature.get("transaction_state") if isinstance(feature, dict) else None
         if state not in ("active", "disabled"):
@@ -453,7 +453,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
     statuses = ui_module.safe_status_from_registry(registry)
-    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse")):
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse-standalone")):
         feature = registry.get("features", {}).get(name)
         statuses[number] = ("AVAILABLE" if feature is None else
                             "INSTALLED" if isinstance(feature, dict) and
@@ -872,37 +872,57 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
         bootstrap.secure_file(registry_path)
         registry = bootstrap.load_json_unique(registry_path)
         bootstrap.validate_registry_data(registry, app_root, verify_files=False)
-        feature = registry["features"].get("timelapse")
+        if "timelapse" in registry["features"]:
+            raise RuntimeError("The legacy native timelapse needs its independent recovery "
+                               "procedure before the standalone option can be used.")
+        feature_id = "timelapse-standalone"
+        feature = registry["features"].get(feature_id)
         state = feature["transaction_state"] if feature else "absent"
-        action = _choose_frontend_action(ui, "timelapse", state, selected)
+        action = _choose_frontend_action(ui, feature_id, state, selected)
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
         recovery = _verified_core_component(
             app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        coordinator = manager._timelapse_coordinator()
-        if action == "install":
-            relative = "scripts/stock-first-feature-payload/timelapse-component.py"
-            entry = bootstrap._registry_entry(app_root, relative)
-            expected = next((item for item in registry["features"][bootstrap.CORE_FEATURE_ID][
-                "owned_paths"] if item.get("path") == relative), None)
-            if entry != expected:
-                raise RuntimeError("The timelapse package differs from its ownership record.")
-            with open(os.path.join(app_root, relative), "rb") as stream:
-                data = stream.read()
-            files = {"features/timelapse/component.py": (data, entry["sha256"], 0o600)}
-            if not manager.transact_static_feature("install", "timelapse", version="1.0.0",
-                                                   files=files, confirm=ui.confirm):
-                return _NO_STATE_CHANGE
-            result = coordinator.activate()
-        elif action == "activate":
-            result = coordinator.activate()
-        elif action == "disable":
-            result = coordinator.disable()
-        elif action == "remove":
-            result = manager.transact_static_feature("remove", "timelapse", confirm=ui.confirm)
-        else:
-            result = coordinator.health()
+        service = _verified_core_component(app_root, bootstrap, registry,
+                                           "scripts/stock-first-feature-service.py")
+        with service.feature_profile(feature_id):
+            lifecycle = service.FluiddLifecycle(app_root, manager)
+            if action in ("install", "update"):
+                if registry["features"].get("camera", {}).get("transaction_state") != "active":
+                    raise RuntimeError("Enable Camera Support before installing Timelapse.")
+                sources = {
+                    "server.py": "timelapse-standalone-server.py",
+                    "component.py": "timelapse-component.py",
+                    "manifest.json": "timelapse-standalone-manifest.json",
+                }
+                files = {}
+                for name, source in sources.items():
+                    relative = "scripts/stock-first-feature-payload/" + source
+                    path = service._core_owned_source(registry, app_root, relative)
+                    entry = bootstrap._registry_entry(app_root, relative)
+                    with open(path, "rb") as stream:
+                        data = stream.read()
+                    files["features/" + feature_id + "/" + name] = (data, entry["sha256"], 0o600)
+                if not ui.confirm(action.capitalize() + " standalone Timelapse and its frontend "
+                                  "integration? Capture starts only when enabled in its settings."):
+                    return _NO_STATE_CHANGE
+                was_active = state == "active"
+                if was_active and not lifecycle.disable(confirm=lambda _message: True):
+                    return _NO_STATE_CHANGE
+                if not manager.transact_static_feature(action, feature_id, version="2.0.0",
+                        files=files, confirm=lambda _message: True):
+                    return _NO_STATE_CHANGE
+                result = (lifecycle.activate(confirm=lambda _message: True)
+                          if action == "install" or was_active else True)
+            elif action == "activate":
+                result = lifecycle.activate()
+            elif action == "disable":
+                result = lifecycle.disable()
+            elif action == "remove":
+                result = lifecycle.remove()
+            else:
+                result = lifecycle.health()
         ui.status("OK" if result else "WARN", "Timelapse operation verified." if result
                   else "Timelapse operation cancelled or not verified.")
     except Exception as error:

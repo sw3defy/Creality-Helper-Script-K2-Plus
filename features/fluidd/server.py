@@ -143,6 +143,254 @@ function cameraSession(method, session) {
   fetch(new URL("/__stock_first__/camera-session", window.location.href),
         options).catch(() => {});
 }
+// The optional service owns timelapse data. Project its capability only into
+// this frontend, after an authenticated probe; native Moonraker stays intact.
+const lapseSockets = new WeakMap();
+let lapseFileSocket = null;
+function lapseEndpoint(socket) {
+  if (!window.location.hostname || !["4408", "4409"].includes(window.location.port)) return null;
+  const host = window.location.hostname;
+  const octets = host.split(".");
+  if (window.location.protocol !== "http:" || !["4408", "4409"].includes(window.location.port) ||
+      octets.length !== 4 || octets.some(x => !/^\d{1,3}$/.test(x) || Number(x) > 255)) return null;
+  const base = nativeBase(socket);
+  return base && base.hostname === host ? "http://" + host + ":4411" : null;
+}
+function lapseFetch(socket, path, body) {
+  const endpoint = lapseEndpoint(socket);
+  if (!endpoint) return Promise.reject(Error("Timelapse unavailable"));
+  const session = sessions.get(socket) || {};
+  const headers = {};
+  if (session.accessToken) headers.Authorization = "Bearer " + session.accessToken;
+  else if (session.apiKey) headers["X-Api-Key"] = session.apiKey;
+  if (body) headers["Content-Type"] = "application/json";
+  const controller = path === "/api/capabilities" && typeof AbortController !== "undefined" ?
+    new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 2000) : null;
+  return fetch(endpoint + path, {method: body ? "POST" : "GET", headers,
+    body: body ? JSON.stringify(body) : undefined, credentials: "omit",
+    cache: "no-store", mode: "cors", redirect: "error",
+    signal: controller ? controller.signal : undefined}).then(response => {
+      if (!response.ok) throw Error("Timelapse request rejected");
+      return response;
+    }).finally(() => { if (timeout !== null) clearTimeout(timeout); });
+}
+function lapseState(socket) {
+  let state = lapseSockets.get(socket);
+  if (state) return state;
+  state = {enabled: false, pending: new Map(), sequence: -1, polling: false};
+  lapseSockets.set(socket, state);
+  socket.addEventListener("close", () => {
+    state.enabled = false;
+    if (lapseFileSocket === socket) lapseFileSocket = null;
+  });
+  socket.addEventListener("message", event => {
+    if (!event.isTrusted) return;
+    let response;
+    try { response = JSON.parse(event.data); } catch (_error) { return; }
+    if (!response || !state.pending.has(response.id)) return;
+    const method = state.pending.get(response.id);
+    state.pending.delete(response.id);
+    if (method === "server.info" && response.result && Array.isArray(response.result.components) &&
+        !response.result.components.includes("timelapse")) {
+      event.stopImmediatePropagation();
+      lapseFetch(socket, "/api/capabilities").then(r => r.json()).then(cap => {
+        if (cap.feature === "timelapse-standalone" && cap.version === "2.0.0") {
+          state.enabled = true;
+          lapseFileSocket = socket;
+          response.result.components.push("timelapse");
+          if (!state.polling) {
+            state.polling = true;
+            lapseEvents(socket, state);
+          }
+        }
+      }).catch(() => {}).then(() => {
+        if (socket.readyState === NativeWebSocket.OPEN)
+          socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify(response)}));
+      });
+      } else if (method === "server.config" && state.enabled && response.result &&
+          response.result.orig && response.result.config) {
+        // Mainsail reads config.orig.timelapse while rendering the preview.
+        // Project display-only values into this response; native config is untouched.
+        event.stopImmediatePropagation();
+        if (!response.result.orig.timelapse)
+          response.result.orig.timelapse = {snapshoturl: "/go2rtc/api/frame.jpeg?src=k2plus"};
+        if (!response.result.config.timelapse)
+          response.result.config.timelapse = {snapshoturl: "/go2rtc/api/frame.jpeg?src=k2plus"};
+        socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify(response)}));
+      } else if (method === "server.files.roots" && state.enabled && Array.isArray(response.result) &&
+               !response.result.some(root => root.name === "timelapse")) {
+      event.stopImmediatePropagation();
+      response.result.push({name: "timelapse", permissions: "rw"});
+      socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify(response)}));
+    }
+  }, true);
+  return state;
+}
+function lapseEvents(socket, state) {
+  if (!state.enabled || socket.readyState !== NativeWebSocket.OPEN) return;
+  lapseFetch(socket, "/api/events?since=" + state.sequence).then(r => r.json()).then(data => {
+    if (!Number.isInteger(data.sequence) || !Array.isArray(data.events)) return;
+    state.sequence = data.sequence;
+    for (const event of data.events) {
+      socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify({
+        jsonrpc: "2.0", method: "notify_timelapse_event", params: [event]})}));
+      if (event.action === "render" && event.status === "success")
+        socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify({
+          jsonrpc: "2.0", method: "notify_filelist_changed",
+          params: [{action: "create_file", item: {root: "timelapse", path: event.filename}}]})}));
+    }
+  }).catch(() => {}).then(() => {
+    if (state.enabled && socket.readyState === NativeWebSocket.OPEN)
+      window.setTimeout(() => lapseEvents(socket, state), 10000);
+  });
+}
+function lapseRequest(socket, request) {
+  if (!request || !lapseEndpoint(socket)) return false;
+  const state = lapseState(socket);
+    if (["server.info", "server.config", "server.files.roots"].includes(request.method) &&
+      request.id !== undefined && request.id !== null) state.pending.set(request.id, request.method);
+  if (!state.enabled) return false;
+  const method = request.method;
+  const params = request.params || {};
+  const supported = ["machine.timelapse.get_settings", "machine.timelapse.post_settings",
+    "machine.timelapse.lastframeinfo", "machine.timelapse.render", "machine.timelapse.saveframes"];
+  const file = (method === "server.files.get_directory" && params.path === "timelapse") ||
+    (method === "server.files.delete_file" && typeof params.path === "string" &&
+      params.path.startsWith("timelapse/")) ||
+    (method === "server.files.move" && typeof params.source === "string" &&
+      params.source.startsWith("timelapse/"));
+  if (!supported.includes(method) && !file) return false;
+  lapseFetch(socket, "/api/rpc", {method, params}).then(r => r.json()).then(data => {
+    if (!Object.prototype.hasOwnProperty.call(data, "result")) throw Error("Invalid response");
+    deliver(socket, request, {result: data.result});
+    if (method === "server.files.delete_file" || method === "server.files.move" ||
+        (method === "machine.timelapse.saveframes" && data.result.zipfile)) {
+      const item = method === "server.files.delete_file" ? {root:"timelapse", path:params.path} :
+        method === "server.files.move" ? {root:"timelapse", path:params.dest} :
+        {root:"timelapse", path:"timelapse/" + data.result.zipfile};
+      const action = method === "server.files.delete_file" ? "delete_file" :
+        method === "server.files.move" ? "move_file" : "create_file";
+      socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify({
+        jsonrpc:"2.0", method:"notify_filelist_changed", params:[{action, item}]})}));
+    }
+  }).catch(() => deliver(socket, request, {error: {code: 400, message: "Timelapse request rejected"}}));
+  return true;
+}
+function lapseFile(url) {
+  if (!lapseFileSocket || !lapseSockets.get(lapseFileSocket).enabled || !url) return null;
+  let parsed;
+  try { parsed = new URL(url, window.location.href); } catch (_error) { return null; }
+  if (parsed.hostname !== window.location.hostname || parsed.protocol !== "http:" ||
+      !["4408", "4409", "7125"].includes(parsed.port)) return null;
+  const framePrefix = "/server/files/timelapse_frames/";
+  if (parsed.pathname.startsWith(framePrefix)) {
+    let frame;
+    try { frame = decodeURIComponent(parsed.pathname.slice(framePrefix.length)); } catch (_error) { return null; }
+    return /^(?:[0-9a-f]{32}\/)?frame[0-9]{6}\.jpg$/.test(frame) ? "frame/" + frame : null;
+  }
+  const prefix = "/server/files/timelapse/";
+  if (!parsed.pathname.startsWith(prefix)) return null;
+  let name;
+  try { name = decodeURIComponent(parsed.pathname.slice(prefix.length)); } catch (_error) { return null; }
+  if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,100}\.(mp4|zip)$/.test(name)) return null;
+  return name;
+}
+function lapseResource(name) {
+  return name.startsWith("frame/") ? "/api/frame/" +
+    name.slice(6).split("/").map(encodeURIComponent).join("/") :
+    "/api/file/" + encodeURIComponent(name);
+}
+function lapseBlob(name) {
+  const session = sessions.get(lapseFileSocket) || {};
+  const headers = {};
+  if (session.accessToken) headers.Authorization = "Bearer " + session.accessToken;
+  else if (session.apiKey) headers["X-Api-Key"] = session.apiKey;
+  const host = window.location.hostname;
+  return fetch("http://" + host + ":4411" + lapseResource(name), {
+    headers, credentials: "omit", mode: "cors", redirect: "error", cache: "no-store"
+  }).then(response => {
+    if (!response.ok) throw Error("Timelapse file unavailable");
+    return response.blob();
+  }).then(blob => URL.createObjectURL(blob));
+}
+if (["4408", "4409"].includes(window.location.port)) document.addEventListener("click", event => {
+  const link = event.target && event.target.closest && event.target.closest("a");
+  const name = link && lapseFile(link.href);
+  if (!name || !link.download) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  lapseBlob(name).then(blob => {
+    const copy = document.createElement("a");
+    copy.href = blob;
+    copy.download = link.download;
+    document.body.appendChild(copy);
+    copy.click();
+    copy.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blob), 60000);
+  }).catch(() => {});
+}, true);
+if (window.XMLHttpRequest) {
+  const proto = window.XMLHttpRequest.prototype;
+  const open = proto.open, send = proto.send, files = new WeakSet();
+  proto.open = function(method, url, ...args) {
+    files.delete(this);
+    const name = method.toUpperCase() === "GET" && lapseFile(url);
+    if (!name) return open.call(this, method, url, ...args);
+    files.add(this);
+    return open.call(this, method, "http://" + window.location.hostname +
+      ":4411" + lapseResource(name), ...args);
+  };
+  proto.send = function(...args) {
+    if (files.has(this)) {
+      const session = sessions.get(lapseFileSocket) || {};
+      if (session.accessToken) this.setRequestHeader("Authorization", "Bearer " + session.accessToken);
+      else if (session.apiKey) this.setRequestHeader("X-Api-Key", session.apiKey);
+    }
+    return send.apply(this, args);
+  };
+}
+// Only rewrite the optional timelapse root, never native print files.
+const originalOpen = window.open;
+if (originalOpen) window.open = function(url, ...args) {
+  const name = lapseFile(url);
+  if (!name) return originalOpen.call(this, url, ...args);
+  const popup = originalOpen.call(this, "about:blank", ...args);
+  lapseBlob(name).then(blob => {
+    if (popup) popup.location.href = blob;
+    window.setTimeout(() => URL.revokeObjectURL(blob), 60000);
+  }).catch(() => { if (popup) popup.close(); });
+  return popup;
+};
+for (const type of [window.HTMLMediaElement, window.HTMLImageElement].filter(Boolean)) {
+  const proto = type.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(proto, "src");
+  if (descriptor && descriptor.set && descriptor.get && descriptor.configurable) {
+    Object.defineProperty(proto, "src", {...descriptor, set(value) {
+      const name = lapseFile(value);
+      if (!name) return descriptor.set.call(this, value);
+      const element = this;
+      lapseBlob(name).then(blob => {
+        descriptor.set.call(element, blob);
+        element.addEventListener("emptied", () => URL.revokeObjectURL(blob), {once: true});
+      }).catch(() => {});
+    }});
+  }
+}
+if (window.HTMLMediaElement && window.Element) {
+  const setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function(key, value) {
+    const name = (this instanceof window.HTMLMediaElement ||
+      (window.HTMLImageElement && this instanceof window.HTMLImageElement)) && key.toLowerCase() === "src" &&
+      lapseFile(value);
+    if (!name) return setAttribute.call(this, key, value);
+    const element = this;
+    lapseBlob(name).then(blob => {
+      setAttribute.call(element, key, blob);
+      element.addEventListener("emptied", () => URL.revokeObjectURL(blob), {once: true});
+    }).catch(() => {});
+  };
+}
 NativeWebSocket.prototype.send = function(data) {
   if (this.readyState !== NativeWebSocket.OPEN || typeof data !== "string") {
     return nativeSend.call(this, data);
@@ -165,6 +413,7 @@ NativeWebSocket.prototype.send = function(data) {
     activeSession = identified;
     cameraSession("POST", identified);
   }
+  if (lapseRequest(this, request)) return;
   const route = request && routes[request.method];
   if (route && bridgeRequest(this, request, route)) return;
   return nativeSend.call(this, data);

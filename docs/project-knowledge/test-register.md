@@ -1,3 +1,15 @@
+## Option 12 standalone integration — 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Standalone and frontend bridge | PASS, OFFLINE | Seven focused tests on Windows and Linux together cover native identity, origin restrictions, private files, HTTP, previews and simulated frontend routing. Windows skips four POSIX cases; Linux skips the Node case, which passed on Windows. |
+| Recovery compatibility | PASS, OFFLINE | Focused existing bootstrap tests cover package consistency, distinct legacy support sets and the v70-to-v72 transition. The first migration attempt exposed a missing sequential bridge; the corrected narrowly identified transition passed. |
+| Physical behavior | NOT TESTED | Native panels, live capture, export and target resource use remain pending separate physical authorization. No printer contact or deployment. |
+
+The standalone path replaces the blocked native-loader proposal for future
+review. HFR remains 0/3. CI and package identity are recorded in the
+[v72 candidate record](../v72-standalone-timelapse-candidate.md).
+
 ## v70 physical acceptance and HFR-006 - 18 December 2026
 
 | Check | Result | Scope |

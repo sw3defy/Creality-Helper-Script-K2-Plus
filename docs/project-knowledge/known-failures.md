@@ -1,3 +1,11 @@
+## Native timelapse loader remains blocked — 18 December 2026
+
+The v71 native-loader path cannot be safely activated on the observed target
+because its configuration and loader assumptions differ and bytecode/CFS
+safety gates were unverified. The new standalone path avoids native loading.
+It has not been physically accepted. An installed v71 native timelapse
+registration is not automatically migrated or overwritten.
+
 ## v70 performance and controller measurement - 18 December 2026
 
 The internal update took 69.962 s against the 30 s limit. The startup timer

@@ -1,3 +1,11 @@
+## Standalone timelapse candidate — 18 December 2026
+
+[Option 12](../option12-standalone.md) now uses an independently owned passive
+service and the existing Fluidd/Mainsail timelapse panels. The v71 native-loader
+path remains blocked and its historical package is preserved. The new path is
+offline only; frontend bridge updates and physical acceptance need separate
+authorization. Option 13 stays locked. HFR remains 0/3.
+
 ## v70 acceptance and next offline work - 18 December 2026
 
 Core 0.3.67-dev / recovery v70 passed scoped functional acceptance and the

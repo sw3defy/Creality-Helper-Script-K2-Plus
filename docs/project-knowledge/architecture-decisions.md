@@ -1,3 +1,13 @@
+## Option 12 standalone boundary — 18 December 2026
+
+Use a separately supervised, feature-owned service for passive timelapse.
+The owned frontend server bridges expose the existing panels only after an
+authorized capability response. Do not load a native Moonraker component or
+change native startup/configuration. Use the existing camera snapshot and
+native status, with bounded storage and no G-code. Frontend bridge updates
+are needed after the core update. Removal preserves private recordings.
+The earlier v71 design remains historical and blocked on the observed target.
+
 ## Option 27 read-only update check - 18 December 2026
 
 Compare recorded installed Fluidd, Mainsail and go2rtc versions against

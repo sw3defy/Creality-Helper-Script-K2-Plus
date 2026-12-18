@@ -38,7 +38,8 @@ LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
 CAMERA_WEBCAM_JOURNAL = ".stock-first-camera-webcam-transaction.json"
 CAMERA_NGINX_JOURNAL = ".stock-first-camera-nginx-transaction.json"
-FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410}
+FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410,
+                          "timelapse-standalone": 4411}
 
 
 def frontend_recovery_port(feature_id, feature):
@@ -53,7 +54,7 @@ def frontend_recovery_port(feature_id, feature):
 
 
 def _stop_owned_frontend(feature_id, feature, app_root):
-    if feature_id not in ("fluidd", "mainsail", "camera"):
+    if feature_id not in FRONTEND_DEFAULT_PORTS:
         return False
     path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     module = importlib.util.spec_from_file_location(
@@ -72,7 +73,8 @@ def _stop_owned_frontend(feature_id, feature, app_root):
 
 RECOVERY_HANDLERS = {"fluidd": _stop_owned_frontend,
                      "mainsail": _stop_owned_frontend,
-                     "camera": _stop_owned_frontend}
+                     "camera": _stop_owned_frontend,
+                     "timelapse-standalone": _stop_owned_frontend}
 _stop_fluidd = _stop_owned_frontend  # historical internal name retained for regression callers
 
 REVERT_CONFIRMATION = (
@@ -675,7 +677,7 @@ class RecoveryManager:
         for feature_id, feature in registry["features"].items():
             if feature_id == CORE_FEATURE or feature["transaction_state"] == "disabled":
                 continue
-            if feature_id == "timelapse":
+            if feature_id in ("timelapse", "timelapse-standalone"):
                 active.insert(0, (feature_id, feature))
                 continue
             if feature_id not in self.handlers:
@@ -939,7 +941,7 @@ class RecoveryManager:
         with core.operation_lock(self.udisk_root):
             self._require_no_owned_exchange(
                 allow_procd_removal=(action == "remove" and
-                                     feature_id in ("fluidd", "mainsail", "camera")))
+                                     feature_id in FRONTEND_DEFAULT_PORTS))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
             preflight_started = time.monotonic()
@@ -1719,7 +1721,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), PROCD_JOURNAL)
         self.bootstrap.secure_file(procd_journal_path)
         procd_journal = self.bootstrap.load_json_unique(procd_journal_path)
-        if procd_journal.get("feature") in ("fluidd", "mainsail", "camera"):
+        if procd_journal.get("feature") in FRONTEND_DEFAULT_PORTS:
             module.configure_feature(procd_journal["feature"])
         else:
             module.configure_from_service_resources(
@@ -1774,7 +1776,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), LIFECYCLE_JOURNAL)
         self.bootstrap.secure_file(lifecycle_journal_path)
         lifecycle_journal = self.bootstrap.load_json_unique(lifecycle_journal_path)
-        if lifecycle_journal.get("feature") in ("fluidd", "mainsail", "camera"):
+        if lifecycle_journal.get("feature") in FRONTEND_DEFAULT_PORTS:
             service_module.configure_feature(lifecycle_journal["feature"])
         try:
             recovered = service_module.recover_lifecycle_journal(

@@ -46,7 +46,7 @@ FEATURES = {
     2: "Install / Restore Stock Moonraker", 3: "Install / Update Full Fluidd",
     4: "Install / Update Full Mainsail", 5: "Camera Support",
     9: "M600 Filament Change Support",
-    11: "Improved Shapers Calibrations", 12: "Moonraker Timelapse",
+    11: "Improved Shapers Calibrations", 12: "Standalone Timelapse",
     13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
     16: "Mobileraker Companion", 17: "Git Backup",
     19: "Backup Klipper configuration", 20: "Restore Klipper configuration",

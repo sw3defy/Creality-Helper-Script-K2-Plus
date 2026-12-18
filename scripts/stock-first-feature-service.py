@@ -48,6 +48,11 @@ PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
 PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
 PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
 FEATURE_PROFILES = {
+    "timelapse-standalone": {
+        "label": "Timelapse", "version": "2.0.0", "port": 4411,
+        "start": 98, "stop": 13,
+        "package_sha256": "cbd5655fd5b575312d3bc11e788e39297bd8be35a93950308d46215b304851b1",
+    },
     "fluidd": {
         "label": "Fluidd", "version": "1.38.1", "port": 4408,
         "package_sha256": "eea2b7e95dbe4b1ddec4fc97547a36fd8aeac411070ad86f6cd77d67ddb57bc6",
@@ -107,6 +112,9 @@ def configure_feature(feature_id):
     elif feature_id == "mainsail":
         PROCD_START_LINK = "/etc/rc.d/S96stock-first-mainsail"
         PROCD_STOP_LINK = "/etc/rc.d/K11stock-first-mainsail"
+    elif feature_id == "timelapse-standalone":
+        PROCD_START_LINK = "/etc/rc.d/S98stock-first-timelapse-standalone"
+        PROCD_STOP_LINK = "/etc/rc.d/K13stock-first-timelapse-standalone"
     else:
         PROCD_START_LINK = "/etc/rc.d/S97stock-first-camera"
         PROCD_STOP_LINK = "/etc/rc.d/K12stock-first-camera"
@@ -234,7 +242,10 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
                     not _core_update_runtime_root_is_verified(bootstrap, app_root)):
                 raise FeatureError("The core-update installation tree is not ready")
             registry = _read_verified_startup_registry(bootstrap, app_root)
-            if FEATURE_ID in ("fluidd", "camera"):
+            if FEATURE_ID == "timelapse-standalone" and registry["features"].get(
+                    "camera", {}).get("transaction_state") != "active":
+                raise FeatureError("Camera Support is not enabled")
+            if FEATURE_ID in ("fluidd", "camera", "timelapse-standalone"):
                 with urllib.request.urlopen(MOONRAKER_INFO_URL, timeout=1.0) as response:
                     payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
                 if response.status != 200 or not isinstance(payload.get("result"), dict):
@@ -342,6 +353,9 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
                     app_root, bootstrap, registry, verify_content=False):
                 _activate_fluidd_route(app_root, registry, feature["presentation"])
         return 0
+    if FEATURE_ID == "timelapse-standalone":
+        for name in ("server.py", "component.py", "manifest.json"):
+            _feature_owned_source(registry, app_root, FEATURE_ID, FEATURE_REL + "/" + name)
     server = os.path.join(app_root, SERVER_REL)
     executable = os.path.realpath(python)
     argv = [executable, "-B", server, "--feature-root",
@@ -1486,6 +1500,14 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             raise FeatureError("{} ownership state is not activatable".format(FEATURE_LABEL))
         if FEATURE_ID == "camera" and not camera_ports_available():
             raise FeatureError("A required camera TCP/UDP port is occupied")
+        if FEATURE_ID == "timelapse-standalone":
+            camera = registry["features"].get("camera", {})
+            if camera.get("transaction_state") != "active":
+                raise FeatureError("Enable Camera Support before enabling Timelapse")
+            if not os.path.isfile("/usr/bin/ffmpeg") or not os.access("/usr/bin/ffmpeg", os.X_OK):
+                raise FeatureError("Native FFmpeg is unavailable")
+            if not port_is_available(RUNTIME_PORT):
+                raise FeatureError("The Timelapse port is occupied")
         if not (confirm or recovery_manager.ui.confirm)(
                 "Enable and start official {} v{} under native procd?".format(
                     FEATURE_LABEL, FEATURE_VERSION)):
@@ -1670,6 +1692,9 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             raise FeatureError("Fluidd is not installed")
         if feature["transaction_state"] == "disabled":
             return True
+        if FEATURE_ID == "camera" and registry["features"].get(
+                "timelapse-standalone", {}).get("transaction_state") == "active":
+            raise FeatureError("Disable Timelapse before disabling Camera Support")
         if feature.get("runtime") is not None:
             raise FeatureError("Legacy process state requires explicit lifecycle migration")
         resources = feature.get("service_resources", [])
@@ -3369,6 +3394,8 @@ def main(argv=None):
     modes.add_argument("--supervise-mainsail", action="store_true")
     modes.add_argument("--check-camera-enabled", action="store_true")
     modes.add_argument("--supervise-camera", action="store_true")
+    modes.add_argument("--check-timelapse-standalone-enabled", action="store_true")
+    modes.add_argument("--supervise-timelapse-standalone", action="store_true")
     modes.add_argument("--restore-fluidd-route", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -3376,13 +3403,16 @@ def main(argv=None):
             configure_feature("mainsail")
         if args.check_camera_enabled or args.supervise_camera:
             configure_feature("camera")
+        if args.check_timelapse_standalone_enabled or args.supervise_timelapse_standalone:
+            configure_feature("timelapse-standalone")
         if args.restore_fluidd_route:
             configure_feature("fluidd")
             restore_registered_fluidd_route()
             return 0
         if args.check_fluidd_enabled:
             return 0 if _fluidd_service_enabled() else 1
-        if args.check_mainsail_enabled or args.check_camera_enabled:
+        if (args.check_mainsail_enabled or args.check_camera_enabled or
+                args.check_timelapse_standalone_enabled):
             return 0 if _fluidd_service_enabled() else 1
         return run_procd_fluidd()
     except Exception as error:

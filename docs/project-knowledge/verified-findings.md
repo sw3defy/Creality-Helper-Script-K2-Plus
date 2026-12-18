@@ -1,3 +1,16 @@
+## Standalone timelapse — 18 December 2026
+
+Source review and offline fixtures support a separate passive service using the
+existing fixed camera snapshot and read-only native print status. Both owned
+frontend bridges project only the timelapse capability and route its settings,
+events, files and exports to that service. Other native requests remain on the
+existing path. Native frontend releases and Moonraker are unchanged.
+
+Focused offline checks passed for the new authorization, private file, preview
+and frontend routing behavior and the retained-v70 recovery migration.
+The actual frontend panels, target encoder and native authorization behavior
+remain unverified on the printer. See the [design](../option12-standalone.md).
+
 ## v70 physical acceptance and Option 27 - 18 December 2026
 
 One guarded v70 update installed the expected 27-component identity. Live

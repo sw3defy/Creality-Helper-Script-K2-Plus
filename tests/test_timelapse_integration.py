@@ -158,10 +158,12 @@ class NativeBoundaryTests(unittest.TestCase):
         restart.assert_called_once_with()
 
     def test_registry_version_and_legacy_support_sets_are_distinct(self):
-        self.assertEqual(core.RECOVERY_STORE, "approved-recovery-v71")
-        self.assertEqual(set(core.RECOVERY_SUPPORT) - set(core.LEGACY_RECOVERY_SUPPORT),
+        self.assertEqual(core.RECOVERY_STORE, "approved-recovery-v72")
+        self.assertEqual(set(core.V71_RECOVERY_SUPPORT) - set(core.LEGACY_RECOVERY_SUPPORT),
                          set(core.TIMELAPSE_RECOVERY_SUPPORT))
         self.assertEqual(len(core.LEGACY_RECOVERY_SUPPORT), 17)
+        self.assertEqual(set(core.RECOVERY_SUPPORT) - set(core.V71_RECOVERY_SUPPORT),
+                         set(core.STANDALONE_RECOVERY_SUPPORT))
 
     def test_update_check_reports_core_managed_timelapse_without_network(self):
         fetch = Mock()

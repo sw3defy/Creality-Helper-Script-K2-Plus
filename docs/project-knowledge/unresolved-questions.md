@@ -1,3 +1,12 @@
+## Standalone timelapse physical acceptance — 18 December 2026
+
+Verify the installed frontend panels, native authorization behavior, actual
+capture and export, target FFmpeg/H.264, storage and resource use under separate
+physical authorization. An authorized normal print is needed to verify capture;
+the service cannot initiate one. Native motion and CFS safety gates remain
+mandatory. Option 13 on-printer integration remains blocked by the documented
+native screen and AI conflict.
+
 ## After v70 acceptance - 18 December 2026
 
 Update performance remains above the 30 s limit. The exact complete controller

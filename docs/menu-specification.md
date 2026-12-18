@@ -7,11 +7,12 @@ installer and release status remain unchanged.
 |---:|---|---|
 | 01 | Stock Reference & Recovery Library | Read-only reference and history verification. |
 | 02 | Install / Restore Stock Moonraker | Read-only classification against the device's approved original-ROM reference and live native health. A verified healthy install is a no-operation result. Restoration remains locked until the database, dependency, independent recovery, transaction, and CFS safety requirements pass. |
-| 03 | Install / Update Full Fluidd | Locked pending production package and lifecycle acceptance. |
-| 04 | Install / Update Full Mainsail | Locked pending production package and lifecycle acceptance. |
-| 05 | Camera Support | Locked pending independently owned, persistent, authenticated runtime and recovery acceptance. |
+| 03 | Install / Update Full Fluidd | Managed Full Fluidd on 4408. Updating the owned bridge is required for the new timelapse panels. |
+| 04 | Install / Update Full Mainsail | Managed Full Mainsail on 4409. Updating the owned bridge is required for the new timelapse panels. |
+| 05 | Camera Support | Managed camera bridge. Standalone Timelapse requires Camera Support to be active. |
 | 06, 07, 08, 10, 18, 21, 22, 23, 30 | Retired | Omitted from the menu with owner approval. Native controls remain unchanged. |
-| 09, 11–17, 20 | Printing, integrations and restore | Locked. HelixScreen remains listed as an alternative touchscreen. |
+| 09, 11, 13–17, 20 | Printing, integrations and restore | Locked. HelixScreen remains listed as an alternative touchscreen. |
+| 12 | Standalone Timelapse | [Guarded offline implementation](option12-standalone.md) using Camera Support and the existing frontend panels. Physical acceptance pending. |
 | 19 | Backup Klipper configuration | Creates a private, verified copy of the current configuration. One v70 physical backup passed in 7.843 seconds. |
 | 24 | View Klipper log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
 | 25 | View Moonraker log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
@@ -38,7 +39,6 @@ The owner retired options 06, 07, 08, 10, 18, 21, 22, 23 and 30. Their numbers
 remain reserved. HelixScreen remains listed at 13 as an alternative touchscreen.
 All other option numbers and historical test IDs are unchanged.
 
-Option 12 has a [development-only passive timelapse component](option12-timelapse-development.md).
-It remains locked until the shared installation and recovery lifecycle and
-physical compatibility are accepted. [Option 13 preparation](option13-helixscreen-preparation.md)
+Option 12 uses the [standalone timelapse service](option12-standalone.md).
+The earlier native-loader candidate remains blocked. [Option 13 preparation](option13-helixscreen-preparation.md)
 records the native-functionality conflict in the upstream on-printer installer.

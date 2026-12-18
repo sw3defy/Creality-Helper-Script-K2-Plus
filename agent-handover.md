@@ -1,4 +1,10 @@
-# Current handover — compatibility review complete
+# Active writer — Codex offline feature development
+
+Codex holds the writer slot on `development/stock-first` for the standalone
+timelapse candidate. The installed baseline remains v70. No printer contact,
+deployment, native changes, service restarts or hardware operations.
+
+# Previous handover — compatibility review complete
 
 Codex reviewed `development/stock-first` from
 `19302059c6196a5b0c9d96c757449c3222f13728`. The bounded native review is complete:

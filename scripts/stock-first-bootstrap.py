@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.68-dev"
+APP_VERSION = "0.3.69-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -57,6 +57,8 @@ SOURCE_COMPONENTS = {
     "features/camera/go2rtc.yaml.template": "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
     "features/timelapse/component.py": "scripts/stock-first-feature-payload/timelapse-component.py",
     "features/timelapse/lifecycle.py": "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
+    "features/timelapse/standalone.py": "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
+    "features/timelapse/standalone-manifest.json": "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
     "moonraker-candidate/moonraker-v0.11.0-source-manifest.json":
@@ -89,6 +91,13 @@ FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
 FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
 FLUIDD_PUBLIC_PREFIX = "/tmp/stock-first-fluidd-"
 PROCD_FEATURE_RESOURCES = {
+    "timelapse-standalone": {
+        "/etc/init.d/stock-first-timelapse-standalone": ("file", 0o755, None),
+        "/etc/rc.d/S98stock-first-timelapse-standalone": ("symlink", 0o777,
+            "../init.d/stock-first-timelapse-standalone"),
+        "/etc/rc.d/K13stock-first-timelapse-standalone": ("symlink", 0o777,
+            "../init.d/stock-first-timelapse-standalone"),
+    },
     "fluidd": {
         "/etc/init.d/stock-first-fluidd": ("file", 0o755, None),
         "/etc/rc.d/S95stock-first-fluidd": ("symlink", 0o777,
@@ -388,6 +397,14 @@ def validate_registry_data(registry, app_root, verify_files=True):
                     feature["owned_paths"][0].get("path") != "features/timelapse/component.py" or
                     feature["owned_paths"][0].get("mode") != 0o600):
                 raise RuntimeError("Timelapse ownership is invalid")
+        if feature_id == "timelapse-standalone":
+            expected = {"features/timelapse-standalone/" + name for name in
+                        ("server.py", "component.py", "manifest.json")}
+            if (feature["version"] != "2.0.0" or
+                    feature_keys not in (base_feature_keys, base_feature_keys | {"service_resources"}) or
+                    {item.get("path") for item in feature["owned_paths"]} != expected or
+                    any(item.get("mode") != 0o600 for item in feature["owned_paths"])):
+                raise RuntimeError("Standalone timelapse ownership is invalid")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
@@ -829,7 +846,7 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                 return shared_bootstrap[0]
 
         def verify_service(feature_id, _init_path):
-            if feature_id not in ("fluidd", "mainsail", "camera"):
+            if feature_id not in PROCD_FEATURE_RESOURCES:
                 return feature_id, 0.0, None
             started = time.monotonic()
             try:
@@ -1684,7 +1701,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v71"
+RECOVERY_STORE = "approved-recovery-v72"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1694,6 +1711,8 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-payload/timelapse-component.py",
     "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
+    "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
+    "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
     "scripts/stock-first-feature-payload/fluidd-server.py",
     "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "scripts/stock-first-feature-payload/mainsail-server.py",
@@ -1714,7 +1733,12 @@ TIMELAPSE_RECOVERY_SUPPORT = frozenset((
     "scripts/stock-first-feature-payload/timelapse-component.py",
     "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
 ))
-LEGACY_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - TIMELAPSE_RECOVERY_SUPPORT
+STANDALONE_RECOVERY_SUPPORT = frozenset((
+    "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
+    "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
+))
+V71_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - STANDALONE_RECOVERY_SUPPORT
+LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
 
 # Only these core-owned components are loaded as live add-on service code.
 # Updating the operation engine or menu does not by itself require restarting
@@ -1751,8 +1775,9 @@ def verify_retained_recovery(path, key, build_fingerprint):
     match = RECOVERY_STORE_RE.fullmatch(store)
     if not match or int(match.group(1)) > int(RECOVERY_STORE_RE.fullmatch(RECOVERY_STORE).group(1)):
         raise RuntimeError("Unknown retained recovery version.")
-    support = (LEGACY_RECOVERY_SUPPORT if int(match.group(1)) < 71 else
-               frozenset(RECOVERY_SUPPORT))
+    version = int(match.group(1))
+    support = (LEGACY_RECOVERY_SUPPORT if version < 71 else
+               V71_RECOVERY_SUPPORT if version == 71 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
@@ -1967,10 +1992,13 @@ def _validate_recovery_package_against_retained(package, current_store,
             if os.path.lexists(bridge_parent):
                 reject_symlink_components(bridge_parent)
                 secure_directory(bridge_parent, exact_mode=0o700)
-            if not (current_number == 63 and candidate_number == 65 and
-                    current_manifest.get("schema") == 2 and
-                    current_manifest.get("core_version") == "0.3.60-dev" and
-                    package["core_version"] == "0.3.62-dev"):
+            permitted_unpublished_gaps = {
+                (63, 65, "0.3.60-dev", "0.3.62-dev"),
+                (70, 72, "0.3.67-dev", "0.3.69-dev"),
+            }
+            transition = (current_number, candidate_number,
+                          current_manifest.get("core_version"), package["core_version"])
+            if not (current_manifest.get("schema") == 2 and transition in permitted_unpublished_gaps):
                 raise RuntimeError(
                     "A sequential retained recovery version is missing; cannot advance across a version gap.")
         else:
