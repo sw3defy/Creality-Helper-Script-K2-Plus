@@ -422,7 +422,7 @@ if (window.HTMLMediaElement && window.Element) {
 // unprojected response before the timelapse capability is available.
 window.WebSocket = new Proxy(NativeWebSocket, {construct(target, args, newTarget) {
   const socket = Reflect.construct(target, args, newTarget);
-  if (lapseEndpoint(socket)) lapseState(socket);
+  if (typeof socket.addEventListener === "function" && lapseEndpoint(socket)) lapseState(socket);
   return socket;
 }});
 NativeWebSocket.prototype.send = function(data) {
