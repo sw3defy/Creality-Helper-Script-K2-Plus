@@ -4,8 +4,9 @@ Five new synthetic restore-transaction tests passed on Linux, including
 interrupted publication and interrupted rollback. Existing restore review,
 recovery-set and v77-to-v78 migration checks passed in the 20-test focused
 run. The first focused run exposed fixture version expectations; these were
-corrected. Final CI results and package identity are recorded with the
-candidate publication. No printer operation occurred. HFR remains 0/3
+corrected. CI 50315971798 exposed an outdated historical mismatch-fixture expectation on
+both Python versions. The corrected focused fixture passed. Final CI results
+and package identity are recorded with candidate publication. No printer operation occurred. HFR remains 0/3
 because this is a development assignment.
 
 ## v77 offline validation — 18 December 2026

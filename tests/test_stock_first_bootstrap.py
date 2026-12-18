@@ -490,7 +490,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap.verify_retained_recovery(str(prior), key, build)
         return library, key, build, prior
 
-    def test_recovery_package_rejects_three_changed_files_under_v61(self):
+    def test_recovery_package_rejects_changed_files_under_v61(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
         source = self.recovery_source_package()
         package_bootstrap = source / "scripts/stock-first-bootstrap.py"
@@ -514,7 +514,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         }
         self.assertEqual(mismatches, {
             "bin/stock-first-bootstrap.py", "scripts/stock-first-ui.py",
-            "scripts/stock-first-feature-service.py"} | set((bootstrap.TIMELAPSE_RECOVERY_SUPPORT | bootstrap.STANDALONE_RECOVERY_SUPPORT)))
+            "scripts/stock-first-feature-service.py"} | set((
+                bootstrap.TIMELAPSE_RECOVERY_SUPPORT | bootstrap.STANDALONE_RECOVERY_SUPPORT |
+                bootstrap.V78_RESTORE_RECOVERY_SUPPORT)))
         with self.assertRaisesRegex(RuntimeError, "changes under the retained version"):
             bootstrap._validate_recovery_package_against_retained(
                 package, "approved-recovery-v61", str(library), key, build)
