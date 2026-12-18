@@ -1,3 +1,14 @@
+## Option 17 — readable history and encrypted recovery
+
+Use separate explicit file selections and remote paths. Readable history is
+screened UTF-8 content; encrypted recovery uses official age with a public
+X25519 recipient and an Option 19-compatible archive. Keep the private identity
+outside the repository and retain independent copies. Exclude credentials
+and private keys. Private repository verification precedes every write and
+conflicts fail without force-pushing. Option 19 stays independent and Option 20
+reviews imported files without automatically applying them. Optional Git and
+age come from the isolated Option 14 environment.
+
 ## Option 17 private GitHub backup — supersedes local-only policy
 
 Option 14 provides an optional, pinned private Entware runtime with Git.

@@ -79,6 +79,15 @@ class RestoreReviewTests(unittest.TestCase):
             self.prepare(["printer.cfg"])
         self.assertEqual(list((self.udisk / restore.REVIEW_DIRECTORY).iterdir()), [])
 
+    def test_missing_current_file_can_be_reviewed_without_creating_it(self):
+        (self.config / "printer.cfg").unlink()
+        review = self.prepare(["printer.cfg"])
+        with zipfile.ZipFile(review) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertEqual(manifest["files"][0]["previous"]["kind"], "missing")
+            self.assertEqual(archive.read("requested/0000"), b"old\n")
+        self.assertFalse((self.config / "printer.cfg").exists())
+
     def test_failed_publication_preserves_previous_files(self):
         first = self.prepare(["printer.cfg"])
         original = first.read_bytes()

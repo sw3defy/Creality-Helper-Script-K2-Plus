@@ -40,7 +40,7 @@ class ShaperTests(unittest.TestCase):
         self.assertIn("<svg", shaper.render_report([("<unsafe>", rows)]))
         self.assertNotIn("<unsafe>", shaper.render_report([("<unsafe>", rows)]))
         comparison = shaper.compare(rows, rows)
-        self.assertEqual(comparison, {"peak_difference_hz": 0, "power_ratio": 1})
+        self.assertEqual(comparison, {"peak_difference_hz": 0, "power_ratio": 1, "centroid_shift_hz": 0})
         self.assertIn("Spectrum comparison", shaper.render_report([("A", rows), ("B", rows)]))
 
     def test_rejects_nonfinite_and_unordered_data(self):

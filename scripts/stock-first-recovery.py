@@ -1082,6 +1082,16 @@ class RecoveryManager:
                 if (action == "remove" or not manifest or
                         "git" not in json.loads(manifest[0]).get("packages", [])):
                     raise RecoveryError("Remove the Git Backup dependency first.")
+                github = registry["features"]["github-backup"]
+                settings = next((e for e in github["owned_paths"]
+                                 if e["path"] == "features/github-backup/settings.json"), None)
+                if not settings or core._registry_entry(self.app_root, settings["path"]) != settings:
+                    raise RecoveryError("The GitHub backup dependency settings changed.")
+                with open(os.path.join(self.app_root, *settings["path"].split("/")), "rb") as stream:
+                    config = json.loads(stream.read(262145))
+                if config.get("mode") in ("encrypted", "both") and (
+                        "age" not in json.loads(manifest[0]).get("packages", [])):
+                    raise RecoveryError("The encrypted GitHub backup requires the age package.")
             if (action == "install") != (old is None):
                 raise RecoveryError("The feature's installed state does not match the request.")
             if not (confirm or self.ui.confirm)(
@@ -2022,3 +2032,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# changed incoming recovery fixture

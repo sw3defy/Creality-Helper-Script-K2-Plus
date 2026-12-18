@@ -1,3 +1,14 @@
+## Option 17 backup architecture — current
+
+Option 17 provides opt-in, user-owned private GitHub configuration history and
+separately selected age-encrypted recovery. Keep private identities off the
+backup repository and never upload authentication credentials or private keys.
+Verify private repository ownership and write access before each write; never
+force-push. Preserve independent Option 19 and use Option 20 for reviewed,
+separately authorized restoration. Option 14 supplies optional isolated Git and
+age. No additional menu retirement is authorized. Physical acceptance remains
+separate from offline evidence.
+
 ## Component-level updates and dependency availability
 
 For a same-layout owned feature, prefer the shared journaled component

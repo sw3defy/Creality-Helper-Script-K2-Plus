@@ -1,3 +1,10 @@
+## Current offline candidate — v80
+
+[Functional review](../v80-functional-review.md) records the consolidated
+Core 0.3.77-dev / recovery v80 changes. The installed v76 baseline remains
+unchanged. No physical operation or live account was used. Public installation
+remains disabled.
+
 ## v79 offline functional development — 18 December 2026
 
 The [functional review](../v79-functional-review.md) describes the consolidated

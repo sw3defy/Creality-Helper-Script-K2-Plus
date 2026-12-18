@@ -1,3 +1,14 @@
+# Active writer — Codex
+
+- Branch `development/stock-first`; starting HEAD and remote
+  `a7f09043091cdce7c38da65f82dc8aa466c6901c`. Checkout initially clean.
+- Assignment: complete GitHub configuration backup and remaining retained
+  integrations offline, then prepare one consolidated candidate. No physical
+  printer access, deployment or hardware operations authorized.
+- HFR 0/3 after HFR-007. No transactions or tests in progress.
+- Next action: implement the new backup modes and remaining feasible integrations
+  using existing ownership and recovery mechanisms.
+
 # Handover — consolidated v79 offline candidate
 
 - Branch `development/stock-first`. Source

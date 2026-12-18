@@ -21,6 +21,8 @@ sys.dont_write_bytecode = True
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 REMOTE_PATH = "stock-first-config-backups/configuration.json"
+V2_PATHS = {"readable": "stock-first-config-backups/v2/readable",
+            "encrypted": "stock-first-config-backups/v2/encrypted"}
 FORMAT = "stock-first-sanitized-config-v1"
 MAX_BYTES = 2 * 1024 * 1024
 TOKEN = re.compile(r"github_pat_[A-Za-z0-9_]{20,255}\Z")
@@ -150,9 +152,11 @@ class GitHub:
             "User-Agent": "Stock-First-Helper", "X-GitHub-Api-Version": "2022-11-28",
             "Content-Type": "application/json"})
         try:
-            with self._opener.open(request, timeout=8) as response:
-                raw = response.read(MAX_BYTES + 1)
-            if len(raw) > MAX_BYTES:
+            limit = (48 * 1024 * 1024 if method == "GET" and suffix.startswith("/git/blobs/")
+                     else MAX_BYTES)
+            with self._opener.open(request, timeout=30 if limit > MAX_BYTES else 8) as response:
+                raw = response.read(limit + 1)
+            if len(raw) > limit:
                 raise RemoteError("GitHub response exceeds the size limit.")
             return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as error:
@@ -243,15 +247,368 @@ class GitHub:
                     {"sha": new_commit, "force": False})
         return "uploaded"
 
+    def _blob(self, sha):
+        if not isinstance(sha, str) or not SHA.fullmatch(sha):
+            raise RemoteError("Invalid Git object identity.")
+        item = self.request("GET", "/git/blobs/" + sha)
+        if not isinstance(item, dict) or item.get("encoding") != "base64":
+            raise RemoteError("Invalid Git blob.")
+        try:
+            data = base64.b64decode(item["content"], validate=False)
+        except (ValueError, KeyError, TypeError):
+            raise RemoteError("Invalid Git blob.") from None
+        if hashlib.sha1(("blob {}\0".format(len(data))).encode() + data).hexdigest() != sha:
+            raise RemoteError("Git blob identity differs.")
+        return data
+
+    def _tree(self, commit):
+        if not isinstance(commit, str) or not SHA.fullmatch(commit):
+            raise RemoteError("Invalid Git commit.")
+        item = self.request("GET", "/git/commits/" + commit)
+        sha = item.get("tree", {}).get("sha") if isinstance(item, dict) else None
+        if not isinstance(sha, str) or not SHA.fullmatch(sha):
+            raise RemoteError("Invalid Git tree.")
+        tree = self.request("GET", "/git/trees/" + sha + "?recursive=1")
+        if not isinstance(tree, dict) or tree.get("truncated") or not isinstance(tree.get("tree"), list):
+            raise RemoteError("The complete repository tree could not be verified.")
+        return sha, {entry["path"]: entry for entry in tree["tree"]
+                     if isinstance(entry, dict) and isinstance(entry.get("path"), str)}
+
+    def _v2_manifest(self, mode, tree, formats):
+        prefix = V2_PATHS[mode]
+        entry = tree.get(prefix + "/manifest.json")
+        if entry is None:
+            return None
+        if entry.get("type") != "blob" or entry.get("mode") != "100644":
+            raise RemoteError("The backup manifest path is not a regular file.")
+        try:
+            raw = self._blob(entry["sha"])
+            if len(raw) > MAX_BYTES:
+                raise ValueError()
+            manifest = json.loads(raw)
+            if mode == "readable":
+                formats.validate_manifest(manifest)
+            elif (not isinstance(manifest, dict) or set(manifest) != {"format", "files"} or
+                  manifest["format"] != formats.ENCRYPTED or
+                  not isinstance(manifest["files"], dict) or set(manifest["files"]) != {"archive.age"}):
+                raise ValueError()
+            else:
+                item = manifest["files"]["archive.age"]
+                if (not isinstance(item, dict) or set(item) != {"size", "sha256", "git_sha"} or
+                        type(item["size"]) is not int or not 0 < item["size"] <= formats.MAX_TOTAL + 3145728 or
+                        not re.fullmatch(r"[0-9a-f]{64}", str(item["sha256"])) or
+                        not SHA.fullmatch(str(item["git_sha"]))):
+                    raise ValueError()
+            for name, info in manifest["files"].items():
+                remote = tree.get(prefix + "/files/" + name)
+                if (not remote or remote.get("type") != "blob" or remote.get("mode") != "100644"
+                        or remote.get("sha") != info["git_sha"]):
+                    raise ValueError()
+            return manifest
+        except (ValueError, KeyError, TypeError):
+            raise RemoteError("The existing backup was changed or has an invalid manifest.") from None
+
+    def sync_files(self, mode, files, formats):
+        """Publish only our verified paths on the current head; never force an update."""
+        if mode not in V2_PATHS:
+            raise ValueError("Invalid backup mode.")
+        prefix = V2_PATHS[mode]
+        if mode == "readable":
+            manifest = formats.readable_manifest(files)
+        else:
+            if set(files) != {"archive.age"} or not files["archive.age"].startswith(b"age-encryption.org/v1\n"):
+                raise ValueError("Invalid encrypted backup.")
+            data = files["archive.age"]
+            manifest = {"format": formats.ENCRYPTED, "files": {"archive.age": {
+                "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                "git_sha": formats.git_blob(data)}}}
+        branch = self.verify_private()
+        ref = "/git/ref/heads/" + urllib.parse.quote(branch, safe="/")
+        head = self.request("GET", ref).get("object", {}).get("sha")
+        tree_sha, tree = self._tree(head)
+        old = self._v2_manifest(mode, tree, formats)
+        if old == manifest:
+            return "unchanged"
+        previous = old["files"] if old else {}
+        targets = {prefix + "/files/" + name: data for name, data in files.items()}
+        for path in targets:
+            if path in tree and path[len(prefix + "/files/"):] not in previous:
+                raise RemoteError("A backup path contains unrelated repository content.")
+            parts = path.split("/")
+            if any(tree.get("/".join(parts[:i]), {}).get("type") == "blob"
+                   for i in range(1, len(parts))):
+                raise RemoteError("A backup path conflicts with repository content.")
+        targets[prefix + "/manifest.json"] = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
+        updates = []
+        for path, data in sorted(targets.items()):
+            sha = formats.git_blob(data)
+            if tree.get(path, {}).get("sha") == sha:
+                continue
+            result = self._write("POST", "/git/blobs", {
+                "content": base64.b64encode(data).decode(), "encoding": "base64"})
+            if result.get("sha") != sha:
+                raise RemoteError("GitHub returned an unexpected blob identity.")
+            updates.append({"path": path, "mode": "100644", "type": "blob", "sha": sha})
+        for name in sorted(set(previous) - set(files)):
+            updates.append({"path": prefix + "/files/" + name, "mode": "100644",
+                            "type": "blob", "sha": None})
+        new_tree = self._write("POST", "/git/trees", {"base_tree": tree_sha, "tree": updates}).get("sha")
+        if not isinstance(new_tree, str) or not SHA.fullmatch(new_tree):
+            raise RemoteError("GitHub returned an invalid tree.")
+        message = "Stock First {} backup {}".format(mode, time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()))
+        commit = self._write("POST", "/git/commits", {"message": message,
+                             "tree": new_tree, "parents": [head]}).get("sha")
+        if not isinstance(commit, str) or not SHA.fullmatch(commit):
+            raise RemoteError("GitHub returned an invalid commit.")
+        self._write("PATCH", "/git/refs/heads/" + urllib.parse.quote(branch, safe="/"),
+                    {"sha": commit, "force": False})
+        return "uploaded"
+
+    def history_v2(self, mode):
+        if mode not in V2_PATHS:
+            raise ValueError("Invalid backup mode.")
+        self.verify_private()
+        path = urllib.parse.quote(V2_PATHS[mode] + "/manifest.json", safe="")
+        return self.request("GET", "/commits?path=" + path + "&per_page=30")
+
+    def read_v2(self, mode, commit, formats):
+        if mode not in V2_PATHS:
+            raise ValueError("Invalid backup mode.")
+        self.verify_private()
+        _sha, tree = self._tree(commit)
+        manifest = self._v2_manifest(mode, tree, formats)
+        if not manifest:
+            raise RemoteError("No supported backup exists at the selected commit.")
+        files = {}
+        for name, info in manifest["files"].items():
+            data = self._blob(info["git_sha"])
+            if len(data) != info["size"] or hashlib.sha256(data).hexdigest() != info["sha256"]:
+                raise RemoteError("The backup content failed verification.")
+            files[name] = data
+        if mode == "readable" and formats.readable_manifest(files) != manifest:
+            raise RemoteError("The readable backup failed verification.")
+        return files
+
 
 def settings(value):
-    if (not isinstance(value, dict) or set(value) != {"url", "interval_minutes", "on_change"} or
+    base = {"url", "interval_minutes", "on_change"}
+    extended = base | {"mode", "paths", "recovery_paths", "recipient"}
+    if (not isinstance(value, dict) or set(value) not in (base, extended) or
             type(value["interval_minutes"]) is not int or
             not 15 <= value["interval_minutes"] <= 10080 or
             type(value["on_change"]) is not bool):
         raise ValueError("Invalid backup settings.")
     repository(value["url"])
+    if set(value) == extended:
+        if (value["mode"] not in ("readable", "encrypted", "both") or
+                not isinstance(value["paths"], list) or len(value["paths"]) > 128 or
+                any(not isinstance(p, str) or len(p) > 240 for p in value["paths"]) or
+                len(set(value["paths"])) != len(value["paths"]) or
+                not isinstance(value["recovery_paths"], list) or len(value["recovery_paths"]) > 1024 or
+                any(not isinstance(p, str) or len(p) > 240 for p in value["recovery_paths"]) or
+                len(set(value["recovery_paths"])) != len(value["recovery_paths"]) or
+                not isinstance(value["recipient"], str)):
+            raise ValueError("Invalid backup preferences.")
     return value
+
+
+def preferences(config, formats):
+    settings(config)
+    if "mode" not in config:
+        raise ValueError("Choose backup and encryption settings before backing up.")
+    if (any(not formats.safe_path(path) for path in config["paths"]) or
+            any(not formats.safe_recovery_path(path) for path in config["recovery_paths"])):
+        raise ValueError("A selected configuration path is unsupported.")
+    if config["mode"] in ("readable", "both") and not config["paths"]:
+        raise ValueError("Select files for readable backup first.")
+    if config["mode"] in ("encrypted", "both"):
+        formats.recipient(config["recipient"])
+        if not config["recovery_paths"]:
+            raise ValueError("Select files for encrypted recovery first.")
+    return config
+
+
+def _save_encrypted(udisk, ciphertext, content_sha, rename_noreplace):
+    """Keep immutable, private encrypted recovery versions, including offline copies."""
+    directory = "stock-first-github-encrypted"
+    root = os.path.join(udisk, directory)
+    fd = os.open(udisk, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            os.mkdir(directory, 0o700, dir_fd=fd)
+            os.fsync(fd)
+        except FileExistsError:
+            pass
+        folder = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        try:
+            info = os.fstat(folder)
+            if (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (0, 0, 0o700):
+                raise ValueError("The encrypted backup directory is not private.")
+        finally:
+            os.close(folder)
+    finally:
+        os.close(fd)
+    names = sorted(os.listdir(root))
+    if len(names) >= 100 or names != ["{:08d}".format(i) for i in range(1, len(names) + 1)]:
+        raise ValueError("The encrypted backup history needs review.")
+    if names:
+        last = os.path.join(root, names[-1])
+        info = os.lstat(last)
+        if (not stat.S_ISDIR(info.st_mode) or
+                (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (0, 0, 0o700) or
+                set(os.listdir(last)) != {"archive.age", "manifest.json"}):
+            raise ValueError("The encrypted backup history is invalid.")
+        def private_read(name, limit):
+            handle = os.open(os.path.join(last, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            try:
+                st = os.fstat(handle)
+                if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > limit or
+                        (st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode)) != (0, 0, 0o600)):
+                    raise ValueError("Encrypted backup metadata is unsafe.")
+                with os.fdopen(os.dup(handle), "rb") as stream:
+                    return stream.read(limit + 1)
+            finally:
+                os.close(handle)
+        meta = json.loads(private_read("manifest.json", 4096))
+        existing = private_read("archive.age", 36 * 1024 * 1024)
+        if (not isinstance(meta, dict) or set(meta) != {"schema", "content_sha256", "cipher_sha256", "recipient_sha256"}
+                or meta["schema"] != 1 or hashlib.sha256(existing).hexdigest() != meta["cipher_sha256"]
+                or not existing.startswith(b"age-encryption.org/v1\n")):
+            raise ValueError("The encrypted backup failed verification.")
+        if meta["content_sha256"] == content_sha[0] and meta["recipient_sha256"] == content_sha[1]:
+            return existing, False
+    if ciphertext is None:
+        return None, False
+    if not ciphertext.startswith(b"age-encryption.org/v1\n"):
+        raise ValueError("Invalid encrypted backup.")
+    with tempfile.TemporaryDirectory(prefix=".stage-", dir=root) as stage:
+        meta = {"schema": 1, "content_sha256": content_sha[0], "recipient_sha256": content_sha[1],
+                "cipher_sha256": hashlib.sha256(ciphertext).hexdigest()}
+        for name, data in (("archive.age", ciphertext), ("manifest.json", json.dumps(meta, sort_keys=True).encode())):
+            with open(os.path.join(stage, name), "xb") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        handle = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+        rename_noreplace(stage, os.path.join(root, "{:08d}".format(len(names) + 1)))
+        handle = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+    return ciphertext, True
+
+
+def encrypted_history(udisk, sequence=None):
+    root = os.path.join(udisk, "stock-first-github-encrypted")
+    if not os.path.lexists(root):
+        return [] if sequence is None else None
+    info = os.lstat(root)
+    if not stat.S_ISDIR(info.st_mode) or (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (0, 0, 0o700):
+        raise ValueError("The encrypted backup directory is not private.")
+    names = sorted(os.listdir(root))
+    if len(names) > 100 or names != ["{:08d}".format(i) for i in range(1, len(names) + 1)]:
+        raise ValueError("The encrypted backup history needs review.")
+    if sequence is None:
+        return names
+    if type(sequence) is not int or not 1 <= sequence <= len(names):
+        raise ValueError("Choose a listed encrypted backup.")
+    folder = os.path.join(root, names[sequence - 1])
+    info = os.lstat(folder)
+    if (not stat.S_ISDIR(info.st_mode) or (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (0, 0, 0o700)
+            or set(os.listdir(folder)) != {"archive.age", "manifest.json"}):
+        raise ValueError("The encrypted backup entry is unsafe.")
+    def read(name, limit):
+        fd = os.open(os.path.join(folder, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            st = os.fstat(fd)
+            if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > limit or
+                    (st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode)) != (0, 0, 0o600)):
+                raise ValueError("The encrypted backup file is unsafe.")
+            with os.fdopen(os.dup(fd), "rb") as stream:
+                data = stream.read(limit + 1)
+            if len(data) != st.st_size:
+                raise ValueError("The encrypted backup changed.")
+            return data
+        finally:
+            os.close(fd)
+    manifest = json.loads(read("manifest.json", 4096))
+    data = read("archive.age", 36 * 1024 * 1024)
+    if (not isinstance(manifest, dict) or manifest.get("schema") != 1 or
+            hashlib.sha256(data).hexdigest() != manifest.get("cipher_sha256") or
+            not data.startswith(b"age-encryption.org/v1\n")):
+        raise ValueError("The encrypted backup failed verification.")
+    return data
+
+
+def run_backup_v2(root, core, recovery, backup, git, entware, baseline, formats, *, remote=True):
+    """Create local versions first; remote failures leave those versions intact."""
+    udisk = os.path.dirname(root)
+    source = os.path.join(udisk, "printer_data", "config")
+    with core.operation_lock(udisk):
+        core.secure_file(os.path.join(root, core.REGISTRY_NAME))
+        registry = core.load_json_unique(os.path.join(root, core.REGISTRY_NAME))
+        core.validate_registry_data(registry, root, verify_files=False)
+        manager = recovery.RecoveryManager(root, None, bootstrap_module=core)
+        manager._require_no_owned_exchange()
+        safe, reason = recovery.evaluate_static_uninstall_status(manager.state_probe())
+        if not safe:
+            raise ValueError(reason)
+        manager._verify_feature_scope("github-backup")
+        manager._verify_feature_scope("entware")
+        config, client = connection(root, core, registry)
+        preferences(config, formats)
+        encrypted = config["mode"] in ("encrypted", "both")
+        age = entware.age_executable(root, registry) if encrypted else None
+        results, uploads = {}, {}
+        with tempfile.TemporaryDirectory(prefix=".stock-first-backup-", dir=udisk) as stage:
+            raw = backup.create_backup(stage, source, baseline._rename_noreplace)
+            files, excluded = (formats.scan_archive(raw, backup) if config["mode"] in ("readable", "both")
+                               else ({}, {}))
+            if config["mode"] in ("readable", "both"):
+                selected = formats.select_files(files, config["paths"])
+                archive = formats.recovery_archive(selected, backup)
+                def prepared(folder):
+                    path = os.path.join(folder, "reviewed.zip")
+                    with open(path, "xb") as stream:
+                        os.fchmod(stream.fileno(), 0o600)
+                        stream.write(archive)
+                    return path
+                local = git.create_git_backup(udisk, source, backup, baseline._rename_noreplace,
+                    sandbox=lambda folder: entware.git_sandbox(root, registry, folder),
+                    skip_unchanged=True, directory=git.GITHUB_DIRECTORY,
+                    snapshot_transform=lambda path, folder: path, prepared_snapshot=prepared)
+                results["readable"] = "created" if local else "unchanged"
+                uploads["readable"] = selected
+            if encrypted:
+                recovery_files, recovery_excluded = formats.scan_archive(raw, backup, encrypted=True)
+                excluded.update(recovery_excluded)
+                selected = formats.select_files(recovery_files, config["recovery_paths"], limit=1024, encrypted=True)
+                archive = formats.recovery_archive(selected, backup, encrypted=True)
+                identity = (hashlib.sha256(archive).hexdigest(),
+                            hashlib.sha256(config["recipient"].encode()).hexdigest())
+                # Check the last local version before encrypting again.
+                ciphertext, changed = _save_encrypted(udisk, None, identity, baseline._rename_noreplace)
+                if ciphertext is None:
+                    ciphertext = formats.encrypt(archive, config["recipient"], age)
+                    ciphertext, changed = _save_encrypted(udisk, ciphertext, identity, baseline._rename_noreplace)
+                results["encrypted"] = "created" if changed else "unchanged"
+                uploads["encrypted"] = {"archive.age": ciphertext}
+        results["excluded_count"] = len(excluded)
+        for mode, files in uploads.items():
+            if not remote:
+                results[mode + "_remote"] = "not requested"
+                continue
+            try:
+                results[mode + "_remote"] = client.sync_files(mode, files, formats)
+            except RemoteError:
+                results[mode + "_remote"] = "unavailable; local history retained"
+        return results
 
 
 def _owned(root, core, registry, filename):
@@ -267,9 +624,9 @@ def _owned(root, core, registry, filename):
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
                 (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (0, 0, 0o600) or
-                info.st_size > 8192):
+                info.st_size > 262144):
             raise ValueError("Backup settings have unsafe metadata.")
-        data = os.read(fd, 8193)
+        data = os.read(fd, 262145)
         if hashlib.sha256(data).hexdigest() != entries[0]["sha256"]:
             raise ValueError("Backup settings differ from ownership.")
         return json.loads(data)
@@ -325,6 +682,17 @@ def run_backup(root, core, recovery, backup, git, entware, baseline, *, remote=T
 def import_review(payload, udisk, backup, rename_noreplace):
     """Import only sanitized data as a private archive for Option 20 review."""
     payload = validate_payload(payload)
+    return import_review_files({name: text.encode() for name, text in payload["files"].items()},
+                               udisk, backup, rename_noreplace)
+
+
+def import_review_files(files, udisk, backup, rename_noreplace):
+    """Publish verified backup bytes for Option 20; never write native files."""
+    if (not isinstance(files, dict) or not 1 <= len(files) <= backup.MAX_ENTRIES or
+            any(not isinstance(p, str) or not all(backup._safe_name(x) and x.casefold() != ".git"
+                for x in p.split("/")) or not isinstance(d, bytes) or len(d) > backup.MAX_FILE_BYTES
+                for p, d in files.items()) or sum(map(len, files.values())) > backup.MAX_TOTAL_BYTES):
+        raise ValueError("Invalid backup review files.")
     root = backup._open_directory(udisk)
     try:
         try:
@@ -350,8 +718,7 @@ def import_review(payload, udisk, backup, rename_noreplace):
         with open(path, "xb") as stream:
             os.fchmod(stream.fileno(), 0o600)
             with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_STORED) as archive:
-                for name, text in sorted(payload["files"].items()):
-                    data = text.encode()
+                for name, data in sorted(files.items()):
                     entries[name] = {"kind": "file", "mode": 0o600, "uid": 0, "gid": 0,
                                      "mtime_ns": 0, "size": len(data),
                                      "sha256": hashlib.sha256(data).hexdigest()}
@@ -375,11 +742,17 @@ def serve(run, read_settings, *, fingerprint=None, sleep=time.sleep, clock=time.
     last = None
     previous = None
     retry = 0
+    next_probe = 0
+    current = None
     while True:
         try:
             config = settings(read_settings())
             now = clock()
-            current = fingerprint() if config["on_change"] and fingerprint else None
+            if config["on_change"] and fingerprint and now >= next_probe:
+                current = fingerprint()
+                next_probe = now + min(900, config["interval_minutes"] * 60)
+            elif not config["on_change"]:
+                current = None
             changed = previous is not None and current != previous
             if now >= retry and (last is None or now - last >= config["interval_minutes"] * 60
                                  or changed):
@@ -421,6 +794,7 @@ def _service_main(root):
     backup = component("scripts/stock-first-config-backup.py")
     git = component("scripts/stock-first-git-backup.py")
     entware = component("scripts/stock-first-entware.py")
+    formats = component("scripts/stock-first-backup-formats.py")
     baseline = component("scripts/integrity/stock-baseline.py")
     def read_settings():
         value = registry()
@@ -435,10 +809,15 @@ def _service_main(root):
         finally:
             os.close(fd)
     def run():
-        read_settings()
-        _local, result = run_backup(root, core, recovery, backup, git, entware, baseline)
-        if result.startswith("remote unavailable"):
-            raise RemoteError("Remote backup is unavailable.")
+        config = read_settings()
+        if "mode" in config:
+            result = run_backup_v2(root, core, recovery, backup, git, entware, baseline, formats)
+            if any("unavailable" in str(v) for v in result.values()):
+                raise RemoteError("Remote backup is unavailable.")
+        else:
+            _local, result = run_backup(root, core, recovery, backup, git, entware, baseline)
+            if result.startswith("remote unavailable"):
+                raise RemoteError("Remote backup is unavailable.")
     serve(run, read_settings, fingerprint=fingerprint)
 
 

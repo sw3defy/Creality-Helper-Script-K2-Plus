@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.76-dev"
+APP_VERSION = "0.3.77-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -46,6 +46,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-git-backup.py": "scripts/stock-first-git-backup.py",
     "scripts/stock-first-entware.py": "scripts/stock-first-entware.py",
     "scripts/stock-first-github-backup.py": "scripts/stock-first-github-backup.py",
+    "scripts/stock-first-backup-formats.py": "scripts/stock-first-backup-formats.py",
     "scripts/stock-first-shaper-analysis.py": "scripts/stock-first-shaper-analysis.py",
     "scripts/stock-first-companions.py": "scripts/stock-first-companions.py",
     "tools/helixscreen_remote_plan.py": "scripts/stock-first-helixscreen-plan.py",
@@ -1747,7 +1748,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v79"
+RECOVERY_STORE = "approved-recovery-v80"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1760,6 +1761,7 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-entware.py",
     "scripts/stock-first-git-backup.py",
     "scripts/stock-first-github-backup.py",
+    "scripts/stock-first-backup-formats.py",
     "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-payload/timelapse-component.py",
     "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
@@ -1798,7 +1800,9 @@ V79_RECOVERY_SUPPORT = frozenset((
     "scripts/stock-first-entware.py", "scripts/stock-first-git-backup.py",
     "scripts/stock-first-github-backup.py",
 ))
-V78_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - V79_RECOVERY_SUPPORT
+V80_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-backup-formats.py",))
+V78_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - V79_RECOVERY_SUPPORT - V80_RECOVERY_SUPPORT
+V79_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - V80_RECOVERY_SUPPORT
 V77_RECOVERY_SUPPORT = V78_RECOVERY_SUPPORT - V78_RESTORE_RECOVERY_SUPPORT
 V71_RECOVERY_SUPPORT = V77_RECOVERY_SUPPORT - STANDALONE_RECOVERY_SUPPORT
 LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
@@ -1811,6 +1815,7 @@ CORE_SERVICE_RUNTIME_IMPACTS = {
     "scripts/stock-first-feature-service.py": frozenset(
         ("fluidd", "github-backup")),
     "scripts/stock-first-github-backup.py": frozenset(("github-backup",)),
+    "scripts/stock-first-backup-formats.py": frozenset(("github-backup",)),
     "scripts/stock-first-git-backup.py": frozenset(("github-backup",)),
     "scripts/stock-first-entware.py": frozenset(("github-backup",)),
     "scripts/stock-first-mounts.py": frozenset(
@@ -1845,7 +1850,8 @@ def verify_retained_recovery(path, key, build_fingerprint):
     support = (LEGACY_RECOVERY_SUPPORT if version < 71 else
                V71_RECOVERY_SUPPORT if version == 71 else
                V77_RECOVERY_SUPPORT if version < 78 else
-               V78_RECOVERY_SUPPORT if version == 78 else frozenset(RECOVERY_SUPPORT))
+               V78_RECOVERY_SUPPORT if version == 78 else
+               V79_RETAINED_SUPPORT if version == 79 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
@@ -2088,6 +2094,30 @@ def _validate_recovery_package_against_retained(package, current_store,
                    for name in _retained_paths()):
                 raise RuntimeError(
                     "The intermediate recovery version does not preserve the approved stock references.")
+    elif (current_number, candidate_number, current_manifest.get("core_version"),
+          package["core_version"]) in ((76, 80, "0.3.73-dev", "0.3.77-dev"),
+                                     (77, 80, "0.3.74-dev", "0.3.77-dev")):
+        if current_manifest.get("schema") != 2:
+            raise RuntimeError("The installed recovery is not version-bound.")
+        for number, version in ((77, "0.3.74-dev"), (78, "0.3.75-dev"), (79, "0.3.76-dev")):
+            if number <= current_number:
+                continue
+            store = "approved-recovery-v{}".format(number)
+            path = os.path.join(library, store, key)
+            reject_symlink_components(library)
+            if not os.path.lexists(path):
+                parent = os.path.dirname(path)
+                if os.path.lexists(parent):
+                    reject_symlink_components(parent)
+                    secure_directory(parent, exact_mode=0o700)
+                continue
+            reject_symlink_components(path)
+            bridge = verify_retained_recovery(path, key, build_fingerprint)
+            if (bridge.get("schema") != 2 or bridge.get("recovery_store") != store or
+                    bridge.get("core_version") != version or any(
+                        bridge["files"][name] != current_manifest["files"][name]
+                        for name in _retained_paths())):
+                raise RuntimeError("The intermediate recovery does not preserve the approved identity.")
     elif (current_number, candidate_number, current_manifest.get("core_version"),
           package["core_version"]) in ((70, 73, "0.3.67-dev", "0.3.70-dev"),
                                        (76, 79, "0.3.73-dev", "0.3.76-dev")):

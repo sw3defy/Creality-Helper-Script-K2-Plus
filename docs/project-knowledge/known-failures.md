@@ -1,3 +1,11 @@
+## Companion target dependency gap
+
+No complete reviewed CPython 3.11 ARMv7 wheel set is available for the pinned
+companions. Examined Pillow releases lacked matching official ARMv7 wheels;
+Mobileraker pins websockets 10.1 without a matching CPython 3.11 ARMv7 wheel.
+The isolated materializer requires a complete compatible lock. Services remain
+disabled until target execution, authentication and recovery can be verified.
+
 ## v79 outstanding compatibility limits — 18 December 2026
 
 On-printer HelixScreen remains blocked by upstream native screen and AI changes.

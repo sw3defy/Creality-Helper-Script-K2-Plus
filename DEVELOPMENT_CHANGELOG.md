@@ -1,3 +1,14 @@
+## Core 0.3.77-dev / recovery v80 — offline development
+
+Option 17 adds explicitly selected readable GitHub history and separately
+selected age-encrypted recovery, with private-repository checks, local history
+and conflict-safe synchronization. Option 14 adds optional pinned age.
+Option 13 gains independent desktop installation and recovery tools. Options
+15 and 16 gain isolated bundle materialization and safer companion configuration;
+target-compatible dependency and service acceptance remain blocked. Option 11
+reports a measured-spectrum centroid comparison. See the [functional review](docs/v80-functional-review.md).
+The installed v76 baseline is unchanged.
+
 ## Core 0.3.76-dev / Recovery v79 — offline functional work
 
 - Retired owner-approved Option 09. Native pause, meshing, purge and CFS remain

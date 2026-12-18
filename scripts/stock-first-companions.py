@@ -48,11 +48,12 @@ def launch_plan(feature, feature_root, state_root):
                   "RepoRootFolder": feature_root + "/app",
                   "LocalFileStoragePath": state_root + "/data",
                   "ConfigFolder": state_root + "/config", "LogFolder": state_root + "/logs",
-                  "MoonrakerConfigFile": "/mnt/UDISK/printer_data/config/moonraker.conf",
-                  "DisableMoonrakerConfigFileWrites": True, "IsCompanion": False}
+                  "DisableMoonrakerConfigFileWrites": True, "IsCompanion": True}
         encoded = base64.urlsafe_b64encode(json.dumps(config, sort_keys=True).encode()).decode()
         argv = [python, "-B", "-m", "moonraker_octoeverywhere", encoded]
-    return {"argv": argv, "config": config,
+    state_files = ({"config/octoeverywhere.conf": "[companion]\nip_or_hostname = 127.0.0.1\nport = 7125\n"}
+                   if feature == "octoeverywhere" else {"Mobileraker.conf": config})
+    return {"argv": argv, "config": config, "state_files": state_files,
             "environment": {"HOME": state_root, "PYTHONDONTWRITEBYTECODE": "1",
                             "PYTHONNOUSERSITE": "1", "PYTHONPATH": feature_root + "/app"}}
 

@@ -164,9 +164,12 @@ def compare(first, second):
         if len(band) < 3:
             raise ValueError("Two spectra need at least three bins in the analysis band.")
         power = sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in zip(band, band[1:]))
-        return max(band, key=lambda row: row[1])[0], power
+        moment = sum((b[0] - a[0]) * (a[0] * a[1] + b[0] * b[1]) / 2
+                     for a, b in zip(band, band[1:]))
+        return max(band, key=lambda row: row[1])[0], power, moment / power if power else None
     a, b = summary(first), summary(second)
-    return {"peak_difference_hz": abs(a[0] - b[0]), "power_ratio": b[1] / a[1] if a[1] else None}
+    return {"peak_difference_hz": abs(a[0] - b[0]), "power_ratio": b[1] / a[1] if a[1] else None,
+            "centroid_shift_hz": b[2] - a[2] if a[2] is not None and b[2] is not None else None}
 
 
 def _comparison_graph(first, second):
@@ -188,10 +191,13 @@ def render_report(exports):
         result = compare(exports[0][1], exports[1][1])
         ratio = ("unavailable" if result["power_ratio"] is None else
                  "{:.2f}".format(result["power_ratio"]))
+        shift = ("unavailable" if result["centroid_shift_hz"] is None else
+                 "{:+.1f} Hz".format(result["centroid_shift_hz"]))
         sections.append("<section><h2>Spectrum comparison</h2><p>Blue: " +
             html.escape(exports[0][0]) + "; orange: " + html.escape(exports[1][0]) +
             ". Peak difference: {:.1f} Hz. Integrated power ratio (orange/blue): {}.</p>".format(
                 result["peak_difference_hz"], ratio) +
+            "<p>Power-weighted frequency shift (orange minus blue): " + shift + ".</p>" +
             _comparison_graph(exports[0][1], exports[1][1]) + "</section>")
     for name, rows in exports:
         result = analyze(rows)

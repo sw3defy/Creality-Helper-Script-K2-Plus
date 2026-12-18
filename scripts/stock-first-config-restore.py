@@ -249,7 +249,13 @@ def prepare_review(backup, udisk_root, config_directory, name, expected_digest,
                 total = 0
                 with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_STORED) as out:
                     for index, path in enumerate(selected):
-                        current, current_meta = _current_file(backup, config, path)
+                        try:
+                            current, current_meta = _current_file(backup, config, path)
+                        except FileNotFoundError:
+                            # A replacement printer may not have this file. Review it
+                            # as absent; application still requires an exact approved
+                            # target and never creates native files implicitly.
+                            current, current_meta = b"", {"kind": "missing", "size": 0}
                         requested = archive.read("config/" + path)
                         if hashlib.sha256(requested).hexdigest() != entries[path]["sha256"]:
                             raise RuntimeError("Selected backup content failed verification.")

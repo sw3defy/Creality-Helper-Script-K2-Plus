@@ -1,3 +1,11 @@
+## v80 acceptance gaps
+
+A user-controlled private GitHub repository and live token have not been used.
+Physical acceptance of age, GitHub synchronization, recovery and desktop
+HelixScreen remains pending. Companion services require a reviewed target wheel
+set, target execution and native authentication checks. Actual Timelapse
+recording and export await a normal authorized print.
+
 ## v79 remaining acceptance — 18 December 2026
 
 Verify the private Entware Git runtime and Option 17 lifecycle on the target only

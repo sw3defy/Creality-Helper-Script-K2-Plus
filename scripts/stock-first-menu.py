@@ -644,15 +644,20 @@ def _helixscreen_plan(ui):
         bootstrap = _load_operation_engine(root)
         registry = _read_managed_registry(root, bootstrap)
         plan = _verified_core_component(root, bootstrap, registry, "scripts/stock-first-helixscreen-plan.py")
-        ui.line("HelixScreen on the printer would replace native screen and AI functions.")
-        ui.line("For a separate Linux x86_64 desktop, enter the printer hostname or IP.")
+        ui.line("Use the independent Linux x86_64 desktop installation. The native screen stays unchanged.")
+        ui.line("Download the official HelixScreen v1.1.4 desktop ZIP on the desktop.")
+        ui.line("Copy tools/helixscreen_remote_plan.py from this project to that desktop.")
+        ui.line("Run: python3 helixscreen_remote_plan.py install helixscreen-x86-desktop.zip")
+        ui.line("Run: python3 helixscreen_remote_plan.py check")
+        ui.line("Enter the printer hostname or IP for the separate desktop launch command.")
         host = ui._read()
         if not host or not host.strip():
             return
         import shlex
-        endpoint = plan.moonraker_endpoint(host.strip())
-        ui.line("Run on the separate desktop after installing upstream HelixScreen:")
-        ui.line(shlex.join(["helix-screen", "--moonraker", endpoint]))
+        plan.moonraker_endpoint(host.strip())
+        ui.line("Run on the separate desktop:")
+        ui.line(shlex.join(["python3", "helixscreen_remote_plan.py", "launch", host.strip()]))
+        ui.line("To detach the installation and preserve settings: python3 helixscreen_remote_plan.py remove")
         ui.line("The native screen stays unchanged. Desktop authentication and parity remain unverified.")
     except (OSError, ValueError, RuntimeError) as error:
         ui.status("WARN", str(error))
@@ -678,14 +683,14 @@ def _entware_action(ui, app_root, bootstrap):
             manager.transact_static_feature("remove", "entware")
             ui.status("OK", "Private Entware removed; user backups remain.")
             return
-        ui.line("Package selection: base or git (base plus Git).")
-        selection = _read_feature_action(ui, ("base", "git"))
+        ui.line("Package selection: base, git, or git-age (Git and encryption).")
+        selection = _read_feature_action(ui, ("base", "git", "git-age"))
         if selection in (None, "cancel"):
             return
         if not ui.confirm("Download and verify the pinned Entware packages into the private Helper "
                           "Script environment? System /opt and native packages remain unchanged."):
             return
-        files = entware.build_payloads(selection == "git")
+        files = entware.build_payloads(selection != "base", with_age=selection == "git-age")
         manager.transact_static_feature("install" if action == "install" else "update",
             "entware", version="1.0.0", files=files, confirm=lambda _message: True)
         ui.status("OK", "Private Entware packages verified and installed.")
@@ -721,6 +726,7 @@ def _github_action(ui, app_root, bootstrap):
         def component(path):
             return _verified_core_component(app_root, bootstrap, registry, path)
         gh = component("scripts/stock-first-github-backup.py")
+        formats = component("scripts/stock-first-backup-formats.py")
         entware = component("scripts/stock-first-entware.py")
         recovery = component("scripts/stock-first-recovery.py")
         service = component("scripts/stock-first-feature-service.py")
@@ -728,9 +734,9 @@ def _github_action(ui, app_root, bootstrap):
         feature = registry["features"].get("github-backup")
         action = "setup"
         if feature:
-            ui.line("GitHub backup actions: setup, backup, history, recover, automatic, "
+            ui.line("GitHub backup actions: setup, backup, history, recover, preferences, automatic, "
                     "disable, settings, disconnect, cancel")
-            action = _read_feature_action(ui, ("setup", "backup", "history", "recover",
+            action = _read_feature_action(ui, ("setup", "backup", "history", "recover", "preferences",
                                                 "automatic", "disable", "settings", "disconnect"))
         if action in (None, "cancel"):
             return
@@ -752,8 +758,8 @@ def _github_action(ui, app_root, bootstrap):
                 raise ValueError("Install Option 14 with its Git package first.")
             manager._verify_feature_scope("entware")
             manifest = next((e for e in ent["owned_paths"] if e["path"] == entware.MANIFEST), None)
-            if not manifest or json.loads(entware._owned_bytes(app_root, manifest)).get(
-                    "packages") != list(entware.GIT):
+            if not manifest or not entware.has_git(json.loads(
+                    entware._owned_bytes(app_root, manifest)).get("packages")):
                 raise ValueError("Install Option 14 with its Git package first.")
             ui.line("Enter the HTTPS URL of your private GitHub repository, initialized with a README.")
             url = ui._read()
@@ -774,6 +780,8 @@ def _github_action(ui, app_root, bootstrap):
             config = {"url": url.strip(), "interval_minutes": (
                 old_config["interval_minutes"] if old_config else 1440),
                 "on_change": old_config["on_change"] if old_config else False}
+            config.update({k: old_config[k] for k in ("mode", "paths", "recovery_paths", "recipient")
+                           if old_config and k in old_config})
             values = {"settings.json": json.dumps(gh.settings(config), sort_keys=True).encode(),
                       "credentials.json": json.dumps({"token": token}).encode()}
             source = os.path.join(app_root, "scripts", "stock-first-github-backup.py")
@@ -801,61 +809,150 @@ def _github_action(ui, app_root, bootstrap):
                       "No backup uploaded.")
             return
         config, client = gh.connection(app_root, bootstrap, registry)
+        def save_config(value, enable=False):
+            gh.settings(value)
+            with service.feature_profile("github-backup"):
+                life = service.FluiddLifecycle(app_root, manager)
+                active = feature.get("transaction_state") == "active"
+                if active and not life.disable(confirm=lambda _message: True):
+                    raise ValueError("Automatic backup could not be stopped.")
+                files = {}
+                for item in feature["owned_paths"]:
+                    relative = item["path"]
+                    bootstrap.reject_symlink_components(os.path.join(app_root, *relative.split("/")))
+                    if bootstrap._registry_entry(app_root, relative) != item:
+                        raise ValueError("Backup settings changed.")
+                    if relative.endswith("/settings.json"):
+                        data = json.dumps(value, sort_keys=True).encode()
+                    else:
+                        with open(os.path.join(app_root, *relative.split("/")), "rb") as stream:
+                            data = stream.read()
+                    files[relative] = (data, hashlib.sha256(data).hexdigest(), item["mode"])
+                manager.transact_static_feature("update", "github-backup", version="1.0.0",
+                                                files=files, confirm=lambda _message: True)
+                if active or enable:
+                    life.activate(confirm=lambda _message: True)
+
+        udisk = os.path.dirname(app_root)
+        if action == "preferences":
+            backup = component("scripts/stock-first-config-backup.py")
+            ui.line("Backup mode: readable, encrypted, or both.")
+            mode = _read_feature_action(ui, ("readable", "encrypted", "both"))
+            if mode not in ("readable", "encrypted", "both"):
+                return
+            paths, recovery_paths, recipient = [], [], ""
+            if mode in ("readable", "encrypted", "both"):
+                def choose_files(label, limit, encrypted=False):
+                    available, excluded = formats.scan_directory(
+                        os.path.join(udisk, "printer_data", "config"), backup, encrypted=encrypted)
+                    names = sorted(available)
+                    ui.line("Review these files locally for secrets before selecting them. Screening is not exhaustive.")
+                    for index, name in enumerate(names, 1):
+                        ui.line("{}  {}".format(index, name))
+                    for name, reason in sorted(excluded.items()):
+                        ui.line("Excluded: {} ({})".format(name, reason))
+                    ui.line("Select {} file numbers separated by commas, or 'all' after review. Enter cancels.".format(label))
+                    answer = (ui._read() or "").strip()
+                    if not answer:
+                        return None
+                    try:
+                        indices = list(range(1, len(names) + 1)) if answer.lower() == "all" else [
+                            int(x.strip()) for x in answer.split(",")]
+                        if any(i < 1 or i > len(names) for i in indices):
+                            raise ValueError()
+                        selection = [names[i - 1] for i in indices]
+                        formats.select_files(available, selection, limit=limit, encrypted=encrypted)
+                        return selection
+                    except (ValueError, IndexError):
+                        raise ValueError("Choose distinct supported file numbers within the limit.")
+                if mode in ("readable", "both"):
+                    paths = choose_files("readable", formats.MAX_FILES)
+                    if paths is None:
+                        return
+                if mode in ("encrypted", "both"):
+                    recovery_paths = choose_files("encrypted recovery", 1024, encrypted=True)
+                    if recovery_paths is None:
+                        return
+            if mode in ("encrypted", "both"):
+                entware.age_executable(app_root, registry)
+                ui.line("Enter your age X25519 public recipient. Keep the private identity off the printer.")
+                recipient = formats.recipient((ui._read() or "").strip())
+                ui.line("Keep a separate recovery copy of your private identity. Losing it can make backups unrecoverable.")
+            value = dict(config, mode=mode, paths=paths, recovery_paths=recovery_paths, recipient=recipient)
+            gh.preferences(value, formats)
+            if ui.confirm("Save these backup preferences? Readable files will be uploaded only after backup is confirmed."):
+                save_config(value)
+                ui.status("OK", "Backup preferences saved. No configuration uploaded.")
+            return
         if action == "backup":
-            if not ui.confirm("Create a private local Git backup and upload only the supported "
-                              "non-sensitive numeric settings to your private repository?"):
+            gh.preferences(config, formats)
+            if not ui.confirm("Create the selected local backups and upload them to your private GitHub repository?"):
                 return
             backup = component("scripts/stock-first-config-backup.py")
             git = component("scripts/stock-first-git-backup.py")
             baseline = component("scripts/integrity/stock-baseline.py")
-            local, result = gh.run_backup(app_root, bootstrap, recovery, backup, git, entware, baseline)
-            ui.status("INFO", "Local history: " + ("created" if local else "unchanged"))
-            ui.status("WARN" if result.startswith(("remote unavailable", "remote skipped")) else "OK",
-                      "GitHub: " + result)
+            result = gh.run_backup_v2(app_root, bootstrap, recovery, backup, git, entware, baseline, formats)
+            for key, value in sorted(result.items()):
+                ui.status("WARN" if "unavailable" in str(value) else "INFO", "{}: {}".format(key, value))
         elif action in ("history", "recover"):
-            ui.line("Choose local or github backup history, or cancel.")
-            origin = _read_feature_action(ui, ("local", "github"))
-            if origin in (None, "cancel"):
+            ui.line("History source: local, local-encrypted, readable, encrypted, or legacy.")
+            origin = _read_feature_action(ui, ("local", "local-encrypted", "readable", "encrypted", "legacy"))
+            if origin not in ("local", "local-encrypted", "readable", "encrypted", "legacy"):
                 return
             git = component("scripts/stock-first-git-backup.py")
             if origin == "local":
-                commits = [entry["commit"] for entry in git.github_history(os.path.dirname(app_root))]
+                entries = git.github_history(udisk)
+                commits = [e["commit"] for e in entries]
+            elif origin == "local-encrypted":
+                commits = gh.encrypted_history(udisk)
             else:
                 if not ui.confirm("Read the private GitHub backup history?"):
                     return
-                history = client.history()
-                commits = [item["sha"] for item in history if isinstance(item, dict) and
+                entries = client.history() if origin == "legacy" else client.history_v2(origin)
+                commits = [item["sha"] for item in entries if isinstance(item, dict) and
                            isinstance(item.get("sha"), str) and gh.SHA.fullmatch(item["sha"])]
             if not commits:
-                ui.status("INFO", "No backups found in the selected history.")
+                ui.status("INFO", "No backups found in this history.")
                 return
             for index, commit in enumerate(commits, 1):
                 ui.line("{}  {}".format(index, commit))
-            if action == "recover" and commits:
-                ui.line("Select a commit number to import a sanitized review archive, or Enter to cancel.")
-                answer = ui._read()
-                if not answer or not answer.strip().isdigit() or not 1 <= int(answer) <= len(commits):
-                    return
-                if origin == "local":
-                    with bootstrap.operation_lock(os.path.dirname(app_root)):
-                        manager._require_no_owned_exchange()
-                        manager._verify_feature_scope("entware")
-                        payload = {"format": gh.FORMAT, "files": git.read_github_history(
-                            os.path.dirname(app_root), int(answer), lambda stage: entware.git_sandbox(
-                                app_root, registry, stage))}
-                    gh.validate_payload(payload)
-                else:
-                    payload = client.read(commits[int(answer) - 1])
-                if payload is None:
-                    raise ValueError("The selected commit has no supported snapshot.")
-                if ui.confirm("Import these sanitized settings for selective review in Option 20? "
-                              "No native configuration will be changed."):
-                    backup = component("scripts/stock-first-config-backup.py")
-                    baseline = component("scripts/integrity/stock-baseline.py")
-                    path = gh.import_review(payload, os.path.dirname(app_root), backup,
-                                            baseline._rename_noreplace)
-                    ui.status("OK", "Private review archive created: " + path)
+            if action != "recover":
+                return
+            ui.line("Select a backup number to prepare an Option 20 review, or Enter to cancel.")
+            answer = ui._read()
+            if not answer or not answer.strip().isdigit() or not 1 <= int(answer) <= len(commits):
+                return
+            index = int(answer)
+            if origin == "local":
+                with bootstrap.operation_lock(udisk):
+                    manager._require_no_owned_exchange()
+                    manager._verify_feature_scope("entware")
+                    values = git.read_github_history(udisk, index, lambda stage: entware.git_sandbox(
+                        app_root, registry, stage), path_validator=formats.safe_path)
+                files = {name: text.encode() for name, text in values.items()}
+                formats.readable_manifest(files)
+            elif origin == "legacy":
+                payload = gh.validate_payload(client.read(commits[index - 1]))
+                files = {name: text.encode() for name, text in payload["files"].items()}
+            elif origin == "readable":
+                files = client.read_v2("readable", commits[index - 1], formats)
+            else:
+                ciphertext = (gh.encrypted_history(udisk, index) if origin == "local-encrypted" else
+                              client.read_v2("encrypted", commits[index - 1], formats)["archive.age"])
+                age = entware.age_executable(app_root, registry)
+                ui.line("Enter the absolute path of your root-only age identity outside the backup storage.")
+                identity = (ui._read() or "").strip()
+                if not identity or not os.path.isabs(identity) or os.path.commonpath((identity, udisk)) == udisk:
+                    raise ValueError("Keep the recovery identity outside backup storage.")
+                files = formats.archive_files(formats.decrypt(ciphertext, identity, age),
+                                              component("scripts/stock-first-config-backup.py"))
+            if ui.confirm("Import these verified files for selective review in Option 20? No native files will change."):
+                backup = component("scripts/stock-first-config-backup.py")
+                baseline = component("scripts/integrity/stock-baseline.py")
+                path = gh.import_review_files(files, udisk, backup, baseline._rename_noreplace)
+                ui.status("OK", "Private review archive created: " + path)
         elif action == "automatic":
+            gh.preferences(config, formats)
             ui.line("Enter an interval in minutes (15–10080), or Enter to cancel.")
             answer = ui._read()
             if not answer or not answer.strip().isdigit():
@@ -863,32 +960,9 @@ def _github_action(ui, app_root, bootstrap):
             config["interval_minutes"] = int(answer)
             config["on_change"] = ui.confirm("Also back up after a detected configuration change?")
             gh.settings(config)
-            if not ui.confirm("Enable automatic local backups and private GitHub synchronization "
-                              "at the selected interval, starting with an immediate backup?"):
-                return
-            with service.feature_profile("github-backup"):
-                life = service.FluiddLifecycle(app_root, manager)
-                if feature.get("transaction_state") == "active":
-                    life.disable(confirm=lambda _message: True)
-                files = {}
-                for item in feature["owned_paths"]:
-                    name = item["path"].split("/")[-1]
-                    relative = item["path"]
-                    bootstrap.reject_symlink_components(os.path.join(app_root, *relative.split("/")))
-                    if bootstrap._registry_entry(app_root, relative) != item:
-                        raise ValueError("Backup settings changed.")
-                    if name == "settings.json":
-                        data = json.dumps(config, sort_keys=True).encode()
-                    else:
-                        with open(os.path.join(app_root, *relative.split("/")), "rb") as stream:
-                            data = stream.read()
-                        if hashlib.sha256(data).hexdigest() != item["sha256"]:
-                            raise ValueError("Backup settings changed.")
-                    files[item["path"]] = (data, hashlib.sha256(data).hexdigest(), item["mode"])
-                manager.transact_static_feature("update", "github-backup", version="1.0.0",
-                                                files=files, confirm=lambda _message: True)
-                life.activate(confirm=lambda _message: True)
-            ui.status("OK", "Automatic backup service enabled.")
+            if ui.confirm("Enable automatic local backups and private GitHub synchronization at this interval?"):
+                save_config(config, enable=True)
+                ui.status("OK", "Automatic backup service enabled.")
         if feature and feature.get("transaction_state") == "active":
             ui.status("INFO", "Automatic backup is enabled.")
     except Exception:

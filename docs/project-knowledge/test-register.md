@@ -1,3 +1,13 @@
+## v80 focused offline checks — 18 December 2026
+
+Isolated Linux: 4 backup-format tests including actual age v1.4.0
+encrypt/decrypt and tamper rejection, 3 desktop/companion tests, 7 restore
+review tests, 157 bootstrap tests (19.004 s), 13 Timelapse integration tests
+and 12 retained-feature tests passed. Pinned HelixScreen desktop and companion
+source/runtime archives were extracted in an isolated fixture. No printer
+or live GitHub account was used. The existing CI workflow provides consolidated
+coverage. HFR-007 remains 0/3 because this is development-only work.
+
 ## v79 final source CI and publication — 18 December 2026
 
 [CI 50333023097](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50333023097)

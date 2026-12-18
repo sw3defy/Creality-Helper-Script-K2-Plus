@@ -141,7 +141,7 @@ def github_history(udisk_root):
     return result
 
 
-def read_github_history(udisk_root, sequence, sandbox):
+def read_github_history(udisk_root, sequence, sandbox, path_validator=None):
     """Read a verified sanitized snapshot using the private, network-disabled Git runtime."""
     history = github_history(udisk_root)
     if type(sequence) is not int or not 1 <= sequence <= len(history):
@@ -189,11 +189,13 @@ def read_github_history(udisk_root, sequence, sandbox):
         commit = meta["commit"]
         manifest = json.loads(git(base + ["show", commit + ":manifest.json"]))
         entries = manifest.get("entries") if isinstance(manifest, dict) else None
-        if not isinstance(entries, dict) or len(entries) > 3:
+        if not isinstance(entries, dict) or len(entries) > (128 if path_validator else 3):
             raise RuntimeError("The private Git snapshot is invalid.")
         files = {}
         for name, entry in entries.items():
-            if name not in ("printer.cfg", "printer_params.cfg", "input_shaper.cfg") or not isinstance(entry, dict):
+            valid = (path_validator(name) if path_validator else
+                     name in ("printer.cfg", "printer_params.cfg", "input_shaper.cfg"))
+            if not valid or not isinstance(entry, dict):
                 raise RuntimeError("The private Git snapshot contains an unsupported file.")
             content = git(base + ["show", commit + ":config/" + name])
             if hashlib.sha256(content).hexdigest() != entry.get("sha256"):
@@ -204,7 +206,8 @@ def read_github_history(udisk_root, sequence, sandbox):
 
 def create_git_backup(udisk_root, source_directory, backup, rename_noreplace,
                       seconds=15, progress=None, sandbox=None, snapshot_callback=None,
-                      skip_unchanged=False, snapshot_transform=None, directory=DIRECTORY):
+                      skip_unchanged=False, snapshot_transform=None, directory=DIRECTORY,
+                      prepared_snapshot=None):
     """Publish a new private full bundle. Never contact a remote or modify source."""
     if directory not in (DIRECTORY, GITHUB_DIRECTORY):
         raise ValueError("Invalid private Git history directory.")
@@ -308,8 +311,9 @@ def create_git_backup(udisk_root, source_directory, backup, rename_noreplace,
             if progress:
                 progress(*values)
 
-        snapshot = backup.create_backup(stage, source_directory, rename_noreplace,
-                                        progress=snapshot_progress)
+        snapshot = (prepared_snapshot(stage) if prepared_snapshot else
+                    backup.create_backup(stage, source_directory, rename_noreplace,
+                                         progress=snapshot_progress))
         if snapshot_callback:
             snapshot_callback(snapshot)
         if snapshot_transform:

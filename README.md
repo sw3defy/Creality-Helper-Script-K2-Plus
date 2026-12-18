@@ -1,3 +1,11 @@
+## Current offline candidate — Core 0.3.77-dev / recovery v80
+
+The installed v76 baseline is unchanged. [The functional review](docs/v80-functional-review.md)
+covers the new private GitHub configuration history and optional age-encrypted
+recovery, independent HelixScreen desktop tooling, dependency preparation and
+remaining target limitations. Option 19 remains independent. Public installation
+is disabled. No physical deployment is authorized by this work.
+
 ## Current offline development — Core 0.3.76-dev / Recovery v79
 
 Public installation remains disabled. The installed v76 baseline is unchanged.

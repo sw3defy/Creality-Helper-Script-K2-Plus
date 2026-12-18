@@ -27,6 +27,11 @@ PACKAGES = {
 }
 BASE = ("libgcc", "libc", "libssp", "libpthread", "librt", "libstdcpp", "opkg")
 GIT = BASE + ("zlib", "libopenssl", "git")
+GIT_AGE = GIT + ("age",)
+AGE_URL = "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-arm.tar.gz"
+AGE_SHA256 = "691d0d9800eaea8842a3e532c1d35e1cebe1f63c604255887dc8d54c06dafbd5"
+AGE_BINARY_SHA256 = "e20b9b31da79f638ab43aee5b33ba179b275cb5a3bf0e257fb29c9cc6374d9c7"
+AGE_SIZE = 19061921
 MAX_EXPANDED = 64 * 1024 * 1024
 MANIFEST = "features/entware/manifest.json"
 
@@ -87,11 +92,39 @@ def _members(data):
     return files, links
 
 
-def build_payloads(with_git=False, fetch=_download):
+def age_payload(raw):
+    """Extract only the pinned upstream age executable and its license."""
+    if len(raw) != AGE_SIZE or hashlib.sha256(raw).hexdigest() != AGE_SHA256:
+        raise ValueError("The age release differs from its pin.")
+    result = {}
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
+        for source, target in (("age/age", "opt/bin/age"), ("age/LICENSE", "opt/etc/age-LICENSE")):
+            members = [m for m in archive.getmembers() if m.name == source and m.isfile()]
+            if len(members) != 1 or members[0].size > 16 * 1024 * 1024:
+                raise ValueError("The age release has an unexpected layout.")
+            data = archive.extractfile(members[0]).read()
+            if source == "age/age" and (hashlib.sha256(data).hexdigest() != AGE_BINARY_SHA256
+                    or data[:6] != b"\x7fELF\x01\x01" or int.from_bytes(data[18:20], "little") != 40):
+                raise ValueError("The age executable is not the pinned ARM binary.")
+            result["features/entware/" + target] = (
+                data, hashlib.sha256(data).hexdigest(), 0o700 if source == "age/age" else 0o600)
+    return result
+
+
+def _download_age():
+    with urllib.request.urlopen(AGE_URL, timeout=60) as response:
+        if not response.geturl().startswith("https://"):
+            raise ValueError("The age download redirected to an insecure address.")
+        return response.read(AGE_SIZE + 1)
+
+
+def build_payloads(with_git=False, fetch=_download, with_age=False, fetch_age=_download_age):
     """Return exact regular-file payloads for a scoped feature transaction."""
-    selected = GIT if with_git else BASE
+    if with_age and not with_git:
+        raise ValueError("The encryption option requires the Git package set.")
+    selected = GIT_AGE if with_age else GIT if with_git else BASE
     files, links = {}, {}
-    for package in selected:
+    for package in (GIT if with_git else BASE):
         raw = fetch(package)
         _filename, size, digest = PACKAGES[package]
         if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
@@ -134,7 +167,25 @@ def build_payloads(with_git=False, fetch=_download):
         result[path] = (data, hashlib.sha256(data).hexdigest(), 0o700 if executable else 0o600)
     manifest = json.dumps({"schema": 1, "packages": list(selected)}, sort_keys=True).encode()
     result[MANIFEST] = (manifest, hashlib.sha256(manifest).hexdigest(), 0o600)
+    if with_age:
+        result.update(age_payload(fetch_age()))
     return result
+
+
+def has_git(packages):
+    return packages in (list(GIT), list(GIT_AGE))
+
+
+def age_executable(root, registry):
+    feature = registry["features"].get("entware", {})
+    entries = feature.get("owned_paths", [])
+    manifest = next((e for e in entries if e["path"] == MANIFEST), None)
+    binary = next((e for e in entries if e["path"] == "features/entware/opt/bin/age"), None)
+    if (not manifest or not binary or json.loads(_owned_bytes(root, manifest)).get("packages")
+            != list(GIT_AGE) or binary["sha256"] != AGE_BINARY_SHA256 or binary["mode"] != 0o700):
+        raise ValueError("Install the optional verified age encryption package in Option 14.")
+    _owned_bytes(root, binary)
+    return os.path.join(root, *binary["path"].split("/"))
 
 
 def _owned_bytes(root, entry):
@@ -167,7 +218,8 @@ def git_sandbox(root, registry, stage):
     if not manifest_entry:
         raise ValueError("Entware manifest is missing.")
     manifest = json.loads(_owned_bytes(root, manifest_entry))
-    if manifest != {"schema": 1, "packages": list(GIT)}:
+    if (not isinstance(manifest, dict) or manifest.get("schema") != 1
+            or not has_git(manifest.get("packages"))):
         raise ValueError("Install the optional verified Entware Git package first.")
     prefix = "features/entware/"
     for entry in entries:

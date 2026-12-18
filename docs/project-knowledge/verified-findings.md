@@ -1,3 +1,12 @@
+## v80 offline evidence
+
+The pinned official HelixScreen desktop archive and pinned companion source and
+runtime archives extracted successfully in an isolated Linux fixture. The
+HelixScreen desktop tool preserves native screen state. Source review confirms
+OctoEverywhere must use companion mode to avoid native configuration handling.
+Age v1.4.0 interoperability passed with a synthetic X25519 identity on Linux.
+These results do not establish printer or desktop runtime acceptance.
+
 ## v79 publication verification — 18 December 2026
 
 [CI 50333023097](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50333023097)
