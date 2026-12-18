@@ -1,6 +1,29 @@
 # Creality K2 Plus — Helper Script
 
-## Current development status - 18 December 2026
+## Current development status — 18 December 2026
+
+**Public installation and executable releases remain disabled.** Core 0.3.73-dev
+/ recovery v76 remains the installed, scoped functional baseline. Full Fluidd
+uses 4408, Full Mainsail 4409 and native Moonraker 7125. Native Fluidd returns
+on 4408 when Full Fluidd is disabled or removed. Camera Support is separate.
+
+The consolidated **0.3.75-dev / v78** candidate is offline only. Option 20 adds
+private comparisons and a journaled selective-restore path. Native application
+remains locked without an exact approved target and verified live safety state.
+Options 09, 11 and 13–17 retain their documented limits. No additional options
+were retired. Timelapse recording and export await a normal authorized print.
+
+[Candidate and menu review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v78-functional-completion.md)
+[CI 50317475544](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50317475544)
+passed 656 tests on both supported Python versions. The v76 update and startup
+missed their timing limits. No v78 physical acceptance has occurred.
+
+### Earlier development history
+
+The material below is historical. Legacy installer commands and superseded menu
+or port instructions are not current installation instructions.
+
+## Earlier v76 development status (historical)
 
 **Public installation and executable releases remain disabled.** Core 0.3.73-dev
 / recovery v76 passed scoped functional checks on the development printer.
