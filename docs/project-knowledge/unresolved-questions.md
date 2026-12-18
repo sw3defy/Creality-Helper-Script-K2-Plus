@@ -1,3 +1,12 @@
+## v78 remaining acceptance — 18 December 2026
+
+Confirm a specific safe native restore target and live activity predicate
+before proposing any application. Options 15 and 16 need a verified K2
+dependency, security and resource plan plus owner authorization for external
+accounts or access. Option 13 must preserve native screen and AI behavior.
+Timelapse recording and export await a normal authorized print. No new
+physical acceptance or performance measurements are authorized here.
+
 ## v76 and selective restore — 18 December 2026
 
 Actual Timelapse recording, rendering, playback, download and resource use

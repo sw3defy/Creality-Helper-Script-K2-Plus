@@ -9,6 +9,15 @@ acceptance. Keep Option 17 locked until a trusted Git dependency is established.
 
 # Permanent development rules
 
+## Feature retirement requires owner consent
+
+Keep every existing option and its implementation unless the owner explicitly
+approves retiring that option. Record evidence and a recommendation when a
+feature duplicates native behavior or cannot be safely integrated. A blocked
+or locked feature remains listed. Preserve menu numbering and recovery options.
+Previously approved retirements remain historical and must not be reintroduced
+without a separate decision.
+
 ## Feature value and simplification
 
 Before implementing an option, compare its proposed behavior with the native

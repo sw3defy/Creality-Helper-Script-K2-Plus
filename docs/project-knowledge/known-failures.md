@@ -1,3 +1,11 @@
+## v78 remaining limitations — 18 December 2026
+
+No native restore target is approved and native CFS idle is not verified.
+Options 13–16 remain locked for the specific compatibility, dependency or
+authorization reasons in the [review](../v78-functional-completion.md).
+Option 17 lacks a verified trusted Git dependency. No new option was retired.
+v76 update and startup timing remain outside mandatory limits.
+
 ## v76 performance limits — 18 December 2026
 
 The update took 88.707 s through the ready menu and standalone SSH launch took

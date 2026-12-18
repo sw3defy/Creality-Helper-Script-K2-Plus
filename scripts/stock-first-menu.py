@@ -740,11 +740,20 @@ def _config_restore_review_action(ui, app_root, bootstrap):
             path = restore.prepare_review(backup, udisk_root, source, name, digest, selected,
                                           baseline._rename_noreplace)
         ui.status("OK", "Private restore review saved to " + path)
-        ui.status("WARN", "Native configuration was not changed. Applying it requires separate review and approval.")
+        ui.line("The private archive contains current and requested bytes and diff/ comparisons.")
+        if not restore.APPROVED_NATIVE_RESTORES:
+            ui.status("WARN", "Native application is locked until an exact change is separately approved.")
+            return
+        build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
+        applied = restore.apply_review(
+            backup, bootstrap, udisk_root, source, os.path.basename(path),
+            bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0], ui.confirm)
+        ui.status("OK" if applied else "WARN",
+                  "Approved configuration restored." if applied else "Restore cancelled.")
     except (EOFError, KeyboardInterrupt):
         ui.status("WARN", "Restore review cancelled. Check the private review directory if interrupted.")
     except Exception as error:
-        ui.status("FAIL", "Restore review could not be verified. Native configuration was not changed.")
+        ui.status("FAIL", "Restore could not be verified. Check independent recovery before retrying.")
         ui.status("WARN", str(error))
 
 def _timed_operation(ui, label, callback):

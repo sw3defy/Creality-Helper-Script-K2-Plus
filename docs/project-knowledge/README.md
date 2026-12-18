@@ -1,3 +1,9 @@
+## v78 functional development — 18 December 2026
+
+[Consolidated review](../v78-functional-completion.md) records the offline
+selective restore transaction and remaining menu boundaries. Installed v76
+is unchanged. No new retirements or physical operations were authorized.
+
 ## v77 offline candidate — 18 December 2026
 
 [Selective restore review](../v77-selective-restore-review.md) adds private

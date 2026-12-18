@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.74-dev"
+APP_VERSION = "0.3.75-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1238,7 +1238,7 @@ def _diagnostic_root(udisk_root):
 
 
 @contextlib.contextmanager
-def operation_lock(udisk_root):
+def operation_lock(udisk_root, *, allow_config_restore_recovery=False):
     import fcntl
     path = os.path.join(udisk_root, ".stock-first-helper.lock")
     flags = os.O_RDWR | os.O_CREAT
@@ -1257,6 +1257,9 @@ def operation_lock(udisk_root):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise RuntimeError("Another Helper Script operation is already running.") from error
+        if (not allow_config_restore_recovery and os.path.lexists(os.path.join(
+                udisk_root, ".stock-first-config-restore-transaction.json"))):
+            raise RuntimeError("Resume the pending configuration restore from independent recovery.")
         yield
     finally:
         try:
@@ -1703,13 +1706,15 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v77"
+RECOVERY_STORE = "approved-recovery-v78"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
     "scripts/integrity/stock-integrity-check.py",
     "scripts/stock-first-feature-service.py",
+    "scripts/stock-first-config-backup.py",
+    "scripts/stock-first-config-restore.py",
     "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-payload/timelapse-component.py",
     "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
@@ -1739,7 +1744,12 @@ STANDALONE_RECOVERY_SUPPORT = frozenset((
     "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
     "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
 ))
-V71_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - STANDALONE_RECOVERY_SUPPORT
+V78_RESTORE_RECOVERY_SUPPORT = frozenset((
+    "scripts/stock-first-config-backup.py",
+    "scripts/stock-first-config-restore.py",
+))
+V77_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - V78_RESTORE_RECOVERY_SUPPORT
+V71_RECOVERY_SUPPORT = V77_RECOVERY_SUPPORT - STANDALONE_RECOVERY_SUPPORT
 LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
 
 # Only these core-owned components are loaded as live add-on service code.
@@ -1779,7 +1789,8 @@ def verify_retained_recovery(path, key, build_fingerprint):
         raise RuntimeError("Unknown retained recovery version.")
     version = int(match.group(1))
     support = (LEGACY_RECOVERY_SUPPORT if version < 71 else
-               V71_RECOVERY_SUPPORT if version == 71 else frozenset(RECOVERY_SUPPORT))
+               V71_RECOVERY_SUPPORT if version == 71 else
+               V77_RECOVERY_SUPPORT if version < 78 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}

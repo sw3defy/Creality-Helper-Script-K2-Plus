@@ -1,3 +1,12 @@
+## Current offline candidate — 18 December 2026
+
+Core 0.3.75-dev / recovery v78 extends Option 20 with private comparisons and
+an independently recoverable, exact-policy transaction. Native application
+remains locked pending separate approval and verified safety conditions.
+The installed v76 baseline is unchanged. See the
+[functional review](docs/v78-functional-completion.md). The public installer
+remains disabled.
+
 ## Current development status — 18 December 2026
 
 Core 0.3.73-dev / recovery v76 passed scoped functional checks on the

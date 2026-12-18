@@ -38,6 +38,7 @@ LIFECYCLE_JOURNAL = ".stock-first-feature-lifecycle.json"
 PROCD_JOURNAL = ".stock-first-procd-transaction.json"
 CAMERA_WEBCAM_JOURNAL = ".stock-first-camera-webcam-transaction.json"
 CAMERA_NGINX_JOURNAL = ".stock-first-camera-nginx-transaction.json"
+CONFIG_RESTORE_JOURNAL = ".stock-first-config-restore-transaction.json"
 FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410,
                           "timelapse-standalone": 4411}
 
@@ -870,7 +871,7 @@ class RecoveryManager:
         names = (".stock-first-core-update-transaction.json",
                  ".stock-first-feature-transaction.json",
                  LIFECYCLE_JOURNAL, PROCD_JOURNAL,
-                 CAMERA_WEBCAM_JOURNAL, CAMERA_NGINX_JOURNAL)
+                 CAMERA_WEBCAM_JOURNAL, CAMERA_NGINX_JOURNAL, CONFIG_RESTORE_JOURNAL)
         pending = [name for name in names
                    if os.path.lexists(os.path.join(self.udisk_root, name))]
         if allow_procd_removal and pending == [PROCD_JOURNAL]:
@@ -1640,6 +1641,10 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        if os.path.lexists(os.path.join(self.udisk_root, CONFIG_RESTORE_JOURNAL)):
+            if independent_root is None:
+                raise RecoveryError("Resume the pending configuration restore from independent recovery.")
+            return self._resume_config_restore(independent_root)
         if (os.path.isfile(os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)) and
                 not os.path.lexists(os.path.join(self.udisk_root, self.bootstrap.CORE_UPDATE_JOURNAL)) and
                 os.path.lexists(os.path.join(self.udisk_root, ".stock-first-timelapse-state",
@@ -1741,6 +1746,38 @@ class RecoveryManager:
                 return self._resume_uninstall(journal)
         if independent_root is not None:
             raise RecoveryError("There is no Complete Uninstall journal to resume.")
+
+    def _resume_config_restore(self, independent_root):
+        """Recover from the protected bundle without loading the installed menu."""
+        library = os.path.join(self.udisk_root, "stock-reference")
+        key = os.path.basename(independent_root)
+        if self.bootstrap.retained_recovery_path(library, key) != os.path.abspath(independent_root):
+            raise RecoveryError("Configuration recovery must use the protected bundle.")
+        manifest_path = os.path.join(independent_root, "manifest.json")
+        self.bootstrap.secure_file(manifest_path)
+        manifest = self.bootstrap.load_json_unique(manifest_path)
+        build = manifest["build_fingerprint"]
+        self.bootstrap.verify_retained_recovery(independent_root, key, build)
+        def load(relative, name):
+            path = os.path.join(independent_root, "scripts", relative)
+            spec = importlib.util.spec_from_file_location(name, path)
+            if spec is None or spec.loader is None:
+                raise RecoveryError("Independent configuration recovery is unavailable.")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+        backup = load("stock-first-config-backup.py", "stock_first_independent_config_backup")
+        restore = load("stock-first-config-restore.py", "stock_first_independent_config_restore")
+        with self.bootstrap.operation_lock(self.udisk_root, allow_config_restore_recovery=True):
+            def idle():
+                safe, _reason = self._activity_status()
+                return safe
+            restore.recover_transaction(backup, self.udisk_root,
+                                        os.path.join(self.udisk_root, "printer_data", "config"),
+                                        build, idle)
+        self.ui.final_result("Configuration rollback verified",
+                             "The exact prior configuration files were restored.", success=True)
+        return True
 
     def _resume_camera_webcam_journal(self, independent_root, *, _lock_held=False):
         self._load_reference_module(os.path.join(

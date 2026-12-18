@@ -1,3 +1,10 @@
+# Active writer — Codex
+
+- Branch `development/stock-first`, starting at `c3039e415e879bbc4fb2d57d207e501967930c31`.
+- Assignment: complete useful offline feature work, preserve all options without new retirement consent. No printer contact or deployment.
+- HFR 0/3. No transaction or test in progress at claim.
+- Next action: review remaining feature implementation and implement bounded selective restoration.
+
 # Handover — v76 accepted, v77 offline
 
 - Branch: development/stock-first. Source 54d1e7f0751a2fd1c1b3fbcd93691c28a03deb48;

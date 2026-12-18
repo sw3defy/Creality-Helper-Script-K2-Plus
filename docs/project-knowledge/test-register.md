@@ -1,3 +1,13 @@
+## v78 offline functional development — 18 December 2026
+
+Five new synthetic restore-transaction tests passed on Linux, including
+interrupted publication and interrupted rollback. Existing restore review,
+recovery-set and v77-to-v78 migration checks passed in the 20-test focused
+run. The first focused run exposed fixture version expectations; these were
+corrected. Final CI results and package identity are recorded with the
+candidate publication. No printer operation occurred. HFR remains 0/3
+because this is a development assignment.
+
 ## v77 offline validation — 18 December 2026
 
 [CI 50311042389](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50311042389)

@@ -1,3 +1,10 @@
+## Core 0.3.75-dev / recovery v78 — offline
+
+- Added bounded private restore diffs and an exact-policy, journaled selective
+  transaction with independent rollback. Native targets remain unapproved.
+- Reviewed remaining options without new retirements. Retained v76 installation
+  and all previous recovery bundles. See [the review](docs/v78-functional-completion.md).
+
 ## v76 acceptance and selective restore review — 18 December 2026
 
 - Core 0.3.73-dev / recovery v76 passed scoped functional acceptance. Update

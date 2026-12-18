@@ -1,3 +1,12 @@
+## v78 source findings — 18 December 2026
+
+Option 20 now prepares bounded private diffs and supports a journaled,
+independently recoverable exact-policy transaction in synthetic fixtures.
+The native allowlist is empty and verified CFS idle is unavailable. The
+upstream reviews for Options 13–16 are documented in the
+[consolidated review](../v78-functional-completion.md). No live integration
+or resource measurements were made.
+
 ## Public documentation verification — 18 December 2026
 
 The public README and GitHub Wiki were updated through their respective

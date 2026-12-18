@@ -1,3 +1,12 @@
+## Native restore boundary — 18 December 2026
+
+Selective restore requires an exact approved build, path and byte pair.
+The production policy is empty. Pending restore journals block other operations
+and can be rolled back through the verified independent bundle. Unknown target
+state or unverified native activity blocks recovery. Protected motion, CFS and
+calibration files cannot be selected for application. No native changes were
+approved. New retirements require explicit owner consent.
+
 ## Selective restore review — 18 December 2026
 
 Option 20 reads an existing private Option 19 archive and stages selected
