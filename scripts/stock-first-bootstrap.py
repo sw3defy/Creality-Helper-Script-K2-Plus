@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.71-dev"
+APP_VERSION = "0.3.72-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1702,7 +1702,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v74"
+RECOVERY_STORE = "approved-recovery-v75"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -1996,6 +1996,10 @@ def _validate_recovery_package_against_retained(package, current_store,
             permitted_unpublished_gaps = {
                 (63, 65, "0.3.60-dev", "0.3.62-dev"),
                 (70, 72, "0.3.67-dev", "0.3.69-dev"),
+                # v74 was rejected before installation because its checker did
+                # not recognize the already installed standalone timelapse.
+                # Preserve a retained v74 if present; never overwrite it.
+                (73, 75, "0.3.70-dev", "0.3.72-dev"),
             }
             transition = (current_number, candidate_number,
                           current_manifest.get("core_version"), package["core_version"])

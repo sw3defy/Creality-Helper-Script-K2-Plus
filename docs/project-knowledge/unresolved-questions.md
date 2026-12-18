@@ -1,3 +1,11 @@
+## v75 physical acceptance pending — 18 December 2026
+
+The v74 attempt stopped at the live integrity guard. A corrected v75 package
+requires separate authorization before any transfer or installation. Frontend
+updates, actual dashboard discovery, user-visible timing and Option 17
+physical acceptance remain pending. The target lacked a trusted Git executable
+at the supported paths; do not install one without separate approval.
+
 ## v73 acceptance gaps — 18 December 2026
 
 The installed v73 frontend discovery defect remains until a separately

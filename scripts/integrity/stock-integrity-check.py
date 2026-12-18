@@ -84,6 +84,11 @@ PROCD_PATHS = {
                                           "../init.d/stock-first-camera"),
     "/etc/rc.d/K12stock-first-camera": ("symlink", 0o777,
                                           "../init.d/stock-first-camera"),
+    "/etc/init.d/stock-first-timelapse-standalone": ("file", 0o755, None),
+    "/etc/rc.d/S98stock-first-timelapse-standalone": (
+        "symlink", 0o777, "../init.d/stock-first-timelapse-standalone"),
+    "/etc/rc.d/K13stock-first-timelapse-standalone": (
+        "symlink", 0o777, "../init.d/stock-first-timelapse-standalone"),
 }
 FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
 INTEGER_RE = re.compile(r"^[0-9]+$")
@@ -662,7 +667,9 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
             raise RuntimeError("Helper Script service resource registry is invalid")
         if not resources:
             continue
-        if feature_id not in ("fluidd", "mainsail", "camera") or feature.get("transaction_state") not in ("active", "disabled"):
+        if (feature_id not in ("fluidd", "mainsail", "camera", "timelapse-standalone") or
+                feature.get("transaction_state") not in ("active", "disabled") or
+                (feature_id == "timelapse-standalone" and feature.get("version") != "2.1.0")):
             raise RuntimeError("Unrecognized Helper Script service owner")
         paths = set()
         for item in resources:
@@ -702,6 +709,9 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
                              "/etc/rc.d/K11stock-first-mainsail"),
                 "camera": ("/etc/rc.d/S97stock-first-camera",
                            "/etc/rc.d/K12stock-first-camera"),
+                "timelapse-standalone": (
+                    "/etc/rc.d/S98stock-first-timelapse-standalone",
+                    "/etc/rc.d/K13stock-first-timelapse-standalone"),
             }[feature_id])
         if paths != expected_paths:
             raise RuntimeError("Helper Script service resources do not match enabled state")

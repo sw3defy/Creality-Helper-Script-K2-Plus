@@ -1,3 +1,15 @@
+## v74 stopped at live guard — 18 December 2026
+
+| Check | Result |
+|---|---|
+| Authorized package and staging | PASS, PHYSICAL. Exact v74 archive and extracted component identity matched. Preparation 14.561 s, transfer 0.782 s. |
+| Core update | BLOCKED, PHYSICAL. Incoming checker rejected the existing registered Timelapse service after 15.906 s of live stock verification. No confirmation, publication or transaction. v73 and native readiness preserved. |
+| Frontend and Option 17 | NOT RUN. The failed guard stopped deployment. Read-only preflight confirmed pinned frontend archives and no Git at supported paths. |
+| Checker correction | PASS, OFFLINE. Focused Linux tests cover exact Timelapse owner/resources, rejection of wrong version/path and v73-to-v75 migration with missing, valid and corrupted v74 bridges. 17 tests passed. |
+
+The full physical assignment was interrupted at the mandatory guard. HFR
+remains 1/3. See the [physical report](../v74-physical-acceptance.md).
+
 ## v74 offline correction and publication — 18 December 2026
 
 [CI 50281860382](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50281860382)

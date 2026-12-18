@@ -1,3 +1,11 @@
+# Active writer — Codex
+
+The authorized v74 update stopped at the incoming live stock checker before
+confirmation. Core v73 remains installed and no journal was pending. No retry
+or feature operation was performed. A focused offline correction advances
+to v75 and retains the exact ownership checks. Publishing and verifying the
+new candidate is in progress. No further printer operations are authorized.
+
 # Handover — v73 physical acceptance and v74 offline candidate
 
 - Branch `development/stock-first`. Source `b3d89c4e17f6264cf7fd78af991db64e6c3777fc`.

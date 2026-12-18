@@ -1,3 +1,9 @@
+## v74 checker omitted standalone Timelapse — 18 December 2026
+
+The incoming checker failed closed on the existing registered Timelapse
+service. See the [physical report](../v74-physical-acceptance.md). The v75
+source adds the exact version-bound owner and resources; v74 must not be retried.
+
 ## v73 timelapse discovery and timing — 18 December 2026
 
 The installed bridges registered the timelapse listener after the frontend

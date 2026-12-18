@@ -1,3 +1,9 @@
+## v74 acceptance stopped — 18 December 2026
+
+The [physical report](../v74-physical-acceptance.md) records the pre-publication
+integrity guard failure. Core v73 remains installed. The narrowly scoped
+v75 checker correction is offline and requires separate deployment approval.
+
 ## v74 candidate — 18 December 2026
 
 The [validated candidate](../v74-frontend-discovery-candidate.md) contains the

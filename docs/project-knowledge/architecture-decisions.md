@@ -1,3 +1,10 @@
+## Timelapse service ownership in the checker — 18 December 2026
+
+The checker must recognize only the exact registered Timelapse 2.1.0 procd
+resources, with the same metadata, hash and enabled-state checks as other
+owned services. The v75 recovery migration preserves v73 and verifies any
+retained v74 bridge. No native allowlist or stock baseline is broadened.
+
 ## Frontend timelapse response ordering — 18 December 2026
 
 Register the owned timelapse listener when the relevant WebSocket is

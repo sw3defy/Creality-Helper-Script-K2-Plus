@@ -600,6 +600,53 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "exact allowlist"):
                     integrity.registered_procd_additions(temporary)
 
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0,
+                         "secure service fixture requires root metadata")
+    def test_integrity_checker_accepts_only_registered_timelapse_resources(self):
+        target = "../init.d/stock-first-timelapse-standalone"
+        paths = ("/etc/init.d/stock-first-timelapse-standalone",
+                 "/etc/rc.d/S98stock-first-timelapse-standalone",
+                 "/etc/rc.d/K13stock-first-timelapse-standalone")
+        resources = [
+            {"path": paths[0], "type": "file",
+             "sha256": hashlib.sha256(b"timelapse-standalone init").hexdigest(),
+             "mode": 0o755, "uid": 0, "gid": 0},
+            *[{
+                "path": path, "type": "symlink", "target": target,
+                "sha256": hashlib.sha256(target.encode()).hexdigest(),
+                "mode": 0o777, "uid": 0, "gid": 0,
+            } for path in paths[1:]],
+        ]
+        with tempfile.TemporaryDirectory(prefix="timelapse-standalone-checker-") as temporary:
+            registry_path = pathlib.Path(temporary) / "ownership-registry.json"
+            registry_path.write_text(json.dumps({
+                "schema": 1, "transaction_state": "committed", "features": {
+                    "timelapse-standalone": {"version": "2.1.0", "transaction_state": "active",
+                               "owned_paths": [], "service_resources": resources},
+                }}), encoding="ascii")
+            os.chmod(registry_path, 0o600)
+            metadata = {
+                paths[0]: {"type": "file", "mode": 0o755, "uid": 0, "gid": 0,
+                           "sha256": resources[0]["sha256"]},
+                **{path: {"type": "symlink", "mode": 0o777, "uid": 0,
+                          "gid": 0, "target": target} for path in paths[1:]},
+            }
+            with mock.patch.object(integrity, "metadata", side_effect=metadata.get), \
+                    mock.patch.object(integrity.os.path, "lexists", return_value=False):
+                self.assertEqual(integrity.registered_procd_additions(temporary),
+                                 set(paths))
+                registry = json.loads(registry_path.read_text(encoding="ascii"))
+                registry["features"]["timelapse-standalone"]["version"] = "unexpected"
+                registry_path.write_text(json.dumps(registry), encoding="ascii")
+                with self.assertRaisesRegex(RuntimeError, "Unrecognized Helper Script service owner"):
+                    integrity.registered_procd_additions(temporary)
+                registry["features"]["timelapse-standalone"]["version"] = "2.1.0"
+                registry["features"]["timelapse-standalone"]["service_resources"][1]["path"] = \
+                    "/etc/rc.local"
+                registry_path.write_text(json.dumps(registry), encoding="ascii")
+                with self.assertRaisesRegex(RuntimeError, "exact allowlist"):
+                    integrity.registered_procd_additions(temporary)
+
     def _legacy_firmware_scope_fixture(self):
         rom = {
             path: {"type": "directory", "mode": 0o755, "uid": 0, "gid": 0}

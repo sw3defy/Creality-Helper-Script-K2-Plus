@@ -1,3 +1,11 @@
+## v74 pre-publication guard — 18 December 2026
+
+The live incoming checker rejected the registered Timelapse 2.1.0 service
+because its owner and exact resource paths were absent from the checker
+allowlist. Registry inspection confirmed the expected three resources.
+The updater stopped before confirmation; native readiness and the v73
+baseline were unchanged. The v75 source correction is tested offline.
+
 ## v73 physical observations — 18 December 2026
 
 The [acceptance report](../v73-physical-acceptance.md) records the exact
