@@ -51,7 +51,7 @@ FEATURE_PROFILES = {
     "timelapse-standalone": {
         "label": "Timelapse", "version": "2.0.0", "port": 4411,
         "start": 98, "stop": 13,
-        "package_sha256": "cbd5655fd5b575312d3bc11e788e39297bd8be35a93950308d46215b304851b1",
+        "package_sha256": "6563d3c33e0e19aa1b52616cee8eb28687e2d317b098f69c3b37844f710ac01b",
     },
     "fluidd": {
         "label": "Fluidd", "version": "1.38.1", "port": 4408,

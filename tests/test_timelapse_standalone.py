@@ -1,3 +1,4 @@
+import asyncio
 import http.client
 import importlib.util
 import json
@@ -98,6 +99,21 @@ class StandaloneStoreTests(unittest.TestCase):
         self.assertEqual(self.store.frame(session + "/frame000001.jpg"), data)
         with self.assertRaises(ValueError):
             self.store.frame("../frame000001.jpg")
+
+    def test_failed_first_capture_cannot_export_previous_session(self):
+        self.store.settings["enabled"] = True
+        self.store.state.armed = True
+        self.store.last_session = "a" * 32
+        self.store.last = {"framecount": 2, "lastframefile": "old"}
+        status = {"status": {"print_stats": {"state": "printing", "filename": "new.gcode"}}}
+        with mock.patch.object(lapse, "native_get", return_value=status), \
+                mock.patch.object(self.store, "_room", return_value=True), \
+                mock.patch.object(self.store, "_capture", side_effect=OSError), \
+                mock.patch.object(lapse.asyncio, "sleep", side_effect=asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(self.store.monitor())
+        self.assertIsNone(self.store.last_session)
+        self.assertEqual(self.store.last["framecount"], 0)
 
     def test_http_origin_and_native_authorization_gate(self):
         server = lapse.Server(("127.0.0.1", 0), lapse.Handler)

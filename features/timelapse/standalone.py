@@ -254,6 +254,9 @@ class Store(Timelapse):
                                                 loop.time(), self.settings["hyperlapse_cycle"])
                     for action, session in events:
                         if action == "frame":
+                            if self.state.count == 0:
+                                self.last = {"framecount": 0, "lastframefile": ""}
+                                self.last_session = None
                             if not self._room(MAX_JPEG):
                                 raise ValueError("Storage limit reached")
                             name = await loop.run_in_executor(None, self._capture, session,
