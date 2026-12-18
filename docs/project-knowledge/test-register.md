@@ -3005,3 +3005,7 @@ The review archive passed existing package, committed-blob, syntax and LF checks
 [CI 50255384238](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50255384238)
 passed 616 tests on each Python version at source `7a68547`. The suites took
 42.073 s and 50.354 s on Python 3.9.25 and 3.15.2 respectively.
+Final focused v78 build-guard checks passed 9 tests on Linux. These cover live
+build mismatch, unavailable native firmware, blocked application and recovery,
+interrupted rollback, and retained recovery compatibility. No live restore ran.
+

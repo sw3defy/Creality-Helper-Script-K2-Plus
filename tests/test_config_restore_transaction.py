@@ -52,16 +52,21 @@ class RestoreTransactionTests(unittest.TestCase):
         self.policy = frozenset((self.build, n, sha(b"current\n"), sha(b"old\n"))
                                 for n in self.names)
         self.journal = self.udisk / restore.RESTORE_JOURNAL
+        self.build_guard = mock.patch.object(core, "verify_config_restore_build", return_value=self.build)
+        self.build_guard.start()
+        self.addCleanup(self.build_guard.stop)
 
     def apply(self, confirm=lambda _: True, idle=lambda: True, hook=None):
         return restore.apply_review(backup, core, str(self.udisk), str(self.config),
                                     self.review.name, sha(self.review.read_bytes()),
-                                    self.build, idle, confirm, hook)
+                                    self.build, idle, confirm, hook, reference_root=str(self.udisk))
 
     def recover(self, hook=None):
         with core.operation_lock(str(self.udisk), allow_config_restore_recovery=True):
             restore.recover_transaction(backup, str(self.udisk), str(self.config),
-                                        self.build, lambda: True, hook)
+                                        self.build, lambda: True, hook,
+                                        verify_build=lambda: core.verify_config_restore_build(
+                                            str(self.udisk), self.build))
 
     def crash(self, action):
         pid = os.fork()
@@ -142,8 +147,58 @@ class RestoreTransactionTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "review changed"):
                 restore.apply_review(backup, core, str(self.udisk), str(self.config),
                                      self.review.name, "0" * 64, self.build,
-                                     lambda: True, lambda _: True)
+                                     lambda: True, lambda _: True, reference_root=str(self.udisk))
         self.assertFalse(self.journal.exists())
+
+    def test_changed_live_build_blocks_apply_and_recovery(self):
+        with mock.patch.object(restore, "APPROVED_NATIVE_RESTORES", self.policy):
+            with mock.patch.object(core, "verify_config_restore_build",
+                                   side_effect=RuntimeError("live build changed")):
+                with self.assertRaisesRegex(RuntimeError, "live build changed"):
+                    self.apply()
+            self.assertFalse(self.journal.exists())
+            self.assertEqual((self.config / self.names[0]).read_bytes(), b"current\n")
+            def crash_hook(phase):
+                if phase == "published":
+                    os._exit(42)
+            self.crash(lambda: self.apply(hook=crash_hook))
+            with mock.patch.object(core, "verify_config_restore_build",
+                                   side_effect=RuntimeError("live build changed")):
+                with self.assertRaisesRegex(RuntimeError, "live build changed"):
+                    self.recover()
+            self.assertTrue(self.journal.exists())
+            self.recover()
+
+
+class RestoreBuildGuardTests(unittest.TestCase):
+    def test_live_build_and_native_version_must_match(self):
+        generator = mock.Mock()
+        generator.SUPPORT_NAMES = ()
+        generator.identity_snapshot.return_value = {"architecture": "armv7l"}
+        generator.template_matches.return_value = "F008_test"
+        generator.digest_object.return_value = "a" * 64
+        approved = {"build_fingerprint": "a" * 64}
+        detected = {"firmware_consistent": True, "firmware": "1.1.8.0",
+                    "firmware_detection_status": "CROSS_CHECKED"}
+        with mock.patch.object(core, "load_approved_identity", return_value=approved), \
+             mock.patch.object(core, "_import_baseline", return_value=generator), \
+             mock.patch.object(core, "detect_device_identity", return_value=detected), \
+             mock.patch.object(core, "_verified_supported_environment") as supported:
+            self.assertEqual(core.verify_config_restore_build("root", "a" * 64), "a" * 64)
+            supported.assert_called_once()
+            with self.assertRaisesRegex(RuntimeError, "approved build"):
+                core.verify_config_restore_build("root", "b" * 64)
+            generator.digest_object.return_value = "b" * 64
+            with self.assertRaisesRegex(RuntimeError, "live firmware build"):
+                core.verify_config_restore_build("root", "a" * 64)
+            generator.digest_object.return_value = "a" * 64
+            detected["firmware_consistent"] = False
+            with self.assertRaisesRegex(RuntimeError, "native firmware version"):
+                core.verify_config_restore_build("root", "a" * 64)
+            detected["firmware_consistent"] = True
+            detected["firmware_detection_status"] = "VERIFIED_BUILD_FALLBACK"
+            with self.assertRaisesRegex(RuntimeError, "native firmware version"):
+                core.verify_config_restore_build("root", "a" * 64)
 
 
 if __name__ == "__main__":

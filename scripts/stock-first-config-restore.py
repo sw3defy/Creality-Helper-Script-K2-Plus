@@ -552,9 +552,11 @@ def _run_transaction(backup, config_directory, ident, entries, rollback, check_i
                 raise RuntimeError("Final restore verification failed: " + path)
 
 
-def recover_transaction(backup, udisk_root, config_directory, build, check_idle, hook=None):
+def recover_transaction(backup, udisk_root, config_directory, build, check_idle, hook=None,
+                        *, verify_build):
     """Roll back an exact approved journal. Caller holds the shared operation lock."""
     ident, entries = _load_transaction(backup, udisk_root, build)
+    verify_build()
     if not check_idle():
         raise RuntimeError("Native printer state is not safe for restore recovery.")
     _run_transaction(backup, config_directory, ident, entries, True, check_idle, hook)
@@ -562,7 +564,7 @@ def recover_transaction(backup, udisk_root, config_directory, build, check_idle,
 
 
 def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
-                 review_sha, build, check_idle, confirm, hook=None):
+                 review_sha, build, check_idle, confirm, hook=None, *, reference_root):
     """Apply only separately approved exact bytes; never changes the backup.
 
     Production callers must supply the verified build, fixed configuration root,
@@ -643,6 +645,9 @@ def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
         if not check_idle() or not confirm("Apply these separately approved configuration changes?\n"
                                             + details):
             return False
+        def verify_build():
+            return bootstrap.verify_config_restore_build(reference_root, build)
+        verify_build()
         if not check_idle():
             raise RuntimeError("Native printer state changed before restoration.")
         _publish_transaction(backup, bootstrap, udisk_root, journal)
@@ -653,5 +658,6 @@ def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
             _clear_transaction(backup, udisk_root, build)
             return True
         except BaseException:
-            recover_transaction(backup, udisk_root, config_directory, build, check_idle)
+            recover_transaction(backup, udisk_root, config_directory, build, check_idle,
+                                verify_build=verify_build)
             raise

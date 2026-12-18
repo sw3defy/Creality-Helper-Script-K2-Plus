@@ -747,7 +747,8 @@ def _config_restore_review_action(ui, app_root, bootstrap):
         build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
         applied = restore.apply_review(
             backup, bootstrap, udisk_root, source, os.path.basename(path),
-            bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0], ui.confirm)
+            bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0], ui.confirm,
+            reference_root=app_root)
         ui.status("OK" if applied else "WARN",
                   "Approved configuration restored." if applied else "Restore cancelled.")
     except (EOFError, KeyboardInterrupt):

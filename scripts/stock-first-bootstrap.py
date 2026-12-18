@@ -1568,6 +1568,35 @@ def _live_firmware_identity(source_root, system_root):
             "build_fingerprint": generator.digest_object(identity)}
 
 
+def verify_config_restore_build(reference_root, expected_build, system_root="/"):
+    """Verify the live build before applying or recovering a native restore."""
+    approved = load_approved_identity(reference_root)
+    if approved["build_fingerprint"] != expected_build:
+        raise RuntimeError("The restore does not match the approved build.")
+    generator = _import_baseline(reference_root)
+    # Inspect the protected template inputs without rejecting unrelated user
+    # configuration files that may be the subject of a selective restore.
+    protected = {}
+    for name in generator.SUPPORT_NAMES:
+        logical = os.path.join(generator.CONFIG_ROOT, name)
+        real = generator.mapped(system_root, logical)
+        entry = generator.checker.metadata(real)
+        if not generator.secure_entry(entry, "file") or os.lstat(real).st_nlink != 1:
+            raise RuntimeError("The native build template cannot be verified.")
+        protected[logical] = entry
+    identity = generator.identity_snapshot(system_root)
+    identity["rom_template"] = generator.template_matches(system_root, protected)
+    live = {"identity": identity, "build_fingerprint": generator.digest_object(identity)}
+    if live["build_fingerprint"] != expected_build:
+        raise RuntimeError("The live firmware build differs from the approved restore.")
+    detected = detect_device_identity(live, system_root)
+    if (not detected.get("firmware_consistent") or detected.get("firmware") == "UNKNOWN" or
+            detected.get("firmware_detection_status") == "VERIFIED_BUILD_FALLBACK"):
+        raise RuntimeError("The current native firmware version cannot be verified.")
+    _verified_supported_environment(live, system_root, detected=detected)
+    return expected_build
+
+
 def _append_library_history(source_root, udisk_root, event, details=None,
                             firmware_identity_sha256=None):
     """Best-effort append to the private chain; never include raw device facts."""
@@ -1712,6 +1741,7 @@ RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
     "scripts/integrity/stock-integrity-check.py",
+    "scripts/integrity/stock-baseline.py",
     "scripts/stock-first-feature-service.py",
     "scripts/stock-first-config-backup.py",
     "scripts/stock-first-config-restore.py",
@@ -1745,6 +1775,7 @@ STANDALONE_RECOVERY_SUPPORT = frozenset((
     "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
 ))
 V78_RESTORE_RECOVERY_SUPPORT = frozenset((
+    "scripts/integrity/stock-baseline.py",
     "scripts/stock-first-config-backup.py",
     "scripts/stock-first-config-restore.py",
 ))

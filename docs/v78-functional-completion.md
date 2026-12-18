@@ -26,7 +26,10 @@ verified idle predicate. Native application therefore remains blocked. No
 service restart or configuration reload is performed. Multi-file publication
 is not atomic as a group. Preserve the journal and review if recovery is blocked.
 
-The v78 recovery bundle includes the backup and restore support. Retained
+Application and independent rollback also recheck the live ROM build fingerprint,
+native firmware version and supported device identity against the approved build.
+A changed or unverifiable build blocks mutation and preserves a pending journal.
+The v78 recovery bundle includes the backup, restore and build-verification support. Retained
 v77 and earlier bundles keep their original exact inventories. Synthetic
 Linux tests exercise approval, protected targets, interrupted publication and
 rollback, unrelated changes, and v77 migration. No live restore was tested.

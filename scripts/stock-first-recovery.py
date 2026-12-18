@@ -1774,7 +1774,8 @@ class RecoveryManager:
                 return safe
             restore.recover_transaction(backup, self.udisk_root,
                                         os.path.join(self.udisk_root, "printer_data", "config"),
-                                        build, idle)
+                                        build, idle, verify_build=lambda:
+                                        self.bootstrap.verify_config_restore_build(independent_root, build))
         self.ui.final_result("Configuration rollback verified",
                              "The exact prior configuration files were restored.", success=True)
         return True
