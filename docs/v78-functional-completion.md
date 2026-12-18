@@ -5,6 +5,19 @@ candidate was never installed. This consolidated candidate is offline only.
 No printer access, native modifications, hardware actions, account creation,
 external printer exposure or public installer release were authorized.
 
+## Consolidated candidate identity
+
+- Source `eba98185edf03f403cdf5af200196d746272139e`
+- Archive `core-0.3.75-dev-eba98185edf03f403cdf5af200196d746272139e.zip`
+- Size 289,842 bytes
+- SHA-256 `bc424a18e4195273ea59f5943d1cb030fbf439b697dc2a5f0f0a027bdeb6144f`
+- Component digest `0ed4f3d6bb344a0f4ff85544ddf9c41064112468aa902f41a45749c353f3346e`
+- Archive CRC, LF source, shell/Python syntax, component digest and all 25
+  recovery-support entries passed the offline package check.
+- [CI 50317475544](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50317475544)
+  passed 656 tests on each supported Python version. No physical deployment
+  or performance acceptance is implied.
+
 ## Option 20
 
 The private review now includes a bounded text diff per selected file, or

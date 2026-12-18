@@ -4,6 +4,8 @@
   transaction with independent rollback. Native targets remain unapproved.
 - Reviewed remaining options without new retirements. Retained v76 installation
   and all previous recovery bundles. See [the review](docs/v78-functional-completion.md).
+- Added live build verification before native restore or independent rollback.
+  The consolidated package and passing CI are recorded in the review.
 
 ## v76 acceptance and selective restore review — 18 December 2026
 

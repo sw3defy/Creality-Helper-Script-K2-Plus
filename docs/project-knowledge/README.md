@@ -3,6 +3,7 @@
 [Consolidated review](../v78-functional-completion.md) records the offline
 selective restore transaction and remaining menu boundaries. Installed v76
 is unchanged. No new retirements or physical operations were authorized.
+The review records the consolidated v78 package and passing 656-test CI runs.
 
 ## v77 offline candidate — 18 December 2026
 
