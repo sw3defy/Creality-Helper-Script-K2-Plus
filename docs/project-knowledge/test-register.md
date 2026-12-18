@@ -6,6 +6,7 @@
 | Performance | FAIL / PASS | Internal update 69.962 s, first prompt timer 72.298 s, exceeding the 30 s limit. Exact full controller envelope was not emitted. Standalone startup 0.871 s passed 1 s. |
 | Menu and Option 19 | PASS | Retired entries absent; retained 13, 19, 31 and 32 present. One backup reached the menu in 7.843 s, passed archive and hash checks, and had root-only permissions. No restore. |
 | Option 27 | PASS, OFFLINE | Five focused Linux tests cover version comparison, fixed public endpoints, unavailable results and cancellation. No live release requests or printer operations were made. |
+| GitHub CI | PASS | [Run 50242998182](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50242998182) passed 582 tests on Python 3.15.2 in 58.636 s and Python 3.9.25 in 63.804 s. |
 
 The [physical report](../v70-physical-acceptance.md) records measurement
 boundaries and the controller's success-banner parsing error. Transfer and staging

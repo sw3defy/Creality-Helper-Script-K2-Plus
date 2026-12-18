@@ -1,7 +1,8 @@
-# Current handover - v70 physical acceptance and Option 27 offline
+# Current handover - v70 accepted within scope
 
-- Branch: development/stock-first. Starting HEAD:
-  e89dae8a0f7d6fc015907c8034c81367953e2eaf.
+- Branch development/stock-first. Source 6e69c33f14d764e7bba65e8104418b712a973821
+  published. [CI 50242998182](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50242998182)
+  passed 582 tests on Python 3.9.25 and 3.15.2.
 - One authorized update installed Core 0.3.67-dev / Recovery v70. The
   27-component digest matched, native readiness and both frontend/snapshot
   routes passed, the reference matched and checked journals were absent.
@@ -12,11 +13,13 @@
   passed. See docs/v70-physical-acceptance.md.
 - HFR-006 completed, cadence 0/3. No hardware commands or additional
   installation occurred. The temporary staging was verified and removed.
-- Option 27 now has an offline read-only upstream version check after
-  confirmation. Five focused Linux tests passed in 0.020 s. Target network
+- Option 27 has an offline read-only upstream version check after
+  confirmation. Five focused Linux tests passed in 0.012 s. Target network
   and certificate support are unverified. No new package was prepared.
-- Codex writer slot active for publication and CI verification. Next action:
-  push the source and verify the existing GitHub Actions workflow, then release.
+  Assign a new core identity before any future consolidated package.
+- Codex writer slot released upon publication and remote verification of
+  this closeout. No transaction or test process remains. Next action is
+  review of the remaining option scopes; no further physical action is approved.
 
 # Current handover - consolidated v70 candidate
 
