@@ -14,6 +14,8 @@ import tempfile
 import uuid
 import zipfile
 import re
+import shlex
+import sys
 
 
 def moonraker_endpoint(host):
@@ -137,6 +139,16 @@ def installed(destination):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if (len(arguments) == 1 and not arguments[0].startswith("-")
+            and arguments[0] not in ("install", "check", "launch", "remove")):
+        # Preserve the original, read-only command planner. Launch requires the
+        # explicit subcommand and a verified local installation.
+        try:
+            print(shlex.join(["helix-screen", "--moonraker", moonraker_endpoint(arguments[0])]))
+            return 0
+        except ValueError as exc:
+            parser.error(str(exc))
     sub = parser.add_subparsers(dest="action", required=True)
     install = sub.add_parser("install", help="Extract the pinned upstream desktop ZIP locally")
     install.add_argument("archive")
@@ -144,7 +156,7 @@ def main(argv=None):
         action.add_argument("--directory", default=DEFAULT_DIRECTORY)
         if action.prog.endswith("launch"):
             action.add_argument("host", help="bare printer hostname or IP")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
     try:
         if args.action == "install":
             desktop_requirements()
