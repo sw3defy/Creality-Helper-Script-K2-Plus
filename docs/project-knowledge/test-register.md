@@ -1,3 +1,11 @@
+## v76 final offline verification - 18 December 2026
+
+[CI 50291007566](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50291007566)
+passed 643 tests on Python 3.9.25 (52.586 s) and 3.15.2 (65.373 s).
+The [candidate record](../v76-component-updates.md) identifies the validated
+archive. The prior CI failure and focused fixture correction are recorded below.
+HFR remains 2/3; no additional physical assignment was completed.
+
 ## v76 CI fixture correction - 18 December 2026
 
 [CI 50290512965](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50290512965)

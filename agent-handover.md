@@ -1,19 +1,23 @@
-# Active writer - Codex
+# Handover - v75 accepted within scope, v76 offline
 
-The authorized v75 physical acceptance and normal frontend updates completed.
-Installed Core 0.3.72-dev / recovery v75 remains healthy within the checked
-scope. Timing failed; see docs/v75-physical-acceptance.md. No further printer
-access is authorized. The offline v76 component transaction is implemented
-and focused tests passed. Next action is to verify source CI and package
-identity, publish the candidate record, and release the writer slot.
+- Branch `development/stock-first`. Source
+  `c952cf37677c7830eb1a04f55885063d6d9a8397`; the publication commit containing
+  this handover includes the verified candidate archive and records.
+- Installed Core 0.3.72-dev / recovery v75. One direct v73-to-v75 update and
+  normal Fluidd/Mainsail updates completed. [Physical report](docs/v75-physical-acceptance.md)
+  records scoped dashboard, authentication, camera, reference and recovery checks.
+- Core 77.840 s, Fluidd 104.414 s, Mainsail 59.279 s through the ready menu
+  exceeded their limits. Option 17 is still incorrectly marked available in
+  installed v75. No further printer operations were performed.
+- [v76 candidate](docs/v76-component-updates.md) adds shared changed-component
+  transactions and locks Option 17 offline. [CI 50291007566](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50291007566)
+  passed 643 tests on both Python versions. HFR-006 remains complete; counter 2/3.
+- No transaction or test is in progress. Actual recording, rendering, playback,
+  download and resource consumption await the next owner-authorized normal print.
+  The next action is owner review of v76 before any separate deployment approval.
+  Option 13 remains blocked. Preserve all retained recovery and user data.
 
-# Active writer — Codex
-
-Owner authorized one exact v75 installation, direct from v73, followed by
-normal Fluidd/Mainsail updates and scoped dashboard verification. Afterward
-implement shared component-level updates offline only. Stop on any failed
-guard. No native changes, hardware commands, reboot or further deployment.
-Option 17 is locked for missing Git; do not repeat its inspection.
+The Codex writer slot is released.
 
 # Handover — v74 stopped, v75 candidate ready
 

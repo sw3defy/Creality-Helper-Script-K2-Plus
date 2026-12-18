@@ -1,3 +1,9 @@
+## v76 publication - 18 December 2026
+
+[The v76 candidate](../v76-component-updates.md) passed both CI jobs with 643
+tests each. It is offline only. Installed v75 and its measured timing failures
+are recorded in the [physical report](../v75-physical-acceptance.md).
+
 ## v75 acceptance and v76 offline candidate - 18 December 2026
 
 The [v75 physical report](../v75-physical-acceptance.md) records the verified
