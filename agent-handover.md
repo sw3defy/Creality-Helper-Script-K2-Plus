@@ -1,18 +1,21 @@
-# Active writer - Codex Option 12 v71 integration
+# Current handover — Option 12 v71 candidate
 
-## Integration checkpoint
+- Branch `development/stock-first`. Source `e74ce7728e47f59ac2778a2a94ec917ac8489308`
+  integrates shared ownership, guarded activation, independent recovery and
+  Revert/Complete Uninstall. Option 27 is retained; Option 13 stays locked.
+- [CI 50253346733](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50253346733)
+  passed 612 tests on Python 3.9.25 and 3.15.2. The earlier failed run and
+  focused corrections are recorded in the test register.
+- The [v71 candidate record](docs/v71-timelapse-candidate.md) identifies the
+  published archive, SHA-256 and component digest. Package checks passed.
+- No printer was contacted or deployed to. Native CFS idle and loader/bytecode
+  evidence remain unverified, so physical activation is blocked. Performance
+  and frontend acceptance remain pending. HFR remains 0/3.
+- No transaction or test process remains. No physical approval is pending for
+  execution. Next action is independent review of the candidate and its target
+  safety gates before any separately authorized deployment.
 
-Codex retains the writer slot while publishing the v71 source and review
-archive and checking CI. Shared ownership, guarded activation, exact native
-receipt recovery and Revert/Uninstall integration are implemented. The focused
-Linux integration and existing timelapse tests passed. Native CFS idle and
-loader/bytecode evidence remain unverified, so physical activation is blocked.
-No printer was contacted. The next action is publish the source, verify CI,
-record the archive identity, and release the writer slot.
-
-Codex owns the writer slot on development/stock-first from
-b9ed6317c680bede7c58717d8782b901c5e91f15. Scope is offline integration,
-candidate packaging and CI. No printer contact or deployment.
+The Codex writer slot is released.
 
 # Current handover - Option 12 offline development
 

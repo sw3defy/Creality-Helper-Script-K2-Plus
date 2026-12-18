@@ -2825,3 +2825,8 @@ failed on both Python versions. Five affected checks were corrected for the
 v70 migration fixture, legacy layout, fake recovery bootstrap and bytecode
 suppression. The five focused checks then passed in 0.787 s in an isolated
 Linux copy. The subsequent CI result is recorded in the publication checkpoint.
+
+[CI 50253346733](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50253346733)
+passed 612 tests on each supported Python version at source `e74ce77`.
+Python 3.9.25 completed the suite in 49.393 s and Python 3.15.2 in 67.719 s.
+The review archive passed existing package, committed-blob, syntax and LF checks.

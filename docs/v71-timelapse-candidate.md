@@ -1,5 +1,22 @@
 # Core 0.3.68-dev / Recovery v71 candidate
 
+## Published review package
+
+| Identity | Value |
+|---|---|
+| Source commit | `e74ce7728e47f59ac2778a2a94ec917ac8489308` |
+| Archive | `candidate-packages/core-0.3.68-dev-e74ce7728e47f59ac2778a2a94ec917ac8489308.zip` |
+| Size | 253,898 bytes |
+| SHA-256 | `e4f2d8786baee80d3a5b4fa99d57673b624049f67b1491ac019a5336c0e9829f` |
+| Component digest | `29b51a4e1650d7ee0c3b00a6ca4c399c99ca9d6b3cc34544f1a90cb01f5155a0` |
+| CI | [50253346733](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50253346733), 612 tests passed on Python 3.9.25 and 3.15.2 |
+
+The archive contains 30 mapped source components and the development and
+disabled public entry points. All mapped bytes matched the committed blobs.
+The existing package validator, syntax checks and LF checks passed for the
+20 recovery-support components. Device-specific references and recovery
+bundles are not included or replaced by this archive.
+
 ## Scope
 
 Option 12 uses the previously developed passive timelapse component and the
