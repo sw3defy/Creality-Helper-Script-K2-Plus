@@ -1,5 +1,18 @@
 # Core 0.3.77-dev / recovery v80 — offline functional review
 
+## Candidate identity
+
+- Source `a6a96e035dd4c975fe3544fac4f5eb4874d2f08b`
+- Archive `core-0.3.77-dev-a6a96e035dd4c975fe3544fac4f5eb4874d2f08b.zip`
+- Size 329,538 bytes
+- SHA-256 `b4f83cf3a0a0134c060bee9c6b7cbb795d0db552cabf0dd06eebac6ec78e34de`
+- Component digest `d3767592e96cf121bf4a3f19bbaade5ec9a0accebf722ef4953d9cb8964f330c`
+- ZIP, source syntax and 29 recovery-support entries passed offline validation.
+  The existing [CI run](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50349185199)
+  passed 677 tests on both Python versions, with the optional age interoperability
+  test skipped in CI. It passed separately with the official age executable on
+  isolated Linux.
+
 The installed Core 0.3.73-dev / recovery v76 remains unchanged. This work was
 offline. No printer connection, account creation, credential provisioning,
 printer configuration upload, service restart or hardware operation occurred.
