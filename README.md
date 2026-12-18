@@ -3,6 +3,23 @@
 ## Current development — 18 December 2026
 
 **Public installation remains disabled.** Core 0.3.73-dev / recovery v76 is the
+installed scoped-acceptance baseline. Core 0.3.77-dev / recovery v80 is an
+offline review candidate. Full Fluidd uses 4408, Full Mainsail 4409 and native
+Moonraker 7125. Native Fluidd returns on 4408 when Full Fluidd is disabled.
+
+Option 17 now provides opt-in, user-owned private GitHub configuration history
+and separately selected age-encrypted recovery. Option 19 remains independent.
+Option 13 has an independent desktop installer. Options 15 and 16 remain
+blocked pending a compatible dependency set and target verification.
+No live backup or new physical acceptance is claimed.
+
+[Functional review and setup](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v80-functional-review.md) · [Regression CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50349185199)
+
+Earlier installation instructions are historical and do not authorize deployment.
+
+## Current development — 18 December 2026
+
+**Public installation remains disabled.** Core 0.3.73-dev / recovery v76 is the
 installed scoped-acceptance baseline. Full Fluidd uses 4408, Full Mainsail 4409,
 and native Moonraker 7125. Native Fluidd returns on 4408 when Full Fluidd is disabled.
 
