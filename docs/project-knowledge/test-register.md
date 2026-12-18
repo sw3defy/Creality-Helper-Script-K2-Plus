@@ -2830,3 +2830,12 @@ Linux copy. The subsequent CI result is recorded in the publication checkpoint.
 passed 612 tests on each supported Python version at source `e74ce77`.
 Python 3.9.25 completed the suite in 49.393 s and Python 3.15.2 in 67.719 s.
 The review archive passed existing package, committed-blob, syntax and LF checks.
+
+## Bounded native compatibility review - 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Native loader and startup | BLOCKED for activation | Read-only pinned SSH and native status queries found a different active configuration path, absent `server.py`, and no verified bytecode suppression. Native configuration matches the retained reference. No service control or hardware operation. See [review](../option12-native-compatibility-review.md). |
+| Native idle indicators | INCOMPLETE | Native print, pause, probe and target indicators were safe at observation; CFS operation-idle remains unverified. No full stock scan. |
+| HelixScreen plan | PASS, OFFLINE | Four focused tests in 0.001 s cover native port, IPv6, invalid inputs and plan output. No launch, connection or installation. |
+| HFR | 0/3 unchanged | This is a read-only review and offline preparation, with no completed physical acceptance assignment. |

@@ -1912,3 +1912,9 @@ bytecode policy, and the exact native configuration and init identities before
 any physical activation. Confirm both frontend interfaces and resource limits
 only under a separately authorized acceptance assignment. Option 13 remains
 locked pending a way to preserve native screen and AI behavior.
+
+The [native review](../option12-native-compatibility-review.md) identifies the
+loader/configuration mismatch. A supported, reversible target-specific loading
+path and reliable non-actuating CFS idle predicate remain unresolved. The
+separate-desktop HelixScreen path still needs authentication and behavioral
+parity review before separately authorized live testing.

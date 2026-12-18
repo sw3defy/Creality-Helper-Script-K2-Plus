@@ -1038,3 +1038,11 @@ read-only Option 27 checker. Option 13 remains locked. Offline fixtures do not
 establish target compatibility or performance. The native CFS idle predicate
 remains unverified and blocks activation until that is verified. No printer
 contact or deployment was authorized or performed.
+
+## Native compatibility review - 18 December 2026
+
+The [bounded read-only review](../option12-native-compatibility-review.md) found
+that the installed native loader and startup do not meet the v71 activation
+gates. The [HelixScreen preparation](../option13-helixscreen-preparation.md)
+adds a separate-desktop launch plan. Both options remain blocked for physical
+activation. The v71 archive was not rebuilt.

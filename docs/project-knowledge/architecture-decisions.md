@@ -1815,3 +1815,11 @@ recordings and the original reference. An ambiguous native restart is not
 replayed automatically. The candidate remains blocked for physical activation
 while native CFS idle and target loader behavior cannot be established.
 See [v71 scope](../v71-timelapse-candidate.md).
+
+## Separate-screen preparation - 18 December 2026
+
+Keep the v71 native activation gate closed on the observed target layout.
+Explore HelixScreen on a separate Linux desktop using native Moonraker, while
+preserving the Creality screen and AI. The offline launch planner accepts only
+a bare host and fixes the native port. It does not install or launch anything.
+See [Option 13 preparation](../option13-helixscreen-preparation.md).

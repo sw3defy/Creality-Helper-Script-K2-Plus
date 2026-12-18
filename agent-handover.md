@@ -1,4 +1,18 @@
-# Current handover — Option 12 v71 candidate
+# Active writer — Codex compatibility review
+
+Codex owns the writer slot on `development/stock-first` from
+`19302059c6196a5b0c9d96c757449c3222f13728`. The bounded native review is complete:
+v71 activation remains blocked by the active configuration/loader layout,
+unverified bytecode policy and unknown CFS operation state. The independent
+HelixScreen desktop launch planner passed four focused offline tests. No native
+changes, service restarts, hardware actions or package rebuild occurred.
+
+See [native review](docs/option12-native-compatibility-review.md) and
+[HelixScreen preparation](docs/option13-helixscreen-preparation.md). No test or
+transaction remains active. HFR remains 0/3. Next action is to verify the
+publication CI, then release the writer slot. No physical approval is pending.
+
+# Previous handover — Option 12 v71 candidate
 
 - Branch `development/stock-first`. Source `e74ce7728e47f59ac2778a2a94ec917ac8489308`
   integrates shared ownership, guarded activation, independent recovery and

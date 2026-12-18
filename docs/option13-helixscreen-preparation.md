@@ -20,3 +20,26 @@ service and file changes, native safety and camera preservation, independent
 rollback, ownership and recovery, and a separately approved physical
 acceptance procedure. Do not replace native motion, homing, CFS or safety
 behavior. No automatic installation is available.
+
+## Separate desktop path — 18 December 2026
+
+The [upstream Linux desktop guide](https://helixscreen.org/guide/install-linux-desktop/)
+documents a separate x86_64 graphical Linux application from HelixScreen 1.1,
+requiring glibc 2.31 or newer, libusb and network access to Moonraker on 7125.
+It also documents running the unpacked desktop archive without installation.
+The desktop mode does not take over the printer's screen. Keep the printer's
+native UI, camera, authentication and services unchanged.
+
+`tools/helixscreen_remote_plan.py HOST` prints the documented launch arguments
+for a bare hostname or IP address. It makes no network connection, runs no
+program and accepts no credentials or arbitrary URL. The `helix-screen`
+executable must already be on the separate desktop's PATH. Use a trusted
+network and the native authentication mechanism; never add credentials to the
+URL or broaden trusted-client settings. The command can be reviewed before use.
+
+This is a preparation aid, not an installer or an acceptance result. Option 13
+remains locked. Separate-device compatibility, native control parity, CFS and
+camera behavior, resource use and authentication require a separately scoped
+review and authorization before any live testing. The on-printer path remains
+blocked by the upstream native-screen and AI conflicts. No printer operation
+or frontend configuration was performed for this preparation.

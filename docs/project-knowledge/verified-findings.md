@@ -4103,3 +4103,11 @@ passed as recorded in the test register. The existing native CFS state interface
 does not provide a verified operation-idle predicate. Target loader, bytecode
 policy, native reload and real frontend behavior remain unverified. No physical
 operation occurred. See the [candidate boundary](../v71-timelapse-candidate.md).
+
+## Native loader review - 18 December 2026
+
+The [bounded live review](../option12-native-compatibility-review.md) observed
+the native component import mechanism and a reference-matching active native
+configuration. The v71 expected configuration and separate loader file were
+absent. Native readiness indicators were healthy at observation, but no
+verified CFS operation-idle predicate was available. No activation was run.

@@ -2155,3 +2155,8 @@ predicate. The existing recovery safety gate returns unknown, so timelapse
 activation and recovery requiring that gate fail closed. No target activation
 or frontend acceptance is claimed. Do not substitute connectivity or slot
 presence for CFS idle evidence.
+
+The [native review](../option12-native-compatibility-review.md) also found that
+the v71 expected configuration and `server.py` are absent, while the running
+native configuration differs in location. The native startup does not establish
+the required bytecode policy. The candidate must not be activated on this layout.
