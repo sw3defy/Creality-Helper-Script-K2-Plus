@@ -178,6 +178,15 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   const config=socket.received.find(x=>x.id===4).result;
   assert.equal(config.orig.timelapse.snapshoturl,"/go2rtc/api/frame.jpeg?src=k2plus");
   assert.equal(config.config.timelapse.snapshoturl,config.orig.timelapse.snapshoturl);
+  const reordered=new Socket();
+  reordered.send(JSON.stringify({id:5,method:"server.info"}));
+  reordered.send(JSON.stringify({id:6,method:"server.config"}));
+  reordered.native({id:6,result:{orig:{},config:{}}});
+  assert.equal(reordered.received.length,0);
+  reordered.native({id:5,result:{components:["klippy"]}});
+  await tick();
+  assert.equal(reordered.received.find(x=>x.id===6).result.orig.timelapse.snapshoturl,
+    "/go2rtc/api/frame.jpeg?src=k2plus");
 })().catch(error=>{console.error(error);process.exitCode=1;});
 '''
         with tempfile.TemporaryDirectory() as tmp:

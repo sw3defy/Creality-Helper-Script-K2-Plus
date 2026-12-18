@@ -178,7 +178,8 @@ function lapseFetch(socket, path, body) {
 function lapseState(socket) {
   let state = lapseSockets.get(socket);
   if (state) return state;
-  state = {enabled: false, pending: new Map(), sequence: -1, polling: false};
+    state = {enabled: false, pending: new Map(), sequence: -1, polling: false,
+      probing: 0, configResponses: []};
   lapseSockets.set(socket, state);
   socket.addEventListener("close", () => {
     state.enabled = false;
@@ -191,9 +192,17 @@ function lapseState(socket) {
     if (!response || !state.pending.has(response.id)) return;
     const method = state.pending.get(response.id);
     state.pending.delete(response.id);
+      if (method === "server.config" && (state.probing ||
+          Array.from(state.pending.values()).includes("server.info"))) {
+        if (state.configResponses.length >= 16) return;
+        event.stopImmediatePropagation();
+        state.configResponses.push(response);
+        return;
+      }
     if (method === "server.info" && response.result && Array.isArray(response.result.components) &&
         !response.result.components.includes("timelapse")) {
       event.stopImmediatePropagation();
+        state.probing++;
       lapseFetch(socket, "/api/capabilities").then(r => r.json()).then(cap => {
         if (cap.feature === "timelapse-standalone" && cap.version === "2.0.0") {
           state.enabled = true;
@@ -205,18 +214,15 @@ function lapseState(socket) {
           }
         }
       }).catch(() => {}).then(() => {
+          state.probing--;
         if (socket.readyState === NativeWebSocket.OPEN)
           socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify(response)}));
+          lapseFlushConfig(socket, state);
       });
-      } else if (method === "server.config" && state.enabled && response.result &&
-          response.result.orig && response.result.config) {
-        // Mainsail reads config.orig.timelapse while rendering the preview.
-        // Project display-only values into this response; native config is untouched.
+      } else if (method === "server.info") {
+        Promise.resolve().then(() => lapseFlushConfig(socket, state));
+      } else if (method === "server.config" && lapseProjectConfig(response, state)) {
         event.stopImmediatePropagation();
-        if (!response.result.orig.timelapse)
-          response.result.orig.timelapse = {snapshoturl: "/go2rtc/api/frame.jpeg?src=k2plus"};
-        if (!response.result.config.timelapse)
-          response.result.config.timelapse = {snapshoturl: "/go2rtc/api/frame.jpeg?src=k2plus"};
         socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify(response)}));
       } else if (method === "server.files.roots" && state.enabled && Array.isArray(response.result) &&
                !response.result.some(root => root.name === "timelapse")) {
@@ -227,6 +233,25 @@ function lapseState(socket) {
   }, true);
   return state;
 }
+  function lapseProjectConfig(response, state) {
+    if (!state.enabled || !response.result || !response.result.orig || !response.result.config)
+      return false;
+    // Mainsail reads config.orig.timelapse for its preview. This only changes
+    // the frontend response, never the native configuration.
+    if (!response.result.orig.timelapse)
+      response.result.orig.timelapse = {snapshoturl: "/go2rtc/api/frame.jpeg?src=k2plus"};
+    if (!response.result.config.timelapse)
+      response.result.config.timelapse = {snapshoturl: "/go2rtc/api/frame.jpeg?src=k2plus"};
+    return true;
+  }
+  function lapseFlushConfig(socket, state) {
+    if (state.probing || Array.from(state.pending.values()).includes("server.info")) return;
+    for (const response of state.configResponses.splice(0)) {
+      lapseProjectConfig(response, state);
+      if (socket.readyState === NativeWebSocket.OPEN)
+        socket.dispatchEvent(new MessageEvent("message", {data: JSON.stringify(response)}));
+    }
+  }
 function lapseEvents(socket, state) {
   if (!state.enabled || socket.readyState !== NativeWebSocket.OPEN) return;
   lapseFetch(socket, "/api/events?since=" + state.sequence).then(r => r.json()).then(data => {
