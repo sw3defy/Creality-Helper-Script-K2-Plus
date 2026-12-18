@@ -1,3 +1,10 @@
+## Standalone timelapse defaults — 18 December 2026
+
+Keep timelapse passive and independent of native Moonraker. Enable capture and
+automatic rendering for new installations, preserve saved settings, and treat
+encoder availability as a rendering capability. Retain frames if rendering is
+unavailable. Version the standalone service and both frontend bridges together.
+
 ## Option 12 standalone boundary — 18 December 2026
 
 Use a separately supervised, feature-owned service for passive timelapse.

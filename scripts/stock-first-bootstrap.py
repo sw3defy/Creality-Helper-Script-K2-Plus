@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.69-dev"
+APP_VERSION = "0.3.70-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -400,7 +400,7 @@ def validate_registry_data(registry, app_root, verify_files=True):
         if feature_id == "timelapse-standalone":
             expected = {"features/timelapse-standalone/" + name for name in
                         ("server.py", "component.py", "manifest.json")}
-            if (feature["version"] != "2.0.0" or
+            if (feature["version"] != "2.1.0" or
                     feature_keys not in (base_feature_keys, base_feature_keys | {"service_resources"}) or
                     {item.get("path") for item in feature["owned_paths"]} != expected or
                     any(item.get("mode") != 0o600 for item in feature["owned_paths"])):
@@ -1701,7 +1701,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v72"
+RECOVERY_STORE = "approved-recovery-v73"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -2013,6 +2013,29 @@ def _validate_recovery_package_against_retained(package, current_store,
                    for name in _retained_paths()):
                 raise RuntimeError(
                     "The intermediate recovery version does not preserve the approved stock references.")
+    elif (current_number, candidate_number, current_manifest.get("core_version"),
+          package["core_version"]) == (70, 73, "0.3.67-dev", "0.3.70-dev"):
+        # v71 and v72 may have been published without being installed. Preserve
+        # each retained bridge and verify its reference identity before advancing.
+        if current_manifest.get("schema") != 2:
+            raise RuntimeError("The installed recovery is not version-bound.")
+        for number, version in ((71, "0.3.68-dev"), (72, "0.3.69-dev")):
+            bridge_store = "approved-recovery-v{}".format(number)
+            bridge_path = os.path.join(library, bridge_store, key)
+            reject_symlink_components(library)
+            if not os.path.lexists(bridge_path):
+                parent = os.path.dirname(bridge_path)
+                if os.path.lexists(parent):
+                    reject_symlink_components(parent)
+                    secure_directory(parent, exact_mode=0o700)
+                continue
+            reject_symlink_components(bridge_path)
+            bridge = verify_retained_recovery(bridge_path, key, build_fingerprint)
+            if (bridge.get("schema") != 2 or bridge.get("recovery_store") != bridge_store
+                    or bridge.get("core_version") != version
+                    or any(bridge["files"][name] != current_manifest["files"][name]
+                           for name in _retained_paths())):
+                raise RuntimeError("The intermediate recovery does not preserve the approved identity.")
     else:
         raise RuntimeError(
             "Changed recovery support must use the next sequential recovery version or a verified retained bridge.")

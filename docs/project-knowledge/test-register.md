@@ -1,3 +1,14 @@
+## Automatic timelapse correction — 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Standalone focused tests | PASS, OFFLINE | Linux ran 12 tests with the Node case skipped; Windows ran 12 with eight POSIX cases skipped and the Node case passed. New coverage checks defaults, saved opt-out, capture/completion and missing encoder. |
+| Recovery migration | PASS, OFFLINE | Focused v70-to-v73 test covers absent and retained v71/v72 bridges, preservation and corrupt bridge rejection. |
+| Physical acceptance | NOT RUN | v72 was not deployed. The corrected candidate requires new authorization. No printer contact. |
+
+HFR-006 remains complete; counter 0/3. The physical test assignment is
+interrupted pending the corrected package authorization.
+
 ## Option 12 standalone integration — 18 December 2026
 
 [CI 50268041048](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50268041048)

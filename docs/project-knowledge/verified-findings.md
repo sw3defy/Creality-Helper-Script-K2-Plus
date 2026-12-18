@@ -1,3 +1,11 @@
+## Automatic timelapse correction — 18 December 2026
+
+Source review confirmed v72 defaults disabled capture and rendering and rejects
+startup without FFmpeg. The new standalone version enables both on first use,
+preserves saved choices, and checks for libx264 without blocking capture when
+unavailable. Focused offline tests cover new-print capture, completion, persistence,
+missing encoder and retained recovery migration. No printer contact occurred.
+
 ## Standalone timelapse — 18 December 2026
 
 Source review and offline fixtures support a separate passive service using the

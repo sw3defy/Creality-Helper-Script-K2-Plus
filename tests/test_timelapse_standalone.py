@@ -28,6 +28,18 @@ with mock.patch.dict(sys.modules, {"component": component}):
 
 
 class AuthorizationTests(unittest.TestCase):
+    def test_encoder_detection_requires_libx264_video_encoder(self):
+        with mock.patch.object(lapse.os.path, "isfile", return_value=True), \
+                mock.patch.object(lapse.os, "access", return_value=True), \
+                mock.patch.object(lapse.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, b" V....D libx264 H.264\n")
+            self.assertTrue(lapse.h264_available())
+            self.assertEqual(run.call_args.args[0], [lapse.FFMPEG, "-hide_banner", "-encoders"])
+            run.return_value = subprocess.CompletedProcess([], 0, b" A..... libx264 audio\n")
+            self.assertFalse(lapse.h264_available())
+            run.side_effect = subprocess.TimeoutExpired("ffmpeg", 5)
+            self.assertFalse(lapse.h264_available())
+
     def test_native_identity_and_actual_peer_are_required(self):
         def native(path, headers=None):
             if headers:
@@ -65,6 +77,60 @@ class StandaloneStoreTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "data"
         self.store = lapse.Store(str(self.root))
+
+    def test_automatic_defaults_and_saved_opt_out_survive_restart(self):
+        self.assertTrue(self.store.settings["enabled"])
+        self.assertTrue(self.store.settings["autorender"])
+        self.store.configure({"enabled": False, "autorender": False, "hyperlapse_cycle": 15})
+        restored = lapse.Store(str(self.root))
+        self.assertFalse(restored.settings["enabled"])
+        self.assertFalse(restored.settings["autorender"])
+        self.assertEqual(restored.settings["hyperlapse_cycle"], 15)
+
+    def test_missing_encoder_keeps_capture_and_reports_render_failure(self):
+        session = "a" * 32
+        folder = Path(component._directory(str(self.root / "frames" / session)))
+        frame = folder / "frame000001.jpg"
+        component._write_new(str(frame), b"\xff\xd8synthetic\xff\xd9")
+        self.assertTrue(self.store.settings["enabled"])
+        with self.assertRaisesRegex(ValueError, "H.264"):
+            asyncio.run(self.store.render_session(session))
+        asyncio.run(self.store._render_report(session))
+        self.assertEqual(self.store.error, lapse.ENCODER_UNAVAILABLE)
+        self.assertEqual(self.store.events[-1][1]["status"], "error")
+        self.assertTrue(frame.exists())
+        with self.assertRaisesRegex(ValueError, "H.264"):
+            self.store.export("machine.timelapse.render")
+
+    def test_new_print_starts_capture_and_completion_schedules_render(self):
+        states = iter(("standby", "printing", "complete"))
+        original_sleep = asyncio.sleep
+        ticks = []
+
+        async def tick(_):
+            ticks.append(1)
+            await original_sleep(0)
+            if len(ticks) == 3:
+                raise asyncio.CancelledError
+
+        def capture(session, number):
+            folder = component._directory(str(self.root / "frames" / session))
+            name = "frame{:06d}.jpg".format(number)
+            component._write_new(str(Path(folder) / name), b"\xff\xd8fixture\xff\xd9")
+            return name
+
+        def status(_):
+            return {"status": {"print_stats": {"state": next(states), "filename": "fixture.gcode"}}}
+
+        with mock.patch.object(lapse, "native_get", side_effect=status), \
+                mock.patch.object(self.store, "_room", return_value=True), \
+                mock.patch.object(self.store, "_capture", side_effect=capture), \
+                mock.patch.object(self.store, "_render_report", new_callable=mock.AsyncMock) as render, \
+                mock.patch.object(lapse.asyncio, "sleep", side_effect=tick):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(self.store.monitor())
+        self.assertEqual(self.store.last["framecount"], 1)
+        render.assert_awaited_once()
 
     def test_owned_files_and_rpc_are_confined(self):
         video = self.root / "videos" / ("a" * 32 + ".mp4")
@@ -169,7 +235,7 @@ window.WebSocket=Socket;
 const calls=[];
 global.fetch=async (url, opts) => {
   calls.push({url, opts});
-  const data = url.endsWith("/api/capabilities") ? {feature:"timelapse-standalone",version:"2.0.0"} :
+  const data = url.endsWith("/api/capabilities") ? {feature:"timelapse-standalone",version:"2.1.0"} :
     url.includes("/api/events") ? {sequence:0,events:[]} : {result:{enabled:false}};
   return {ok:true,json:async()=>data};
 };

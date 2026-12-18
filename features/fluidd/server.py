@@ -204,7 +204,7 @@ function lapseState(socket) {
       event.stopImmediatePropagation();
         state.probing++;
       lapseFetch(socket, "/api/capabilities").then(r => r.json()).then(cap => {
-        if (cap.feature === "timelapse-standalone" && cap.version === "2.0.0") {
+        if (cap.feature === "timelapse-standalone" && cap.version === "2.1.0") {
           state.enabled = true;
           lapseFileSocket = socket;
           response.result.components.push("timelapse");

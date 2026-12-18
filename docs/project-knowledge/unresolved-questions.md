@@ -1,3 +1,11 @@
+## v73 physical timelapse acceptance — 18 December 2026
+
+The replacement candidate needs exact-package owner authorization before transfer
+or installation. Target libx264, native panel behavior, authorization, service
+performance and actual recording/export remain unverified. Recording and playback
+require the next separately authorized normal print. Option 13 on-printer mode
+remains blocked by the documented native screen and AI conflict.
+
 ## Standalone timelapse physical acceptance — 18 December 2026
 
 Verify the installed frontend panels, native authorization behavior, actual

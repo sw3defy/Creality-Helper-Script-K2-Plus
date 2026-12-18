@@ -1,3 +1,10 @@
+## v72 automatic capture mismatch — 18 December 2026
+
+The approved v72 source defaulted capture and automatic rendering to off and
+blocked service startup without FFmpeg. Do not deploy that archive for the
+requested automatic workflow. The correction is a separately versioned candidate;
+no physical result is claimed.
+
 ## Native timelapse loader remains blocked — 18 December 2026
 
 The v71 native-loader path cannot be safely activated on the observed target

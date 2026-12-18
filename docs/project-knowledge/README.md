@@ -1,3 +1,10 @@
+## Automatic timelapse correction — 18 December 2026
+
+The approved v72 archive remains unchanged. Source review found capture and
+rendering defaulted off and startup required FFmpeg. The v73 candidate corrects
+these behaviors offline. See the [candidate record](../v73-automatic-timelapse-candidate.md).
+Physical installation and acceptance remain pending separate approval.
+
 ## Standalone timelapse candidate — 18 December 2026
 
 [The v72 candidate](../v72-standalone-timelapse-candidate.md) provides

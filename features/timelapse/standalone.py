@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import shutil
+import subprocess
 from collections import deque
 from urllib.parse import unquote, urlsplit, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,12 +24,28 @@ from component import (CaptureState, DEFAULTS, FFMPEG, MAX_JPEG, MAX_RENDER, MIN
 
 ROOT = "/mnt/UDISK/stock-first-timelapse-standalone-data"
 PORT = 4411
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 LIMITS = {"cycle": (5, 3600), "fps": (1, 60), "storage_mib": (1024, 8192)}
-DEFAULT = dict(DEFAULTS, storage_mib=2048)
+DEFAULT = dict(DEFAULTS, enabled=True, autorender=True, storage_mib=2048)
 VIDEO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,100}\.(?:mp4|zip)$")
 TOKEN = re.compile(r"^[A-Za-z0-9._~-]{16,8192}$")
 MAX_BODY = 8192
+ENCODER_UNAVAILABLE = "H.264 encoding is unavailable; captured frames were preserved."
+
+
+def h264_available():
+    """Check the installed encoder without installing or starting anything else."""
+    if not os.path.isfile(FFMPEG) or not os.access(FFMPEG, os.X_OK):
+        return False
+    try:
+        result = subprocess.run(
+            [FFMPEG, "-hide_banner", "-encoders"], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=5,
+            env={"PATH": "/usr/bin:/bin"}, check=False)
+        return result.returncode == 0 and bool(re.search(
+            rb"(?m)^\s*V\S*\s+libx264(?:\s|$)", result.stdout))
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def settings_update(current, changes):
@@ -167,7 +184,7 @@ def storage_bytes(root):
 class Store(Timelapse):
     """Reuse the passive frame and bounded FFmpeg operations without a loader."""
 
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, encoder_available=False):
         self.root = _directory(root)
         marker = os.path.join(root, ".stock-first-timelapse")
         identity = b"stock-first-timelapse-standalone-v2\n"
@@ -188,6 +205,7 @@ class Store(Timelapse):
         self.state = CaptureState()
         self.render_task = None
         self.error = ""
+        self.encoder_available = encoder_available
         self.usage = storage_bytes(root)
         self.rendering = False
         self.export_pending = False
@@ -230,6 +248,8 @@ class Store(Timelapse):
     async def render_session(self, session):
         if not isinstance(session, str) or not SESSION.fullmatch(session) or self.rendering:
             raise ValueError("Render is unavailable")
+        if not self.encoder_available:
+            raise ValueError(ENCODER_UNAVAILABLE)
         self.usage = storage_bytes(self.root)
         if not self._room(MAX_RENDER):
             raise ValueError("Storage limit or free space prevents rendering")
@@ -288,8 +308,10 @@ class Store(Timelapse):
             await self.render_session(session)
         except asyncio.CancelledError:
             raise
-        except (OSError, ValueError, TypeError):
-            self.error = "Rendering failed; captured frames were preserved."
+        except (OSError, ValueError, TypeError, asyncio.TimeoutError):
+            self.error = ("Rendering failed; captured frames were preserved."
+                          if self.encoder_available else ENCODER_UNAVAILABLE)
+            self._notify({"action": "render", "status": "error", "msg": self.error})
 
     def videos_list(self):
         result = []
@@ -382,6 +404,8 @@ class Store(Timelapse):
         raise ValueError("Unsupported timelapse operation")
 
     def export(self, method):
+        if method == "machine.timelapse.render" and not self.encoder_available:
+            raise ValueError(ENCODER_UNAVAILABLE)
         # Native state is read again for each user-requested export. No G-code is sent.
         stats = native_get("/printer/objects/query?print_stats=state,filename")
         if stats.get("status", {}).get("print_stats", {}).get("state") != "complete":
@@ -414,12 +438,13 @@ class Store(Timelapse):
 
 
 PAGE = """<!doctype html><meta charset="utf-8"><title>Stock First Timelapse</title>
-<h1>Stock First Timelapse</h1><p>Standalone viewer. Capture is off until enabled.</p>
+<h1>Stock First Timelapse</h1><p>Automatic capture is enabled by default for new installations.</p>
 <label>Native credential <select id="kind"><option value="key">API key</option>
 <option value="bearer">Bearer token</option></select></label>
 <input id="credential" type="password" autocomplete="off" placeholder="Optional">
 <button id="refresh">Refresh</button><p id="status"></p>
 <form id="settings"><label><input id="enabled" type="checkbox"> Enable capture</label>
+<label><input id="autorender" type="checkbox"> Render video automatically</label>
 <label>Interval (s) <input id="cycle" type="number" min="5" max="3600"></label>
 <label>FPS <input id="fps" type="number" min="1" max="60"></label>
 <label>Storage (MiB) <input id="storage_mib" type="number" min="1024" max="8192"></label>
@@ -440,8 +465,10 @@ async function request(path, options = {}) {
 async function refresh() {
   try {
     const data = await (await request('/api/status')).json();
-    el('status').textContent = data.error || (data.rendering ? 'Rendering' : 'Ready');
+    el('status').textContent = [data.error || (data.rendering ? 'Rendering' : 'Ready'),
+                               data.encoder_notice].filter(Boolean).join(' — ');
     el('enabled').checked = data.settings.enabled;
+    el('autorender').checked = data.settings.autorender;
     for (const [field, key] of [['cycle','hyperlapse_cycle'],['fps','output_framerate'],
                               ['storage_mib','storage_mib']]) el(field).value = data.settings[key];
     el('videos').replaceChildren();
@@ -471,7 +498,8 @@ el('settings').onsubmit = async event => {
   event.preventDefault();
   try {
     await request('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({enabled:el('enabled').checked, hyperlapse_cycle:Number(el('cycle').value),
+      body:JSON.stringify({enabled:el('enabled').checked, autorender:el('autorender').checked,
+        hyperlapse_cycle:Number(el('cycle').value),
         output_framerate:Number(el('fps').value), storage_mib:Number(el('storage_mib').value)})});
     await refresh();
   } catch (e) { el('status').textContent = e.message; }
@@ -570,7 +598,9 @@ class Handler(BaseHTTPRequestHandler):
             store = self.server.store
             return self.reply(200, {"settings": dict(store.settings),
                                     "videos": store.videos_list(),
-                                    "rendering": store.rendering, "error": store.error})
+                                    "rendering": store.rendering, "error": store.error,
+                                    "encoder_available": store.encoder_available,
+                                    "encoder_notice": "" if store.encoder_available else ENCODER_UNAVAILABLE})
         name = (unquote(parsed.path[len("/api/file/"):]) if parsed.path.startswith("/api/file/")
                 else unquote(parsed.path[len("/video/"):]) if parsed.path.startswith("/video/") else "")
         if VIDEO.fullmatch(name):
@@ -637,7 +667,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     result = self.server.store.rpc(method, params)
             self.reply(200, {"result": result} if self.path == "/api/rpc" else result)
-        except (OSError, ValueError, UnicodeError, TimeoutError, http.client.HTTPException):
+        except ValueError as error:
+            if str(error) == ENCODER_UNAVAILABLE:
+                self.reply(409, {"error": ENCODER_UNAVAILABLE})
+            else:
+                self.reply(400, {"error": "Invalid settings"})
+        except (OSError, UnicodeError, TimeoutError, http.client.HTTPException):
             self.reply(400, {"error": "Invalid settings"})
 
 
@@ -669,14 +704,12 @@ class Server(ThreadingHTTPServer):
 
 async def serve(host, port, feature_root):
     os.umask(0o077)
-    if not os.path.isfile(FFMPEG) or not os.access(FFMPEG, os.X_OK):
-        raise ValueError("Native FFmpeg is unavailable")
     with open(os.path.join(feature_root, "manifest.json"), "rb") as stream:
         manifest = json.loads(stream.read(8192))
     if manifest.get("version") != VERSION or not re.fullmatch(r"[0-9a-f]{64}",
                                                                manifest.get("package_sha256", "")):
         raise ValueError("Invalid feature manifest")
-    store = Store()
+    store = Store(encoder_available=h264_available())
     server = Server((host, port), Handler)
     server.store, server.package = store, manifest["package_sha256"]
     loop = asyncio.get_running_loop()

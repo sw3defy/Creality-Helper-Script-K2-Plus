@@ -49,9 +49,9 @@ PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
 PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
 FEATURE_PROFILES = {
     "timelapse-standalone": {
-        "label": "Timelapse", "version": "2.0.0", "port": 4411,
+        "label": "Timelapse", "version": "2.1.0", "port": 4411,
         "start": 98, "stop": 13,
-        "package_sha256": "6563d3c33e0e19aa1b52616cee8eb28687e2d317b098f69c3b37844f710ac01b",
+        "package_sha256": "3894649b88998398fa66c9da1f1a522ef47435ac6a83851885fe0589d7cf6850",
     },
     "fluidd": {
         "label": "Fluidd", "version": "1.38.1", "port": 4408,
@@ -1504,8 +1504,6 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             camera = registry["features"].get("camera", {})
             if camera.get("transaction_state") != "active":
                 raise FeatureError("Enable Camera Support before enabling Timelapse")
-            if not os.path.isfile("/usr/bin/ffmpeg") or not os.access("/usr/bin/ffmpeg", os.X_OK):
-                raise FeatureError("Native FFmpeg is unavailable")
             if not port_is_available(RUNTIME_PORT):
                 raise FeatureError("The Timelapse port is occupied")
         if not (confirm or recovery_manager.ui.confirm)(

@@ -905,12 +905,12 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
                         data = stream.read()
                     files["features/" + feature_id + "/" + name] = (data, entry["sha256"], 0o600)
                 if not ui.confirm(action.capitalize() + " standalone Timelapse and its frontend "
-                                  "integration? Capture starts only when enabled in its settings."):
+                                  "integration? Automatic capture and rendering are enabled by default."):
                     return _NO_STATE_CHANGE
                 was_active = state == "active"
                 if was_active and not lifecycle.disable(confirm=lambda _message: True):
                     return _NO_STATE_CHANGE
-                if not manager.transact_static_feature(action, feature_id, version="2.0.0",
+                if not manager.transact_static_feature(action, feature_id, version="2.1.0",
                         files=files, confirm=lambda _message: True):
                     return _NO_STATE_CHANGE
                 result = (lifecycle.activate(confirm=lambda _message: True)

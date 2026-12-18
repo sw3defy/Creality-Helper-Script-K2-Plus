@@ -1,3 +1,7 @@
+# Active writer — Codex
+
+Offline correction of v72 automatic timelapse defaults and encoder fallback. Preserve approved v72 bytes; replacement requires separate deployment authorization. No printer contact or hardware operations. Branch development/stock-first, starting 2873e0d.
+
 # Handover — standalone timelapse candidate
 
 - Branch `development/stock-first`; source `9415a94e21a7e3125e861bcfd366a30d8e3f4ff8`.
