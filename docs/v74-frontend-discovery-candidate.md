@@ -13,7 +13,7 @@
 The source passed [CI 50281860382](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50281860382), with 634 tests on each supported Python version.
 The archive was extracted and validated on Linux. Component identity,
 recovery-package consistency, source syntax and LF endings passed. The
-installed baseline remains v73. No deployment of this candidate is authorized.
+installed baseline remains v73. The authorized attempt stopped before installation; see the [physical report](v74-physical-acceptance.md).
 
 ## Changes
 

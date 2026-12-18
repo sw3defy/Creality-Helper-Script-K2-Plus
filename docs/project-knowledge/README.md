@@ -1,3 +1,9 @@
+## v75 candidate — 18 December 2026
+
+The [v75 candidate](../v75-timelapse-integrity-candidate.md) corrects the
+registered Timelapse owner check that stopped the v74 attempt. Both CI jobs
+passed 635 tests. Core v73 remains installed; v75 requires separate approval.
+
 ## v74 acceptance stopped — 18 December 2026
 
 The [physical report](../v74-physical-acceptance.md) records the pre-publication

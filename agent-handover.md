@@ -1,10 +1,26 @@
-# Active writer — Codex
+# Handover — v74 stopped, v75 candidate ready
 
-The authorized v74 update stopped at the incoming live stock checker before
-confirmation. Core v73 remains installed and no journal was pending. No retry
-or feature operation was performed. A focused offline correction advances
-to v75 and retains the exact ownership checks. Publishing and verifying the
-new candidate is in progress. No further printer operations are authorized.
+- Branch `development/stock-first`. Source
+  `76b95a9dda41085551a004e162b4db4a02006a81`. The publication commit
+  containing this handover includes the validated candidate and records.
+- The one authorized v74 attempt stopped before confirmation at the incoming
+  stock checker. [Physical report](docs/v74-physical-acceptance.md) records
+  the failure. Installed Core 0.3.70-dev / recovery v73 and all four add-ons
+  remained active. Native readiness passed; no pending journal was found.
+- [Core 0.3.72-dev / recovery v75](docs/v75-timelapse-integrity-candidate.md)
+  corrects the exact Timelapse service ownership check. Focused tests and
+  [CI 50285779919](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50285779919)
+  passed. v75 is offline only. HFR remains 1/3.
+- No transaction or test is in progress. No further printer operations were
+  performed after the guard stopped the update. The staged v74 package and
+  all prior recovery data remain preserved.
+- Next action is owner review and separate authorization of the exact v75
+  package. Frontend updates and dashboard acceptance remain pending. The
+  supported frontend update still uses full pinned distributions. Git was
+  absent at supported target paths, so Option 17 was not run.
+- No hardware commands, native restarts, reboot or native modifications occurred.
+
+The Codex writer slot is released.
 
 # Handover — v73 physical acceptance and v74 offline candidate
 

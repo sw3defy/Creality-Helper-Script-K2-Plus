@@ -1,3 +1,11 @@
+## v75 correction and CI — 18 December 2026
+
+[CI 50285779919](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50285779919)
+passed 635 tests on Python 3.9.25 (59.382 s) and 3.15.2 (70.679 s).
+Linux archive validation passed for the [v75 candidate](../v75-timelapse-integrity-candidate.md).
+The candidate was not deployed. HFR remains 1/3 because the physical
+assignment stopped at its mandatory integrity guard.
+
 ## v74 stopped at live guard — 18 December 2026
 
 | Check | Result |
