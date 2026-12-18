@@ -1,3 +1,12 @@
+## v76 CI fixture correction - 18 December 2026
+
+[CI 50290512965](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50290512965)
+failed on both Python versions. Two synthetic full-update tests still modeled
+v73 directly to v76 without the required retained bridge. They now model the
+actual v75-to-v76 sequence; the historical v73-to-v75 test remains separate.
+Three affected migration tests passed in isolated Linux. The recovery guard
+was unchanged.
+
 ## v75 physical acceptance and v76 focused tests - 18 December 2026
 
 | Check | Result |
