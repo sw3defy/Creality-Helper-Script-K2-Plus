@@ -1,3 +1,11 @@
+## Public documentation verification — 18 December 2026
+
+The public README and GitHub Wiki were updated through their respective
+publication paths. The Web Wiki deployment [50311986136](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50311986136)
+passed. The rendered homepage, announcement, changelog and affected feature
+pages returned HTTP 200 with the new status. Public installation remains
+disabled. The earlier documentation PR is marked historical.
+
 ## v76 physical acceptance — 18 December 2026
 
 The exact installed digest, native readiness, both dashboards, JPEG routes,

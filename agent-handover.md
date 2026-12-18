@@ -1,9 +1,33 @@
-# Active writer — Codex
+# Handover — v76 accepted, v77 offline
 
-Assignment: v76 physical acceptance and offline Option 20 review.
-Installed Core 0.3.73-dev / recovery v76, one authorized update completed.
-No further printer contact or deployment. HFR-007 complete, counter 0/3.
-Next action: publish and verify the offline candidate and documentation.
+- Branch: development/stock-first. Source 54d1e7f0751a2fd1c1b3fbcd93691c28a03deb48;
+  candidate publication 60cb5a1. The final handover commit records this release.
+- Installed Core 0.3.73-dev / recovery v76. One authorized update completed.
+  Native readiness, both frontends, JPEGs, Timelapse panels and settings,
+  Option 17 lock, reference preservation and no pending journal passed within
+  scope. [Physical report](docs/v76-physical-acceptance.md).
+- Update 88.707 s and standalone SSH launch 1.265 s failed 30 s and 1 s limits.
+  Full preparation-to-ready time was not continuously captured. No repeated
+  update, feature cycle, hardware operation, native restart or reboot.
+- [Core 0.3.74-dev / recovery v77](docs/v77-selective-restore-review.md) is
+  offline only. Option 20 prepares private selective reviews; native apply is
+  locked pending exact approval and verified recovery. CI
+  [50311042389](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50311042389)
+  passed 649 tests on both Python versions.
+- HFR-007 complete, counter 0/3. Timelapse recording and export await a normal
+  owner-authorized print. Option 13 remains blocked. No deployment approval
+  exists for v77.
+- Public README [PR 24](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/24),
+  GitHub Wiki and Web Wiki [PR 7](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/7)
+  were synchronized. [Deploy Wiki](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50311986136)
+  passed; rendered homepage, banner, changelog and affected pages were checked.
+  Issue 20 and the older PR 23 status were updated. Public installation remains
+  disabled.
+- No transaction or test is in progress. No further printer access is authorized.
+  The next action is review of the offline candidate and the remaining
+  path-specific native-restore safety requirements.
+
+The Codex writer slot is released.
 
 # Handover - v75 accepted within scope, v76 offline
 

@@ -1,7 +1,8 @@
 # Core 0.3.73-dev / recovery v76 component updates
 
-This is an offline candidate. Installed Core 0.3.72-dev / recovery v75 remains
-unchanged. Separate owner authorization is required for deployment.
+This record describes the v76 offline candidate. The owner subsequently
+authorized one update. Core 0.3.73-dev / recovery v76 is now installed;
+see the [physical acceptance report](v76-physical-acceptance.md).
 
 The shared component transaction accepts an existing disabled feature with
 the same owned file layout and metadata. It validates ownership and content,
@@ -25,7 +26,8 @@ established. No dependency is installed. HelixScreen remains blocked.
 Focused synthetic Linux tests cover changed-only publication, unchanged
 inodes, interrupted publication and repeated recovery, unknown content,
 ownership rejection, pinned manifest reuse and recovery migration from v75.
-Physical performance and the changed-bridge path remain unverified.
+Physical v76 core timing failed its limit. The changed-bridge path remains
+unverified on target because no bridge change was needed.
 
 ## Verified offline candidate
 
@@ -44,4 +46,4 @@ the existing historical migration tests remain in place.
 [CI 50291007566](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50291007566)
 passed 643 tests on both Python 3.9.25 (52.586 s) and 3.15.2 (65.373 s).
 The prior CI run failed two obsolete migration fixtures, corrected before this
-passing run. No physical deployment of v76 is authorized.
+passing run. The later authorized v76 deployment is documented separately.
