@@ -3,6 +3,8 @@
 The [source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50349185199)
 passed 677 tests on Python 3.9.25 and 3.15.2, with one optional age test skipped
 on each runner. The isolated Linux age interoperability check passed separately.
+The pinned ARM age v1.4.0 also encrypted and decrypted synthetic data under
+QEMU 10.2.1, with successful AMD64 cross-decryption. No target execution is claimed.
 
 Isolated Linux: 4 backup-format tests including actual age v1.4.0
 encrypt/decrypt and tamper rejection, 3 desktop/companion tests, 7 restore

@@ -1,13 +1,32 @@
-# Active writer — Codex
+# Handover — v80 offline candidate and publication
 
-- Branch `development/stock-first`; starting HEAD and remote
-  `a7f09043091cdce7c38da65f82dc8aa466c6901c`. Checkout initially clean.
-- Assignment: complete GitHub configuration backup and remaining retained
-  integrations offline, then prepare one consolidated candidate. No physical
-  printer access, deployment or hardware operations authorized.
-- HFR 0/3 after HFR-007. No transactions or tests in progress.
-- Next action: implement the new backup modes and remaining feasible integrations
-  using existing ownership and recovery mechanisms.
+- The Codex writer slot is released.
+- Branch `development/stock-first`; prior publication commit
+  `370c950782f6883c8360676aa7c09c5d6ea85855`. The commit containing this handover
+  is the final publication checkpoint. No staged or unrelated files were present.
+- Source `a6a96e035dd4c975fe3544fac4f5eb4874d2f08b`; Core 0.3.77-dev /
+  Recovery v80. Archive `core-0.3.77-dev-a6a96e035dd4c975fe3544fac4f5eb4874d2f08b.zip`
+  is 329,538 bytes, SHA-256
+  `b4f83cf3a0a0134c060bee9c6b7cbb795d0db552cabf0dd06eebac6ec78e34de`;
+  component digest `d3767592e96cf121bf4a3f19bbaade5ec9a0accebf722ef4953d9cb8964f330c`.
+- [CI 50349185199](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50349185199)
+  passed 677 tests on both Python versions, with one optional age test skipped
+  per runner. Local Linux age interoperability and ARM QEMU synthetic
+  encryption/decryption passed. Package syntax and recovery validation passed.
+- [README PR 27](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/27)
+  and [Web Wiki PR 10](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/10)
+  merged. GitHub Wiki commit `29921ec2c3f6c065e3164d6ad864970878e59ebe` was
+  pushed and its live backup page verified. [Deploy Wiki 50349768346](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50349768346)
+  passed; the published homepage, banner, changelog and affected pages were
+  checked. The public installer remains disabled.
+- Installed Core 0.3.73-dev / recovery v76 remains unchanged. No printer
+  contact, hardware operation, deployment, account provisioning or live backup.
+  No test or transaction is in progress. HFR-007 remains 0/3.
+- Option 17 live acceptance and desktop/target verification remain pending.
+  Options 15 and 16 need a complete target-compatible wheel set and verified
+  runtime, authentication and service recovery. Native restore remains guarded.
+- Next action: review the consolidated candidate and authorize any physical
+  acceptance separately. Do not deploy from this handover alone.
 
 # Handover — consolidated v79 offline candidate
 

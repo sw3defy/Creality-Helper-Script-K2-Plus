@@ -71,6 +71,24 @@ No live GitHub account or printer configuration was used in testing.
 
 ## Retained features and limits
 
+The menu retains its existing numbering.
+
+| Number | Entry and current scope |
+|---|---|
+| 01 | Stock Reference & Recovery Library |
+| 02 | Install / Restore Stock Moonraker assessment |
+| 03, 04, 05 | Full Fluidd, Full Mainsail, Camera Support |
+| 06, 07, 08, 09, 10 | Retired with prior owner authorization |
+| 11, 12, 13 | Input Shaper Analysis, Standalone Timelapse, HelixScreen desktop |
+| 14, 15, 16, 17 | Entware, OctoEverywhere preparation, Mobileraker preparation, GitHub Configuration Backup |
+| 18 | Retired |
+| 19, 20 | Configuration Backup, selective restore review |
+| 21, 22, 23 | Retired |
+| 24, 25, 26 | Klipper log, Moonraker log, installed features |
+| 27, 28, 29 | Add-on update check, Moonraker configuration audit, firmware inspector |
+| 30 | Retired |
+| 31, 32 | Revert to Stock Creality, Complete Uninstall |
+
 | Options | State |
 |---|---|
 | 01–05 | Existing reference, native assessment, Fluidd 4408, Mainsail 4409 and camera implementations retained. Native Moonraker remains 7125. Prior scoped physical evidence applies to v76 only. |
@@ -129,6 +147,32 @@ Offline tests cover content selection, authenticated encryption interoperability
 with age, simulated GitHub conflicts and visibility, restoration review,
 recovery migration, desktop extraction and safe archive handling. Pinned
 HelixScreen and companion inputs were extracted in an isolated Linux fixture.
+The pinned ARM age executable also encrypted and decrypted synthetic data under
+QEMU 10.2.1, with successful cross-decryption by the AMD64 release. This is
+emulation evidence, not execution on the printer.
 No live GitHub backup, desktop connection, ARMv7 target service or new printer
 feature has been physically accepted. A separate owner-authorized consolidated
 acceptance is required. Performance optimization remains deferred.
+
+## Proposed consolidated acceptance
+
+After separate authorization, verify the package identity and existing native
+idle, ownership, reference and recovery gates. Use the normal guarded updater
+once and check the ready menu, native health, existing frontends and camera
+snapshots. Verify recovery preservation and no pending transaction. Do not
+repeat previous physical acceptance without a changed dependency.
+
+For Option 17, obtain separate consent for a user-controlled private repository
+and test only explicitly selected, reviewed data. Verify readable history,
+encrypted independent decryption, unchanged-data behavior, offline continuity
+and conflict refusal. Review an imported version in Option 20 without applying
+native changes. Verify Option 14 target execution and preserve shared
+dependencies. Check the independent HelixScreen desktop on a supported host
+without changing the native screen. Options 15 and 16 need a complete reviewed
+target wheel lock and target authentication, lifecycle and recovery checks
+before activation can be accepted. Timelapse recording and export wait for a
+normal authorized print. No dedicated print, motion, CFS actuation or native
+configuration changes are part of this proposal.
+
+Record measured operation times through the ready menu against the existing
+limits. No physical performance pass is claimed for v80.

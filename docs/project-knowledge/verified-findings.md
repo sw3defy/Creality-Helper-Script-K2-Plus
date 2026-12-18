@@ -5,6 +5,8 @@ runtime archives extracted successfully in an isolated Linux fixture. The
 HelixScreen desktop tool preserves native screen state. Source review confirms
 OctoEverywhere must use companion mode to avoid native configuration handling.
 Age v1.4.0 interoperability passed with a synthetic X25519 identity on Linux.
+The pinned ARM executable also passed synthetic encryption and decryption under
+QEMU 10.2.1, including AMD64 cross-decryption.
 These results do not establish printer or desktop runtime acceptance.
 
 ## v79 publication verification — 18 December 2026
