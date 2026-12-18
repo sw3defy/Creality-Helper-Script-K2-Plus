@@ -2819,3 +2819,9 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | Recovery migration | PASS, 3 focused tests in 1.210 s | Historical retained recovery sets and version transition fixtures. No retained bundle was changed. |
 | Physical acceptance | NOT RUN | Native loader, service restart, frontend operation and resource timings remain unverified. Reliable native CFS idle evidence is required before activation. |
 | HFR | 0/3 unchanged | Offline development checks do not complete a physical test assignment. |
+
+The first v71 CI run, [50252835147](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50252835147),
+failed on both Python versions. Five affected checks were corrected for the
+v70 migration fixture, legacy layout, fake recovery bootstrap and bytecode
+suppression. The five focused checks then passed in 0.787 s in an isolated
+Linux copy. The subsequent CI result is recorded in the publication checkpoint.

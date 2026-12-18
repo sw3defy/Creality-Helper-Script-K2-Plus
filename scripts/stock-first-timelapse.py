@@ -6,6 +6,10 @@ configuration, bytecode policy and native authorization can be established.
 Only the exact receipt-bound configuration suffix and module link are managed.
 """
 
+import sys
+
+sys.dont_write_bytecode = True
+
 import hashlib
 import http.client
 import importlib.util

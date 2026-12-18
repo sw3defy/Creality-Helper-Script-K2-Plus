@@ -89,7 +89,8 @@ class StockFirstBootstrapTests(unittest.TestCase):
                         "scripts/stock-first-feature-payload/camera-viewer.js",
                         "scripts/stock-first-feature-payload/camera-webcam-registry.py",
                         "scripts/stock-first-feature-payload/camera-nginx-routes.py",
-                        "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template"}
+                        "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template"} | set(
+                            bootstrap.TIMELAPSE_RECOVERY_SUPPORT)
         for old_payload in old_payloads:
             payload_path = self.install / pathlib.Path(old_payload)
             if payload_path.exists():
@@ -442,6 +443,42 @@ class StockFirstBootstrapTests(unittest.TestCase):
         entry.update(bootstrap._registry_entry(str(self.install), entry["path"]))
         registry_path.write_bytes(bootstrap.canonical(registry))
         return library, key, build, old_bundle
+
+    def make_installed_recovery_v70(self):
+        """Model the immediately preceding installed release for a v71 update."""
+        self.install_first()
+        current = self.retained_bundle()
+        library, key = current.parent.parent, current.name
+        build = bootstrap.load_approved_identity(str(self.install))["build_fingerprint"]
+        prior = library / "approved-recovery-v70" / key
+        prior.parent.mkdir(mode=0o700)
+        self.copy_legacy_bundle(current, prior)
+        prior_bootstrap = prior / "bin/stock-first-bootstrap.py"
+        data = prior_bootstrap.read_bytes().replace(b'APP_VERSION = "0.3.68-dev"',
+                                                     b'APP_VERSION = "0.3.67-dev"')
+        data = data.replace(b"approved-recovery-v71", b"approved-recovery-v70")
+        prior_bootstrap.write_bytes(data)
+        manifest_path = prior / "manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest.update(recovery_store="approved-recovery-v70", core_version="0.3.67-dev")
+        manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
+        manifest_path.write_bytes(bootstrap.canonical(manifest))
+        shutil.rmtree(current)  # Only the synthetic fixture's incoming bundle.
+        for relative in bootstrap.TIMELAPSE_RECOVERY_SUPPORT:
+            (self.install / relative).unlink()
+        (self.install / "bin/stock-first-bootstrap.py").write_bytes(data)
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        core = registry["features"][bootstrap.CORE_FEATURE_ID]
+        core["version"] = "0.3.67-dev"
+        core["owned_paths"] = [entry for entry in core["owned_paths"]
+                               if entry["path"] not in bootstrap.TIMELAPSE_RECOVERY_SUPPORT]
+        entry = next(item for item in core["owned_paths"]
+                     if item["path"] == "bin/stock-first-bootstrap.py")
+        entry.update(bootstrap._registry_entry(str(self.install), entry["path"]))
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        bootstrap.verify_retained_recovery(str(prior), key, build)
+        return library, key, build, prior
 
     def test_recovery_package_rejects_three_changed_files_under_v61(self):
         library, key, build, old, _current_store = self.make_prior_recovery_v61()
@@ -2648,7 +2685,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                              for path in self.install.rglob("*")))
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
-        library, key, build, old_bundle = self.make_installed_recovery_v68()
+        library, key, build, old_bundle = self.make_installed_recovery_v70()
         old_before = {
             path.relative_to(old_bundle).as_posix(): path.read_bytes()
             for path in old_bundle.rglob("*") if path.is_file()}
@@ -3121,7 +3158,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(services.call_args.kwargs["feature_ids"], {"mainsail"})
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
-        library, key, build, old_bundle = self.make_installed_recovery_v68()
+        library, key, build, old_bundle = self.make_installed_recovery_v70()
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -3188,7 +3225,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.65-dev")
+                         "0.3.67-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)
