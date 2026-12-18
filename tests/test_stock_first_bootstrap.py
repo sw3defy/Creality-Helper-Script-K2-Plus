@@ -516,7 +516,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
             "bin/stock-first-bootstrap.py", "scripts/stock-first-ui.py",
             "scripts/stock-first-feature-service.py"} | set((
                 bootstrap.TIMELAPSE_RECOVERY_SUPPORT | bootstrap.STANDALONE_RECOVERY_SUPPORT |
-                bootstrap.V78_RESTORE_RECOVERY_SUPPORT)))
+                bootstrap.V78_RESTORE_RECOVERY_SUPPORT | bootstrap.V79_RECOVERY_SUPPORT)))
         with self.assertRaisesRegex(RuntimeError, "changes under the retained version"):
             bootstrap._validate_recovery_package_against_retained(
                 package, "approved-recovery-v61", str(library), key, build)

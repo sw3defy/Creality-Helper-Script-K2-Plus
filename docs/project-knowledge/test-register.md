@@ -9,6 +9,11 @@ Public Entware package downloads matched their pinned hashes on the development
 computer. Target ARMv7 execution remains unverified. HFR remains 0/3 for this
 development assignment. The normal CI result is recorded with publication.
 
+CI 50332485392 exposed a recovery fixture mismatch, an unregistered bytecode
+suppression flag in the new dynamic importer, and a recovery fixture interface
+assumption on both Python versions. The four affected Linux checks passed
+after correction. The replacement source requires its own CI result.
+
 ## v78 final offline validation — 18 December 2026
 
 Final focused v78 build-guard checks passed 9 tests on Linux. These cover live

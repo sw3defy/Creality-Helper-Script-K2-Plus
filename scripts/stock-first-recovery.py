@@ -41,6 +41,7 @@ CAMERA_NGINX_JOURNAL = ".stock-first-camera-nginx-transaction.json"
 CONFIG_RESTORE_JOURNAL = ".stock-first-config-restore-transaction.json"
 FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410,
                           "timelapse-standalone": 4411}
+MANAGED_SERVICE_IDS = frozenset(FRONTEND_DEFAULT_PORTS) | {"github-backup"}
 
 
 def frontend_recovery_port(feature_id, feature):
@@ -55,7 +56,7 @@ def frontend_recovery_port(feature_id, feature):
 
 
 def _stop_owned_frontend(feature_id, feature, app_root):
-    if feature_id not in FRONTEND_DEFAULT_PORTS and feature_id != "github-backup":
+    if feature_id not in MANAGED_SERVICE_IDS:
         return False
     path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     module = importlib.util.spec_from_file_location(
@@ -1059,7 +1060,7 @@ class RecoveryManager:
         with core.operation_lock(self.udisk_root):
             self._require_no_owned_exchange(
                 allow_procd_removal=(action == "remove" and
-                                     feature_id in self.bootstrap.PROCD_FEATURE_RESOURCES))
+                                     feature_id in MANAGED_SERVICE_IDS))
             if os.path.lexists(self.journal_path):
                 raise RecoveryError("Complete Uninstall is already pending.")
             preflight_started = time.monotonic()
@@ -1881,7 +1882,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), PROCD_JOURNAL)
         self.bootstrap.secure_file(procd_journal_path)
         procd_journal = self.bootstrap.load_json_unique(procd_journal_path)
-        if procd_journal.get("feature") in self.bootstrap.PROCD_FEATURE_RESOURCES:
+        if procd_journal.get("feature") in MANAGED_SERVICE_IDS:
             module.configure_feature(procd_journal["feature"])
         else:
             module.configure_from_service_resources(
@@ -1936,7 +1937,7 @@ class RecoveryManager:
             os.path.dirname(self.app_root), LIFECYCLE_JOURNAL)
         self.bootstrap.secure_file(lifecycle_journal_path)
         lifecycle_journal = self.bootstrap.load_json_unique(lifecycle_journal_path)
-        if lifecycle_journal.get("feature") in self.bootstrap.PROCD_FEATURE_RESOURCES:
+        if lifecycle_journal.get("feature") in MANAGED_SERVICE_IDS:
             service_module.configure_feature(lifecycle_journal["feature"])
         try:
             recovered = service_module.recover_lifecycle_journal(

@@ -8,6 +8,7 @@ import math
 import os
 import re
 import stat
+import sys
 import tempfile
 import time
 import urllib.error
@@ -15,6 +16,9 @@ import urllib.parse
 import urllib.request
 import zipfile
 import uuid
+
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 REMOTE_PATH = "stock-first-config-backups/configuration.json"
 FORMAT = "stock-first-sanitized-config-v1"
