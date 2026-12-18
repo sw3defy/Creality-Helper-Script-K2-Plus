@@ -1,9 +1,29 @@
-# Active writer — Codex
+# Handover — consolidated v78 offline candidate
 
-- Branch `development/stock-first`, starting at `c3039e415e879bbc4fb2d57d207e501967930c31`.
-- Assignment: complete useful offline feature work, preserve all options without new retirement consent. No printer contact or deployment.
-- HFR 0/3. No transaction or test in progress at claim.
-- Next action: review remaining feature implementation and implement bounded selective restoration.
+- Branch `development/stock-first`. Source `eba98185edf03f403cdf5af200196d746272139e`;
+  candidate publication `dcf322f8a6700abb122628b4dc403dc58dd04b7f`.
+  The commit containing this handover records the final release.
+- Installed Core 0.3.73-dev / recovery v76 remains unchanged. No printer contact,
+  native modification, deployment, hardware operation or account creation.
+- [v78 review](docs/v78-functional-completion.md) identifies the exact package,
+  offline scope and blockers. The archive passed CRC, LF, syntax, component and
+  recovery checks. [CI 50317475544](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50317475544)
+  passed 656 tests on each supported Python version. HFR remains 0/3.
+- Public README [PR 25](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/25)
+  and Web Wiki [PR 8](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/8)
+  merged. GitHub Wiki `31b1b1e8087452d89ba88b20633a7f057a98edd7` matches remote.
+  [Deploy Wiki 50318243266](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50318243266)
+  passed. Published homepage, banner, changelog and affected pages were checked.
+  Issue 20 and historical PR 23 were updated. Public installation stays disabled.
+- No new options retired. Native restore remains locked pending an exact approved
+  target and verified live safety state. Options 09, 11 and 13–17 retain the
+  documented limitations. Timelapse recording/export await a normal authorized
+  print. Physical performance acceptance is outstanding.
+- No tests, transactions or deployments are in progress. No physical approval is
+  pending for execution. Next action is owner review of the consolidated candidate;
+  any physical installation requires separate authorization.
+
+The Codex writer slot is released.
 
 # Handover — v76 accepted, v77 offline
 

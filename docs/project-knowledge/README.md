@@ -1,3 +1,11 @@
+## v78 documentation publication — 18 December 2026
+
+The public README [PR 25](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/25)
+and Web Wiki [PR 8](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/8)
+merged. The GitHub Wiki was pushed separately. [Deploy Wiki](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50318243266)
+passed, and the published homepage, banner, changelog and affected pages were
+verified. Public installation remains disabled. No physical v78 work occurred.
+
 ## v78 functional development — 18 December 2026
 
 [Consolidated review](../v78-functional-completion.md) records the offline
