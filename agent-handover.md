@@ -1,3 +1,19 @@
+# Active writer - Codex Option 12 v71 integration
+
+## Integration checkpoint
+
+Codex retains the writer slot while publishing the v71 source and review
+archive and checking CI. Shared ownership, guarded activation, exact native
+receipt recovery and Revert/Uninstall integration are implemented. The focused
+Linux integration and existing timelapse tests passed. Native CFS idle and
+loader/bytecode evidence remain unverified, so physical activation is blocked.
+No printer was contacted. The next action is publish the source, verify CI,
+record the archive identity, and release the writer slot.
+
+Codex owns the writer slot on development/stock-first from
+b9ed6317c680bede7c58717d8782b901c5e91f15. Scope is offline integration,
+candidate packaging and CI. No printer contact or deployment.
+
 # Current handover - Option 12 offline development
 
 - Branch development/stock-first. Source a82c3c3dfa2ade9a5dd9f818f29481a875bc6233 is published. [CI 50248159310](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50248159310) passed 599 tests on Python 3.9.25 and 3.15.2.

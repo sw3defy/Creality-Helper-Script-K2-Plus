@@ -647,10 +647,36 @@ class RecoveryManager:
             raise RecoveryError(reason)
         return (registry, history, identity) if return_context else registry
 
+    def _timelapse_coordinator(self, independent_root=None):
+        relative = "scripts/stock-first-timelapse.py"
+        registry_path = os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)
+        self.bootstrap.secure_file(registry_path)
+        registry = self.bootstrap.load_json_unique(registry_path)
+        entries = [item for item in registry["features"][CORE_FEATURE]["owned_paths"]
+                   if item.get("path") == relative]
+        if (len(entries) != 1 or (independent_root is None and
+                self.bootstrap._registry_entry(self.app_root, relative) != entries[0])):
+            raise RecoveryError("Timelapse recovery support differs from ownership.")
+        root = independent_root or self.app_root
+        path = os.path.join(root, relative)
+        self.bootstrap.reject_symlink_components(path)
+        self.bootstrap.secure_file(path, exact_mode=0o700)
+        if _sha256(path) != entries[0]["sha256"]:
+            raise RecoveryError("Independent timelapse recovery support differs.")
+        spec = importlib.util.spec_from_file_location("stock_first_timelapse_recovery", path)
+        if spec is None or spec.loader is None:
+            raise RecoveryError("Timelapse recovery support is unavailable.")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.Coordinator(self.app_root, self, recovery_root=independent_root)
+
     def _active_features(self, registry):
         active = []
         for feature_id, feature in registry["features"].items():
             if feature_id == CORE_FEATURE or feature["transaction_state"] == "disabled":
+                continue
+            if feature_id == "timelapse":
+                active.insert(0, (feature_id, feature))
                 continue
             if feature_id not in self.handlers:
                 raise RecoveryError("No verified recovery handler exists for installed feature: " +
@@ -672,6 +698,12 @@ class RecoveryManager:
             operation_started = time.monotonic()
             for index, (feature_id, feature) in enumerate(active):
                 self._progress("Disabling registered {} feature...".format(feature_id))
+                if feature_id == "timelapse":
+                    coordinator = self._timelapse_coordinator()
+                    if coordinator.disable(_lock_held=True) is not True:
+                        return False
+                    registry = coordinator._registry()
+                    continue
                 lifecycle = {
                     "schema": 1, "transaction": secrets.token_hex(16),
                     "operation": "disable", "feature": feature_id,
@@ -831,6 +863,8 @@ class RecoveryManager:
 
     def _require_no_owned_exchange(self, allow_procd_removal=False,
                                    allow_camera_webcam_removal=False):
+        if self.bootstrap.timelapse_pending(self.app_root):
+            raise RecoveryError("Resume the pending timelapse transaction from independent recovery.")
         names = (".stock-first-core-update-transaction.json",
                  ".stock-first-feature-transaction.json",
                  LIFECYCLE_JOURNAL, PROCD_JOURNAL,
@@ -1488,6 +1522,22 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        if (os.path.isfile(os.path.join(self.app_root, self.bootstrap.REGISTRY_NAME)) and
+                not os.path.lexists(os.path.join(self.udisk_root, self.bootstrap.CORE_UPDATE_JOURNAL)) and
+                os.path.lexists(os.path.join(self.udisk_root, ".stock-first-timelapse-state",
+                                             "receipt.json"))):
+            if independent_root is None:
+                if self.bootstrap.timelapse_pending(self.app_root):
+                    raise RecoveryError("Resume the pending timelapse transaction from independent recovery.")
+            else:
+                self._load_reference_module(os.path.join(
+                    independent_root, "scripts", "stock-first-reference.py"))
+                bundle, _manifest = self._retained_bundle(audit_live=False)
+                if os.path.abspath(bundle) != os.path.abspath(independent_root):
+                    raise RecoveryError("The independent timelapse recovery bundle does not match.")
+                coordinator = self._timelapse_coordinator(independent_root)
+                if coordinator.pending():
+                    return coordinator.recover()
         nginx_path = self.camera_nginx_journal
         if os.path.lexists(nginx_path):
             if independent_root is None:

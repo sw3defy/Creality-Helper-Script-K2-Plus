@@ -750,6 +750,36 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
     return result
 
 
+def registered_timelapse(app_root="/mnt/UDISK/stock-first-helper"):
+    """Validate the exact native timelapse receipt before allowing any difference."""
+    registry_path = os.path.join(app_root, "ownership-registry.json")
+    if not os.path.lexists(registry_path):
+        return None
+    registry = load_json_unique(registry_path)
+    if "timelapse" not in registry.get("features", {}):
+        return None
+    relative = "scripts/stock-first-timelapse.py"
+    entries = [item for item in registry["features"].get("stock-first-core", {}).get(
+        "owned_paths", []) if item.get("path") == relative]
+    path = os.path.join(app_root, relative)
+    check_parents(path)
+    info = os.lstat(path)
+    if (len(entries) != 1 or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+            info.st_uid != 0 or info.st_gid != 0 or
+            stat.S_IMODE(info.st_mode) != entries[0].get("mode") or
+            info.st_mode & 0o022 or digest(path) != entries[0].get("sha256")):
+        raise RuntimeError("Timelapse recovery helper is not verified")
+    spec = importlib.util.spec_from_file_location("stock_integrity_timelapse", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Timelapse recovery helper is unavailable")
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    evidence = helper.inspect_registered(app_root, registry)
+    if evidence is not None:
+        evidence.update(config=helper.CONFIG, module=helper.MODULE)
+    return evidence
+
+
 def _load_owned_module(path, name, *, package_component=False):
     info = os.lstat(path)
     accepted_modes = (0o600, 0o700, 0o644) if package_component else (0o600, 0o700)
@@ -1554,6 +1584,9 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
         presentation_cache=presentation_cache if operation_scoped else None,
         mount_identity=mount_identity,
         manifest_cache=manifest_cache if operation_scoped else None)
+    timelapse = registered_timelapse()
+    if timelapse and timelapse["linked"]:
+        registered_procd.add(timelapse["module"])
     phase("registered native routes and presentation")
     needs_worker_identity = any(
         path in active and path not in rom for path in NGINX_RUNTIME_DIRECTORIES)
@@ -1690,6 +1723,16 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     inventory_counts = Counter()
     inventory_expected = dict(expected_inventory)
     inventory_actual = dict(actual_inventory)
+    if timelapse and timelapse["routed"]:
+        path = timelapse["config"]
+        before, after = inventory_expected.get(path), inventory_actual.get(path)
+        if (not before or not after or before.get("sha256") != timelapse["original_sha256"] or
+                after.get("sha256") != timelapse["routed_sha256"] or
+                not same_config_metadata_except_digest(before, after)):
+            raise RuntimeError("Timelapse configuration differs from the approved original")
+        inventory_expected.pop(path)
+        inventory_actual.pop(path)
+        inventory_counts["HELPER_OWNED"] += 1
     if calibration_difference:
         expected_entry = inventory_expected.get(printer_config_path)
         actual_entry = inventory_actual.get(printer_config_path)

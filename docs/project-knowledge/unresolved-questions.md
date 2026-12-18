@@ -1904,3 +1904,11 @@ Rendering and resource use on the printer remain unverified. Option 13's
 documented on-printer path affects native screen and AI functions. Evaluate a
 separate screen before proposing a native change. See the
 [HelixScreen preparation](../option13-helixscreen-preparation.md).
+
+## Timelapse target gates — 18 December 2026
+
+Establish reliable native CFS idle evidence, the actual Moonraker loader and
+bytecode policy, and the exact native configuration and init identities before
+any physical activation. Confirm both frontend interfaces and resource limits
+only under a separately authorized acceptance assignment. Option 13 remains
+locked pending a way to preserve native screen and AI behavior.

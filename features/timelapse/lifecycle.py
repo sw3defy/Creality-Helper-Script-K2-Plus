@@ -69,9 +69,14 @@ def _attrs(path):
             for name in sorted(os.listxattr(path))}
 
 
-def _replace(path, data, metadata=None, restore_times=False):
+def _replace(path, data, metadata=None, restore_times=False, temporary=None):
     directory = _parent(path, private=metadata is None)
-    fd, temporary = tempfile.mkstemp(prefix=".stock-first-timelapse-", dir=directory)
+    if temporary is None:
+        fd, temporary = tempfile.mkstemp(prefix=".stock-first-timelapse-", dir=directory)
+    else:
+        if os.path.dirname(temporary) != directory:
+            raise ValueError("Transaction staging must share the destination directory")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
@@ -96,6 +101,7 @@ class FileTransaction:
 
     def __init__(self, config, module, source, journal):
         self.config, self.module, self.source, self.journal = config, module, source, journal
+        self.temporary = config + ".stock-first-timelapse.tmp"
         if len({config, module, source, journal}) != 4 or os.path.basename(module) != "timelapse.py":
             raise ValueError("Unexpected timelapse paths")
         for path in (config, module, source):
@@ -165,9 +171,20 @@ class FileTransaction:
         return data == original + BLOCK, linked
 
     def _restore(self, receipt, original):
+        # A power loss can leave the exact, partially written native-file stage.
+        # Never remove an unrecognized file or a stage outside an interrupted write.
+        if os.path.lexists(self.temporary):
+            if receipt["state"] not in ("prepared", "removing"):
+                raise ValueError("Unexpected timelapse staging file")
+            staged, _ = _read(self.temporary, LIMIT + len(BLOCK))
+            if not (original + BLOCK).startswith(staged):
+                raise ValueError("Unrecognized timelapse staging content")
+            os.unlink(self.temporary)
+            _sync(os.path.dirname(self.temporary))
         routed, linked = self._state(receipt, original)
         if routed:
-            _replace(self.config, original, receipt["metadata"], restore_times=True)
+            _replace(self.config, original, receipt["metadata"], restore_times=True,
+                     temporary=self.temporary)
         if linked:
             os.unlink(self.module)
             _sync(os.path.dirname(self.module))
@@ -190,7 +207,8 @@ class FileTransaction:
         if not (native_section_absent is True and bytecode_disabled is True and recovery_ready is True):
             raise ValueError("Native loader and independent recovery prerequisites are unverified")
         with self._lock():
-            if os.path.lexists(self.journal) or os.path.lexists(self.module):
+            if (os.path.lexists(self.journal) or os.path.lexists(self.module) or
+                    os.path.lexists(self.temporary)):
                 raise ValueError("Existing timelapse resource or transaction")
             original, info = _read(self.config, LIMIT)
             source, _ = _read(self.source, LIMIT)
@@ -212,7 +230,7 @@ class FileTransaction:
                 _sync(os.path.dirname(self.module))
                 if self._state(receipt, original) != (False, True):
                     raise ValueError("Timelapse configuration changed before publication")
-                _replace(self.config, original + BLOCK, meta)
+                _replace(self.config, original + BLOCK, meta, temporary=self.temporary)
                 if self._state(receipt, original) != (True, True):
                     raise ValueError("Timelapse publication could not be verified")
                 receipt["state"] = "staged"

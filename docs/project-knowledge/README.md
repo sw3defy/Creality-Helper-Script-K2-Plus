@@ -1029,3 +1029,12 @@ records the upstream native-screen conflict. Both options remain locked.
 Option 27 remains available in source for the next consolidated update.
 The [timing observer](../../tools/acceptance_timing.py) corrects the controller's
 success-banner handling offline. No printer operation was performed.
+
+## Option 12 and 27 consolidated candidate — 18 December 2026
+
+The [v71 candidate](../v71-timelapse-candidate.md) integrates Option 12 with
+shared ownership, guarded activation and independent recovery, and retains the
+read-only Option 27 checker. Option 13 remains locked. Offline fixtures do not
+establish target compatibility or performance. The native CFS idle predicate
+remains unverified and blocks activation until that is verified. No printer
+contact or deployment was authorized or performed.

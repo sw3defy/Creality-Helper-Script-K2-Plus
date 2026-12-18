@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.67-dev"
+APP_VERSION = "0.3.68-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -42,6 +42,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
     "scripts/stock-first-config-backup.py": "scripts/stock-first-config-backup.py",
+    "scripts/stock-first-timelapse.py": "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
     "scripts/stock-first-mounts.py": "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
@@ -54,6 +55,8 @@ SOURCE_COMPONENTS = {
     "features/camera/webcam_registry.py": "scripts/stock-first-feature-payload/camera-webcam-registry.py",
     "features/camera/nginx_routes.py": "scripts/stock-first-feature-payload/camera-nginx-routes.py",
     "features/camera/go2rtc.yaml.template": "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
+    "features/timelapse/component.py": "scripts/stock-first-feature-payload/timelapse-component.py",
+    "features/timelapse/lifecycle.py": "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
     "moonraker-candidate/moonraker-v0.11.0-source-manifest.json":
@@ -377,13 +380,24 @@ def validate_registry_data(registry, app_root, verify_files=True):
             if verify_files:
                 verify_camera_route_receipt(
                     route, route_path, helper_entry, content_verified=True)
+        if feature_id == "timelapse":
+            if (feature["version"] != "1.0.0" or
+                    feature["transaction_state"] not in ("active", "disabled") or
+                    feature_keys != base_feature_keys or len(feature["owned_paths"]) != 1 or
+                    not isinstance(feature["owned_paths"][0], dict) or
+                    feature["owned_paths"][0].get("path") != "features/timelapse/component.py" or
+                    feature["owned_paths"][0].get("mode") != 0o600):
+                raise RuntimeError("Timelapse ownership is invalid")
         if feature["transaction_state"] == "active":
             runtime = feature.get("runtime")
             service_active = (feature_id in PROCD_FEATURE_RESOURCES and
                               isinstance(feature.get("service_resources"), list) and
                               bool(feature.get("service_resources")) and
                               "runtime" not in feature)
-            if service_active:
+            if feature_id == "timelapse":
+                if runtime is not None:
+                    raise RuntimeError("Timelapse cannot own a separate process")
+            elif service_active:
                 pass
             elif (feature_id not in PROCD_FEATURE_RESOURCES or not isinstance(runtime, dict) or
                     set(runtime) != {
@@ -1047,6 +1061,27 @@ def registered_active_addon_services(registry):
             feature.get("service_resources")]
 
 
+def timelapse_pending(app_root, registry=None):
+    """Inspect a receipt only when present, using the owned recovery helper."""
+    state = os.path.join(os.path.dirname(app_root), ".stock-first-timelapse-state")
+    receipt = os.path.join(state, "receipt.json")
+    if registry is None:
+        registry = load_json_unique(os.path.join(app_root, REGISTRY_NAME))
+    feature = registry["features"].get("timelapse")
+    if not os.path.lexists(receipt) and not feature:
+        return False
+    if not os.path.lexists(receipt) and feature and feature.get("transaction_state") == "disabled":
+        return False
+    relative = "scripts/stock-first-timelapse.py"
+    entries = [item for item in registry["features"][CORE_FEATURE_ID]["owned_paths"]
+               if item.get("path") == relative]
+    if len(entries) != 1 or _registry_entry(app_root, relative) != entries[0]:
+        raise RuntimeError("Timelapse recovery support differs from ownership")
+    helper = _import_module(os.path.join(app_root, relative), "stock_first_timelapse_guard")
+    evidence = helper.inspect_registered(app_root, registry)
+    return bool(evidence and evidence["pending"])
+
+
 def validate_registry(path, app_root):
     reject_symlink_components(path)
     secure_file(path)
@@ -1649,13 +1684,16 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v70"
+RECOVERY_STORE = "approved-recovery-v71"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
     "scripts/integrity/stock-integrity-check.py",
     "scripts/stock-first-feature-service.py",
+    "scripts/stock-first-timelapse.py",
+    "scripts/stock-first-feature-payload/timelapse-component.py",
+    "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
     "scripts/stock-first-feature-payload/fluidd-server.py",
     "scripts/stock-first-feature-payload/fluidd-mounts.py",
     "scripts/stock-first-feature-payload/mainsail-server.py",
@@ -1668,6 +1706,15 @@ RECOVERY_SUPPORT = (
     "scripts/stock-first-feature-payload/camera-nginx-routes.py",
     "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
 )
+
+# Retained v70 and earlier bundles predate the optional timelapse support.
+# Their exact file sets remain immutable and are checked with their own schema.
+TIMELAPSE_RECOVERY_SUPPORT = frozenset((
+    "scripts/stock-first-timelapse.py",
+    "scripts/stock-first-feature-payload/timelapse-component.py",
+    "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
+))
+LEGACY_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - TIMELAPSE_RECOVERY_SUPPORT
 
 # Only these core-owned components are loaded as live add-on service code.
 # Updating the operation engine or menu does not by itself require restarting
@@ -1700,11 +1747,16 @@ def verify_retained_recovery(path, key, build_fingerprint):
     metadata = os.path.join(path, "manifest.json")
     secure_file(metadata)
     manifest = load_json_unique(metadata)
-    paths = set(_retained_paths()) | set(RECOVERY_SUPPORT)
+    store = os.path.basename(os.path.dirname(path))
+    match = RECOVERY_STORE_RE.fullmatch(store)
+    if not match or int(match.group(1)) > int(RECOVERY_STORE_RE.fullmatch(RECOVERY_STORE).group(1)):
+        raise RuntimeError("Unknown retained recovery version.")
+    support = (LEGACY_RECOVERY_SUPPORT if int(match.group(1)) < 71 else
+               frozenset(RECOVERY_SUPPORT))
+    paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
     schema = manifest.get("schema") if isinstance(manifest, dict) else None
-    store = os.path.basename(os.path.dirname(path))
     if (not isinstance(manifest, dict) or type(schema) is not int or
             (schema == 1 and set(manifest) != schema_one) or
             (schema == 2 and set(manifest) != schema_two) or
@@ -1723,7 +1775,7 @@ def verify_retained_recovery(path, key, build_fingerprint):
     for relative in paths:
         target = os.path.join(path, relative)
         reject_symlink_components(target)
-        secure_file(target, 0o700 if relative in RECOVERY_SUPPORT else 0o600)
+        secure_file(target, 0o700 if relative in support else 0o600)
         parent = os.path.dirname(target)
         while parent != path:
             expected_dirs.add(parent)
@@ -1887,7 +1939,7 @@ def _validate_recovery_package_against_retained(package, current_store,
     current_manifest = verify_retained_recovery(
         current_path, key, build_fingerprint)
     changed = any(package["support_digests"][name] !=
-                  current_manifest["files"][name] for name in RECOVERY_SUPPORT)
+                  current_manifest["files"].get(name) for name in RECOVERY_SUPPORT)
     candidate_store = package["recovery_store"]
     candidate_number = package["recovery_number"]
     if candidate_store == current_store:
@@ -3363,6 +3415,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         previous_mount_identity = _timed_step(
             ui, "Recovered mount transaction identity",
             _update_mount_identity, install)
+    if timelapse_pending(install, previous_registry):
+        raise RuntimeError("Resume the pending timelapse recovery before updating the core.")
     affected_service_ids = _timed_step(
         ui, "Affected add-on service comparison",
         _core_update_affected_services, previous_registry, source_root)

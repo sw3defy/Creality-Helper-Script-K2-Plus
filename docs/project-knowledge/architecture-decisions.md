@@ -1804,3 +1804,14 @@ requires an explicitly reviewed configuration and module change. Keep the menu
 locked until the shared ownership, service and independent recovery lifecycle
 is integrated and verified. Preserve recordings on removal. See the
 [design and rollback scope](../option12-timelapse-development.md).
+
+## Timelapse shared lifecycle — 18 December 2026
+
+Install the component as an independently owned dormant feature. Activation
+requires exact native configuration and loader identity, a private original-byte
+receipt, a fixed component link, explicit native-change consent and live safety
+checks. Revert disables it through the same recovery coordinator. Preserve
+recordings and the original reference. An ambiguous native restart is not
+replayed automatically. The candidate remains blocked for physical activation
+while native CFS idle and target loader behavior cannot be established.
+See [v71 scope](../v71-timelapse-candidate.md).

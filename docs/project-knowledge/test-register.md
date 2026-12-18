@@ -2809,3 +2809,13 @@ Full details and risks are in [MA05 P0 — Native CFS recovery and controlled is
 | GitHub CI | PASS, 599 tests each | [Run 50248159310](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50248159310) passed Python 3.9.25 in 44.745 s and 3.15.2 in 62.187 s on source a82c3c3. |
 | Native compatibility | PENDING | No printer contact, native reload, frontend streaming or physical capture. |
 | HFR | 0/3 | Development checks do not constitute a completed physical test assignment. HFR-006 remains the latest review. |
+
+## Option 12 shared lifecycle — 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Timelapse integration | PASS, 13 tests in 0.011 s | Isolated Linux root fixtures cover registry identity, native receipt and interrupted staging, independent retained code, tampering, fail-closed recovery, and the core-managed Option 27 display. |
+| Existing timelapse tests | PASS, 17 tests in 0.016 s | Reused passive capture, export, lifecycle and timing-observer fixtures; no printer access. |
+| Recovery migration | PASS, 3 focused tests in 1.210 s | Historical retained recovery sets and version transition fixtures. No retained bundle was changed. |
+| Physical acceptance | NOT RUN | Native loader, service restart, frontend operation and resource timings remain unverified. Reliable native CFS idle evidence is required before activation. |
+| HFR | 0/3 unchanged | Offline development checks do not complete a physical test assignment. |

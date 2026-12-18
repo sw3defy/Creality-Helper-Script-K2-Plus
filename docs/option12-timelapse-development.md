@@ -1,5 +1,8 @@
 # Option 12 — Moonraker Timelapse
 
+The subsequent [v71 integration](v71-timelapse-candidate.md) supersedes the
+offline-only lifecycle status below. Physical activation remains gated.
+
 ## Status
 
 The passive component and file transaction are implemented in

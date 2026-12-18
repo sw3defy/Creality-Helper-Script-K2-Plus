@@ -4092,3 +4092,14 @@ The [upstream HelixScreen K2 guide](https://helixscreen.org/guide/install-k2/)
 reports that on-printer installation replaces the Creality screen and its AI
 failure detection and affects cloud camera access. This is upstream evidence,
 not a result observed on the owner's printer.
+
+## Option 12 shared integration — 18 December 2026
+
+Source review establishes an exact receipt-bound configuration suffix and
+component link, ownership checks, a guarded native restart, and independent
+rollback. The shared Revert path disables timelapse first; Complete Uninstall
+requires disabled features and preserves recordings. Focused synthetic tests
+passed as recorded in the test register. The existing native CFS state interface
+does not provide a verified operation-idle predicate. Target loader, bytecode
+policy, native reload and real frontend behavior remain unverified. No physical
+operation occurred. See the [candidate boundary](../v71-timelapse-candidate.md).

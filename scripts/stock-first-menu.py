@@ -66,6 +66,11 @@ def _addon_update_results(registry, fetch=_fetch_addon_release):
 
     results = []
     features = registry.get("features", {})
+    if "timelapse" in features:
+        version = features["timelapse"].get("version")
+        results.append(("Moonraker Timelapse",
+                        "Managed by the Helper Script core" if version == "1.0.0"
+                        else "Installed version unknown"))
     for feature, (label, repository) in _ADDON_RELEASES.items():
         if feature not in features:
             continue
@@ -222,7 +227,7 @@ def _presentation_registry(app_root):
 
 def _presentation_statuses(ui_module, registry, recovery_path, failed=False):
     statuses = ui_module.safe_status_from_registry(registry)
-    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse")):
         feature = registry.get("features", {}).get(name)
         statuses[number] = ("AVAILABLE" if feature is None else
                             "INSTALLED" if isinstance(feature, dict) and
@@ -307,11 +312,11 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("INFO", "Update information is unavailable; no network check was made.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        if choice in range(7, 24) and choice != 19:
+        if choice in range(7, 24) and choice not in (12, 19):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera"}.get(choice)
+        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera", 12: "timelapse"}.get(choice)
         feature = registry.get("features", {}).get(feature_id, {}) if feature_id else {}
         state = feature.get("transaction_state") if isinstance(feature, dict) else None
         if state not in ("active", "disabled"):
@@ -448,7 +453,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
     statuses = ui_module.safe_status_from_registry(registry)
-    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera")):
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse")):
         feature = registry.get("features", {}).get(name)
         statuses[number] = ("AVAILABLE" if feature is None else
                             "INSTALLED" if isinstance(feature, dict) and
@@ -566,6 +571,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             registry, statuses = _run_camera_operation(
                 ui, choice, app_root, bootstrap, ui_module, registry, statuses,
                 selected=selected)
+        elif choice == 12:
+            _timed_operation(ui, "Timelapse operation", lambda: _timelapse_action(
+                ui, app_root, bootstrap, selected=selected))
         elif choice == 19:
             _timed_operation(ui, "Configuration backup",
                              lambda: _config_backup_action(ui, app_root, bootstrap))
@@ -858,6 +866,51 @@ def _dispatch_frontend_action(choice, ui, app_root, bootstrap, selected=None):
     raise ValueError("Not a supported frontend menu option")
 
 
+def _timelapse_action(ui, app_root, bootstrap, selected=None):
+    try:
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.secure_file(registry_path)
+        registry = bootstrap.load_json_unique(registry_path)
+        bootstrap.validate_registry_data(registry, app_root, verify_files=False)
+        feature = registry["features"].get("timelapse")
+        state = feature["transaction_state"] if feature else "absent"
+        action = _choose_frontend_action(ui, "timelapse", state, selected)
+        if action in (None, "cancel"):
+            return _NO_STATE_CHANGE
+        recovery = _verified_core_component(
+            app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        coordinator = manager._timelapse_coordinator()
+        if action == "install":
+            relative = "scripts/stock-first-feature-payload/timelapse-component.py"
+            entry = bootstrap._registry_entry(app_root, relative)
+            expected = next((item for item in registry["features"][bootstrap.CORE_FEATURE_ID][
+                "owned_paths"] if item.get("path") == relative), None)
+            if entry != expected:
+                raise RuntimeError("The timelapse package differs from its ownership record.")
+            with open(os.path.join(app_root, relative), "rb") as stream:
+                data = stream.read()
+            files = {"features/timelapse/component.py": (data, entry["sha256"], 0o600)}
+            if not manager.transact_static_feature("install", "timelapse", version="1.0.0",
+                                                   files=files, confirm=ui.confirm):
+                return _NO_STATE_CHANGE
+            result = coordinator.activate()
+        elif action == "activate":
+            result = coordinator.activate()
+        elif action == "disable":
+            result = coordinator.disable()
+        elif action == "remove":
+            result = manager.transact_static_feature("remove", "timelapse", confirm=ui.confirm)
+        else:
+            result = coordinator.health()
+        ui.status("OK" if result else "WARN", "Timelapse operation verified." if result
+                  else "Timelapse operation cancelled or not verified.")
+    except Exception as error:
+        ui.status("FAIL", "Timelapse operation failed; use independent recovery if requested.")
+        ui.status("WARN", str(error))
+    return _NO_STATE_CHANGE
+
+
 def _camera_action(ui, app_root, bootstrap, selected=None):
     service_path = os.path.join(app_root, "scripts", "stock-first-feature-service.py")
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
@@ -1051,7 +1104,9 @@ def _mainsail_action(ui, app_root, bootstrap, selected=None):
 
 def _choose_frontend_action(ui, feature_id, state, selected=None):
     """Render from recorded state; revalidate a selection before any action."""
-    choices = (("health", "disable", "repair" if feature_id == "camera" else "update", "remove")
+    choices = (("health", "disable") if feature_id == "timelapse" and state == "active" else
+               ("activate", "remove") if feature_id == "timelapse" and state == "disabled" else
+               ("health", "disable", "repair" if feature_id == "camera" else "update", "remove")
                if state == "active" else
                ("activate", "repair" if feature_id == "camera" else "update", "remove")
                if state == "disabled" else ("install",))

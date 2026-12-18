@@ -2147,3 +2147,11 @@ The v70 controller checked mixed-case success text while the terminal emitted
 The offline observer now recognizes the actual banner and measures through the
 subsequent ready prompt. It records elapsed time on failure without inventing a
 ready time. The historical v70 result remains incomplete and was not rerun.
+
+## Timelapse native activation gate — 18 December 2026
+
+The known native CFS interface does not expose a verified operation-idle
+predicate. The existing recovery safety gate returns unknown, so timelapse
+activation and recovery requiring that gate fail closed. No target activation
+or frontend acceptance is claimed. Do not substitute connectivity or slot
+presence for CFS idle evidence.
