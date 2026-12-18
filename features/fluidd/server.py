@@ -246,7 +246,7 @@ function lapseEvents(socket, state) {
   });
 }
 function lapseRequest(socket, request) {
-  if (!request || !lapseEndpoint(socket)) return false;
+    if (!request || typeof socket.addEventListener !== "function" || !lapseEndpoint(socket)) return false;
   const state = lapseState(socket);
     if (["server.info", "server.config", "server.files.roots"].includes(request.method) &&
       request.id !== undefined && request.id !== null) state.pending.set(request.id, request.method);
@@ -314,7 +314,8 @@ function lapseBlob(name) {
     return response.blob();
   }).then(blob => URL.createObjectURL(blob));
 }
-if (["4408", "4409"].includes(window.location.port)) document.addEventListener("click", event => {
+  if (["4408", "4409"].includes(window.location.port) && typeof document !== "undefined" &&
+      typeof document.addEventListener === "function") document.addEventListener("click", event => {
   const link = event.target && event.target.closest && event.target.closest("a");
   const name = link && lapseFile(link.href);
   if (!name || !link.download) return;

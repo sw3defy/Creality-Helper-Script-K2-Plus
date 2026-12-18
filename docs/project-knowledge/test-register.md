@@ -1,5 +1,11 @@
 ## Option 12 standalone integration — 18 December 2026
 
+The first [CI run](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50266553208)
+failed one existing camera-bridge fixture on both Python versions. The new
+timelapse hook assumed browser event methods in that fixture. Guarding those
+methods preserves the existing bridge path. The eight focused bridge tests
+and seven standalone tests then passed on Windows with the recorded POSIX skips.
+
 | Check | Result | Scope |
 |---|---|---|
 | Standalone and frontend bridge | PASS, OFFLINE | Seven focused tests on Windows and Linux together cover native identity, origin restrictions, private files, HTTP, previews and simulated frontend routing. Windows skips four POSIX cases; Linux skips the Node case, which passed on Windows. |
