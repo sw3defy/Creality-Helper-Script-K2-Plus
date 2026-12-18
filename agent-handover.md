@@ -1,8 +1,22 @@
-# Active writer — Codex offline feature development
+# Handover — standalone timelapse candidate
 
-Codex holds the writer slot on `development/stock-first` for the standalone
-timelapse candidate. The installed baseline remains v70. No printer contact,
-deployment, native changes, service restarts or hardware operations.
+- Branch `development/stock-first`; source `9415a94e21a7e3125e861bcfd366a30d8e3f4ff8`.
+  [CI 50268041048](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50268041048)
+  passed 624 tests on both supported Python versions.
+- Core 0.3.69-dev / recovery v72 is packaged and validated offline. Exact
+  archive identity and limitations are in the [candidate record](docs/v72-standalone-timelapse-candidate.md).
+- Option 12 uses the existing camera and the Fluidd/Mainsail timelapse panels
+  through owned bridges. The frontend bridges must be updated after the core.
+  Live panels, capture, export and target performance remain unverified.
+- No printer contact, deployment, hardware operation or native change occurred.
+  HFR remains 0/3. No tests or transactions are in progress. The next action is
+  separate owner review and authorization of the bounded physical procedure
+  in [Option 12](docs/option12-standalone.md). Option 13 and other unverified
+  options remain locked. No additional option was retired.
+- The publication contains the candidate and this handover. Preserve all prior
+  packages, stock references and user artifacts.
+
+The Codex writer slot is released.
 
 # Previous handover — compatibility review complete
 

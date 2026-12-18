@@ -1,5 +1,11 @@
 ## Option 12 standalone integration — 18 December 2026
 
+[CI 50268041048](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50268041048)
+passed 624 tests on each supported Python version at `9415a94` (44.095 s
+on 3.9.25, 45.149 s on 3.15.2). The focused Node fixture also covers
+configuration arriving before server information. The [candidate record](../v72-standalone-timelapse-candidate.md)
+contains the archive identity and validation results.
+
 The first [CI run](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50266553208)
 failed one existing camera-bridge fixture on both Python versions. The new
 timelapse hook assumed browser event methods in that fixture. Guarding those
@@ -8,7 +14,7 @@ and seven standalone tests then passed on Windows with the recorded POSIX skips.
 
 | Check | Result | Scope |
 |---|---|---|
-| Standalone and frontend bridge | PASS, OFFLINE | Seven focused tests on Windows and Linux together cover native identity, origin restrictions, private files, HTTP, previews and simulated frontend routing. Windows skips four POSIX cases; Linux skips the Node case, which passed on Windows. |
+| Standalone and frontend bridge | PASS, OFFLINE | Eight focused tests on Windows and Linux together cover native identity, origin restrictions, private files, HTTP, previews and simulated frontend routing. Windows skips five POSIX cases; Linux skips the Node case, which passed on Windows. |
 | Recovery compatibility | PASS, OFFLINE | Focused existing bootstrap tests cover package consistency, distinct legacy support sets and the v70-to-v72 transition. The first migration attempt exposed a missing sequential bridge; the corrected narrowly identified transition passed. |
 | Physical behavior | NOT TESTED | Native panels, live capture, export and target resource use remain pending separate physical authorization. No printer contact or deployment. |
 

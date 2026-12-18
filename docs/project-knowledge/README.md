@@ -1,6 +1,7 @@
 ## Standalone timelapse candidate — 18 December 2026
 
-[Option 12](../option12-standalone.md) now uses an independently owned passive
+[The v72 candidate](../v72-standalone-timelapse-candidate.md) provides
+[Option 12](../option12-standalone.md) using an independently owned passive
 service and the existing Fluidd/Mainsail timelapse panels. The v71 native-loader
 path remains blocked and its historical package is preserved. The new path is
 offline only; frontend bridge updates and physical acceptance need separate

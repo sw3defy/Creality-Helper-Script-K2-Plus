@@ -45,8 +45,10 @@ files are edited. The separate viewer at port 4411 also lists generated files.
 2. Update the core with the guarded updater. Update the already installed
    Full Fluidd and Full Mainsail through their normal menus using the existing
    pinned frontend packages. This is necessary to install the changed owned
-   server bridges; a core update alone does not replace them. Verify native
-   services and the existing Camera Support remain healthy.
+   server bridges; a core update alone does not replace them. Stage the
+   existing pinned archives at the paths used by the normal menus. Each
+   frontend update briefly stops and restores its own service and route.
+   Verify native services and the existing Camera Support remain healthy.
 3. Install and enable Option 12 with Camera Support active. Verify both native
    frontend timelapse panels appear, settings persist, unauthorized access is
    rejected, and no pending transactions remain. Capture and export require a
@@ -54,8 +56,8 @@ files are edited. The separate viewer at port 4411 also lists generated files.
    this procedure. Verify actual frames, MP4 playback/download and resource
    use only under that authorization.
 4. On failure, stop and use the normal guarded Option 12 disable/removal.
-   Restore the previous frontend bridge through its verified retained
-   installation/recovery route if needed. Revert to Stock disables Option 12
+   Keep the prior core and recovery bundles for a separately reviewed guarded
+   rollback if the frontend bridge also needs reverting. Revert to Stock disables Option 12
    before Camera Support; Complete Uninstall removes only registered owned
    resources. Preserve private recordings and all user files. Do not remove
    Camera Support while Option 12 is active.
