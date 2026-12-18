@@ -1,3 +1,11 @@
+## v70 performance and controller measurement - 18 December 2026
+
+The internal update took 69.962 s against the 30 s limit. The startup timer
+through the first prompt was 72.298 s, already above the limit. The acceptance
+controller misread the uppercase success banner and did not emit its complete
+elapsed value. Installed identity and health were subsequently verified;
+no update was retried. See the [physical report](../v70-physical-acceptance.md).
+
 ## Consolidated candidate verification - 17 December 2026
 
 No physical performance or compatibility result exists for the v70 candidate. Do not treat offline validation as a target pass.

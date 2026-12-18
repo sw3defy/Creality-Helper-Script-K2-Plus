@@ -1,3 +1,11 @@
+## After v70 acceptance - 18 December 2026
+
+Update performance remains above the 30 s limit. The exact complete controller
+elapsed time was not emitted. Do not repeat the update for timing. Option 27's
+public API access and certificate support on the target remain unverified;
+no target network check was requested. Options 09, 11, 12 and 13 retain their
+previous compatibility and safety gaps.
+
 ## Consolidated candidate verification - 17 December 2026
 
 The [v70 candidate](../v70-consolidated-candidate.md) awaits separate review and deployment authorization. Device-specific recovery creation and all physical timing limits remain unverified. Options 09, 11 and 12 remain locked pending safe, distinct scopes.

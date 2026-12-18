@@ -1,3 +1,13 @@
+## Option 27 read-only update check - 18 December 2026
+
+Compare recorded installed Fluidd, Mainsail and go2rtc versions against
+stable public release tags only after confirmation. Use fixed official GitHub
+API endpoints, verified TLS, bounded responses and no credentials or redirects.
+Report unavailable or ambiguous versions as unknown. Do not download assets,
+install updates, change services or treat registry metadata as runtime health.
+The menu-only change does not alter recovery-support files. Assign a new core
+identity before preparing a future consolidated package.
+
 ## Consolidated candidate verification - 17 December 2026
 
 The v70 candidate preserves native meshing and purging and retires only the approved Helper Script KAMP entry. It carries the existing recovery support and Option 19 backup.

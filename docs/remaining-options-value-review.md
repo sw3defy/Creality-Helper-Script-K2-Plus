@@ -20,7 +20,7 @@ an alternative screen and remains listed and locked. Numbers 31 and 32 remain re
 | 16 Mobileraker Companion | External notifications may add value beyond the native app. The integration and account requirements remain unverified. | Keep locked |
 | 17 Git Backup | Version history and off-device copies could differ from local snapshots. The historical script is a placeholder. Remote publication could disclose private configuration. | Keep locked |
 | 18 Remove a feature | Existing feature menus already provide removal. A separate generic removal path would duplicate ownership and recovery controls. | Retired |
-| 19 Backup Klipper configuration | The stock reference is a fixed recovery baseline. An on-demand copy of the current configuration provides a distinct user backup without altering native files. | Implemented offline |
+| 19 Backup Klipper configuration | The stock reference is a fixed recovery baseline. An on-demand copy of the current configuration provides a distinct user backup without altering native files. | One v70 physical backup passed in 7.843 s |
 | 20 Restore Klipper configuration | Restoring selected user data differs from reverting add-ons. A bulk restore could overwrite live calibration, CFS or safety state. | Keep locked |
 | 21 Restart Klipper | Native service supervision already manages the service. A standalone restart adds disruption and no new capability. | Retired |
 | 22 Restart Moonraker | Native service supervision already manages the service. A standalone restart adds disruption and no new capability. | Retired |
@@ -28,7 +28,7 @@ an alternative screen and remains listed and locked. Numbers 31 and 32 remain re
 | 24 View Klipper log | The existing redacted local viewer remains useful when the web interface is unavailable. | Keep |
 | 25 View Moonraker log | The existing redacted local viewer remains useful when the web interface is unavailable. | Keep |
 | 26 Show installed features | Helper ownership metadata is distinct from native frontend status. | Keep |
-| 27 Check add-on updates | A Helper-specific update check could add value. The current action reports unavailable and makes no network request. | Keep pending a safe design |
+| 27 Check add-on updates | The offline implementation compares recorded installed versions with public stable releases for Fluidd, Mainsail and go2rtc after confirmation. It never installs or changes anything. | Implemented offline; target network and certificate behavior unverified |
 | 28 Audit Moonraker configuration | The existing bounded native topology audit provides information beyond a general config editor. | Keep |
 | 29 K2 Plus Firmware Inspector | The existing native version and build-reference summary provides a distinct compatibility view. | Keep |
 | 30 Safe Update Manager | The guarded core updater already handles core publication and recovery. A separate generic manager has no established additional scope. | Retired |

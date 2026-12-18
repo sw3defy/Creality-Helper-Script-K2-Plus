@@ -1,3 +1,11 @@
+## v70 acceptance and next offline work - 18 December 2026
+
+Core 0.3.67-dev / recovery v70 passed scoped functional acceptance and the
+Option 19 backup check. Startup passed; update performance failed. See the
+[physical report](../v70-physical-acceptance.md). HFR-006 is recorded at 0/3.
+Option 27 now has an offline implementation for read-only public release
+comparisons. It has not been installed or tested on the printer.
+
 ## Consolidated candidate verification - 17 December 2026
 
 The [consolidated v70 candidate](../v70-consolidated-candidate.md) is prepared offline. Option 10 is retired; Option 19 remains implemented offline and Option 13 retained.

@@ -1,3 +1,23 @@
+# Current handover - v70 physical acceptance and Option 27 offline
+
+- Branch: development/stock-first. Starting HEAD:
+  e89dae8a0f7d6fc015907c8034c81367953e2eaf.
+- One authorized update installed Core 0.3.67-dev / Recovery v70. The
+  27-component digest matched, native readiness and both frontend/snapshot
+  routes passed, the reference matched and checked journals were absent.
+- Update performance failed: 69.962 s internal, 72.298 s startup timer
+  through first prompt. The controller lost its complete envelope after
+  misreading the uppercase success banner. No retry. Standalone startup
+  0.871 s and one Option 19 backup 7.843 s passed. Archive privacy and hashes
+  passed. See docs/v70-physical-acceptance.md.
+- HFR-006 completed, cadence 0/3. No hardware commands or additional
+  installation occurred. The temporary staging was verified and removed.
+- Option 27 now has an offline read-only upstream version check after
+  confirmation. Five focused Linux tests passed in 0.020 s. Target network
+  and certificate support are unverified. No new package was prepared.
+- Codex writer slot active for publication and CI verification. Next action:
+  push the source and verify the existing GitHub Actions workflow, then release.
+
 # Current handover - consolidated v70 candidate
 
 - Branch `development/stock-first`. Source `cc38b70026c0c2cc62b38432919ac27d4363076b` passed [CI 50161641315](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50161641315), 577 tests on Python 3.9.25 and 3.15.2.

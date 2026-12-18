@@ -1,3 +1,16 @@
+## v70 physical acceptance and Option 27 - 18 December 2026
+
+One guarded v70 update installed the expected 27-component identity. Live
+native readiness, frontend responses, JPEG snapshots, reference identity and
+checked journal absence passed. One Option 19 backup verified 22 file hashes
+and root-only permissions. The [report](../v70-physical-acceptance.md) records
+the timing boundaries and controller limitation.
+
+Option 27 is implemented offline for explicitly confirmed, read-only release
+comparisons. It uses recorded versions, fixed official repositories and
+strict stable tags. Five focused synthetic tests passed without network access.
+Printer network and certificate compatibility remain unverified.
+
 ## Option 10 consolidation - 17 December 2026
 
 The historical KAMP installer adds third-party configuration includes and can edit Moonraker configuration. Its removal from the menu does not change native meshing or purging. The owner approved retirement of Option 10. Native KAMP equivalence is not established.

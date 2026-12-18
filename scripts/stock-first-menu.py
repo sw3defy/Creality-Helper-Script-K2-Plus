@@ -15,6 +15,92 @@ import stat
 _NO_STATE_CHANGE = object()
 _LOG_PATTERNS_READY = False
 
+_ADDON_RELEASES = {
+    "fluidd": ("Fluidd", "fluidd-core/fluidd"),
+    "mainsail": ("Mainsail", "mainsail-crew/mainsail"),
+    "camera": ("go2rtc", "AlexxIT/go2rtc"),
+}
+
+
+def _stable_release_version(value):
+    """Accept only unambiguous three-part stable versions."""
+    import re
+    if not isinstance(value, str) or len(value) > 32:
+        return None
+    match = re.fullmatch(r"v?(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})", value)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def _fetch_addon_release(repository):
+    """Read public release metadata from a fixed upstream without credentials."""
+    import json
+    import urllib.request
+
+    if repository not in {repo for _, repo in _ADDON_RELEASES.values()}:
+        raise ValueError("Unknown upstream repository.")
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    request = urllib.request.Request(
+        "https://api.github.com/repos/" + repository + "/releases/latest",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "Sw3Defy-Helper-Script"},
+    )
+    with opener.open(request, timeout=3) as response:
+        data = response.read(1024 * 1024 + 1)
+    if len(data) > 1024 * 1024:
+        raise ValueError("Release metadata is too large.")
+    release = json.loads(data)
+    if (not isinstance(release, dict) or release.get("draft") is not False or
+            release.get("prerelease") is not False or
+            _stable_release_version(release.get("tag_name")) is None):
+        raise ValueError("Stable release identity is unavailable.")
+    return release["tag_name"]
+
+
+def _addon_update_results(registry, fetch=_fetch_addon_release):
+    """Compare recorded installed versions with public stable release tags."""
+    import http.client
+
+    results = []
+    features = registry.get("features", {})
+    for feature, (label, repository) in _ADDON_RELEASES.items():
+        if feature not in features:
+            continue
+        entry = features[feature]
+        installed = entry.get("version") if isinstance(entry, dict) else None
+        current = _stable_release_version(installed)
+        if current is None:
+            results.append((label, "Installed version unknown"))
+            continue
+        try:
+            tag = fetch(repository)
+            latest = _stable_release_version(tag)
+            if latest is None:
+                raise ValueError("Unrecognized release version.")
+        except (ImportError, OSError, ValueError, TypeError, http.client.HTTPException):
+            results.append((label, "Release information unavailable"))
+            continue
+        status = ("Update available" if latest > current else
+                  "Current" if latest == current else "Installed version is newer")
+        results.append((label, "{} (installed {}, latest {})".format(status, installed, tag)))
+    return results
+
+
+def _check_addon_updates(ui, registry):
+    if not ui.confirm("Check public GitHub release information for installed add-ons? "
+                      "This sends unauthenticated requests to their official repositories. "
+                      "No files will be installed or changed."):
+        ui.status("INFO", "Update check cancelled.")
+        return
+    results = _addon_update_results(registry)
+    if not results:
+        ui.status("INFO", "No supported add-ons are recorded as installed.")
+    for label, result in results:
+        ui.status("INFO", label + ": " + result)
+
 
 def _prepare_log_patterns():
     global _LOG_PATTERNS_READY, _LOG_SECRET_VALUE, _LOG_AUTH_HEADER, _LOG_COOKIE_HEADER
@@ -493,7 +579,8 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             _timed_operation(ui, "Installed feature display",
                              lambda: _show_features(ui, registry))
         elif choice == 27:
-            ui.status("INFO", "Update information is unavailable; no network check was made.")
+            _timed_operation(ui, "Add-on update check",
+                             lambda: _check_addon_updates(ui, registry))
         elif choice == 28:
             _timed_operation(ui, "Moonraker topology audit",
                              lambda: _moonraker_audit(ui, app_root))

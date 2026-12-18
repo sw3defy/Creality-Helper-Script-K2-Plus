@@ -1,3 +1,30 @@
+## v70 physical acceptance and HFR-006 - 18 December 2026
+
+| Check | Result | Scope |
+|---|---|---|
+| Guarded update | PASS | One authorized v69 to v70 update; exact archive and installed 27-component digest matched. Native readiness, both frontends and both JPEG routes passed. Approved reference matched its pre-update digest, v69/v70 manifests were present and checked journals absent. |
+| Performance | FAIL / PASS | Internal update 69.962 s, first prompt timer 72.298 s, exceeding the 30 s limit. Exact full controller envelope was not emitted. Standalone startup 0.871 s passed 1 s. |
+| Menu and Option 19 | PASS | Retired entries absent; retained 13, 19, 31 and 32 present. One backup reached the menu in 7.843 s, passed archive and hash checks, and had root-only permissions. No restore. |
+| Option 27 | PASS, OFFLINE | Five focused Linux tests cover version comparison, fixed public endpoints, unavailable results and cancellation. No live release requests or printer operations were made. |
+
+The [physical report](../v70-physical-acceptance.md) records measurement
+boundaries and the controller's success-banner parsing error. Transfer and staging
+were 2.063 s, including 0.409 s extraction. The verified temporary stage was
+removed after acceptance. No extra update, feature cycle or full audit ran.
+
+### HFR-006 — historical findings review
+
+Reviewed the six knowledge records, HFR-001 through HFR-005, the v69 physical
+report, the v70 candidate evidence and the current acceptance. HFR-001 records
+the initial available-history review; HFR-002 records the motion investigation
+and missing older raw records. HFR-003 separates the failed route/stop timing
+from unproven CFS causation. HFR-004 and HFR-005 distinguish internal and
+end-to-end timing and retain the limits of the historical traces.
+
+The v70 update is functionally accepted within scope and its update performance
+failed. The v70 standalone startup and Option 19 backup passed their limits.
+No historical hardware test was repeated. Cadence is **0/3 after HFR-006**.
+
 ## Consolidated candidate verification - 17 December 2026
 
 [CI 50161641315](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50161641315) passed 577 tests on each supported Python version for `cc38b70`. The archive passed existing package validation for 27 components and 17 recovery-support files. No physical tests were repeated.

@@ -12,11 +12,11 @@ installer and release status remain unchanged.
 | 05 | Camera Support | Locked pending independently owned, persistent, authenticated runtime and recovery acceptance. |
 | 06, 07, 08, 10, 18, 21, 22, 23, 30 | Retired | Omitted from the menu with owner approval. Native controls remain unchanged. |
 | 09, 11–17, 20 | Printing, integrations and restore | Locked. HelixScreen remains listed as an alternative touchscreen. |
-| 19 | Backup Klipper configuration | Creates a private, verified copy of the current configuration. Offline implementation; physical timing and compatibility remain unverified. |
+| 19 | Backup Klipper configuration | Creates a private, verified copy of the current configuration. One v70 physical backup passed in 7.843 seconds. |
 | 24 | View Klipper log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
 | 25 | View Moonraker log | Read-only last 50 lines; common credentials, private IPv4 addresses, and MAC addresses are redacted before display. |
 | 26 | Show installed features | Read-only ownership-registry listing; does not claim runtime health. |
-| 27 | Check add-on updates | Read-only informational response; reports unavailable and does not check the network. |
+| 27 | Check add-on updates | After confirmation, compares recorded add-on versions with public upstream stable releases. No installation. Offline only; target network behavior unverified. |
 | 28 | Audit Moonraker configuration | Read-only file/topology summary for the two known config files and native startup references. Does not follow unknown includes or validate config semantics. |
 | 29 | K2 Plus Firmware Inspector | Read-only approved-reference summary plus current native firmware version/source and separate build-validation status. A missing reference must not hide a detected native version. |
 | 30 | Retired | The guarded core updater covers core publication and recovery. |

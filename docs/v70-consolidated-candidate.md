@@ -1,5 +1,8 @@
 # Consolidated v70 update candidate
 
+Historical candidate record. The [v70 physical report](v70-physical-acceptance.md)
+supersedes the pending deployment and timing statements below.
+
 The single prepared candidate is Core `0.3.67-dev` / Recovery `v70`. It has not
 been deployed. The last reported installed baseline is Core `0.3.66-dev` /
 Recovery `v69`; live state has not been queried in this assignment.
