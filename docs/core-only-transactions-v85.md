@@ -72,3 +72,14 @@ Perform one guarded v84-to-v85 update, measure preparation through the ready
 menu with transfer separate, and verify native readiness, registered states,
 retained recovery and no pending journal. Avoid repeating accepted feature
 cycles or physical hardware tests.
+
+## Candidate identity
+
+- Source: `9011a95cf34ac548a76e339ceac71d3142eb5108`
+- Archive: `core-0.3.82-dev-9011a95cf34ac548a76e339ceac71d3142eb5108.zip`
+- Size: 358,326 bytes
+- SHA-256: `878b9f33dced5a93a9d9c33a630fed2cd66e160f3dac74a5a78cfbd34807738b`
+- Component digest: `d81aa6409e24b91794f36addfb1ff54a7012b7c6358fa4431e82f4a63980e870`
+- Archive syntax, source digest and recovery metadata passed isolated Linux
+  validation. [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50515266965)
+  is the authoritative full regression result.
