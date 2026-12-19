@@ -13,7 +13,11 @@
 Focused Linux checks covered the private namespace, menu metadata, private
 credential planning, read-only readiness and v81 recovery bridge. See the
 [v80 report](../v80-physical-acceptance.md) and
-[v81 review](../v81-functional-review.md). Existing v80 CI remains historical.
+[v81 review](../v81-functional-review.md). [CI 50434804509](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50434804509)
+passed 683 tests on each Python version, with one optional local age test
+skipped. The initial CI failed because the source export excluded the new
+build shell; narrowing the export rule fixed the archive check. The reviewed
+v81 package was not installed.
 
 ## v80 focused offline checks — 18 December 2026
 
