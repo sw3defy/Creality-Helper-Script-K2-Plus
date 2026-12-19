@@ -1,3 +1,10 @@
+## v87 source CI
+
+[CI 50532667709](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50532667709)
+passed 710 tests on Python 3.9.25 and 3.15.2, one optional skip each.
+The isolated candidate archive passed syntax, component digest and recovery
+metadata validation. No physical acceptance was performed. HFR remains 2/3.
+
 ## v87 focused offline verification
 
 Six affected Linux fixture cases passed in 0.436 s of test execution. They

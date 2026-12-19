@@ -44,3 +44,16 @@ saving is claimed. A separately authorized single guarded update would measure
 local preparation through the usable menu, transfer separately, and check
 native readiness, retained recovery and transaction completion. No feature
 cycles or new physical tests are needed.
+
+## Verified candidate
+
+Source `5211d67d069e601cf32e045b019b129e0f0b5be7`.
+Archive `core-0.3.84-dev-5211d67d069e601cf32e045b019b129e0f0b5be7.zip`,
+360,319 bytes, SHA-256
+`63a2067a9a43420ea017bd892586ad78fec5efe4b68ecb4b49f56e06f967f180`.
+Component digest
+`870874f12fa713fa81ece9a3e331e0c7d2c79340927d82b741d3812318287c61`.
+The isolated archive passed syntax, component identity and recovery metadata
+validation. [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50532667709)
+passed 710 tests on Python 3.9.25 and 3.15.2, one optional skip each
+(49.090 s and 73.688 s of test execution).
