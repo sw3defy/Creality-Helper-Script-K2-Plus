@@ -776,17 +776,17 @@ def _modular_action(ui, app_root, bootstrap, registry):
             if not ui.confirm("Update only the Helper Script core to the published release? "
                               "Installed add-ons and settings will be preserved."):
                 return
-            git = library.system_git()
-            with library.prepare_core(app_root, bootstrap, release, git=git) as source:
-                # The incoming bootstrap understands its own recovery version.
-                # Execute it only after the release manifest verified every byte.
-                incoming = load_installed(os.path.join(source, "scripts", "stock-first-bootstrap.py"),
-                                          "stock_first_incoming_core")
+            with library.prepare_core(app_root, bootstrap, release) as source:
+                # The incoming bootstrap verifies the sparse source and uses the
+                # existing core transaction. Installed feature payloads stay put.
+                incoming = library.load_incoming(source, bootstrap, release["manifest"])
                 if incoming.APP_VERSION != available:
                     raise ValueError("The incoming core version differs from the release manifest.")
-                result = incoming.bootstrap(source, os.path.dirname(app_root), update=True,
-                                            update_confirmation=lambda: True, ui=ui,
-                                            expected_component_digest=library.component_digest(release["manifest"]))
+                digests = {name: digest for name, digest in release["manifest"]["files"].items()
+                           if name != "development-install.sh"}
+                result = incoming.update_modular_core(
+                    source, os.path.dirname(app_root), digests,
+                    library.component_digest(release["manifest"]), ui=ui)
             if result:
                 import sys
                 os.execv(sys.executable, [sys.executable, "-B",

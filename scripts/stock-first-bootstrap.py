@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.85-dev"
+APP_VERSION = "0.3.86-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1811,7 +1811,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v88"
+RECOVERY_STORE = "approved-recovery-v89"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -3907,7 +3907,8 @@ def _load_core_components(root=None, expected_digest=None):
 
 def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logger,
                         confirmation, verified_identity, preflight_result,
-                        recovery_package, source_digests, stock_session):
+                        recovery_package, source_digests, stock_session, *,
+                        component_sources=None, validate_sources=None):
     """Update core-owned paths without traversing or moving installed add-ons."""
     if stock_session is None:
         raise RuntimeError("The scoped core integrity session is unavailable.")
@@ -3937,8 +3938,6 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
         return run_checker_file(checker, reference, print_output=False, logger=logger,
                                 event=event, operation_scoped=True, session=stock_session) == 0
     def prepare_read_only():
-        # This worker performs no terminal writes or mutations. The checker
-        # captures stdout, so keep it on the calling thread.
         started = time.monotonic()
         evidence = {}
         plan = components.prepare(
@@ -3954,26 +3953,26 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
             identity["build_fingerprint"])
         return evidence, plan, services, library, key, identity, time.monotonic() - started
 
-    # Stock verification and core/recovery preparation are independent reads.
-    # Join both before confirmation or any publication, even on failure.
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        preparation = pool.submit(prepare_read_only)
-        if not _timed_step(ui, "Live stock integrity (operation-scoped)", stock_check,
-                           "core_pre_update_integrity"):
-            raise RuntimeError("Live stock integrity failed; update is blocked.")
-        (core_evidence, plan, services, library, key, identity,
-         preparation_elapsed) = preparation.result()
-    ui.progress("[TIME] Concurrent core/recovery preparation: {:.3f} s".format(preparation_elapsed))
+    # Verify the installed core helpers before the native checker can load
+    # them. These operations share storage, so keep the reads sequential.
+    (core_evidence, plan, services, library, key, identity,
+     preparation_elapsed) = prepare_read_only()
+    ui.progress("[TIME] Core/recovery preparation: {:.3f} s".format(preparation_elapsed))
+    if not _timed_step(ui, "Live stock integrity (operation-scoped)", stock_check,
+                       "core_pre_update_integrity"):
+        raise RuntimeError("Live stock integrity failed; update is blocked.")
     replacement, old, new, changed = plan
     if not (confirmation() if confirmation else ui.confirm(
             "This will update the Creality K2 Plus Helper Script.\n"
             "Your existing approved stock reference will be preserved.")):
         ui.final_result("Operation cancelled", "The current installation remains unchanged.")
         return install
+    if validate_sources is not None:
+        validate_sources()
     # Publish independent recovery directly from the verified package and the
     # unchanged approved reference. No feature payload is copied or inspected.
-    source_paths = {target: os.path.join(source_root, *source.split("/"))
+    source_paths = {target: (component_sources[source] if component_sources is not None
+                             else os.path.join(source_root, *source.split("/")))
                     for source, target in SOURCE_COMPONENTS.items()}
     for path in components._references(_core_api()):
         source_paths[path] = os.path.join(install, *path.split("/"))
@@ -4010,6 +4009,135 @@ def _timed_step(progress_ui, timing_label, callable_obj, *args, **kwargs):
     finally:
         progress_ui.progress("[TIME] {}: {:.3f} s".format(
             timing_label, time.monotonic() - started))
+
+
+def _modular_core_sources(source_root, install, source_digests, expected_digest):
+    """Bind sparse incoming files and retained core paths to one release."""
+    discover = source_digests is None
+    if (not isinstance(expected_digest, str) or not SHA_RE.fullmatch(expected_digest) or
+            (not discover and (not isinstance(source_digests, dict) or
+             set(source_digests) != set(SOURCE_COMPONENTS) or
+             not all(isinstance(d, str) and SHA_RE.fullmatch(d) for d in source_digests.values()) or
+             hashlib.sha256(canonical(sorted(source_digests.items()))).hexdigest() != expected_digest))):
+        raise RuntimeError("The modular core inventory differs from the approved release.")
+    if discover:
+        # Older launchers supply the complete component tree and its aggregate
+        # digest. Bind its individual identities before using any component.
+        source_digests = {}
+    reject_symlink_components(source_root)
+    secure_directory(source_root, exact_mode=0o700)
+    registry_path = os.path.join(install, REGISTRY_NAME)
+    reject_symlink_components(registry_path)
+    secure_file(registry_path, 0o600)
+    registry = load_json_unique(registry_path)
+    validate_registry_data(registry, install, verify_files=False)
+    entries = {e["path"]: e for e in registry["features"][CORE_FEATURE_ID]["owned_paths"]}
+    controls = {
+        "scripts/stock-first-bootstrap.py", "scripts/stock-first-core-components.py",
+        "scripts/stock-first-ui.py", "scripts/stock-first-reference.py",
+        "scripts/integrity/stock-baseline.py", "scripts/integrity/stock-integrity-check.py",
+    }
+    paths, stamps, size = {}, {}, 0
+    for source, target in SOURCE_COMPONENTS.items():
+        staged = os.path.join(source_root, *source.split("/"))
+        prior = entries.get(target)
+        if os.path.lexists(staged):
+            reject_symlink_components(staged)
+            parent = os.path.dirname(staged)
+            while parent != source_root:
+                secure_directory(parent)
+                parent = os.path.dirname(parent)
+            secure_file(staged, None)
+            fd = os.open(staged, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                stamp = _registry_file_stamp(os.fstat(fd))
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    digest = hashlib.sha256()
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                actual = digest.hexdigest()
+                if (not discover and actual != source_digests[source] or
+                        _registry_file_stamp(os.fstat(fd)) != stamp or
+                        _registry_file_stamp(os.lstat(staged)) != stamp):
+                    raise RuntimeError("A staged modular core component changed.")
+                if discover:
+                    source_digests[source] = actual
+                stamps[staged] = stamp
+                size += os.fstat(fd).st_size
+            finally:
+                os.close(fd)
+            paths[source] = staged
+        else:
+            if discover or source in controls or not prior or prior["sha256"] != source_digests[source]:
+                raise RuntimeError("A required modular core component is missing.")
+            path = os.path.join(install, *target.split("/"))
+            reject_symlink_components(path)
+            secure_file(path, prior["mode"])
+            paths[source] = path
+            size += os.lstat(path).st_size
+    if discover and hashlib.sha256(canonical(sorted(source_digests.items()))).hexdigest() != expected_digest:
+        raise RuntimeError("The modular core inventory differs from the approved release.")
+    def validate_sources():
+        for path, stamp in stamps.items():
+            reject_symlink_components(path)
+            if _registry_file_stamp(os.lstat(path)) != stamp:
+                raise RuntimeError("A staged modular core component changed during preflight.")
+    return paths, size, validate_sources, source_digests
+
+
+def update_modular_core(source_root, udisk_root, source_digests, expected_component_digest,
+                        *, ui=None, system_root="/"):
+    """Run the existing core transaction using only changed staged components.
+
+    The release is resolved and confirmed by the menu before this entry point.
+    All live checks and publication remain serialized by the normal lock.
+    """
+    if not hasattr(os, "geteuid") or os.geteuid() != 0:
+        raise RuntimeError("Stock First updates must run as root.")
+    source_root = os.path.abspath(source_root)
+    udisk_root = os.path.abspath(udisk_root)
+    reject_symlink_components(udisk_root)
+    secure_directory(udisk_root)
+    install = os.path.join(udisk_root, APP_NAME)
+    with operation_lock(udisk_root):
+        return _update_modular_core_locked(source_root, udisk_root, install, system_root,
+                                           source_digests, expected_component_digest, ui=ui,
+                                           confirmation=lambda: True)
+
+
+def _update_modular_core_locked(source_root, udisk_root, install, system_root,
+                               source_digests, expected_component_digest, *, ui=None, logger=None,
+                               confirmation=None):
+    if any(os.path.lexists(os.path.join(udisk_root, name)) for name in (
+            CORE_UPDATE_JOURNAL, FEATURE_UPDATE_JOURNAL,
+            ".stock-first-feature-lifecycle.json", PROCD_STATE_JOURNAL,
+            ".stock-first-camera-nginx-transaction.json",
+            ".stock-first-camera-webcam-transaction.json", ".stock-first-recovery.json")):
+        raise RuntimeError("Resume the pending transaction from independent recovery first.")
+    paths, size, validate_sources, source_digests = _modular_core_sources(
+        source_root, install, source_digests, expected_component_digest)
+    recovery = _validate_recovery_package(
+        source_root, check_syntax=True, source_digests=source_digests,
+        source_metadata_verified=True)
+    identity = _live_firmware_identity(source_root, system_root, protected_only=True)
+    preflight = automatic_preflight(udisk_root, source_root, system_root=system_root,
+                                    verified_identity=identity, verified_package=(None, size))
+    own_logger = logger is None
+    if own_logger:
+        ui_module = _load_ui(source_root)
+        ui = ui or ui_module.TerminalUI()
+        logger = ui_module.DiagnosticLogger(_diagnostic_root(udisk_root))
+    try:
+        session = ScopedStockCheckSession(
+            source_root, source_digests["scripts/integrity/stock-integrity-check.py"])
+        validate_sources()
+        return _update_core_scoped(
+            source_root, udisk_root, install, system_root, ui, logger, confirmation,
+            identity, preflight, recovery, source_digests, session,
+            component_sources=paths, validate_sources=validate_sources)
+    finally:
+        if own_logger:
+            logger.close()
 
 
 def update_installation(source_root, udisk_root, install, system_root, ui,
@@ -4896,6 +5024,15 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
             checker_override = incoming_checker
             if checker_override is None and startup_checker is not None:
                 checker_override = lambda _checker_path, _reference: startup_checker(install)
+            if (expected_component_digest is not None and preflight is None and
+                    staged_checker is None and checker_override is None and
+                    post_install_checker is None):
+                # The previous modular launcher supplies a complete verified
+                # tree. Use the same scoped transaction as newer launchers.
+                return _update_modular_core_locked(
+                    source_root, udisk_root, install, system_root, None,
+                    expected_component_digest, ui=ui, logger=logger,
+                    confirmation=update_confirmation)
             return update_installation(
                 source_root, udisk_root, install, system_root, ui, logger,
                 update_confirmation, staged_checker=staged_checker,

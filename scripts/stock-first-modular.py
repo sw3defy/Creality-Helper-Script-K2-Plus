@@ -6,22 +6,21 @@ resolved commit, and the manifest at that commit. Local hashes alone are not a
 publisher signature. All mutation uses the existing recovery transactions.
 """
 
+import ast
 import contextlib
 import hashlib
 import io
 import json
 import os
 import re
-import shutil
 import stat
-import subprocess
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 
 REPOSITORY = "sw3defy/Creality-Helper-Script-K2-Plus"
-GIT_URL = "https://github.com/" + REPOSITORY + ".git"
 MAX_MANIFEST = 1024 * 1024
 MAX_ARCHIVE = 64 * 1024 * 1024
 SHA = re.compile(r"[0-9a-f]{64}\Z")
@@ -299,125 +298,180 @@ def _write(root, relative, data):
     os.chmod(path, 0o700)
 
 
-def _git(git, directory, args, data=None):
-    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": directory,
-           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-           "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1"}
-    command = [git, "-c", "core.hooksPath=" + os.devnull, "-c", "protocol.file.allow=never",
-               "-c", "protocol.ext.allow=never", "-C", directory] + args
-    result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            env=env, check=False)
-    if result.returncode:
-        raise RuntimeError("Git could not retrieve the approved release.")
-    return result.stdout
+# These modules form the execution environment for a core transaction. They
+# must be adjacent in the private source tree for their relative imports.
+CORE_CONTROLS = frozenset((
+    "scripts/stock-first-bootstrap.py", "scripts/stock-first-core-components.py",
+    "scripts/stock-first-ui.py", "scripts/stock-first-reference.py",
+    "scripts/integrity/stock-baseline.py", "scripts/integrity/stock-integrity-check.py",
+))
 
 
-def system_git():
-    """Use a protected system Git, or the verified archive transport."""
-    for candidate in ("/usr/bin/git", "/bin/git"):
-        path = os.path.realpath(candidate)
-        try:
-            info = os.stat(path)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022 or not info.st_mode & 0o111:
-                continue
-            parent = os.path.dirname(path)
-            while parent != "/":
-                info = os.stat(parent)
-                if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
-                    raise ValueError("Unsafe Git directory.")
-                parent = os.path.dirname(parent)
-            return path
-        except (OSError, ValueError):
-            continue
-    return None
+def git_blob(commit, source, expected, *, get=fetch):
+    """Read one Git blob at the resolved release commit, without a checkout.
 
-
-def git_core(root, install, core, release, git):
-    """Fetch only changed core blobs into an isolated repository.
-
-    Unchanged files are copied only from their live, verified ownership records.
-    The existing guarded updater independently validates the resulting package.
+    Frozen migration sources can live under core/legacy. Both locations are
+    bound to the same approved digest; neither is accepted on its own.
     """
-    manifest = release["manifest"]
-    records = {e["path"]: e for e in core.load_json_unique(
-        os.path.join(install, core.REGISTRY_NAME))["features"][core.CORE_FEATURE_ID]["owned_paths"]}
-    repository = os.path.join(root, "git")
-    os.mkdir(repository, 0o700)
-    _git(git, repository, ["init", "--bare"])
-    _git(git, repository, ["remote", "add", "origin", GIT_URL])
-    _git(git, repository, ["fetch", "--depth=1", "--no-tags", "--filter=blob:none", "origin", release["commit"]])
-    if _git(git, repository, ["rev-parse", "FETCH_HEAD"]).decode().strip() != release["commit"]:
-        raise ValueError("Fetched Git commit differs from the approved release.")
-    # Bind the Git object to the very manifest resolved over HTTPS.
-    tracked = _git(git, repository, ["show", release["commit"] + ":manifests/releases/core.json"])
-    if decode(tracked) != manifest:
-        raise ValueError("Git release manifest differs from the approved manifest.")
-    # The migration package uses frozen compatibility sources at canonical
-    # installation paths. Read those Git blobs from their actual source path.
-    legacy = set(_git(git, repository, ["ls-tree", "-r", "--name-only", release["commit"],
-                                       "--", "core/legacy"]).decode().splitlines())
-    changed = []
-    for source in sorted(manifest["files"]):
-        target = core.SOURCE_COMPONENTS.get(source)
-        record = records.get(target) if target else None
-        if record and record["sha256"] == manifest["files"][source]:
-            core.reject_symlink_components(os.path.join(install, *target.split("/")))
-            if core._registry_entry(install, target) != record:
-                raise ValueError("An unchanged core component differs from its ownership record.")
-            with open(os.path.join(install, *target.split("/")), "rb") as stream:
-                data = stream.read(MAX_ARCHIVE + 1)
-        else:
-            changed.append(source)
-            continue
-        if digest(data) != manifest["files"][source]:
-            raise ValueError("Core component changed while preparing the release.")
-        _write(root, source, data)
-    for source in sorted(changed):
-        legacy_source = "core/legacy/" + source
-        git_source = legacy_source if legacy_source in legacy else source
-        data = _git(git, repository, ["show", release["commit"] + ":" + git_source])
-        if len(data) > MAX_ARCHIVE or digest(data) != manifest["files"][source]:
-            raise ValueError("Git component differs from the approved manifest.")
-        _write(root, source, data)
+    if (not isinstance(commit, str) or not COMMIT.fullmatch(commit) or not safe_path(source) or
+            not isinstance(expected, str) or not SHA.fullmatch(expected)):
+        raise ValueError("Invalid Git component identity.")
+    base = "https://raw.githubusercontent.com/{}/{}/".format(REPOSITORY, commit)
+    for path in (source, "core/legacy/" + source):
+        try:
+            data = get(base + urllib.parse.quote(path, safe="/"), MAX_ARCHIVE)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                continue
+            raise
+        if len(data) <= MAX_ARCHIVE and digest(data) == expected:
+            return data
+    raise ValueError("Git component differs from the approved release: " + source)
+
+
+def owned_bytes(core, install, entry):
+    """Read a registered file once through a no-follow, identity-checked fd."""
+    relative = entry["path"]
+    path = os.path.join(install, *relative.split("/"))
+    core.reject_symlink_components(path)
+    core.secure_file(path, entry["mode"])
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        stamp = core._registry_file_stamp(info)
+        if (info.st_nlink != 1 or info.st_uid != entry["uid"] or
+                info.st_gid != entry["gid"]):
+            raise ValueError("An owned component has unsafe metadata.")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(MAX_ARCHIVE + 1)
+        if (len(data) > MAX_ARCHIVE or digest(data) != entry["sha256"] or
+                core._registry_file_stamp(os.fstat(fd)) != stamp or
+                core._registry_file_stamp(os.lstat(path)) != stamp):
+            raise ValueError("An owned component changed while reading.")
+        return data
+    finally:
+        os.close(fd)
+
+
+def _incoming_mapping(data, manifest, current):
+    """Check the verified incoming bootstrap's literal layout before use."""
+    metadata = current._package_literals(ast.parse(data), ("APP_VERSION", "SOURCE_COMPONENTS"))
+    mapping = metadata["SOURCE_COMPONENTS"]
+    if (metadata["APP_VERSION"] != manifest["version"] or not isinstance(mapping, dict) or
+            set(mapping) != set(manifest["files"]) - {"development-install.sh"} or
+            len(set(mapping.values())) != len(mapping) or
+            any(not safe_path(src) or not isinstance(dst, str) or
+                not re.fullmatch(r"(?:bin|scripts|references)/[A-Za-z0-9_./-]+", dst) or
+                any(part in ("", ".", "..") for part in dst.split("/"))
+                for src, dst in mapping.items()) or
+            any(mapping.get(src) != dst for src, dst in current.SOURCE_COMPONENTS.items())):
+        raise ValueError("The core layout requires a separate guarded migration.")
+    return mapping
+
+
+def load_incoming(root, core, manifest):
+    """Execute only the bootstrap bytes bound to the published inventory."""
+    import types
+    relative = "scripts/stock-first-bootstrap.py"
+    data = owned_bytes(core, root, {"path": relative, "sha256": manifest["files"][relative],
+                                  "mode": 0o700, "uid": 0, "gid": 0})
+    module = types.ModuleType("stock_first_incoming_core")
+    module.__file__ = os.path.join(root, *relative.split("/"))
+    exec(compile(data, module.__file__, "exec", dont_inherit=True), module.__dict__)
+    return module
 
 
 @contextlib.contextmanager
-def prepare_core(install, core, release, *, git=None, get=fetch):
-    """Use Git when available; the verified release archive is the fallback."""
-    validate_manifest(release["manifest"], "core", core)
+def prepare_core(install, core, release, *, get=fetch):
+    """Stage changed Git blobs and the small execution environment only.
+
+    Unchanged installed components stay in place. The incoming updater
+    verifies their live ownership and content under its transaction lock.
+    """
+    manifest = validate_manifest(release["manifest"], "core", core)
+    commit = release.get("commit")
+    if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
+        raise ValueError("The core release has no verified Git commit.")
+    registry_path = os.path.join(install, core.REGISTRY_NAME)
+    core.reject_symlink_components(registry_path)
+    core.secure_file(registry_path, 0o600)
+    registry = core.load_json_unique(registry_path)
+    core.validate_registry_data(registry, install, verify_files=False)
+    entries = {item["path"]: item for item in
+               registry["features"][core.CORE_FEATURE_ID]["owned_paths"]}
+    bootstrap = "scripts/stock-first-bootstrap.py"
+    target = core.SOURCE_COMPONENTS[bootstrap]
+    old = entries.get(target)
+    expected = manifest["files"][bootstrap]
+    bootstrap_data = (owned_bytes(core, install, old) if old and old["sha256"] == expected
+                      else git_blob(commit, bootstrap, expected, get=get))
+    mapping = _incoming_mapping(bootstrap_data, manifest, core)
     with tempfile.TemporaryDirectory(prefix=".stock-first-release-", dir=os.path.dirname(install)) as root:
         os.chmod(root, 0o700)
-        if git:
-            try:
-                git_core(root, install, core, release, git)
-            except (OSError, RuntimeError, ValueError):
-                # Never reuse a partially prepared Git tree for the archive.
-                for name in os.listdir(root):
-                    path = os.path.join(root, name)
-                    if os.path.isdir(path) and not os.path.islink(path):
-                        shutil.rmtree(path)
-                    else:
-                        os.unlink(path)
-        if not os.path.exists(os.path.join(root, "scripts", "stock-first-bootstrap.py")):
-            contents = unpack(archive_bytes(release, get=get), release["manifest"]["files"])
-            for path, data in contents.items():
-                _write(root, path, data)
+        _write(root, bootstrap, bootstrap_data)
+        downloads = []
+        for source, target in sorted(mapping.items()):
+            if source == bootstrap:
+                continue
+            expected = manifest["files"][source]
+            old = entries.get(target)
+            unchanged = old is not None and old["sha256"] == expected
+            if unchanged and source not in CORE_CONTROLS:
+                continue
+            if unchanged:
+                _write(root, source, owned_bytes(core, install, old))
+            else:
+                downloads.append((source, expected))
+        # Bound network concurrency. No native checks or publication run while
+        # downloading, and each blob is checked against the release inventory.
+        from concurrent.futures import ThreadPoolExecutor
+        if downloads:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                futures = [(source, pool.submit(git_blob, commit, source, expected, get=get))
+                           for source, expected in downloads]
+                for source, future in futures:
+                    _write(root, source, future.result())
         yield root
 
 
 def install_module(manager, core, component, release, *, get=fetch):
-    """Install/update code only; running features and private data are untouched."""
+    """Publish only changed code for the selected dormant release module."""
     manifest = validate_manifest(release["manifest"], component, core)
-    contents = unpack(archive_bytes(release, get=get), manifest["files"])
     owner = module_id(component)
-    record = core.load_json_unique(os.path.join(manager.app_root, core.REGISTRY_NAME))["features"].get(owner)
+    registry_path = os.path.join(manager.app_root, core.REGISTRY_NAME)
+    core.reject_symlink_components(registry_path)
+    core.secure_file(registry_path, 0o600)
+    registry = core.load_json_unique(registry_path)
+    core.validate_registry_data(registry, manager.app_root, verify_files=False)
+    record = registry["features"].get(owner)
     if record and version(record["version"]) >= version(manifest["version"]):
         raise ValueError("The installed component is already current or newer.")
+    if record and record["transaction_state"] != "disabled":
+        raise ValueError("A release module must be disabled before updating.")
+    inverse = {target: source for source, target in core.SOURCE_COMPONENTS.items()}
+    if not all(path in inverse for path in manifest["files"]):
+        raise ValueError("The feature release requires a newer core layout.")
     base = "features/" + owner + "/"
     embedded = {k: manifest[k] for k in ("schema", "component", "version", "minimum_core", "requires", "files")}
     raw = (json.dumps(embedded, sort_keys=True, separators=(",", ":")) + "\n").encode()
-    files = {base + "manifest.json": (raw, digest(raw), 0o600)}
-    files.update({base + "files/" + path: (data, digest(data), 0o600) for path, data in contents.items()})
+    existing = {item["path"]: item for item in record["owned_paths"]} if record else {}
+    wanted = {base + "manifest.json"} | {base + "files/" + path for path in manifest["files"]}
+    same_layout = bool(record) and set(existing) == wanted
+    files = {}
+    manifest_path = base + "manifest.json"
+    if not same_layout or existing[manifest_path]["sha256"] != digest(raw):
+        files[manifest_path] = (raw, digest(raw), 0o600)
+    for path, expected in sorted(manifest["files"].items()):
+        target = base + "files/" + path
+        old = existing.get(target)
+        if same_layout and old["sha256"] == expected:
+            continue
+        data = (owned_bytes(core, manager.app_root, old) if old and old["sha256"] == expected
+                else git_blob(release["commit"], inverse[path], expected, get=get))
+        files[target] = (data, expected, 0o600)
+    if same_layout:
+        return manager.transact_feature_components(owner, files, version=manifest["version"],
+                                                  confirm=lambda _message: True)
     return manager.transact_static_feature("update" if record else "install", owner,
         version=manifest["version"], files=files, confirm=lambda _message: True)
 

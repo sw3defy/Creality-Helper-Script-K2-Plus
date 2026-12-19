@@ -1,5 +1,42 @@
 # Modular Git architecture
 
+## Changed-component updates — Core 0.3.86-dev / recovery v89
+
+This offline candidate retains the reported v88 installation. The v88
+launcher still performs its existing Git preparation for the first migration.
+The incoming bootstrap uses the scoped transaction directly. Once v89 is
+installed, the launcher resolves the owner-published tag and commit, retrieves
+only changed Git blobs, and stages six small execution helpers from verified
+owned files when unchanged. It does not clone a repository, extract a core
+archive, or copy unchanged payloads. A layout change outside the supported
+mapping is blocked for a separately guarded migration.
+
+The incoming inventory is bound to the release's component digest. Under the
+normal operation lock, staged bytes and metadata are verified, unchanged
+components must match the ownership records, and the existing core transaction
+verifies live installed content and preserves rollback. Independent recovery
+is published and checked using the same protected sources. The native
+pre/post checks remain live. Read-only core/recovery preparation no longer
+competes with the native pre-check for storage; whether contention explains the
+v88 timing increase is unproven.
+
+Individual feature releases retrieve only changed Git blobs. A disabled,
+same-layout module uses the existing changed-component transaction; a new or
+structurally changed module uses the existing guarded feature transaction.
+Feature runtime application remains a separate normal-menu operation. Release
+code updates never restart unrelated services. The repository and HTTPS
+release identity are trusted as described below, with no Git credentials or
+checkout required on the printer.
+
+The [v88 report](v88-installation.md) measured 130.521 s total, 66.374 s
+publication/verification and 33.580 s pre-check, versus 84.084 s, 20.755 s
+and 16.738 s for v87. These aggregate timings cannot establish the exact
+source of the regression. Native pre/post verification, durable recovery
+publication and target storage speed remain unavoidable costs. The 30 s
+limit and 15 s feature limits remain unverified on hardware.
+
+## Original modular release design
+
 Core 0.3.85-dev / recovery v88 is the consolidated **offline migration candidate**
 from v87. The installed v87 baseline is unchanged. No printer operation or
 physical acceptance was performed in this assignment.

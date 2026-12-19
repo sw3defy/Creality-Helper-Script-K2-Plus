@@ -1979,6 +1979,14 @@ bytes only with unchanged secure identities; sync affected directories before
 the registry commit. Fluidd traversal reuse requires the same verified immutable
 ROM view and unchanged mount identity. [Design](../v87-critical-path-correction.md).
 
+## Changed-component Git updates — v89 candidate
+
+Resolve the published commit and retrieve only changed blobs, plus the small
+verified execution environment. Use the existing scoped core and feature
+transactions, with live native checks and independent recovery. The legacy
+v88 launcher still prepares the first migration using its old mechanism.
+[Design and limits](../modular-git-architecture.md).
+
 ## Modular Git release architecture — 19 December 2026
 
 Use the existing journaled ownership engine for independently versioned feature

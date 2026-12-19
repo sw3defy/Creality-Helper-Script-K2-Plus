@@ -1,5 +1,14 @@
 ## Offline critical-path correction
 
+## Core 0.3.86-dev / recovery v89 — changed-component updates
+
+- Retrieve changed Git blobs without cloning or extracting a core archive.
+- Route core updates through the scoped transaction and publish same-layout
+  feature changes through the existing component transaction.
+- Serialize storage-heavy preparation and native verification while retaining
+  live checks, durable rollback and independent recovery.
+- [Architecture and remaining limits](docs/modular-git-architecture.md).
+
 ## Core 0.3.85-dev / recovery v88 — modular Git migration
 
 - Add independently versioned feature code releases and fixed-repository manifest verification.

@@ -1,3 +1,13 @@
+## v89 modular correction — offline focused verification
+
+Linux Python 3.9 focused release and scoped-core fixtures passed 19 tests
+(0.260 s combined test execution). Three version/recovery fixture checks passed
+in 0.879 s in an isolated root-owned checkout copy. A prior fixture run exposed
+an obsolete v87-to-v89 gap; the migration fixture now models v88-to-v89.
+The canonical build and manifest check passed with stock zlib 1.3.1.
+No printer contact, physical timing or repeated benchmark occurred. HFR remains
+2/3 because this was source development.
+
 ## v88 authorized installation — 19 December 2026
 
 One guarded v87-to-v88 migration passed scoped native readiness,

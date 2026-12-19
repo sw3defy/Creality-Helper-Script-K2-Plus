@@ -1,5 +1,12 @@
 ## Offline critical-path correction
 
+## Fast modular updates — Core 0.3.86-dev / recovery v89 candidate
+
+The reported installed baseline is v88. The offline candidate stages changed
+Git components and uses the existing guarded transactions. The first migration
+still starts with the v88 launcher. Target performance remains unverified.
+[Architecture and limits](docs/modular-git-architecture.md).
+
 ## Modular Git migration candidate — Core 0.3.85-dev / recovery v88
 
 The installed v87 baseline remains unchanged. Option 27 manages independently

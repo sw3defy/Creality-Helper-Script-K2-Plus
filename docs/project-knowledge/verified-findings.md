@@ -4319,6 +4319,17 @@ paths, and uses the existing recovery transaction for feature-code publication.
 The offline builder reproduces the canonical stock-zlib archive. No printer
 contact or physical validation occurred. See [the architecture](../modular-git-architecture.md).
 
+## Fast modular update source correction — v89 candidate
+
+The retained v88 report records 130.521 s total and 66.374 s in core
+publication/verification, compared with 84.084 s and 20.755 s for v87.
+Source review found full-tree preparation followed by the traditional incoming
+update path, with concurrent read-only core preparation during the native
+pre-check. Storage contention is plausible but unproven from aggregate timings.
+The [new path](../modular-git-architecture.md) stages changed blobs and uses the
+existing scoped transaction without overlapping those reads. No target timing
+or physical installation was performed.
+
 ## Modular release publication — 19 December 2026
 
 The tagged [development candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.85-dev)

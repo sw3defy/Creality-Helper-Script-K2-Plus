@@ -1,3 +1,9 @@
+## Fast modular updates — v89 candidate
+
+The [changed-component design](../modular-git-architecture.md) preserves the
+installed v88 baseline and uses the existing guarded recovery engine.
+Physical timing remains unverified.
+
 ## v88 guarded installation
 
 The [v88 installation](../v88-installation.md) passed functional checks

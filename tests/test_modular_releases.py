@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import stat
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest import mock
 import zipfile
@@ -19,7 +18,9 @@ spec.loader.exec_module(mod)
 
 class Core:
     APP_VERSION = "0.3.85-dev"
-    SOURCE_COMPONENTS = {"scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py"}
+    REGISTRY_NAME = "ownership-registry.json"
+    CORE_FEATURE_ID = "stock-first-core"
+    SOURCE_COMPONENTS = {"features/mainsail/server.py": "scripts/stock-first-feature-payload/mainsail-server.py"}
 
     @staticmethod
     def load_json_unique(path):
@@ -36,6 +37,10 @@ class Core:
             raise RuntimeError("missing")
 
     @staticmethod
+    def validate_registry_data(*_args, **_kwargs):
+        pass
+
+    @staticmethod
     def _registry_entry(root, relative):
         path = Path(root) / relative
         return {"path": relative, "sha256": mod.digest(path.read_bytes()), "mode": 0o600, "uid": 0, "gid": 0}
@@ -50,29 +55,19 @@ def archive(files):
 
 
 class ModularReleaseTests(unittest.TestCase):
-    def test_git_core_uses_frozen_source_for_canonical_paths(self):
+    def test_git_blob_checks_pinned_canonical_or_frozen_content(self):
         commit = "a" * 40
         source = "scripts/stock-first-companions.py"
         body = b"frozen compatibility code"
-        manifest = {"files": {source: mod.digest(body)}}
-        core = SimpleNamespace(SOURCE_COMPONENTS={source: "scripts/stock-first-companions.py"},
-                               REGISTRY_NAME="registry.json", CORE_FEATURE_ID="core",
-                               load_json_unique=lambda _path: {"features": {"core": {"owned_paths": []}}})
         calls = []
-        def git(_git, _root, args):
-            calls.append(args)
-            if args[0] == "rev-parse":
-                return commit.encode()
-            if args[0] == "ls-tree":
-                return ("core/legacy/" + source + "\n").encode()
-            if args[0] == "show" and args[1].endswith(":manifests/releases/core.json"):
-                return json.dumps(manifest).encode()
-            if args == ["show", commit + ":core/legacy/" + source]:
-                return body
-            return b""
-        with tempfile.TemporaryDirectory() as root, mock.patch.object(mod, "_git", side_effect=git):
-            mod.git_core(root, root, core, {"commit": commit, "manifest": manifest}, "git")
-            self.assertEqual((Path(root) / source).read_bytes(), body)
+        def get(url, _limit):
+            calls.append(url)
+            return body if "/core/legacy/" in url else b"newer source"
+        self.assertEqual(mod.git_blob(commit, source, mod.digest(body), get=get), body)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all("/" + commit + "/" in url for url in calls))
+        with self.assertRaises(ValueError):
+            mod.git_blob(commit, source, mod.digest(body), get=lambda *_: b"tampered")
 
     def test_pinned_upstream_download_is_scoped_and_removed(self):
         with tempfile.TemporaryDirectory() as root:
@@ -88,26 +83,37 @@ class ModularReleaseTests(unittest.TestCase):
                                           get=lambda *_args: b"modified"):
                     self.fail("An unverified package was accepted")
 
-    def test_core_archive_fallback_and_component_identity(self):
-        files = {"scripts/stock-first-bootstrap.py": b"core", "development-install.sh": b"launcher"}
-        data = archive(files)
+    def test_core_stages_changed_components_and_controls_only(self):
+        bootstrap = "scripts/stock-first-bootstrap.py"
+        unchanged = "scripts/unchanged.py"
+        changed = "scripts/changed.py"
+        mapping = {bootstrap: "bin/stock-first-bootstrap.py", unchanged: unchanged, changed: changed}
+        body = ("APP_VERSION = '0.3.85-dev'\nSOURCE_COMPONENTS = " + repr(mapping)).encode()
+        bodies = {bootstrap: body, unchanged: b"unchanged", changed: b"new"}
+        class FixtureCore(Core):
+            SOURCE_COMPONENTS = mapping
+            @staticmethod
+            def _package_literals(_tree, _names):
+                return {"APP_VERSION": Core.APP_VERSION, "SOURCE_COMPONENTS": mapping}
+        files = {path: mod.digest(data) for path, data in bodies.items()}
+        files["development-install.sh"] = mod.digest(b"launcher")
         manifest = {"schema": 1, "component": "core", "version": Core.APP_VERSION,
-                    "minimum_core": None, "requires": [],
-                    "files": {path: mod.digest(body) for path, body in files.items()},
-                    "archive": "core-0.3.85-dev.zip", "archive_sha256": mod.digest(data),
-                    "archive_size": len(data)}
+                    "minimum_core": None, "requires": [], "files": files,
+                    "archive": "core-0.3.85-dev.zip", "archive_sha256": "1" * 64, "archive_size": 1}
         with tempfile.TemporaryDirectory() as root:
             install = Path(root) / "install"
             install.mkdir()
-            def failed_git(stage, *_args):
-                (Path(stage) / "partial").write_bytes(b"incomplete")
-                raise RuntimeError("Git unavailable")
-            with mock.patch.object(mod, "git_core", side_effect=failed_git):
-                with mod.prepare_core(str(install), Core, {"manifest": manifest, "tag": "test"},
-                                      git="git", get=lambda *_args: data) as stage:
-                    self.assertFalse((Path(stage) / "partial").exists())
-                    self.assertEqual((Path(stage) / "scripts/stock-first-bootstrap.py").read_bytes(), b"core")
-            expected = [["scripts/stock-first-bootstrap.py", mod.digest(b"core")]]
+            (install / Core.REGISTRY_NAME).write_text(json.dumps({"features": {Core.CORE_FEATURE_ID: {
+                "owned_paths": [{"path": unchanged, "sha256": files[unchanged]}]}}}))
+            by_source = {bootstrap: body, changed: b"new"}
+            def get(url, _limit):
+                return by_source[url.split("/" + "a" * 40 + "/", 1)[1]]
+            with mod.prepare_core(str(install), FixtureCore,
+                                  {"commit": "a" * 40, "manifest": manifest}, get=get) as stage:
+                self.assertEqual((Path(stage) / bootstrap).read_bytes(), body)
+                self.assertEqual((Path(stage) / changed).read_bytes(), b"new")
+                self.assertFalse((Path(stage) / unchanged).exists())
+            expected = sorted((p, d) for p, d in files.items() if p != "development-install.sh")
             self.assertEqual(mod.component_digest(manifest),
                              mod.digest(json.dumps(expected, separators=(",", ":")).encode()))
 
@@ -195,12 +201,41 @@ class ModularReleaseTests(unittest.TestCase):
                 return True
         with tempfile.TemporaryDirectory() as root:
             (Path(root) / "ownership-registry.json").write_text('{"features":{}}')
-            Core.REGISTRY_NAME = "ownership-registry.json"
             manager = Manager(root)
-            self.assertTrue(mod.install_module(manager, Core, "mainsail", {"manifest": manifest, "tag": "test"},
-                                               get=lambda *_args: data))
+            self.assertTrue(mod.install_module(manager, Core, "mainsail",
+                                               {"manifest": manifest, "commit": "a" * 40},
+                                               get=lambda *_args: files[target]))
             self.assertEqual(manager.call[0], ("install", "module-mainsail"))
             self.assertTrue(all(p.startswith("features/module-mainsail/") for p in manager.call[1]["files"]))
+
+    def test_existing_module_updates_only_changed_components(self):
+        name = "camera"
+        paths = mod.MODULES[name]
+        class FixtureCore(Core):
+            SOURCE_COMPONENTS = {p: p for p in paths}
+        old_files = {p: mod.digest(b"old") for p in paths}
+        new_files = dict(old_files)
+        new_files[paths[0]] = mod.digest(b"new")
+        manifest = dict(mod.module_manifest(name, "1.0.1", Core.APP_VERSION, new_files),
+                        archive="camera-1.0.1.zip", archive_sha256="1" * 64, archive_size=1)
+        base = "features/module-camera/"
+        entries = [{"path": base + "manifest.json", "sha256": "0" * 64}]
+        entries += [{"path": base + "files/" + p, "sha256": old_files[p]} for p in paths]
+        class Manager:
+            def __init__(self, root):
+                self.app_root, self.call = root, None
+            def transact_feature_components(self, *args, **kwargs):
+                self.call = (args, kwargs)
+                return True
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / Core.REGISTRY_NAME).write_text(json.dumps({"features": {
+                "module-camera": {"version": "1.0.0", "transaction_state": "disabled",
+                                  "owned_paths": entries}}}))
+            manager = Manager(root)
+            self.assertTrue(mod.install_module(manager, FixtureCore, name,
+                {"manifest": manifest, "commit": "a" * 40}, get=lambda *_: b"new"))
+            self.assertEqual(manager.call[0][0], "module-camera")
+            self.assertEqual(set(manager.call[0][1]), {base + "manifest.json", base + "files/" + paths[0]})
 
 
 if __name__ == "__main__":

@@ -94,6 +94,33 @@ class ScopedCoreTests(unittest.TestCase):
         self.assertEqual((self.app / "scripts/c.py").read_bytes(), b"new = 2\n")
         self.assertFalse((self.udisk / core.CORE_UPDATE_JOURNAL).exists())
 
+    def test_sparse_modular_sources_require_owned_unchanged_files_and_stable_staging(self):
+        source_a = self.source / "scripts/a.py"
+        source_a.unlink()
+        hashes = dict(self.hashes)
+        hashes["scripts/a.py"] = hashlib.sha256((self.app / "scripts/a.py").read_bytes()).hexdigest()
+        identity = hashlib.sha256(core.canonical(sorted(hashes.items()))).hexdigest()
+        paths, _size, revalidate, _hashes = core._modular_core_sources(
+            str(self.source), str(self.app), hashes, identity)
+        self.assertEqual(paths["scripts/a.py"], str(self.app / "scripts/a.py"))
+        self.assertEqual(paths["scripts/b.py"], str(self.source / "scripts/b.py"))
+        revalidate()
+        (self.source / "scripts/b.py").write_bytes(b"changed after verification")
+        with self.assertRaisesRegex(RuntimeError, "changed during preflight"):
+            revalidate()
+        with self.assertRaisesRegex(RuntimeError, "inventory differs"):
+            core._modular_core_sources(str(self.source), str(self.app), hashes, "0" * 64)
+
+    def test_legacy_full_tree_is_bound_to_the_same_component_digest(self):
+        identity = hashlib.sha256(core.canonical(sorted(self.hashes.items()))).hexdigest()
+        paths, _size, revalidate, hashes = core._modular_core_sources(
+            str(self.source), str(self.app), None, identity)
+        self.assertEqual(hashes, self.hashes)
+        self.assertEqual(set(paths), set(self.hashes))
+        revalidate()
+        with self.assertRaisesRegex(RuntimeError, "inventory differs"):
+            core._modular_core_sources(str(self.source), str(self.app), None, "0" * 64)
+
     def test_recovery_can_resume_after_its_own_interruption(self):
         self.interrupted()
         def stop(phase):

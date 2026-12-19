@@ -821,3 +821,10 @@ Option 32 is Uninstall Helper Script and Restore Stock. Keep the existing
 native protections and explicit physical approval boundary. No stable installer
 publication before final acceptance. The mandatory timing limits remain in force.
 See [the architecture](docs/modular-git-architecture.md).
+
+For modular releases, retrieve only changed Git blobs bound to the resolved
+owner-published commit and manifest. Retain the existing guarded component
+transaction and independent recovery. Keep native pre/post verification live,
+and avoid overlapping storage-heavy preparation with the native scan. The
+legacy launcher may still prepare a full tree on its first migration. Do not
+claim target timing passes without physical measurements.

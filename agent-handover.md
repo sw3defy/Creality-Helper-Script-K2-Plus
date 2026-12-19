@@ -1,12 +1,15 @@
-# Handover — fast modular updates in progress
+# Handover — fast modular update candidate
 
 - Writer: Codex. Branch `development/stock-first`, starting at
   `8b467614f6fe5fde505230a27514c602d35a01e3`. Local and remote matched;
   tracked, staged and untracked checkout was clean.
 - Offline source work only. Installed Core 0.3.85-dev / recovery v88 stays
   unchanged. No printer contact or deployment is authorized.
-- Next: correct the shared modular update path, verify changed behavior and
-  publish one consolidated candidate. HFR remains 2/3.
+- Changed-component Git staging and the scoped core/feature transaction paths
+  are implemented. The v89 candidate preserves the existing native checks and
+  independent recovery. Focused offline checks and canonical packaging passed.
+- Next: publish the source, verify CI and the development release, then record
+  the exact identities and release the writer. HFR remains 2/3.
 
 # Handover — v88 installation complete
 
