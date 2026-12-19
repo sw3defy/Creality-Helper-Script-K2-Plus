@@ -1,9 +1,29 @@
-# Active writer - Codex, consolidated performance optimization
+# Handover — v84 consolidated performance candidate, writer released
 
-Codex claims the shared writer slot on development/stock-first at
-fb8b725ec527078510c0af4ef9ed910b8a1081b6. Initial checkout clean, no staged
-or untracked changes. Offline optimization only; installed v82 remains
-untouched. No printer contact or deployment authorized. HFR remains 2/3.
+- Branch: `development/stock-first`. Source
+  `5629f5eee1879de1624d2a81b3cecfbab9c2fec9`; candidate publication
+  `317980b155ac5e2b1260ee87f09ac9106c8e8a44`. This record is the final
+  documentation-only handover commit.
+- Core 0.3.81-dev / recovery v84. Archive
+  `core-0.3.81-dev-5629f5eee1879de1624d2a81b3cecfbab9c2fec9.zip`,
+  347,144 bytes, SHA-256
+  `466fbee4bbbed2b876bdd89f9cd03fe571dcb3b18bdf0f5733eb35272a1c3c79`.
+  Component digest `1d612ce755df0f7895e8dfa7eedd40191335ba0c251625615321f8c46e0cdf68`.
+- [CI 50507068822](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50507068822)
+  passed 699 tests on each Python version, one optional skip each. Isolated
+  archive digest, syntax and recovery metadata passed. No printer contact.
+- [README PR 32](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/32)
+  and [Web Wiki PR 15](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/15)
+  merged. GitHub Wiki `4d3e50f76d5e2e09630be4692e90b72908b2b337` pushed.
+  [Web deployment 50507429317](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50507429317)
+  passed; all 18 affected pages returned the new status.
+- Installed baseline remains 0.3.79-dev / v82. Target timings and reflink
+  support remain unverified. No physical deployment or hardware action was
+  authorized. HFR remains 2/3.
+- Checkout is clean apart from this handover before its publication. No
+  processes or transactions remain active. Next action is owner review of
+  the candidate and separate authorization for one guarded physical update.
+  The Codex writer slot is released.
 
 # Handover — v83 performance candidate, writer released
 

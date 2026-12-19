@@ -60,3 +60,13 @@ transaction completion. Test only changed lifecycle paths when authorized.
   Test execution took 62.802 s and 53.895 s respectively.
 - The archive's exact source digest, Python and shell syntax, and recovery
   metadata passed isolated Linux verification. No target deployment occurred.
+
+## Publication
+
+The candidate archive was downloaded through the GitHub contents API and its
+size and SHA-256 matched. The README was merged in
+[PR 32](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/32).
+GitHub Wiki was published at `4d3e50f76d5e2e09630be4692e90b72908b2b337`.
+[Web Wiki PR 15](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/15)
+merged and [Deploy Wiki 50507429317](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50507429317)
+passed. All 18 affected published pages returned HTTP 200 with the v84 status.
