@@ -1,3 +1,7 @@
+## v84 focused offline verification — 19 December 2026
+
+Isolated Linux fixtures passed for transaction snapshot invalidation, deferred menu metadata, recovery migration and interruption, guarded core update and rollback, and independent clone/fallback behavior. A menu fixture was corrected after an initial mock failure. Full regression is reserved for CI. No physical test occurred; HFR remains 2/3.
+
 ## v83 performance candidate — offline checks
 
 [CI 50500727408](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408)

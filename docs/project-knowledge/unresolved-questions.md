@@ -1,3 +1,7 @@
+## v84 acceptance
+
+One separately authorized guarded update is needed to measure target update and startup time and verify native readiness and recovery preservation. No physical deployment is authorized by the optimization assignment.
+
 ## v83 performance acceptance
 
 A separately authorized guarded update and only changed-path checks are needed

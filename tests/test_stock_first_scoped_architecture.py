@@ -26,6 +26,55 @@ bootstrap = load("scripts/stock-first-bootstrap.py", "scoped_bootstrap")
 
 
 class ScopedArchitectureTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0,
+                         "requires root-owned Linux fixture")
+    def test_core_clone_is_independent_and_falls_back_when_unsupported(self):
+        import errno
+        import fcntl
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, target = root / "source", root / "target"
+            source.write_bytes(b"verified core")
+            source.chmod(0o700)
+            snapshot = {}
+            bootstrap._update_tree_metadata_identity(str(root), snapshot=snapshot)
+            entry = next(item for item in snapshot["records"] if item["path"] == "source")
+            def clone(destination, _request, origin):
+                os.write(destination, os.read(origin, 1024))
+            with mock.patch.object(fcntl, "ioctl", side_effect=clone):
+                self.assertTrue(bootstrap._clone_unchanged_core_file(
+                    str(source), str(target), entry))
+            self.assertNotEqual(source.stat().st_ino, target.stat().st_ino)
+            target.unlink()
+            with mock.patch.object(fcntl, "ioctl", side_effect=OSError(errno.EOPNOTSUPP, "unsupported")):
+                self.assertFalse(bootstrap._clone_unchanged_core_file(
+                    str(source), str(target), entry))
+            self.assertFalse(target.exists())
+            source.write_bytes(b"changed")
+            with self.assertRaisesRegex(RuntimeError, "changed before cloning"):
+                bootstrap._clone_unchanged_core_file(str(source), str(target), entry)
+
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0,
+                         "requires root-owned Linux fixture")
+    def test_locked_snapshot_revalidation_detects_files_and_new_entries(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            root.chmod(0o700)
+            sub = root / "scripts"
+            sub.mkdir(mode=0o700)
+            file = sub / "owned.py"
+            file.write_bytes(b"original")
+            file.chmod(0o600)
+            snapshot = {}
+            bootstrap._update_tree_metadata_identity(str(root), snapshot=snapshot)
+            self.assertTrue(bootstrap._revalidate_update_snapshot(str(root), snapshot))
+            file.write_bytes(b"modified")
+            self.assertFalse(bootstrap._revalidate_update_snapshot(str(root), snapshot))
+            snapshot = {}
+            bootstrap._update_tree_metadata_identity(str(root), snapshot=snapshot)
+            (sub / "unexpected").write_bytes(b"new")
+            self.assertFalse(bootstrap._revalidate_update_snapshot(str(root), snapshot))
+
     @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0, "root-owned package fixture")
     def test_incoming_identity_detects_replacement_and_rejects_unsafe_paths(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(
@@ -49,12 +98,18 @@ class ScopedArchitectureTests(unittest.TestCase):
 
     def test_fast_menu_does_not_load_the_operation_engine_on_exit(self):
         ui = mock.Mock()
-        ui.menu.return_value = 0
         ui_module = mock.Mock()
+        ui_module.FEATURES = {3: "Fluidd", 26: "Installed features"}
         ui_module.TerminalUI.return_value = ui
+        def first_prompt(_info, _statuses, *, on_prompt):
+            presentation.assert_not_called()
+            on_prompt()
+            return 0
+        ui.menu.side_effect = first_prompt
         with mock.patch.object(menu, "load_installed", return_value=ui_module) as load_ui, \
              mock.patch.object(menu, "_presentation_registry", return_value={
-                 "features": {"stock-first-core": {"version": "test"}}}), \
+                 "features": {"stock-first-core": {"version": "test"}}}) as presentation, \
+             mock.patch("threading.Thread"), \
              mock.patch.object(menu, "_presentation_statuses", return_value={}):
             self.assertEqual(menu.run_fast("/fixture"), 0)
         self.assertEqual(load_ui.call_count, 1)
@@ -74,19 +129,21 @@ class ScopedArchitectureTests(unittest.TestCase):
         ui.menu.side_effect = [3, 0]
         ui._read.return_value = "cancel"
         ui_module = mock.Mock()
+        ui_module.FEATURES = {3: "Fluidd", 26: "Installed features"}
         ui_module.TerminalUI.return_value = ui
         registry = {"features": {"stock-first-core": {"version": "test"},
                                  "fluidd": {"transaction_state": "active"}}}
         with mock.patch.object(menu, "load_installed", return_value=ui_module) as load_ui, \
              mock.patch.object(menu, "_presentation_registry", return_value=registry), \
              mock.patch.object(menu, "_presentation_statuses", return_value={}):
-            self.assertEqual(menu.run_fast("/fixture"), 0)
+            self.assertEqual(menu.run_fast("/fixture", bootstrap_module=mock.Mock()), 0)
         self.assertEqual(load_ui.call_count, 1)
         with self.assertRaisesRegex(RuntimeError, "state changed"):
             menu._choose_frontend_action(ui, "fluidd", "disabled", ("active", "disable"))
 
     def test_menu_observations_do_not_delay_first_prompt_or_load_for_listing(self):
         ui, ui_module, engine = mock.Mock(), mock.Mock(), mock.Mock()
+        ui_module.FEATURES = {3: "Fluidd", 26: "Installed features"}
         ui_module.TerminalUI.return_value = ui
         engine.detect_menu_runtime.return_value = {
             "state": "standby", "cfs": {"status": "CONNECTED"}, "source": "LIVE_MOONRAKER"}

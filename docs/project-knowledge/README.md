@@ -1,3 +1,7 @@
+## v84 offline performance candidate
+
+The [performance record](../project-wide-performance-v84.md) describes the consolidated source changes and the remaining physical acceptance boundary. Installed v82 is unchanged.
+
 ## Current offline performance candidate
 
 See the [v83 performance record](../project-wide-performance-v83.md) for

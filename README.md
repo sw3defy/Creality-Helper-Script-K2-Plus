@@ -1,3 +1,7 @@
+## Offline performance candidate — Core 0.3.81-dev / recovery v84
+
+The consolidated candidate preserves the installed v82 baseline. See the [performance record](docs/project-wide-performance-v84.md) for changes, limitations and the required physical acceptance.
+
 # Creality K2 Plus Helper Script — Stock First development
 
 ## Offline performance candidate — Core 0.3.80-dev / recovery v83

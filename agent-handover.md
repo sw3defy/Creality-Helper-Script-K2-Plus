@@ -1,3 +1,10 @@
+# Active writer - Codex, consolidated performance optimization
+
+Codex claims the shared writer slot on development/stock-first at
+fb8b725ec527078510c0af4ef9ed910b8a1081b6. Initial checkout clean, no staged
+or untracked changes. Offline optimization only; installed v82 remains
+untouched. No printer contact or deployment authorized. HFR remains 2/3.
+
 # Handover — v83 performance candidate, writer released
 
 - Branch: development/stock-first. Source `fb6859b0201f1f367606b286612cc1ab2b3b987f`.

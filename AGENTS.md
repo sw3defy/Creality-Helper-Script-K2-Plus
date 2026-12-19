@@ -800,3 +800,7 @@ synchronization, independent recovery and full verification on fallback. Optiona
 pinned payloads may be distributed separately from the core when their exact
 digests and recovery dependencies remain verifiable. Measure through the usable
 menu and keep physical performance acceptance separate from offline evidence.
+
+## Transaction performance boundary
+
+Reuse verified identities only inside the current locked transaction and recheck live file, directory and mount identities before publication. Keep the independent recovery path, native checks and durability guarantees. Reflink copies require independent inodes and staged content verification; unsupported filesystems use the existing copy path. Menu metadata may load after the first prompt and never authorizes an operation.

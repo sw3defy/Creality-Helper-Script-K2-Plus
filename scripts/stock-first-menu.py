@@ -249,24 +249,35 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
                                "stock_first_ui")
     ui = ui_module.TerminalUI()
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
-    try:
-        registry = _presentation_registry(app_root)
-    except (OSError, ValueError, RuntimeError) as error:
-        registry = {}
-        ui.status("WARN", "Installation metadata unavailable: " + str(error))
-    core = registry.get("features", {}).get("stock-first-core", {})
-    version = core.get("version", "UNKNOWN") if isinstance(core, dict) else "UNKNOWN"
-    if not isinstance(version, str) or len(version) > 40 or not version.isprintable():
-        version = "UNKNOWN"
-    info = {"version": version, "stock_integrity": "NOT AUDITED",
+    import threading
+    registry = {}
+    metadata_ready = threading.Event()
+    metadata_error = []
+    info = {"version": "PENDING", "stock_integrity": "NOT AUDITED",
             "state": "PENDING", "cfs": {"status": "PENDING"}}
     ui.startup_started = started
     observations = {}
     observation_started = False
+    observation_thread = None
 
     def collect_observations():
         # Display only. These results never authorize an operation or replace
         # its live safety checks. Do not delay the first interactive prompt.
+        try:
+            loaded = _presentation_registry(app_root)
+            core = loaded.get("features", {}).get("stock-first-core", {})
+            version = core.get("version", "UNKNOWN") if isinstance(core, dict) else "UNKNOWN"
+            if not isinstance(version, str) or len(version) > 40 or not version.isprintable():
+                version = "UNKNOWN"
+            registry.update(loaded)
+            info["version"] = version
+        except (OSError, ValueError, RuntimeError) as error:
+            metadata_error.append(str(error))
+            info["version"] = "UNKNOWN"
+        finally:
+            metadata_ready.set()
+        if metadata_error:
+            return
         try:
             engine = bootstrap_module or load_installed(
                 os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
@@ -291,22 +302,53 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             pass
 
     def start_observations():
-        nonlocal observation_started
+        nonlocal observation_started, observation_thread
         if not observation_started:
             observation_started = True
-            import threading
             try:
-                threading.Thread(target=collect_observations, daemon=True).start()
+                observation_thread = threading.Thread(target=collect_observations, daemon=True)
+                observation_thread.start()
             except RuntimeError:
-                pass
+                metadata_error.append("Background metadata loading is unavailable.")
+                info["version"] = "UNKNOWN"
+                metadata_ready.set()
 
     selected = None
     while True:
         info.update(observations)
-        choice = ui.menu(info, _presentation_statuses(ui_module, registry, recovery_path,
-                                                      failed=not bool(registry)),
+        if not metadata_ready.is_set():
+            statuses = {number: "UNKNOWN" for number in ui_module.FEATURES}
+        else:
+            statuses = _presentation_statuses(ui_module, registry, recovery_path,
+                                              failed=not bool(registry))
+        choice = ui.menu(info, statuses,
                          on_prompt=start_observations)
         ui.startup_started = None
+        if choice == 0:
+            ui.line("Goodbye.", ui_module.CYAN)
+            return 0
+        # A selection needs the strict metadata result. The subsequent
+        # operation still performs its own live ownership and safety gates.
+        if not observation_started:
+            start_observations()
+        metadata_ready.wait()
+        if metadata_error:
+            ui.status("WARN", "Installation metadata unavailable: " + metadata_error[0])
+        if choice == -1:
+            # Refresh only after the previous observation completes. Never
+            # overlap two history/identity reads or reuse results as a gate.
+            if observation_thread is not None and not observation_thread.is_alive():
+                observation_started = False
+                metadata_ready.clear()
+                metadata_error.clear()
+                registry.clear()
+                observations.clear()
+                info.update(version="PENDING", state="PENDING", cfs={"status": "PENDING"})
+            ui.return_to_menu_started = time.perf_counter()
+            continue
+        if not registry and choice not in (31, 32):
+            ui.return_to_menu_started = time.perf_counter()
+            continue
         if choice == 26 and registry:
             _show_features(ui, registry)
             ui.return_to_menu_started = time.perf_counter()
@@ -331,12 +373,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             continue
         selected = (state, action)
         break
-    if choice == 0:
-        ui.line("Goodbye.", ui_module.CYAN)
-        return 0
     bootstrap = bootstrap_module or _load_operation_engine(app_root)
-    if choice == -1:
-        return run(app_root, bootstrap_module=bootstrap)
     return run(app_root, bootstrap_module=bootstrap, startup_started=started,
                first_choice=choice, first_action=selected, display_result=observations)
 

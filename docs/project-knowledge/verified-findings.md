@@ -1,3 +1,7 @@
+## v84 source findings
+
+Core staging and recovery previously reread and synchronized identical data. The consolidated implementation binds reuse to live identities and verifies staged content. Focused offline fixtures cover snapshot invalidation and clone fallback. Physical savings remain unmeasured.
+
 ## v83 offline performance architecture — 19 December 2026
 
 Source changes eliminate a second companion payload copy and reuse verified

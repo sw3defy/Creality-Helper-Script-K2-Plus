@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.80-dev"
+APP_VERSION = "0.3.81-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1787,7 +1787,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v83"
+RECOVERY_STORE = "approved-recovery-v84"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-companion-package.py",
@@ -1938,7 +1938,10 @@ def verify_retained_recovery(path, key, build_fingerprint):
         raise RuntimeError("The retained approved baseline belongs to another firmware build.")
     for name in REFERENCE_FILES[::2]:
         target = os.path.join(path, APPROVED_DIR, name)
-        if read_bytes(target + ".sha256").decode("ascii").strip() != sha256_file(target):
+        relative = os.path.relpath(target, path)
+        # The complete manifest pass above already hashed this exact file.
+        if (read_bytes(target + ".sha256").decode("ascii").strip() !=
+                manifest["files"][relative]):
             raise RuntimeError("A retained approved reference digest is invalid.")
     return manifest
 
@@ -2122,6 +2125,10 @@ def _validate_recovery_package_against_retained(package, current_store,
                 # baseline on a separately accepted installation.
                 (77, 79, "0.3.74-dev", "0.3.76-dev"),
                 (80, 82, "0.3.77-dev", "0.3.79-dev"),
+                # v83 was an offline candidate. Preserve and validate it
+                # if retained, but permit the installed v82 baseline to
+                # advance directly when that intermediate bundle is absent.
+                (82, 84, "0.3.79-dev", "0.3.81-dev"),
             }
             transition = (current_number, candidate_number,
                           current_manifest.get("core_version"), package["core_version"])
@@ -2228,7 +2235,7 @@ def _sync_directory(path):
 
 
 def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
-                               rename_noreplace):
+                               rename_noreplace, *, verified_files=None):
     """Publish the complete recovery tree in one rename, leaving the source intact."""
     import shutil
     import tempfile
@@ -2241,8 +2248,15 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
         _sync_directory(library)
     reject_symlink_components(parent)
     secure_directory(parent, exact_mode=0o700)
-    files = {relative: sha256_file(os.path.join(staged_install, relative))
-             for relative in (*_retained_paths(), *RECOVERY_SUPPORT)}
+    paths = (*_retained_paths(), *RECOVERY_SUPPORT)
+    if verified_files is None:
+        files = {relative: sha256_file(os.path.join(staged_install, relative))
+                 for relative in paths}
+    else:
+        files = {relative: verified_files.get(relative) for relative in paths}
+        if any(not isinstance(value, str) or not SHA_RE.fullmatch(value)
+               for value in files.values()):
+            raise RuntimeError("Verified recovery component identities are incomplete.")
     if os.path.lexists(path):
         current = verify_retained_recovery(path, key, build_fingerprint)
         if current.get("schema") != 2:
@@ -2263,9 +2277,18 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
             mode = 0o700 if relative in RECOVERY_SUPPORT else 0o600
             secure_file(source, mode)
             os.makedirs(os.path.dirname(dest), mode=0o700, exist_ok=True)
-            write_exclusive(dest, read_bytes(source), mode)
-            if sha256_file(dest) != digest or sha256_file(source) != digest:
-                raise RuntimeError("Approved recovery source or copy changed during staging.")
+            fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                stamp = _registry_file_stamp(os.fstat(fd))
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    content = stream.read()
+                if (_registry_file_stamp(os.fstat(fd)) != stamp or
+                        _registry_file_stamp(os.lstat(source)) != stamp or
+                        hashlib.sha256(content).hexdigest() != digest):
+                    raise RuntimeError("Approved recovery source changed during staging.")
+            finally:
+                os.close(fd)
+            write_exclusive(dest, content, mode)
         write_exclusive(os.path.join(stage, "manifest.json"), canonical({
             "schema": 2, "identity": key, "build_fingerprint": build_fingerprint,
             "recovery_store": RECOVERY_STORE, "core_version": APP_VERSION,
@@ -2273,12 +2296,19 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
         }))
         for root, _dirs, _files in os.walk(stage):
             os.chmod(root, 0o700)
+        # Verify the durable copy once. A same-filesystem rename preserves
+        # file identities; bind that verification to the exact tree on both
+        # sides of the rename instead of reading every file a second time.
+        identity = _update_tree_metadata_identity(stage)
         verify_retained_recovery(stage, key, build_fingerprint)
+        if _update_tree_metadata_identity(stage) != identity:
+            raise RuntimeError("The verified recovery tree changed before publication.")
         for root, _dirs, _files in os.walk(stage, topdown=False):
             _sync_directory(root)
         rename_noreplace(stage, path)
         _sync_directory(parent)
-        verify_retained_recovery(path, key, build_fingerprint)
+        if _update_tree_metadata_identity(path) != identity:
+            raise RuntimeError("The published recovery tree differs from its verified identity.")
         return path
     finally:
         if os.path.isdir(stage):
@@ -2823,7 +2853,47 @@ def _copy_stage_progress(ui, operation, component, stage, started, *,
             bytes_done or 0, elapsed))
 
 
-def _copy_components(source_root, stage, *, ui=None, operation="Staging"):
+def _clone_unchanged_core_file(source, target, entry):
+    """Clone a verified regular file without sharing a writable inode.
+
+    Unsupported filesystems return False so the normal package copy is used.
+    The staged file is still content-verified by the ownership guard.
+    """
+    import errno
+    import fcntl
+    source_fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    target_fd = None
+    try:
+        info = os.fstat(source_fd)
+        expected = (entry["device"], entry["inode"], stat.S_IFREG | entry["mode"],
+                    entry["uid"], entry["gid"], entry["links"], entry["size"],
+                    entry["mtime_ns"], entry["ctime_ns"])
+        if _registry_file_stamp(info) != expected or entry["type"] != "file":
+            raise RuntimeError("The verified core source changed before cloning.")
+        target_fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o700)
+        try:
+            fcntl.ioctl(target_fd, 0x40049409, source_fd)  # Linux FICLONE
+        except OSError as error:
+            if error.errno not in (errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV,
+                                   errno.EINVAL, errno.ENOSYS):
+                raise
+            os.close(target_fd)
+            target_fd = None
+            os.unlink(target)
+            return False
+        if (_registry_file_stamp(os.fstat(source_fd)) != expected or
+                _registry_file_stamp(os.lstat(source)) != expected):
+            raise RuntimeError("The verified core source changed during cloning.")
+        return True
+    finally:
+        if target_fd is not None:
+            os.close(target_fd)
+        os.close(source_fd)
+
+
+def _copy_components(source_root, stage, *, ui=None, operation="Staging",
+                     previous_install=None, previous_registry=None,
+                     previous_snapshot=None, source_digests=None):
     import shutil
     components = tuple(SOURCE_COMPONENTS.items())
     bytes_total = sum(os.path.getsize(os.path.join(source_root, *source_rel.split("/")))
@@ -2831,13 +2901,34 @@ def _copy_components(source_root, stage, *, ui=None, operation="Staging"):
     bytes_done = 0
     started = time.monotonic()
     last_progress = started
+    previous_hashes = {}
+    previous_entries = {}
+    clone_supported = bool(previous_install and previous_registry and
+                           previous_snapshot and source_digests)
+    if clone_supported:
+        previous_hashes = {item["path"]: item["sha256"] for item in
+                           previous_registry["features"][CORE_FEATURE_ID]["owned_paths"]}
+        previous_entries = {item["path"]: item for item in previous_snapshot["records"]
+                            if item["type"] == "file"}
     for index, (source_rel, target_rel) in enumerate(components, 1):
         source = os.path.join(source_root, *source_rel.split("/"))
         if not os.path.isfile(source) or os.path.islink(source):
             raise RuntimeError("Required development component is missing or unsafe")
         target = os.path.join(stage, *target_rel.split("/"))
         os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
-        shutil.copyfile(source, target, follow_symlinks=False)
+        cloned = False
+        if (clone_supported and target_rel in previous_entries and
+                previous_hashes.get(target_rel) == source_digests.get(source_rel) and
+                source_rel in source_digests):
+            cloned = _clone_unchanged_core_file(
+                os.path.join(previous_install, *target_rel.split("/")), target,
+                previous_entries[target_rel])
+            if not cloned:
+                # All core paths share the staging filesystem. Once cloning
+                # is unsupported, avoid repeating the same failed ioctl.
+                clone_supported = False
+        if not cloned:
+            shutil.copyfile(source, target, follow_symlinks=False)
         os.chown(target, 0, 0)
         os.chmod(target, 0o700)
         bytes_done += os.path.getsize(target)
@@ -2853,12 +2944,16 @@ def _copy_components(source_root, stage, *, ui=None, operation="Staging"):
         os.chmod(os.path.join(stage, *relative.split("/")), 0o700)
 
 
-def _copy_reference_state(install, stage, *, ui=None, operation="Staging"):
+def _copy_reference_state(install, stage, *, ui=None, operation="Staging",
+                          verified_references=None):
     import shutil
     references = []
     for relative in (APPROVED_DIR, CANDIDATE_DIR):
         names = REFERENCE_FILES if relative == APPROVED_DIR else CANDIDATE_FILES
         references.extend((relative, name) for name in names)
+    if verified_references is not None and set(verified_references) != {
+            os.path.join(relative, name) for relative, name in references}:
+        raise RuntimeError("The verified reference snapshot is incomplete.")
     bytes_total = sum(os.path.getsize(os.path.join(install, relative, name))
                       for relative, name in references)
     bytes_done = 0
@@ -2879,11 +2974,18 @@ def _copy_reference_state(install, stage, *, ui=None, operation="Staging"):
             if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0:
                 raise RuntimeError("Existing approved reference state is not secure.")
             target = os.path.join(target_dir, name)
-            shutil.copyfile(source, target, follow_symlinks=False)
-            os.chown(target, 0, 0)
-            os.chmod(target, 0o600)
-            if sha256_file(source) != sha256_file(target):
-                raise RuntimeError("Approved references changed while staging update.")
+            if verified_references is not None:
+                # The caller binds these bytes to the previous ownership
+                # registry and rechecks the installed tree before publication.
+                # write_exclusive synchronizes the file; staged ownership
+                # verification checks the copied bytes against the snapshot.
+                write_exclusive(target, verified_references[os.path.join(relative, name)])
+            else:
+                shutil.copyfile(source, target, follow_symlinks=False)
+                os.chown(target, 0, 0)
+                os.chmod(target, 0o600)
+                if sha256_file(source) != sha256_file(target):
+                    raise RuntimeError("Approved references changed while staging update.")
             completed += 1
             bytes_done += os.path.getsize(target)
             now = time.monotonic()
@@ -3069,12 +3171,15 @@ def _update_tree_metadata_identity(path, *, layout_registry=None, snapshot=None)
     if not stat.S_ISDIR(root.st_mode):
         raise RuntimeError("The update tree is not a real directory.")
     records = []
+    directory_stamps = {}
 
     def record(item, relative):
         info = os.lstat(item)
         if stat.S_ISDIR(info.st_mode):
             kind = "directory"
             target = None
+            if snapshot is not None:
+                directory_stamps[relative.replace(os.sep, "/")] = _registry_file_stamp(info)
         elif stat.S_ISREG(info.st_mode):
             kind = "file"
             target = None
@@ -3117,8 +3222,50 @@ def _update_tree_metadata_identity(path, *, layout_registry=None, snapshot=None)
     identity = {"mount": _update_mount_identity(path),
                 "records": records, "registry_sha256": registry_digest}
     if snapshot is not None:
-        snapshot.update(mount=identity["mount"], records=records)
+        snapshot.update(mount=identity["mount"], records=records,
+                        directory_stamps=directory_stamps)
     return hashlib.sha256(canonical(identity)).hexdigest()
+
+
+def _revalidate_update_snapshot(path, snapshot):
+    """Recheck a transaction's verified tree without another directory walk.
+
+    Directory stamps detect added/removed entries. Individual file stamps
+    detect in-place edits and replacements. This evidence is never persisted
+    or used outside the locked update, and the mount must still match.
+    """
+    path = os.path.abspath(path)
+    if not snapshot or _update_mount_identity(path) != snapshot.get("mount"):
+        return False
+    stamps = snapshot.get("directory_stamps", {})
+    records = snapshot.get("records", ())
+    if not records or "" not in stamps:
+        return False
+    try:
+        for entry in records:
+            relative = entry["path"]
+            item = os.path.join(path, *relative.split("/")) if relative else path
+            info = os.lstat(item)
+            kind = entry["type"]
+            if kind == "directory":
+                # Check parents first, before looking up their children.
+                if (not stat.S_ISDIR(info.st_mode) or
+                        _registry_file_stamp(info) != stamps.get(relative)):
+                    return False
+            else:
+                expected_type = stat.S_ISREG if kind == "file" else stat.S_ISLNK
+                if (not expected_type(info.st_mode) or
+                        (info.st_dev, info.st_ino, stat.S_IMODE(info.st_mode),
+                         info.st_uid, info.st_gid, info.st_nlink, info.st_size,
+                         info.st_mtime_ns, info.st_ctime_ns) !=
+                        (entry["device"], entry["inode"], entry["mode"],
+                         entry["uid"], entry["gid"], entry["links"], entry["size"],
+                         entry["mtime_ns"], entry["ctime_ns"]) or
+                        (kind == "symlink" and os.readlink(item) != entry["target"])):
+                    return False
+    except OSError:
+        return False
+    return _update_mount_identity(path) == snapshot["mount"]
 
 
 def _verify_published_update(path, expected_inode, expected_registry,
@@ -3724,7 +3871,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         source_root, include_size=True)
     package_before, source_digests = _timed_step(
         ui, "Incoming component hashes", _source_package_digest, source_root,
-        return_records=True)
+        return_records=True, verify_syntax=True, source_metadata_verified=True)
     if _source_component_identity(source_root) != source_identity:
         raise RuntimeError("Incoming update package changed while hashing.")
     # Native identity inspection is independent of package syntax and metadata
@@ -3745,8 +3892,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             ui, "Incoming recovery-package consistency",
             _validate_recovery_package, source_root, check_syntax=True,
             source_digests=source_digests, source_metadata_verified=True)
-        _timed_step(ui, "Incoming syntax validation", _verify_source_syntax, source_root,
-                    bootstrap_checked=True)
+        # The bootstrap was compiled by the metadata check; the remaining
+        # code was syntax-checked from the same bytes used for its digest.
         if identity is not None:
             verified_identity, elapsed = identity.result()
             ui.progress("[TIME] Concurrent native firmware identity: {:.3f} s".format(elapsed))
@@ -3777,12 +3924,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                             operation_scoped=False):
         if (os.path.abspath(path) == os.path.abspath(install) and
                 previous_registry is not None):
-            if _timed_step(ui, "Verified install transaction identity",
-                           _update_tree_metadata_identity, path) != previous_tree_identity:
+            if event == "incoming_integrity_check":
+                unchanged = _timed_step(ui, "Verified install transaction identity",
+                                        _revalidate_update_snapshot, path,
+                                        previous_feature_snapshot)
+            else:
+                # Recovery can move directory roots, invalidating their
+                # timestamps. Re-establish the complete identity there.
+                unchanged = (_timed_step(ui, "Recovered install transaction identity",
+                                          _update_tree_metadata_identity, path)
+                             == previous_tree_identity)
+            if not unchanged:
                 raise RuntimeError("The installed tree or mount changed after ownership verification.")
-            if _timed_step(ui, "Verified install mount identity",
-                           _update_mount_identity, path) != previous_mount_identity:
-                raise RuntimeError("The installed UDISK mount changed after ownership verification.")
         else:
             _timed_step(ui, "Affected installation ownership",
                         _verify_install_ownership, path)
@@ -3820,9 +3973,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         previous_registry, previous_tree_identity = _timed_step(
             ui, "Installed ownership and tree identity", _verify_install_snapshot, install,
             feature_snapshot=previous_feature_snapshot)
-        previous_mount_identity = _timed_step(
-            ui, "Installed mount transaction identity",
-            _update_mount_identity, install)
+        previous_mount_identity = previous_feature_snapshot["mount"]
     recovery_started = time.monotonic()
     recovered_update = _recover_interrupted_updates(
         udisk_root, install, recovery_checker,
@@ -3837,9 +3988,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         previous_registry, previous_tree_identity = _timed_step(
             ui, "Installed ownership and tree identity after recovery",
             _verify_install_snapshot, install, feature_snapshot=previous_feature_snapshot)
-        previous_mount_identity = _timed_step(
-            ui, "Recovered mount transaction identity",
-            _update_mount_identity, install)
+        previous_mount_identity = previous_feature_snapshot["mount"]
     if timelapse_pending(install, previous_registry):
         raise RuntimeError("Resume the pending timelapse recovery before updating the core.")
     affected_service_ids = _timed_step(
@@ -3945,6 +4094,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     before_refs = {relative: read_bytes(os.path.join(install, *relative.split("/")))
                    for relative in [os.path.join(APPROVED_DIR, name) for name in REFERENCE_FILES]
                    + [os.path.join(CANDIDATE_DIR, name) for name in CANDIDATE_FILES]}
+    previous_core = previous_registry["features"][CORE_FEATURE_ID]
+    previous_hashes = {entry["path"]: entry.get("sha256")
+                       for entry in previous_core["owned_paths"]}
+    if any(hashlib.sha256(content).hexdigest() != previous_hashes.get(relative)
+           for relative, content in before_refs.items()):
+        raise RuntimeError("The installed reference snapshot differs from verified ownership.")
     ui.progress("[TIME] Protected reference snapshot: {:.3f} s".format(
         time.monotonic() - before_refs_started))
     previous_inode = _update_tree_inode(install)
@@ -3967,21 +4122,21 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         os.chmod(stage, 0o700)
         ui.progress("Staging the Helper Script update...")
         _timed_step(ui, "Core component staging", _copy_components,
-                    source_root, stage, ui=ui, operation="Core update")
+                    source_root, stage, ui=ui, operation="Core update",
+                    previous_install=install, previous_registry=previous_registry,
+                    previous_snapshot=previous_feature_snapshot,
+                    source_digests=source_digests)
         for relative in ("references",):
             directory = os.path.join(stage, relative)
             os.makedirs(directory, mode=0o700, exist_ok=True)
             os.chown(directory, 0, 0)
             os.chmod(directory, 0o700)
         _timed_step(ui, "Approved reference staging", _copy_reference_state,
-                    install, stage, ui=ui, operation="Core update")
+                    install, stage, ui=ui, operation="Core update",
+                    verified_references=before_refs)
         if _timed_step(ui, "Incoming identity after staging",
                        _source_component_identity, source_root) != source_identity:
             raise RuntimeError("Incoming update package changed while staging.")
-        for relative, expected in before_refs.items():
-            target = os.path.join(stage, *relative.split("/"))
-            if read_bytes(target) != expected:
-                raise RuntimeError("Approved baseline or inventory changed during update staging.")
         staged_stamps = {}
         registry = _registry_for_core(stage, verified_stamps=staged_stamps)
         staged_hashes = {entry["path"]: entry.get("sha256")
@@ -3989,6 +4144,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         if any(staged_hashes.get(target) != source_digests[source]
                for source, target in SOURCE_COMPONENTS.items()):
             raise RuntimeError("Staged core components differ from the verified incoming package.")
+        if any(staged_hashes.get(relative) != hashlib.sha256(content).hexdigest()
+               for relative, content in before_refs.items()):
+            raise RuntimeError("Approved baseline or inventory changed during update staging.")
         retained_features = _installed_feature_records(previous_registry)
         if fluidd_presentation is not None:
             retained_features["fluidd"] = dict(retained_features["fluidd"])
@@ -4016,7 +4174,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             _timed_step(ui, "Independent recovery publication",
                 incoming_bootstrap._publish_retained_recovery,
                 stage, library, key, identity["build_fingerprint"],
-                incoming_bootstrap._import_baseline(stage)._rename_noreplace)
+                incoming_bootstrap._import_baseline(stage)._rename_noreplace,
+                verified_files=staged_hashes)
         if logger:
             logger.record("update_staged", {"version": APP_VERSION,
                                             "baseline_preserved": True,
@@ -4035,17 +4194,21 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         feature_tree, feature_metadata_identity = _timed_step(
             ui, "Reuse verified feature inventory", _feature_snapshot_from_install,
             install, previous_registry, previous_feature_snapshot)
-        previous_feature_snapshot.clear()
         # Check the whole verified tree after taking the feature snapshot, so
         # no changed file can be adopted between ownership verification and
         # the snapshot used for the rename.
-        if _timed_step(ui, "Pre-publication tree identity",
-                       _update_tree_metadata_identity, install) != previous_tree_identity:
+        if not _timed_step(ui, "Pre-publication tree identity",
+                           _revalidate_update_snapshot, install, previous_feature_snapshot):
             raise RuntimeError("Installed files or mount identity changed while staging the core update.")
+        previous_feature_snapshot.clear()
         durability_started = time.monotonic()
+        already_synced = set(before_refs) | {REGISTRY_NAME}
         for root, _dirs, files in os.walk(stage, topdown=False):
             for name in files:
-                with open(os.path.join(root, name), "rb") as stream:
+                path = os.path.join(root, name)
+                if os.path.relpath(path, stage) in already_synced:
+                    continue
+                with open(path, "rb") as stream:
                     os.fsync(stream.fileno())
             _sync_directory(root)
         ui.progress("[TIME] Core stage file and directory durability: {:.3f} s".format(
@@ -4091,6 +4254,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         write_exclusive(staged_registry_path, json.dumps(
             merged_registry, sort_keys=True, indent=2,
             ensure_ascii=True).encode("utf-8") + b"\n")
+        _sync_directory(stage)
         secure_file(staged_registry_path, 0o600)
         staged_registry_started = time.monotonic()
         staged_registry = load_json_unique(staged_registry_path)
@@ -4360,7 +4524,8 @@ def _source_component_identity(source_root, *, include_size=False):
     return (identity, total_size) if include_size else identity
 
 
-def _source_package_digest(source_root, *, return_records=False):
+def _source_package_digest(source_root, *, return_records=False, verify_syntax=False,
+                           source_metadata_verified=False):
     source_root = os.path.abspath(source_root)
     reject_symlink_components(source_root)
     root_info = os.lstat(source_root)
@@ -4370,21 +4535,49 @@ def _source_package_digest(source_root, *, return_records=False):
     records = []
     for source_rel in sorted(SOURCE_COMPONENTS):
         path = os.path.join(source_root, *source_rel.split("/"))
-        reject_symlink_components(path)
-        parent = os.path.dirname(path)
-        while parent != source_root:
-            parent_info = os.lstat(parent)
-            if (not stat.S_ISDIR(parent_info.st_mode) or
-                    parent_info.st_uid != 0 or parent_info.st_gid != 0 or
-                    stat.S_IMODE(parent_info.st_mode) & 0o022):
-                raise RuntimeError("Incoming package directory metadata is unsafe.")
-            parent = os.path.dirname(parent)
+        if not source_metadata_verified:
+            reject_symlink_components(path)
+            parent = os.path.dirname(path)
+            while parent != source_root:
+                parent_info = os.lstat(parent)
+                if (not stat.S_ISDIR(parent_info.st_mode) or
+                        parent_info.st_uid != 0 or parent_info.st_gid != 0 or
+                        stat.S_IMODE(parent_info.st_mode) & 0o022):
+                    raise RuntimeError("Incoming package directory metadata is unsafe.")
+                parent = os.path.dirname(parent)
         info = os.lstat(path)
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
                 info.st_uid != 0 or info.st_gid != 0 or
                 stat.S_IMODE(info.st_mode) & 0o022):
             raise RuntimeError("Incoming update component metadata is unsafe.")
-        records.append((source_rel, sha256_file(path)))
+        if verify_syntax and source_rel.endswith((".py", ".sh")) and (
+                source_rel != "scripts/stock-first-bootstrap.py"):
+            # Hash and validate the same bytes. The bootstrap is compiled
+            # separately while parsing its required recovery metadata.
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                stamp = _registry_file_stamp(info)
+                if _registry_file_stamp(os.fstat(fd)) != stamp:
+                    raise RuntimeError("Incoming component changed before validation.")
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    content = stream.read()
+                if (_registry_file_stamp(os.fstat(fd)) != stamp or
+                        _registry_file_stamp(os.lstat(path)) != stamp):
+                    raise RuntimeError("Incoming component changed during validation.")
+            finally:
+                os.close(fd)
+            if source_rel.endswith(".py"):
+                compile(content, source_rel, "exec", dont_inherit=True)
+            else:
+                result = subprocess.run(["/bin/sh", "-n"], input=content,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        check=False)
+                if result.returncode:
+                    raise RuntimeError("Incoming shell component failed syntax validation.")
+            digest = hashlib.sha256(content).hexdigest()
+        else:
+            digest = sha256_file(path)
+        records.append((source_rel, digest))
     digest = hashlib.sha256(canonical(records)).hexdigest()
     return (digest, dict(records)) if return_records else digest
 

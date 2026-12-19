@@ -1,3 +1,7 @@
+## Core 0.3.81-dev / recovery v84 — offline performance candidate
+
+Reuse transaction inventory, clone unchanged core data where supported, consolidate package and recovery processing, and defer menu observations. Physical performance remains unverified. See [the performance record](docs/project-wide-performance-v84.md).
+
 ## Core 0.3.80-dev / recovery v83 — offline performance candidate
 
 Companion payloads use verified same-filesystem publication and transaction-scoped

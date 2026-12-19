@@ -1,3 +1,7 @@
+## v84 physical performance not yet verified
+
+The v82 95.070 s core update exceeded the 30 s limit. The v84 candidate changes the critical path, but the target filesystem's reflink support and complete timing remain unknown.
+
 ## v83 physical performance remains unverified
 
 The installed v82 update and companion transactions exceeded their limits.

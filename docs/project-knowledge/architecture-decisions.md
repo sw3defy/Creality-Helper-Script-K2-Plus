@@ -1,3 +1,7 @@
+## v84 guarded transaction reuse
+
+Use live file and directory identities within the locked transaction to recheck the owned tree without another recursive inventory. Reflink only verified unchanged core files, with independent inodes and normal-copy fallback. Retain the atomic root exchange and independent recovery.
+
 ## v83 transaction-scoped staging and optional payloads
 
 Companion payloads are verified and synchronized in a private staging tree, then
