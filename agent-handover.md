@@ -1,3 +1,13 @@
+# Active writer — Codex, v84 installation
+
+Codex claims the shared writer slot on development/stock-first at
+f6a0f34657662802c305145ce65f44f190c378b9. The owner authorized one
+guarded v82-to-v84 installation of the exact published candidate. No extra
+tests, audits, feature cycles, hardware actions, or replacement candidates.
+Preserve existing features, settings, stock references and retained recovery.
+Next action is the mandatory live safety gate and single guarded update.
+HFR remains 2/3.
+
 # Handover — v84 consolidated performance candidate, writer released
 
 - Branch: `development/stock-first`. Source
