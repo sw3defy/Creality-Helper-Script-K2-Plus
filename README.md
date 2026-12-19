@@ -1,5 +1,13 @@
 # Creality K2 Plus — Helper Script
 
+## v87 guarded installation - 19 December 2026
+
+Core 0.3.84-dev / recovery v87 is installed. Native readiness, component identity, registered feature states and reference preservation passed. The complete update took 84.084 seconds excluding transfer, above the 30-second limit. Public installation stays disabled.
+
+[Installation evidence](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v87-installation.md) | [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50532667709)
+
+Earlier instructions and measurements below are historical.
+
 ## v87 offline speed correction - 19 December 2026
 
 Core 0.3.82-dev / recovery v85 remains installed. Core 0.3.84-dev / recovery v87 removes duplicate preparation and native Fluidd reference work. Physical speed remains unverified. Public installation stays disabled.
