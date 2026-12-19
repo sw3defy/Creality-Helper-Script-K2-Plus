@@ -1,3 +1,15 @@
+# Handover — v88 authorized physical migration in progress
+
+- Writer: Codex. Branch `development/stock-first`, starting at
+  `7735d304963f5905cb27982a63ac3c561ddb5ecb`. Checkout and remote matched;
+  tracked, staged and untracked state was clean.
+- One guarded v87-to-v88 migration is authorized for source
+  `02351fdf6043a6887f4558a1e2f35d87d2194f8f`. No feature cycles, hardware
+  actions, native service restarts or other deployments are authorized.
+- Next: verify live safety and exact package identity, perform the single
+  guarded update, verify preservation and record timing. No transaction has
+  been started by this assignment.
+
 # Handover — modular Git migration candidate published
 
 - Writer: released. Branch `development/stock-first`; source
