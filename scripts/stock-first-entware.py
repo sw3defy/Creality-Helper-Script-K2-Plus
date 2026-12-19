@@ -208,8 +208,29 @@ def _owned_bytes(root, entry):
         os.close(fd)
 
 
+def _enter_git_sandbox(stage, libc):
+    """Bind only the kernel random device in a child-only mount namespace."""
+    def checked(result):
+        if result:
+            import ctypes
+            raise OSError(ctypes.get_errno(), "Private Git namespace setup failed.")
+
+    checked(libc.unshare(0x00020000))  # CLONE_NEWNS
+    # Prevent any mount propagation back to the printer's namespace.
+    checked(libc.mount(None, b"/", None, 0x4000 | 0x40000, None))  # MS_REC | MS_PRIVATE
+    target = os.fsencode(os.path.join(stage, "dev", "urandom"))
+    checked(libc.mount(b"/dev/urandom", target, None, 0x1000, None))  # MS_BIND
+    checked(libc.mount(None, target, None, 0x1000 | 0x20 | 1, None))  # bind, remount, readonly
+    device = os.lstat(os.fsdecode(target))
+    if (not stat.S_ISCHR(device.st_mode) or device.st_rdev != os.makedev(1, 9) or
+            not os.statvfs(os.fsdecode(target)).f_flag & os.ST_RDONLY):
+        raise ValueError("The private Git random device is not read-only.")
+    os.chroot(stage)
+    os.chdir("/")
+
+
 def git_sandbox(root, registry, stage):
-    """Copy verified private runtime into a disposable chroot; no host mounts."""
+    """Copy the verified runtime into a disposable, isolated Git chroot."""
     feature = registry["features"].get("entware")
     if not feature or not compatible() or not hasattr(os, "chroot"):
         raise ValueError("The private ARMv7 Entware runtime is unavailable.")
@@ -242,8 +263,19 @@ def git_sandbox(root, registry, stage):
     if not os.path.isfile(os.path.join(stage, "opt", "bin", "git")):
         raise ValueError("The private Git executable is missing.")
 
+    device = os.lstat("/dev/urandom")
+    if not stat.S_ISCHR(device.st_mode) or device.st_rdev != os.makedev(1, 9):
+        raise ValueError("The native random device is unavailable.")
+    with open(os.path.join(stage, "dev", "urandom"), "xb") as stream:
+        os.fchmod(stream.fileno(), 0o400)
+    # Configure the syscall bindings before fork. No mount survives the child.
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.unshare.argtypes = [ctypes.c_int]
+    libc.mount.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p,
+                           ctypes.c_ulong, ctypes.c_void_p]
+
     def enter():
-        os.chroot(stage)
-        os.chdir("/")
+        _enter_git_sandbox(stage, libc)
 
     return enter

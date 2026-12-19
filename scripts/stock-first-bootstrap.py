@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.77-dev"
+APP_VERSION = "0.3.78-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1748,7 +1748,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v80"
+RECOVERY_STORE = "approved-recovery-v81"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -2096,11 +2096,14 @@ def _validate_recovery_package_against_retained(package, current_store,
                     "The intermediate recovery version does not preserve the approved stock references.")
     elif (current_number, candidate_number, current_manifest.get("core_version"),
           package["core_version"]) in ((76, 80, "0.3.73-dev", "0.3.77-dev"),
-                                     (77, 80, "0.3.74-dev", "0.3.77-dev")):
+                                     (77, 80, "0.3.74-dev", "0.3.77-dev"),
+                                     (76, 81, "0.3.73-dev", "0.3.78-dev"),
+                                     (77, 81, "0.3.74-dev", "0.3.78-dev")):
         if current_manifest.get("schema") != 2:
             raise RuntimeError("The installed recovery is not version-bound.")
-        for number, version in ((77, "0.3.74-dev"), (78, "0.3.75-dev"), (79, "0.3.76-dev")):
-            if number <= current_number:
+        for number, version in ((77, "0.3.74-dev"), (78, "0.3.75-dev"),
+                                (79, "0.3.76-dev"), (80, "0.3.77-dev")):
+            if number <= current_number or number >= candidate_number:
                 continue
             store = "approved-recovery-v{}".format(number)
             path = os.path.join(library, store, key)

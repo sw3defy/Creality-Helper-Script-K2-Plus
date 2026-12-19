@@ -1,3 +1,16 @@
+## After v80 acceptance
+
+A user-controlled private repository and explicit authorization are required
+for live Option 17 setup and upload. The v81 Git sandbox correction needs a
+separately approved deployment before target verification. Existing native
+PSD exports did not provide supported input for Option 11 report acceptance.
+Timelapse recording and export await a normal authorized print.
+
+Options 15 and 16 have reviewed emulated ARMv7 dependencies. Managed lifecycle,
+secure state storage, native authentication, independent recovery and target
+acceptance remain open. HelixScreen native touchscreen integration remains
+locked; desktop graphical launch was not verified.
+
 ## v80 acceptance gaps
 
 A user-controlled private GitHub repository and live token have not been used.

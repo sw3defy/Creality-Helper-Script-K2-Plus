@@ -1,3 +1,13 @@
+## v80 measured and functional gaps
+
+The complete core update exceeded 30 seconds, standalone startup exceeded
+one second, and Option 14 exceeded 15 seconds. The
+[physical report](../v80-physical-acceptance.md) distinguishes timing boundaries.
+Synthetic encrypted recovery passed, while Git history failed in the private
+chroot without a random device. The fix is offline and uninstalled. No live
+GitHub backup was attempted. Companion service lifecycle and authentication
+remain blocked.
+
 ## Companion target dependency gap
 
 No complete reviewed CPython 3.11 ARMv7 wheel set is available for the pinned

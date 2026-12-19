@@ -1,3 +1,12 @@
+## v81 private Git sandbox and companion review
+
+The Git chroot may bind only the verified kernel random device read-only in a
+child-only private mount namespace. Failure to establish the namespace or
+device blocks execution. No parent mount or native file changes are permitted.
+Companion credentials belong in separate private state, never process arguments.
+A read-only native readiness check must pass before any future activation.
+Neither companion is enabled by the offline dependency review.
+
 ## Option 17 — readable history and encrypted recovery
 
 Use separate explicit file selections and remote paths. Readable history is

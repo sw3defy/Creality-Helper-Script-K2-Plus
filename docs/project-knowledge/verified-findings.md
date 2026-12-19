@@ -1,3 +1,17 @@
+## v80 direct physical evidence — 19 December 2026
+
+One guarded v76-to-v80 update installed 0.3.77-dev / v80. Native readiness,
+both frontend routes, JPEG snapshots, Timelapse panels and settings passed.
+The reference and retained recovery manifests were preserved. Git and age
+executed in the isolated Entware environment. Synthetic age recovery passed
+independent decryption and selective review. Full Git history failed because
+the chroot lacked a random device. See the [acceptance report](../v80-physical-acceptance.md).
+
+The offline v81 correction uses a private child mount namespace. A target
+synthetic diagnostic demonstrated Git fast-import with a read-only random
+device. The installed v80 code was not changed. ARMv7 emulation passed JPEG
+round trips and imports for both materialized companion dependency sets.
+
 ## v80 offline evidence
 
 The pinned official HelixScreen desktop archive and pinned companion source and

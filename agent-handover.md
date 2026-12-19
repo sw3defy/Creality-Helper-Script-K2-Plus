@@ -1,3 +1,9 @@
+# Handover - v80 consolidated acceptance
+
+- Writer: Codex, active. Branch development/stock-first, starting 706696823d7e81646f1d8dbc1bda9e07c78c6730.
+- Authorized: one exact v80 update, scoped checks, Option 14 Git/age and synthetic backup verification; offline companion work only. No native changes or hardware actuation.
+- Working tree initially clean. No transaction started.
+
 # Handover — v80 offline candidate and publication
 
 - The Codex writer slot is released.

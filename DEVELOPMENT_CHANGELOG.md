@@ -1,3 +1,16 @@
+## v80 physical acceptance and v81 offline correction — 19 December 2026
+
+One authorized v80 update completed with native services and existing add-ons
+ready. Core, startup and Option 14 timing limits failed. Synthetic encrypted
+backup and selective review passed. Git history exposed the missing chroot
+random device. The v81 offline correction adds a private read-only device bind,
+fixes installed menu status, and adds private credential planning and a
+readiness predicate for companions. ARMv7 wheel locks and emulated import/JPEG
+checks are documented. No v81 deployment or companion activation occurred.
+
+See [v80 acceptance](docs/v80-physical-acceptance.md) and
+[v81 review](docs/v81-functional-review.md).
+
 ## Core 0.3.77-dev / recovery v80 — offline development
 
 Option 17 adds explicitly selected readable GitHub history and separately

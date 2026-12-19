@@ -1,3 +1,20 @@
+## v80 consolidated physical acceptance — 19 December 2026
+
+| Scope | Result |
+|---|---|
+| Core and native readiness | PASS within scope; one v76-to-v80 update, reference and recovery preserved, no pending journal. |
+| Timing | FAIL: 93.540 s updater launch to ready prompt, 3.490 s standalone startup, 36.703 s Option 14 through menu excluding confirmation wait. Complete local envelope was at least 108.161 s across separately measured steps. |
+| Frontends and Timelapse | PASS for readiness, JPEG routes, panels and saved defaults. Actual recording and export await a normal authorized print. |
+| Options 11, 13, 14 | No supported PSD input found; desktop archive/install/check/remove passed in isolated Linux; Git init and age ran on target. No desktop launch or native screen replacement. |
+| Options 17 and 20 | Synthetic target encryption, independent decryption, tamper rejection and selective review passed. Git history failed on missing chroot random device. No live upload or native restore. |
+| Options 15 and 16 | Offline ARMv7 emulation passed materialization, JPEG round trips and imports. Authentication and managed lifecycle remain unverified. |
+| HFR | 1/3 after this completed bounded physical assignment. HFR-007 remains the latest historical review. |
+
+Focused Linux checks covered the private namespace, menu metadata, private
+credential planning, read-only readiness and v81 recovery bridge. See the
+[v80 report](../v80-physical-acceptance.md) and
+[v81 review](../v81-functional-review.md). Existing v80 CI remains historical.
+
 ## v80 focused offline checks — 18 December 2026
 
 The [source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50349185199)

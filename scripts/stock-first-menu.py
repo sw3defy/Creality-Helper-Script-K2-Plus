@@ -227,7 +227,9 @@ def _presentation_registry(app_root):
 
 def _presentation_statuses(ui_module, registry, recovery_path, failed=False):
     statuses = ui_module.safe_status_from_registry(registry)
-    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse-standalone")):
+    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"),
+                         (12, "timelapse-standalone"), (14, "entware"),
+                         (17, "github-backup")):
         feature = registry.get("features", {}).get(name)
         statuses[number] = ("AVAILABLE" if feature is None else
                             "INSTALLED" if isinstance(feature, dict) and

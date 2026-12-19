@@ -1,3 +1,15 @@
+## Current verified state — 19 December 2026
+
+Core 0.3.77-dev / recovery v80 is installed after one scoped acceptance update.
+Native readiness, frontend routes, snapshots and Timelapse settings passed.
+Timing limits failed. Entware Git and age ran on target; synthetic encrypted
+recovery passed, while Git history exposed a chroot defect corrected only in
+offline v81 work. Options 15 and 16 remain blocked for managed activation.
+
+[Physical acceptance](docs/v80-physical-acceptance.md) ·
+[Offline correction](docs/v81-functional-review.md).
+The public installer remains disabled. No later candidate is physically approved.
+
 ## Current offline candidate — Core 0.3.77-dev / recovery v80
 
 The installed v76 baseline is unchanged. [The functional review](docs/v80-functional-review.md)

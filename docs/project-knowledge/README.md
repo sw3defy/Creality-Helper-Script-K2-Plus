@@ -1,3 +1,11 @@
+## v80 physical acceptance and v81 offline correction — 19 December 2026
+
+[Physical acceptance](../v80-physical-acceptance.md) records the installed
+0.3.77-dev / v80 baseline, scoped checks and timing failures.
+[Offline correction](../v81-functional-review.md) records the Git sandbox fix,
+companion wheel review and remaining service gates. Public installation stays
+disabled. No v81 deployment was authorized.
+
 ## Current offline candidate — v80
 
 [Functional review](../v80-functional-review.md) records the consolidated
