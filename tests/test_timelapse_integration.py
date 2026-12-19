@@ -170,8 +170,10 @@ class NativeBoundaryTests(unittest.TestCase):
                          set(core.V79_RECOVERY_SUPPORT))
         self.assertEqual(set(core.V81_RETAINED_SUPPORT) - set(core.V79_RETAINED_SUPPORT),
                          set(core.V80_RECOVERY_SUPPORT))
-        self.assertEqual(set(core.RECOVERY_SUPPORT) - set(core.V81_RETAINED_SUPPORT),
+        self.assertEqual(set(core.V84_RETAINED_SUPPORT) - set(core.V81_RETAINED_SUPPORT),
                          set(core.V82_RECOVERY_SUPPORT))
+        self.assertEqual(set(core.RECOVERY_SUPPORT) - set(core.V84_RETAINED_SUPPORT),
+                         {"scripts/stock-first-core-components.py"})
 
     def test_update_check_reports_core_managed_timelapse_without_network(self):
         fetch = Mock()

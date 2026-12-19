@@ -4,7 +4,7 @@ Isolated Linux fixtures passed four core transaction cases and one native
 Fluidd presentation scope case. They cover changed-file publication, untouched
 add-ons, restartable rollback, unexpected content and occupied destinations.
 No printer contact or new benchmark occurred. HFR remains 2/3 for this
-development-only assignment. The normal CI run covers the consolidated source.
+development-only assignment. The first CI run exposed outdated historical recovery fixtures and a missing test-double constant. The six affected cases passed after correction in isolated Linux fixtures. A new CI run covers the corrected source.
 
 ## v84 installation — 19 December 2026
 

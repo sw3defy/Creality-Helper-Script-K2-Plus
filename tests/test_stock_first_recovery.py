@@ -74,6 +74,7 @@ class MenuUI(FakeUI):
 
 class FakeBootstrap:
     REGISTRY_NAME = "ownership-registry.json"
+    CORE_UPDATE_JOURNAL = ".stock-first-core-update-transaction.json"
     LEGACY_BYTECODE_PATHS = ("scripts/integrity/example.pyc",)
     timelapse_pending = staticmethod(lambda _root: False)
     _sync_directory = staticmethod(lambda _path: None)
