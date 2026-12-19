@@ -2,6 +2,14 @@
 
 ## Offline performance candidate - 19 December 2026
 
+The installed core remains 0.3.79-dev / recovery v82. Core 0.3.81-dev / recovery v84 is the consolidated offline candidate. It reuses live transaction identities, consolidates recovery and package processing, and defers menu observations. Physical timing remains unverified. Public installation stays disabled.
+
+[Performance record and package identity](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/project-wide-performance-v84.md) | [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50507068822)
+
+Earlier instructions and measurements below are historical.
+
+## Offline performance candidate - 19 December 2026
+
 The installed core remains 0.3.79-dev / recovery v82. Core 0.3.80-dev / recovery v83 is an offline candidate. It removes duplicate companion staging and reuses transaction-scoped verification. Physical timing remains unverified. Public installation stays disabled.
 
 [Performance record and package identity](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/project-wide-performance-v83.md) | [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408)
