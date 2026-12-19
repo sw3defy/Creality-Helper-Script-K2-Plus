@@ -168,3 +168,26 @@ class PerformanceStagingTests(unittest.TestCase):
             (app / ("features/" + feature + "/runtime/lib/python3.11/os.py")).write_bytes(b"tampered")
             with self.assertRaises(ValueError):
                 package._reuse_runtime("mobileraker", app, root / "other", registry, companions, core, source)
+
+    def test_staged_registry_rejects_changes_after_hashing(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            root.chmod(0o700)
+            target = root / "owned.py"
+            target.write_bytes(b"original")
+            target.chmod(0o600)
+            stamps = {}
+            entry = core._registry_entry(str(root), "owned.py", verified_stamps=stamps)
+            registry = {"features": {"stock-first-core": {"owned_paths": [entry]}}}
+            path = root / core.REGISTRY_NAME
+            path.write_bytes(core.canonical(registry))
+            path.chmod(0o600)
+            with mock.patch.object(core, "validate_registry_data"), mock.patch.object(
+                    core, "validate_install_layout"):
+                self.assertTrue(core._verify_staged_update_tree(
+                    str(root), verified_registry=registry, verified_stamps=stamps))
+                target.write_bytes(b"modified")
+                with self.assertRaisesRegex(RuntimeError, "changed after verification"):
+                    core._verify_staged_update_tree(
+                        str(root), verified_registry=registry, verified_stamps=stamps)

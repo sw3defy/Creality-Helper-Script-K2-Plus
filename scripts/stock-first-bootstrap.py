@@ -1188,7 +1188,12 @@ def verify_camera_route_receipt(route, helper_path, helper_entry=None, *,
     return True
 
 
-def _registry_entry(app_root, relative):
+def _registry_file_stamp(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+            info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _registry_entry(app_root, relative, *, verified_stamps=None):
     path = os.path.join(app_root, relative)
     info = os.lstat(path)
     if not stat.S_ISREG(info.st_mode):
@@ -1196,8 +1201,28 @@ def _registry_entry(app_root, relative):
     mode = stat.S_IMODE(info.st_mode)
     if info.st_uid != 0 or info.st_gid != 0 or mode & 0o022:
         raise RuntimeError("Owned file has insecure metadata")
-    return {"path": relative.replace(os.sep, "/"),
-            "sha256": sha256_file(path), "mode": mode,
+    if verified_stamps is None:
+        digest = sha256_file(path)
+    else:
+        if info.st_nlink != 1:
+            raise RuntimeError("Owned file has an unexpected link count")
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            stamp = _registry_file_stamp(info)
+            if _registry_file_stamp(os.fstat(fd)) != stamp:
+                raise RuntimeError("The staged file changed before verification.")
+            h = hashlib.sha256()
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    h.update(chunk)
+            if (_registry_file_stamp(os.fstat(fd)) != stamp or
+                    _registry_file_stamp(os.lstat(path)) != stamp):
+                raise RuntimeError("The staged file changed during verification.")
+            digest = h.hexdigest()
+            verified_stamps[relative.replace(os.sep, "/")] = stamp
+        finally:
+            os.close(fd)
+    return {"path": relative.replace(os.sep, "/"), "sha256": digest, "mode": mode,
             "uid": info.st_uid, "gid": info.st_gid}
 
 
@@ -1215,7 +1240,7 @@ def _registry_entry_metadata(app_root, relative):
             "uid": info.st_uid, "gid": info.st_gid}
 
 
-def _registry_for_core(app_root):
+def _registry_for_core(app_root, *, verified_stamps=None):
     relatives = [*SOURCE_COMPONENTS.values()]
     relatives += [os.path.join(APPROVED_DIR, name) for name in REFERENCE_FILES]
     relatives += [os.path.join(CANDIDATE_DIR, name) for name in CANDIDATE_FILES]
@@ -1227,7 +1252,7 @@ def _registry_for_core(app_root):
                 "version": APP_VERSION,
                 "transaction_state": "committed",
                 "owned_paths": [
-                    _registry_entry(app_root, path) for path in relatives
+                    _registry_entry(app_root, path, verified_stamps=verified_stamps) for path in relatives
                 ],
             }
         },
@@ -2953,7 +2978,8 @@ def _verify_install_snapshot(path, *, feature_snapshot=None):
     return registry, identity
 
 
-def _verify_staged_update_tree(path, checker=None, *, verified_registry=None):
+def _verify_staged_update_tree(path, checker=None, *, verified_registry=None,
+                               verified_stamps=None):
     """Verify staged ownership without rescanning unchanged native stock.
 
     Registered staged files remain fully hashed by _verify_install_ownership.
@@ -2970,8 +2996,13 @@ def _verify_staged_update_tree(path, checker=None, *, verified_registry=None):
             raise RuntimeError("The staged ownership registry changed.")
         validate_registry_data(verified_registry, path, verify_files=False)
         validate_install_layout(path, verified_registry)
+        if verified_stamps is None:
+            raise RuntimeError("Staged content verification evidence is missing.")
         for feature in verified_registry["features"].values():
             for item in feature["owned_paths"]:
+                if verified_stamps.get(item["path"]) != _registry_file_stamp(
+                        os.lstat(os.path.join(path, *item["path"].split("/")))):
+                    raise RuntimeError("The staged file changed after verification.")
                 if _registry_entry_metadata(path, item["path"]) != {
                         key: item[key] for key in ("path", "mode", "uid", "gid")}:
                     raise RuntimeError("The staged ownership metadata changed.")
@@ -3951,7 +3982,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             target = os.path.join(stage, *relative.split("/"))
             if read_bytes(target) != expected:
                 raise RuntimeError("Approved baseline or inventory changed during update staging.")
-        registry = _registry_for_core(stage)
+        staged_stamps = {}
+        registry = _registry_for_core(stage, verified_stamps=staged_stamps)
         staged_hashes = {entry["path"]: entry.get("sha256")
                          for entry in registry["features"][CORE_FEATURE_ID]["owned_paths"]}
         if any(staged_hashes.get(target) != source_digests[source]
@@ -3966,7 +3998,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
         if not _timed_step(ui, "Staged installation verification",
                            _verify_staged_update_tree, stage, staged_checker,
-                           verified_registry=registry):
+                           verified_registry=registry, verified_stamps=staged_stamps):
             raise RuntimeError("The staged update failed ownership or package verification.")
         staged_core_identity = _timed_step(
             ui, "Verified staged core identity", _update_tree_metadata_identity, stage)
