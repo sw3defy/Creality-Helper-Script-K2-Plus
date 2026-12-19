@@ -2075,3 +2075,9 @@ The installed v87 remains functional and exceeds the 30 s limit. The effect of
 the offline correction, availability of an immutable Fluidd view on the target,
 and the remaining controller preparation cost are unmeasured. No new package
 is approved. [Design and limits](../v87-critical-path-correction.md).
+
+## Modular migration acceptance — 19 December 2026
+
+The v87-to-v88 guarded migration, independent feature application on the target,
+and the mandatory timing limits remain physically unverified. No deployment
+was authorized in this assignment. Retain the working v87 installation.

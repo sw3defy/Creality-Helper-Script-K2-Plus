@@ -4303,3 +4303,10 @@ The [offline design](../v87-critical-path-correction.md) overlaps read-only
 preparation with live stock verification, batches directory synchronization,
 and reuses only identity-bound snapshots and immutable Fluidd views. No new
 physical measurements were taken.
+
+## Modular release source review — 19 December 2026
+
+The source binds release tags to commit manifests, validates exact archives and
+paths, and uses the existing recovery transaction for feature-code publication.
+The offline builder reproduces the canonical stock-zlib archive. No printer
+contact or physical validation occurred. See [the architecture](../modular-git-architecture.md).

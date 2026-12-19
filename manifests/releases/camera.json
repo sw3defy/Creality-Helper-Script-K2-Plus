@@ -1,0 +1,18 @@
+{
+  "archive": "camera-1.0.0.zip",
+  "archive_sha256": "cc00a0891b2a507bca200b29b52021532cf4bfbd5494223f3d7e7cffa62411bc",
+  "archive_size": 15188,
+  "component": "camera",
+  "files": {
+    "scripts/stock-first-feature-payload/camera-gateway.py": "ac34d5cad90dba37cdc26f182b5e4ff01b11fd6516b0f985d823c8771185d7be",
+    "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template": "c1d91847942bc3c145d08ed2fee85c93386dcf1f48be9b80a925ff03533fc454",
+    "scripts/stock-first-feature-payload/camera-server.py": "6f41e62a63cdcbbed28830f364df2b4891213a66f13fb04303a2600c3d755844",
+    "scripts/stock-first-feature-payload/camera-viewer.css": "975e780a609bea6673c69f54ed8b61c5c2d88dd8f7d1ead22e761b5c75133eb4",
+    "scripts/stock-first-feature-payload/camera-viewer.html": "ced77784fe42f4e9cc1ebe7ff817d1b861698f17c45c52e987255e8fa2b57eb4",
+    "scripts/stock-first-feature-payload/camera-viewer.js": "512cda04407575e11abb84fa619ae0a3eedbd1bf73f14e58c3c893eb6f537395"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

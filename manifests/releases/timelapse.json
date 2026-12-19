@@ -1,0 +1,17 @@
+{
+  "archive": "timelapse-1.0.0.zip",
+  "archive_sha256": "01330b86026be9dbf3a39bdfa9909d4c26630ec08544debc1a40aadbe03a44fa",
+  "archive_size": 15339,
+  "component": "timelapse",
+  "files": {
+    "scripts/stock-first-feature-payload/timelapse-component.py": "dbc7884c780834f86c6bc679578f7e342a3edbb08e1013ebeadd1f1f7060b0ee",
+    "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json": "598e6b37c703bbe8d9ccc1a788d7a48fb818d49f5aae9ac50ae3bb009ef17ef6",
+    "scripts/stock-first-feature-payload/timelapse-standalone-server.py": "bdb707b586e20cc5b7a175131cec690ce21bfe1f10f623d07b45ba835aad8d37"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [
+    "camera"
+  ],
+  "schema": 1,
+  "version": "1.0.0"
+}

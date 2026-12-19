@@ -1,5 +1,14 @@
 ## Offline critical-path correction
 
+## Modular Git migration candidate — Core 0.3.85-dev / recovery v88
+
+The installed v87 baseline remains unchanged. Option 27 manages independently
+versioned feature code and guarded core releases. The initial development
+prerelease includes the core and twelve feature archives. Frontend and camera
+upstream pins remain subject to the existing compatibility checks. Physical
+migration and performance acceptance are pending. [Architecture and release
+procedure](docs/modular-git-architecture.md). Public installation remains disabled.
+
 Installed v87 remains unchanged. [The offline correction](docs/v87-critical-path-correction.md)
 reduces duplicate work and refreshes menu information automatically. The 30 s
 limit remains unverified; no replacement package has been prepared.

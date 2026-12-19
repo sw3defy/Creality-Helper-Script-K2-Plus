@@ -1,0 +1,13 @@
+{
+  "archive": "mainsail-1.0.0.zip",
+  "archive_sha256": "735acc88944d5f5afd3675b08923d677d74d019dded18b74ccaf0b903e400954",
+  "archive_size": 12643,
+  "component": "mainsail",
+  "files": {
+    "scripts/stock-first-feature-payload/mainsail-server.py": "25e309cfb98373564ddb9150d884f03b9c27f46167b331a434a1ced3e0001587"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

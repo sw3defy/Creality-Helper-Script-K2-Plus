@@ -1207,3 +1207,9 @@ live integrity and independent recovery while reducing repeated core reads.
 
 [Source and timing analysis](../v87-critical-path-correction.md) records the
 scoped corrections. Installed v87 is unchanged; 30 s performance remains unverified.
+
+## Modular Git candidate — 19 December 2026
+
+[Core 0.3.85-dev / recovery v88](../modular-git-architecture.md) is an offline
+migration candidate. The installed v87 baseline is unchanged. The architecture
+separates feature release code, core publication, user data and recovery.

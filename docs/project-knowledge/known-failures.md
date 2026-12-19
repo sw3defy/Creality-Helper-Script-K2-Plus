@@ -2305,3 +2305,10 @@ The initial menu could remain at PENDING after background observations
 finished. The offline source now refreshes the prompt automatically. The
 84.084 s physical result still fails the 30 s limit; no replacement has been
 timed. [Evidence](../v87-critical-path-correction.md).
+
+## Modular migration boundary — 19 December 2026
+
+The v88 candidate is uninstalled. Existing frontend and camera upstream pins
+remain enforced by shared compatibility checks. A future upstream pin change
+requires explicit compatibility work. Do not treat release discovery or offline
+fixtures as target acceptance.

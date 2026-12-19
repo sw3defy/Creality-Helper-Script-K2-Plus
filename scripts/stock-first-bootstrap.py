@@ -23,13 +23,14 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.84-dev"
+APP_VERSION = "0.3.85-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
 CANDIDATE_DIR = "review-candidate"
 SOURCE_COMPONENTS = {
     "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
+    "scripts/stock-first-modular.py": "scripts/stock-first-modular.py",
     "scripts/stock-first-core-components.py": "scripts/stock-first-core-components.py",
     "scripts/stock-first-menu.sh": "bin/stock-first-menu.sh",
     "scripts/stock-first-start.sh": "bin/stock-first-start.sh",
@@ -42,36 +43,36 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-recovery.py": "scripts/stock-first-recovery.py",
     "scripts/stock-first-recovery.sh": "bin/stock-first-recovery.sh",
     "scripts/stock-first-reference.py": "scripts/stock-first-reference.py",
-    "scripts/stock-first-config-backup.py": "scripts/stock-first-config-backup.py",
-    "scripts/stock-first-config-restore.py": "scripts/stock-first-config-restore.py",
-    "scripts/stock-first-git-backup.py": "scripts/stock-first-git-backup.py",
-    "scripts/stock-first-entware.py": "scripts/stock-first-entware.py",
-    "scripts/stock-first-github-backup.py": "scripts/stock-first-github-backup.py",
-    "scripts/stock-first-backup-formats.py": "scripts/stock-first-backup-formats.py",
-    "scripts/stock-first-shaper-analysis.py": "scripts/stock-first-shaper-analysis.py",
-    "scripts/stock-first-companions.py": "scripts/stock-first-companions.py",
+    "core/legacy/scripts/stock-first-config-backup.py": "scripts/stock-first-config-backup.py",
+    "core/legacy/scripts/stock-first-config-restore.py": "scripts/stock-first-config-restore.py",
+    "core/legacy/scripts/stock-first-git-backup.py": "scripts/stock-first-git-backup.py",
+    "core/legacy/scripts/stock-first-entware.py": "scripts/stock-first-entware.py",
+    "core/legacy/scripts/stock-first-github-backup.py": "scripts/stock-first-github-backup.py",
+    "core/legacy/scripts/stock-first-backup-formats.py": "scripts/stock-first-backup-formats.py",
+    "core/legacy/scripts/stock-first-shaper-analysis.py": "scripts/stock-first-shaper-analysis.py",
+    "core/legacy/scripts/stock-first-companions.py": "scripts/stock-first-companions.py",
     "scripts/stock-first-companion-package.py": "scripts/stock-first-companion-package.py",
     "scripts/stock-first-companion-runner.py": "scripts/stock-first-companion-runner.py",
-    "tools/companion-build/octoeverywhere-lock.json": "scripts/companion-octoeverywhere-lock.json",
-    "tools/companion-build/mobileraker-lock.json": "scripts/companion-mobileraker-lock.json",
-    "tools/helixscreen_remote_plan.py": "scripts/stock-first-helixscreen-plan.py",
+    "core/legacy/tools/companion-build/octoeverywhere-lock.json": "scripts/companion-octoeverywhere-lock.json",
+    "core/legacy/tools/companion-build/mobileraker-lock.json": "scripts/companion-mobileraker-lock.json",
+    "core/legacy/tools/helixscreen_remote_plan.py": "scripts/stock-first-helixscreen-plan.py",
     "scripts/stock-first-timelapse.py": "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
     "scripts/stock-first-mounts.py": "scripts/stock-first-feature-payload/fluidd-mounts.py",
-    "features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
-    "features/mainsail/server.py": "scripts/stock-first-feature-payload/mainsail-server.py",
-    "features/camera/server.py": "scripts/stock-first-feature-payload/camera-server.py",
-    "features/camera/gateway.py": "scripts/stock-first-feature-payload/camera-gateway.py",
-    "features/camera/viewer.html": "scripts/stock-first-feature-payload/camera-viewer.html",
-    "features/camera/viewer.css": "scripts/stock-first-feature-payload/camera-viewer.css",
-    "features/camera/viewer.js": "scripts/stock-first-feature-payload/camera-viewer.js",
+    "core/legacy/features/fluidd/server.py": "scripts/stock-first-feature-payload/fluidd-server.py",
+    "core/legacy/features/mainsail/server.py": "scripts/stock-first-feature-payload/mainsail-server.py",
+    "core/legacy/features/camera/server.py": "scripts/stock-first-feature-payload/camera-server.py",
+    "core/legacy/features/camera/gateway.py": "scripts/stock-first-feature-payload/camera-gateway.py",
+    "core/legacy/features/camera/viewer.html": "scripts/stock-first-feature-payload/camera-viewer.html",
+    "core/legacy/features/camera/viewer.css": "scripts/stock-first-feature-payload/camera-viewer.css",
+    "core/legacy/features/camera/viewer.js": "scripts/stock-first-feature-payload/camera-viewer.js",
     "features/camera/webcam_registry.py": "scripts/stock-first-feature-payload/camera-webcam-registry.py",
     "features/camera/nginx_routes.py": "scripts/stock-first-feature-payload/camera-nginx-routes.py",
-    "features/camera/go2rtc.yaml.template": "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
-    "features/timelapse/component.py": "scripts/stock-first-feature-payload/timelapse-component.py",
+    "core/legacy/features/camera/go2rtc.yaml.template": "scripts/stock-first-feature-payload/camera-go2rtc.yaml.template",
+    "core/legacy/features/timelapse/component.py": "scripts/stock-first-feature-payload/timelapse-component.py",
     "features/timelapse/lifecycle.py": "scripts/stock-first-feature-payload/timelapse-lifecycle.py",
-    "features/timelapse/standalone.py": "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
-    "features/timelapse/standalone-manifest.json": "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
+    "core/legacy/features/timelapse/standalone.py": "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
+    "core/legacy/features/timelapse/standalone-manifest.json": "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json",
     "scripts/integrity/stock-baseline.py": "scripts/integrity/stock-baseline.py",
     "scripts/integrity/stock-integrity-check.py": "scripts/integrity/stock-integrity-check.py",
     "moonraker-candidate/moonraker-v0.11.0-source-manifest.json":
@@ -1810,7 +1811,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v87"
+RECOVERY_STORE = "approved-recovery-v88"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",

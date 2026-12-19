@@ -512,8 +512,8 @@ requested allocation is implemented.
   reference before any feature installation. Store it separately at
   `/mnt/UDISK/stock-reference/`, never overwrite an approved firmware identity,
   and preserve the library through Complete Uninstall.
-- Menu option 31 is permanently reserved for **Revert to Stock Creality** and
-  option 32 for **Complete Uninstall**. Every current and future feature must
+- Menu option 31 is permanently reserved for **Disable All Add-ons (Stock Mode)** and
+  option 32 for **Uninstall Helper Script and Restore Stock**. Every current and future feature must
   have a documented and tested recovery procedure integrated with this central
   recovery design. Historical test IDs are not renumbered with menu options.
 - Keep the stock ROM snapshot distinct from the current active/persistent
@@ -579,8 +579,8 @@ requested allocation is implemented.
   locked; read-only status must describe actual capabilities.
 - The approved menu sequence is: 01 Stock Reference Library; 02 Install / Restore
   Stock Moonraker; 03 Full Fluidd; 04 Full Mainsail; 05 Camera Support. Existing
-  options continue at 06–30. Option 31 remains Revert to Stock Creality and
-  option 32 remains Complete Uninstall. Option 02 may perform a read-only
+  options continue at 06–30. Option 31 remains Disable All Add-ons (Stock Mode) and
+  option 32 remains Uninstall Helper Script and Restore Stock. Option 02 may perform a read-only
   assessment while actual restoration stays locked until its source, data,
   transaction, independent recovery, and hardware safety gates all pass.
   Options 03–05 remain locked until their own package, lifecycle, recovery, and
@@ -804,3 +804,20 @@ menu and keep physical performance acceptance separate from offline evidence.
 ## Transaction performance boundary
 
 Reuse verified identities only inside the current locked transaction and recheck live file, directory and mount identities before publication. Keep the independent recovery path, native checks and durability guarantees. Reflink copies require independent inodes and staged content verification; unsupported filesystems use the existing copy path. Menu metadata may load after the first prompt and never authorizes an operation.
+
+## Permanent modular Git architecture
+
+Keep Core, independently versioned feature releases, shared dependencies, private
+user data and independent recovery separate. Feature updates must not reinstall
+the core or unrelated features. Maintain the catalog and pinned release manifests
+in `manifests/`, and use the existing journaled ownership and recovery engine.
+Use `core/legacy/` only for the frozen migration fallback. Ordinary feature
+changes belong in the feature source and its own versioned manifest. Publish
+trusted owner-controlled release artifacts only after applicable CI. Never use
+Git against live user files or force-push remote history.
+
+Option 27 manages releases. Option 31 is Disable All Add-ons (Stock Mode), and
+Option 32 is Uninstall Helper Script and Restore Stock. Keep the existing
+native protections and explicit physical approval boundary. No stable installer
+publication before final acceptance. The mandatory timing limits remain in force.
+See [the architecture](docs/modular-git-architecture.md).

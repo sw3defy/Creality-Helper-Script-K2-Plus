@@ -1,5 +1,13 @@
 ## Offline critical-path correction
 
+## Core 0.3.85-dev / recovery v88 — modular Git migration
+
+- Add independently versioned feature code releases and fixed-repository manifest verification.
+- Prefer a shallow Git fetch of approved core changes, with a verified archive fallback.
+- Preserve installed add-ons and private data through the existing guarded updater.
+- Refresh the menu after observations and adopt the approved recovery labels.
+- See [the architecture](docs/modular-git-architecture.md) for limitations and acceptance.
+
 Overlap read-only preparation and stock verification, reuse identity-bound
 rollback snapshots, batch directory synchronization, and refresh menu metadata.
 [Design and limits](docs/v87-critical-path-correction.md). Installed v87 remains

@@ -1978,3 +1978,10 @@ Keep live pre/post native checks and independent recovery. Reuse snapshot
 bytes only with unchanged secure identities; sync affected directories before
 the registry commit. Fluidd traversal reuse requires the same verified immutable
 ROM view and unchanged mount identity. [Design](../v87-critical-path-correction.md).
+
+## Modular Git release architecture — 19 December 2026
+
+Use the existing journaled ownership engine for independently versioned feature
+code. Keep a frozen core migration fallback, use the fixed owner repository and
+commit-bound manifests, and retain an archive fallback for Git. Feature runtime
+application remains a separate guarded action. See [the design](../modular-git-architecture.md).

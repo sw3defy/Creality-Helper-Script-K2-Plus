@@ -387,9 +387,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.return_to_menu_started = time.perf_counter()
             continue
         if choice == 27:
-            ui.status("INFO", "Update information is unavailable; no network check was made.")
-            ui.return_to_menu_started = time.perf_counter()
-            continue
+            break
         if choice in range(7, 24) and choice not in (11, 12, 13, 14, 15, 16, 17, 19, 20):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
@@ -408,13 +406,14 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
         break
     bootstrap = bootstrap_module or _load_operation_engine(app_root)
     return run(app_root, bootstrap_module=bootstrap, startup_started=started,
-               first_choice=choice, first_action=selected, display_result=observations)
+               first_choice=choice, first_action=selected, display_result=observations,
+               display_event=observation_done)
 
 
 def run(app_root, already_verified=False, bootstrap_module=None,
         startup_started=None, bootstrap_import_elapsed=None,
         bootstrap_dispatch_elapsed=None, menu_import_elapsed=None, first_choice=None,
-        first_action=None, display_result=None):
+        first_action=None, display_result=None, display_event=None):
     import threading
     run_started = time.perf_counter()
     if startup_started is None:
@@ -564,6 +563,11 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     pending_choice = first_choice
     pending_action = first_action
     live_result = {} if display_result is None else display_result
+    display_shown = False
+    if display_event is None:
+        display_event = threading.Event()
+        if display_result is not None or first_choice is None:
+            display_event.set()
     if first_choice is not None and display_result is None:
         def collect_display_status():
             try:
@@ -580,12 +584,22 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                 live_result["latest_integrity_record"] = _latest_integrity_record(app_root, registry, bootstrap)
             except Exception:
                 live_result.setdefault("state", "UNKNOWN")
+            finally:
+                display_event.set()
         threading.Thread(target=collect_display_status, daemon=True).start()
     while True:
         if pending_choice is not None:
             choice, pending_choice = pending_choice, None
         else:
             info.update(live_result)
+            def refresh_display():
+                nonlocal display_shown
+                if display_shown or not display_event.is_set():
+                    return None
+                display_shown = True
+                info.update(live_result)
+                return dict(info), dict(statuses)
+            ui.menu_refresh = refresh_display
             choice = ui.menu(info, statuses)
         selected, pending_action = pending_action, None
         if choice == -1:
@@ -614,7 +628,8 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                         pass
                     ui.status("FAIL", "Recovery could not be verified; no success was reported.")
                     ui.status("WARN", str(error))
-            label = "Revert to Stock Creality" if choice == 31 else "Complete Uninstall"
+            label = ("Disable All Add-ons (Stock Mode)" if choice == 31 else
+                     "Uninstall Helper Script and Restore Stock")
             _timed_operation(ui, label, recovery_action)
             if not os.path.isdir(app_root):
                 report_timing = getattr(ui, "report_timed_operation_without_menu", None)
@@ -679,8 +694,13 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             _timed_operation(ui, "Installed feature display",
                              lambda: _show_features(ui, registry))
         elif choice == 27:
-            _timed_operation(ui, "Add-on update check",
-                             lambda: _check_addon_updates(ui, registry))
+            _timed_operation(ui, "Manage component releases",
+                             lambda: _modular_action(ui, app_root, bootstrap, registry))
+            try:
+                registry = _presentation_registry(app_root)
+                statuses = _presentation_statuses(ui_module, registry, recovery_path)
+            except (OSError, ValueError, RuntimeError):
+                startup_error = "Installation metadata unavailable"
         elif choice == 28:
             _timed_operation(ui, "Moonraker topology audit",
                              lambda: _moonraker_audit(ui, app_root))
@@ -692,7 +712,10 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             ui.status("WARN", name + " is locked pending individual validation.")
 
 
-def _verified_core_component(app_root, bootstrap, registry, relative):
+def _verified_core_component(app_root, bootstrap, registry, relative, module=None):
+    if module is not None:
+        path = _feature_component_path(app_root, bootstrap, registry, module, relative)
+        return load_installed(path, "stock_first_" + module.replace("-", "_"))
     core = registry.get("features", {}).get(bootstrap.CORE_FEATURE_ID, {})
     entries = [item for item in core.get("owned_paths", [])
                if item.get("path") == relative]
@@ -701,6 +724,116 @@ def _verified_core_component(app_root, bootstrap, registry, relative):
     if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
         raise RuntimeError("The required Helper Script component differs from ownership.")
     return load_installed(path, "stock_first_" + relative.replace("/", "_").replace("-", "_"))
+
+
+def _modular_library(app_root, bootstrap, registry):
+    return _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-modular.py")
+
+
+def _feature_component_path(app_root, bootstrap, registry, module, relative):
+    library = _modular_library(app_root, bootstrap, registry)
+    path = library.resolve(app_root, bootstrap, registry, module, relative)
+    if path is not None:
+        return path
+    entries = [item for item in registry["features"][bootstrap.CORE_FEATURE_ID]["owned_paths"]
+               if item["path"] == relative]
+    path = os.path.join(app_root, *relative.split("/"))
+    bootstrap.reject_symlink_components(path)
+    if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
+        raise RuntimeError("The retained feature component differs from ownership.")
+    return path
+
+
+def _install_pinned_frontend(ui, app_root, bootstrap, registry, service, feature, lifecycle, **kwargs):
+    profile = service.FEATURE_PROFILES[feature]
+    if not ui.confirm("Download or reuse the verified {} package and install it? "
+                      "Native services and settings will be preserved.".format(profile["label"])):
+        return False
+    library = _modular_library(app_root, bootstrap, registry)
+    with library.official_payload(app_root, bootstrap, feature, profile["version"],
+                                  profile["package_sha256"]) as path:
+        return lifecycle.install_and_activate(path, confirm=lambda _message: True, **kwargs)
+
+
+def _modular_action(ui, app_root, bootstrap, registry):
+    """Manage release code separately from installed services and private data."""
+    try:
+        library = _modular_library(app_root, bootstrap, registry)
+        ui.line("1. Core release   2. Feature releases   3. Check upstream versions   0. Return")
+        choice = ui._read()
+        if choice == "3":
+            return _check_addon_updates(ui, registry)
+        if choice == "1":
+            if not ui.confirm("Check the Helper Script repository for a published core release?"):
+                return
+            release = library.discover("core", bootstrap,
+                                       allow_development=bootstrap.APP_VERSION.endswith("-dev"))
+            installed = registry["features"][bootstrap.CORE_FEATURE_ID]["version"]
+            available = release["manifest"]["version"]
+            ui.line("Core installed {} | available {}".format(installed, available))
+            if library.version(available) <= library.version(installed):
+                return
+            if not ui.confirm("Update only the Helper Script core to the published release? "
+                              "Installed add-ons and settings will be preserved."):
+                return
+            git = library.system_git()
+            with library.prepare_core(app_root, bootstrap, release, git=git) as source:
+                # The incoming bootstrap understands its own recovery version.
+                # Execute it only after the release manifest verified every byte.
+                incoming = load_installed(os.path.join(source, "scripts", "stock-first-bootstrap.py"),
+                                          "stock_first_incoming_core")
+                if incoming.APP_VERSION != available:
+                    raise ValueError("The incoming core version differs from the release manifest.")
+                result = incoming.bootstrap(source, os.path.dirname(app_root), update=True,
+                                            update_confirmation=lambda: True, ui=ui,
+                                            expected_component_digest=library.component_digest(release["manifest"]))
+            if result:
+                import sys
+                os.execv(sys.executable, [sys.executable, "-B",
+                    os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "--menu"])
+            return
+        if choice != "2":
+            return
+        names = sorted(library.MODULES)
+        for index, name in enumerate(names, 1):
+            record = registry["features"].get(library.module_id(name), {})
+            ui.line("{}. {} | release code: {}".format(index, name, record.get("version", "core fallback")))
+        ui.line("0. Return")
+        try:
+            index = int(ui._read() or "0")
+        except ValueError:
+            return
+        if not 1 <= index <= len(names):
+            return
+        name = names[index - 1]
+        owner = library.module_id(name)
+        record = registry["features"].get(owner)
+        ui.line("Actions: install/update, remove, check, cancel")
+        action = _read_feature_action(ui, ("install", "update", "remove", "check"))
+        if action in (None, "cancel"):
+            return
+        recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        if action == "remove":
+            if record and ui.confirm("Remove this release code? Installed services and user data remain."):
+                manager.transact_static_feature("remove", owner, confirm=lambda _message: True)
+            return
+        if not ui.confirm("Check the Helper Script repository for this feature release?"):
+            return
+        release = library.discover(name, bootstrap,
+                                   allow_development=bootstrap.APP_VERSION.endswith("-dev"))
+        available = release["manifest"]["version"]
+        ui.line("{} release code installed {} | available {}".format(
+            name, record.get("version", "core fallback") if record else "core fallback", available))
+        if action == "check" or (record and library.version(record["version"]) >= library.version(available)):
+            return
+        if ui.confirm("Install this feature's release code? Running services and settings remain unchanged. "
+                      "Use the feature's Update action to apply it to an installed service."):
+            if library.install_module(manager, bootstrap, name, release):
+                ui.status("OK", "Feature release code verified and installed.")
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("FAIL", "Component release operation did not complete.")
+        ui.status("WARN", str(error))
 
 
 def _read_managed_registry(app_root, bootstrap):
@@ -718,7 +851,8 @@ def _helixscreen_plan(ui):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         bootstrap = _load_operation_engine(root)
         registry = _read_managed_registry(root, bootstrap)
-        plan = _verified_core_component(root, bootstrap, registry, "scripts/stock-first-helixscreen-plan.py")
+        plan = _verified_core_component(root, bootstrap, registry, "scripts/stock-first-helixscreen-plan.py",
+                                        module="helixscreen")
         ui.line("Use the independent Linux x86_64 desktop installation. The native screen stays unchanged.")
         ui.line("Download the official HelixScreen v1.1.4 desktop ZIP on the desktop.")
         ui.line("Copy tools/helixscreen_remote_plan.py from this project to that desktop.")
@@ -741,7 +875,8 @@ def _helixscreen_plan(ui):
 def _entware_action(ui, app_root, bootstrap):
     try:
         registry = _read_managed_registry(app_root, bootstrap)
-        entware = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-entware.py")
+        entware = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-entware.py",
+                                           module="entware")
         recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         feature = registry["features"].get("entware")
@@ -785,7 +920,8 @@ def _companion_action(ui, app_root, bootstrap, feature, selected=None):
         service = component("scripts/stock-first-feature-service.py")
         recovery = component("scripts/stock-first-recovery.py")
         package = component("scripts/stock-first-companion-package.py")
-        companions = component("scripts/stock-first-companions.py")
+        companions = _verified_core_component(app_root, bootstrap, registry,
+                                              "scripts/stock-first-companions.py", module=feature)
         state = registry["features"].get(feature, {}).get("transaction_state", "absent")
         action = _choose_frontend_action(ui, feature, state, selected)
         if action in (None, "cancel"):
@@ -840,9 +976,23 @@ def _github_action(ui, app_root, bootstrap):
         registry = _read_managed_registry(app_root, bootstrap)
         def component(path):
             return _verified_core_component(app_root, bootstrap, registry, path)
-        gh = component("scripts/stock-first-github-backup.py")
-        formats = component("scripts/stock-first-backup-formats.py")
-        entware = component("scripts/stock-first-entware.py")
+        def release_files():
+            sources = {
+                "server.py": ("github-backup", "scripts/stock-first-github-backup.py"),
+                "lib/git-backup.py": ("github-backup", "scripts/stock-first-git-backup.py"),
+                "lib/formats.py": ("github-backup", "scripts/stock-first-backup-formats.py"),
+                "lib/entware.py": ("entware", "scripts/stock-first-entware.py"),
+                "lib/config-backup.py": ("config-backup", "scripts/stock-first-config-backup.py"),
+            }
+            result = {}
+            for name, (owner, relative) in sources.items():
+                path = _feature_component_path(app_root, bootstrap, registry, owner, relative)
+                with open(path, "rb") as stream:
+                    result[name] = stream.read()
+            return result
+        gh = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-github-backup.py", module="github-backup")
+        formats = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-backup-formats.py", module="github-backup")
+        entware = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-entware.py", module="entware")
         recovery = component("scripts/stock-first-recovery.py")
         service = component("scripts/stock-first-feature-service.py")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -850,9 +1000,9 @@ def _github_action(ui, app_root, bootstrap):
         action = "setup"
         if feature:
             ui.line("GitHub backup actions: setup, backup, history, recover, preferences, automatic, "
-                    "disable, settings, disconnect, cancel")
+                    "disable, settings, update, disconnect, cancel")
             action = _read_feature_action(ui, ("setup", "backup", "history", "recover", "preferences",
-                                                "automatic", "disable", "settings", "disconnect"))
+                                                "automatic", "disable", "settings", "update", "disconnect"))
         if action in (None, "cancel"):
             return
         if action == "disable":
@@ -866,6 +1016,40 @@ def _github_action(ui, app_root, bootstrap):
                 life = service.FluiddLifecycle(app_root, manager)
                 if life.remove():
                     ui.status("OK", "Connection removed. Local and remote history remain.")
+            return
+        if action == "update":
+            manager._verify_feature_scope("github-backup")
+            code = release_files()
+            files = {}
+            for entry in feature["owned_paths"]:
+                relative = entry["path"]
+                with open(os.path.join(app_root, *relative.split("/")), "rb") as stream:
+                    data = stream.read()
+                files[relative] = (data, entry["sha256"], entry["mode"])
+            for name, data in code.items():
+                files["features/github-backup/" + name] = (data, hashlib.sha256(data).hexdigest(), 0o600)
+            old = {e["path"]: (e["sha256"], e["mode"]) for e in feature["owned_paths"]}
+            if old == {path: (value[1], value[2]) for path, value in files.items()}:
+                ui.status("INFO", "The backup service already uses this release code.")
+                return
+            if not ui.confirm("Update only the installed GitHub backup service code? "
+                              "Connection settings and credentials will be preserved."):
+                return
+            with service.feature_profile("github-backup"):
+                life = service.FluiddLifecycle(app_root, manager)
+                active = feature["transaction_state"] == "active"
+                if active and not life.disable(confirm=lambda _message: True):
+                    return
+                try:
+                    manager.transact_static_feature("update", "github-backup", files=files,
+                        version=feature["version"], confirm=lambda _message: True)
+                except BaseException:
+                    if active:
+                        life.activate(confirm=lambda _message: True)
+                    raise
+                if active:
+                    life.activate(confirm=lambda _message: True)
+            ui.status("OK", "Backup service code updated; private settings were preserved.")
             return
         if action in ("setup", "settings"):
             ent = registry["features"].get("entware")
@@ -899,13 +1083,7 @@ def _github_action(ui, app_root, bootstrap):
                            if old_config and k in old_config})
             values = {"settings.json": json.dumps(gh.settings(config), sort_keys=True).encode(),
                       "credentials.json": json.dumps({"token": token}).encode()}
-            source = os.path.join(app_root, "scripts", "stock-first-github-backup.py")
-            with open(source, "rb") as stream:
-                values["server.py"] = stream.read()
-            entry = next(e for e in registry["features"][bootstrap.CORE_FEATURE_ID]["owned_paths"]
-                         if e["path"] == "scripts/stock-first-github-backup.py")
-            if hashlib.sha256(values["server.py"]).hexdigest() != entry["sha256"]:
-                raise ValueError("Backup service source changed.")
+            values.update(release_files())
             identity = hashlib.sha256(b"stock-first-github-backup-v1").hexdigest()
             values["manifest.json"] = json.dumps({"schema": 1, "version": "1.0.0",
                                                    "package_sha256": identity}).encode()
@@ -950,7 +1128,8 @@ def _github_action(ui, app_root, bootstrap):
 
         udisk = os.path.dirname(app_root)
         if action == "preferences":
-            backup = component("scripts/stock-first-config-backup.py")
+            backup = _verified_core_component(app_root, bootstrap, registry,
+                "scripts/stock-first-config-backup.py", module="config-backup")
             ui.line("Backup mode: readable, encrypted, or both.")
             mode = _read_feature_action(ui, ("readable", "encrypted", "both"))
             if mode not in ("readable", "encrypted", "both"):
@@ -1003,8 +1182,10 @@ def _github_action(ui, app_root, bootstrap):
             gh.preferences(config, formats)
             if not ui.confirm("Create the selected local backups and upload them to your private GitHub repository?"):
                 return
-            backup = component("scripts/stock-first-config-backup.py")
-            git = component("scripts/stock-first-git-backup.py")
+            backup = _verified_core_component(app_root, bootstrap, registry,
+                "scripts/stock-first-config-backup.py", module="config-backup")
+            git = _verified_core_component(app_root, bootstrap, registry,
+                "scripts/stock-first-git-backup.py", module="github-backup")
             baseline = component("scripts/integrity/stock-baseline.py")
             result = gh.run_backup_v2(app_root, bootstrap, recovery, backup, git, entware, baseline, formats)
             for key, value in sorted(result.items()):
@@ -1014,7 +1195,8 @@ def _github_action(ui, app_root, bootstrap):
             origin = _read_feature_action(ui, ("local", "local-encrypted", "readable", "encrypted", "legacy"))
             if origin not in ("local", "local-encrypted", "readable", "encrypted", "legacy"):
                 return
-            git = component("scripts/stock-first-git-backup.py")
+            git = _verified_core_component(app_root, bootstrap, registry,
+                "scripts/stock-first-git-backup.py", module="github-backup")
             if origin == "local":
                 entries = git.github_history(udisk)
                 commits = [e["commit"] for e in entries]
@@ -1059,10 +1241,12 @@ def _github_action(ui, app_root, bootstrap):
                 identity = (ui._read() or "").strip()
                 if not identity or not os.path.isabs(identity) or os.path.commonpath((identity, udisk)) == udisk:
                     raise ValueError("Keep the recovery identity outside backup storage.")
-                files = formats.archive_files(formats.decrypt(ciphertext, identity, age),
-                                              component("scripts/stock-first-config-backup.py"))
+                backup = _verified_core_component(app_root, bootstrap, registry,
+                    "scripts/stock-first-config-backup.py", module="config-backup")
+                files = formats.archive_files(formats.decrypt(ciphertext, identity, age), backup)
             if ui.confirm("Import these verified files for selective review in Option 20? No native files will change."):
-                backup = component("scripts/stock-first-config-backup.py")
+                backup = _verified_core_component(app_root, bootstrap, registry,
+                    "scripts/stock-first-config-backup.py", module="config-backup")
                 baseline = component("scripts/integrity/stock-baseline.py")
                 path = gh.import_review_files(files, udisk, backup, baseline._rename_noreplace)
                 ui.status("OK", "Private review archive created: " + path)
@@ -1094,7 +1278,7 @@ def _shaper_analysis_action(ui, app_root, bootstrap):
         registry = bootstrap.load_json_unique(registry_path)
         bootstrap.validate_registry_data(registry, app_root, verify_files=False)
         analysis = _verified_core_component(
-            app_root, bootstrap, registry, "scripts/stock-first-shaper-analysis.py")
+            app_root, bootstrap, registry, "scripts/stock-first-shaper-analysis.py", module="input-shapers")
         names = analysis.list_exports()
         if not names:
             ui.status("WARN", "No supported existing Klipper PSD exports were found in /tmp.")
@@ -1151,7 +1335,7 @@ def _config_backup_action(ui, app_root, bootstrap, versioned=False):
             registry = bootstrap.load_json_unique(registry_path)
             bootstrap.validate_registry_data(registry, app_root, verify_files=False)
             backup = _verified_core_component(
-                app_root, bootstrap, registry, "scripts/stock-first-config-backup.py")
+                app_root, bootstrap, registry, "scripts/stock-first-config-backup.py", module="config-backup")
             recovery = _verified_core_component(
                 app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
             baseline = _verified_core_component(
@@ -1204,7 +1388,9 @@ def _config_restore_review_action(ui, app_root, bootstrap):
             registry = bootstrap.load_json_unique(registry_path)
             bootstrap.validate_registry_data(registry, app_root, verify_files=False)
             def component(relative):
-                return _verified_core_component(app_root, bootstrap, registry, relative)
+                owner = {"scripts/stock-first-config-backup.py": "config-backup",
+                         "scripts/stock-first-config-restore.py": "config-restore"}.get(relative)
+                return _verified_core_component(app_root, bootstrap, registry, relative, module=owner)
             backup = component("scripts/stock-first-config-backup.py")
             restore = component("scripts/stock-first-config-restore.py")
             recovery = component("scripts/stock-first-recovery.py")
@@ -1509,11 +1695,12 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
                 files = {}
                 for name, source in sources.items():
                     relative = "scripts/stock-first-feature-payload/" + source
-                    path = service._core_owned_source(registry, app_root, relative)
-                    entry = bootstrap._registry_entry(app_root, relative)
+                    path = _feature_component_path(app_root, bootstrap, registry, "timelapse", relative)
                     with open(path, "rb") as stream:
                         data = stream.read()
-                    files["features/" + feature_id + "/" + name] = (data, entry["sha256"], 0o600)
+                    import hashlib
+                    files["features/" + feature_id + "/" + name] = (
+                        data, hashlib.sha256(data).hexdigest(), 0o600)
                 if not ui.confirm(action.capitalize() + " standalone Timelapse and its frontend "
                                   "integration? Automatic capture and rendering are enabled by default."):
                     return _NO_STATE_CHANGE
@@ -1579,8 +1766,8 @@ def _camera_action(ui, app_root, bootstrap, selected=None):
                 printer_host = bootstrap.detect_ip_address()
                 if not printer_host or printer_host == "UNKNOWN":
                     raise RuntimeError("The printer network address could not be verified.")
-                binary = "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm"
-                result = lifecycle.install_and_activate(binary, printer_host=printer_host)
+                result = _install_pinned_frontend(ui, app_root, bootstrap, registry, service,
+                    "camera", lifecycle, printer_host=printer_host)
             else:
                 _native_feature_preflight(ui, app_root, bootstrap, manager)
                 result = lifecycle.activate()
@@ -1589,7 +1776,12 @@ def _camera_action(ui, app_root, bootstrap, selected=None):
             printer_host = bootstrap.detect_ip_address()
             if not printer_host or printer_host == "UNKNOWN":
                 raise RuntimeError("The printer network address could not be verified.")
-            binary = "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm"
+            relative = "features/camera/go2rtc_linux_arm"
+            entries = [item for item in feature.get("owned_paths", []) if item["path"] == relative]
+            binary = os.path.join(app_root, *relative.split("/"))
+            bootstrap.reject_symlink_components(binary)
+            if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
+                raise RuntimeError("The installed camera binary differs from ownership.")
             result = lifecycle.update(binary, printer_host=printer_host)
         elif action == "disable":
             result = lifecycle.disable(confirm=ui.confirm)
@@ -1646,7 +1838,8 @@ def _fluidd_action(ui, app_root, bootstrap, selected=None):
             archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
             if action == "install":
                 _fluidd_native_preflight(ui, app_root, bootstrap, manager)
-                result = lifecycle.install_and_activate(archive)
+                result = _install_pinned_frontend(ui, app_root, bootstrap, verified, service,
+                                                  "fluidd", lifecycle)
             else:
                 result = lifecycle.activate()
         elif action == "update":
@@ -1711,7 +1904,8 @@ def _mainsail_action(ui, app_root, bootstrap, selected=None):
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
             if action == "install":
                 _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
-                result = lifecycle.install_and_activate(archive)
+                result = _install_pinned_frontend(ui, app_root, bootstrap, verified, service,
+                                                  "mainsail", lifecycle)
             else:
                 result = lifecycle.activate()
         elif action == "update":

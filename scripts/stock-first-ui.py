@@ -50,11 +50,11 @@ FEATURES = {
     16: "Mobileraker Companion", 17: "GitHub Configuration Backup",
     19: "Backup Klipper configuration", 20: "Prepare selective configuration restore",
     24: "View Klipper log", 25: "View Moonraker log", 26: "Show installed features",
-    27: "Check add-on updates", 28: "Audit Moonraker configuration",
+    27: "Manage Helper Script releases", 28: "Audit Moonraker configuration",
     29: "K2 Plus Firmware Inspector",
 }
-FEATURES[31] = "Revert to Stock Creality"
-FEATURES[32] = "Complete Uninstall"
+FEATURES[31] = "Disable All Add-ons (Stock Mode)"
+FEATURES[32] = "Uninstall Helper Script and Restore Stock"
 
 
 def _is_tty(stream):

@@ -1,0 +1,13 @@
+{
+  "archive": "input-shapers-1.0.0.zip",
+  "archive_sha256": "e9b05d6b2c633544d8b6b99724ef55b839956d95d7517a79526875873fb8d8be",
+  "archive_size": 4350,
+  "component": "input-shapers",
+  "files": {
+    "scripts/stock-first-shaper-analysis.py": "b9ee27a544f6355f5bd6ba837086d164ffa92aefb24196d4b8cbfc2bb8611a89"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

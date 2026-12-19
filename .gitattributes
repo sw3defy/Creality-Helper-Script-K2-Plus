@@ -1,4 +1,9 @@
 *.sh text eol=lf
 *.py text eol=lf
 *.c text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.template text eol=lf
 candidate-packages/** export-ignore

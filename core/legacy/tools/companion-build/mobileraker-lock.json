@@ -1,0 +1,13 @@
+{
+  "certifi-2026.11.20-py3-none-any.whl": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+  "charset_normalizer-2.0.12-py3-none-any.whl": "6881edbebdb17b39b4eaaa821b438bf6eddffb4468cf344f09f89def34a8b1df",
+  "coloredlogs-15.0.1-py2.py3-none-any.whl": "612ee75c546f53e92e70049c9dbfcc18c935a2b9a53b66085ce9ef6a6e5c0934",
+  "humanfriendly-10.1-py2.py3-none-any.whl": "4b81ab6caae69668d04ba85f5446bf193a96e98ecc585ed211043892e912ac87",
+  "idna-3.22-py3-none-any.whl": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+  "pillow-11.3.0-cp311-cp311-linux_armv7l.whl": "9df4b711bd040ebfbef1c3acfe01b4d5521763a965bc7e3c59f0527714c776f0",
+  "python_dateutil-4.0.0-py3-none-any.whl": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c",
+  "requests-2.26.0-py2.py3-none-any.whl": "6c1246513ecd5ecd4528a0906f910e8f0f9c6b8ec72030dc9fd154dc1a6efd24",
+  "tzdata-2026.6-py2.py3-none-any.whl": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec",
+  "urllib3-1.26.20-py2.py3-none-any.whl": "0ed14ccfbf1c30a9072c7ca157e4319b70d65f623e91e7b32fadb2853431016e",
+  "websockets-10.1-cp311-cp311-linux_armv7l.whl": "4cefc9d47092de5188befc99c40cb77e3572683c200d071923c13f655c5f3307"
+}

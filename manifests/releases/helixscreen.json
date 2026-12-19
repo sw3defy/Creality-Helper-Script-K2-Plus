@@ -1,0 +1,13 @@
+{
+  "archive": "helixscreen-1.0.0.zip",
+  "archive_sha256": "49a08079fc73f59e9136090e95d7549f17f55f4576b7ab7d3a0e8ad560ef379b",
+  "archive_size": 3230,
+  "component": "helixscreen",
+  "files": {
+    "scripts/stock-first-helixscreen-plan.py": "82e182dec235184a36b8b6d0d1c368e1d6e5545f1d0ed49b0d645f6d5d0a435e"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

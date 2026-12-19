@@ -1,0 +1,13 @@
+{
+  "archive": "config-backup-1.0.0.zip",
+  "archive_sha256": "63d74814985b411407e11dbea7f8be3380e4147cd33677f8b70a8daafcbf59b4",
+  "archive_size": 3373,
+  "component": "config-backup",
+  "files": {
+    "scripts/stock-first-config-backup.py": "3cd95ab88be9a5740ba2962d1b6749ee4a82ca1d289962400c28aa41984194ff"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

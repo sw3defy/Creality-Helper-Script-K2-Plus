@@ -1,0 +1,14 @@
+{
+  "archive": "octoeverywhere-1.0.0.zip",
+  "archive_sha256": "f9b98d0ef6a913644e9f8a21f20ae8b42140f93c9526fd7372435a11b4cbad28",
+  "archive_size": 4035,
+  "component": "octoeverywhere",
+  "files": {
+    "scripts/companion-octoeverywhere-lock.json": "b82dce0dcec9fa4584d5c836301bef2569f63efee1eabc35650ce5f79d9c32bf",
+    "scripts/stock-first-companions.py": "8afe6ef1c195a18fd17f21d12f96a42066ac2a80492186023a4a1f96446de25d"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

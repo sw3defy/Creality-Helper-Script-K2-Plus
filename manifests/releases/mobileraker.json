@@ -1,0 +1,14 @@
+{
+  "archive": "mobileraker-1.0.0.zip",
+  "archive_sha256": "9492b299e2a78ba2d63fdf44c109a525a60c68b0c7e2f052e11ecb0cf0474dc0",
+  "archive_size": 3501,
+  "component": "mobileraker",
+  "files": {
+    "scripts/companion-mobileraker-lock.json": "6b99e431a6c4553be9d6e9e8046d31836c738bfcae5e1eacf700b257c9b8c8b1",
+    "scripts/stock-first-companions.py": "8afe6ef1c195a18fd17f21d12f96a42066ac2a80492186023a4a1f96446de25d"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

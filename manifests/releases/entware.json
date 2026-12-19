@@ -1,0 +1,13 @@
+{
+  "archive": "entware-1.0.0.zip",
+  "archive_sha256": "ae36e540aea70adfabace2b01c1cd54129da8580fc888821f4e169e2100a5d58",
+  "archive_size": 4872,
+  "component": "entware",
+  "files": {
+    "scripts/stock-first-entware.py": "2d39d0483d05dae3bf5e4b5f14d2336eeb4fbf6022655a5f3a2afd61e36cea9d"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

@@ -767,7 +767,7 @@ def serve(run, read_settings, *, fingerprint=None, sleep=time.sleep, clock=time.
 
 
 def _service_main(root):
-    """Load only registered core components; this entry point has no machine commands."""
+    """Load the installed backup's verified code, never a pending release."""
     import importlib.util
     def load(path, name):
         spec = importlib.util.spec_from_file_location(name, path)
@@ -784,6 +784,23 @@ def _service_main(root):
         return value
     def component(relative):
         value = registry()
+        libraries = {"scripts/stock-first-config-backup.py": "lib/config-backup.py",
+                     "scripts/stock-first-git-backup.py": "lib/git-backup.py",
+                     "scripts/stock-first-backup-formats.py": "lib/formats.py",
+                     "scripts/stock-first-entware.py": "lib/entware.py"}
+        owned = {e["path"]: e for e in value["features"].get("github-backup", {}).get("owned_paths", [])}
+        paths = {name: "features/github-backup/" + path for name, path in libraries.items()}
+        if any(path in owned for path in paths.values()):
+            if not all(path in owned for path in paths.values()):
+                raise RuntimeError("Installed backup support is incomplete.")
+            if relative in paths:
+                path = paths[relative]
+                absolute = os.path.join(root, *path.split("/"))
+                core.reject_symlink_components(absolute)
+                core.secure_file(absolute)
+                if core._registry_entry(root, path) != owned[path]:
+                    raise RuntimeError("Installed backup support differs from ownership.")
+                return load(absolute, "sf_" + relative.replace("/", "_"))
         entries = [e for e in value["features"][core.CORE_FEATURE_ID]["owned_paths"]
                    if e["path"] == relative]
         core.reject_symlink_components(os.path.join(root, *relative.split("/")))

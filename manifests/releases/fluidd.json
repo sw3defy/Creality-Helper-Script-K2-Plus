@@ -1,0 +1,13 @@
+{
+  "archive": "fluidd-1.0.0.zip",
+  "archive_sha256": "32269fa98441947d9dc436a5282adbae438b55e45c521c52eeb185c54f5db95f",
+  "archive_size": 9717,
+  "component": "fluidd",
+  "files": {
+    "scripts/stock-first-feature-payload/fluidd-server.py": "b70f267d9adbb21148257fe38d14805334135f0cd47653f48ffbacca711717eb"
+  },
+  "minimum_core": "0.3.85-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

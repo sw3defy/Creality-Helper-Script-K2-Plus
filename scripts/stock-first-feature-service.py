@@ -1176,6 +1176,18 @@ def _core_owned_source(registry, app_root, relative, *, verify_content=True):
     return path
 
 
+def _feature_release_source(registry, app_root, component, relative):
+    """Use independently installed release code only for feature publication.
+
+    Recovery and native route helpers continue using _core_owned_source.
+    """
+    core = _load_bootstrap_module(app_root)
+    library = _import(_core_owned_source(registry, app_root, "scripts/stock-first-modular.py"),
+                      "stock_first_modular")
+    return (library.resolve(app_root, core, registry, component, relative) or
+            _core_owned_source(registry, app_root, relative))
+
+
 def _write_lifecycle_journal(bootstrap, udisk_root, data):
     path = os.path.join(udisk_root, LIFECYCLE_JOURNAL)
     if os.path.lexists(path):
@@ -1625,7 +1637,7 @@ def _retained_frontend_component(app_root, bootstrap, registry):
             any(entries[FEATURE_REL + "/www/" + name]["sha256"] != digest
                 for name, digest in manifest["files"].items())):
         raise FeatureError("The installed frontend assets differ from their ownership manifest")
-    source = _core_owned_source(registry, app_root, RECOVERY_SERVER_REL)
+    source = _feature_release_source(registry, app_root, FEATURE_ID, RECOVERY_SERVER_REL)
     with open(source, "rb") as stream:
         data = stream.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES or entries[SERVER_REL]["mode"] != 0o600:
@@ -3130,8 +3142,8 @@ class FluiddLifecycle:
         registry_path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
         if FEATURE_ID in registry["features"]:
             raise FeatureError("Fluidd is already installed; use its verified update flow")
-        server_source = _core_owned_source(
-            registry, self.app_root, RECOVERY_SERVER_REL)
+        server_source = _feature_release_source(
+            registry, self.app_root, FEATURE_ID, RECOVERY_SERVER_REL)
         files = prepare_fluidd_files(
             archive_path, expected_sha256, server_source=server_source)
         feature_metadata = (fluidd_presentation_metadata(files, self.app_root)
@@ -3232,8 +3244,8 @@ class FluiddLifecycle:
                 feature = registry["features"].get(FEATURE_ID)
                 if not feature:
                     raise FeatureError("Mainsail is not installed")
-                server_source = _core_owned_source(
-                    registry, self.app_root, RECOVERY_SERVER_REL)
+                server_source = _feature_release_source(
+                    registry, self.app_root, FEATURE_ID, RECOVERY_SERVER_REL)
                 files = prepare_fluidd_files(
                     archive_path, expected_sha256, server_source=server_source)
                 if _feature_payload_matches_registry(
@@ -3250,8 +3262,8 @@ class FluiddLifecycle:
                 return False
         try:
             if files is None:
-                server_source = _core_owned_source(
-                    registry, self.app_root, RECOVERY_SERVER_REL)
+                server_source = _feature_release_source(
+                    registry, self.app_root, FEATURE_ID, RECOVERY_SERVER_REL)
                 files = prepare_fluidd_files(
                     archive_path, expected_sha256, server_source=server_source)
             # An active Full Fluidd presentation overlays /usr/share/fluidd.
@@ -3358,8 +3370,8 @@ class CompanionLifecycle(FluiddLifecycle):
     def _publish(self, action, registry, *, confirm=None, api_key=None):
         import tempfile
         package = _companion_package(self.app_root, registry)
-        companion_path = _core_owned_source(
-            registry, self.app_root, "scripts/stock-first-companions.py")
+        companion_path = _feature_release_source(
+            registry, self.app_root, FEATURE_ID, "scripts/stock-first-companions.py")
         companions = _import(companion_path, "stock_first_companion_plan")
         if not package.compatible():
             raise FeatureError("The pinned companion requires ARMv7 Linux with glibc 2.29 or newer.")
@@ -3372,7 +3384,11 @@ class CompanionLifecycle(FluiddLifecycle):
                 "{} connects to its external service when enabled. {} the pinned companion "
                 "and preserve native Moonraker configuration?".format(FEATURE_LABEL, action.capitalize())):
             return False
-        source = lambda relative: _core_owned_source(registry, self.app_root, relative)
+        def source(relative):
+            if relative in ("scripts/stock-first-companions.py",
+                            "scripts/companion-" + FEATURE_ID + "-lock.json"):
+                return _feature_release_source(registry, self.app_root, FEATURE_ID, relative)
+            return _core_owned_source(registry, self.app_root, relative)
         if action == "update" and package.installed_package_matches(
                 FEATURE_ID, registry, companions, source):
             # A matching manifest is only a candidate for reuse. Verify the
@@ -3459,8 +3475,8 @@ class CameraLifecycle(FluiddLifecycle):
         }
         result = {}
         for name, payload in mapping.items():
-            source = _core_owned_source(
-                registry, self.app_root,
+            source = _feature_release_source(
+                registry, self.app_root, "camera",
                 "scripts/stock-first-feature-payload/" + payload)
             data = read_file(source)
             if len(data) > MAX_FILE_BYTES:

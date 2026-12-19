@@ -3217,3 +3217,12 @@ correction. [Scope and limitations](../v87-critical-path-correction.md).
 passed 715 tests on Python 3.15.2 and 3.9.25, with one optional skip each.
 The suites took 56.135 s and 69.581 s respectively. No physical acceptance
 or benchmark was performed.
+
+## Modular Git architecture — focused offline checks, 19 December 2026
+
+Seven focused Linux fixture tests passed in 0.005 s of test execution. They
+cover manifest and archive trust, ownership, scoped installation, Git fallback
+and pinned upstream staging. The canonical stock-zlib build and manifest check
+passed. These are development checks, with no printer contact. HFR remains 2/3;
+this is not a completed physical test assignment. CI results are recorded in
+the handover when published.
