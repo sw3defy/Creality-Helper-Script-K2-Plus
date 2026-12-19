@@ -1,3 +1,10 @@
+## Core 0.3.82-dev / recovery v85 — offline
+
+Changed core updates to publish only changed owned files under a durable,
+independently recoverable journal. Preserve installed add-on trees and verify
+the native Fluidd view and bind without scanning its public payload. The v84
+installation remains in place. [Design and limits](docs/core-only-transactions-v85.md).
+
 ## v84 guarded installation
 
 Core 0.3.81-dev / recovery v84 is installed. The [installation record](docs/v84-installation.md) records the successful update and timing failure.

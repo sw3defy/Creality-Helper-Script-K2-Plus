@@ -1,3 +1,11 @@
+## v85 core-only publication
+
+Keep the installation root and optional feature trees stable. Journal and
+publish only changed core files and the ownership registry, with independent
+recovery and live native checks. Verify the native Fluidd view and exact bind
+during core updates; retain full public payload checks for Fluidd operations
+and explicit audits. See the [design](../core-only-transactions-v85.md).
+
 ## v84 guarded transaction reuse
 
 Use live file and directory identities within the locked transaction to recheck the owned tree without another recursive inventory. Reflink only verified unchanged core files, with independent inodes and normal-copy fallback. Retain the atomic root exchange and independent recovery.

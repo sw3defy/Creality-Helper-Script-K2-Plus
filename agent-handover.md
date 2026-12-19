@@ -1,9 +1,11 @@
 # Active writer — Codex
 
-- Assignment: fundamentally separate core updates from installed add-on payloads.
-- Base: development/stock-first, c5a0a4ec26004955100edb6e0cdd7286770804c9.
-- Installed v84 remains untouched; offline source and focused verification only.
-- Codex writer slot claimed.
+- Assignment: core-only publication and scoped native verification for v85.
+- Installed baseline remains 0.3.81-dev / v84. No printer contact is authorized.
+- Focused Linux tests passed for the new core transaction and native route scope.
+- Source is being published; candidate packaging, CI and public documentation
+  remain pending. HFR remains 2/3.
+- Codex writer slot remains claimed until publication is verified.
 
 # Handover — v84 installed, writer released
 

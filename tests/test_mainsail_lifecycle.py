@@ -473,6 +473,34 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         reference_module.validate_reference.assert_not_called()
         self.assertEqual(mount_module.tree_digest.call_count, 2)
 
+    def test_core_update_checks_native_fluidd_view_without_scanning_addon(self):
+        presentation = {
+            "schema": 1, "native_root": "/usr/share/fluidd",
+            "native_view": "/mnt/UDISK/.stock-first-fluidd-native-view",
+            "target": "/usr/share/fluidd", "public_source": "/tmp/stock-first-fluidd-" + "1" * 64,
+            "native_tree_sha256": "2" * 64, "public_tree_sha256": "3" * 64,
+            "package_sha256": "1" * 64, "reference_identity_sha256": "4" * 64,
+            "reference_manifest_sha256": "5" * 64,
+        }
+        mounts = mock.Mock()
+        mounts._read_mountinfo.return_value = "synthetic mountinfo"
+        mounts.mount_targets.side_effect = [[{"mount_options": "ro"}], [{"mount_options": "ro"}]]
+        mounts.tree_digest.return_value = "2" * 64
+        reference = mock.Mock()
+        reference.validate_reference_manifest.return_value = {
+            "manifest_sha256": "5" * 64, "firmware_identity_sha256": "4" * 64}
+        source = types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0, st_gid=0)
+        with mock.patch.object(integrity, "_load_owned_module", side_effect=[mounts, reference]), \
+                mock.patch.object(integrity.os, "lstat", return_value=source):
+            result = integrity.verify_fluidd_presentation(
+                {"transaction_state": "active", "presentation": presentation},
+                str(ROOT / "synthetic-app"), reference_scope="operation", core_update=True)
+        self.assertEqual(result, "active")
+        mounts.verify_bind.assert_called_once_with(presentation["public_source"],
+                                                   presentation["target"], read_only=True)
+        self.assertEqual(mounts.tree_digest.call_count, 2)
+        self.assertNotIn(mock.call(presentation["target"]), mounts.tree_digest.call_args_list)
+
     def test_incoming_package_reference_helper_accepts_safe_archive_mode_only(self):
         with tempfile.TemporaryDirectory(prefix="incoming-reference-helper-") as temp:
             helper = pathlib.Path(temp) / "reference_helper.py"

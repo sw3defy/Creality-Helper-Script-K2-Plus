@@ -1891,6 +1891,38 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        core_journal = os.path.join(self.udisk_root, self.bootstrap.CORE_UPDATE_JOURNAL)
+        if os.path.lexists(core_journal):
+            self.bootstrap.secure_file(core_journal, 0o600)
+            journal = self.bootstrap.load_json_unique(core_journal)
+            if isinstance(journal, dict) and journal.get("schema") == 4:
+                if independent_root is None:
+                    raise RecoveryError("Resume the core transaction from its retained independent recovery.")
+                library = os.path.join(self.udisk_root, "stock-reference")
+                key = journal.get("recovery_key")
+                if (journal.get("recovery_store") != self.bootstrap.RECOVERY_STORE or
+                        not isinstance(key, str) or
+                        self.bootstrap.retained_recovery_path(library, key) != independent_root):
+                    raise RecoveryError("The core transaction requires its exact retained recovery.")
+                with self.bootstrap.operation_lock(self.udisk_root):
+                    safe, reason = evaluate_static_uninstall_status(self.state_probe())
+                    healthy, native_reason = self.native_check()
+                    if not safe or not healthy:
+                        raise RecoveryError(reason if not safe else native_reason)
+                    if not self._verify_library_history():
+                        raise RecoveryError("The device-specific operation history failed verification.")
+                    self._load_reference_module(os.path.join(
+                        independent_root, "scripts", "stock-first-reference.py"))
+                    if not (confirm or self.ui.confirm)("Restore the previous verified core?"):
+                        return False
+                    if not self.bootstrap._recover_core_update_journal(
+                            self.udisk_root, self.app_root,
+                            lambda _path: self._run_checker_bundle(independent_root)):
+                        raise RecoveryError("The core transaction was not recovered.")
+                    self.ui.final_result("Core recovery verified",
+                                         "The previous core and native integrity were restored.",
+                                         success=True)
+                    return True
         if os.path.lexists(os.path.join(self.udisk_root, CONFIG_RESTORE_JOURNAL)):
             if independent_root is None:
                 raise RecoveryError("Resume the pending configuration restore from independent recovery.")

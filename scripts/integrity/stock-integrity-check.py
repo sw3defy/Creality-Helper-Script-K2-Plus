@@ -616,7 +616,8 @@ def reconcile_reference_scope(rom, firmware, active, worker_identity=None):
 def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
                                native_nginx_path="/etc/nginx/nginx.conf",
                                reference_scope="comprehensive", presentation_cache=None,
-                               mount_identity=None, manifest_cache=None):
+                               mount_identity=None, manifest_cache=None,
+                               core_update=False):
     """Return only exact, hash-verified procd additions in the ownership registry."""
     registry_path = os.path.join(app_root, "ownership-registry.json")
     try:
@@ -638,7 +639,8 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
                                        reference_scope=reference_scope,
                                        presentation_cache=presentation_cache,
                                        mount_identity=mount_identity,
-                                       manifest_cache=manifest_cache)
+                                       manifest_cache=manifest_cache,
+                                       core_update=core_update)
         if isinstance(feature, dict) and "nginx_route" in feature:
             if feature_id != "camera" or feature.get("version") != "1.9.15":
                 raise RuntimeError("Native nginx change has an unrecognized Helper Script owner")
@@ -861,7 +863,7 @@ def _presentation_tree_digest(root, expected, mounts, cache=None, mount_identity
 
 def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehensive",
                                presentation_cache=None, mount_identity=None,
-                               manifest_cache=None):
+                               manifest_cache=None, core_update=False):
     """Verify native Fluidd against its approved ROM tree through mount states."""
     presentation = feature.get("presentation")
     if not isinstance(presentation, dict) or set(presentation) != {
@@ -911,6 +913,8 @@ def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehens
             manifest = reference.validate_reference_manifest(reference_root, cache=manifest_cache)
     else:
         raise RuntimeError("Fluidd presentation reference scope is invalid")
+    if core_update and reference_scope != "operation":
+        raise RuntimeError("Core update requires operation-scoped native verification")
     if (manifest.get("manifest_sha256") != presentation["reference_manifest_sha256"] or
             manifest.get("firmware_identity_sha256") != identity):
         raise RuntimeError("Fluidd route does not match the approved device reference")
@@ -937,9 +941,19 @@ def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehens
         if "ro" not in set(view_records[0]["mount_options"].split(",")):
             raise RuntimeError("The preserved native Fluidd view is not read-only")
         if (tree_digest(presentation["native_view"], presentation["native_tree_sha256"]) !=
-                presentation["native_tree_sha256"] or
-                tree_digest(presentation["target"], presentation["public_tree_sha256"]) !=
-                presentation["public_tree_sha256"]):
+                presentation["native_tree_sha256"]):
+            raise RuntimeError("The active Fluidd presentation differs from its manifest")
+        if core_update:
+            # The core transaction never changes this add-on. Verify the exact
+            # read-only bind and its protected source, and fully check the
+            # preserved native view above. Content verification of the public
+            # add-on belongs to Fluidd operations and explicit audits.
+            source = os.lstat(presentation["public_source"])
+            if (not stat.S_ISDIR(source.st_mode) or source.st_uid != 0 or
+                    source.st_gid != 0 or source.st_mode & 0o022):
+                raise RuntimeError("The Fluidd presentation source is insecure")
+        elif (tree_digest(presentation["target"], presentation["public_tree_sha256"]) !=
+              presentation["public_tree_sha256"]):
             raise RuntimeError("The active Fluidd presentation differs from its manifest")
         return "active"
     if view_records:
@@ -1520,7 +1534,7 @@ def collect_scoped_rom_reference(firmware, cache=None):
 
 
 def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
-         presentation_cache=None, manifest_cache=None, timings=None):
+         presentation_cache=None, manifest_cache=None, timings=None, core_update=False):
     import time
     last_phase = time.monotonic()
 
@@ -1533,6 +1547,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
 
     argv = sys.argv if argv is None else argv
     operation_scoped = len(argv) == 6 and argv[5] == "--operation-scoped"
+    if core_update and not operation_scoped:
+        raise RuntimeError("Core update requires operation-scoped native verification")
     if len(argv) != (6 if operation_scoped else 5):
         raise RuntimeError(
             "Usage: checker.py baseline.json baseline.sha256 inventory.json inventory.sha256 [--operation-scoped]"
@@ -1611,7 +1627,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
         reference_scope="operation" if operation_scoped else "comprehensive",
         presentation_cache=presentation_cache if operation_scoped else None,
         mount_identity=mount_identity,
-        manifest_cache=manifest_cache if operation_scoped else None)
+        manifest_cache=manifest_cache if operation_scoped else None,
+        core_update=core_update)
     timelapse = registered_timelapse()
     if timelapse and timelapse["linked"]:
         registered_procd.add(timelapse["module"])

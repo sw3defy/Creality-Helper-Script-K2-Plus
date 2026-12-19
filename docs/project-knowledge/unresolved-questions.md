@@ -1,3 +1,10 @@
+## v85 physical acceptance
+
+A separately authorized single v84-to-v85 update is needed to establish
+target timing and recovery compatibility. Native protection and all mandatory
+gates remain in place. No physical deployment is authorized by the offline
+assignment. See the [acceptance boundary](../core-only-transactions-v85.md).
+
 ## v84 performance
 
 The complete update exceeded the limit. No further installation or performance testing is authorized by the installation assignment. Menu and feature timings were not measured separately.

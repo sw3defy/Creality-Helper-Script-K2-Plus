@@ -1,3 +1,11 @@
+# Creality K2 Plus Helper Script — Stock First development
+
+## Offline core-only candidate — Core 0.3.82-dev / recovery v85
+
+Core updates leave installed add-ons in place. The physical baseline remains
+0.3.81-dev / v84; target timing is unverified. [Architecture and evidence](docs/core-only-transactions-v85.md).
+Public installation remains disabled.
+
 ## Installed baseline — Core 0.3.81-dev / recovery v84
 
 The [guarded installation](docs/v84-installation.md) completed with feature states preserved. The 202.083-second update exceeded the 30-second limit. No retry was performed.
@@ -6,7 +14,6 @@ The [guarded installation](docs/v84-installation.md) completed with feature stat
 
 The consolidated candidate preserves the installed v82 baseline. See the [performance record](docs/project-wide-performance-v84.md) for changes, limitations and the required physical acceptance.
 
-# Creality K2 Plus Helper Script — Stock First development
 
 ## Offline performance candidate — Core 0.3.80-dev / recovery v83
 

@@ -23,13 +23,14 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.81-dev"
+APP_VERSION = "0.3.82-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
 CANDIDATE_DIR = "review-candidate"
 SOURCE_COMPONENTS = {
     "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
+    "scripts/stock-first-core-components.py": "scripts/stock-first-core-components.py",
     "scripts/stock-first-menu.sh": "bin/stock-first-menu.sh",
     "scripts/stock-first-start.sh": "bin/stock-first-start.sh",
     "scripts/stock-first-menu.py": "scripts/stock-first-menu.py",
@@ -243,9 +244,10 @@ def secure_directory(path, exact_mode=None):
 
 def secure_file(path, exact_mode=0o600):
     info = os.lstat(path)
+    mode = stat.S_IMODE(info.st_mode)
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or
-            info.st_gid != 0 or info.st_nlink != 1 or
-            stat.S_IMODE(info.st_mode) != exact_mode):
+            info.st_gid != 0 or info.st_nlink != 1 or mode & 0o022 or
+            (exact_mode is not None and mode != exact_mode)):
         raise RuntimeError("Owned file permissions or type are invalid")
 
 
@@ -598,12 +600,16 @@ def _stop_fluidd_supervisor_preserving_route(service, install_root, init_path,
     try:
         live = json.loads(ubus("list", {"name": name, "verbose": True}),
                           object_pairs_hook=_unique_json_object)
+        supervisors = service._find_fluidd_route_supervisors(
+            install_root, verify_executable_content=False)
+        # Recovery may resume after procd has already stopped this exact
+        # service. The route is checked by the caller before this helper.
+        if live == {} and not supervisors:
+            return
         instances = live[name]["instances"]
         if not isinstance(instances, dict) or len(instances) != 1:
             raise ValueError("ambiguous instances")
         instance = next(iter(instances.values()))
-        supervisors = service._find_fluidd_route_supervisors(
-            install_root, verify_executable_content=False)
         if (instance.get("command") != commands[0] or
                 instance.get("running") is not True or
                 type(instance.get("pid")) is not int or len(supervisors) != 1 or
@@ -661,6 +667,9 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
             return False
         secure_file(journal_path, exact_mode=0o600)
         journal = load_json_unique(journal_path)
+        if isinstance(journal, dict) and journal.get("schema") == 4:
+            _load_core_components()._load(_core_api(), udisk_root, install_root)
+            return True
         if (not isinstance(journal, dict) or set(journal) != {
                 "schema", "stage", "previous", "incoming", "feature_tree"} or
                 type(journal.get("schema")) is not int or journal["schema"] != 2 or
@@ -979,30 +988,39 @@ def manage_registered_addon_services(registry, action, *, install_root=None,
                               for name, error in failures)))
 
 
-def _core_update_affected_services(previous_registry, source_root):
-    """Return active services whose declared, independently loaded code changed."""
+# This exact transition changes only the supervisor's transaction guard.
+# Already running supervisors need no restart to adopt it on their next start.
+CORE_SERVICE_COMPATIBLE_HASHES = {
+    "scripts/stock-first-feature-service.py": {
+        ("ee14cbf64f676398397650ab4d87c8ccf61933837b7cf1f60a35759fe98f1fae",
+         "71527360c82fdbaab9445a4bc345b20dee0d65c599030f9ea2bab82204678911"),
+    },
+}
+
+
+def _affected_core_services(previous_registry, incoming_hashes):
     core = previous_registry.get("features", {}).get(CORE_FEATURE_ID)
     if not isinstance(core, dict) or not isinstance(core.get("owned_paths"), list):
         raise RuntimeError("The prior core registry cannot establish service dependencies")
-    installed = {item.get("path"): item.get("sha256")
-                 for item in core["owned_paths"] if isinstance(item, dict)}
+    installed = {item.get("path"): item.get("sha256") for item in core["owned_paths"]}
     affected = set()
-    for source_rel, service_ids in CORE_SERVICE_RUNTIME_IMPACTS.items():
-        target_rel = SOURCE_COMPONENTS.get(source_rel)
-        if target_rel is None or target_rel not in installed:
-            affected.update(service_ids)
+    for source, service_ids in CORE_SERVICE_RUNTIME_IMPACTS.items():
+        target = SOURCE_COMPONENTS.get(source)
+        before, after = installed.get(target), incoming_hashes.get(source)
+        if before == after and before is not None:
             continue
-        source_path = os.path.join(source_root, *source_rel.split("/"))
-        if (not os.path.isfile(source_path) or
-                sha256_file(source_path) != installed[target_rel]):
-            affected.update(service_ids)
-    active = {
-        feature_id for feature_id, feature in previous_registry.get("features", {}).items()
-        if feature_id in PROCD_FEATURE_RESOURCES and isinstance(feature, dict) and
-        feature.get("transaction_state") == "active"
-    }
+        if (before, after) in CORE_SERVICE_COMPATIBLE_HASHES.get(source, ()):
+            continue
+        affected.update(service_ids)
+    active = {name for name, feature in previous_registry["features"].items()
+              if name in PROCD_FEATURE_RESOURCES and feature.get("transaction_state") == "active"}
     return active.intersection(affected)
 
+
+def _core_update_affected_services(previous_registry, source_root):
+    hashes = {source: sha256_file(os.path.join(source_root, *source.split("/")))
+              for source in CORE_SERVICE_RUNTIME_IMPACTS}
+    return _affected_core_services(previous_registry, hashes)
 
 def _prepare_legacy_fluidd_presentation(source_root, install_root, registry,
                                          system_root="/", *,
@@ -1787,9 +1805,10 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v84"
+RECOVERY_STORE = "approved-recovery-v85"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
+    "scripts/stock-first-core-components.py",
     "scripts/stock-first-companion-package.py",
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
@@ -1842,7 +1861,8 @@ V79_RECOVERY_SUPPORT = frozenset((
 ))
 V80_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-backup-formats.py",))
 V82_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-companion-package.py",))
-V81_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - V82_RECOVERY_SUPPORT
+V84_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - frozenset(("scripts/stock-first-core-components.py",))
+V81_RETAINED_SUPPORT = V84_RETAINED_SUPPORT - V82_RECOVERY_SUPPORT
 V78_RECOVERY_SUPPORT = V81_RETAINED_SUPPORT - V79_RECOVERY_SUPPORT - V80_RECOVERY_SUPPORT
 V79_RETAINED_SUPPORT = V81_RETAINED_SUPPORT - V80_RECOVERY_SUPPORT
 V77_RECOVERY_SUPPORT = V78_RECOVERY_SUPPORT - V78_RESTORE_RECOVERY_SUPPORT
@@ -1896,7 +1916,8 @@ def verify_retained_recovery(path, key, build_fingerprint):
                V77_RECOVERY_SUPPORT if version < 78 else
                V78_RECOVERY_SUPPORT if version == 78 else
                V79_RETAINED_SUPPORT if version == 79 else
-               V81_RETAINED_SUPPORT if version < 82 else frozenset(RECOVERY_SUPPORT))
+               V81_RETAINED_SUPPORT if version < 82 else
+               V84_RETAINED_SUPPORT if version <= 84 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
@@ -2235,7 +2256,7 @@ def _sync_directory(path):
 
 
 def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
-                               rename_noreplace, *, verified_files=None):
+                               rename_noreplace, *, verified_files=None, source_paths=None):
     """Publish the complete recovery tree in one rename, leaving the source intact."""
     import shutil
     import tempfile
@@ -2272,10 +2293,12 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
     stage = tempfile.mkdtemp(prefix=".unpublished-", dir=parent)
     try:
         for relative, digest in files.items():
-            source = os.path.join(staged_install, relative)
+            source = (source_paths[relative] if source_paths is not None
+                      else os.path.join(staged_install, relative))
             dest = os.path.join(stage, relative)
             mode = 0o700 if relative in RECOVERY_SUPPORT else 0o600
-            secure_file(source, mode)
+            reject_symlink_components(source)
+            secure_file(source, None if source_paths is not None else mode)
             os.makedirs(os.path.dirname(dest), mode=0o700, exist_ok=True)
             fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
             try:
@@ -3675,6 +3698,9 @@ def _recover_core_update_journal(udisk_root, install, checker, *, feature=False,
         return False
     secure_file(path)
     journal = load_json_unique(path)
+    if not feature and isinstance(journal, dict) and journal.get("schema") == 4:
+        return _load_core_components().recover(_core_api(), udisk_root, install,
+                                               checker=checker, hook=recovery_hook)
     if feature and isinstance(journal, dict) and journal.get("schema") == 3:
         return _restore_component_feature_transaction(
             udisk_root, install, path, recovery_hook=recovery_hook)
@@ -3847,6 +3873,106 @@ def _resume_pending_camera_webcam_transaction(install, library, key,
     return True
 
 
+def _core_api():
+    import types
+    return sys.modules.get(__name__) or types.SimpleNamespace(**globals())
+
+
+def _load_core_components(root=None, expected_digest=None):
+    """Load the core transaction code from a verified package or recovery root."""
+    import types
+    root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "scripts", "stock-first-core-components.py")
+    reject_symlink_components(path)
+    secure_file(path, None)
+    data = read_bytes(path)
+    if expected_digest is not None and hashlib.sha256(data).hexdigest() != expected_digest:
+        raise RuntimeError("The core transaction implementation changed.")
+    module = types.ModuleType("stock_first_core_components")
+    module.__file__ = path
+    exec(compile(data, path, "exec", dont_inherit=True), module.__dict__)
+    return module
+
+
+def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logger,
+                        confirmation, verified_identity, preflight_result,
+                        recovery_package, source_digests, stock_session):
+    """Update core-owned paths without traversing or moving installed add-ons."""
+    if stock_session is None:
+        raise RuntimeError("The scoped core integrity session is unavailable.")
+    stock_session.core_update = True
+    components = _load_core_components(
+        source_root, source_digests["scripts/stock-first-core-components.py"])
+    pending = (FEATURE_UPDATE_JOURNAL, ".stock-first-feature-lifecycle.json",
+               PROCD_STATE_JOURNAL, ".stock-first-camera-nginx-transaction.json",
+               ".stock-first-camera-webcam-transaction.json", ".stock-first-recovery.json",
+               ".stock-first-config-restore-transaction.json")
+    if any(os.path.lexists(os.path.join(udisk_root, name)) for name in pending):
+        raise RuntimeError("Resolve the pending ownership transaction before updating the core.")
+    if os.path.lexists(os.path.join(udisk_root, CORE_UPDATE_JOURNAL)):
+        if not _recover_core_update_journal(udisk_root, install, None):
+            raise RuntimeError("The pending core transaction was not recovered.")
+    registry_path = os.path.join(install, REGISTRY_NAME)
+    reject_symlink_components(registry_path)
+    secure_file(registry_path, 0o600)
+    prior = load_json_unique(registry_path)
+    validate_registry_data(prior, install, verify_files=False)
+    if timelapse_pending(install, prior) or os.path.lexists(os.path.join(
+            udisk_root, ".stock-first-camera-webcam-transaction.json")):
+        raise RuntimeError("Resume pending feature recovery before updating the core.")
+    replacement, old, new, changed = components.prepare(
+        _core_api(), install, source_root, prior, source_digests)
+    services = _affected_core_services(prior, source_digests)
+    identity = _reference_context(source_root, udisk_root, system_root, preflight_result,
+                                  verified_identity=verified_identity)
+    _ref, library, key, identity = identity
+    if identity.get("build_fingerprint") != load_approved_identity(install).get("build_fingerprint"):
+        raise RuntimeError("The firmware identity changed after preflight.")
+    _validate_recovery_package_against_retained(
+        recovery_package, _installed_recovery_store(install), library, key,
+        identity["build_fingerprint"])
+    checker = os.path.join(source_root, "scripts", "integrity", "stock-integrity-check.py")
+    reference = os.path.join(install, *APPROVED_DIR.split("/"))
+    def stock_check(event):
+        return run_checker_file(checker, reference, print_output=False, logger=logger,
+                                event=event, operation_scoped=True, session=stock_session) == 0
+    if not _timed_step(ui, "Live stock integrity (operation-scoped)", stock_check,
+                       "core_pre_update_integrity"):
+        raise RuntimeError("Live stock integrity failed; update is blocked.")
+    if not (confirmation() if confirmation else ui.confirm(
+            "This will update the Creality K2 Plus Helper Script.\n"
+            "Your existing approved stock reference will be preserved.")):
+        ui.final_result("Operation cancelled", "The current installation remains unchanged.")
+        return install
+    # Publish independent recovery directly from the verified package and the
+    # unchanged approved reference. No feature payload is copied or inspected.
+    source_paths = {target: os.path.join(source_root, *source.split("/"))
+                    for source, target in SOURCE_COMPONENTS.items()}
+    for path in components._references(_core_api()):
+        source_paths[path] = os.path.join(install, *path.split("/"))
+    verified_files = {target: source_digests[source]
+                      for source, target in SOURCE_COMPONENTS.items()}
+    verified_files.update({path: old[path]["sha256"]
+                           for path in components._references(_core_api())})
+    _timed_step(ui, "Independent recovery publication", _publish_retained_recovery,
+                install, library, key, identity["build_fingerprint"],
+                _import_baseline(source_root)._rename_noreplace,
+                verified_files=verified_files, source_paths=source_paths)
+    def post_verify(registry, mount):
+        return (_update_mount_identity(install) == mount and
+                stock_check("core_post_update_integrity"))
+    def commit():
+        return _append_library_history(source_root, udisk_root, "core_update", {
+            "result": "verified", "version": APP_VERSION})
+    _timed_step(ui, "Scoped core publication and verification", components.publish,
+                _core_api(), udisk_root, install, source_root, prior, replacement,
+                old, new, changed, services, post_verify, commit=commit,
+                recovery_key=key, build_fingerprint=identity["build_fingerprint"])
+    ui.final_result("Update successful", "The approved stock reference was preserved.",
+                    success=True)
+    return install
+
+
 def _timed_step(progress_ui, timing_label, callable_obj, *args, **kwargs):
     """Report elapsed operation time without changing its result or exception."""
     started = time.monotonic()
@@ -3871,7 +3997,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         source_root, include_size=True)
     package_before, source_digests = _timed_step(
         ui, "Incoming component hashes", _source_package_digest, source_root,
-        return_records=True, verify_syntax=True, source_metadata_verified=True)
+        return_records=True, verify_syntax=False, source_metadata_verified=True)
     if _source_component_identity(source_root) != source_identity:
         raise RuntimeError("Incoming update package changed while hashing.")
     # Native identity inspection is independent of package syntax and metadata
@@ -3892,8 +4018,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             ui, "Incoming recovery-package consistency",
             _validate_recovery_package, source_root, check_syntax=True,
             source_digests=source_digests, source_metadata_verified=True)
-        # The bootstrap was compiled by the metadata check; the remaining
-        # code was syntax-checked from the same bytes used for its digest.
+        # The bootstrap is compiled with its metadata. Changed core files are
+        # syntax-checked while staging; the legacy path checks the full source.
         if identity is not None:
             verified_identity, elapsed = identity.result()
             ui.progress("[TIME] Concurrent native firmware identity: {:.3f} s".format(elapsed))
@@ -3919,6 +4045,18 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     if incoming_checker is None and post_install_checker is None and staged_checker is None:
         checker_rel = "scripts/integrity/stock-integrity-check.py"
         stock_session = ScopedStockCheckSession(source_root, source_digests[checker_rel])
+
+    # Explicit checker overrides are retained for legacy recovery fixtures.
+    # A pending camera-removal intent uses the existing cross-store migration.
+    camera_pending = os.path.lexists(os.path.join(
+        udisk_root, ".stock-first-camera-webcam-transaction.json"))
+    if (not camera_pending and incoming_checker is None and staged_checker is None and
+            post_install_checker is None):
+        return _update_core_scoped(
+            source_root, udisk_root, install, system_root, ui, logger, confirmation,
+            verified_identity, preflight_result, recovery_package, source_digests, stock_session)
+
+    _verify_source_syntax(source_root, bootstrap_checked=True)
 
     def check_with_incoming(path, event="incoming_integrity_check", *,
                             operation_scoped=False):
@@ -5004,6 +5142,7 @@ class ScopedStockCheckSession:
         self.reference_cache = {}
         self.presentation_cache = {}
         self.manifest_cache = {}
+        self.core_update = False
 
     def check(self, checker, args):
         if sha256_file(checker) != self.expected_digest:
@@ -5023,7 +5162,7 @@ class ScopedStockCheckSession:
                                         reference_cache=self.reference_cache,
                                         presentation_cache=self.presentation_cache,
                                         manifest_cache=self.manifest_cache,
-                                        timings=timings)
+                                        timings=timings, core_update=self.core_update)
             except Exception as error:
                 print("ERROR:", error)
                 code = 1

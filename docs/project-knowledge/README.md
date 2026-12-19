@@ -1,3 +1,10 @@
+## Offline core-only candidate — v85
+
+The installed 0.3.81-dev / v84 remains unchanged. The 0.3.82-dev / v85
+candidate keeps installed add-on trees in place during core updates.
+[Architecture and evidence](../core-only-transactions-v85.md) explain the
+remaining physical acceptance boundary.
+
 ## Installed v84
 
 The [guarded installation](../v84-installation.md) completed. The 202.083-second update exceeded the mandatory 30-second limit.

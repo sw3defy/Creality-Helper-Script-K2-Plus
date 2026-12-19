@@ -1,3 +1,10 @@
+## v85 performance remains unaccepted
+
+The v84 update took 202.083 s to the ready menu. The new core-only path has no
+physical timing evidence. The historical native pre/post phases alone totaled
+33.649 s, so the 30 s limit remains open. See the
+[measured evidence](../core-only-transactions-v85.md).
+
 ## v84 update timing
 
 The single authorized update reached the ready menu in 202.083 seconds, exceeding the 30-second limit. The installation was retained without retry.

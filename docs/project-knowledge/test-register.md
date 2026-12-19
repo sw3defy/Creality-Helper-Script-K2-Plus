@@ -1,3 +1,11 @@
+## v85 focused offline checks — 19 December 2026
+
+Isolated Linux fixtures passed four core transaction cases and one native
+Fluidd presentation scope case. They cover changed-file publication, untouched
+add-ons, restartable rollback, unexpected content and occupied destinations.
+No printer contact or new benchmark occurred. HFR remains 2/3 for this
+development-only assignment. The normal CI run covers the consolidated source.
+
 ## v84 installation — 19 December 2026
 
 One guarded update completed with the authorized identity and unchanged registered feature states. No additional tests were run. HFR remains 2/3. See [the installation record](../v84-installation.md).

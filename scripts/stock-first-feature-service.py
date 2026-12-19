@@ -304,6 +304,18 @@ def _core_update_runtime_root_is_verified(bootstrap, app_root):
         return True
     bootstrap.secure_file(path, exact_mode=0o600)
     journal = bootstrap.load_json_unique(path)
+    if isinstance(journal, dict) and journal.get("schema") == 4:
+        # A scoped update leaves feature trees in place. Permit a supervisor
+        # only after the complete core and incoming registry are published.
+        components = bootstrap._load_core_components()
+        _path, journal, _stage, _blobs, _before, after, _old, _new, _changed = (
+            components._load(bootstrap, udisk_root, app_root))
+        registry_path = os.path.join(app_root, bootstrap.REGISTRY_NAME)
+        bootstrap.secure_file(registry_path, 0o600)
+        if bootstrap.sha256_file(registry_path) != journal["incoming_registry"]:
+            return False
+        components.verify_core(bootstrap, app_root, after)
+        return True
     if (not isinstance(journal, dict) or set(journal) != {
             "schema", "stage", "previous", "incoming", "feature_tree"} or
             type(journal.get("schema")) is not int or journal["schema"] != 2 or

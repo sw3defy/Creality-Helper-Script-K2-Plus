@@ -1,3 +1,11 @@
+## v85 core-only source review
+
+The v84 trace recorded 44.535 s of whole-installation ownership processing,
+9.434 s of feature relocation and 10.935 s of relocated registry verification.
+The new source stages changed core paths only. Focused isolated Linux tests
+passed for publication, rollback and unknown-file protection. See the
+[architecture record](../core-only-transactions-v85.md). No printer contact.
+
 ## v84 installation — observed result
 
 The guarded update installed 0.3.81-dev / v84. The installed registry component digest matched, native readiness passed, registered feature states were preserved and no transaction journal remained. See [the installation record](../v84-installation.md).
