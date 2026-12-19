@@ -1,15 +1,40 @@
-# Active writer — Codex, v85 guarded installation
+# Handover — v85 installed, v86 offline candidate
 
-- Branch `development/stock-first`, starting commit
-  `84f1c691089e4434887091c6915b7abc97100021`. Checkout was clean and
-  matched the remote before this claim.
-- Owner authorizes one v84-to-v85 guarded update of source
-  `43041b9d27a2757dbb75ab54ddf91d331ef5d038`, archive SHA-256
-  `a84acb753083e28ec3120e137f0c9b9cf4d62830637efa6289786c859ec9b993`.
-- Standing idle report applies; live safety and native readiness gates remain
-  mandatory. No hardware commands, feature cycles or additional tests.
-- Next: guarded update once, retain timing evidence and publish the result.
-  Writer slot claimed until verification and handover are complete.
+- Branch `development/stock-first`. Source
+  `6586b87af3df881dd8840c04f31cff5663251c76`; candidate publication
+  `9b7afab0eb439b889d2671117e4c4047fbcdcfbf`. This is the final
+  documentation-only handover. Tracked, staged and untracked checkout was clean
+  before this handover update.
+- One authorized v84-to-v85 guarded update completed. Installed Core
+  0.3.82-dev / recovery v85, component digest
+  `d81aa6409e24b91794f36addfb1ff54a7012b7c6358fa4431e82f4a63980e870`.
+  Native readiness passed, registered feature states were unchanged, v84/v85
+  recovery was retained and no journal remained. No updater is active.
+- Update to ready menu 75.811 s; local preparation 20.181 s; transfer
+  0.771 s separately. Complete local time 95.992 s exceeds the 30 s limit.
+  [Installation evidence](docs/v85-installation.md). No repeat update,
+  feature cycle or hardware operation was performed.
+- Offline candidate Core 0.3.83-dev / recovery v86. Archive
+  `core-0.3.83-dev-6586b87af3df881dd8840c04f31cff5663251c76.zip`,
+  359,038 bytes, SHA-256
+  `5a7bd6a1f89d0c12ef385a7287be348ca6a7c83add38240df6c56635edf1ee49`.
+  Component digest
+  `a4b9b1a3f831e9a6a2d1f7f659c17a28ddf954df69642abc5d8ea898973c90be`.
+  [Design and limits](docs/core-only-transactions-v86.md). v86 is not installed
+  or physically timed.
+- [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50518425961)
+  passed 706 tests on both Python versions, one optional skip each. Initial CI
+  exposed stale synthetic recovery fixtures; corrected cases passed.
+  [README PR 35](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/35)
+  and [Web Wiki PR 18](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/18)
+  merged. GitHub Wiki published at `f1b9783e59cb51c8b527443cbb6996c4917cd439`;
+  [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50518686212)
+  passed and all 18 affected live pages showed the updated status.
+- HFR remains 2/3. Next action is separate owner authorization for one
+  guarded v86 update if desired. Preserve v85 and all existing add-ons.
+  The public installer remains disabled.
+
+The Codex writer slot is released.
 
 # Handover — v85 offline candidate, writer released
 
