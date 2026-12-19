@@ -1,3 +1,31 @@
+# Handover — modular Git migration candidate published
+
+- Writer: released. Branch `development/stock-first`; source
+  `02351fdf6043a6887f4558a1e2f35d87d2194f8f` is followed by this
+  documentation-only handover. No unrelated tracked, staged or untracked changes
+  were present. No tests, transactions or printer processes are active from this work.
+- [Development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.85-dev):
+  Core 0.3.85-dev / recovery v88. Archive `core-0.3.85-dev.zip`,
+  360,075 bytes, SHA-256
+  `b248a1e73ad794b0d8f14cba94ceefeb2dbc74a4f982d6017fe6d8af3d1c17f9`.
+  Component digest `6f79a2705223963a8ad59ae4e1a54b363a915270c121bbe022f5ec5052304c61`.
+  All 13 release assets were verified against local identities.
+- [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50543391821)
+  passed 723 tests on each Python version, one optional skip each.
+  Focused migration and Git-source checks passed. HFR remains 2/3.
+- GitHub Wiki published at `ac75220f68ddc00b2df4af2fd64de859035b1c55`.
+  [README PR 38](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/38)
+  and [Web Wiki PR 22](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/22)
+  merged. [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50543751988)
+  passed and the affected live pages were checked.
+- The reported installed baseline remains Core 0.3.84-dev / recovery v87.
+  No printer contact, deployment, hardware operation or new physical timing
+  measurement occurred. Public installation remains disabled.
+- Next action is separate owner review and authorization of the exact v88
+  migration. Target migration, feature application and timing remain unverified.
+
+The Codex writer slot is released.
+
 # Handover — modular Git architecture in progress
 
 - Writer: Codex. Branch `development/stock-first`, starting at

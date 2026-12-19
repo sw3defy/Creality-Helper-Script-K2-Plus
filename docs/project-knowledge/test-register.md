@@ -3226,3 +3226,15 @@ and pinned upstream staging. The canonical stock-zlib build and manifest check
 passed. These are development checks, with no printer contact. HFR remains 2/3;
 this is not a completed physical test assignment. CI results are recorded in
 the handover when published.
+
+## Modular migration publication — 19 December 2026
+
+[CI 50543391821](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50543391821)
+passed 723 tests on Python 3.9.25 and 3.15.2, one optional skip each,
+in 70.803 s and 79.038 s. Focused migration fixtures passed 23 tests in
+1.318 s; the final modular fixture set passed 8 in 0.004 s. The initial CI
+exposed canonical-path and synthetic baseline mismatches, corrected before the
+passing run. All 47 core manifest entries matched their actual Git blobs.
+The 13 published development assets matched local sizes and SHA-256 digests.
+No printer access, physical test or performance benchmark occurred. HFR remains
+2/3 because this was architecture development, not a physical test assignment.

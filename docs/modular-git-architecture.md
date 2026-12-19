@@ -82,3 +82,17 @@ mode and complete-uninstall behavior under their approved names. Native
 Creality, Moonraker, Klipper, CFS, camera, settings and recovery safeguards
 remain in force. The physical migration, independent feature lifecycle and
 mandatory timing limits require a separate authorized target acceptance.
+
+## Published development candidate
+
+The [v88 development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.85-dev) is bound to
+source `02351fdf6043a6887f4558a1e2f35d87d2194f8f`. The core archive
+`core-0.3.85-dev.zip` is 360,075 bytes, SHA-256
+`b248a1e73ad794b0d8f14cba94ceefeb2dbc74a4f982d6017fe6d8af3d1c17f9`.
+Its component digest is
+`6f79a2705223963a8ad59ae4e1a54b363a915270c121bbe022f5ec5052304c61`.
+The release includes twelve separate feature-code archives at version 1.0.0.
+The tag and all 13 published asset sizes and SHA-256 digests were checked.
+[Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50543391821)
+passed on both supported Python versions. This release does not authorize
+physical deployment or enable the public installer.

@@ -4310,3 +4310,12 @@ The source binds release tags to commit manifests, validates exact archives and
 paths, and uses the existing recovery transaction for feature-code publication.
 The offline builder reproduces the canonical stock-zlib archive. No printer
 contact or physical validation occurred. See [the architecture](../modular-git-architecture.md).
+
+## Modular release publication — 19 December 2026
+
+The tagged [development candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.85-dev)
+binds the core and feature archives to source commit
+`02351fdf6043a6887f4558a1e2f35d87d2194f8f`. Published asset identities
+and [source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50543391821)
+were verified. Core 0.3.84-dev / recovery v87 remains the reported installed
+baseline. No physical migration or target performance acceptance was performed.
