@@ -1,3 +1,7 @@
+## v82 physical acceptance — 19 December 2026
+
+One guarded v80-to-v82 update completed. Scoped native checks passed, both companion payloads were installed disabled, and synthetic Git history passed. The core and companion operations exceeded their time limits. Cloud activation, pairing and boot verification remain pending. [Acceptance report](docs/v82-physical-acceptance.md).
+
 ## Core 0.3.79-dev / recovery v82 — offline
 
 Added managed OctoEverywhere and Mobileraker lifecycles with pinned inputs,

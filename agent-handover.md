@@ -1,3 +1,13 @@
+# Active writer - Codex, v82 acceptance publication
+
+Codex holds the writer slot on development/stock-first. The authorized v80-to-v82
+update completed once; the exact candidate identity and scoped results are in
+docs/v82-physical-acceptance.md. Native readiness and scoped integrity passed.
+Options 15/16 are locally installed disabled. Synthetic Git history passed.
+Core and companion timing limits failed. No cloud activation or hardware action
+was performed. HFR is 2/3. Publishing documentation and checking the remote
+results before releasing the slot.
+
 # Handover - v82 offline functional completion
 
 - Branch: development/stock-first. Source ddcd00b9f977d73636c2ae47e4fe3e4228fbdc42;

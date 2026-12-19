@@ -1,3 +1,7 @@
+## v82 physical acceptance — 19 December 2026
+
+Core 0.3.79-dev / recovery v82 is installed. The [bounded acceptance report](../v82-physical-acceptance.md) records scoped native checks, disabled local companions, synthetic Git history and timing failures. Cloud activation remains separately authorized.
+
 ## v82 functional candidate
 
 Core 0.3.79-dev / recovery v82 adds managed Options 15 and 16 offline.

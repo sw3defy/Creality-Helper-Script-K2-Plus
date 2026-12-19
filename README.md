@@ -1,3 +1,9 @@
+# Creality K2 Plus Helper Script — Stock First development
+
+## Current physical status — 19 December 2026
+
+Core 0.3.79-dev / recovery v82 is installed. Options 15 and 16 are installed locally and disabled; external pairing and service operation remain pending. Synthetic Git history passed. Native readiness and scoped integrity passed. Core and companion timing limits failed. Public installation remains disabled. [Acceptance report](docs/v82-physical-acceptance.md).
+
 ## Current development — Core 0.3.79-dev / recovery v82
 
 Options 15 and 16 have an offline managed companion lifecycle with pinned
@@ -59,7 +65,6 @@ restore review for Option 20. It does not apply changes to native configuration.
 See the [candidate record](docs/v77-selective-restore-review.md). The public
 installer remains disabled.
 
-# Creality K2 Plus Helper Script — Stock First development
 
 Core 0.3.62-dev / recovery v65 is installed on the development printer. Basic
 native and add-on health checks passed. The update and standalone startup exceeded mandatory

@@ -1,3 +1,16 @@
+## v82 bounded physical acceptance — 19 December 2026
+
+| Scope | Result |
+|---|---|
+| Core and native | PASS within scope. One v80-to-v82 guarded update, expected component digest, scoped stock checks, native readiness, retained reference and v80/v82 recovery, no pending journal. |
+| Update timing | FAIL. 95.070 s updater launch to ready menu; target 30 s. Target extraction and verification 2.440 s, transfer 1.720 s separately. |
+| Options 15 and 16 | Local payloads installed disabled; target interpreter and direct native read-only authentication passed. No cloud connection or pairing. Managed service operation and boot remain unverified. |
+| Companion timing | FAIL. OctoEverywhere 186.325 s and Mobileraker 177.684 s including preparation; scoped transactions 85.058 s and 85.140 s, respectively. Menu-return times were not measured. |
+| Option 17 | PASS. Synthetic sanitized Git history creation and readback passed in the private namespace in 12.466 s. No real configuration or remote upload. |
+| HFR | 2/3 after this bounded physical assignment. HFR-007 remains the latest review. |
+
+See the [acceptance report](../v82-physical-acceptance.md) for boundaries and remaining checks.
+
 ## v82 focused offline checks
 
 Four focused Linux tests passed in 0.009 s for companion pins, safe archive

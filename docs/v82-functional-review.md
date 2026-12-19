@@ -1,3 +1,5 @@
+> Historical offline review. The subsequent [v82 physical acceptance](v82-physical-acceptance.md) records the current installed state and remaining limits.
+
 # Core 0.3.79-dev / recovery v82 functional review
 
 This is an offline candidate. The owner-reported installed baseline remains

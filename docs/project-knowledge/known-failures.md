@@ -1,3 +1,7 @@
+## v82 measured timing failures — 19 December 2026
+
+The core reached the ready menu in 95.070 s against 30 s. Companion scoped transactions took 85.058 s and 85.140 s against 15 s, before preparation time. The installations completed safely. Full menu-return timing for the companion operations was not measured. Future performance work should use these observations without repeating the installations.
+
 ## v82 acceptance boundaries
 
 The v80 Git history failure remains historical. The v81 random-device fix is

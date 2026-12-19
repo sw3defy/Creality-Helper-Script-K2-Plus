@@ -1,3 +1,7 @@
+## v82 remaining acceptance boundaries
+
+Companions remain disabled because enabling them connects to external services. Managed runtime operation, boot recovery, cloud pairing and notification delivery remain unverified and require the appropriate authorization. Timelapse recording and export await a normal authorized print. Native HelixScreen integration remains locked; preserve the independent desktop implementation. Performance limits remain unmet.
+
 ## v82 physical acceptance
 
 The consolidated candidate needs separate owner authorization for installation.

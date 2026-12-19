@@ -1,3 +1,7 @@
+## v82 local companion acceptance boundary
+
+Install pinned companion payloads without enabling external connections when cloud activation is outside the authorized scope. Preserve the shared transactional ownership and independent recovery paths. Direct native API readiness does not establish a running companion session or cloud pairing.
+
 ## Proportionate verification and managed companions
 
 Reuse accepted evidence for unchanged functionality. Verify native preservation,
