@@ -2081,3 +2081,9 @@ is approved. [Design and limits](../v87-critical-path-correction.md).
 The v87-to-v88 guarded migration, independent feature application on the target,
 and the mandatory timing limits remain physically unverified. No deployment
 was authorized in this assignment. Retain the working v87 installation.
+
+## v90 update performance
+
+The source reduces repeated work, but the complete v90 update time and 30 s
+acceptance limit remain unverified. Keep v89 installed until separately
+authorized. See [the scope](../modular-update-overhead-v90.md).

@@ -2324,3 +2324,9 @@ The v88 candidate is uninstalled. Existing frontend and camera upstream pins
 remain enforced by shared compatibility checks. A future upstream pin change
 requires explicit compatibility work. Do not treat release discovery or offline
 fixtures as target acceptance.
+
+## v89 update time
+
+The [published v89 update](../v89-installation.md) took 99.285 s excluding
+transfer, exceeding the 30 s limit. The v90 source correction has not yet been
+measured on the printer.

@@ -3273,3 +3273,10 @@ passing run. All 47 core manifest entries matched their actual Git blobs.
 The 13 published development assets matched local sizes and SHA-256 digests.
 No printer access, physical test or performance benchmark occurred. HFR remains
 2/3 because this was architecture development, not a physical test assignment.
+
+## v90 modular overhead — focused offline verification
+
+Focused Linux fixtures passed for staged-byte invalidation, recovery-source
+reuse, reference and mount invalidation, scoped publication and retained recovery
+migration. Two existing static-feature recovery fixtures also passed. Canonical
+packaging used stock zlib. No physical test or benchmark ran. HFR remains 2/3.

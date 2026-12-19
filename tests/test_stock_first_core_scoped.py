@@ -46,6 +46,10 @@ class ScopedCoreTests(unittest.TestCase):
         def put(root, relative, data, mode):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            parent = path.parent
+            while parent != root:
+                parent.chmod(0o700)
+                parent = parent.parent
             core.write_exclusive(str(path), data, mode)
         for name in ("a", "b"):
             put(self.app, "scripts/" + name + ".py", b"old = 1\n", 0o700)
@@ -94,6 +98,55 @@ class ScopedCoreTests(unittest.TestCase):
         self.assertEqual((self.app / "scripts/c.py").read_bytes(), b"new = 2\n")
         self.assertFalse((self.udisk / core.CORE_UPDATE_JOURNAL).exists())
 
+    def test_owned_tree_reuses_only_unchanged_live_file_identity(self):
+        relative = "scripts/a.py"
+        path = self.app / relative
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        with core._OwnedTreeReader(str(self.app)) as reader:
+            stamp, _ = reader.read(relative, 0o700, digest)
+            with mock.patch.object(core.os, "read", side_effect=AssertionError("unexpected read")):
+                reader.read(relative, 0o700, digest, verified=(digest, stamp), strict=True)
+        path.write_bytes(b"bad = 2\n")
+        with core._OwnedTreeReader(str(self.app)) as reader:
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                reader.read(relative, 0o700, digest, verified=(digest, stamp), strict=True)
+
+    def test_core_preparation_captures_only_unchanged_recovery_sources(self):
+        relative = "scripts/a.py"
+        hashes = dict(self.hashes)
+        hashes[relative] = hashlib.sha256((self.app / relative).read_bytes()).hexdigest()
+        evidence = {}
+        with mock.patch.object(core, "RECOVERY_SUPPORT", (relative, "scripts/b.py")):
+            components.prepare(core, str(self.app), str(self.source), self.prior, hashes,
+                               evidence=evidence)
+        self.assertIn(relative, evidence["recovery_bytes"])
+        self.assertNotIn("scripts/b.py", evidence["recovery_bytes"])
+        digest, stamp, content = evidence["recovery_bytes"][relative]
+        self.assertEqual(hashlib.sha256(content).hexdigest(), digest)
+        (self.app / relative).write_bytes(b"changed")
+        with core._OwnedTreeReader(str(self.app)) as reader:
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                reader.read(relative, 0o700, digest, verified=(digest, stamp), strict=True)
+
+    def test_published_recovery_evidence_rejects_extra_files_and_symlinks(self):
+        root = self.udisk / "recovery"
+        root.mkdir(mode=0o700)
+        (root / "scripts").mkdir(mode=0o700)
+        data = b"verified"
+        stamp = core.write_exclusive(str(root / "scripts/file"), data, capture_identity=True)
+        proof = {"scripts/file": (hashlib.sha256(data).hexdigest(), stamp)}
+        with core._OwnedTreeReader(str(root)) as reader:
+            identity = reader.root_identity
+        core._verify_recovery_writes(str(root), proof, identity)
+        (root / "unexpected").write_bytes(b"extra")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected"):
+            core._verify_recovery_writes(str(root), proof, identity)
+        (root / "unexpected").unlink()
+        (root / "scripts/file").unlink()
+        (root / "scripts/file").symlink_to(self.app / "scripts/a.py")
+        with self.assertRaises((OSError, RuntimeError)):
+            core._verify_recovery_writes(str(root), proof, identity)
+
     def test_sparse_modular_sources_require_owned_unchanged_files_and_stable_staging(self):
         source_a = self.source / "scripts/a.py"
         source_a.unlink()
@@ -105,9 +158,14 @@ class ScopedCoreTests(unittest.TestCase):
         self.assertEqual(paths["scripts/a.py"], str(self.app / "scripts/a.py"))
         self.assertEqual(paths["scripts/b.py"], str(self.source / "scripts/b.py"))
         revalidate()
+        staged = str(self.source / "scripts/b.py")
+        self.assertEqual(core._verified_staged_bytes(staged, hashes["scripts/b.py"],
+                                                      revalidate.verified_bytes), b"new = 2\n")
         (self.source / "scripts/b.py").write_bytes(b"changed after verification")
         with self.assertRaisesRegex(RuntimeError, "changed during preflight"):
             revalidate()
+        with self.assertRaisesRegex(RuntimeError, "staged component changed"):
+            core._verified_staged_bytes(staged, hashes["scripts/b.py"], revalidate.verified_bytes)
         with self.assertRaisesRegex(RuntimeError, "inventory differs"):
             core._modular_core_sources(str(self.source), str(self.app), hashes, "0" * 64)
 

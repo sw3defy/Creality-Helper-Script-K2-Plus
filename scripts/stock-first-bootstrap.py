@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.86-dev"
+APP_VERSION = "0.3.87-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -272,7 +272,8 @@ def write_exclusive(path, data, mode=0o600, *, capture_identity=False):
         os.fchown(fd, 0, 0)
         os.fchmod(fd, mode)
         with os.fdopen(fd, "wb", closefd=False) as stream:
-            stream.write(data)
+            if stream.write(data) != len(data):
+                raise RuntimeError("An owned file write was incomplete.")
             stream.flush()
             os.fsync(fd)
         if capture_identity:
@@ -1214,6 +1215,177 @@ def _registry_file_stamp(info):
             info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+def _verified_staged_bytes(path, digest, evidence):
+    """Reuse bytes hashed during this locked update only while the file is unchanged."""
+    proof = (evidence or {}).get(os.path.abspath(path))
+    if proof is None:
+        return None
+    expected, stamp, data = proof
+    reject_symlink_components(path)
+    secure_file(path, None)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        if (expected != digest or _registry_file_stamp(os.fstat(fd)) != stamp or
+                _registry_file_stamp(os.lstat(path)) != stamp):
+            raise RuntimeError("A verified staged component changed.")
+        return data
+    finally:
+        os.close(fd)
+
+
+class _OwnedTreeReader:
+    """Verify exact root-owned files through anchored, no-follow directories.
+
+    Directory descriptors are shared only for this pass. File evidence is never
+    persisted and can be reused only while its full live identity still matches.
+    """
+    def __init__(self, root):
+        self.root = os.path.abspath(root)
+        self.dirs = {}
+        self.links = []
+        self.root_identity = None
+
+    @staticmethod
+    def _dir_identity(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid)
+
+    @staticmethod
+    def _secure_dir(info):
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o700):
+            raise RuntimeError("An owned directory has unsafe metadata.")
+
+    def __enter__(self):
+        reject_symlink_components(self.root)
+        fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            self._secure_dir(info)
+            self.root_identity = self._dir_identity(info)
+            self.dirs[""] = fd
+            return self
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def _directory(self, relative):
+        if relative in self.dirs:
+            return self.dirs[relative]
+        parts = relative.split("/")
+        if any(part in ("", ".", "..") for part in parts) or "\\" in relative:
+            raise RuntimeError("An owned path is invalid.")
+        parent, name = os.path.split(relative)
+        parent_fd = self._directory(parent)
+        fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                     dir_fd=parent_fd)
+        try:
+            info = os.fstat(fd)
+            self._secure_dir(info)
+            identity = self._dir_identity(info)
+            if info.st_dev != self.root_identity[0] or identity != self._dir_identity(
+                    os.stat(name, dir_fd=parent_fd, follow_symlinks=False)):
+                raise RuntimeError("An owned directory changed during verification.")
+        except BaseException:
+            os.close(fd)
+            raise
+        self.dirs[relative] = fd
+        self.links.append((parent_fd, name, identity))
+        return fd
+
+    def _check_links(self):
+        reject_symlink_components(self.root)
+        if self._dir_identity(os.lstat(self.root)) != self.root_identity:
+            raise RuntimeError("The owned tree root changed during verification.")
+        for parent_fd, name, identity in self.links:
+            if self._dir_identity(os.stat(name, dir_fd=parent_fd,
+                                          follow_symlinks=False)) != identity:
+                raise RuntimeError("An owned directory changed during verification.")
+
+    def _trim_directories(self):
+        # Large dependency trees must not exhaust the printer's descriptor limit.
+        if len(self.dirs) < 64:
+            return
+        self._check_links()
+        for relative in reversed(tuple(self.dirs)):
+            if relative:
+                os.close(self.dirs.pop(relative))
+        self.links.clear()
+
+    def read(self, relative, mode, expected=None, *, verified=None, capture=False,
+             capture_limit=None, strict=False):
+        if (not isinstance(relative, str) or not relative or relative.startswith("/") or
+                "\\" in relative or any(p in ("", ".", "..") for p in relative.split("/"))):
+            raise RuntimeError("An owned path is invalid.")
+        self._trim_directories()
+        parent, name = os.path.split(relative)
+        parent_fd = self._directory(parent)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+                     dir_fd=parent_fd)
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                    info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != mode or
+                    info.st_dev != self.root_identity[0]):
+                raise RuntimeError("An owned file has unsafe metadata.")
+            stamp = _registry_file_stamp(info)
+            known = expected is not None and verified == (expected, stamp)
+            if strict and not known:
+                raise RuntimeError("A verified owned file changed.")
+            if capture_limit is not None and info.st_size > capture_limit:
+                capture = False
+            data = None
+            if capture or not known:
+                digest = hashlib.sha256()
+                chunks = [] if capture else None
+                while True:
+                    chunk = os.read(fd, 1024 * 1024)
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+                    if chunks is not None:
+                        chunks.append(chunk)
+                if expected is not None and digest.hexdigest() != expected:
+                    raise RuntimeError("An owned file failed digest verification.")
+                if chunks is not None:
+                    data = b"".join(chunks)
+            if (_registry_file_stamp(os.fstat(fd)) != stamp or
+                    _registry_file_stamp(os.stat(name, dir_fd=parent_fd,
+                                                  follow_symlinks=False)) != stamp):
+                raise RuntimeError("An owned file changed during verification.")
+            return stamp, data
+        finally:
+            os.close(fd)
+
+    def layout(self, files):
+        children = {"": set()}
+        for relative in files:
+            parts = relative.split("/")
+            if any(part in ("", ".", "..") for part in parts) or "\\" in relative:
+                raise RuntimeError("An owned path is invalid.")
+            parent = ""
+            for part in parts:
+                children.setdefault(parent, set()).add(part)
+                parent = os.path.join(parent, part)
+            # Only directories, never file leaves, are opened below.
+        directories = {os.path.dirname(p) for p in files}
+        for directory in tuple(directories):
+            while directory:
+                directory = os.path.dirname(directory)
+                directories.add(directory)
+        for directory in sorted(directories):
+            if set(os.listdir(self._directory(directory))) != children.get(directory, set()):
+                raise RuntimeError("Unexpected or missing owned tree entries.")
+
+    def __exit__(self, kind, value, traceback):
+        try:
+            if kind is None:
+                self._check_links()
+        finally:
+            for fd in reversed(tuple(self.dirs.values())):
+                os.close(fd)
+            self.dirs.clear()
+
+
 def _registry_entry(app_root, relative, *, verified_stamps=None):
     path = os.path.join(app_root, relative)
     info = os.lstat(path)
@@ -1811,7 +1983,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v89"
+RECOVERY_STORE = "approved-recovery-v90"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -1905,13 +2077,18 @@ def retained_recovery_path(library, key):
     return os.path.join(library, RECOVERY_STORE, key)
 
 
-def verify_retained_recovery(path, key, build_fingerprint):
+def verify_retained_recovery(path, key, build_fingerprint, *, _written=None, _captured=None):
     reject_symlink_components(path)
     for directory in (path, os.path.dirname(path), os.path.dirname(os.path.dirname(path))):
         secure_directory(directory, exact_mode=0o700)
     metadata = os.path.join(path, "manifest.json")
-    secure_file(metadata)
-    manifest = load_json_unique(metadata)
+    with _OwnedTreeReader(path) as reader:
+        manifest_root = reader.root_identity
+        manifest_stamp, manifest_bytes = reader.read("manifest.json", 0o600, capture=True)
+    manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
+    if _written is not None and _written.get("manifest.json") != (manifest_digest, manifest_stamp):
+        raise RuntimeError("The recovery manifest changed after writing.")
+    manifest = json.loads(manifest_bytes, object_pairs_hook=_unique_json_object)
     store = os.path.basename(os.path.dirname(path))
     match = RECOVERY_STORE_RE.fullmatch(store)
     if not match or int(match.group(1)) > int(RECOVERY_STORE_RE.fullmatch(RECOVERY_STORE).group(1)):
@@ -1942,35 +2119,56 @@ def verify_retained_recovery(path, key, build_fingerprint):
             not isinstance(manifest["core_version"], str) or
             not CORE_VERSION_RE.fullmatch(manifest["core_version"])):
         raise RuntimeError("Retained recovery manifest metadata does not match its versioned store.")
-    expected_dirs = {path}
-    for relative in paths:
-        target = os.path.join(path, relative)
-        reject_symlink_components(target)
-        secure_file(target, 0o700 if relative in support else 0o600)
-        parent = os.path.dirname(target)
-        while parent != path:
-            expected_dirs.add(parent)
-            parent = os.path.dirname(parent)
-        if sha256_file(target) != manifest["files"][relative]:
-            raise RuntimeError("A retained recovery component failed digest verification.")
-    for root, dirs, files in os.walk(path, followlinks=False):
-        secure_directory(root, exact_mode=0o700)
-        if any(os.path.join(root, name) not in expected_dirs for name in dirs):
-            raise RuntimeError("An unexpected directory exists in retained recovery.")
-        if any(os.path.relpath(os.path.join(root, name), path)
-               not in paths | {"manifest.json"} for name in files):
-            raise RuntimeError("An unexpected file exists in retained recovery.")
-    approved = load_approved_identity(path)
+    captured = {}
+    capture_paths = {os.path.join(APPROVED_DIR, REFERENCE_FILES[0])}
+    capture_paths.update(os.path.join(APPROVED_DIR, name + ".sha256")
+                         for name in REFERENCE_FILES[::2])
+    if _written is not None and set(_written) != paths | {"manifest.json"}:
+        raise RuntimeError("The recovery write evidence is incomplete.")
+    with _OwnedTreeReader(path) as reader:
+        if reader.root_identity != manifest_root:
+            raise RuntimeError("The retained recovery root changed.")
+        reader.read("manifest.json", 0o600, manifest_digest,
+                    verified=(manifest_digest, manifest_stamp), strict=True)
+        for relative in sorted(paths):
+            digest = manifest["files"][relative]
+            proof = _written.get(relative) if _written is not None else None
+            if proof is not None and proof[0] != digest:
+                raise RuntimeError("The recovery write evidence differs from its manifest.")
+            prior_data = (_captured or {}).get(relative) if proof is not None else None
+            _stamp, data = reader.read(relative, 0o700 if relative in support else 0o600,
+                                       digest, verified=proof,
+                                       capture=relative in capture_paths and prior_data is None,
+                                       strict=(_written is not None and
+                                               (relative not in capture_paths or prior_data is not None)))
+            if prior_data is not None:
+                data = prior_data
+            if data is not None:
+                captured[relative] = data
+        reader.layout(paths | {"manifest.json"})
+    baseline = json.loads(captured[os.path.join(APPROVED_DIR, REFERENCE_FILES[0])],
+                          object_pairs_hook=_unique_json_object)
+    approved = _approved_identity_from_data(baseline)
     if approved["build_fingerprint"] != build_fingerprint:
         raise RuntimeError("The retained approved baseline belongs to another firmware build.")
     for name in REFERENCE_FILES[::2]:
-        target = os.path.join(path, APPROVED_DIR, name)
-        relative = os.path.relpath(target, path)
-        # The complete manifest pass above already hashed this exact file.
-        if (read_bytes(target + ".sha256").decode("ascii").strip() !=
-                manifest["files"][relative]):
+        relative = os.path.join(APPROVED_DIR, name)
+        checksum = captured[relative + ".sha256"].decode("ascii").strip()
+        if checksum != manifest["files"][relative]:
             raise RuntimeError("A retained approved reference digest is invalid.")
     return manifest
+
+
+def _verify_recovery_writes(path, written, root_identity):
+    """Revalidate the exact durable writes after the atomic directory rename."""
+    with _OwnedTreeReader(path) as reader:
+        if reader.root_identity != root_identity:
+            raise RuntimeError("The published recovery root changed.")
+        for relative, proof in written.items():
+            mode = 0o700 if relative in RECOVERY_SUPPORT else 0o600
+            reader.read(relative, mode, proof[0], verified=proof, strict=True)
+        reader.layout(set(written))
+
 
 
 def _package_literals(tree, names):
@@ -2008,14 +2206,19 @@ def _package_literal(tree, name):
 
 
 def _validate_recovery_package(source_root, *, check_syntax=False, source_digests=None,
-                               source_metadata_verified=False):
+                               source_metadata_verified=False, staged_evidence=None):
     """Validate candidate metadata and mapped recovery payload before target checks."""
     import ast
     source_path = os.path.join(source_root, "scripts", "stock-first-bootstrap.py")
-    reject_symlink_components(source_path)
-    with open(source_path, "rb") as stream:
-        source = stream.read()
-    bootstrap_digest = hashlib.sha256(source).hexdigest()
+    expected = (source_digests or {}).get("scripts/stock-first-bootstrap.py")
+    source = _verified_staged_bytes(source_path, expected, staged_evidence)
+    if source is None:
+        reject_symlink_components(source_path)
+        with open(source_path, "rb") as stream:
+            source = stream.read()
+        bootstrap_digest = hashlib.sha256(source).hexdigest()
+    else:
+        bootstrap_digest = expected
     if source_digests is not None and source_digests.get(
             "scripts/stock-first-bootstrap.py") != bootstrap_digest:
         raise RuntimeError("The incoming bootstrap changed during recovery validation.")
@@ -2270,7 +2473,8 @@ def _sync_directory(path):
 
 
 def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
-                               rename_noreplace, *, verified_files=None, source_paths=None):
+                               rename_noreplace, *, verified_files=None, source_paths=None,
+                               verified_sources=None, staged_evidence=None):
     """Publish the complete recovery tree in one rename, leaving the source intact."""
     import shutil
     import tempfile
@@ -2305,48 +2509,88 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
                 "advance the recovery version before updating.")
         return path
     stage = tempfile.mkdtemp(prefix=".unpublished-", dir=parent)
+    written = {}
+    captured = {}
+    capture_paths = {os.path.join(APPROVED_DIR, REFERENCE_FILES[0])}
+    capture_paths.update(os.path.join(APPROVED_DIR, name + ".sha256")
+                         for name in REFERENCE_FILES[::2])
+    directories = {stage}
+    mount = _update_mount_identity(parent)
     try:
-        for relative, digest in files.items():
-            source = (source_paths[relative] if source_paths is not None
-                      else os.path.join(staged_install, relative))
-            dest = os.path.join(stage, relative)
-            mode = 0o700 if relative in RECOVERY_SUPPORT else 0o600
-            reject_symlink_components(source)
-            secure_file(source, None if source_paths is not None else mode)
-            os.makedirs(os.path.dirname(dest), mode=0o700, exist_ok=True)
-            fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
-            try:
-                stamp = _registry_file_stamp(os.fstat(fd))
-                with os.fdopen(fd, "rb", closefd=False) as stream:
-                    content = stream.read()
-                if (_registry_file_stamp(os.fstat(fd)) != stamp or
-                        _registry_file_stamp(os.lstat(source)) != stamp or
-                        hashlib.sha256(content).hexdigest() != digest):
-                    raise RuntimeError("Approved recovery source changed during staging.")
-            finally:
-                os.close(fd)
-            write_exclusive(dest, content, mode)
-        write_exclusive(os.path.join(stage, "manifest.json"), canonical({
+        if verified_sources is not None and _update_mount_identity(staged_install) != verified_sources["mount"]:
+            raise RuntimeError("The recovery source mount changed.")
+        reader_context = (_OwnedTreeReader(staged_install) if verified_sources is not None
+                          else contextlib.nullcontext())
+        with reader_context as reader:
+            for relative, digest in files.items():
+                source = (source_paths[relative] if source_paths is not None
+                          else os.path.join(staged_install, relative))
+                dest = os.path.join(stage, relative)
+                mode = 0o700 if relative in RECOVERY_SUPPORT else 0o600
+                current = stage
+                for part in os.path.dirname(relative).split("/"):
+                    if not part:
+                        continue
+                    current = os.path.join(current, part)
+                    if current not in directories:
+                        os.mkdir(current, 0o700)
+                        os.chmod(current, 0o700)
+                        directories.add(current)
+                proof = (verified_sources or {}).get("recovery_bytes", {}).get(relative)
+                content = None
+                if proof and os.path.abspath(source) == os.path.join(os.path.abspath(staged_install), relative):
+                    prior_digest, stamp, content = proof
+                    if prior_digest != digest:
+                        raise RuntimeError("The verified recovery source identity changed.")
+                    reader.read(relative, mode, digest, verified=(digest, stamp), strict=True)
+                else:
+                    content = _verified_staged_bytes(source, digest, staged_evidence)
+                if content is None:
+                    reject_symlink_components(source)
+                    secure_file(source, None if source_paths is not None else mode)
+                    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+                    try:
+                        stamp = _registry_file_stamp(os.fstat(fd))
+                        with os.fdopen(fd, "rb", closefd=False) as stream:
+                            content = stream.read()
+                        if (_registry_file_stamp(os.fstat(fd)) != stamp or
+                                _registry_file_stamp(os.lstat(source)) != stamp or
+                                hashlib.sha256(content).hexdigest() != digest):
+                            raise RuntimeError("Approved recovery source changed during staging.")
+                    finally:
+                        os.close(fd)
+                stamp = write_exclusive(dest, content, mode, capture_identity=True)
+                written[relative] = (digest, stamp)
+                if relative in capture_paths:
+                    # The verified source bytes were just written exclusively and
+                    # synchronized. The next pass checks the exact live write identity.
+                    captured[relative] = content
+        if verified_sources is not None and _update_mount_identity(staged_install) != verified_sources["mount"]:
+            raise RuntimeError("The recovery source mount changed.")
+        manifest = canonical({
             "schema": 2, "identity": key, "build_fingerprint": build_fingerprint,
-            "recovery_store": RECOVERY_STORE, "core_version": APP_VERSION,
-            "files": files,
-        }))
-        for root, _dirs, _files in os.walk(stage):
-            os.chmod(root, 0o700)
-        # Verify the durable copy once. A same-filesystem rename preserves
-        # file identities; bind that verification to the exact tree on both
-        # sides of the rename instead of reading every file a second time.
-        identity = _update_tree_metadata_identity(stage)
-        verify_retained_recovery(stage, key, build_fingerprint)
-        if _update_tree_metadata_identity(stage) != identity:
-            raise RuntimeError("The verified recovery tree changed before publication.")
-        for root, _dirs, _files in os.walk(stage, topdown=False):
-            _sync_directory(root)
+            "recovery_store": RECOVERY_STORE, "core_version": APP_VERSION, "files": files,
+        })
+        stamp = write_exclusive(os.path.join(stage, "manifest.json"), manifest,
+                                capture_identity=True)
+        written["manifest.json"] = (hashlib.sha256(manifest).hexdigest(), stamp)
+        # Each file was hashed before its exclusive, fsynced write. Revalidate
+        # those exact file identities and the complete layout instead of reading
+        # all bodies again and walking the same tree three additional times.
+        with _OwnedTreeReader(stage) as reader:
+            root_identity = reader.root_identity
+        verify_retained_recovery(stage, key, build_fingerprint, _written=written, _captured=captured)
+        for directory in sorted(directories, key=lambda p: p.count(os.sep), reverse=True):
+            _sync_directory(directory)
+        if _update_mount_identity(parent) != mount:
+            raise RuntimeError("The recovery publication mount changed.")
         rename_noreplace(stage, path)
         _sync_directory(parent)
-        if _update_tree_metadata_identity(path) != identity:
-            raise RuntimeError("The published recovery tree differs from its verified identity.")
+        if _update_mount_identity(parent) != mount:
+            raise RuntimeError("The recovery publication mount changed.")
+        _verify_recovery_writes(path, written, root_identity)
         return path
+
     finally:
         if os.path.isdir(stage):
             shutil.rmtree(stage)
@@ -2354,7 +2598,10 @@ def _publish_retained_recovery(staged_install, library, key, build_fingerprint,
 
 def load_approved_identity(app_root):
     path = os.path.join(app_root, APPROVED_DIR, REFERENCE_FILES[0])
-    baseline = load_json_unique(path)
+    return _approved_identity_from_data(load_json_unique(path))
+
+
+def _approved_identity_from_data(baseline):
     if (not isinstance(baseline, dict) or baseline.get("schema") != 3 or
             not isinstance(baseline.get("identity"), dict)):
         raise RuntimeError("The approved firmware identity is malformed.")
@@ -3889,16 +4136,18 @@ def _core_api():
     return sys.modules.get(__name__) or types.SimpleNamespace(**globals())
 
 
-def _load_core_components(root=None, expected_digest=None):
+def _load_core_components(root=None, expected_digest=None, staged_evidence=None):
     """Load the core transaction code from a verified package or recovery root."""
     import types
     root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     path = os.path.join(root, "scripts", "stock-first-core-components.py")
-    reject_symlink_components(path)
-    secure_file(path, None)
-    data = read_bytes(path)
-    if expected_digest is not None and hashlib.sha256(data).hexdigest() != expected_digest:
-        raise RuntimeError("The core transaction implementation changed.")
+    data = _verified_staged_bytes(path, expected_digest, staged_evidence)
+    if data is None:
+        reject_symlink_components(path)
+        secure_file(path, None)
+        data = read_bytes(path)
+        if expected_digest is not None and hashlib.sha256(data).hexdigest() != expected_digest:
+            raise RuntimeError("The core transaction implementation changed.")
     module = types.ModuleType("stock_first_core_components")
     module.__file__ = path
     exec(compile(data, path, "exec", dont_inherit=True), module.__dict__)
@@ -3914,7 +4163,8 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
         raise RuntimeError("The scoped core integrity session is unavailable.")
     stock_session.core_update = True
     components = _load_core_components(
-        source_root, source_digests["scripts/stock-first-core-components.py"])
+        source_root, source_digests["scripts/stock-first-core-components.py"],
+        getattr(validate_sources, "verified_bytes", None))
     pending = (FEATURE_UPDATE_JOURNAL, ".stock-first-feature-lifecycle.json",
                PROCD_STATE_JOURNAL, ".stock-first-camera-nginx-transaction.json",
                ".stock-first-camera-webcam-transaction.json", ".stock-first-recovery.json",
@@ -3974,6 +4224,7 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     source_paths = {target: (component_sources[source] if component_sources is not None
                              else os.path.join(source_root, *source.split("/")))
                     for source, target in SOURCE_COMPONENTS.items()}
+    staged_evidence = getattr(validate_sources, "verified_bytes", None)
     for path in components._references(_core_api()):
         source_paths[path] = os.path.join(install, *path.split("/"))
     verified_files = {target: source_digests[source]
@@ -3983,7 +4234,8 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     _timed_step(ui, "Independent recovery publication", _publish_retained_recovery,
                 install, library, key, identity["build_fingerprint"],
                 _import_baseline(source_root)._rename_noreplace,
-                verified_files=verified_files, source_paths=source_paths)
+                verified_files=verified_files, source_paths=source_paths,
+                verified_sources=core_evidence, staged_evidence=staged_evidence)
     def post_verify(registry, mount):
         return (_update_mount_identity(install) == mount and
                 stock_check("core_post_update_integrity"))
@@ -3995,6 +4247,7 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
                 old, new, changed, services, post_verify, commit=commit,
                 recovery_key=key, build_fingerprint=identity["build_fingerprint"],
                 core_evidence=core_evidence,
+                staged_evidence=staged_evidence,
                 compiled_bootstrap_sha256=recovery_package.get("compiled_bootstrap_sha256"))
     ui.final_result("Update successful", "The approved stock reference was preserved.",
                     success=True)
@@ -4037,7 +4290,7 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
         "scripts/stock-first-ui.py", "scripts/stock-first-reference.py",
         "scripts/integrity/stock-baseline.py", "scripts/integrity/stock-integrity-check.py",
     }
-    paths, stamps, size = {}, {}, 0
+    paths, stamps, verified_bytes, size, captured_size = {}, {}, {}, 0, 0
     for source, target in SOURCE_COMPONENTS.items():
         staged = os.path.join(source_root, *source.split("/"))
         prior = entries.get(target)
@@ -4050,11 +4303,19 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
             secure_file(staged, None)
             fd = os.open(staged, os.O_RDONLY | os.O_NOFOLLOW)
             try:
-                stamp = _registry_file_stamp(os.fstat(fd))
+                info = os.fstat(fd)
+                stamp = _registry_file_stamp(info)
+                capture = (info.st_size <= 2 * 1024 * 1024 and
+                           captured_size + info.st_size <= 16 * 1024 * 1024 and
+                           (source in controls or prior is None or
+                            prior["sha256"] != source_digests.get(source)))
+                chunks = [] if capture else None
                 with os.fdopen(fd, "rb", closefd=False) as stream:
                     digest = hashlib.sha256()
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                         digest.update(chunk)
+                        if chunks is not None:
+                            chunks.append(chunk)
                 actual = digest.hexdigest()
                 if (not discover and actual != source_digests[source] or
                         _registry_file_stamp(os.fstat(fd)) != stamp or
@@ -4062,6 +4323,10 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
                     raise RuntimeError("A staged modular core component changed.")
                 if discover:
                     source_digests[source] = actual
+                if chunks is not None:
+                    data = b"".join(chunks)
+                    verified_bytes[staged] = (actual, stamp, data)
+                    captured_size += len(data)
                 stamps[staged] = stamp
                 size += os.fstat(fd).st_size
             finally:
@@ -4082,6 +4347,7 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
             reject_symlink_components(path)
             if _registry_file_stamp(os.lstat(path)) != stamp:
                 raise RuntimeError("A staged modular core component changed during preflight.")
+    validate_sources.verified_bytes = verified_bytes
     return paths, size, validate_sources, source_digests
 
 
@@ -4118,7 +4384,7 @@ def _update_modular_core_locked(source_root, udisk_root, install, system_root,
         source_root, install, source_digests, expected_component_digest)
     recovery = _validate_recovery_package(
         source_root, check_syntax=True, source_digests=source_digests,
-        source_metadata_verified=True)
+        source_metadata_verified=True, staged_evidence=validate_sources.verified_bytes)
     identity = _live_firmware_identity(source_root, system_root, protected_only=True)
     preflight = automatic_preflight(udisk_root, source_root, system_root=system_root,
                                     verified_identity=identity, verified_package=(None, size))
@@ -4129,7 +4395,8 @@ def _update_modular_core_locked(source_root, udisk_root, install, system_root,
         logger = ui_module.DiagnosticLogger(_diagnostic_root(udisk_root))
     try:
         session = ScopedStockCheckSession(
-            source_root, source_digests["scripts/integrity/stock-integrity-check.py"])
+            source_root, source_digests["scripts/integrity/stock-integrity-check.py"],
+            validate_sources.verified_bytes)
         validate_sources()
         return _update_core_scoped(
             source_root, udisk_root, install, system_root, ui, logger, confirmation,
@@ -5314,9 +5581,10 @@ def _stock_timing_evidence(timings):
 
 class ScopedStockCheckSession:
     """Share bounded, live-identity-checked evidence within a locked update."""
-    def __init__(self, source_root, expected_digest):
+    def __init__(self, source_root, expected_digest, staged_evidence=None):
         self.path = os.path.join(source_root, "scripts", "integrity", "stock-integrity-check.py")
         self.expected_digest = expected_digest
+        self.staged_evidence = staged_evidence
         self.module = None
         self.rom_cache = {}
         self.active_cache = {}
@@ -5326,12 +5594,20 @@ class ScopedStockCheckSession:
         self.core_update = False
 
     def check(self, checker, args):
-        if sha256_file(checker) != self.expected_digest:
+        data = _verified_staged_bytes(checker, self.expected_digest, self.staged_evidence)
+        if data is None and sha256_file(checker) != self.expected_digest:
             raise RuntimeError("The scoped integrity checker changed during update.")
         if self.module is None:
             if os.path.abspath(checker) != os.path.abspath(self.path):
                 raise RuntimeError("The incoming integrity checker was not verified first.")
-            self.module = _import_module(checker, "stock_first_scoped_update_checker")
+            if data is None:
+                self.module = _import_module(checker, "stock_first_scoped_update_checker")
+            else:
+                import types
+                module = types.ModuleType("stock_first_scoped_update_checker")
+                module.__file__ = checker
+                exec(compile(data, checker, "exec", dont_inherit=True), module.__dict__)
+                self.module = module
         # Resolve the reference helper beside the checker actually being verified.
         self.module.__file__ = checker
         output = io.StringIO()

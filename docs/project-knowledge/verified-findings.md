@@ -4345,3 +4345,10 @@ binds the core and feature archives to source commit
 and [source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50543391821)
 were verified. Core 0.3.84-dev / recovery v87 remains the reported installed
 baseline. No physical migration or target performance acceptance was performed.
+
+## v90 offline source correction
+
+Source review found repeated hashing of staged components, installed recovery
+sources and approved references. The candidate reuses transaction-bound
+evidence with live identity checks. No target timing was measured. See
+[the correction](../modular-update-overhead-v90.md).

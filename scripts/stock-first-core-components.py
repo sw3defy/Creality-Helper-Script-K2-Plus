@@ -108,7 +108,7 @@ def _target(core, install, relative):
     return path
 
 
-def verify_core(core, install, registry, *, evidence=None, capture_paths=()):
+def verify_core(core, install, registry, *, evidence=None, capture_paths=(), recovery_paths=()):
     """Read only positively registered core files, never the features tree."""
     core.secure_directory(install, exact_mode=0o700)
     mount = core._update_mount_identity(install) if evidence is not None else None
@@ -121,21 +121,26 @@ def verify_core(core, install, registry, *, evidence=None, capture_paths=()):
     refs = _references(core)
     if not refs.issubset(entries) or set(entries) - (_paths(core) | refs):
         raise RuntimeError("The installed core ownership layout is unsupported.")
-    for relative, entry in entries.items():
-        path = _target(core, install, relative)
-        if evidence is not None:
-            stamp = _file_stamp(core, path, entry["mode"])
-            if evidence["files"].get(relative) == (entry["sha256"], stamp):
-                continue
-        stamps = {} if evidence is not None else None
-        data = _read(core, path, entry["mode"], stamps=stamps)
-        if _digest(data) != entry["sha256"]:
-            raise RuntimeError("An owned core component changed.")
-        if evidence is not None:
-            evidence["files"][relative] = (entry["sha256"], stamps[path])
-        if evidence is not None and relative in capture_paths:
-            evidence.setdefault("previous_bytes", {})[relative] = (
-                entry["sha256"], stamps[path], data)
+    with core._OwnedTreeReader(install) as reader:
+        for relative, entry in entries.items():
+            prior = evidence["files"].get(relative) if evidence is not None else None
+            capture = evidence is not None and relative in capture_paths and prior is None
+            recovery = (evidence is not None and relative in recovery_paths and prior is None and
+                        evidence.get("recovery_bytes_size", 0) < 16 * 1024 * 1024)
+            limit = (min(2 * 1024 * 1024, 16 * 1024 * 1024 -
+                         evidence.get("recovery_bytes_size", 0)) if recovery and not capture else None)
+            stamp, data = reader.read(relative, entry["mode"], entry["sha256"],
+                                      verified=prior, capture=capture or recovery,
+                                      capture_limit=limit)
+            if evidence is not None:
+                evidence["files"][relative] = (entry["sha256"], stamp)
+                if data is not None and capture:
+                    evidence.setdefault("previous_bytes", {})[relative] = (
+                        entry["sha256"], stamp, data)
+                if data is not None and recovery:
+                    evidence.setdefault("recovery_bytes", {})[relative] = (
+                        entry["sha256"], stamp, data)
+                    evidence["recovery_bytes_size"] = evidence.get("recovery_bytes_size", 0) + len(data)
     if evidence is not None and core._update_mount_identity(install) != mount:
         raise RuntimeError("The core verification mount changed.")
     return entries
@@ -146,7 +151,13 @@ def prepare(core, install, source, prior, source_digests, *, evidence=None):
     capture = {target for relative, target in core.SOURCE_COMPONENTS.items()
                if target in prior_entries and
                prior_entries[target]["sha256"] != source_digests[relative]}
-    old = verify_core(core, install, prior, evidence=evidence, capture_paths=capture)
+    incoming = {target: source_digests[relative]
+                for relative, target in core.SOURCE_COMPONENTS.items()}
+    recovery_paths = {path for path in set(core.RECOVERY_SUPPORT) | _references(core)
+                      if path in prior_entries and
+                      (path not in incoming or incoming[path] == prior_entries[path]["sha256"])}
+    old = verify_core(core, install, prior, evidence=evidence, capture_paths=capture,
+                      recovery_paths=recovery_paths)
     replacement = json.loads(json.dumps(prior))
     record = replacement["features"][core.CORE_FEATURE_ID]
     record["version"] = core.APP_VERSION
@@ -360,7 +371,7 @@ def _move_snapshot(core, source, target, mode, digest, *, evidence=None, sync_di
 
 def publish(core, udisk, install, source, prior, replacement, old, new, changed,
             services, post_verify, *, commit=None, hook=None, recovery_key, build_fingerprint,
-            core_evidence=None, compiled_bootstrap_sha256=None):
+            core_evidence=None, staged_evidence=None, compiled_bootstrap_sha256=None):
     """Publish changed core files only, with durable independent rollback."""
     for path in changed:
         if path not in old and os.path.lexists(_target(core, install, path)):
@@ -400,9 +411,11 @@ def publish(core, udisk, install, source, prior, replacement, old, new, changed,
                 stage_snapshot("old-{:04d}".format(i), data, old[path]["mode"],
                                old[path]["sha256"])
             src = os.path.join(source, *sources[path].split("/"))
-            data = _read(core, src, stat.S_IMODE(os.lstat(src).st_mode))
-            if _digest(data) != new[path]["sha256"]:
-                raise RuntimeError("The incoming core component changed.")
+            data = core._verified_staged_bytes(src, new[path]["sha256"], staged_evidence)
+            if data is None:
+                data = _read(core, src, stat.S_IMODE(os.lstat(src).st_mode))
+                if _digest(data) != new[path]["sha256"]:
+                    raise RuntimeError("The incoming core component changed.")
             if (path == "bin/stock-first-bootstrap.py" and
                     compiled_bootstrap_sha256 == new[path]["sha256"]):
                 # The exact bootstrap bytes were already compiled while validating

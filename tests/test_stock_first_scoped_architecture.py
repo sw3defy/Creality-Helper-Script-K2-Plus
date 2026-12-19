@@ -269,6 +269,26 @@ class ScopedArchitectureTests(unittest.TestCase):
                 checker.approved_baseline(str(path), str(checksum), cache)
 
     @unittest.skipUnless(os.name == "posix", "descriptor-based Linux fixture")
+    def test_reference_reuse_requires_unchanged_files_and_mount(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+             mock.patch.object(checker, "secure_reference"), \
+             mock.patch.object(checker, "validate_reference_metadata"):
+            path = Path(temporary) / "baseline.json"
+            checksum = Path(temporary) / "baseline.sha256"
+            path.write_bytes(b'{"fixture":1}')
+            checksum.write_text(hashlib.sha256(path.read_bytes()).hexdigest())
+            cache = {}
+            first = checker.approved_baseline(str(path), str(checksum), cache, (1, 2))
+            with mock.patch.object(checker.os, "read", wraps=os.read) as read:
+                self.assertIs(checker.approved_baseline(str(path), str(checksum), cache, (1, 2)), first)
+                read.assert_not_called()
+                checker.approved_baseline(str(path), str(checksum), cache, (1, 3))
+                self.assertGreater(read.call_count, 0)
+            path.write_bytes(b'{"fixture":2}')
+            with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+                checker.approved_baseline(str(path), str(checksum), cache, (1, 3))
+
+    @unittest.skipUnless(os.name == "posix", "descriptor-based Linux fixture")
     def test_presentation_reuses_only_verified_unchanged_files_on_same_mount(self):
         mounts = load("scripts/stock-first-mounts.py", "scoped_mounts")
         with tempfile.TemporaryDirectory() as temporary:

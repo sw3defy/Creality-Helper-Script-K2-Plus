@@ -744,23 +744,28 @@ class RecoveryManager:
                         if item["path"].startswith(prefix)}
             if expected != {item["path"] for item in feature["owned_paths"]}:
                 raise RecoveryError("Feature ownership escapes its exact directory.")
-            for item in feature["owned_paths"]:
-                path = os.path.join(self.app_root, *item["path"].split("/"))
-                if verified_file_stamps is not None:
-                    # The complete private directory layout is checked below.
-                    # Match the live inode to the file hashed in this transaction.
-                    if (verify_content or feature_id not in COMPANION_IDS or
-                            verified_file_stamps.get(item["path"]) != _payload_stamp(os.lstat(path))):
-                        raise RecoveryError("A published companion file changed after verification.")
-                else:
-                    core.reject_symlink_components(path)
-                    observed = (core._registry_entry(self.app_root, item["path"])
-                                if verify_content else
-                                core._registry_entry_metadata(self.app_root, item["path"]))
-                    expected_entry = (item if verify_content else
-                                      {key: item[key] for key in ("path", "mode", "uid", "gid")})
-                    if observed != expected_entry:
-                        raise RecoveryError("An affected feature file differs from its ownership record.")
+            if verify_content and verified_file_stamps is None:
+                with core._OwnedTreeReader(self.app_root) as reader:
+                    for item in feature["owned_paths"]:
+                        reader.read(item["path"], item["mode"], item["sha256"])
+            else:
+                for item in feature["owned_paths"]:
+                    path = os.path.join(self.app_root, *item["path"].split("/"))
+                    if verified_file_stamps is not None:
+                        # The complete private directory layout is checked below.
+                        # Match the live inode to the file hashed in this transaction.
+                        if (verify_content or feature_id not in COMPANION_IDS or
+                                verified_file_stamps.get(item["path"]) != _payload_stamp(os.lstat(path))):
+                            raise RecoveryError("A published companion file changed after verification.")
+                    else:
+                        core.reject_symlink_components(path)
+                        observed = (core._registry_entry(self.app_root, item["path"])
+                                    if verify_content else
+                                    core._registry_entry_metadata(self.app_root, item["path"]))
+                        expected_entry = (item if verify_content else
+                                          {key: item[key] for key in ("path", "mode", "uid", "gid")})
+                        if observed != expected_entry:
+                            raise RecoveryError("An affected feature file differs from its ownership record.")
         feature_root = os.path.join(self.app_root, "features", feature_id)
         if os.path.lexists(feature_root):
             core.reject_symlink_components(feature_root)
@@ -800,24 +805,26 @@ class RecoveryManager:
         # support components without hashing unrelated add-on payloads.
         core_feature = registry["features"].get(CORE_FEATURE, {})
         core_entries = {item["path"]: item for item in core_feature.get("owned_paths", [])}
-        for relative in (core.RECOVERY_SUPPORT if verify_recovery_support else ()):
-            if relative == verified_route_helper:
-                continue
-            item = core_entries.get(relative)
-            if item is None:
+        support = [relative for relative in core.RECOVERY_SUPPORT
+                   if verify_recovery_support and relative != verified_route_helper]
+        for relative in support:
+            if relative not in core_entries:
                 raise RecoveryError("An independent recovery component is not registered.")
-            path = os.path.join(self.app_root, *relative.split("/"))
-            core.reject_symlink_components(path)
-            # Prepared file evidence covers only the companion payload, never
-            # independent recovery code. Verify that code normally as well.
-            content_required = verify_content or verified_file_stamps is not None
-            observed = (core._registry_entry(self.app_root, relative)
-                        if content_required else
-                        core._registry_entry_metadata(self.app_root, relative))
-            expected_entry = (item if content_required else
-                              {key: item[key] for key in ("path", "mode", "uid", "gid")})
-            if observed != expected_entry:
-                raise RecoveryError("An independent recovery component changed unexpectedly.")
+        # Prepared payload evidence never substitutes for checking recovery code.
+        # Share anchored directory descriptors for this one live verification.
+        if support and (verify_content or verified_file_stamps is not None):
+            with core._OwnedTreeReader(self.app_root) as reader:
+                for relative in support:
+                    item = core_entries[relative]
+                    reader.read(relative, item["mode"], item["sha256"])
+        else:
+            for relative in support:
+                item = core_entries[relative]
+                path = os.path.join(self.app_root, *relative.split("/"))
+                core.reject_symlink_components(path)
+                observed = core._registry_entry_metadata(self.app_root, relative)
+                if observed != {key: item[key] for key in ("path", "mode", "uid", "gid")}:
+                    raise RecoveryError("An independent recovery component changed unexpectedly.")
         return registry
 
     def _verify_static_feature_preconditions(self, feature_id, *, return_context=False):

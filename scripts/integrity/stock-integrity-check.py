@@ -1481,7 +1481,7 @@ def secure_reference(path):
         raise RuntimeError("Insecure reference permissions")
 
 
-def _read_secure_reference(path):
+def _read_secure_reference(path, *, with_stamp=False, identity_only=False):
     """Read and validate the same descriptor once, without following a link."""
     secure_reference(path)
     before = os.lstat(path)
@@ -1494,42 +1494,58 @@ def _read_secure_reference(path):
                 opened.st_uid != 0 or opened.st_gid != 0 or opened.st_mode & 0o022):
             raise RuntimeError("Reference changed during open")
         chunks = []
-        for chunk in iter(lambda: os.read(descriptor, 1048576), b""):
-            chunks.append(chunk)
+        if not identity_only:
+            for chunk in iter(lambda: os.read(descriptor, 1048576), b""):
+                chunks.append(chunk)
         if (_stat_identity(opened) != _stat_identity(os.fstat(descriptor)) or
                 _stat_identity(opened) != _stat_identity(os.lstat(path))):
             raise RuntimeError("Reference changed during read")
-        return b"".join(chunks)
+        data = b"".join(chunks)
+        return (data, _stat_identity(opened)) if with_stamp else data
     finally:
         os.close(descriptor)
 
 
-def approved_baseline(path, checksum_path, cache=None):
-    """Revalidate live bytes on every check; reuse only parsed transaction data."""
-    expected = _read_secure_reference(checksum_path).decode("ascii").strip()
+def _approved_reference_pair(path, checksum_path, cache, mount_identity):
+    """Reuse a verified pair only inside a live, unchanged mount and file identity."""
+    if cache is not None and mount_identity is not None and cache.get("proof"):
+        _, checksum_stamp = _read_secure_reference(checksum_path, with_stamp=True, identity_only=True)
+        _, data_stamp = _read_secure_reference(path, with_stamp=True, identity_only=True)
+        proof = (mount_identity, path, checksum_path, data_stamp, checksum_stamp)
+        if cache["proof"] == proof:
+            return None, cache["sha256"], proof
+    checksum, checksum_stamp = _read_secure_reference(checksum_path, with_stamp=True)
+    raw, data_stamp = _read_secure_reference(path, with_stamp=True)
+    expected = checksum.decode("ascii").strip()
+    proof = (mount_identity, path, checksum_path, data_stamp, checksum_stamp)
+    return raw, expected, proof
+
+
+def approved_baseline(path, checksum_path, cache=None, mount_identity=None):
+    raw, expected, proof = _approved_reference_pair(path, checksum_path, cache, mount_identity)
     if not SHA256_RE.fullmatch(expected):
         raise RuntimeError("Invalid baseline checksum")
-    raw = _read_secure_reference(path)
-    if hashlib.sha256(raw).hexdigest() != expected:
+    if raw is not None and hashlib.sha256(raw).hexdigest() != expected:
         raise RuntimeError("Baseline checksum mismatch")
     if cache is not None and cache.get("sha256") == expected:
+        cache["proof"] = proof
         return cache["baseline"]
     baseline = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
     validate_reference_metadata(baseline)
     if cache is not None:
         cache.clear()
-        cache.update(sha256=expected, baseline=baseline)
+        cache.update(sha256=expected, baseline=baseline, proof=proof)
     return baseline
 
 
-def approved_inventory(path, checksum_path, cache=None):
-    expected = _read_secure_reference(checksum_path).decode("ascii").strip()
+def approved_inventory(path, checksum_path, cache=None, mount_identity=None):
+    raw, expected, proof = _approved_reference_pair(path, checksum_path, cache, mount_identity)
     if not SHA256_RE.fullmatch(expected):
         raise RuntimeError("Invalid inventory checksum")
-    raw = _read_secure_reference(path)
-    if hashlib.sha256(raw).hexdigest() != expected:
+    if raw is not None and hashlib.sha256(raw).hexdigest() != expected:
         raise RuntimeError("Inventory checksum mismatch")
     if cache is not None and cache.get("sha256") == expected:
+        cache["proof"] = proof
         return cache["entries"]
     entries = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
     if (not isinstance(entries, dict) or
@@ -1542,7 +1558,7 @@ def approved_inventory(path, checksum_path, cache=None):
         validate_entry(entry)
     if cache is not None:
         cache.clear()
-        cache.update(sha256=expected, entries=entries)
+        cache.update(sha256=expected, entries=entries, proof=proof)
     return entries
 
 def compare(expected, actual, scope, issues, counts):
@@ -1688,8 +1704,10 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     baseline_path = os.path.abspath(argv[1])
     checksum_path = os.path.abspath(argv[2])
 
+    reference_mount = (_active_mount_identity() if operation_scoped and
+                       reference_cache is not None else None)
     baseline = approved_baseline(baseline_path, checksum_path,
-                                 reference_cache if operation_scoped else None)
+                                 reference_cache if operation_scoped else None, reference_mount)
 
     if baseline.get("schema") != 3:
         raise RuntimeError("Unsupported baseline schema")
@@ -1881,7 +1899,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
 
     inventory_cache = (reference_cache.setdefault("inventory", {})
                        if operation_scoped and reference_cache is not None else None)
-    expected_inventory = approved_inventory(inventory_path, inventory_checksum, inventory_cache)
+    expected_inventory = approved_inventory(inventory_path, inventory_checksum, inventory_cache,
+                                            reference_mount)
 
     for path, entry in configs.items():
         if expected_inventory.get(path) != entry:
@@ -1989,6 +2008,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
         raise RuntimeError("ROM mount changed during integrity verification")
     if mount_identity is not None and _active_mount_identity() != mount_identity:
         raise RuntimeError("Native mount identity changed during integrity verification")
+    if reference_mount is not None and _active_mount_identity() != reference_mount:
+        raise RuntimeError("Reference mount identity changed during integrity verification")
     phase("comparison and final identity checks")
 
     if issues:

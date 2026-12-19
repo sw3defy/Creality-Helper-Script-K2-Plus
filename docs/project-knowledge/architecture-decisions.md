@@ -1993,3 +1993,10 @@ Use the existing journaled ownership engine for independently versioned feature
 code. Keep a frozen core migration fallback, use the fixed owner repository and
 commit-bound manifests, and retain an archive fallback for Git. Feature runtime
 application remains a separate guarded action. See [the design](../modular-git-architecture.md).
+
+## Transaction-local verification — v90 candidate
+
+Reuse bounded verified component bytes and approved reference data only while
+the corresponding live file and mount identities match. Keep independent
+recovery verification and live native pre/post guards. See
+[the scope](../modular-update-overhead-v90.md).

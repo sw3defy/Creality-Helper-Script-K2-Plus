@@ -1231,3 +1231,9 @@ scoped corrections. Installed v87 is unchanged; 30 s performance remains unverif
 [Core 0.3.85-dev / recovery v88](../modular-git-architecture.md) is an offline
 migration candidate. The installed v87 baseline is unchanged. The architecture
 separates feature release code, core publication, user data and recovery.
+
+## Modular update overhead — v90 offline candidate
+
+[The source correction](../modular-update-overhead-v90.md) reduces repeated
+transaction-local reads and recovery publication checks. Installed v89 remains
+unchanged. Physical performance is unverified.
