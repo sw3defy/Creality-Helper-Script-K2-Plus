@@ -179,6 +179,7 @@ class TerminalUI:
         self.pending_operation_timing = None
         self._menu_output = None
         self.last_menu_ready_at = None
+        self.menu_refresh = None
 
     def _write(self, text):
         if self._menu_output is not None:
@@ -502,6 +503,7 @@ class TerminalUI:
     def select_menu_option(self):
         while True:
             try:
+                self._refresh_menu_while_waiting()
                 answer = self._read()
             except (EOFError, KeyboardInterrupt):
                 self.line("\nGoodbye.", CYAN)
@@ -517,6 +519,35 @@ class TerminalUI:
                     return number
             self.status("WARN", "Choose a listed option from 0 to 32.")
             self._write(self._paint("Select an option: ", CYAN))
+
+    def _refresh_menu_while_waiting(self):
+        """Show completed display-only observations without blocking the prompt."""
+        if not self.interactive or self.input_fn is not None or not callable(self.menu_refresh):
+            return
+        try:
+            import select
+            fd = self.input_stream.fileno()
+            while callable(self.menu_refresh):
+                # Give entered input priority over a background display update.
+                if select.select([fd], [], [], 0.1)[0]:
+                    return
+                update = self.menu_refresh()
+                if update is None:
+                    continue
+                self.menu_refresh = None
+                self._menu_output = []
+                try:
+                    self.line()
+                    self._render_menu(*update)
+                    self._write(self._paint("Select an option: ", CYAN))
+                    output = "".join(self._menu_output)
+                finally:
+                    self._menu_output = None
+                self._write(output)
+                return
+        except (AttributeError, ImportError, OSError, ValueError):
+            # Nonstandard terminals still accept input and refresh on request.
+            self.menu_refresh = None
 
 
 def safe_status_from_registry(registry):

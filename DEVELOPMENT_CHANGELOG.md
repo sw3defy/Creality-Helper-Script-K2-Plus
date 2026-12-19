@@ -1,3 +1,10 @@
+## Offline critical-path correction
+
+Overlap read-only preparation and stock verification, reuse identity-bound
+rollback snapshots, batch directory synchronization, and refresh menu metadata.
+[Design and limits](docs/v87-critical-path-correction.md). Installed v87 remains
+unchanged; no new candidate is packaged.
+
 ## v87 guarded installation
 
 Core 0.3.84-dev / recovery v87 is installed. Native readiness, component

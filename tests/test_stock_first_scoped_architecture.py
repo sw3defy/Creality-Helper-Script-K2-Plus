@@ -2,10 +2,13 @@
 
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
+import stat
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -26,6 +29,46 @@ bootstrap = load("scripts/stock-first-bootstrap.py", "scoped_bootstrap")
 
 
 class ScopedArchitectureTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "Linux mount identity fixture")
+    def test_immutable_fluidd_view_requires_same_readonly_rom_and_no_submounts(self):
+        mounts = load("scripts/stock-first-mounts.py", "immutable_fixture_mounts")
+        root = "/mnt/UDISK/.stock-first-fluidd-native-view"
+        table = ("2 1 0:1 / /rom ro - squashfs /dev/root ro\n"
+                 "3 1 0:1 /usr/share/fluidd " + root + " ro - squashfs /dev/root ro\n")
+        directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_dev=1, st_ino=2)
+        with mock.patch.object(checker.os.path, "realpath", side_effect=lambda p: p), \
+             mock.patch.object(checker.os, "statvfs", return_value=SimpleNamespace(f_flag=os.ST_RDONLY)), \
+             mock.patch.object(checker.os, "lstat", return_value=directory):
+            self.assertIsNotNone(checker._immutable_fluidd_view_identity(root, mounts, table))
+            self.assertIsNone(checker._immutable_fluidd_view_identity(
+                root, mounts, table.replace("squashfs", "ext4")))
+            nested = "4 3 0:2 / " + root + "/assets ro - tmpfs tmpfs ro\n"
+            self.assertIsNone(checker._immutable_fluidd_view_identity(root, mounts, table + nested))
+            with mock.patch.object(checker.os, "lstat", side_effect=[directory,
+                    SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_dev=1, st_ino=3)]):
+                self.assertIsNone(checker._immutable_fluidd_view_identity(root, mounts, table))
+
+    @unittest.skipUnless(os.name == "posix", "selectable pipe fixture")
+    def test_menu_refresh_shows_observations_and_prioritizes_entered_input(self):
+        ui_module = load("scripts/stock-first-ui.py", "refresh_fixture_ui")
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(read_fd, "r") as stream:
+            try:
+                output = io.StringIO()
+                ui = ui_module.TerminalUI(output=output, input_stream=stream, color=False)
+                ui.interactive = True
+                ui.menu_refresh = lambda: ({"state": "STANDBY", "cfs": {"status": "CONNECTED"}}, {})
+                ui._refresh_menu_while_waiting()
+                self.assertIn("STANDBY", output.getvalue())
+                self.assertIn("Revert to Stock Creality", output.getvalue())
+                self.assertIn("Complete Uninstall", output.getvalue())
+                os.write(write_fd, b"0\n")
+                ui.menu_refresh = mock.Mock()
+                ui._refresh_menu_while_waiting()
+                ui.menu_refresh.assert_not_called()
+            finally:
+                os.close(write_fd)
+
     @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0,
                          "requires root-owned Linux fixture")
     def test_core_clone_is_independent_and_falls_back_when_unsupported(self):

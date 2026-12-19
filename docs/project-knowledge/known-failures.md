@@ -2297,3 +2297,11 @@ The guarded update passed functionally but exceeded the 30 s limit at
 presentation verification took 10.234 s before and 2.477 s after publication.
 The trace does not establish a finer cause. The v86 offline correction
 addresses repeated core verification; physical improvement remains unknown.
+
+
+## v87 menu and performance correction
+
+The initial menu could remain at PENDING after background observations
+finished. The offline source now refreshes the prompt automatically. The
+84.084 s physical result still fails the 30 s limit; no replacement has been
+timed. [Evidence](../v87-critical-path-correction.md).

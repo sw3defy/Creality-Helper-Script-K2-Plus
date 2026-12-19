@@ -262,7 +262,7 @@ def reject_symlink_components(path):
             raise RuntimeError("Symlinked UDISK path is not allowed")
 
 
-def write_exclusive(path, data, mode=0o600):
+def write_exclusive(path, data, mode=0o600, *, capture_identity=False):
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
@@ -274,6 +274,8 @@ def write_exclusive(path, data, mode=0o600):
             stream.write(data)
             stream.flush()
             os.fsync(fd)
+        if capture_identity:
+            return _registry_file_stamp(os.fstat(fd))
     finally:
         os.close(fd)
 
@@ -2012,6 +2014,10 @@ def _validate_recovery_package(source_root, *, check_syntax=False, source_digest
     reject_symlink_components(source_path)
     with open(source_path, "rb") as stream:
         source = stream.read()
+    bootstrap_digest = hashlib.sha256(source).hexdigest()
+    if source_digests is not None and source_digests.get(
+            "scripts/stock-first-bootstrap.py") != bootstrap_digest:
+        raise RuntimeError("The incoming bootstrap changed during recovery validation.")
     try:
         tree = ast.parse(source, filename=source_path)
         if check_syntax:
@@ -2076,7 +2082,8 @@ def _validate_recovery_package(source_root, *, check_syntax=False, source_digest
                 raise RuntimeError("Incoming recovery component digest is missing.")
             digests[target_rel] = digest
     return {"core_version": version, "recovery_store": store,
-            "recovery_number": int(match.group(1)), "support_digests": digests}
+            "recovery_number": int(match.group(1)), "support_digests": digests,
+            "compiled_bootstrap_sha256": bootstrap_digest if check_syntax else None}
 
 
 def _installed_recovery_store(install):
@@ -3923,26 +3930,41 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     if timelapse_pending(install, prior) or os.path.lexists(os.path.join(
             udisk_root, ".stock-first-camera-webcam-transaction.json")):
         raise RuntimeError("Resume pending feature recovery before updating the core.")
-    core_evidence = {}
-    replacement, old, new, changed = components.prepare(
-        _core_api(), install, source_root, prior, source_digests, evidence=core_evidence)
-    services = _affected_core_services(prior, source_digests)
-    identity = _reference_context(source_root, udisk_root, system_root, preflight_result,
-                                  verified_identity=verified_identity)
-    _ref, library, key, identity = identity
-    if identity.get("build_fingerprint") != load_approved_identity(install).get("build_fingerprint"):
-        raise RuntimeError("The firmware identity changed after preflight.")
-    _validate_recovery_package_against_retained(
-        recovery_package, _installed_recovery_store(install), library, key,
-        identity["build_fingerprint"])
     checker = os.path.join(source_root, "scripts", "integrity", "stock-integrity-check.py")
     reference = os.path.join(install, *APPROVED_DIR.split("/"))
     def stock_check(event):
         return run_checker_file(checker, reference, print_output=False, logger=logger,
                                 event=event, operation_scoped=True, session=stock_session) == 0
-    if not _timed_step(ui, "Live stock integrity (operation-scoped)", stock_check,
-                       "core_pre_update_integrity"):
-        raise RuntimeError("Live stock integrity failed; update is blocked.")
+    def prepare_read_only():
+        # This worker performs no terminal writes or mutations. The checker
+        # captures stdout, so keep it on the calling thread.
+        started = time.monotonic()
+        evidence = {}
+        plan = components.prepare(
+            _core_api(), install, source_root, prior, source_digests, evidence=evidence)
+        services = _affected_core_services(prior, source_digests)
+        _ref, library, key, identity = _reference_context(
+            source_root, udisk_root, system_root, preflight_result,
+            verified_identity=verified_identity)
+        if identity.get("build_fingerprint") != load_approved_identity(install).get("build_fingerprint"):
+            raise RuntimeError("The firmware identity changed after preflight.")
+        _validate_recovery_package_against_retained(
+            recovery_package, _installed_recovery_store(install), library, key,
+            identity["build_fingerprint"])
+        return evidence, plan, services, library, key, identity, time.monotonic() - started
+
+    # Stock verification and core/recovery preparation are independent reads.
+    # Join both before confirmation or any publication, even on failure.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        preparation = pool.submit(prepare_read_only)
+        if not _timed_step(ui, "Live stock integrity (operation-scoped)", stock_check,
+                           "core_pre_update_integrity"):
+            raise RuntimeError("Live stock integrity failed; update is blocked.")
+        (core_evidence, plan, services, library, key, identity,
+         preparation_elapsed) = preparation.result()
+    ui.progress("[TIME] Concurrent core/recovery preparation: {:.3f} s".format(preparation_elapsed))
+    replacement, old, new, changed = plan
     if not (confirmation() if confirmation else ui.confirm(
             "This will update the Creality K2 Plus Helper Script.\n"
             "Your existing approved stock reference will be preserved.")):
@@ -3972,7 +3994,8 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
                 _core_api(), udisk_root, install, source_root, prior, replacement,
                 old, new, changed, services, post_verify, commit=commit,
                 recovery_key=key, build_fingerprint=identity["build_fingerprint"],
-                core_evidence=core_evidence)
+                core_evidence=core_evidence,
+                compiled_bootstrap_sha256=recovery_package.get("compiled_bootstrap_sha256"))
     ui.final_result("Update successful", "The approved stock reference was preserved.",
                     success=True)
     return install

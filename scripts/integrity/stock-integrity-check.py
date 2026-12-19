@@ -881,6 +881,39 @@ def _presentation_tree_digest(root, expected, mounts, cache=None, mount_identity
     return actual
 
 
+def _immutable_fluidd_view_identity(root, mounts, mountinfo):
+    """Prove this view is the same immutable ROM directory, without nested mounts."""
+    if root not in ("/usr/share/fluidd", "/mnt/UDISK/.stock-first-fluidd-native-view"):
+        return None
+    rom_root = "/rom/usr/share/fluidd"
+    try:
+        rom = mounts.mount_targets(mountinfo, "/rom")
+        view = mounts.mount_targets(mountinfo, root)
+        if (len(rom) != 1 or rom[0]["filesystem"] not in ("squashfs", "erofs", "cramfs") or
+                "ro" not in rom[0]["mount_options"].split(",") or len(view) > 1 or
+                any("ro" not in entry["mount_options"].split(",") for entry in view)):
+            return None
+        for line in mountinfo.splitlines():
+            fields = line.split()
+            if len(fields) < 6:
+                return None
+            target = mounts._unescape_mountinfo(fields[4])
+            if target.startswith("/rom/") or target.startswith(root + "/"):
+                return None
+        if (os.path.realpath(root) != root or os.path.realpath(rom_root) != rom_root or
+                not os.statvfs(root).f_flag & os.ST_RDONLY or
+                not os.statvfs(rom_root).f_flag & os.ST_RDONLY):
+            return None
+        current, original = os.lstat(root), os.lstat(rom_root)
+        if (not stat.S_ISDIR(current.st_mode) or not stat.S_ISDIR(original.st_mode) or
+                (current.st_dev, current.st_ino) != (original.st_dev, original.st_ino)):
+            return None
+        return (current.st_dev, current.st_ino, tuple(sorted(rom[0].items())),
+                tuple(tuple(sorted(entry.items())) for entry in view))
+    except (OSError, KeyError, ValueError, AttributeError):
+        return None
+
+
 def _approved_fluidd_tree_digest(manifest):
     """Derive the native tree identity from the verified ROM capture manifest."""
     entries = manifest.get("rom_entries")
@@ -987,9 +1020,23 @@ def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehens
             manifest.get("firmware_identity_sha256") != identity):
         raise RuntimeError("Fluidd route does not match the approved device reference")
     rom_tree = os.path.join(reference_root, "original-rom", "usr", "share", "fluidd")
+    mountinfo = mounts._read_mountinfo()
     def tree_digest(root, expected):
-        return _presentation_tree_digest(root, expected, mounts,
-            presentation_cache if reference_scope == "operation" else None, mount_identity)
+        cache = presentation_cache if reference_scope == "operation" else None
+        immutable = (_immutable_fluidd_view_identity(root, mounts, mounts._read_mountinfo())
+                     if core_update and cache is not None and mount_identity is not None else None)
+        prior = (cache or {}).get(root, {})
+        if (immutable is not None and prior.get("identity") == mount_identity and
+                prior.get("expected") == expected and prior.get("immutable") == immutable):
+            return expected
+        actual = _presentation_tree_digest(root, expected, mounts, cache, mount_identity)
+        if (immutable is not None and actual == expected and root in cache and
+                cache[root].get("identity") == mount_identity):
+            current = _immutable_fluidd_view_identity(root, mounts, mounts._read_mountinfo())
+            if current != immutable:
+                raise RuntimeError("The immutable Fluidd view changed during verification")
+            cache[root]["immutable"] = immutable
+        return actual
 
     # Core updates never change the captured ROM or the Fluidd route. The
     # authenticated manifest already contains the original ROM file identities.
@@ -1009,7 +1056,6 @@ def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehens
     if reference_digest != presentation["native_tree_sha256"]:
         raise RuntimeError("The registered native Fluidd tree differs from approved ROM")
 
-    mountinfo = mounts._read_mountinfo()
     view_records = mounts.mount_targets(mountinfo, presentation["native_view"])
     target_records = mounts.mount_targets(mountinfo, presentation["target"])
     if len(view_records) > 1 or len(target_records) > 1:

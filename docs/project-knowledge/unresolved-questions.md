@@ -2067,3 +2067,11 @@ The v86 correction has not been installed or timed on the printer. Whether
 it meets 30 s remains unknown. The native presentation check remains an
 important measured cost. One separately authorized update with existing phase
 timings is the next physical step; no extra feature cycles are needed.
+
+
+## v87 critical-path performance
+
+The installed v87 remains functional and exceeds the 30 s limit. The effect of
+the offline correction, availability of an immutable Fluidd view on the target,
+and the remaining controller preparation cost are unmeasured. No new package
+is approved. [Design and limits](../v87-critical-path-correction.md).

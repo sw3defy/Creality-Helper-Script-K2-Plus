@@ -1970,3 +1970,11 @@ files and retain full verification in independent recovery. Protected
 configuration identity detection can avoid unrelated backup traversal because
 the live scoped stock checks still validate the applicable configuration
 inventory before and after publication. [Design](../core-only-transactions-v86.md).
+
+
+## v87 critical-path source correction
+
+Keep live pre/post native checks and independent recovery. Reuse snapshot
+bytes only with unchanged secure identities; sync affected directories before
+the registry commit. Fluidd traversal reuse requires the same verified immutable
+ROM view and unchanged mount identity. [Design](../v87-critical-path-correction.md).

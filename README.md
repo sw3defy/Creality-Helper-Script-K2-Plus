@@ -1,3 +1,9 @@
+## Offline critical-path correction
+
+Installed v87 remains unchanged. [The offline correction](docs/v87-critical-path-correction.md)
+reduces duplicate work and refreshes menu information automatically. The 30 s
+limit remains unverified; no replacement package has been prepared.
+
 # Creality K2 Plus Helper Script — Stock First development
 
 ## Installed Core 0.3.84-dev / recovery v87

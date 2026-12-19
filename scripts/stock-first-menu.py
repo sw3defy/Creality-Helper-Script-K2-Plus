@@ -254,11 +254,13 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
     metadata_ready = threading.Event()
     metadata_error = []
     info = {"version": "PENDING", "stock_integrity": "NOT AUDITED",
+            "stock_integrity_source": "NOT_RUN_THIS_SESSION",
             "state": "PENDING", "cfs": {"status": "PENDING"}}
     ui.startup_started = started
     observations = {}
+    observation_done = threading.Event()
+    observations_shown = False
     observation_started = False
-    observation_thread = None
 
     def collect_observations():
         # Display only. These results never authorize an operation or replace
@@ -271,56 +273,83 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
                 version = "UNKNOWN"
             registry.update(loaded)
             info["version"] = version
-        except (OSError, ValueError, RuntimeError) as error:
+        except Exception as error:
             metadata_error.append(str(error))
             info["version"] = "UNKNOWN"
         finally:
             metadata_ready.set()
         if metadata_error:
+            observation_done.set()
             return
         try:
             engine = bootstrap_module or load_installed(
                 os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
                 "stock_first_menu_observations")
-            runtime = engine.detect_menu_runtime(timeout=0.8)
-            result = {"state": runtime.get("state", "UNKNOWN"),
-                      "cfs": runtime.get("cfs", {}),
-                      "runtime_metadata_source": (
-                          "LAST_OBSERVED_MOONRAKER" if runtime.get("source") == "LIVE_MOONRAKER"
-                          else runtime.get("source", "UNAVAILABLE"))}
-            observed = engine.detect_device_identity(engine.load_approved_identity(app_root))
-            for key in ("model", "model_code", "firmware", "architecture", "platform",
-                        "os", "openwrt_version", "firmware_warning"):
-                result[key] = observed.get(key, "UNKNOWN")
-            result["firmware_validation"] = observed.get("firmware_build_validation", "UNKNOWN")
-            result["firmware_validation_source"] = "APPROVED_REFERENCE"
-            result["latest_integrity_record"] = _latest_integrity_record(
+            connection = os.environ.get("SSH_CONNECTION", "").split()
+            try:
+                observations["ip"] = (connection[2] if len(connection) == 4 else
+                                      engine.detect_ip_address())
+            except (OSError, ValueError, RuntimeError):
+                observations["ip"] = "UNKNOWN"
+            try:
+                runtime = engine.detect_menu_runtime(timeout=0.8)
+                observations.update(state=runtime.get("state", "UNKNOWN"),
+                    cfs=runtime.get("cfs", {}), runtime_metadata_source=(
+                        "LAST_OBSERVED_MOONRAKER" if runtime.get("source") == "LIVE_MOONRAKER"
+                        else runtime.get("source", "UNAVAILABLE")))
+            except Exception:
+                observations.update(state="UNKNOWN", cfs={"status": "UNKNOWN"})
+            try:
+                observed = engine.detect_device_identity(engine.load_approved_identity(app_root))
+                for key in ("model", "model_code", "firmware", "architecture", "platform",
+                            "os", "openwrt_version"):
+                    observations[key] = observed.get(key, "UNKNOWN")
+                observations["firmware_warning"] = observed.get("firmware_warning")
+                observations["firmware_validation"] = observed.get(
+                    "firmware_build_validation", "UNKNOWN")
+                if observed:
+                    observations["firmware_validation_source"] = "APPROVED_REFERENCE"
+            except (OSError, ValueError, RuntimeError):
+                observations["firmware_validation"] = "UNKNOWN"
+            observations["latest_integrity_record"] = _latest_integrity_record(
                 app_root, registry, engine)
-            observations.update(result)
         except Exception:
-            # Pending values remain visible until an explicit refresh succeeds.
-            pass
+            observations.setdefault("state", "UNKNOWN")
+            observations.setdefault("cfs", {"status": "UNKNOWN"})
+        finally:
+            observation_done.set()
 
     def start_observations():
-        nonlocal observation_started, observation_thread
+        nonlocal observation_started
         if not observation_started:
             observation_started = True
             try:
-                observation_thread = threading.Thread(target=collect_observations, daemon=True)
-                observation_thread.start()
+                threading.Thread(target=collect_observations, daemon=True).start()
             except RuntimeError:
                 metadata_error.append("Background metadata loading is unavailable.")
                 info["version"] = "UNKNOWN"
                 metadata_ready.set()
+                observation_done.set()
 
     selected = None
     while True:
+        observations_shown = observation_done.is_set()
         info.update(observations)
         if not metadata_ready.is_set():
             statuses = {number: "UNKNOWN" for number in ui_module.FEATURES}
         else:
             statuses = _presentation_statuses(ui_module, registry, recovery_path,
                                               failed=not bool(registry))
+        def refresh_display():
+            nonlocal observations_shown
+            if observations_shown or not observation_done.is_set():
+                return None
+            observations_shown = True
+            info.update(observations)
+            return dict(info), _presentation_statuses(
+                ui_module, registry, recovery_path, failed=not bool(registry))
+
+        ui.menu_refresh = refresh_display
         choice = ui.menu(info, statuses,
                          on_prompt=start_observations)
         ui.startup_started = None
@@ -337,13 +366,17 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
         if choice == -1:
             # Refresh only after the previous observation completes. Never
             # overlap two history/identity reads or reuse results as a gate.
-            if observation_thread is not None and not observation_thread.is_alive():
+            if observation_done.is_set():
                 observation_started = False
                 metadata_ready.clear()
                 metadata_error.clear()
                 registry.clear()
                 observations.clear()
-                info.update(version="PENDING", state="PENDING", cfs={"status": "PENDING"})
+                observation_done.clear()
+                info.clear()
+                info.update(version="PENDING", stock_integrity="NOT AUDITED",
+                    stock_integrity_source="NOT_RUN_THIS_SESSION", state="PENDING",
+                    cfs={"status": "PENDING"})
             ui.return_to_menu_started = time.perf_counter()
             continue
         if not registry and choice not in (31, 32):
@@ -581,7 +614,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                         pass
                     ui.status("FAIL", "Recovery could not be verified; no success was reported.")
                     ui.status("WARN", str(error))
-            label = "Revert to Stock" if choice == 31 else "Complete Uninstall"
+            label = "Revert to Stock Creality" if choice == 31 else "Complete Uninstall"
             _timed_operation(ui, label, recovery_action)
             if not os.path.isdir(app_root):
                 report_timing = getattr(ui, "report_timed_operation_without_menu", None)

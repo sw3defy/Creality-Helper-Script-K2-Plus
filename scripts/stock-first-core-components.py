@@ -108,7 +108,7 @@ def _target(core, install, relative):
     return path
 
 
-def verify_core(core, install, registry, *, evidence=None):
+def verify_core(core, install, registry, *, evidence=None, capture_paths=()):
     """Read only positively registered core files, never the features tree."""
     core.secure_directory(install, exact_mode=0o700)
     mount = core._update_mount_identity(install) if evidence is not None else None
@@ -128,17 +128,25 @@ def verify_core(core, install, registry, *, evidence=None):
             if evidence["files"].get(relative) == (entry["sha256"], stamp):
                 continue
         stamps = {} if evidence is not None else None
-        if _digest(_read(core, path, entry["mode"], stamps=stamps)) != entry["sha256"]:
+        data = _read(core, path, entry["mode"], stamps=stamps)
+        if _digest(data) != entry["sha256"]:
             raise RuntimeError("An owned core component changed.")
         if evidence is not None:
             evidence["files"][relative] = (entry["sha256"], stamps[path])
+        if evidence is not None and relative in capture_paths:
+            evidence.setdefault("previous_bytes", {})[relative] = (
+                entry["sha256"], stamps[path], data)
     if evidence is not None and core._update_mount_identity(install) != mount:
         raise RuntimeError("The core verification mount changed.")
     return entries
 
 
 def prepare(core, install, source, prior, source_digests, *, evidence=None):
-    old = verify_core(core, install, prior, evidence=evidence)
+    prior_entries = _entries(core, prior)
+    capture = {target for relative, target in core.SOURCE_COMPONENTS.items()
+               if target in prior_entries and
+               prior_entries[target]["sha256"] != source_digests[relative]}
+    old = verify_core(core, install, prior, evidence=evidence, capture_paths=capture)
     replacement = json.loads(json.dumps(prior))
     record = replacement["features"][core.CORE_FEATURE_ID]
     record["version"] = core.APP_VERSION
@@ -163,7 +171,7 @@ def _snapshot_names(changed, old, new):
     return files
 
 
-def _load(core, udisk, install, *, snapshot_evidence=None):
+def _load(core, udisk, install, *, snapshot_evidence=None, prepared_evidence=None):
     journal_path = os.path.join(udisk, core.CORE_UPDATE_JOURNAL)
     core.secure_file(journal_path, 0o600)
     journal = core.load_json_unique(journal_path)
@@ -218,7 +226,14 @@ def _load(core, udisk, install, *, snapshot_evidence=None):
         if name == "registry.publish":
             digest = journal["incoming_registry"]
         path = os.path.join(stage, name)
-        if path in stamps:
+        prepared = (prepared_evidence or {}).get(path)
+        if prepared is not None:
+            # Only the live publisher can supply this evidence. It binds the
+            # verified input bytes to the descriptor after the durable write.
+            if (digest is None or prepared != (mode, digest, _file_stamp(core, path, mode))):
+                raise RuntimeError("A core transaction snapshot changed.")
+            stamps[path] = prepared[2]
+        elif path in stamps:
             if _file_stamp(core, path, mode) != stamps[path]:
                 raise RuntimeError("A core transaction snapshot changed.")
         else:
@@ -327,7 +342,7 @@ def recover(core, udisk, install, *, checker=None, hook=None):
     return True
 
 
-def _move_snapshot(core, source, target, mode, digest, *, evidence=None):
+def _move_snapshot(core, source, target, mode, digest, *, evidence=None, sync_directories=None):
     previous = evidence.get(source) if evidence is not None else None
     if previous is not None:
         if previous != (mode, digest, _file_stamp(core, source, mode)):
@@ -335,13 +350,17 @@ def _move_snapshot(core, source, target, mode, digest, *, evidence=None):
     elif _digest(_read(core, source, mode)) != digest:
         raise RuntimeError("A core publication snapshot changed.")
     os.replace(source, target)
-    core._sync_directory(os.path.dirname(target))
-    core._sync_directory(os.path.dirname(source))
+    directories = {os.path.dirname(target), os.path.dirname(source)}
+    if sync_directories is None:
+        for directory in sorted(directories):
+            core._sync_directory(directory)
+    else:
+        sync_directories.update(directories)
 
 
 def publish(core, udisk, install, source, prior, replacement, old, new, changed,
             services, post_verify, *, commit=None, hook=None, recovery_key, build_fingerprint,
-            core_evidence=None):
+            core_evidence=None, compiled_bootstrap_sha256=None):
     """Publish changed core files only, with durable independent rollback."""
     for path in changed:
         if path not in old and os.path.lexists(_target(core, install, path)):
@@ -361,26 +380,43 @@ def publish(core, udisk, install, source, prior, replacement, old, new, changed,
         core.write_exclusive(os.path.join(stage, "registry.incoming"), incoming_bytes)
         core.write_exclusive(os.path.join(stage, "registry.publish"), incoming_bytes)
         sources = {v: k for k, v in core.SOURCE_COMPONENTS.items()}
+        prepared = {}
+        def stage_snapshot(name, data, mode, digest):
+            destination = os.path.join(stage, name)
+            stamp = core.write_exclusive(destination, data, mode, capture_identity=True)
+            prepared[destination] = (mode, digest, stamp)
         for i, path in enumerate(changed):
             if path in old:
-                data = _read(core, _target(core, install, path), old[path]["mode"])
-                if _digest(data) != old[path]["sha256"]:
-                    raise RuntimeError("An owned core component changed before staging.")
-                core.write_exclusive(os.path.join(stage, "old-{:04d}".format(i)), data,
-                                     old[path]["mode"])
+                target = _target(core, install, path)
+                previous = (core_evidence or {}).get("previous_bytes", {}).pop(path, None)
+                if previous is not None:
+                    digest, stamp, data = previous
+                    if digest != old[path]["sha256"] or _file_stamp(core, target, old[path]["mode"]) != stamp:
+                        raise RuntimeError("An owned core component changed before staging.")
+                else:
+                    data = _read(core, target, old[path]["mode"])
+                    if _digest(data) != old[path]["sha256"]:
+                        raise RuntimeError("An owned core component changed before staging.")
+                stage_snapshot("old-{:04d}".format(i), data, old[path]["mode"],
+                               old[path]["sha256"])
             src = os.path.join(source, *sources[path].split("/"))
             data = _read(core, src, stat.S_IMODE(os.lstat(src).st_mode))
             if _digest(data) != new[path]["sha256"]:
                 raise RuntimeError("The incoming core component changed.")
-            if path.endswith(".py"):
+            if (path == "bin/stock-first-bootstrap.py" and
+                    compiled_bootstrap_sha256 == new[path]["sha256"]):
+                # The exact bootstrap bytes were already compiled while validating
+                # recovery metadata. The digest above binds that result here.
+                pass
+            elif path.endswith(".py"):
                 compile(data, path, "exec", dont_inherit=True)
             elif path.endswith(".sh"):
                 result = subprocess.run(["/bin/sh", "-n"], input=data,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 if result.returncode:
                     raise RuntimeError("An incoming shell component failed syntax validation.")
-            core.write_exclusive(os.path.join(stage, "new-{:04d}".format(i)), data,
-                                 new[path]["mode"])
+            stage_snapshot("new-{:04d}".format(i), data, new[path]["mode"],
+                           new[path]["sha256"])
         core._sync_directory(stage)
         core._sync_directory(udisk)
         journal = {"schema": 4, "stage": os.path.basename(stage),
@@ -398,13 +434,15 @@ def publish(core, udisk, install, source, prior, replacement, old, new, changed,
             hook("journal-published")
         # Validate all snapshots before the first mutation.
         snapshots = {}
-        _load(core, udisk, install, snapshot_evidence=snapshots)
+        _load(core, udisk, install, snapshot_evidence=snapshots,
+              prepared_evidence=prepared)
         if services:
             core.manage_registered_addon_services(
                 prior, "stop", install_root=install, feature_ids=services,
                 preserve_fluidd_route=("fluidd" in services and
                     isinstance(prior["features"]["fluidd"].get("presentation"), dict)),
                 verified_registry=prior, verified_mount_identity=journal["mount"])
+        directories = set()
         for i, path in enumerate(changed):
             target = _target(core, install, path)
             if path in old:
@@ -418,9 +456,14 @@ def publish(core, udisk, install, source, prior, replacement, old, new, changed,
             elif os.path.lexists(target):
                 raise RuntimeError("An unowned core destination already exists.")
             _move_snapshot(core, os.path.join(stage, "new-{:04d}".format(i)),
-                           target, new[path]["mode"], new[path]["sha256"], evidence=snapshots)
+                           target, new[path]["mode"], new[path]["sha256"], evidence=snapshots,
+                           sync_directories=directories)
             if hook:
                 hook("component-published")
+        # The durable journal and old snapshots already exist. Persist every
+        # affected directory before publishing the registry as the commit point.
+        for directory in sorted(directories):
+            core._sync_directory(directory)
         _move_snapshot(core, os.path.join(stage, "registry.publish"), registry_path,
                        0o600, journal["incoming_registry"], evidence=snapshots)
         if hook:

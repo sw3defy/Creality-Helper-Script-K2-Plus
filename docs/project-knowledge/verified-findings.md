@@ -4295,3 +4295,11 @@ pending journal. Update-to-ready was 75.811 s; preparation-to-ready excluding
 transfer was 95.992 s. [Timing evidence](../v85-installation.md) records the
 scoped stock phases without adding overlapping timings. The performance limit
 failed; no repeated physical testing was performed.
+
+
+## v87 critical-path source correction
+
+The [offline design](../v87-critical-path-correction.md) overlaps read-only
+preparation with live stock verification, batches directory synchronization,
+and reuses only identity-bound snapshots and immutable Fluidd views. No new
+physical measurements were taken.

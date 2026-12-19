@@ -3202,3 +3202,13 @@ Python 3.9.25 took 60.798 s and 3.15.2 took 65.219 s. Initial CI
 v85 fixture passed the two focused cases and the final CI. The archive's
 runtime payload matches the syntax- and recovery-validated archive byte for
 byte. v86 has not been installed.
+
+
+## v87 critical-path correction — focused offline checks
+
+Linux fixtures passed for staged-snapshot tampering, directory synchronization,
+interrupted recovery, captured-byte invalidation, immutable-view eligibility
+and menu refresh. A fixture path selection failed initially and passed after
+correction. No printer operations or performance benchmarks ran. Existing
+GitHub CI covers the consolidated source. HFR remains 2/3 for this source
+correction. [Scope and limitations](../v87-critical-path-correction.md).

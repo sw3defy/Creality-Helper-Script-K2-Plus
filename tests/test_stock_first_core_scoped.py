@@ -146,6 +146,43 @@ class ScopedCoreTests(unittest.TestCase):
                                       evidence=snapshots)
         self.assertTrue(source.exists())
 
+    def test_prepared_snapshot_change_blocks_publication(self):
+        def tamper(phase):
+            if phase == "journal-published":
+                stage = next(path for path in self.udisk.glob(".stock-first-core-*") if path.is_dir())
+                (stage / "new-0000").write_bytes(b"changed after staging")
+        with self.assertRaisesRegex(RuntimeError, "snapshot changed"):
+            self.publish(tamper)
+        self.assertEqual((self.app / "scripts/a.py").read_bytes(), b"old = 1\n")
+
+    def test_captured_previous_bytes_require_unchanged_live_identity(self):
+        evidence = {}
+        plan = components.prepare(core, str(self.app), str(self.source), self.prior,
+                                  self.hashes, evidence=evidence)
+        self.assertIn("scripts/a.py", evidence["previous_bytes"])
+        (self.app / "scripts/a.py").write_bytes(b"changed = 3\n")
+        with self.assertRaisesRegex(RuntimeError, "changed before staging"):
+            components.publish(core, str(self.udisk), str(self.app), str(self.source), self.prior,
+                               *plan, set(), lambda *_: True, recovery_key="a" * 64,
+                               build_fingerprint="b" * 64, core_evidence=evidence)
+        self.assertEqual((self.app / "scripts/a.py").read_bytes(), b"changed = 3\n")
+
+    def test_publication_syncs_component_directories_before_registry(self):
+        events = []
+        sync = core._sync_directory
+        def record(path):
+            events.append(("sync", str(path)))
+            sync(path)
+        def phase(name):
+            events.append((name, None))
+        with mock.patch.object(core, "_sync_directory", side_effect=record):
+            self.publish(phase)
+        registry = events.index(("registry-published", None))
+        components_done = max(i for i, event in enumerate(events[:registry])
+                              if event[0] == "component-published")
+        self.assertIn(("sync", str(self.app / "scripts")),
+                      events[components_done:registry])
+
 
 if __name__ == "__main__":
     unittest.main()

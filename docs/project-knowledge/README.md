@@ -1201,3 +1201,9 @@ activation. The v71 archive was not rebuilt.
 [Installation evidence](../v85-installation.md) records the functional pass
 and timing failure. [The v86 design](../core-only-transactions-v86.md) preserves
 live integrity and independent recovery while reducing repeated core reads.
+
+
+## Offline v87 critical-path correction
+
+[Source and timing analysis](../v87-critical-path-correction.md) records the
+scoped corrections. Installed v87 is unchanged; 30 s performance remains unverified.
