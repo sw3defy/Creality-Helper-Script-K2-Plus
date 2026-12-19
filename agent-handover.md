@@ -1,3 +1,7 @@
+# Handover — modular overhead correction in progress
+
+- Writer: Codex. Branch development/stock-first, starting at d443290c75c0ec40dd40485c5dac5d2a1154e186. Checkout initially clean; no other writer or active transaction recorded.
+- Offline correction only. Keep installed Core 0.3.86-dev / recovery v89 unchanged. No printer contact or deployment.
 # Handover — v89 guarded installation complete
 
 - Writer: released. Branch `development/stock-first`; this documentation-only
