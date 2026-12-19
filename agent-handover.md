@@ -1,3 +1,14 @@
+# Handover — authorized v89 installation in progress
+
+- Writer: Codex. Branch `development/stock-first`, starting at
+  `2ffe1edcdb8db5ebdb4c4fcffb9979f9aefc97e6`. Local and remote matched,
+  with no tracked, staged or untracked changes.
+- One direct v88-to-v89 update is authorized. Verify the pinned release and
+  live safety predicates before transfer. Use the guarded updater once and
+  retain its timing trace. No additional feature cycles or tests are authorized.
+- No transaction is active from this assignment yet. Preserve user data,
+  native state and retained recovery bundles. Report and release after verification.
+
 # Handover — fast modular update candidate published
 
 - Writer: released. Branch `development/stock-first`; source
