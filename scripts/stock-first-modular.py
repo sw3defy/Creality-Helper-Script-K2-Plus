@@ -352,6 +352,10 @@ def git_core(root, install, core, release, git):
     tracked = _git(git, repository, ["show", release["commit"] + ":manifests/releases/core.json"])
     if decode(tracked) != manifest:
         raise ValueError("Git release manifest differs from the approved manifest.")
+    # The migration package uses frozen compatibility sources at canonical
+    # installation paths. Read those Git blobs from their actual source path.
+    legacy = set(_git(git, repository, ["ls-tree", "-r", "--name-only", release["commit"],
+                                       "--", "core/legacy"]).decode().splitlines())
     changed = []
     for source in sorted(manifest["files"]):
         target = core.SOURCE_COMPONENTS.get(source)
@@ -369,7 +373,9 @@ def git_core(root, install, core, release, git):
             raise ValueError("Core component changed while preparing the release.")
         _write(root, source, data)
     for source in sorted(changed):
-        data = _git(git, repository, ["show", release["commit"] + ":" + source])
+        legacy_source = "core/legacy/" + source
+        git_source = legacy_source if legacy_source in legacy else source
+        data = _git(git, repository, ["show", release["commit"] + ":" + git_source])
         if len(data) > MAX_ARCHIVE or digest(data) != manifest["files"][source]:
             raise ValueError("Git component differs from the approved manifest.")
         _write(root, source, data)

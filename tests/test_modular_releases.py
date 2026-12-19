@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import stat
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 import zipfile
@@ -49,6 +50,30 @@ def archive(files):
 
 
 class ModularReleaseTests(unittest.TestCase):
+    def test_git_core_uses_frozen_source_for_canonical_paths(self):
+        commit = "a" * 40
+        source = "scripts/stock-first-companions.py"
+        body = b"frozen compatibility code"
+        manifest = {"files": {source: mod.digest(body)}}
+        core = SimpleNamespace(SOURCE_COMPONENTS={source: "scripts/stock-first-companions.py"},
+                               REGISTRY_NAME="registry.json", CORE_FEATURE_ID="core",
+                               load_json_unique=lambda _path: {"features": {"core": {"owned_paths": []}}})
+        calls = []
+        def git(_git, _root, args):
+            calls.append(args)
+            if args[0] == "rev-parse":
+                return commit.encode()
+            if args[0] == "ls-tree":
+                return ("core/legacy/" + source + "\n").encode()
+            if args[0] == "show" and args[1].endswith(":manifests/releases/core.json"):
+                return json.dumps(manifest).encode()
+            if args == ["show", commit + ":core/legacy/" + source]:
+                return body
+            return b""
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(mod, "_git", side_effect=git):
+            mod.git_core(root, root, core, {"commit": commit, "manifest": manifest}, "git")
+            self.assertEqual((Path(root) / source).read_bytes(), body)
+
     def test_pinned_upstream_download_is_scoped_and_removed(self):
         with tempfile.TemporaryDirectory() as root:
             install = Path(root) / "install"
