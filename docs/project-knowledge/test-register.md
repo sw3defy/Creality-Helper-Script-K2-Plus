@@ -1,3 +1,11 @@
+## v83 focused offline performance checks — 19 December 2026
+
+Linux scratch tests passed for prepared-tree integrity and tamper rejection,
+verified runtime reuse, transaction interruption, startup evidence, unchanged
+package identity and v82 recovery compatibility. Focused checks used isolated
+root-owned fixtures; no printer was contacted. The full suite is reserved for
+existing CI. HFR remains 2/3 because this is development-only work.
+
 ## v82 bounded physical acceptance — 19 December 2026
 
 | Scope | Result |

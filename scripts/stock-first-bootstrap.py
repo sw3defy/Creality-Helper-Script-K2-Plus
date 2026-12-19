@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.79-dev"
+APP_VERSION = "0.3.80-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -53,10 +53,6 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-companion-runner.py": "scripts/stock-first-companion-runner.py",
     "tools/companion-build/octoeverywhere-lock.json": "scripts/companion-octoeverywhere-lock.json",
     "tools/companion-build/mobileraker-lock.json": "scripts/companion-mobileraker-lock.json",
-    "tools/companion-build/native-wheels/pillow-11.3.0-cp311-cp311-linux_armv7l.whl":
-        "scripts/companion-native-wheels/pillow-11.3.0-cp311-cp311-linux_armv7l.whl",
-    "tools/companion-build/native-wheels/websockets-10.1-cp311-cp311-linux_armv7l.whl":
-        "scripts/companion-native-wheels/websockets-10.1-cp311-cp311-linux_armv7l.whl",
     "tools/helixscreen_remote_plan.py": "scripts/stock-first-helixscreen-plan.py",
     "scripts/stock-first-timelapse.py": "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
@@ -1766,7 +1762,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v82"
+RECOVERY_STORE = "approved-recovery-v83"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-companion-package.py",
@@ -2948,15 +2944,16 @@ def _verify_install_ownership(path):
     return registry
 
 
-def _verify_install_snapshot(path):
+def _verify_install_snapshot(path, *, feature_snapshot=None):
     """Verify ownership and capture the transaction identity in one layout walk."""
     secure_directory(path, exact_mode=0o700)
     registry = validate_registry(os.path.join(path, REGISTRY_NAME), path)
-    identity = _update_tree_metadata_identity(path, layout_registry=registry)
+    identity = _update_tree_metadata_identity(path, layout_registry=registry,
+                                              snapshot=feature_snapshot)
     return registry, identity
 
 
-def _verify_staged_update_tree(path, checker=None):
+def _verify_staged_update_tree(path, checker=None, *, verified_registry=None):
     """Verify staged ownership without rescanning unchanged native stock.
 
     Registered staged files remain fully hashed by _verify_install_ownership.
@@ -2964,7 +2961,20 @@ def _verify_staged_update_tree(path, checker=None):
     publication; this function avoids a redundant native scan of the staged
     copy. Explicit test/caller checkers still run after staged ownership.
     """
-    _verify_install_ownership(path)
+    if verified_registry is None:
+        _verify_install_ownership(path)
+    else:
+        registry_path = os.path.join(path, REGISTRY_NAME)
+        secure_file(registry_path, 0o600)
+        if load_json_unique(registry_path) != verified_registry:
+            raise RuntimeError("The staged ownership registry changed.")
+        validate_registry_data(verified_registry, path, verify_files=False)
+        validate_install_layout(path, verified_registry)
+        for feature in verified_registry["features"].values():
+            for item in feature["owned_paths"]:
+                if _registry_entry_metadata(path, item["path"]) != {
+                        key: item[key] for key in ("path", "mode", "uid", "gid")}:
+                    raise RuntimeError("The staged ownership metadata changed.")
     return checker(path) == 0 if checker is not None else True
 
 
@@ -3014,7 +3024,7 @@ def _update_mount_identity(path):
     }
 
 
-def _update_tree_metadata_identity(path, *, layout_registry=None):
+def _update_tree_metadata_identity(path, *, layout_registry=None, snapshot=None):
     """Fingerprint tree shape and inode metadata without rereading file bodies.
 
     Call only after content ownership verification. The operation lock and this
@@ -3075,6 +3085,8 @@ def _update_tree_metadata_identity(path, *, layout_registry=None):
         registry_digest = None
     identity = {"mount": _update_mount_identity(path),
                 "records": records, "registry_sha256": registry_digest}
+    if snapshot is not None:
+        snapshot.update(mount=identity["mount"], records=records)
     return hashlib.sha256(canonical(identity)).hexdigest()
 
 
@@ -3110,6 +3122,49 @@ def _update_tree_inode(path):
     reject_symlink_components(path)
     secure_directory(path, exact_mode=0o700)
     return os.stat(path).st_ino
+
+
+def _feature_snapshot_from_install(install, registry, snapshot):
+    """Derive the relocation identities from the already verified install walk."""
+    expected = _feature_owned_file_digests(registry)
+    if not expected:
+        return None, None
+    root = os.path.join(install, "features")
+    mount = snapshot["mount"]
+    if _update_mount_identity(root) != mount:
+        raise RuntimeError("The installed feature tree is on a different mount.")
+    records = []
+    digest_records = []
+    seen = set()
+    for item in snapshot["records"]:
+        path = item["path"]
+        if path != "features" and not path.startswith("features/"):
+            continue
+        relative = path[len("features/"):] if path != "features" else ""
+        records.append(dict(item, path=relative))
+        if not relative:
+            if item["type"] != "directory":
+                raise RuntimeError("The installed feature root is invalid.")
+            continue
+        if item["device"] != mount["device"] or item["uid"] != 0 or item["gid"] != 0:
+            raise RuntimeError("An installed feature has an unexpected owner or mount.")
+        if item["type"] == "directory":
+            if item["mode"] != 0o700:
+                raise RuntimeError("An installed feature directory is unsafe.")
+            digest_records.append({"path": relative, "type": "directory", "mode": item["mode"]})
+        elif (item["type"] == "file" and relative in expected and item["links"] == 1):
+            seen.add(relative)
+            digest_records.append({"path": relative, "type": "file", "mode": item["mode"],
+                                   "sha256": expected[relative]})
+        else:
+            raise RuntimeError("An installed feature contains an unexpected entry.")
+    if seen != set(expected) or not records or records[0]["path"] != "":
+        raise RuntimeError("The installed feature inventory is incomplete.")
+    digest_records.sort(key=lambda item: (item["path"], item["type"]))
+    tree = hashlib.sha256(canonical(digest_records)).hexdigest()
+    metadata = hashlib.sha256(canonical({
+        "mount": mount, "records": records, "registry_sha256": None})).hexdigest()
+    return tree, metadata
 
 
 def _feature_tree_digest(path, *, verified_file_digests=None):
@@ -3729,9 +3784,11 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     previous_registry = None
     previous_tree_identity = None
     previous_mount_identity = None
+    previous_feature_snapshot = {}
     if not pending_core_update:
         previous_registry, previous_tree_identity = _timed_step(
-            ui, "Installed ownership and tree identity", _verify_install_snapshot, install)
+            ui, "Installed ownership and tree identity", _verify_install_snapshot, install,
+            feature_snapshot=previous_feature_snapshot)
         previous_mount_identity = _timed_step(
             ui, "Installed mount transaction identity",
             _update_mount_identity, install)
@@ -3748,7 +3805,7 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     if previous_registry is None or recovered_update:
         previous_registry, previous_tree_identity = _timed_step(
             ui, "Installed ownership and tree identity after recovery",
-            _verify_install_snapshot, install)
+            _verify_install_snapshot, install, feature_snapshot=previous_feature_snapshot)
         previous_mount_identity = _timed_step(
             ui, "Recovered mount transaction identity",
             _update_mount_identity, install)
@@ -3908,7 +3965,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
         write_exclusive(registry_path, json.dumps(
             registry, sort_keys=True, indent=2, ensure_ascii=True).encode("utf-8") + b"\n")
         if not _timed_step(ui, "Staged installation verification",
-                           _verify_staged_update_tree, stage, staged_checker):
+                           _verify_staged_update_tree, stage, staged_checker,
+                           verified_registry=registry):
             raise RuntimeError("The staged update failed ownership or package verification.")
         staged_core_identity = _timed_step(
             ui, "Verified staged core identity", _update_tree_metadata_identity, stage)
@@ -3942,15 +4000,10 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
                        _update_tree_inode, install) != previous_inode:
             raise RuntimeError("The installed directory changed while staging the core update.")
         incoming_inode = _timed_step(ui, "Incoming stage identity", _update_tree_inode, stage)
-        feature_root = os.path.join(install, "features")
-        verified_feature_digests = _feature_owned_file_digests(previous_registry)
-        feature_tree = (_timed_step(ui, "Installed feature-tree identity",
-                                    _feature_tree_digest, feature_root,
-                                    verified_file_digests=verified_feature_digests)
-                        if feature_directories(previous_registry) else None)
-        feature_metadata_identity = (_timed_step(
-            ui, "Installed feature metadata identity", _update_tree_metadata_identity,
-            feature_root) if feature_tree is not None else None)
+        feature_tree, feature_metadata_identity = _timed_step(
+            ui, "Reuse verified feature inventory", _feature_snapshot_from_install,
+            install, previous_registry, previous_feature_snapshot)
+        previous_feature_snapshot.clear()
         # Check the whole verified tree after taking the feature snapshot, so
         # no changed file can be adopted between ownership verification and
         # the snapshot used for the rename.

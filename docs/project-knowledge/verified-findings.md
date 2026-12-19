@@ -1,3 +1,10 @@
+## v83 offline performance architecture — 19 December 2026
+
+Source changes eliminate a second companion payload copy and reuse verified
+transaction inventories. Focused Linux tests passed for the new paths. No
+physical performance, service boot or printer acceptance is claimed. See the
+[performance record](../project-wide-performance-v83.md).
+
 ## v82 target evidence — 19 December 2026
 
 The single guarded update installed 0.3.79-dev / v82 with the authorized component digest. Scoped stock checks and native readiness passed; the reference and retained v80/v82 recovery directories remained present. Both companion payloads were installed disabled, with the target interpreter and direct native API readiness verified. Synthetic sanitized Git history creation and readback passed. No cloud pairing, notification or live repository upload was performed. See the [bounded report](../v82-physical-acceptance.md).

@@ -1,3 +1,10 @@
+## Core 0.3.80-dev / recovery v83 — offline performance candidate
+
+Companion payloads use verified same-filesystem publication and transaction-scoped
+startup evidence. Core updates reuse verified inventories. Optional native wheels
+move to pinned feature downloads. The installed v82 baseline is unchanged;
+physical performance remains unmeasured. [Details](docs/project-wide-performance-v83.md).
+
 ## v82 physical acceptance — 19 December 2026
 
 One guarded v80-to-v82 update completed. Scoped native checks passed, both companion payloads were installed disabled, and synthetic Git history passed. The core and companion operations exceeded their time limits. Cloud activation, pairing and boot verification remain pending. [Acceptance report](docs/v82-physical-acceptance.md).

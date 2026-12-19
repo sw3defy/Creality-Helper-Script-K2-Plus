@@ -66,6 +66,126 @@ def _companion_payload_stat(path, root, udisk_root, feature_id):
     return info
 
 
+def _payload_stamp(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+            info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _reject_nested_payload_mounts(path):
+    """A bind mount can share st_dev; reject mountpoints inside the private tree."""
+    if not sys.platform.startswith("linux"):
+        raise RecoveryError("Private tree publication requires Linux mount information.")
+    path = os.path.abspath(path)
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8", errors="surrogateescape") as stream:
+            for line in stream:
+                fields = line.split()
+                if len(fields) < 6:
+                    raise RecoveryError("The mount table is invalid.")
+                mount = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), fields[4])
+                if mount == path or mount.startswith(path + os.sep):
+                    raise RecoveryError("A mount inside the private feature tree is unexpected.")
+    except OSError as error:
+        raise RecoveryError("The private feature mount cannot be verified.") from error
+
+
+def _stage_companion_tree(files, root, udisk_root, feature_id, destination_parent, core):
+    """Verify and durably stage a private tree for same-filesystem rename."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    if feature_id not in COMPANION_IDS or root is None:
+        raise RecoveryError("Only companion payloads may use private tree publication.")
+    root = os.path.abspath(root)
+    tree = os.path.join(root, "tree")
+    if (os.path.dirname(root) != os.path.abspath(udisk_root) or
+            not os.path.basename(root).startswith(".stock-first-companion-") or
+            os.path.realpath(tree) != tree):
+        raise RecoveryError("The companion tree is outside its private staging root.")
+    core.secure_directory(root, exact_mode=0o700)
+    core.secure_directory(tree, exact_mode=0o700)
+    mount = core._update_mount_identity(tree)
+    if mount != core._update_mount_identity(destination_parent):
+        raise RecoveryError("The companion tree must be on the installation filesystem.")
+    _reject_nested_payload_mounts(tree)
+    prefix = "features/" + feature_id + "/"
+    expected, expected_dirs = {}, {""}
+    for relative, (source, digest, mode) in files.items():
+        name = relative[len(prefix):]
+        if (not name or isinstance(source, bytes) or
+                os.path.abspath(source) != os.path.join(tree, *name.split("/"))):
+            raise RecoveryError("The companion source does not match its owned path.")
+        expected[name] = (relative, digest, mode)
+        parent = os.path.dirname(name)
+        while parent:
+            expected_dirs.add(parent)
+            parent = os.path.dirname(parent)
+    found, directories = {}, []
+    def walk_error(error):
+        raise RecoveryError("The companion tree cannot be enumerated.") from error
+    for current, dirs, names in os.walk(tree, followlinks=False, onerror=walk_error):
+        rel = os.path.relpath(current, tree)
+        rel = "" if rel == "." else rel.replace(os.sep, "/")
+        if rel not in expected_dirs:
+            raise RecoveryError("An unexpected companion directory was found.")
+        info = os.lstat(current)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                info.st_mode & 0o022 or info.st_dev != mount["device"]):
+            raise RecoveryError("A companion directory is unsafe.")
+        directories.append(current)
+        for name in dirs:
+            child = os.path.join(current, name)
+            if not stat.S_ISDIR(os.lstat(child).st_mode):
+                raise RecoveryError("A companion directory link is unsafe.")
+        for name in names:
+            path = os.path.join(current, name)
+            relative = os.path.relpath(path, tree).replace(os.sep, "/")
+            if relative not in expected:
+                raise RecoveryError("An unexpected companion file was found.")
+            found[relative] = (path, _payload_stamp(os.lstat(path)))
+    if set(found) != set(expected) or len(directories) != len(expected_dirs):
+        raise RecoveryError("The companion tree is incomplete.")
+    # Normalize only verified, private directories before making them durable.
+    for directory in directories:
+        os.chmod(directory, 0o700)
+
+    def verify(name):
+        path, before = found[name]
+        relative, digest, mode = expected[name]
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            if (_payload_stamp(info) != before or not stat.S_ISREG(info.st_mode) or
+                    info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or
+                    stat.S_IMODE(info.st_mode) != mode or info.st_size > 64 * 1024 * 1024):
+                raise RecoveryError("A companion file is unsafe or changed.")
+            h = hashlib.sha256()
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    h.update(chunk)
+            if h.hexdigest() != digest:
+                raise RecoveryError("A companion file differs from its pinned digest.")
+            # Every file is synchronized before publication. Parallel fsyncs can
+            # share filesystem journal commits without weakening durability.
+            os.fsync(fd)
+            after = _payload_stamp(os.fstat(fd))
+            if after != before or _payload_stamp(os.lstat(path)) != before:
+                raise RecoveryError("A companion file changed while being verified.")
+            return relative, {"path": relative, "sha256": digest, "mode": mode,
+                              "uid": info.st_uid, "gid": info.st_gid}, after
+        finally:
+            os.close(fd)
+
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        verified = list(workers.map(verify, sorted(found)))
+    for directory in reversed(directories):
+        core._sync_directory(directory)
+    if core._update_mount_identity(tree) != mount:
+        raise RecoveryError("The companion staging mount changed.")
+    _reject_nested_payload_mounts(tree)
+    return ({relative: entry for relative, entry, _stamp in verified},
+            {relative: stamp for relative, _entry, stamp in verified}, mount)
+
+
 def _copy_companion_payload(path, root, udisk_root, feature_id, destination, digest, mode):
     expected = _companion_payload_stat(path, root, udisk_root, feature_id)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
@@ -582,7 +702,7 @@ class RecoveryManager:
             reporter(message)
 
     def _verify_feature_scope(self, feature_id, *, verify_recovery_support=True,
-                              verify_content=True, validated_registry=None):
+                              verify_content=True, validated_registry=None, verified_file_stamps=None):
         """Verify one feature's structure and optionally hash its owned files."""
         core = self.bootstrap
         core.secure_directory(self.app_root, exact_mode=0o700)
@@ -626,14 +746,21 @@ class RecoveryManager:
                 raise RecoveryError("Feature ownership escapes its exact directory.")
             for item in feature["owned_paths"]:
                 path = os.path.join(self.app_root, *item["path"].split("/"))
-                core.reject_symlink_components(path)
-                observed = (core._registry_entry(self.app_root, item["path"])
-                            if verify_content else
-                            core._registry_entry_metadata(self.app_root, item["path"]))
-                expected_entry = (item if verify_content else
-                                  {key: item[key] for key in ("path", "mode", "uid", "gid")})
-                if observed != expected_entry:
-                    raise RecoveryError("An affected feature file differs from its ownership record.")
+                if verified_file_stamps is not None:
+                    # The complete private directory layout is checked below.
+                    # Match the live inode to the file hashed in this transaction.
+                    if (verify_content or feature_id not in COMPANION_IDS or
+                            verified_file_stamps.get(item["path"]) != _payload_stamp(os.lstat(path))):
+                        raise RecoveryError("A published companion file changed after verification.")
+                else:
+                    core.reject_symlink_components(path)
+                    observed = (core._registry_entry(self.app_root, item["path"])
+                                if verify_content else
+                                core._registry_entry_metadata(self.app_root, item["path"]))
+                    expected_entry = (item if verify_content else
+                                      {key: item[key] for key in ("path", "mode", "uid", "gid")})
+                    if observed != expected_entry:
+                        raise RecoveryError("An affected feature file differs from its ownership record.")
         feature_root = os.path.join(self.app_root, "features", feature_id)
         if os.path.lexists(feature_root):
             core.reject_symlink_components(feature_root)
@@ -681,10 +808,13 @@ class RecoveryManager:
                 raise RecoveryError("An independent recovery component is not registered.")
             path = os.path.join(self.app_root, *relative.split("/"))
             core.reject_symlink_components(path)
+            # Prepared file evidence covers only the companion payload, never
+            # independent recovery code. Verify that code normally as well.
+            content_required = verify_content or verified_file_stamps is not None
             observed = (core._registry_entry(self.app_root, relative)
-                        if verify_content else
+                        if content_required else
                         core._registry_entry_metadata(self.app_root, relative))
-            expected_entry = (item if verify_content else
+            expected_entry = (item if content_required else
                               {key: item[key] for key in ("path", "mode", "uid", "gid")})
             if observed != expected_entry:
                 raise RecoveryError("An independent recovery component changed unexpectedly.")
@@ -1084,9 +1214,9 @@ class RecoveryManager:
                     core._sync_directory(self.udisk_root)
 
     def transact_static_feature(self, action, feature_id, *, version=None, files=None,
-                                payload_root=None,
+                                payload_root=None, adopt_prepared_tree=False,
                                 confirm=None, fault_hook=None, feature_metadata=None,
-                                phase_hook=None):
+                                phase_hook=None, verified_output=None):
         """Publish only dormant files supplied by a verified development caller."""
         events = {"install": "feature_install", "update": "feature_update",
                   "remove": "feature_removal"}
@@ -1121,7 +1251,7 @@ class RecoveryManager:
             if isinstance(data, bytes):
                 if hashlib.sha256(data).hexdigest() != digest:
                     raise RecoveryError("Optional package content differs from its digest.")
-            else:
+            elif not adopt_prepared_tree:
                 _companion_payload_stat(data, payload_root, self.udisk_root, feature_id)
             payloads.append((relative, data, mode))
         operation_started = time.monotonic()
@@ -1182,11 +1312,24 @@ class RecoveryManager:
                 incoming_parent = os.path.dirname(incoming_feature)
                 os.makedirs(incoming_parent, mode=0o700, exist_ok=True)
                 stage_started = time.monotonic()
-                total_bytes = sum(len(data) if isinstance(data, bytes) else os.stat(data).st_size
-                                  for _relative, data, _mode in payloads)
+                total_bytes = (0 if adopt_prepared_tree else sum(
+                    len(data) if isinstance(data, bytes) else os.stat(data).st_size
+                    for _relative, data, _mode in payloads))
                 bytes_done = 0
                 last_progress = stage_started
-                if files:
+                prepared_stamps, prepared_mount = None, None
+                if adopt_prepared_tree:
+                    if not files or feature_id not in COMPANION_IDS:
+                        raise RecoveryError("Invalid prepared companion transaction.")
+                    getattr(self.ui, "progress", lambda _message: None)(
+                        "Verifying and synchronizing {} v{}: {} scoped files...".format(
+                            feature_id, version, len(payloads)))
+                    verified, prepared_stamps, prepared_mount = _stage_companion_tree(
+                        files, payload_root, self.udisk_root, feature_id, incoming_parent, core)
+                    os.rename(os.path.join(payload_root, "tree"), incoming_feature)
+                    core._sync_directory(payload_root)
+                    entries = [verified[relative] for relative in sorted(verified)]
+                elif files:
                     getattr(self.ui, "progress", lambda _message: None)(
                         "Staging {} v{}: {} scoped files...".format(
                             feature_id, version, len(payloads)))
@@ -1334,8 +1477,14 @@ class RecoveryManager:
                 getattr(self.ui, "progress", lambda _message: None)(
                     "Verifying affected ownership, feature files and native readiness...")
                 verify_started = time.monotonic()
+                if prepared_stamps is not None:
+                    if core._update_mount_identity(target) != prepared_mount:
+                        raise RecoveryError("The published companion mount changed.")
+                    _reject_nested_payload_mounts(target)
                 if self._verify_feature_scope(
-                        feature_id, verify_recovery_support=False) != replacement:
+                        feature_id, verify_recovery_support=False,
+                        verify_content=prepared_stamps is None,
+                        verified_file_stamps=prepared_stamps) != replacement:
                     raise RecoveryError("Optional feature publication could not be verified.")
                 getattr(self.ui, "progress", lambda _message: None)(
                     "[TIME] {} scoped post-verification: {:.3f}s".format(
@@ -1345,6 +1494,9 @@ class RecoveryManager:
                     raise RecoveryError("The optional feature transaction could not be recorded.")
                 core._clear_core_update_journal(journal_path)
                 journal_created = False
+                if verified_output is not None and prepared_stamps is not None:
+                    verified_output.update(feature_id=feature_id, registry=replacement,
+                                           stamps=prepared_stamps, mount=prepared_mount)
                 return True
             finally:
                 try:

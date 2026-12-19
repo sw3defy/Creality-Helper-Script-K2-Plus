@@ -1,3 +1,9 @@
+## v83 performance acceptance
+
+A separately authorized guarded update and only changed-path checks are needed
+to measure target timings. Cold boot and cloud pairing remain separate existing
+acceptance boundaries. The v82 installation remains in place.
+
 ## v82 remaining acceptance boundaries
 
 Companions remain disabled because enabling them connects to external services. Managed runtime operation, boot recovery, cloud pairing and notification delivery remain unverified and require the appropriate authorization. Timelapse recording and export await a normal authorized print. Native HelixScreen integration remains locked; preserve the independent desktop implementation. Performance limits remain unmet.

@@ -253,7 +253,107 @@ def create_private_state(root, feature, companions, key):
             os.fsync(stream.fileno())
 
 
-def prepare(feature, app_root, stage, companions, core_source):
+def _file_stamp(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+            info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _reuse_runtime(feature, app_root, tree, registry, companions, core, core_source):
+    """Reuse only the identical pinned base runtime, never another feature's packages."""
+    candidates = [feature] + [name for name in companions.SPECS if name != feature]
+    registry_path = app_root / core.REGISTRY_NAME
+
+    def check_registry():
+        core.reject_symlink_components(str(registry_path))
+        core.secure_file(str(registry_path), exact_mode=0o600)
+        if core.load_json_unique(str(registry_path)) != registry:
+            raise ValueError("Companion ownership changed during runtime reuse.")
+
+    for donor in candidates:
+        record = registry["features"].get(donor)
+        if not record:
+            continue
+        check_registry()
+        lock = json.loads(Path(core_source("scripts/companion-" + donor + "-lock.json")).read_text(
+            encoding="utf-8"))
+        manifest, identity = companions.package_identity(donor, lock)
+        if identity != companions.PACKAGE_SHA256[donor]:
+            raise ValueError("The installed companion has an incompatible runtime identity.")
+        manifest.update(version="1.0.0", package_sha256=identity)
+        entries = {item["path"]: item for item in record["owned_paths"]}
+        prefix = "features/" + donor + "/"
+        manifest_entry = entries.get(prefix + "manifest.json")
+        if not manifest_entry:
+            raise ValueError("The installed companion manifest is not registered.")
+
+        def open_owned(relative, entry):
+            path = app_root.joinpath(*relative.split("/"))
+            if os.path.realpath(path) != str(path.absolute()):
+                raise ValueError("The installed companion runtime contains a link.")
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                    info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != entry["mode"] or
+                    entry["mode"] not in (0o600, 0o700) or info.st_size > 64 * 1024 * 1024):
+                os.close(fd)
+                raise ValueError("The installed companion runtime has unsafe metadata.")
+            return fd, info, path
+
+        fd, info, path = open_owned(prefix + "manifest.json", manifest_entry)
+        try:
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                raw = stream.read(1024 * 1024 + 1)
+            if (len(raw) > 1024 * 1024 or hashlib.sha256(raw).hexdigest() != manifest_entry["sha256"]
+                    or json.loads(raw) != manifest or _file_stamp(os.fstat(fd)) != _file_stamp(info)
+                    or _file_stamp(os.lstat(path)) != _file_stamp(info)):
+                raise ValueError("The installed companion manifest differs from its verified identity.")
+        finally:
+            os.close(fd)
+        result = {}
+        runtime_prefix = prefix + "runtime/"
+        for relative, entry in sorted(entries.items()):
+            if not relative.startswith(runtime_prefix):
+                continue
+            name = clean_name(relative[len(runtime_prefix):])
+            if "site-packages" in name.split("/"):
+                continue
+            fd, info, path = open_owned(relative, entry)
+            try:
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    copied = _copy_member(stream, tree / "runtime" / name, entry["mode"], info.st_size)
+                if (copied[1] != entry["sha256"] or _file_stamp(os.fstat(fd)) != _file_stamp(info)
+                        or _file_stamp(os.lstat(path)) != _file_stamp(info)):
+                    raise ValueError("The installed companion runtime changed during reuse.")
+                result[name] = copied
+            finally:
+                os.close(fd)
+        if "bin/python3.11" not in result or "lib/python3.11/os.py" not in result:
+            raise ValueError("The installed companion runtime is incomplete.")
+        check_registry()
+        return result
+    return None
+
+
+def installed_package_matches(feature, registry, companions, core_source):
+    """Compare pinned input identities; the caller must verify the installed tree."""
+    record = registry["features"].get(feature)
+    if not record or record["version"] != "1.0.0":
+        return False
+    lock = json.loads(Path(core_source("scripts/companion-" + feature + "-lock.json")).read_text(
+        encoding="utf-8"))
+    manifest, identity = companions.package_identity(feature, lock)
+    if identity != companions.PACKAGE_SHA256[feature]:
+        raise ValueError("Companion package identity differs from the reviewed inputs.")
+    manifest.update(version="1.0.0", package_sha256=identity)
+    manifest_bytes = json.dumps(manifest, sort_keys=True).encode() + b"\n"
+    runner = Path(core_source("scripts/stock-first-companion-runner.py")).read_bytes()
+    entries = {item["path"]: item["sha256"] for item in record["owned_paths"]}
+    prefix = "features/" + feature + "/"
+    return (entries.get(prefix + "manifest.json") == hashlib.sha256(manifest_bytes).hexdigest()
+            and entries.get(prefix + "server.py") == hashlib.sha256(runner).hexdigest())
+
+
+def prepare(feature, app_root, stage, companions, core_source, *, registry=None, core=None):
     """Return file-backed transaction payloads. Stage must be a new private directory."""
     if not compatible() or feature not in companions.SPECS:
         raise ValueError("Companions require the verified ARMv7 glibc runtime.")
@@ -269,8 +369,6 @@ def prepare(feature, app_root, stage, companions, core_source):
     downloads, tree = stage / "downloads", stage / "tree"
     downloads.mkdir(mode=0o700)
     tree.mkdir(mode=0o700)
-    runtime = download(RUNTIME_URL, downloads / "runtime.tar.gz", companions.RUNTIME_SHA256,
-                       128 * 1024 * 1024)
     source_url = "https://codeload.github.com/{}/tar.gz/{}".format(
         spec["repository"], spec["revision"])
     source = download(source_url, downloads / "source.tar.gz", spec["source_sha256"],
@@ -282,7 +380,13 @@ def prepare(feature, app_root, stage, companions, core_source):
             if path in files:
                 raise ValueError("Duplicate companion payload.")
             files[path] = entry
-    add("runtime", unpack_tar(runtime, tree / "runtime", "python", runtime=True))
+    runtime_entries = (_reuse_runtime(feature, app_root, tree, registry, companions, core, core_source)
+                       if registry is not None and core is not None else None)
+    if runtime_entries is None:
+        runtime = download(RUNTIME_URL, downloads / "runtime.tar.gz", companions.RUNTIME_SHA256,
+                           128 * 1024 * 1024)
+        runtime_entries = unpack_tar(runtime, tree / "runtime", "python", runtime=True)
+    add("runtime", runtime_entries)
     add("app", unpack_tar(source, tree / "app", spec["repository"].split("/")[-1] + "-" + spec["revision"]))
     site = tree / "runtime/lib/python3.11/site-packages"
     for name, digest in sorted(lock.items()):
@@ -290,11 +394,13 @@ def prepare(feature, app_root, stage, companions, core_source):
             raise ValueError("Invalid reviewed companion wheel.")
         native_names = ("pillow-11.3.0-cp311-cp311-linux_armv7l.whl",
                         "websockets-10.1-cp311-cp311-linux_armv7l.whl")
-        local = (core_source("scripts/companion-native-wheels/" + name)
-                 if name in native_names else None)
-        if local is not None:
-            companions.verify_input(local, digest, 32 * 1024 * 1024)
-            wheel = Path(local)
+        if name in native_names:
+            # Original reviewed wheels remain in this immutable source revision.
+            # They are optional feature downloads, not core installation payloads.
+            url = ("https://raw.githubusercontent.com/sw3defy/Creality-Helper-Script-K2-Plus/"
+                   "ddcd00b9f977d73636c2ae47e4fe3e4228fbdc42/"
+                   "tools/companion-build/native-wheels/" + name)
+            wheel = download(url, downloads / name, digest, 32 * 1024 * 1024)
         else:
             wheel = download(wheel_url(name, digest), downloads / name, digest, 32 * 1024 * 1024)
         entries = unpack_wheel(wheel, site)

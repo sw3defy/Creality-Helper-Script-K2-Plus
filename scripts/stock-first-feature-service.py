@@ -994,6 +994,98 @@ def _read_registry_metadata(bootstrap, app_root):
     return path, registry
 
 
+def _startup_evidence_path(feature_id):
+    return "/tmp/.stock-first-{}-startup-evidence.json".format(feature_id)
+
+
+def _startup_owner_identity(pid):
+    with open("/proc/{}/stat".format(pid), encoding="ascii") as stream:
+        ticks = _proc_start_ticks(stream.read(8192))
+    with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as stream:
+        boot = stream.read(128).strip()
+    return {"pid": pid, "start_ticks": ticks, "boot_id": boot}
+
+
+def _publish_startup_evidence(core, feature_id, registry, evidence):
+    """Offer verified file identities only while the activation lock is held."""
+    if feature_id not in ("octoeverywhere", "mobileraker") or not evidence:
+        return None
+    path = _startup_evidence_path(feature_id)
+    data = {"schema": 1, "feature": feature_id, "owner": _startup_owner_identity(os.getpid()),
+            "registry_sha256": core.registry_digest(registry),
+            "mount": evidence["mount"], "stamps": evidence["stamps"]}
+    encoded = core.canonical(data)
+    if len(encoded) > 16 * 1024 * 1024 or os.path.lexists(path):
+        return None  # An existing artifact is never overwritten; startup fully verifies.
+    try:
+        core.write_exclusive(path, encoded, 0o600)
+    except FileExistsError:
+        return None
+    info = os.lstat(path)
+    return path, info.st_dev, info.st_ino
+
+
+def _remove_startup_evidence(ticket):
+    if ticket is None:
+        return
+    path, device, inode = ticket
+    try:
+        info = os.lstat(path)
+        if (stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_gid == 0 and
+                info.st_nlink == 1 and (info.st_dev, info.st_ino) == (device, inode)):
+            os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
+def _startup_evidence(core, app_root, registry):
+    """Validate a live activation's handoff, or require the normal full check."""
+    import fcntl
+    if FEATURE_ID not in ("octoeverywhere", "mobileraker"):
+        return None
+    path = _startup_evidence_path(FEATURE_ID)
+    try:
+        core.secure_file(path, 0o600)
+        with open(path, "rb") as stream:
+            raw = stream.read(16 * 1024 * 1024 + 1)
+        if len(raw) > 16 * 1024 * 1024:
+            return None
+        ticket = json.loads(raw)
+        if (not isinstance(ticket, dict) or set(ticket) != {
+                "schema", "feature", "owner", "registry_sha256", "mount", "stamps"} or
+                ticket["schema"] != 1 or ticket["feature"] != FEATURE_ID or
+                not isinstance(ticket["owner"], dict) or
+                type(ticket["owner"].get("pid")) is not int or ticket["owner"]["pid"] <= 1 or
+                _startup_owner_identity(ticket["owner"]["pid"]) != ticket["owner"] or
+                ticket["registry_sha256"] != core.registry_digest(registry) or
+                ticket["mount"] != core._update_mount_identity(os.path.dirname(app_root)) or
+                not isinstance(ticket["stamps"], dict)):
+            return None
+        lock = os.path.join(os.path.dirname(app_root), ".stock-first-helper.lock")
+        core.secure_file(lock, 0o600)
+        fd = os.open(lock, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass  # The activation still holds the operation lock.
+            else:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                return None
+        finally:
+            os.close(fd)
+        stamps = {}
+        for name, value in ticket["stamps"].items():
+            if (not isinstance(name, str) or not name.startswith("features/" + FEATURE_ID + "/") or
+                    not isinstance(value, list) or len(value) != 9 or
+                    any(type(part) is not int for part in value)):
+                return None
+            stamps[name] = tuple(value)
+        return stamps, ticket["owner"]
+    except (OSError, ValueError, TypeError, RuntimeError, KeyError):
+        return None
+
+
 def _read_verified_startup_registry(bootstrap, app_root):
     """Verify only this feature and its recovery support before service use."""
     _path, registry = _read_registry_metadata(bootstrap, app_root)
@@ -1004,7 +1096,15 @@ def _read_verified_startup_registry(bootstrap, app_root):
         registry, app_root, "scripts/stock-first-recovery.py")
     recovery = _import(recovery_path, "stock_first_{}_startup_recovery".format(FEATURE_ID))
     manager = recovery.RecoveryManager(app_root, None, bootstrap_module=bootstrap)
-    _verify_feature_scope(manager, FEATURE_ID, validated_registry=registry)
+    evidence = _startup_evidence(bootstrap, app_root, registry)
+    if evidence is not None:
+        stamps, owner = evidence
+        manager._verify_feature_scope(FEATURE_ID, verify_content=False,
+                                      validated_registry=registry, verified_file_stamps=stamps)
+        if _startup_owner_identity(owner["pid"]) != owner:
+            raise FeatureError("The activation ended during startup verification.")
+    else:
+        _verify_feature_scope(manager, FEATURE_ID, validated_registry=registry)
     return registry
 
 
@@ -1560,7 +1660,7 @@ def _procd_health_timeout_message():
 
 def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                    runner=subprocess.run, health_wait=PROCD_HEALTH_TIMEOUT,
-                   sleep_fn=time.sleep):
+                   sleep_fn=time.sleep, prepared_evidence=None):
     """Enable, register, start and verify Fluidd through native procd."""
     if os.path.normpath(app_root) != INSTALL_ROOT:
         raise FeatureError("procd activation is restricted to the verified install path")
@@ -1570,7 +1670,18 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         recovery_manager._require_no_owned_exchange()
         transaction_mount_identity = core._update_mount_identity(udisk_root)
         registry_path, registry = _read_registry_metadata(core, app_root)
-        _verify_feature_scope(recovery_manager, FEATURE_ID)
+        if prepared_evidence is not None:
+            if (FEATURE_ID not in ("octoeverywhere", "mobileraker") or
+                    prepared_evidence.get("feature_id") != FEATURE_ID or
+                    prepared_evidence.get("registry") != registry or
+                    prepared_evidence.get("mount") != transaction_mount_identity or
+                    not isinstance(prepared_evidence.get("stamps"), dict)):
+                raise FeatureError("The prepared companion evidence is no longer valid.")
+            recovery_manager._verify_feature_scope(
+                FEATURE_ID, verify_content=False, validated_registry=registry,
+                verified_file_stamps=prepared_evidence["stamps"])
+        else:
+            _verify_feature_scope(recovery_manager, FEATURE_ID)
         try:
             printer_state = recovery_manager.state_probe()
         except Exception as error:
@@ -1657,7 +1768,10 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         for item in verified_feature.get("service_resources", []):
             _verify_procd_entry_metadata(item)
         _clear_procd_journal(core, journal_path, udisk_root)
+        ticket = None
         try:
+            if prepared_evidence is not None:
+                ticket = _publish_startup_evidence(core, FEATURE_ID, published_registry, prepared_evidence)
             start_command_started = time.perf_counter()
             try:
                 _call_procd("start", runner=runner)
@@ -1699,6 +1813,8 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             disable_procd(app_root, recovery_manager, confirm=lambda _message: True,
                           runner=runner, _lock_held=True)
             raise
+        finally:
+            _remove_startup_evidence(ticket)
 
 
 def procd_health(app_root, bootstrap, recovery_manager=None, *,
@@ -1740,8 +1856,8 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
         if FEATURE_ID == "github-backup":
             return len(_github_processes(app_root, include_supervisor=False)) == 1
         if FEATURE_ID in ("octoeverywhere", "mobileraker"):
-            return (_companion_native_ready(app_root, registry) and
-                    len(_companion_processes(app_root)) == 1)
+            return (len(_companion_processes(app_root)) == 1 and
+                    _companion_native_ready(app_root, registry))
         if FEATURE_ID == "fluidd":
             return _fluidd_route_is_healthy(
                 app_root, bootstrap, registry, verify_content=False)
@@ -3223,6 +3339,10 @@ class CompanionLifecycle(FluiddLifecycle):
             raise FeatureError("The companion is not installed.")
         return self._publish("update", registry, confirm=confirm)
 
+    def activate(self, *, confirm=None, fault_hook=None, prepared_evidence=None):
+        return activate_procd(self.app_root, self.recovery, confirm=confirm,
+                              fault_hook=fault_hook, prepared_evidence=prepared_evidence)
+
     def _publish(self, action, registry, *, confirm=None, api_key=None):
         import tempfile
         package = _companion_package(self.app_root, registry)
@@ -3241,9 +3361,24 @@ class CompanionLifecycle(FluiddLifecycle):
                 "and preserve native Moonraker configuration?".format(FEATURE_LABEL, action.capitalize())):
             return False
         source = lambda relative: _core_owned_source(registry, self.app_root, relative)
+        if action == "update" and package.installed_package_matches(
+                FEATURE_ID, registry, companions, source):
+            # A matching manifest is only a candidate for reuse. Verify the
+            # complete owned feature under the lock before reporting no change.
+            with self.bootstrap.operation_lock(self.recovery.udisk_root):
+                self.recovery._require_no_owned_exchange()
+                _path, current = _read_registry_metadata(self.bootstrap, self.app_root)
+                if current != registry:
+                    raise FeatureError("Companion ownership changed during update.")
+                self.recovery._verify_feature_scope(FEATURE_ID, verify_recovery_support=False)
+            self.recovery.ui.progress(
+                "{} already has the verified pinned package; no files changed.".format(FEATURE_LABEL))
+            return True
+        prepared_evidence = {}
         with tempfile.TemporaryDirectory(prefix=".stock-first-companion-",
                                          dir=self.recovery.udisk_root) as stage:
-            files = package.prepare(FEATURE_ID, self.app_root, stage, companions, source)
+            files = package.prepare(FEATURE_ID, self.app_root, stage, companions, source,
+                                    registry=registry, core=self.recovery.bootstrap)
             if action == "install":
                 package.create_private_state(state, FEATURE_ID, companions, api_key)
             was_active = (action == "update" and
@@ -3253,6 +3388,7 @@ class CompanionLifecycle(FluiddLifecycle):
             try:
                 result = self.recovery.transact_static_feature(
                     action, FEATURE_ID, version=FEATURE_VERSION, files=files, payload_root=stage,
+                    adopt_prepared_tree=True, verified_output=prepared_evidence,
                     confirm=lambda _message: True)
             except BaseException:
                 if was_active:
@@ -3263,7 +3399,8 @@ class CompanionLifecycle(FluiddLifecycle):
                     self.activate(confirm=lambda _message: True)
                 return False
         if action == "install" or was_active:
-            return self.activate(confirm=lambda _message: True)
+            return self.activate(confirm=lambda _message: True,
+                                 prepared_evidence=prepared_evidence)
         return True
 
 

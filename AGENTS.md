@@ -790,3 +790,13 @@ controls unchanged. Option 07 remains locked until a distinct, justified benefit
 is established. No physical deployment or hardware action is authorized by this
 review. Future physical operations require separate exact authorization and live
 safety gates.
+
+## Shared performance work
+
+Keep transaction evidence confined to the same locked operation and invalidate it
+when file, mount, ownership or firmware identity changes. Never cache live safety
+or native integrity decisions across operations. Preserve file and directory
+synchronization, independent recovery and full verification on fallback. Optional
+pinned payloads may be distributed separately from the core when their exact
+digests and recovery dependencies remain verifiable. Measure through the usable
+menu and keep physical performance acceptance separate from offline evidence.

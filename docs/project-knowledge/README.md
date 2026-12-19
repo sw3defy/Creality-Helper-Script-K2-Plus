@@ -1,3 +1,9 @@
+## Current offline performance candidate
+
+See the [v83 performance record](../project-wide-performance-v83.md) for
+transaction staging changes and the remaining physical acceptance boundary.
+The installed v82 baseline remains unchanged.
+
 ## v82 physical acceptance — 19 December 2026
 
 Core 0.3.79-dev / recovery v82 is installed. The [bounded acceptance report](../v82-physical-acceptance.md) records scoped native checks, disabled local companions, synthetic Git history and timing failures. Cloud activation remains separately authorized.

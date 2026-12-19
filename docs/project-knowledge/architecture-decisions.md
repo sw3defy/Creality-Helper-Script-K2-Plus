@@ -1,3 +1,11 @@
+## v83 transaction-scoped staging and optional payloads
+
+Companion payloads are verified and synchronized in a private staging tree, then
+published by same-filesystem rename. Reuse of file identities is limited to the
+locked transaction, with full verification when evidence is unavailable. Native
+wheel content remains pinned and is fetched on demand. See the
+[performance record](../project-wide-performance-v83.md).
+
 ## v82 local companion acceptance boundary
 
 Install pinned companion payloads without enabling external connections when cloud activation is outside the authorized scope. Preserve the shared transactional ownership and independent recovery paths. Direct native API readiness does not establish a running companion session or cloud pairing.

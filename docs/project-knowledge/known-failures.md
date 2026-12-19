@@ -1,3 +1,10 @@
+## v83 physical performance remains unverified
+
+The installed v82 update and companion transactions exceeded their limits.
+Offline staging changes address duplicate work, but target timings and the
+other mandatory limits remain unverified. No new physical installation was
+performed. See the [performance record](../project-wide-performance-v83.md).
+
 ## v82 measured timing failures — 19 December 2026
 
 The core reached the ready menu in 95.070 s against 30 s. Companion scoped transactions took 85.058 s and 85.140 s against 15 s, before preparation time. The installations completed safely. Full menu-return timing for the companion operations was not measured. Future performance work should use these observations without repeating the installations.

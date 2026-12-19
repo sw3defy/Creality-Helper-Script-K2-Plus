@@ -1,3 +1,11 @@
+## Offline performance candidate — Core 0.3.80-dev / recovery v83
+
+The installed v82 baseline remains unchanged. The candidate removes duplicate
+companion staging and verification, reuses transaction-scoped evidence, and
+moves optional native wheels to pinned feature downloads. Physical timing remains
+unverified. [Architecture and acceptance scope](docs/project-wide-performance-v83.md).
+Public installation remains disabled.
+
 # Creality K2 Plus Helper Script — Stock First development
 
 ## Current physical status — 19 December 2026
