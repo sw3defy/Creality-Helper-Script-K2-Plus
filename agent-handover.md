@@ -1,3 +1,26 @@
+# Handover — offline critical-path correction complete
+
+- Writer: released. Branch `development/stock-first`. Source commit
+  `12dab0afb3f78dd0d2d4fdff248fa795c17258ba`; this documentation-only
+  handover follows it. No unrelated tracked, staged or untracked changes.
+- [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50538783459)
+  passed 715 tests on both Python versions, one optional skip each.
+  Focused Linux checks covered snapshot identity, sync ordering, recovery,
+  immutable view eligibility and menu refresh.
+- GitHub Wiki `d19b38f4e3439c0e78b5baf2364cdf468631db41` published.
+  [Web Wiki PR 21](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/21)
+  merged and [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50538929897)
+  passed. The live homepage, helper page and changelog were checked.
+- Installed Core 0.3.84-dev / recovery v87 is unchanged. No printer contact,
+  physical operation, benchmark or candidate package was made. No transaction
+  is active from this assignment. Functional v87 acceptance remains passed;
+  its 84.084 s complete time still fails the 30 s limit. The offline changes
+  have no measured target savings. See [design](docs/v87-critical-path-correction.md).
+- HFR remains 2/3. Next action is review of the remaining critical-path gap
+  before any versioned candidate or separately authorized deployment.
+
+The Codex writer slot is released.
+
 # Handover — v87 offline critical-path correction in progress
 
 - Writer: Codex. Branch `development/stock-first`, starting at

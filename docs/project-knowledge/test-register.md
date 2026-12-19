@@ -3212,3 +3212,8 @@ and menu refresh. A fixture path selection failed initially and passed after
 correction. No printer operations or performance benchmarks ran. Existing
 GitHub CI covers the consolidated source. HFR remains 2/3 for this source
 correction. [Scope and limitations](../v87-critical-path-correction.md).
+
+[CI 50538783459](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50538783459)
+passed 715 tests on Python 3.15.2 and 3.9.25, with one optional skip each.
+The suites took 56.135 s and 69.581 s respectively. No physical acceptance
+or benchmark was performed.
