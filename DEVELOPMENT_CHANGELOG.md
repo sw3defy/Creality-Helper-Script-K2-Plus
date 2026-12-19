@@ -1,3 +1,13 @@
+## v85 installation and v86 offline correction
+
+One guarded v85 update completed with native readiness and registered feature
+states preserved. Update to menu took 75.811 s, or 95.992 s including local
+preparation, excluding transfer. The 30 s limit failed. The v86 candidate
+reuses transaction-bound secure file identities and avoids an unrelated
+configuration-tree walk during identity detection. Live stock and recovery
+checks remain in force. [Evidence](docs/v85-installation.md) ·
+[Design](docs/core-only-transactions-v86.md).
+
 ## Core 0.3.82-dev / recovery v85 — offline
 
 Changed core updates to publish only changed owned files under a durable,

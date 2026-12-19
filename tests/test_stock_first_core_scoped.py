@@ -123,6 +123,29 @@ class ScopedCoreTests(unittest.TestCase):
         self.assertEqual(destination.read_bytes(), b"new = 2\n")
         self.assertFalse((self.udisk / core.CORE_UPDATE_JOURNAL).exists())
 
+    def test_transaction_evidence_rejects_changed_files_and_snapshots(self):
+        evidence = {}
+        components.verify_core(core, str(self.app), self.prior, evidence=evidence)
+        with mock.patch.object(components, "_read", wraps=components._read) as read:
+            components.verify_core(core, str(self.app), self.prior, evidence=evidence)
+            read.assert_not_called()
+        (self.app / "scripts/a.py").write_bytes(b"unexpected = 3\n")
+        with self.assertRaisesRegex(RuntimeError, "owned core component changed"):
+            components.verify_core(core, str(self.app), self.prior, evidence=evidence)
+
+        source = self.udisk / "snapshot"
+        core.write_exclusive(str(source), b"verified")
+        stamps = {}
+        data = components._read(core, str(source), 0o600, stamps=stamps)
+        snapshots = {str(source): (0o600, hashlib.sha256(data).hexdigest(),
+                                   stamps[str(source)])}
+        source.write_bytes(b"changed")
+        with self.assertRaisesRegex(RuntimeError, "snapshot changed"):
+            components._move_snapshot(core, str(source), str(self.udisk / "target"),
+                                      0o600, hashlib.sha256(data).hexdigest(),
+                                      evidence=snapshots)
+        self.assertTrue(source.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

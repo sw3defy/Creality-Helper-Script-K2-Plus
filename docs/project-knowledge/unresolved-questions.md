@@ -2046,3 +2046,11 @@ loader/configuration mismatch. A supported, reversible target-specific loading
 path and reliable non-actuating CFS idle predicate remain unresolved. The
 separate-desktop HelixScreen path still needs authentication and behavioral
 parity review before separately authorized live testing.
+
+
+## v86 performance acceptance
+
+The v86 correction has not been installed or timed on the printer. Whether
+it meets 30 s remains unknown. The native presentation check remains an
+important measured cost. One separately authorized update with existing phase
+timings is the next physical step; no extra feature cycles are needed.

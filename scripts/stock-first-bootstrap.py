@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.82-dev"
+APP_VERSION = "0.3.83-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1629,9 +1629,12 @@ def _verified_supported_environment(verified_identity, system_root="/", *, detec
     return _resolve_supported_identity(verified_identity, system_root, detected=detected)
 
 
-def _live_firmware_identity(source_root, system_root):
+def _live_firmware_identity(source_root, system_root, *, protected_only=False):
     generator = _import_baseline(source_root)
-    _inventory, protected = generator.config_snapshot(system_root)
+    if protected_only:
+        protected = generator.protected_config_snapshot(system_root)
+    else:
+        _inventory, protected = generator.config_snapshot(system_root)
     identity = generator.identity_snapshot(system_root)
     identity["rom_template"] = generator.template_matches(system_root, protected)
     return {"identity": identity,
@@ -1805,7 +1808,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v85"
+RECOVERY_STORE = "approved-recovery-v86"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -3920,8 +3923,9 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     if timelapse_pending(install, prior) or os.path.lexists(os.path.join(
             udisk_root, ".stock-first-camera-webcam-transaction.json")):
         raise RuntimeError("Resume pending feature recovery before updating the core.")
+    core_evidence = {}
     replacement, old, new, changed = components.prepare(
-        _core_api(), install, source_root, prior, source_digests)
+        _core_api(), install, source_root, prior, source_digests, evidence=core_evidence)
     services = _affected_core_services(prior, source_digests)
     identity = _reference_context(source_root, udisk_root, system_root, preflight_result,
                                   verified_identity=verified_identity)
@@ -3967,7 +3971,8 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     _timed_step(ui, "Scoped core publication and verification", components.publish,
                 _core_api(), udisk_root, install, source_root, prior, replacement,
                 old, new, changed, services, post_verify, commit=commit,
-                recovery_key=key, build_fingerprint=identity["build_fingerprint"])
+                recovery_key=key, build_fingerprint=identity["build_fingerprint"],
+                core_evidence=core_evidence)
     ui.final_result("Update successful", "The approved stock reference was preserved.",
                     success=True)
     return install
@@ -4005,7 +4010,12 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     # gates; overlap the read-only work without sharing mutable state.
     def identify_native():
         started = time.monotonic()
-        value = _live_firmware_identity(source_root, system_root)
+        # The scoped stock checks still verify the complete configuration
+        # inventory before publication and after it. Identity detection needs
+        # only the protected configuration and ROM template.
+        scoped = (incoming_checker is None and staged_checker is None and
+                  post_install_checker is None)
+        value = _live_firmware_identity(source_root, system_root, protected_only=scoped)
         return value, time.monotonic() - started
 
     with contextlib.ExitStack() as stack:

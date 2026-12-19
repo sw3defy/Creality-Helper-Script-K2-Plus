@@ -2276,3 +2276,12 @@ The [native review](../option12-native-compatibility-review.md) also found that
 the v71 expected configuration and `server.py` are absent, while the running
 native configuration differs in location. The native startup does not establish
 the required bytecode policy. The candidate must not be activated on this layout.
+
+
+## v85 core timing — 19 December 2026
+
+The guarded update passed functionally but exceeded the 30 s limit at
+95.992 s including local preparation, excluding transfer. Native route and
+presentation verification took 10.234 s before and 2.477 s after publication.
+The trace does not establish a finer cause. The v86 offline correction
+addresses repeated core verification; physical improvement remains unknown.

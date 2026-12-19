@@ -1952,3 +1952,13 @@ Explore HelixScreen on a separate Linux desktop using native Moonraker, while
 preserving the Creality screen and AI. The offline launch planner accepts only
 a bare host and fixes the native port. It does not install or launch anything.
 See [Option 13 preparation](../option13-helixscreen-preparation.md).
+
+
+## Transaction-bound core verification — v86 candidate
+
+Reuse only in-memory evidence from the current locked transaction and only
+when the secure file stamp and mount identity still match. Rehash changed
+files and retain full verification in independent recovery. Protected
+configuration identity detection can avoid unrelated backup traversal because
+the live scoped stock checks still validate the applicable configuration
+inventory before and after publication. [Design](../core-only-transactions-v86.md).

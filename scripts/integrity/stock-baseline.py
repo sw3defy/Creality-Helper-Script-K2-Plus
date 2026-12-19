@@ -225,6 +225,29 @@ def firmware_snapshot(system_root):
     return result
 
 
+def protected_config_snapshot(system_root):
+    """Read the protected files needed for identity without walking user backups.
+
+    The operation-scoped stock checker still validates the complete applicable
+    configuration inventory before and after the core transaction.
+    """
+    path = mapped(system_root, CONFIG_ROOT)
+    if not os.path.isdir(path) or os.path.islink(path):
+        raise RuntimeError("Active configuration root is not a directory")
+    if not secure_entry(checker.metadata(path), "directory"):
+        raise RuntimeError("Active configuration directory metadata is insecure")
+    protected = {}
+    for name in CONFIG_NAMES:
+        logical = os.path.join(CONFIG_ROOT, name)
+        real = mapped(system_root, logical)
+        entry = checker.metadata(real)
+        if (not secure_entry(entry, "file") or
+                os.lstat(real).st_nlink != 1):
+            raise RuntimeError("Protected configuration must be a secure regular file")
+        protected[logical] = entry
+    return protected
+
+
 def config_snapshot(system_root):
     path = mapped(system_root, CONFIG_ROOT)
     if not os.path.isdir(path) or os.path.islink(path):

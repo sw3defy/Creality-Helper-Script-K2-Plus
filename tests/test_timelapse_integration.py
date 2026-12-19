@@ -158,7 +158,7 @@ class NativeBoundaryTests(unittest.TestCase):
         restart.assert_called_once_with()
 
     def test_registry_version_and_legacy_support_sets_are_distinct(self):
-        self.assertEqual(core.RECOVERY_STORE, "approved-recovery-v85")
+        self.assertEqual(core.RECOVERY_STORE, "approved-recovery-v86")
         self.assertEqual(set(core.V71_RECOVERY_SUPPORT) - set(core.LEGACY_RECOVERY_SUPPORT),
                          set(core.TIMELAPSE_RECOVERY_SUPPORT))
         self.assertEqual(len(core.LEGACY_RECOVERY_SUPPORT), 17)

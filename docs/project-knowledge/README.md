@@ -1184,3 +1184,10 @@ that the installed native loader and startup do not meet the v71 activation
 gates. The [HelixScreen preparation](../option13-helixscreen-preparation.md)
 adds a separate-desktop launch plan. Both options remain blocked for physical
 activation. The v71 archive was not rebuilt.
+
+
+## v85 installation and v86 candidate
+
+[Installation evidence](../v85-installation.md) records the functional pass
+and timing failure. [The v86 design](../core-only-transactions-v86.md) preserves
+live integrity and independent recovery while reducing repeated core reads.

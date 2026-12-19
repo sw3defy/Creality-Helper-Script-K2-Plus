@@ -4269,3 +4269,13 @@ the native component import mechanism and a reference-matching active native
 configuration. The v71 expected configuration and separate loader file were
 absent. Native readiness indicators were healthy at observation, but no
 verified CFS operation-idle predicate was available. No activation was run.
+
+
+## v85 physical installation — 19 December 2026
+
+The directly observed guarded update installed 0.3.82-dev / v85 with matching
+component identity, native readiness, preserved feature registry states and no
+pending journal. Update-to-ready was 75.811 s; preparation-to-ready excluding
+transfer was 95.992 s. [Timing evidence](../v85-installation.md) records the
+scoped stock phases without adding overlapping timings. The performance limit
+failed; no repeated physical testing was performed.

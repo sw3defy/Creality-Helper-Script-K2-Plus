@@ -366,6 +366,17 @@ class StockBaselineTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.candidate()
 
+    def test_identity_snapshot_is_scoped_but_protected_files_stay_checked(self):
+        root = str(self.fx.root)
+        _, expected = sb.config_snapshot(root)
+        (self.fx.config / "unrelated.dat").write_bytes(b"fixture")
+        self.assertEqual(sb.protected_config_snapshot(root), expected)
+        with self.assertRaises(RuntimeError):
+            sb.config_snapshot(root)
+        os.chmod(self.fx.config / "box.cfg", 0o666)
+        with self.assertRaises(RuntimeError):
+            sb.protected_config_snapshot(root)
+
     def test_unauthorized_include_and_movement_changes_fail(self):
         for changed in ("[include other.cfg]\n", "max_velocity: 301\n"):
             (self.fx.config / "printer.cfg").write_text(self.fx.active_printer().replace(

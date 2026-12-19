@@ -3153,3 +3153,18 @@ passed 616 tests on each Python version at source `7a68547`. The suites took
 ## v84 consolidated CI — 19 December 2026
 
 [CI 50507068822](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50507068822) passed 699 tests on each supported Python version, with one optional skip each. Python 3.9.25 took 62.802 s and 3.15.2 took 53.895 s. The exact archive passed isolated digest, syntax and recovery-metadata checks. HFR remains 2/3 for this offline assignment.
+
+
+## v85 guarded installation and v86 focused verification — 19 December 2026
+
+One authorized v84-to-v85 update completed. Native readiness and registered
+feature states passed, retained v84/v85 recovery was present, and no journal
+remained. Update-to-ready 75.811 s; local preparation 20.181 s; transfer
+0.771 s. Complete local time 95.992 s, **FAIL** against 30 s. No repeat update
+or feature cycles. [Installation record](../v85-installation.md).
+
+Focused isolated Linux fixtures passed for transaction evidence invalidation
+and scoped protected-configuration identity checks. These are offline checks,
+not physical performance acceptance. Existing CI covers the consolidated source.
+HFR remains **2/3** because this was an installation operation rather than a
+completed numbered test assignment.

@@ -1,5 +1,15 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Installed Core 0.3.82-dev / recovery v85
+
+The [guarded v85 update](docs/v85-installation.md) passed functional installation
+checks and took 95.992 s including local preparation, excluding transfer.
+The 30-second limit failed. An offline [v86 correction](docs/core-only-transactions-v86.md)
+reduces repeated core-file verification. Its physical performance is unverified.
+Public installation remains disabled.
+
+# Creality K2 Plus Helper Script — Stock First development
+
 ## Offline core-only candidate — Core 0.3.82-dev / recovery v85
 
 Core updates leave installed add-ons in place. The physical baseline remains
