@@ -1,14 +1,21 @@
-# Handover — v88 authorized physical migration in progress
+# Handover — v88 installation complete
 
-- Writer: Codex. Branch `development/stock-first`, starting at
-  `7735d304963f5905cb27982a63ac3c561ddb5ecb`. Checkout and remote matched;
-  tracked, staged and untracked state was clean.
-- One guarded v87-to-v88 migration is authorized for source
-  `02351fdf6043a6887f4558a1e2f35d87d2194f8f`. No feature cycles, hardware
-  actions, native service restarts or other deployments are authorized.
-- Next: verify live safety and exact package identity, perform the single
-  guarded update, verify preservation and record timing. No transaction has
-  been started by this assignment.
+- Writer: released. Branch `development/stock-first`; the v88 installation
+  result is recorded in this documentation-only commit.
+- One authorized migration to Core 0.3.85-dev / recovery v88 completed.
+  Installed component identity, native readiness, registered features,
+  reference, retained recovery and journal completion passed. No hardware
+  operations or feature cycles ran.
+- [Installation evidence](docs/v88-installation.md) records 130.521 s
+  preparation through ready menu, excluding 0.978 s transfer. Functional
+  PASS and performance FAIL against 30 s. The automatic menu populated
+  observed metadata and both recovery labels.
+- No active transaction or process from this assignment remains. The
+  approved update is complete; no further deployment is authorized.
+  The next action is owner review of the performance result. HFR remains
+  2/3. No new tests or CI runs are required for these documentation changes.
+
+The Codex writer slot is released.
 
 # Handover — modular Git migration candidate published
 

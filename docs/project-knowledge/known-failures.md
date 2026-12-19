@@ -1,3 +1,9 @@
+## v88 core update performance
+
+The [single guarded update](../v88-installation.md) took 130.521 s locally
+through the ready menu, exceeding the 30 s limit. The healthy installation
+was retained. No repeat installation was performed.
+
 ## v87 update performance
 
 The complete local update took 84.084 s against the 30 s maximum. The native

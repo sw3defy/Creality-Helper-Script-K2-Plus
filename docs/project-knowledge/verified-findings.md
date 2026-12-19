@@ -1,3 +1,11 @@
+## v88 physical installation
+
+The [guarded update](../v88-installation.md) installed Core 0.3.85-dev /
+recovery v88. Installed component identity, native readiness, registered
+feature state, reference preservation, retained recovery and journal
+completion passed. The refreshed menu populated its observed metadata and
+approved recovery labels. Complete local time was 130.521 s.
+
 ## v87 guarded update evidence
 
 The installed component digest matched, native readiness passed, registered

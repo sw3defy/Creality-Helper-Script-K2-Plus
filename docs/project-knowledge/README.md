@@ -1,3 +1,9 @@
+## v88 guarded installation
+
+The [v88 installation](../v88-installation.md) passed functional checks
+within the authorized scope. The 130.521-second local operation failed the
+30-second limit. v88 remains installed.
+
 ## v87 installation
 
 The [guarded v87 update](../v87-installation.md) passed functional installation

@@ -1,3 +1,14 @@
+## v88 authorized installation — 19 December 2026
+
+One guarded v87-to-v88 migration passed scoped native readiness,
+installed component identity, reference and registered feature preservation,
+retained recovery and journal checks. The automatically refreshed menu
+populated its metadata and recovery labels. Local preparation-to-ready time
+was 130.521 s, with 0.978 s transfer separately. Performance failed the
+30 s limit. [Report](../v88-installation.md). No repeated feature tests or
+standalone benchmark ran. This installation is not a separate numbered test
+assignment. HFR remains 2/3 after HFR-007.
+
 ## v87 guarded installation — 19 December 2026
 
 One authorized v85-to-v87 installation completed. Native readiness, component
