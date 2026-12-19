@@ -1,5 +1,13 @@
 # Creality K2 Plus — Helper Script
 
+## Core-only update candidate — 19 December 2026
+
+Core 0.3.81-dev / recovery v84 remains installed on the owner printer. Core 0.3.82-dev / recovery v85 is an offline candidate that publishes only changed core files without relocating or scanning unrelated add-ons. The v84 update took 202.083 seconds to the ready menu. v85 physical performance is unverified and requires separate authorization. Public installation stays disabled.
+
+[Architecture, package identity and limits](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/core-only-transactions-v85.md) | [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50515668048)
+
+Earlier instructions and measurements below are historical.
+
 ## Guarded v84 installation - 19 December 2026
 
 The owner-installed baseline is Core 0.3.81-dev / recovery v84. The guarded update returned to the menu and preserved registered feature states. The update took 202.083 seconds to the ready menu, exceeding the 30-second limit. No repeat installation was performed. Public installation stays disabled.
