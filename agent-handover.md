@@ -1,12 +1,29 @@
-# Active writer — Codex v87 guarded installation
+# Handover — v87 installed
 
-- Branch development/stock-first, starting commit 12c0fbfb2333e0e3116bc31cab354d52cd5cba01.
-  Checkout and remote matched; no unrelated changes.
-- Owner authorized one guarded v85-to-v87 update using the published exact
-  candidate. Standing idle report applies; live safety gates remain mandatory.
-  No motion, heating, homing, calibration, CFS actuation or reboot.
-- Writer slot claimed. Next: verify package, perform one guarded update and
-  record essential results. Stop on any failed guard; do not retry.
+- Branch `development/stock-first`; preceding publication
+  `f692e0b465725d484efe46100d1c32d0f1492727`. This handover follows
+  the publication. Tracked, staged and untracked checkout was otherwise clean.
+- One authorized v85-to-v87 guarded update completed. Installed Core
+  0.3.84-dev / recovery v87, component digest
+  `870874f12fa713fa81ece9a3e331e0c7d2c79340927d82b741d3812318287c61`.
+  Native readiness, registered feature states, reference preservation and
+  retained v85/v87 recovery passed; no journal remained. No hardware operation
+  or feature cycle ran.
+- Preparation 10.247 s, transfer 0.768 s separately, update to ready menu
+  73.837 s. Complete local time 84.084 s, above the 30 s maximum. All eight
+  structured stock phases survived for both checks. No standalone startup was
+  measured. [Installation report](docs/v87-installation.md).
+- [README PR 37](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/37)
+  and [Web Wiki PR 20](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/20)
+  merged. GitHub Wiki published at `5a980fd4c8a4209774ca5db5aa56f577225a0e6a`.
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50536704985)
+  passed; all 18 affected live pages showed the new status.
+- No active updater or transaction remains. HFR stays 2/3 because this was an
+  installation operation. Next: retain the working v87 installation; review
+  measured bottlenecks before any separately authorized work. Do not retry
+  solely to improve the timing.
+
+The Codex writer slot is released.
 
 # Handover — v87 offline speed correction
 
