@@ -1,12 +1,29 @@
-# Active writer - Codex, v82 acceptance publication
+# Handover - v82 physical acceptance, writer released
 
-Codex holds the writer slot on development/stock-first. The authorized v80-to-v82
-update completed once; the exact candidate identity and scoped results are in
-docs/v82-physical-acceptance.md. Native readiness and scoped integrity passed.
-Options 15/16 are locally installed disabled. Synthetic Git history passed.
-Core and companion timing limits failed. No cloud activation or hardware action
-was performed. HFR is 2/3. Publishing documentation and checking the remote
-results before releasing the slot.
+- Branch: development/stock-first. Acceptance documentation published at
+  ceeb0a9b12cf6bf0f2fd7ed03072b25c5a910a62. This handover release is the
+  subsequent documentation-only commit.
+- Core 0.3.79-dev / recovery v82 installed once from v80. Authorized component
+  digest matched. Scoped stock checks and native readiness passed; retained
+  v80/v82 and reference remain present. No pending transaction was observed.
+- Options 15/16 installed locally disabled. Target interpreter and direct native
+  API readiness passed. Cloud activation, pairing, notification and boot
+  recovery remain unverified. Synthetic Git history passed.
+- Timing failed: updater 95.070 s to ready menu; companion scoped transactions
+  85.058 s and 85.140 s. See docs/v82-physical-acceptance.md for boundaries.
+- Public README merged in PR 30. GitHub Wiki published at
+  c491a40902f0aae37b7ec6c49d6b5877c55b3f45. Web Wiki PR 13 merged;
+  Deploy Wiki 50489142148 passed and published pages were checked.
+- Existing source CI 50478996035 passed 688 tests per Python version with one
+  optional skip each. No full local suite or repeat physical tests ran.
+- HFR 2/3. No active transaction or background test remains. Tracked changes
+  for this release are documentation only; no unrelated untracked files were
+  staged. No further physical operation is authorized.
+- Next action: use the measured staging and verification evidence for the
+  dedicated offline performance phase after remaining functional gates are
+  resolved. Preserve the native safety and recovery boundaries.
+
+The Codex writer slot is released.
 
 # Handover - v82 offline functional completion
 

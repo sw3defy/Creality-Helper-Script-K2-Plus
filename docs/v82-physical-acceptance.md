@@ -22,6 +22,19 @@ A synthetic, sanitized configuration snapshot was committed to private Git histo
 
 Target archive extraction and verification took 2.440 s; external transfer took 1.720 s. Companion preparation plus installation took 186.325 s and 177.684 s respectively, including pinned downloads and staging. The companion transactions were measured through completion outside the interactive menu, so menu-return timing remains unverified. The updater's internal total was 90.377 s. No operations were repeated to improve the measurements.
 
+## Performance evidence for the next phase
+
+The companion scoped transactions spent 63.373 s and 60.046 s in staging and
+durable snapshots, then 19.430 s and 19.113 s in scoped post-verification.
+The staging code copies and synchronizes individual payload files. The timings
+do not isolate synchronization from copying or hashing. Review this path first
+while preserving transaction durability and exact ownership checks.
+
+The v80 archive was 329,538 bytes and v82 was 1,912,062 bytes. The two bundled
+ARMv7 native wheels account for 1,569,057 compressed bytes, approximately 99%
+of the 1,582,524-byte increase. They are pinned companion dependencies. This
+inventory did not benchmark or change the package.
+
 ## Remaining boundaries
 
 The installed add-ons and native services were preserved. No hardware commands, print, reboot, cloud activation or live configuration upload were requested. Native HelixScreen integration remains locked, and Timelapse recording and export await a normal authorized print. Public installation remains disabled.
