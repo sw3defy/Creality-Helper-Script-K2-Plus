@@ -1,3 +1,13 @@
+# Active writer — Codex v87 guarded installation
+
+- Branch development/stock-first, starting commit 12c0fbfb2333e0e3116bc31cab354d52cd5cba01.
+  Checkout and remote matched; no unrelated changes.
+- Owner authorized one guarded v85-to-v87 update using the published exact
+  candidate. Standing idle report applies; live safety gates remain mandatory.
+  No motion, heating, homing, calibration, CFS actuation or reboot.
+- Writer slot claimed. Next: verify package, perform one guarded update and
+  record essential results. Stop on any failed guard; do not retry.
+
 # Handover — v87 offline speed correction
 
 - Branch `development/stock-first`; source
