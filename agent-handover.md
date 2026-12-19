@@ -1,10 +1,28 @@
-# Active writer — Codex, v82 functional completion
+# Handover - v82 offline functional completion
 
-Codex holds the shared writer slot on development/stock-first. The offline
-candidate implements managed Options 15 and 16 and retains the v81 Git fix.
-No printer access or deployment is authorized. Installed v80 remains unchanged.
-Focused tests passed; candidate packaging, publication and CI verification are
-in progress. HFR remains 1/3.
+- Branch: development/stock-first. Source ddcd00b9f977d73636c2ae47e4fe3e4228fbdc42;
+  code and candidate publication 8d38f7aab0c798809a9b3887e8e0fa0f8d58a284.
+- Core 0.3.79-dev / recovery v82. Archive
+  core-0.3.79-dev-ddcd00b9f977d73636c2ae47e4fe3e4228fbdc42.zip,
+  1,912,062 bytes, SHA-256 9173106b2cbaf1f12ead1c59580517e27ebe7f706afa94388876f2bcb287ba67.
+  Component digest 0c5d6594e4e4e1b5041a62ca0cdc2f41225ee1b5a460133103438bfedecf918d.
+- Managed Options 15 and 16 use pinned inputs, private native authentication,
+  scoped transactions and independent procd recovery. The v81 Git fix remains.
+  Native files and the printer were untouched. Installed baseline remains the
+  owner-reported 0.3.77-dev / v80. Physical acceptance is not authorized here.
+- Four focused tests passed in 0.009 s; failed CI fixtures and the uninstall
+  wheel-directory issue were corrected. [CI 50478996035](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50478996035)
+  passed 688 tests on both versions, one optional skip each. No full local suite.
+- [README PR 29](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/29)
+  and [Web Wiki PR 12](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/12)
+  merged. GitHub Wiki 3733b8b was pushed. [Deploy Wiki 50479277185](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50479277185)
+  passed; live homepage, banner, changelog and affected pages were checked.
+- HFR remains 1/3. No active updater or printer transaction was initiated.
+  Next action is separate owner review and authorization of the exact candidate
+  for bounded physical companion acceptance. Boot, cloud pairing, notifications
+  and timing remain pending. Public installation stays disabled.
+
+The Codex writer slot is released.
 
 # Handover — v80 consolidated acceptance
 

@@ -9,6 +9,9 @@ failed on stale version fixtures, bytecode suppression and an unrecognized
 owned wheel directory during uninstall. The fixtures and exact directory
 allowlist were corrected. The 21 failing cases were reviewed in Linux scratch;
 the final three affected cases passed in 0.952 s, including the v80 bridge.
+[CI 50478996035](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50478996035)
+passed 688 tests on Python 3.9.25 and 3.15.2, with one optional skip each.
+The CI job times were 73.619 s and 53.501 s respectively.
 
 ## v80 consolidated physical acceptance — 19 December 2026
 

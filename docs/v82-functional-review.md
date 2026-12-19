@@ -15,6 +15,10 @@ was performed. The public installer remains disabled.
 The archive passed ZIP, mapped component, source syntax and recovery metadata
 validation in Linux. The migration rules preserve v80 and any v81 bundle.
 Live target compatibility remains subject to the normal guarded updater.
+[CI 50478996035](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50478996035)
+passed 688 tests on both Python versions, with one optional skip per version.
+The earlier CI failure exposed stale fixtures, missing bytecode suppression and
+the new wheel directory during uninstall; those issues were corrected.
 
 ## Managed companions
 
