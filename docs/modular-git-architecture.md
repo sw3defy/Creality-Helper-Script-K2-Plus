@@ -35,6 +35,15 @@ source of the regression. Native pre/post verification, durable recovery
 publication and target storage speed remain unavoidable costs. The 30 s
 limit and 15 s feature limits remain unverified on hardware.
 
+The [v89 development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.86-dev)
+is bound to source `f84fdc3bf7f073bbe04c1569ed5d5d0cc9480ede`.
+`core-0.3.86-dev.zip` is 362,019 bytes, SHA-256
+`91924ee5ed3df3802a9e598ac8a0f83b56817332b558afb882de1a36089fbce6`.
+Component digest `a1e29708743922ee4aa5dca387ff47b7c1649f18122c49dbe2268bfb90521b0a`.
+[Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50550691163)
+passed on both supported Python versions. The release contains the core
+archive only; unchanged feature releases retain their existing identities.
+
 ## Original modular release design
 
 Core 0.3.85-dev / recovery v88 is the consolidated **offline migration candidate**

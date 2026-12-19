@@ -1,15 +1,26 @@
-# Handover — fast modular update candidate
+# Handover — fast modular update candidate published
 
-- Writer: Codex. Branch `development/stock-first`, starting at
-  `8b467614f6fe5fde505230a27514c602d35a01e3`. Local and remote matched;
-  tracked, staged and untracked checkout was clean.
+- Writer: released. Branch `development/stock-first`; source
+  `f84fdc3bf7f073bbe04c1569ed5d5d0cc9480ede`, followed by this
+  documentation-only handover. No unrelated changes or artifacts were staged.
 - Offline source work only. Installed Core 0.3.85-dev / recovery v88 stays
   unchanged. No printer contact or deployment is authorized.
 - Changed-component Git staging and the scoped core/feature transaction paths
   are implemented. The v89 candidate preserves the existing native checks and
   independent recovery. Focused offline checks and canonical packaging passed.
-- Next: publish the source, verify CI and the development release, then record
-  the exact identities and release the writer. HFR remains 2/3.
+- [Development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.86-dev):
+  Core 0.3.86-dev / recovery v89, archive `core-0.3.86-dev.zip`,
+  362,019 bytes, SHA-256
+  `91924ee5ed3df3802a9e598ac8a0f83b56817332b558afb882de1a36089fbce6`.
+  Component digest `a1e29708743922ee4aa5dca387ff47b7c1649f18122c49dbe2268bfb90521b0a`.
+- [CI 50550691163](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50550691163)
+  passed 726 tests on each supported Python version, one skipped each.
+  The earlier run exposed a stale rollback fixture; it was corrected for v88.
+  The release asset identity and tag commit were verified. HFR remains 2/3.
+- No printer contact, installation, transaction or physical timing occurred.
+  Next action is separate owner review of the exact candidate before deployment.
+
+The Codex writer slot is released.
 
 # Handover — v88 installation complete
 

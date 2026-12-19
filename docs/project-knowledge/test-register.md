@@ -10,6 +10,10 @@ The canonical build and manifest check passed with stock zlib 1.3.1.
 No printer contact, physical timing or repeated benchmark occurred. HFR remains
 2/3 because this was source development.
 
+[CI 50550691163](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50550691163)
+passed 726 tests on Python 3.9.25 and 3.15.2, one skipped each, in 72.759 s
+and 56.293 s. The tagged core asset and source commit were verified.
+
 ## v88 authorized installation — 19 December 2026
 
 One guarded v87-to-v88 migration passed scoped native readiness,
