@@ -1,3 +1,14 @@
+## v83 performance candidate — offline checks
+
+[CI 50500727408](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408)
+passed 697 tests on both supported Python versions, one optional skip each.
+The jobs ran tests for 74.829 s and 64.969 s. Focused Linux tests covered
+transaction interruption, staged-file mutation, runtime reuse and the live
+activation handoff. An initial CI failure from old migration fixtures and a
+mock signature was corrected. Archive syntax, source digest and recovery
+metadata passed isolated verification. No physical performance test occurred.
+HFR remains 2/3 for this development-only assignment.
+
 ## v83 focused offline performance checks — 19 December 2026
 
 Linux scratch tests passed for prepared-tree integrity and tamper rejection,

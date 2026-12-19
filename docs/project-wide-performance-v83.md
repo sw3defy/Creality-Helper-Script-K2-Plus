@@ -59,3 +59,24 @@ recovery compatibility. They do not establish physical performance or boot
 acceptance. The existing journal and retained v82 recovery remain available.
 No printer access, native modifications or physical deployment was authorized.
 Public installation remains disabled.
+
+## Verified offline candidate
+
+- Source: `fb6859b0201f1f367606b286612cc1ab2b3b987f`
+- Archive: `core-0.3.80-dev-fb6859b0201f1f367606b286612cc1ab2b3b987f.zip` (344,407 bytes)
+- SHA-256: `e92696c77b2e4cb59997593549f13d4fc6287a90a43df99c1495aebd4470c2fe`
+- Component digest: `9a0d111ed2b1d1cfb82da4619b46cbbe78badb99e6adc59512685eea8932cf06`
+- [CI 50500727408](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408)
+  passed 697 tests on Python 3.9.25 and 3.15.2, with one optional skip each.
+  Test execution took 74.829 s and 64.969 s respectively.
+- The archive source digest, shell/Python syntax and recovery metadata were
+  verified in an isolated Linux extraction. The previous v82 archive was
+  1,912,062 bytes. The new archive is 1,567,655 bytes smaller.
+- An initial CI run exposed stale migration fixtures and a mock signature;
+  those were corrected before the final passing run. The focused migration
+  cases and staged-file mutation check passed.
+
+The optional wheels still require a pinned download when no reusable package
+is available. Shared base runtime reuse does not merge incompatible or mutable
+site-packages. No physical deployment, service activation, native audit, or
+full local regression run occurred.

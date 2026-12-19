@@ -1,11 +1,10 @@
-# Active writer - Codex, project-wide performance optimization
+# Active writer — Codex, v83 performance publication
 
-Codex holds the shared writer slot on development/stock-first at
-445f66d22e309cde8af43fa2888fe1fd44d279cd. The owner authorizes offline
-architecture work and one consolidated candidate. Installed core 0.3.79-dev /
-recovery v82 must remain untouched. No printer contact or deployment. Initial
-checkout clean; no staged or untracked changes. HFR 2/3. No tests or transactions
-were running at claim.
+Source `fb6859b0201f1f367606b286612cc1ab2b3b987f` passed CI
+[50500727408](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408).
+The verified v83 archive is staged for publication. Installed printer baseline
+remains 0.3.79-dev / v82. No printer contact or deployment occurred. HFR 2/3.
+Publication of candidate and public documentation is in progress.
 
 # Handover - v82 physical acceptance, writer released
 
