@@ -85,3 +85,5 @@ update exercised the production scoped path with the native checker stubbed;
 its unrelated feature sentinel, retained recovery and journal postconditions
 passed. Archive syntax and recovery metadata were verified separately. These
 checks do not establish printer compatibility or physical timings.
+
+The [public README](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/34) and [Web Wiki](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/17) documentation updates were merged. The GitHub Wiki was updated and [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50516206730) passed. All 18 affected live pages showed the new status.

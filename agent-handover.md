@@ -1,11 +1,34 @@
-# Active writer — Codex
+# Handover — v85 offline candidate, writer released
 
-- Assignment: core-only publication and scoped native verification for v85.
-- Installed baseline remains 0.3.81-dev / v84. No printer contact is authorized.
-- Focused Linux tests passed for the new core transaction and native route scope.
-- Source is being published; candidate packaging, CI and public documentation
-  remain pending. HFR remains 2/3.
-- Codex writer slot remains claimed until publication is verified.
+- Branch: `development/stock-first`. Verified source
+  `43041b9d27a2757dbb75ab54ddf91d331ef5d038`; candidate and evidence
+  published at `3c570248499b850616bd2605b0e585e2d64dddb5`. This handover
+  commit follows that publication. Tracked, staged and untracked checkout
+  was clean before this handover update.
+- Installed baseline remains 0.3.81-dev / v84. No printer contact,
+  deployment, service operation or hardware action occurred. No update
+  transaction or test process is in progress. No physical approval is pending
+  execution under this assignment.
+- Candidate 0.3.82-dev / v85: 358,326 bytes, SHA-256
+  `a84acb753083e28ec3120e137f0c9b9cf4d62830637efa6289786c859ec9b993`.
+  Component digest `d81aa6409e24b91794f36addfb1ff54a7012b7c6358fa4431e82f4a63980e870`.
+  [Architecture and package](docs/core-only-transactions-v85.md).
+- [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50515668048)
+  passed 704 tests on both Python versions, one skip each. Focused scoped
+  transaction and native route fixtures and a synthetic v84-to-v85 update passed.
+  Native checking was stubbed in the synthetic update. HFR remains 2/3.
+- [Public README](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/34)
+  and [Web Wiki](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/17)
+  merged. GitHub Wiki published at `89398189a58ea3fe667628f80da0e10bf480325d`.
+  [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50516206730)
+  passed; all 18 affected pages showed the new status.
+- The 30-second core target remains unverified. Historical scoped native
+  checks alone took 33.649 seconds; target storage and safety checks need
+  measurement. The next action is separate owner authorization for one
+  guarded v84-to-v85 update and essential acceptance. Public installation
+  remains disabled.
+
+The Codex writer slot is released.
 
 # Handover — v84 installed, writer released
 
