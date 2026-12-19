@@ -3016,7 +3016,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                              for path in self.install.rglob("*")))
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
-        library, key, build, old_bundle = self.make_installed_recovery(88, "0.3.85-dev")
+        library, key, build, old_bundle = self.make_installed_recovery(89, "0.3.86-dev")
         old_before = {
             path.relative_to(old_bundle).as_posix(): path.read_bytes()
             for path in old_bundle.rglob("*") if path.is_file()}
@@ -3489,7 +3489,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(services.call_args.kwargs["feature_ids"], {"mainsail"})
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
-        library, key, build, old_bundle = self.make_installed_recovery(88, "0.3.85-dev")
+        library, key, build, old_bundle = self.make_installed_recovery(89, "0.3.86-dev")
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -3556,7 +3556,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.85-dev")
+                         "0.3.86-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)

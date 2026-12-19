@@ -3280,3 +3280,7 @@ Focused Linux fixtures passed for staged-byte invalidation, recovery-source
 reuse, reference and mount invalidation, scoped publication and retained recovery
 migration. Two existing static-feature recovery fixtures also passed. Canonical
 packaging used stock zlib. No physical test or benchmark ran. HFR remains 2/3.
+
+CI initially exposed two stale v88 migration fixtures and an obsolete error
+message assertion. The three affected cases passed after correction in an
+isolated Linux checkout (0.973 s). The source implementation was unchanged.

@@ -215,7 +215,7 @@ class ScopedCoreTests(unittest.TestCase):
             components.verify_core(core, str(self.app), self.prior, evidence=evidence)
             read.assert_not_called()
         (self.app / "scripts/a.py").write_bytes(b"unexpected = 3\n")
-        with self.assertRaisesRegex(RuntimeError, "owned core component changed"):
+        with self.assertRaisesRegex(RuntimeError, "failed digest verification"):
             components.verify_core(core, str(self.app), self.prior, evidence=evidence)
 
         source = self.udisk / "snapshot"
