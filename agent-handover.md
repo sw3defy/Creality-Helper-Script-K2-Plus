@@ -1,3 +1,12 @@
+# Handover — modular Git architecture in progress
+
+- Writer: Codex. Branch `development/stock-first`, starting at
+  `ea72d77bf8bae5e833145d5cb01777f6638b9a7e`. Checkout was clean.
+- Installed Core 0.3.84-dev / recovery v87 remains unchanged. This assignment
+  is offline only. No printer contact or deployment is authorized.
+- Implement independently versioned release components and safe migration
+  using the existing ownership and recovery engine. HFR remains 2/3.
+
 # Handover — offline critical-path correction complete
 
 - Writer: released. Branch `development/stock-first`. Source commit
