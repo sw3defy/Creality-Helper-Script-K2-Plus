@@ -3168,3 +3168,11 @@ and scoped protected-configuration identity checks. These are offline checks,
 not physical performance acceptance. Existing CI covers the consolidated source.
 HFR remains **2/3** because this was an installation operation rather than a
 completed numbered test assignment.
+
+[CI 50518425961](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50518425961)
+passed 706 tests on each supported Python version, one optional skip each.
+Python 3.9.25 took 60.798 s and 3.15.2 took 65.219 s. Initial CI
+50518169899 failed on two outdated synthetic recovery fixtures; the corrected
+v85 fixture passed the two focused cases and the final CI. The archive's
+runtime payload matches the syntax- and recovery-validated archive byte for
+byte. v86 has not been installed.
