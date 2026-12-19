@@ -1,12 +1,24 @@
-# Active writer — Codex, v84 installation
+# Handover — v84 installed, writer released
 
-Codex claims the shared writer slot on development/stock-first at
-f6a0f34657662802c305145ce65f44f190c378b9. The owner authorized one
-guarded v82-to-v84 installation of the exact published candidate. No extra
-tests, audits, feature cycles, hardware actions, or replacement candidates.
-Preserve existing features, settings, stock references and retained recovery.
-Next action is the mandatory live safety gate and single guarded update.
-HFR remains 2/3.
+- Branch: `development/stock-first`. Source
+  `5629f5eee1879de1624d2a81b3cecfbab9c2fec9`. Core 0.3.81-dev /
+  recovery v84 installed in one authorized guarded update from v82.
+- Archive SHA-256 `466fbee4bbbed2b876bdd89f9cd03fe571dcb3b18bdf0f5733eb35272a1c3c79`.
+  Installed component registry digest matched
+  `1d612ce755df0f7895e8dfa7eedd40191335ba0c251625615321f8c46e0cdf68`.
+- Native readiness and live non-printing gate passed. Registered feature states
+  were preserved, retained v82/v84 recovery directories were present and no
+  journal remained. The updater returned to the menu.
+- Update to ready menu: 202.083 s, above the 30 s limit. Local preparation
+  16.406 s and transfer 0.751 s were recorded separately. No repeat update,
+  feature tests, benchmark or hardware action was performed.
+- [Public README](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/33) and
+  [Web Wiki](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/16) merged.
+  [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50508857562) passed; all 18 affected pages showed the updated status.
+  GitHub Wiki published at ba8d5e0.
+- [Installation record](docs/v84-installation.md). No updater or transaction
+  remains active. HFR remains 2/3. Next action is normal owner use.
+  The Codex writer slot is released.
 
 # Handover — v84 consolidated performance candidate, writer released
 
