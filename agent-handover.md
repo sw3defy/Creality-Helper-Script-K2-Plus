@@ -1,13 +1,31 @@
-# Active writer — Codex installation speed correction
+# Handover — v87 offline speed correction
 
-- Branch `development/stock-first`, starting commit
-  `3678c1d59acd6540126a8fab8ec4532dc02814fe`. Checkout and remote matched,
-  with a clean tracked and untracked tree.
-- Scope is offline correction of installation speed. Installed v85 remains
-  untouched. No printer contact, physical update, benchmark or feature cycles.
-- Next: use retained v85 timings to correct the shared preparation,
-  verification and publication path; prepare one candidate and publish CI.
-  Writer slot claimed until handover is complete.
+- Branch `development/stock-first`; source
+  `5211d67d069e601cf32e045b019b129e0f0b5be7`; candidate publication
+  `402de513c4c462a231680450e0d5f7314f38e378`. This handover follows
+  that publication. No unrelated tracked, staged or untracked changes existed.
+- Core 0.3.84-dev / recovery v87, archive 360,319 bytes, SHA-256
+  `63a2067a9a43420ea017bd892586ad78fec5efe4b68ecb4b49f56e06f967f180`.
+  Component digest
+  `870874f12fa713fa81ece9a3e331e0c7d2c79340927d82b741d3812318287c61`.
+- [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50532667709)
+  passed 710 tests on both Python versions, one optional skip each. Six
+  focused Linux cases passed. Archive syntax, component and recovery metadata
+  verified. [Design and limits](docs/core-speed-correction-v87.md).
+- [README PR 36](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/36)
+  and [Web Wiki PR 19](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/19)
+  merged. GitHub Wiki published at `c91a1326f5db507b71531bfe5dfbd73e5b89113e`.
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50532968063)
+  passed; all 18 affected live pages showed the new status.
+- Installed baseline remains 0.3.82-dev / v85. No printer contact, physical
+  update, benchmark or feature cycle occurred. No process or transaction is
+  active from this assignment. HFR remains 2/3.
+- Next action requires separate owner authorization for one guarded v85-to-v87
+  update. Measure preparation through the ready menu, verify essential native
+  readiness and retained recovery, and preserve all add-ons. The 30 s limit
+  remains unverified. Public installation stays disabled.
+
+The Codex writer slot is released.
 
 # Handover — v85 installed, v86 offline candidate
 
