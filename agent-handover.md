@@ -1,3 +1,13 @@
+# Handover — v87 offline critical-path correction in progress
+
+- Writer: Codex. Branch `development/stock-first`, starting at
+  `703a78fd3b0c2aa2c0c91a4a362ee51251c0609e`. Checkout was clean.
+- Installed Core 0.3.84-dev / recovery v87 remains unchanged. No printer
+  contact or physical operations are authorized for this correction.
+- Review the retained v87 timing evidence and correct demonstrated shared
+  verification, publication and menu defects. No marginal candidate or
+  repeated physical tests. HFR remains 2/3.
+
 # Handover — v87 installed
 
 - Branch `development/stock-first`; preceding publication
