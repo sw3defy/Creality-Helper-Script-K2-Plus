@@ -1,3 +1,14 @@
+# Active writer — Codex installation speed correction
+
+- Branch `development/stock-first`, starting commit
+  `3678c1d59acd6540126a8fab8ec4532dc02814fe`. Checkout and remote matched,
+  with a clean tracked and untracked tree.
+- Scope is offline correction of installation speed. Installed v85 remains
+  untouched. No printer contact, physical update, benchmark or feature cycles.
+- Next: use retained v85 timings to correct the shared preparation,
+  verification and publication path; prepare one candidate and publish CI.
+  Writer slot claimed until handover is complete.
+
 # Handover — v85 installed, v86 offline candidate
 
 - Branch `development/stock-first`. Source
