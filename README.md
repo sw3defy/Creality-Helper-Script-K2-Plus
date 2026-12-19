@@ -1,5 +1,27 @@
 # Creality K2 Plus — Helper Script
 
+## Current verified status — 19 December 2026
+
+**Public installation remains disabled.** Core 0.3.77-dev / recovery v80 is
+installed after one scoped physical acceptance. Core 0.3.78-dev / recovery v81
+is an offline candidate and has not been installed.
+
+Fluidd 4408, Mainsail 4409, native Moonraker 7125, JPEG snapshots and Timelapse
+panels passed scoped checks. Core, startup and Option 14 timing limits failed.
+Git and age ran in the private Entware environment. Synthetic encrypted recovery
+passed independent decryption and selective review; Git history exposed a
+missing random device, corrected in the offline candidate.
+
+Options 15 and 16 have emulated ARMv7 dependency checks. Managed activation
+and native authentication remain unverified. HelixScreen desktop setup was
+checked in isolation, without a graphical launch. Native touchscreen
+integration remains locked. Live GitHub backup requires a separately authorized
+private repository and credentials.
+
+[Physical report](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v80-physical-acceptance.md) · [Offline correction](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v81-functional-review.md) · [CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50434804509)
+
+Earlier instructions below are historical and do not authorize deployment.
+
 ## Current development — 18 December 2026
 
 **Public installation remains disabled.** Core 0.3.73-dev / recovery v76 is the
