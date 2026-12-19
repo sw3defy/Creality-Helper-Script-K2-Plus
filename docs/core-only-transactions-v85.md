@@ -72,3 +72,16 @@ Perform one guarded v84-to-v85 update, measure preparation through the ready
 menu with transfer separate, and verify native readiness, registered states,
 retained recovery and no pending journal. Avoid repeating accepted feature
 cycles or physical hardware tests.
+
+## Candidate identity and offline verification
+
+Source: `43041b9d27a2757dbb75ab54ddf91d331ef5d038`. Archive: `core-0.3.82-dev-43041b9d27a2757dbb75ab54ddf91d331ef5d038.zip`
+(358,326 bytes). SHA-256: `a84acb753083e28ec3120e137f0c9b9cf4d62830637efa6289786c859ec9b993`.
+Component digest: `d81aa6409e24b91794f36addfb1ff54a7012b7c6358fa4431e82f4a63980e870`.
+
+[CI 50515668048](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50515668048) passed 704 tests on each supported Python version,
+with one skip each (70.111 s and 78.307 s). An isolated synthetic v84-to-v85
+update exercised the production scoped path with the native checker stubbed;
+its unrelated feature sentinel, retained recovery and journal postconditions
+passed. Archive syntax and recovery metadata were verified separately. These
+checks do not establish printer compatibility or physical timings.

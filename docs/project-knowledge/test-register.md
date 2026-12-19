@@ -1,3 +1,7 @@
+## v85 final offline evidence — 19 December 2026
+
+[CI 50515668048](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50515668048) passed 704 tests on both Python versions, one skip each, in 70.111 s and 78.307 s. Isolated synthetic v84-to-v85 scoped update passed with native checking stubbed; the unrelated feature sentinel remained intact, v85 recovery was retained and no journal remained. Archive syntax, metadata and digest verified. No printer contact. HFR remains 2/3.
+
 ## v85 focused offline checks — 19 December 2026
 
 Isolated Linux fixtures passed four core transaction cases and one native
