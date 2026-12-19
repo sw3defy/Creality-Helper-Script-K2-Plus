@@ -6,8 +6,11 @@ was performed. The public installer remains disabled.
 
 ## Candidate identity
 
-- The final source, archive and digests are recorded in the handover and
-  candidate publication commit.
+- Source `ddcd00b9f977d73636c2ae47e4fe3e4228fbdc42`
+- Archive `core-0.3.79-dev-ddcd00b9f977d73636c2ae47e4fe3e4228fbdc42.zip`
+- Size 1,912,062 bytes
+- SHA-256 `9173106b2cbaf1f12ead1c59580517e27ebe7f706afa94388876f2bcb287ba67`
+- Component digest `0c5d6594e4e4e1b5041a62ca0cdc2f41225ee1b5a460133103438bfedecf918d`
 
 The archive passed ZIP, mapped component, source syntax and recovery metadata
 validation in Linux. The migration rules preserve v80 and any v81 bundle.
