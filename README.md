@@ -1,5 +1,13 @@
 # Creality K2 Plus — Helper Script
 
+## v87 offline speed correction - 19 December 2026
+
+Core 0.3.82-dev / recovery v85 remains installed. Core 0.3.84-dev / recovery v87 removes duplicate preparation and native Fluidd reference work. Physical speed remains unverified. Public installation stays disabled.
+
+[Installation evidence](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v85-installation.md) | [Candidate design and identity](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/core-speed-correction-v87.md) | [Source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50532667709)
+
+Earlier instructions and measurements below are historical.
+
 ## v85 installation and v86 candidate — 19 December 2026
 
 Core 0.3.82-dev / recovery v85 is installed. The guarded update completed in 75.811 seconds to the ready menu, or 95.992 seconds including local preparation, excluding transfer. The 30-second limit failed. Core 0.3.83-dev / recovery v86 is an offline correction and requires separate physical authorization. Public installation stays disabled.
