@@ -1,3 +1,7 @@
+## v84 guarded installation
+
+Core 0.3.81-dev / recovery v84 is installed. The [installation record](docs/v84-installation.md) records the successful update and timing failure.
+
 ## Core 0.3.81-dev / recovery v84 — offline performance candidate
 
 Reuse transaction inventory, clone unchanged core data where supported, consolidate package and recovery processing, and defer menu observations. Physical performance remains unverified. See [the performance record](docs/project-wide-performance-v84.md).

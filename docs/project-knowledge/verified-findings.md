@@ -1,3 +1,7 @@
+## v84 installation — observed result
+
+The guarded update installed 0.3.81-dev / v84. The installed registry component digest matched, native readiness passed, registered feature states were preserved and no transaction journal remained. See [the installation record](../v84-installation.md).
+
 ## v84 source findings
 
 Core staging and recovery previously reread and synchronized identical data. The consolidated implementation binds reuse to live identities and verifies staged content. Focused offline fixtures cover snapshot invalidation and clone fallback. Physical savings remain unmeasured.

@@ -1,3 +1,7 @@
+## v84 installation — 19 December 2026
+
+One guarded update completed with the authorized identity and unchanged registered feature states. No additional tests were run. HFR remains 2/3. See [the installation record](../v84-installation.md).
+
 ## v84 focused offline verification — 19 December 2026
 
 Isolated Linux fixtures passed for transaction snapshot invalidation, deferred menu metadata, recovery migration and interruption, guarded core update and rollback, and independent clone/fallback behavior. A menu fixture was corrected after an initial mock failure. Full regression is reserved for CI. No physical test occurred; HFR remains 2/3.

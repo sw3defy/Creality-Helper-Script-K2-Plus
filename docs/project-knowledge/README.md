@@ -1,3 +1,7 @@
+## Installed v84
+
+The [guarded installation](../v84-installation.md) completed. The 202.083-second update exceeded the mandatory 30-second limit.
+
 ## v84 offline performance candidate
 
 The [performance record](../project-wide-performance-v84.md) describes the consolidated source changes and the remaining physical acceptance boundary. Installed v82 is unchanged.

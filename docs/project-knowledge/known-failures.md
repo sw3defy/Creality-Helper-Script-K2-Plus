@@ -1,3 +1,7 @@
+## v84 update timing
+
+The single authorized update reached the ready menu in 202.083 seconds, exceeding the 30-second limit. The installation was retained without retry.
+
 ## v84 physical performance not yet verified
 
 The v82 95.070 s core update exceeded the 30 s limit. The v84 candidate changes the critical path, but the target filesystem's reflink support and complete timing remain unknown.

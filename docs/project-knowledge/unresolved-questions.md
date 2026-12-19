@@ -1,3 +1,7 @@
+## v84 performance
+
+The complete update exceeded the limit. No further installation or performance testing is authorized by the installation assignment. Menu and feature timings were not measured separately.
+
 ## v84 acceptance
 
 One separately authorized guarded update is needed to measure target update and startup time and verify native readiness and recovery preservation. No physical deployment is authorized by the optimization assignment.
