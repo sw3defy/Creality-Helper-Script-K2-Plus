@@ -1,3 +1,8 @@
+## v87 installation
+
+The [guarded v87 update](../v87-installation.md) passed functional installation
+checks and failed the 30-second performance limit. No feature cycles ran.
+
 ## v87 offline speed correction
 
 [The design record](../core-speed-correction-v87.md) distinguishes historical

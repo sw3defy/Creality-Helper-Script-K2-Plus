@@ -1,3 +1,10 @@
+## v87 guarded update evidence
+
+The installed component digest matched, native readiness passed, registered
+feature states and the approved reference were unchanged, recovery v85/v87
+was retained and no journal remained. [Timing evidence](../v87-installation.md)
+records the measured phases. No independent hardware or browser acceptance ran.
+
 ## v87 source findings
 
 The v85 controller separately validated the extracted component set and

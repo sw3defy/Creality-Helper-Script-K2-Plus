@@ -1,3 +1,10 @@
+## v87 remaining performance
+
+The 30 s complete update limit remains unmet. Native route verification and
+recovery consistency remain substantial measured costs. Standalone menu startup
+and individual feature timings were not measured in this installation.
+[Evidence](../v87-installation.md). No repeat update is warranted for profiling.
+
 ## v87 physical acceptance
 
 A separately authorized single guarded update is needed to establish complete

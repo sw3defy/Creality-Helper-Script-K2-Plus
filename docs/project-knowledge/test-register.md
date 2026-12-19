@@ -1,3 +1,13 @@
+## v87 guarded installation — 19 December 2026
+
+One authorized v85-to-v87 installation completed. Native readiness, component
+identity, registered feature states, reference preservation, retained v85/v87
+recovery and journal completion passed. Complete local time was 84.084 s,
+excluding 0.768 s transfer, against the 30 s maximum. All eight structured
+stock phases were retained for both checks. [Report](../v87-installation.md).
+This was an installation operation, with no separate numbered test assignment.
+HFR remains 2/3 after HFR-007.
+
 ## v87 source CI
 
 [CI 50532667709](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50532667709)

@@ -1,5 +1,13 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Installed Core 0.3.84-dev / recovery v87
+
+The guarded v87 update passed functional installation checks. Preparation
+through the ready menu took 84.084 seconds excluding transfer, above the
+30-second limit. [Installation evidence](docs/v87-installation.md).
+Public installation remains disabled.
+
+
 ## Offline speed correction — Core 0.3.84-dev / recovery v87
 
 The installed v85 remains unchanged. The candidate removes duplicate package

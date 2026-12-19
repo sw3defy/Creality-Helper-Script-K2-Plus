@@ -1,3 +1,9 @@
+## v87 update performance
+
+The complete local update took 84.084 s against the 30 s maximum. The native
+route/presentation pre-check took 8.552 s and recovery consistency 6.541 s.
+The successful installation is retained. [Evidence](../v87-installation.md).
+
 ## v87 performance remains unaccepted
 
 The v85 complete update took 95.992 s against the 30 s maximum. The v87

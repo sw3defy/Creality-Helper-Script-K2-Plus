@@ -1,3 +1,10 @@
+## v87 guarded installation
+
+Core 0.3.84-dev / recovery v87 is installed. Native readiness, component
+identity, reference preservation and registered feature states passed.
+The 84.084-second complete update exceeded the 30-second limit.
+[Installation evidence](docs/v87-installation.md).
+
 ## v87 offline installation speed correction
 
 Reuse transaction-bound manifest and file identities, remove a duplicate
