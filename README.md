@@ -1,6 +1,20 @@
 # Creality K2 Plus — Helper Script
 
-## Current verified status — 19 December 2026
+## Offline development - 19 December 2026
+
+Core 0.3.79-dev / recovery v82 is the consolidated offline candidate.
+Core 0.3.77-dev / v80 remains the reported installed baseline. Options 15
+and 16 now have managed OctoEverywhere and Mobileraker lifecycles.
+Physical service, cloud pairing, notifications and timing acceptance remain
+pending. Public installation stays disabled.
+
+[Functional review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v82-functional-review.md) | [CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50478996035) - 688 tests passed on both
+Python versions, with one optional skip per version. Earlier details below
+are historical.
+
+
+
+## Earlier verified status — 19 December 2026
 
 **Public installation remains disabled.** Core 0.3.77-dev / recovery v80 is
 installed after one scoped physical acceptance. Core 0.3.78-dev / recovery v81
