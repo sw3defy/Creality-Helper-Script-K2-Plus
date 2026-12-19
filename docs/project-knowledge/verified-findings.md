@@ -1,3 +1,10 @@
+## v82 companion implementation
+
+Source review confirms separate procd identities, pinned input digests,
+private native API-key state and shared transaction recovery. Focused offline
+tests passed. The previous ARMv7 import/JPEG evidence is historical and does not
+establish service boot, cloud pairing or notifications on the printer.
+
 ## v80 direct physical evidence — 19 December 2026
 
 One guarded v76-to-v80 update installed 0.3.77-dev / v80. Native readiness,

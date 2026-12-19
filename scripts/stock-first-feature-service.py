@@ -48,6 +48,14 @@ PROCD_STOP_LINK = "/etc/rc.d/K10stock-first-fluidd"
 PROCD_LINK_TARGET = "../init.d/stock-first-fluidd"
 PROCD_RESOURCES = (PROCD_INIT, PROCD_START_LINK, PROCD_STOP_LINK)
 FEATURE_PROFILES = {
+    "octoeverywhere": {
+        "label": "OctoEverywhere", "version": "1.0.0", "port": 0, "start": 100, "stop": 16,
+        "package_sha256": "855ea6ff500f1b8092718e9fb566aa6c51732c499c8f124003c8c06f0753b608",
+    },
+    "mobileraker": {
+        "label": "Mobileraker Companion", "version": "1.0.0", "port": 0, "start": 101, "stop": 17,
+        "package_sha256": "fe5f9a7d4da2be37dca057f63aa4d07d4f5a96c7c9804d2f4bcbb034e6bd4383",
+    },
     "github-backup": {
         "label": "GitHub Backup", "version": "1.0.0", "port": 0, "start": 99, "stop": 15,
         "package_sha256": hashlib.sha256(b"stock-first-github-backup-v1").hexdigest(),
@@ -118,6 +126,10 @@ def configure_feature(feature_id):
     elif feature_id == "mainsail":
         PROCD_START_LINK = "/etc/rc.d/S96stock-first-mainsail"
         PROCD_STOP_LINK = "/etc/rc.d/K11stock-first-mainsail"
+    elif feature_id in ("octoeverywhere", "mobileraker"):
+        start, stop = (100, 16) if feature_id == "octoeverywhere" else (101, 17)
+        PROCD_START_LINK = "/etc/rc.d/S{}stock-first-{}".format(start, feature_id)
+        PROCD_STOP_LINK = "/etc/rc.d/K{}stock-first-{}".format(stop, feature_id)
     elif feature_id == "github-backup":
         PROCD_START_LINK = "/etc/rc.d/S99stock-first-github-backup"
         PROCD_STOP_LINK = "/etc/rc.d/K15stock-first-github-backup"
@@ -259,6 +271,9 @@ def _wait_for_fluidd_dependencies(app_root, *, sleep_fn=time.sleep,
                     payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
                 if response.status != 200 or not isinstance(payload.get("result"), dict):
                     raise FeatureError("Native Moonraker is not ready")
+            if FEATURE_ID in ("octoeverywhere", "mobileraker") and not _companion_native_ready(
+                    app_root, registry):
+                raise FeatureError("Authenticated native Moonraker is not ready")
             if FEATURE_ID == "fluidd":
                 with urllib.request.urlopen("http://127.0.0.1:4408/", timeout=1.0) as response:
                     if response.status != 200:
@@ -343,6 +358,24 @@ def run_procd_fluidd(app_root=INSTALL_ROOT, *, python="/usr/bin/python3"):
     registry = _wait_for_fluidd_dependencies(app_root)
     if not registry:
         return 0
+    if FEATURE_ID in ("octoeverywhere", "mobileraker"):
+        package = _companion_package(app_root, registry)
+        state = os.path.join(os.path.dirname(app_root), "stock-first-companion-data", FEATURE_ID)
+        package.private_state(state, FEATURE_ID, None)
+        # _wait_for_fluidd_dependencies already verified the full affected
+        # feature scope. Never inherit Python search paths.
+        root = os.path.join(app_root, FEATURE_REL)
+        executable = os.path.join(root, "runtime", "bin", "python3.11")
+        environment = {"HOME": state, "PATH": "/usr/bin:/bin",
+                       "LD_LIBRARY_PATH": os.path.join(root, "runtime", "lib"),
+                       "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1"}
+        os.umask(0o077)
+        # Upstream startup can print configuration. Keep it out of procd logs.
+        with open(os.devnull, "wb") as null:
+            os.dup2(null.fileno(), 1)
+            os.dup2(null.fileno(), 2)
+        os.execve(executable, [executable, "-B", "-I", os.path.join(root, "server.py"),
+                              "--serve", "--feature-root", root], environment)
     if FEATURE_ID == "github-backup":
         for name in ("server.py", "settings.json", "credentials.json", "manifest.json"):
             _feature_owned_source(registry, app_root, FEATURE_ID, FEATURE_REL + "/" + name)
@@ -1553,7 +1586,10 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         moonraker = _import(os.path.join(app_root, "scripts", "stock-moonraker.py"),
                             "stock_first_procd_{}_moonraker".format(FEATURE_ID))
         probe_started = time.perf_counter()
-        if not moonraker.probe_native_runtime(timeout=1.0):
+        native_ready = (_companion_native_ready(app_root, registry)
+                        if FEATURE_ID in ("octoeverywhere", "mobileraker")
+                        else moonraker.probe_native_runtime(timeout=1.0))
+        if not native_ready:
             raise FeatureError("{} requires a ready native Moonraker API".format(
                 FEATURE_LABEL))
         reporter = getattr(recovery_manager.ui, "progress", None)
@@ -1633,7 +1669,8 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
             # mount. Read its package identity once, not on every readiness poll.
             expected_package = (None if FEATURE_ID == "fluidd" else
                 _package_sha_from_feature(os.path.join(app_root, FEATURE_REL)))
-            deadline = time.monotonic() + health_wait
+            deadline = time.monotonic() + (min(health_wait, 15.0) if FEATURE_ID in
+                                           ("octoeverywhere", "mobileraker") else health_wait)
             health_started = time.perf_counter()
             health_checks = 0
             while time.monotonic() < deadline:
@@ -1702,6 +1739,9 @@ def procd_health(app_root, bootstrap, recovery_manager=None, *,
                 _verify_procd_entry_metadata(item)
         if FEATURE_ID == "github-backup":
             return len(_github_processes(app_root, include_supervisor=False)) == 1
+        if FEATURE_ID in ("octoeverywhere", "mobileraker"):
+            return (_companion_native_ready(app_root, registry) and
+                    len(_companion_processes(app_root)) == 1)
         if FEATURE_ID == "fluidd":
             return _fluidd_route_is_healthy(
                 app_root, bootstrap, registry, verify_content=False)
@@ -2105,6 +2145,8 @@ def stop_procd_feature_resources(feature, *, runner=subprocess.run):
     for item in resources:
         _verify_procd_entry(item)
     _call_procd("stop", runner=runner)
+    if FEATURE_ID in ("octoeverywhere", "mobileraker"):
+        _verify_procd_stopped(INSTALL_ROOT)
     if FEATURE_ID == "fluidd" and feature.get("presentation"):
         restore_registered_fluidd_route()
     for item in resources:
@@ -2367,6 +2409,8 @@ def _verify_procd_stopped(app_root):
     """Verify the exact supervised process and camera listeners are gone."""
     if FEATURE_ID == "github-backup":
         matches = _github_processes(app_root, include_supervisor=True)
+    elif FEATURE_ID in ("octoeverywhere", "mobileraker"):
+        matches = _companion_processes(app_root)
     elif FEATURE_ID == "fluidd":
         matches = _find_fluidd_route_supervisors(
             app_root, verify_executable_content=False)
@@ -2380,6 +2424,47 @@ def _verify_procd_stopped(app_root):
         raise FeatureError(
             "A registered Camera Support listener remains after procd stop")
     return True
+
+
+def _companion_package(app_root, registry):
+    path = _core_owned_source(registry, app_root, "scripts/stock-first-companion-package.py")
+    return _import(path, "stock_first_companion_package")
+
+
+def _companion_native_ready(app_root, registry):
+    try:
+        package = _companion_package(app_root, registry)
+        state = os.path.join(os.path.dirname(app_root), "stock-first-companion-data", FEATURE_ID)
+        key = package.private_state(state, FEATURE_ID, None)
+        path = _core_owned_source(registry, app_root, "scripts/stock-first-companions.py")
+        companions = _import(path, "stock_first_companion_readiness")
+        return companions.check_native_readiness(package.native_request, key)
+    except Exception:
+        return False
+
+
+def _companion_processes(app_root, include_supervisor=True, proc_root="/proc"):
+    root = os.path.join(app_root, "features", FEATURE_ID)
+    executable = os.path.join(root, "runtime", "bin", "python3.11")
+    expected = [executable, "-B", "-I", os.path.join(root, "server.py"),
+                "--serve", "--feature-root", root]
+    supervisor = ["/usr/bin/python3", "-B", os.path.join(
+        app_root, "scripts", "stock-first-feature-service.py"), "--supervise-" + FEATURE_ID]
+    matches = []
+    for pid in os.listdir(proc_root):
+        if not pid.isdigit():
+            continue
+        try:
+            argv = _proc_argv(int(pid), proc_root)
+        except FeatureError:
+            continue
+        if argv == expected or include_supervisor and argv == supervisor:
+            record = _proc_record(int(pid), proc_root, verify_executable_content=False, argv=argv)
+            expected_exe = os.path.realpath(executable if argv == expected else "/usr/bin/python3")
+            if record["uid"] != 0 or record["executable"] != expected_exe:
+                raise FeatureError("The companion process identity differs.")
+            matches.append(record)
+    return matches
 
 
 def _github_processes(app_root, include_supervisor=False, proc_root="/proc"):
@@ -3123,6 +3208,65 @@ class FluiddLifecycle:
         return removed
 
 
+class CompanionLifecycle(FluiddLifecycle):
+    """Pinned upstream applications, managed by the shared procd transaction."""
+
+    def install_and_activate(self, *, confirm=None, api_key=None):
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+        if FEATURE_ID in registry["features"]:
+            raise FeatureError("The companion is already installed.")
+        return self._publish("install", registry, confirm=confirm, api_key=api_key)
+
+    def update(self, *, confirm=None):
+        _path, registry = _read_registry_metadata(self.bootstrap, self.app_root)
+        if FEATURE_ID not in registry["features"]:
+            raise FeatureError("The companion is not installed.")
+        return self._publish("update", registry, confirm=confirm)
+
+    def _publish(self, action, registry, *, confirm=None, api_key=None):
+        import tempfile
+        package = _companion_package(self.app_root, registry)
+        companion_path = _core_owned_source(
+            registry, self.app_root, "scripts/stock-first-companions.py")
+        companions = _import(companion_path, "stock_first_companion_plan")
+        if not package.compatible():
+            raise FeatureError("The pinned companion requires ARMv7 Linux with glibc 2.29 or newer.")
+        state = os.path.join(self.recovery.udisk_root, "stock-first-companion-data", FEATURE_ID)
+        if action == "update":
+            api_key = package.private_state(state, FEATURE_ID, companions)
+        if not companions.check_native_readiness(package.native_request, api_key):
+            raise FeatureError("Native Moonraker did not accept the companion credentials.")
+        if not (confirm or self.recovery.ui.confirm)(
+                "{} connects to its external service when enabled. {} the pinned companion "
+                "and preserve native Moonraker configuration?".format(FEATURE_LABEL, action.capitalize())):
+            return False
+        source = lambda relative: _core_owned_source(registry, self.app_root, relative)
+        with tempfile.TemporaryDirectory(prefix=".stock-first-companion-",
+                                         dir=self.recovery.udisk_root) as stage:
+            files = package.prepare(FEATURE_ID, self.app_root, stage, companions, source)
+            if action == "install":
+                package.create_private_state(state, FEATURE_ID, companions, api_key)
+            was_active = (action == "update" and
+                          registry["features"][FEATURE_ID]["transaction_state"] == "active")
+            if was_active and not self.disable(confirm=lambda _message: True):
+                return False
+            try:
+                result = self.recovery.transact_static_feature(
+                    action, FEATURE_ID, version=FEATURE_VERSION, files=files, payload_root=stage,
+                    confirm=lambda _message: True)
+            except BaseException:
+                if was_active:
+                    self.activate(confirm=lambda _message: True)
+                raise
+            if not result:
+                if was_active:
+                    self.activate(confirm=lambda _message: True)
+                return False
+        if action == "install" or was_active:
+            return self.activate(confirm=lambda _message: True)
+        return True
+
+
 class MainsailLifecycle(FluiddLifecycle):
     """Independent Mainsail profile using the same proven transaction engine."""
 
@@ -3553,6 +3697,8 @@ def main(argv=None):
     modes.add_argument("--check-timelapse-standalone-enabled", action="store_true")
     modes.add_argument("--supervise-timelapse-standalone", action="store_true")
     modes.add_argument("--supervise-github-backup", action="store_true")
+    modes.add_argument("--supervise-octoeverywhere", action="store_true")
+    modes.add_argument("--supervise-mobileraker", action="store_true")
     modes.add_argument("--restore-fluidd-route", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -3564,6 +3710,10 @@ def main(argv=None):
             configure_feature("timelapse-standalone")
         if args.supervise_github_backup:
             configure_feature("github-backup")
+        if args.supervise_octoeverywhere:
+            configure_feature("octoeverywhere")
+        if args.supervise_mobileraker:
+            configure_feature("mobileraker")
         if args.restore_fluidd_route:
             configure_feature("fluidd")
             restore_registered_fluidd_route()

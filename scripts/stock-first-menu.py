@@ -229,6 +229,7 @@ def _presentation_statuses(ui_module, registry, recovery_path, failed=False):
     statuses = ui_module.safe_status_from_registry(registry)
     for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"),
                          (12, "timelapse-standalone"), (14, "entware"),
+                         (15, "octoeverywhere"), (16, "mobileraker"),
                          (17, "github-backup")):
         feature = registry.get("features", {}).get(name)
         statuses[number] = ("AVAILABLE" if feature is None else
@@ -318,7 +319,8 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             ui.status("WARN", ui_module.FEATURES[choice] + " is locked pending individual validation.")
             ui.return_to_menu_started = time.perf_counter()
             continue
-        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera", 12: "timelapse-standalone"}.get(choice)
+        feature_id = {3: "fluidd", 4: "mainsail", 5: "camera", 12: "timelapse-standalone",
+                      15: "octoeverywhere", 16: "mobileraker"}.get(choice)
         feature = registry.get("features", {}).get(feature_id, {}) if feature_id else {}
         state = feature.get("transaction_state") if isinstance(feature, dict) else None
         if state not in ("active", "disabled"):
@@ -585,8 +587,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
             _timed_operation(ui, "Entware operation",
                              lambda: _entware_action(ui, app_root, bootstrap))
         elif choice in (15, 16):
-            _timed_operation(ui, "Companion preparation", lambda: _companion_review(
-                ui, app_root, bootstrap, "octoeverywhere" if choice == 15 else "mobileraker"))
+            _timed_operation(ui, "Companion operation", lambda: _companion_action(
+                ui, app_root, bootstrap, "octoeverywhere" if choice == 15 else "mobileraker",
+                selected=selected))
         elif choice == 17:
             _timed_operation(ui, "GitHub Configuration Backup",
                              lambda: _github_action(ui, app_root, bootstrap))
@@ -701,21 +704,61 @@ def _entware_action(ui, app_root, bootstrap):
         ui.status("WARN", str(error))
 
 
-def _companion_review(ui, app_root, bootstrap, feature):
-    """Present the prepared upstream launch plan without starting a service."""
+def _companion_action(ui, app_root, bootstrap, feature, selected=None):
+    """Manage a pinned companion without changing native service configuration."""
     try:
+        import getpass
+        import warnings
         registry = _read_managed_registry(app_root, bootstrap)
-        companion = _verified_core_component(app_root, bootstrap, registry,
-                                            "scripts/stock-first-companions.py")
-        feature_root = os.path.join(app_root, "features", feature)
-        state = os.path.join(os.path.dirname(app_root), "stock-first-companion-data", feature)
-        plan = companion.launch_plan(feature, feature_root, state)
-        ui.status("INFO", "Pinned upstream source: " + companion.SPECS[feature]["revision"])
-        ui.status("INFO", "Prepared isolated launch arguments: " + " ".join(plan["argv"][:3]))
-        ui.status("WARN", "Activation is blocked until a complete ARMv7 wheel set, isolated "
-                  "runtime and native authentication are verified. No service was started.")
-    except (OSError, ValueError, RuntimeError) as error:
-        ui.status("WARN", str(error))
+        def component(relative):
+            return _verified_core_component(app_root, bootstrap, registry, relative)
+        service = component("scripts/stock-first-feature-service.py")
+        recovery = component("scripts/stock-first-recovery.py")
+        package = component("scripts/stock-first-companion-package.py")
+        companions = component("scripts/stock-first-companions.py")
+        state = registry["features"].get(feature, {}).get("transaction_state", "absent")
+        action = _choose_frontend_action(ui, feature, state, selected)
+        if action in (None, "cancel"):
+            return
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        with service.feature_profile(feature):
+            lifecycle = service.CompanionLifecycle(app_root, manager)
+            if action == "install":
+                private = os.path.join(os.path.dirname(app_root), "stock-first-companion-data", feature)
+                key = package.private_state(private, feature, companions) if os.path.lexists(private) else None
+                if not companions.check_native_readiness(package.native_request, key):
+                    if os.path.lexists(private):
+                        raise RuntimeError("The saved native Moonraker credentials were not accepted.")
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error", getpass.GetPassWarning)
+                        key = getpass.getpass("Native Moonraker API key (hidden, empty cancels): ").strip()
+                    if not key:
+                        return
+                    if not companions.check_native_readiness(package.native_request, key):
+                        raise RuntimeError("Native Moonraker did not accept the supplied key.")
+                ui.progress("Preparing pinned companion packages. Downloads are verified before installation.")
+                result = lifecycle.install_and_activate(api_key=key)
+            elif action == "update":
+                ui.progress("Preparing the pinned companion update.")
+                result = lifecycle.update()
+            elif action == "activate":
+                result = lifecycle.activate()
+            elif action == "disable":
+                result = lifecycle.disable()
+            elif action == "remove":
+                result = lifecycle.remove()
+            elif action == "health":
+                ui.status("OK" if lifecycle.health() else "WARN",
+                          "Companion process and native API checked. Verify cloud pairing in the service UI.")
+                return
+            else:
+                return
+        if result:
+            ui.status("OK", "Companion operation completed.")
+    except (Exception, KeyboardInterrupt) as error:
+        ui.status("FAIL", "Companion operation did not complete. Existing private state is preserved.")
+        if isinstance(error, RuntimeError):
+            ui.status("WARN", _redact_log_line(str(error)))
 
 
 def _github_action(ui, app_root, bootstrap):

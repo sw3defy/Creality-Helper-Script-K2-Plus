@@ -1,3 +1,9 @@
+## v82 functional candidate
+
+Core 0.3.79-dev / recovery v82 adds managed Options 15 and 16 offline.
+The installed v80 baseline remains unchanged. See the
+[functional review](../v82-functional-review.md) for scope and physical gates.
+
 ## v80 physical acceptance and v81 offline correction — 19 December 2026
 
 [Physical acceptance](../v80-physical-acceptance.md) records the installed

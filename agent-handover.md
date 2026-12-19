@@ -1,3 +1,11 @@
+# Active writer — Codex, v82 functional completion
+
+Codex holds the shared writer slot on development/stock-first. The offline
+candidate implements managed Options 15 and 16 and retains the v81 Git fix.
+No printer access or deployment is authorized. Installed v80 remains unchanged.
+Focused tests passed; candidate packaging, publication and CI verification are
+in progress. HFR remains 1/3.
+
 # Handover — v80 consolidated acceptance
 
 - The Codex writer slot is released.

@@ -27,6 +27,19 @@ SPECS = {
         "repository": "Clon1998/mobileraker_companion",
     },
 }
+PACKAGE_SHA256 = {
+    "octoeverywhere": "855ea6ff500f1b8092718e9fb566aa6c51732c499c8f124003c8c06f0753b608",
+    "mobileraker": "fe5f9a7d4da2be37dca057f63aa4d07d4f5a96c7c9804d2f4bcbb034e6bd4383",
+}
+
+
+def package_identity(feature, wheels):
+    spec = SPECS[feature]
+    manifest = {"schema": 1, "feature": feature, "source": spec["revision"],
+                "source_sha256": spec["source_sha256"], "runtime_sha256": RUNTIME_SHA256,
+                "wheels": wheels}
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    return manifest, hashlib.sha256(encoded).hexdigest()
 
 
 def launch_plan(feature, feature_root, state_root):

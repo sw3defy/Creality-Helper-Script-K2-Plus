@@ -1,3 +1,16 @@
+## Native protection and proportionate verification
+
+Prioritize native Creality files, Moonraker, Klipper, configuration and behavior.
+Verify incoming package identity, relevant ownership and prerequisites, transaction
+consistency and rollback, and the changed functionality. Keep comprehensive audits
+for explicit requests, recovery or evidence of corruption. Reuse accepted evidence
+for unchanged behavior and test only changes and their safety dependencies.
+Do not repeat physical cycles, benchmarks, dependency research or full local suites
+without a documented technical reason. Use the existing CI workflow for consolidated
+regression coverage. Consolidate genuinely duplicate tests when touching them, while
+preserving meaningful safety coverage. Documentation-only work needs no software
+regression run. Progress is measured by working functionality and reliability.
+
 ## Option 17 backup architecture — current
 
 Option 17 provides opt-in, user-owned private GitHub configuration history and

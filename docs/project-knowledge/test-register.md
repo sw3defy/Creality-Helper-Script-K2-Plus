@@ -1,3 +1,10 @@
+## v82 focused offline checks
+
+Four focused Linux tests passed in 0.009 s for companion pins, safe archive
+handling, private state and streamed transaction integrity. Prior ARMv7 import
+and JPEG evidence is reused. No physical test was completed, so HFR remains 1/3.
+Consolidated regression results are recorded by the linked CI run in the handover.
+
 ## v80 consolidated physical acceptance — 19 December 2026
 
 | Scope | Result |

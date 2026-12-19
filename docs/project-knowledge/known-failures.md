@@ -1,3 +1,9 @@
+## v82 acceptance boundaries
+
+The v80 Git history failure remains historical. The v81 random-device fix is
+included offline. Companion runtime startup, cloud pairing and performance on
+the printer are still unverified. Do not interpret process readiness as pairing.
+
 ## v80 measured and functional gaps
 
 The complete core update exceeded 30 seconds, standalone startup exceeded

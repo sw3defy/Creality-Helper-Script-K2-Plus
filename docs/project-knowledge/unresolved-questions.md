@@ -1,3 +1,11 @@
+## v82 physical acceptance
+
+The consolidated candidate needs separate owner authorization for installation.
+Check only changed companion lifecycle and native readiness, external pairing
+and notification delivery, and actual timings. Live Option 17 synchronization,
+Timelapse recording on a normal print and native HelixScreen integration retain
+their earlier acceptance boundaries.
+
 ## After v80 acceptance
 
 A user-controlled private repository and explicit authorization are required

@@ -41,10 +41,70 @@ CAMERA_NGINX_JOURNAL = ".stock-first-camera-nginx-transaction.json"
 CONFIG_RESTORE_JOURNAL = ".stock-first-config-restore-transaction.json"
 FRONTEND_DEFAULT_PORTS = {"fluidd": 4408, "mainsail": 4409, "camera": 4410,
                           "timelapse-standalone": 4411}
-MANAGED_SERVICE_IDS = frozenset(FRONTEND_DEFAULT_PORTS) | {"github-backup"}
+COMPANION_IDS = frozenset(("octoeverywhere", "mobileraker"))
+MANAGED_SERVICE_IDS = frozenset(FRONTEND_DEFAULT_PORTS) | {"github-backup"} | COMPANION_IDS
+
+
+def _companion_payload_stat(path, root, udisk_root, feature_id):
+    """Accept only regular files in this operation's private companion staging tree."""
+    if feature_id not in COMPANION_IDS or root is None:
+        raise RecoveryError("File-backed payloads require a private companion stage.")
+    root = os.path.abspath(root)
+    path = os.path.abspath(path)
+    if (os.path.dirname(root) != os.path.abspath(udisk_root) or
+            not os.path.basename(root).startswith(".stock-first-companion-") or
+            os.path.commonpath((root, path)) != root or path == root or
+            os.path.realpath(path) != path):
+        raise RecoveryError("The companion staging path is unsafe.")
+    root_info = os.lstat(root)
+    info = os.lstat(path)
+    if (not stat.S_ISDIR(root_info.st_mode) or root_info.st_uid != 0 or root_info.st_gid != 0 or
+            stat.S_IMODE(root_info.st_mode) != 0o700 or not stat.S_ISREG(info.st_mode) or
+            info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or
+            stat.S_IMODE(info.st_mode) not in (0o600, 0o700) or info.st_size > 64 * 1024 * 1024):
+        raise RecoveryError("The companion staging file is unsafe.")
+    return info
+
+
+def _copy_companion_payload(path, root, udisk_root, feature_id, destination, digest, mode):
+    expected = _companion_payload_stat(path, root, udisk_root, feature_id)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        actual = os.fstat(fd)
+        if (actual.st_dev, actual.st_ino, actual.st_size, actual.st_uid, actual.st_gid,
+                actual.st_mode) != (expected.st_dev, expected.st_ino, expected.st_size,
+                                    expected.st_uid, expected.st_gid, expected.st_mode):
+            raise RecoveryError("The companion staging file changed.")
+        h, size = hashlib.sha256(), 0
+        out = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+        try:
+            os.fchown(out, 0, 0)
+            os.fchmod(out, mode)
+            with os.fdopen(out, "wb", closefd=False) as target, os.fdopen(fd, "rb", closefd=False) as source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    size += len(chunk)
+                    if size > expected.st_size:
+                        raise RecoveryError("The companion staging file grew.")
+                    h.update(chunk)
+                    target.write(chunk)
+                target.flush()
+                os.fsync(out)
+        finally:
+            os.close(out)
+        if size != expected.st_size or h.hexdigest() != digest:
+            raise RecoveryError("The companion staging file differs from its digest.")
+        return size
+    finally:
+        os.close(fd)
 
 
 def frontend_recovery_port(feature_id, feature):
+    if feature_id in COMPANION_IDS:
+        # Companions have no listener; this journal field identifies their native
+        # Moonraker dependency. Their procd resource identity governs recovery.
+        return 7125
+    if feature_id == "github-backup":
+        return 0  # Headless service with no listening port.
     default = FRONTEND_DEFAULT_PORTS.get(feature_id)
     if default is None:
         raise RecoveryError("No recovery port is registered for this frontend")
@@ -74,6 +134,8 @@ def _stop_owned_frontend(feature_id, feature, app_root):
 
 
 RECOVERY_HANDLERS = {"fluidd": _stop_owned_frontend,
+                     "octoeverywhere": _stop_owned_frontend,
+                     "mobileraker": _stop_owned_frontend,
                      "github-backup": _stop_owned_frontend,
                      "mainsail": _stop_owned_frontend,
                      "camera": _stop_owned_frontend,
@@ -1022,6 +1084,7 @@ class RecoveryManager:
                     core._sync_directory(self.udisk_root)
 
     def transact_static_feature(self, action, feature_id, *, version=None, files=None,
+                                payload_root=None,
                                 confirm=None, fault_hook=None, feature_metadata=None,
                                 phase_hook=None):
         """Publish only dormant files supplied by a verified development caller."""
@@ -1052,9 +1115,14 @@ class RecoveryManager:
             if (not isinstance(relative, str) or
                     not relative.startswith("features/" + feature_id + "/") or
                     os.path.normpath(relative) != relative or "\\" in relative or
-                    mode not in (0o600, 0o700) or not isinstance(data, bytes) or
-                    hashlib.sha256(data).hexdigest() != digest):
+                    mode not in (0o600, 0o700) or not isinstance(digest, str) or
+                    not re.fullmatch(r"[0-9a-f]{64}", digest)):
                 raise RecoveryError("Optional package path, mode or digest is invalid.")
+            if isinstance(data, bytes):
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise RecoveryError("Optional package content differs from its digest.")
+            else:
+                _companion_payload_stat(data, payload_root, self.udisk_root, feature_id)
             payloads.append((relative, data, mode))
         operation_started = time.monotonic()
         with core.operation_lock(self.udisk_root):
@@ -1114,7 +1182,8 @@ class RecoveryManager:
                 incoming_parent = os.path.dirname(incoming_feature)
                 os.makedirs(incoming_parent, mode=0o700, exist_ok=True)
                 stage_started = time.monotonic()
-                total_bytes = sum(len(data) for _relative, data, _mode in payloads)
+                total_bytes = sum(len(data) if isinstance(data, bytes) else os.stat(data).st_size
+                                  for _relative, data, _mode in payloads)
                 bytes_done = 0
                 last_progress = stage_started
                 if files:
@@ -1125,9 +1194,15 @@ class RecoveryManager:
                     for index, (relative, data, mode) in enumerate(sorted(payloads), 1):
                         target_path = os.path.join(incoming_root, *relative.split("/"))
                         os.makedirs(os.path.dirname(target_path), mode=0o700, exist_ok=True)
-                        core.write_exclusive(target_path, data, mode)
+                        if isinstance(data, bytes):
+                            core.write_exclusive(target_path, data, mode)
+                            written = len(data)
+                        else:
+                            written = _copy_companion_payload(
+                                data, payload_root, self.udisk_root, feature_id, target_path,
+                                files[relative][1], mode)
                         entries.append(core._registry_entry(incoming_root, relative))
-                        bytes_done += len(data)
+                        bytes_done += written
                         now = time.monotonic()
                         if now - last_progress >= 0.5 or index == len(payloads):
                             reporter = getattr(self.ui, "operation_progress", None)

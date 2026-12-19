@@ -1,3 +1,11 @@
+## Proportionate verification and managed companions
+
+Reuse accepted evidence for unchanged functionality. Verify native preservation,
+relevant ownership, package identity and rollback on each affected operation.
+Options 15 and 16 use separate pinned payloads and shared procd transactions;
+private state is outside the payload and remains preserved on removal. Neither
+companion changes native Moonraker configuration or authentication.
+
 ## v81 private Git sandbox and companion review
 
 The Git chroot may bind only the verified kernel random device read-only in a

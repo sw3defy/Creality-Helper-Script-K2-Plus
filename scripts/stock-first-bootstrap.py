@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.78-dev"
+APP_VERSION = "0.3.79-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -49,6 +49,14 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-backup-formats.py": "scripts/stock-first-backup-formats.py",
     "scripts/stock-first-shaper-analysis.py": "scripts/stock-first-shaper-analysis.py",
     "scripts/stock-first-companions.py": "scripts/stock-first-companions.py",
+    "scripts/stock-first-companion-package.py": "scripts/stock-first-companion-package.py",
+    "scripts/stock-first-companion-runner.py": "scripts/stock-first-companion-runner.py",
+    "tools/companion-build/octoeverywhere-lock.json": "scripts/companion-octoeverywhere-lock.json",
+    "tools/companion-build/mobileraker-lock.json": "scripts/companion-mobileraker-lock.json",
+    "tools/companion-build/native-wheels/pillow-11.3.0-cp311-cp311-linux_armv7l.whl":
+        "scripts/companion-native-wheels/pillow-11.3.0-cp311-cp311-linux_armv7l.whl",
+    "tools/companion-build/native-wheels/websockets-10.1-cp311-cp311-linux_armv7l.whl":
+        "scripts/companion-native-wheels/websockets-10.1-cp311-cp311-linux_armv7l.whl",
     "tools/helixscreen_remote_plan.py": "scripts/stock-first-helixscreen-plan.py",
     "scripts/stock-first-timelapse.py": "scripts/stock-first-timelapse.py",
     "scripts/stock-first-feature-service.py": "scripts/stock-first-feature-service.py",
@@ -99,6 +107,16 @@ FLUIDD_NATIVE_ROOT = "/usr/share/fluidd"
 FLUIDD_NATIVE_VIEW = "/mnt/UDISK/.stock-first-fluidd-native-view"
 FLUIDD_PUBLIC_PREFIX = "/tmp/stock-first-fluidd-"
 PROCD_FEATURE_RESOURCES = {
+    "octoeverywhere": {
+        "/etc/init.d/stock-first-octoeverywhere": ("file", 0o755, None),
+        "/etc/rc.d/S100stock-first-octoeverywhere": ("symlink", 0o777, "../init.d/stock-first-octoeverywhere"),
+        "/etc/rc.d/K16stock-first-octoeverywhere": ("symlink", 0o777, "../init.d/stock-first-octoeverywhere"),
+    },
+    "mobileraker": {
+        "/etc/init.d/stock-first-mobileraker": ("file", 0o755, None),
+        "/etc/rc.d/S101stock-first-mobileraker": ("symlink", 0o777, "../init.d/stock-first-mobileraker"),
+        "/etc/rc.d/K17stock-first-mobileraker": ("symlink", 0o777, "../init.d/stock-first-mobileraker"),
+    },
     "github-backup": {
         "/etc/init.d/stock-first-github-backup": ("file", 0o755, None),
         "/etc/rc.d/S99stock-first-github-backup": ("symlink", 0o777,
@@ -1748,9 +1766,10 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v81"
+RECOVERY_STORE = "approved-recovery-v82"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
+    "scripts/stock-first-companion-package.py",
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
     "scripts/stock-first-reference.py", "scripts/stock-first-ui.py",
     "scripts/integrity/stock-integrity-check.py",
@@ -1801,8 +1820,10 @@ V79_RECOVERY_SUPPORT = frozenset((
     "scripts/stock-first-github-backup.py",
 ))
 V80_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-backup-formats.py",))
-V78_RECOVERY_SUPPORT = frozenset(RECOVERY_SUPPORT) - V79_RECOVERY_SUPPORT - V80_RECOVERY_SUPPORT
-V79_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - V80_RECOVERY_SUPPORT
+V82_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-companion-package.py",))
+V81_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - V82_RECOVERY_SUPPORT
+V78_RECOVERY_SUPPORT = V81_RETAINED_SUPPORT - V79_RECOVERY_SUPPORT - V80_RECOVERY_SUPPORT
+V79_RETAINED_SUPPORT = V81_RETAINED_SUPPORT - V80_RECOVERY_SUPPORT
 V77_RECOVERY_SUPPORT = V78_RECOVERY_SUPPORT - V78_RESTORE_RECOVERY_SUPPORT
 V71_RECOVERY_SUPPORT = V77_RECOVERY_SUPPORT - STANDALONE_RECOVERY_SUPPORT
 LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
@@ -1813,7 +1834,9 @@ LEGACY_RECOVERY_SUPPORT = V71_RECOVERY_SUPPORT - TIMELAPSE_RECOVERY_SUPPORT
 # update this impact map and its focused tests with that change.
 CORE_SERVICE_RUNTIME_IMPACTS = {
     "scripts/stock-first-feature-service.py": frozenset(
-        ("fluidd", "github-backup")),
+        ("fluidd", "github-backup", "octoeverywhere", "mobileraker")),
+    "scripts/stock-first-companion-package.py": frozenset(("octoeverywhere", "mobileraker")),
+    "scripts/stock-first-companions.py": frozenset(("octoeverywhere", "mobileraker")),
     "scripts/stock-first-github-backup.py": frozenset(("github-backup",)),
     "scripts/stock-first-backup-formats.py": frozenset(("github-backup",)),
     "scripts/stock-first-git-backup.py": frozenset(("github-backup",)),
@@ -1851,7 +1874,8 @@ def verify_retained_recovery(path, key, build_fingerprint):
                V71_RECOVERY_SUPPORT if version == 71 else
                V77_RECOVERY_SUPPORT if version < 78 else
                V78_RECOVERY_SUPPORT if version == 78 else
-               V79_RETAINED_SUPPORT if version == 79 else frozenset(RECOVERY_SUPPORT))
+               V79_RETAINED_SUPPORT if version == 79 else
+               V81_RETAINED_SUPPORT if version < 82 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
@@ -2076,6 +2100,7 @@ def _validate_recovery_package_against_retained(package, current_store,
                 # v78 was an offline candidate; v77 can also be the active
                 # baseline on a separately accepted installation.
                 (77, 79, "0.3.74-dev", "0.3.76-dev"),
+                (80, 82, "0.3.77-dev", "0.3.79-dev"),
             }
             transition = (current_number, candidate_number,
                           current_manifest.get("core_version"), package["core_version"])

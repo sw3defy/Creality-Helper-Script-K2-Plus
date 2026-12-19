@@ -1,3 +1,11 @@
+## Core 0.3.79-dev / recovery v82 — offline
+
+Added managed OctoEverywhere and Mobileraker lifecycles with pinned inputs,
+private credential storage, scoped transaction recovery and procd supervision.
+Retained the v81 Git random-device correction. Focused companion tests passed;
+physical acceptance and performance remain pending. Public installation stays disabled.
+See [the functional review](docs/v82-functional-review.md).
+
 ## v80 physical acceptance and v81 offline correction — 19 December 2026
 
 One authorized v80 update completed with native services and existing add-ons

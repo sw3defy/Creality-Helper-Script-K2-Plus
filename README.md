@@ -1,3 +1,11 @@
+## Current development — Core 0.3.79-dev / recovery v82
+
+Options 15 and 16 have an offline managed companion lifecycle with pinned
+ARMv7 inputs and private native authentication. Physical installation, boot,
+cloud pairing and timing acceptance remain pending. The installed v80 baseline
+is unchanged and the public installer remains disabled.
+[Functional review](docs/v82-functional-review.md)
+
 ## Current verified state — 19 December 2026
 
 Core 0.3.77-dev / recovery v80 is installed after one scoped acceptance update.

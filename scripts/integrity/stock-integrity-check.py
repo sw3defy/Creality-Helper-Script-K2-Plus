@@ -69,6 +69,15 @@ SAVE_CONFIG_FIELDS = {
 }
 BACKUP_RE = re.compile(r"^printer-([0-9]{8})_([0-9]{6})\.cfg$")
 PROCD_PATHS = {
+    "/etc/init.d/stock-first-github-backup": ("file", 0o755, None),
+    "/etc/rc.d/S99stock-first-github-backup": ("symlink", 0o777, "../init.d/stock-first-github-backup"),
+    "/etc/rc.d/K15stock-first-github-backup": ("symlink", 0o777, "../init.d/stock-first-github-backup"),
+    "/etc/init.d/stock-first-octoeverywhere": ("file", 0o755, None),
+    "/etc/rc.d/S100stock-first-octoeverywhere": ("symlink", 0o777, "../init.d/stock-first-octoeverywhere"),
+    "/etc/rc.d/K16stock-first-octoeverywhere": ("symlink", 0o777, "../init.d/stock-first-octoeverywhere"),
+    "/etc/init.d/stock-first-mobileraker": ("file", 0o755, None),
+    "/etc/rc.d/S101stock-first-mobileraker": ("symlink", 0o777, "../init.d/stock-first-mobileraker"),
+    "/etc/rc.d/K17stock-first-mobileraker": ("symlink", 0o777, "../init.d/stock-first-mobileraker"),
     "/etc/init.d/stock-first-fluidd": ("file", 0o755, None),
     "/etc/rc.d/S95stock-first-fluidd": ("symlink", 0o777,
                                           "../init.d/stock-first-fluidd"),
@@ -667,8 +676,11 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
             raise RuntimeError("Helper Script service resource registry is invalid")
         if not resources:
             continue
-        if (feature_id not in ("fluidd", "mainsail", "camera", "timelapse-standalone") or
+        if (feature_id not in ("fluidd", "mainsail", "camera", "timelapse-standalone",
+                               "octoeverywhere", "mobileraker", "github-backup") or
                 feature.get("transaction_state") not in ("active", "disabled") or
+                (feature_id in ("octoeverywhere", "mobileraker") and feature.get("version") != "1.0.0") or
+                (feature_id == "github-backup" and feature.get("version") != "1.0.0") or
                 (feature_id == "timelapse-standalone" and feature.get("version") != "2.1.0")):
             raise RuntimeError("Unrecognized Helper Script service owner")
         paths = set()
@@ -703,6 +715,12 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
         expected_paths = {"/etc/init.d/stock-first-" + feature_id}
         if feature["transaction_state"] == "active":
             expected_paths.update({
+                "github-backup": ("/etc/rc.d/S99stock-first-github-backup",
+                                  "/etc/rc.d/K15stock-first-github-backup"),
+                "octoeverywhere": ("/etc/rc.d/S100stock-first-octoeverywhere",
+                                   "/etc/rc.d/K16stock-first-octoeverywhere"),
+                "mobileraker": ("/etc/rc.d/S101stock-first-mobileraker",
+                                "/etc/rc.d/K17stock-first-mobileraker"),
                 "fluidd": ("/etc/rc.d/S95stock-first-fluidd",
                            "/etc/rc.d/K10stock-first-fluidd"),
                 "mainsail": ("/etc/rc.d/S96stock-first-mainsail",
