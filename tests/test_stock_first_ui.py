@@ -456,16 +456,20 @@ class StockFirstUITests(unittest.TestCase):
 
             @staticmethod
             def validate_registry(_path, _root):
-                return {"features": {"camera": {"transaction_state": "disabled"}}}
+                return {"features": {"camera": {"transaction_state": "disabled", "owned_paths": [{"path": "features/camera/go2rtc_linux_arm", "sha256": "a" * 64}]}}}
 
             @staticmethod
             def load_json_unique(_path):
                 return {"schema": 1, "transaction_state": "committed",
-                        "features": {"camera": {"transaction_state": "disabled"}}}
+                        "features": {"camera": {"transaction_state": "disabled", "owned_paths": [{"path": "features/camera/go2rtc_linux_arm", "sha256": "a" * 64}]}}}
 
             @staticmethod
             def validate_registry_data(_registry, _root, verify_files=False):
                 self.assertFalse(verify_files)
+
+            @staticmethod
+            def _registry_entry(_root, _relative):
+                return {"path": "features/camera/go2rtc_linux_arm", "sha256": "a" * 64}
 
             @staticmethod
             def detect_ip_address():
@@ -499,7 +503,7 @@ class StockFirstUITests(unittest.TestCase):
                                   return_value="repair"):
             menu_module._camera_action(ui, "/app", Bootstrap)
         self.assertEqual(calls, [(
-            "/mnt/UDISK/.stock-first-staging/camera-v1.9.15/go2rtc_linux_arm",
+            "/app/features/camera/go2rtc_linux_arm",
             "192.0.2.10")])
         self.assertEqual(ui.status.call_args_list[-1].args[0], "OK")
 

@@ -61,8 +61,9 @@ def build():
     mapping = core["SOURCE_COMPONENTS"]
     # Core carries a frozen compatibility copy for migration. New feature
     # releases build from the independently maintained source beside it.
-    inverse = {target: source[len("core/legacy/"):]
-               for source, target in mapping.items() if source.startswith("core/legacy/")}
+    legacy = {source: "core/legacy/" + source for source in mapping
+              if (ROOT / "core/legacy" / source).is_file()}
+    inverse = {target: source for source, target in mapping.items() if source in legacy}
     expected = set().union(*(set(paths) for paths in modular.MODULES.values()))
     if set(inverse) != expected or len(set(mapping.values())) != len(mapping):
         raise ValueError("Feature source mapping differs from the compatibility inventory.")
@@ -72,7 +73,7 @@ def build():
     result = {}
     for component in ("core",) + tuple(sorted(modular.MODULES)):
         if component == "core":
-            files = {source: source_bytes(source) for source in mapping}
+            files = {source: source_bytes(legacy.get(source, source)) for source in mapping}
             files["development-install.sh"] = source_bytes("development-install.sh")
             release_version = core["APP_VERSION"]
             minimum = None

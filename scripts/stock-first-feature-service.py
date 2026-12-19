@@ -1181,6 +1181,8 @@ def _feature_release_source(registry, app_root, component, relative):
 
     Recovery and native route helpers continue using _core_owned_source.
     """
+    if "module-" + component not in registry.get("features", {}):
+        return _core_owned_source(registry, app_root, relative)
     core = _load_bootstrap_module(app_root)
     library = _import(_core_owned_source(registry, app_root, "scripts/stock-first-modular.py"),
                       "stock_first_modular")
