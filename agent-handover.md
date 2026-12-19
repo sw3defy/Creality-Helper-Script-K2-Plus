@@ -1,7 +1,21 @@
-# Handover — modular overhead correction in progress
+# Handover — v90 modular candidate published
 
-- Writer: Codex. Branch development/stock-first, starting at d443290c75c0ec40dd40485c5dac5d2a1154e186. Checkout initially clean; no other writer or active transaction recorded.
-- Offline correction only. Keep installed Core 0.3.86-dev / recovery v89 unchanged. No printer contact or deployment.
+- Writer: released. Branch `development/stock-first`; source and release tag
+  `8d497222508f5d81ac8342a29deed0dbe5ccaad7`. The checkout was clean and the
+  remote branch matched before this documentation-only handover.
+- [Core 0.3.87-dev / recovery v90](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.87-dev)
+  is published. Archive `core-0.3.87-dev.zip`, 365,418 bytes, SHA-256
+  `5a34d68b5ae2990bac13afdae23481fcb7fe671bc515a19b69e07e541e59455a`.
+  Component digest `23833e038519d071a43f96b53692ccde6909bcf14f313b99606b1ca405f34953`.
+- [CI 50555863455](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50555863455)
+  passed 730 tests on both supported Python versions, one skip each. Initial
+  CI exposed stale migration fixtures and an error-message assertion, since
+  corrected. The release asset digest and tag commit were verified.
+- No printer contact or deployment occurred. Installed v89 remains unchanged.
+  The 30 s limit remains unverified. Next action is separate authorization for
+  one guarded update and complete timing if the owner chooses to proceed.
+
+The Codex writer slot is released.
 # Handover — v89 guarded installation complete
 
 - Writer: released. Branch `development/stock-first`; this documentation-only

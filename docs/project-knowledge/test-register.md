@@ -3284,3 +3284,7 @@ packaging used stock zlib. No physical test or benchmark ran. HFR remains 2/3.
 CI initially exposed two stale v88 migration fixtures and an obsolete error
 message assertion. The three affected cases passed after correction in an
 isolated Linux checkout (0.973 s). The source implementation was unchanged.
+
+[CI 50555863455](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50555863455)
+passed 730 tests on Python 3.9.25 and 3.15.2, one skip each, in 74.319 s and
+81.774 s. The published v90 asset and tag matched the verified identities.
