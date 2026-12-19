@@ -1,8 +1,35 @@
-# Handover - v80 consolidated acceptance
+# Handover — v80 consolidated acceptance
 
-- Writer: Codex, active. Branch development/stock-first, starting 706696823d7e81646f1d8dbc1bda9e07c78c6730.
-- Authorized: one exact v80 update, scoped checks, Option 14 Git/age and synthetic backup verification; offline companion work only. No native changes or hardware actuation.
-- Working tree initially clean. No transaction started.
+- The Codex writer slot is released.
+- Branch: `development/stock-first`. The final publication checkpoint is
+  the commit containing this handover. The source and verified offline package
+  are recorded in [the v81 review](docs/v81-functional-review.md).
+- One authorized v80 update completed. Installed Core 0.3.77-dev / recovery
+  v80 remains working, with no pending transaction. Functional checks passed
+  within the scope in [the acceptance report](docs/v80-physical-acceptance.md).
+  Core, startup and Option 14 timing limits failed. No native configuration,
+  service restart or hardware operation was requested.
+- Option 14 Git and age ran on target. Synthetic encrypted recovery and
+  selective review passed. Git history hit a missing random device in its
+  chroot. The v81 correction is offline only. Options 15 and 16 passed
+  emulated dependency checks, but managed service and native authentication
+  acceptance remain blocked. HelixScreen graphical launch and native screen
+  integration remain unverified.
+- Source `eb391ff9e7a05332aaa9f9fe7e4e2c6f906473db` passed
+  [CI 50434804509](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50434804509):
+  683 tests on both Python versions, one optional age test skipped per runner.
+  The earlier source CI failed on an export rule, since corrected.
+- [Public README PR 28](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/28)
+  and [Web Wiki PR 11](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/11)
+  merged. GitHub Wiki commit `f00435e51ad23f111206c9bb2e2f432b6efb0cb4` was
+  pushed. [Deploy Wiki 50435195616](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50435195616)
+  passed, and all 22 changed website pages and the banner were checked.
+- No active updater or repository transaction remains. No further physical
+  deployment is authorized. Live GitHub backup requires a separately approved
+  user-owned repository and credentials. Next action is to review the offline
+  correction and resolve remaining companion lifecycle requirements.
+- No unrelated user artifacts were staged. The final tracked checkout and
+  remote branch are verified at handover.
 
 # Handover — v80 offline candidate and publication
 

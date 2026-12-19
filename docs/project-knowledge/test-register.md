@@ -19,6 +19,13 @@ skipped. The initial CI failed because the source export excluded the new
 build shell; narrowing the export rule fixed the archive check. The reviewed
 v81 package was not installed.
 
+Public documentation was verified after merging
+[README PR 28](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/28)
+and [Web Wiki PR 11](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/11).
+The GitHub Wiki homepage and backup page showed the new scope.
+[Deploy Wiki 50435195616](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50435195616)
+passed, and all 22 changed website pages returned the updated status and banner.
+
 ## v80 focused offline checks — 18 December 2026
 
 The [source CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50349185199)
