@@ -3133,3 +3133,7 @@ The review archive passed existing package, committed-blob, syntax and LF checks
 [CI 50255384238](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50255384238)
 passed 616 tests on each Python version at source `7a68547`. The suites took
 42.073 s and 50.354 s on Python 3.9.25 and 3.15.2 respectively.
+
+## v84 consolidated CI — 19 December 2026
+
+[CI 50507068822](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50507068822) passed 699 tests on each supported Python version, with one optional skip each. Python 3.9.25 took 62.802 s and 3.15.2 took 53.895 s. The exact archive passed isolated digest, syntax and recovery-metadata checks. HFR remains 2/3 for this offline assignment.

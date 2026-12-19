@@ -46,3 +46,17 @@ The mandatory limits remain 30 s for core updates, 15 s for feature operations,
 health checks. A future acceptance should perform one guarded update, measure
 through the ready menu, and verify native readiness, retained recovery and
 transaction completion. Test only changed lifecycle paths when authorized.
+
+## Verified offline candidate
+
+- Source: `5629f5eee1879de1624d2a81b3cecfbab9c2fec9`
+- Archive: `core-0.3.81-dev-5629f5eee1879de1624d2a81b3cecfbab9c2fec9.zip`
+- Size: 347,144 bytes; SHA-256:
+  `466fbee4bbbed2b876bdd89f9cd03fe571dcb3b18bdf0f5733eb35272a1c3c79`
+- Component digest:
+  `1d612ce755df0f7895e8dfa7eedd40191335ba0c251625615321f8c46e0cdf68`
+- [CI 50507068822](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50507068822)
+  passed 699 tests on Python 3.9.25 and 3.15.2, with one optional skip each.
+  Test execution took 62.802 s and 53.895 s respectively.
+- The archive's exact source digest, Python and shell syntax, and recovery
+  metadata passed isolated Linux verification. No target deployment occurred.
