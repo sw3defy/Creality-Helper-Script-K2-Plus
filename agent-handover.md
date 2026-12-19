@@ -1,3 +1,16 @@
+# Active writer — Codex, v85 guarded installation
+
+- Branch `development/stock-first`, starting commit
+  `84f1c691089e4434887091c6915b7abc97100021`. Checkout was clean and
+  matched the remote before this claim.
+- Owner authorizes one v84-to-v85 guarded update of source
+  `43041b9d27a2757dbb75ab54ddf91d331ef5d038`, archive SHA-256
+  `a84acb753083e28ec3120e137f0c9b9cf4d62830637efa6289786c859ec9b993`.
+- Standing idle report applies; live safety and native readiness gates remain
+  mandatory. No hardware commands, feature cycles or additional tests.
+- Next: guarded update once, retain timing evidence and publish the result.
+  Writer slot claimed until verification and handover are complete.
+
 # Handover — v85 offline candidate, writer released
 
 - Branch: `development/stock-first`. Verified source
