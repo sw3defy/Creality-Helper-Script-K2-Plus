@@ -1,5 +1,13 @@
 # Creality K2 Plus — Helper Script
 
+## Guarded v84 installation - 19 December 2026
+
+The owner-installed baseline is Core 0.3.81-dev / recovery v84. The guarded update returned to the menu and preserved registered feature states. The update took 202.083 seconds to the ready menu, exceeding the 30-second limit. No repeat installation was performed. Public installation stays disabled.
+
+[Installation record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v84-installation.md)
+
+Earlier instructions and measurements below are historical.
+
 ## Offline performance candidate - 19 December 2026
 
 The installed core remains 0.3.79-dev / recovery v82. Core 0.3.81-dev / recovery v84 is the consolidated offline candidate. It reuses live transaction identities, consolidates recovery and package processing, and defers menu observations. Physical timing remains unverified. Public installation stays disabled.
