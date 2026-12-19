@@ -1614,6 +1614,12 @@ class RecoveryManager:
         known_dirs = {"bin", "scripts/integrity", "scripts",
                       "scripts/stock-first-feature-payload", "references/approved-v3",
                       "references", "review-candidate"}
+        # The companion wheels are core-owned files. Accept their directory
+        # only when the verified uninstall journal contains an exact mapped file.
+        if any(item["path"] in ("scripts/companion-native-wheels/pillow-11.3.0-cp311-cp311-linux_armv7l.whl",
+                                "scripts/companion-native-wheels/websockets-10.1-cp311-cp311-linux_armv7l.whl")
+               for item in ordered):
+            known_dirs.add("scripts/companion-native-wheels")
         known_dirs.update(self.bootstrap.feature_directories(journal["registry_snapshot"]))
         known_files = {item["path"] for item in ordered}
         if os.path.lexists(app_root):

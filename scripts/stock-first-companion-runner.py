@@ -10,6 +10,8 @@ from pathlib import Path
 import runpy
 import sys
 
+sys.dont_write_bytecode = True
+
 
 def main():
     if len(sys.argv) != 4 or sys.argv[1] != "--serve" or sys.argv[2] != "--feature-root":

@@ -4,6 +4,11 @@ Four focused Linux tests passed in 0.009 s for companion pins, safe archive
 handling, private state and streamed transaction integrity. Prior ARMv7 import
 and JPEG evidence is reused. No physical test was completed, so HFR remains 1/3.
 Consolidated regression results are recorded by the linked CI run in the handover.
+The first [CI run](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50478434889)
+failed on stale version fixtures, bytecode suppression and an unrecognized
+owned wheel directory during uninstall. The fixtures and exact directory
+allowlist were corrected. The 21 failing cases were reviewed in Linux scratch;
+the final three affected cases passed in 0.952 s, including the v80 bridge.
 
 ## v80 consolidated physical acceptance — 19 December 2026
 
