@@ -616,7 +616,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         bootstrap.verify_retained_recovery(str(prior), key, build)
         return library, key, build, prior
 
-    def test_v83_preserves_installed_v82_recovery(self):
+    def make_installed_recovery_v82(self):
         self.install_first()
         current = self.retained_bundle()
         library, key = current.parent.parent, current.name
@@ -634,6 +634,22 @@ class StockFirstBootstrapTests(unittest.TestCase):
         manifest.update(recovery_store="approved-recovery-v82", core_version="0.3.79-dev")
         manifest["files"]["bin/stock-first-bootstrap.py"] = hashlib.sha256(data).hexdigest()
         manifest_path.write_bytes(bootstrap.canonical(manifest))
+        shutil.rmtree(current)  # Only the synthetic fixture's incoming bundle.
+        (self.install / "bin/stock-first-bootstrap.py").write_bytes(data)
+        registry_path = self.install / bootstrap.REGISTRY_NAME
+        registry = json.loads(registry_path.read_bytes())
+        core = registry["features"][bootstrap.CORE_FEATURE_ID]
+        core["version"] = "0.3.79-dev"
+        entry = next(item for item in core["owned_paths"]
+                     if item["path"] == "bin/stock-first-bootstrap.py")
+        entry.update(bootstrap._registry_entry(str(self.install), entry["path"]))
+        registry_path.write_bytes(bootstrap.canonical(registry))
+        bootstrap.verify_retained_recovery(str(old), key, build)
+        return library, key, build, old
+
+    def test_v83_preserves_installed_v82_recovery(self):
+        library, key, build, old = self.make_installed_recovery_v82()
+        manifest_path = old / "manifest.json"
         before = manifest_path.read_bytes()
         package = bootstrap._validate_recovery_package(str(self.recovery_source_package()))
         bootstrap._validate_recovery_package_against_retained(
@@ -2606,9 +2622,9 @@ class StockFirstBootstrapTests(unittest.TestCase):
         ownership_calls = []
         verify_ownership = bootstrap._verify_install_snapshot
 
-        def tracked_ownership(path):
+        def tracked_ownership(path, **kwargs):
             ownership_calls.append(os.path.abspath(path))
-            return verify_ownership(path)
+            return verify_ownership(path, **kwargs)
 
         with mock.patch.object(bootstrap, "run_checker",
                                side_effect=installed_checker), \
@@ -2970,7 +2986,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
                              for path in self.install.rglob("*")))
 
     def test_core_update_uses_incoming_recovery_store_and_preserves_old_bundle(self):
-        library, key, build, old_bundle = self.make_installed_recovery_v81()
+        library, key, build, old_bundle = self.make_installed_recovery_v82()
         old_before = {
             path.relative_to(old_bundle).as_posix(): path.read_bytes()
             for path in old_bundle.rglob("*") if path.is_file()}
@@ -3443,7 +3459,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         self.assertEqual(services.call_args.kwargs["feature_ids"], {"mainsail"})
 
     def test_core_update_readiness_failure_restores_prior_core_and_feature_tree(self):
-        library, key, build, old_bundle = self.make_installed_recovery_v81()
+        library, key, build, old_bundle = self.make_installed_recovery_v82()
         bootstrap_path = self.install / "bin/stock-first-bootstrap.py"
         old_source = bootstrap_path.read_bytes()
         registry_path = self.install / bootstrap.REGISTRY_NAME
@@ -3510,7 +3526,7 @@ class StockFirstBootstrapTests(unittest.TestCase):
         with mock.patch.object(bootstrap, "PROCD_FEATURE_RESOURCES", service_allowlist):
             restored = bootstrap._verify_install_ownership(str(self.install))
         self.assertEqual(restored["features"][bootstrap.CORE_FEATURE_ID]["version"],
-                         "0.3.78-dev")
+                         "0.3.79-dev")
         self.assertEqual(restored["features"]["mainsail"], prior_feature)
         self.assertEqual(feature_path.read_bytes(), b"previous feature state")
         self.assertEqual(bootstrap_path.read_bytes(), old_source)
