@@ -1,3 +1,11 @@
+## v87 scoped verification and preparation
+
+Derive the registered Fluidd native tree identity from the verified ROM
+manifest during core updates, while checking the live native view and bind.
+Reuse manifest and file hashes only within a locked update with unchanged
+secure identities. Recheck the incoming source after preflight. See the
+[design](../core-speed-correction-v87.md).
+
 ## v85 core-only publication
 
 Keep the installation root and optional feature trees stable. Journal and

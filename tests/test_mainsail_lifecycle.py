@@ -491,6 +491,7 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
             "manifest_sha256": "5" * 64, "firmware_identity_sha256": "4" * 64}
         source = types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0, st_gid=0)
         with mock.patch.object(integrity, "_load_owned_module", side_effect=[mounts, reference]), \
+                mock.patch.object(integrity, "_approved_fluidd_tree_digest", return_value="2" * 64), \
                 mock.patch.object(integrity.os, "lstat", return_value=source):
             result = integrity.verify_fluidd_presentation(
                 {"transaction_state": "active", "presentation": presentation},
@@ -498,8 +499,29 @@ class MainsailLifecycleProfileTests(unittest.TestCase):
         self.assertEqual(result, "active")
         mounts.verify_bind.assert_called_once_with(presentation["public_source"],
                                                    presentation["target"], read_only=True)
-        self.assertEqual(mounts.tree_digest.call_count, 2)
+        mounts.tree_digest.assert_called_once_with(presentation["native_view"])
         self.assertNotIn(mock.call(presentation["target"]), mounts.tree_digest.call_args_list)
+
+    def test_approved_fluidd_inventory_matches_tree_digest(self):
+        mounts = load("stock-first-mounts", ROOT / "scripts/stock-first-mounts.py")
+        with tempfile.TemporaryDirectory() as temp:
+            tree = pathlib.Path(temp) / "usr/share/fluidd"
+            tree.mkdir(parents=True)
+            (tree / "assets").mkdir()
+            (tree / "assets/index.html").write_bytes(b"native")
+            entries = []
+            for path in (tree, tree / "assets", tree / "assets/index.html"):
+                info = path.stat()
+                entry = {"path": path.relative_to(tree.parents[2]).as_posix(),
+                         "mode": stat.S_IMODE(info.st_mode), "uid": info.st_uid,
+                         "gid": info.st_gid, "kind": "directory" if path.is_dir() else "file"}
+                if path.is_file():
+                    entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                entries.append(entry)
+            self.assertEqual(integrity._approved_fluidd_tree_digest({"rom_entries": entries}),
+                             mounts.tree_digest(str(tree)))
+            with self.assertRaises(RuntimeError):
+                integrity._approved_fluidd_tree_digest({"rom_entries": entries + [entries[-1]]})
 
     def test_incoming_package_reference_helper_accepts_safe_archive_mode_only(self):
         with tempfile.TemporaryDirectory(prefix="incoming-reference-helper-") as temp:

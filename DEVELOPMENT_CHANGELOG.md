@@ -1,3 +1,10 @@
+## v87 offline installation speed correction
+
+Reuse transaction-bound manifest and file identities, remove a duplicate
+preflight traversal, and support binding the guarded updater to an authorized
+component digest. Preserve native verification and independent recovery.
+[Details](docs/core-speed-correction-v87.md).
+
 ## v85 installation and v86 offline correction
 
 One guarded v85 update completed with native readiness and registered feature

@@ -1,3 +1,9 @@
+## v87 performance remains unaccepted
+
+The v85 complete update took 95.992 s against the 30 s maximum. The v87
+correction has no physical timing yet. The preparation trace does not isolate
+all controller costs, and overlapping subphases cannot be added.
+
 ## v85 performance remains unaccepted
 
 The v84 update took 202.083 s to the ready menu. The new core-only path has no

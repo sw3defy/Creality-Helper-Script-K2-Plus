@@ -1,3 +1,9 @@
+## v87 physical acceptance
+
+A separately authorized single guarded update is needed to establish complete
+v87 preparation-to-ready time. Preserve v85, all add-ons and retained
+recovery until authorization. No additional feature cycles are required.
+
 ## v85 physical acceptance
 
 A separately authorized single v84-to-v85 update is needed to establish

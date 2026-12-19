@@ -1,3 +1,12 @@
+## v87 source findings
+
+The v85 controller separately validated the extracted component set and
+recovery metadata before the updater repeated those checks. The new optional
+digest binding lets the guarded updater perform them once. The native Fluidd
+copy and live view were also traversed during core updates. The verified ROM
+manifest can supply the reference tree identity while the live view is checked.
+These are source findings; physical savings are unmeasured.
+
 ## v85 core-only source review
 
 The v84 trace recorded 44.535 s of whole-installation ownership processing,

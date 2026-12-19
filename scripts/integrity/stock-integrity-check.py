@@ -431,6 +431,26 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
             finally:
                 os.close(child_fd)
         elif stat.S_ISREG(mode):
+            # Reuse a digest only for a file already verified in this scoped
+            # transaction. The live no-follow identity includes ctime and
+            # link count; a changed identity takes the descriptor/hash path.
+            cached = None
+            presentation = (code_evidence is not None and
+                            code_evidence.get("scope") == "presentation")
+            if code_evidence is not None and (presentation or _native_code_path(child_path)):
+                cached = code_evidence["previous"].get(child_path)
+            if cached is not None:
+                current = (before_child if before_child is not None else
+                           os.stat(name, dir_fd=dir_fd, follow_symlinks=False))
+                identity = _stat_identity(current)
+                if (stat.S_ISREG(current.st_mode) and current.st_nlink == 1 and
+                        None not in identity and cached[0] == identity):
+                    entry = _entry_metadata(current)
+                    entry.update(type="file", sha256=cached[1])
+                    entries[child_key] = entry
+                    code_evidence["next"][child_path] = cached
+                    code_evidence["reused"] += 1
+                    continue
             flags = (os.O_RDONLY | os.O_NOFOLLOW |
                      getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0))
             file_fd = os.open(name, flags, dir_fd=dir_fd)
@@ -861,6 +881,53 @@ def _presentation_tree_digest(root, expected, mounts, cache=None, mount_identity
     return actual
 
 
+def _approved_fluidd_tree_digest(manifest):
+    """Derive the native tree identity from the verified ROM capture manifest."""
+    entries = manifest.get("rom_entries")
+    if not isinstance(entries, list):
+        raise RuntimeError("The approved native Fluidd inventory is unavailable")
+    root = "usr/share/fluidd"
+    seen = set()
+    directories = set()
+    records = []
+    for item in entries:
+        if not isinstance(item, dict):
+            raise RuntimeError("The approved ROM inventory is invalid")
+        path = item.get("path")
+        if not isinstance(path, str) or not (path == root or path.startswith(root + "/")):
+            continue
+        if (path in seen or "\\" in path or
+                any(part in ("", ".", "..") for part in path.split("/"))):
+            raise RuntimeError("The approved native Fluidd paths are invalid")
+        seen.add(path)
+        kind = item.get("kind")
+        mode, uid, gid = (item.get(key) for key in ("mode", "uid", "gid"))
+        if (type(mode) is not int or not 0 <= mode <= 0o7777 or
+                type(uid) is not int or uid < 0 or type(gid) is not int or gid < 0):
+            raise RuntimeError("The approved native Fluidd metadata is invalid")
+        if kind == "directory":
+            directories.add(path)
+            digest = ""
+        elif kind in ("file", "hardlink"):
+            digest = item.get("sha256")
+            if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+                raise RuntimeError("The approved native Fluidd digest is invalid")
+            kind = "file"
+        else:
+            raise RuntimeError("Links and special files are not accepted in Fluidd trees")
+        if path == root:
+            if kind != "directory":
+                raise RuntimeError("The approved native Fluidd root is invalid")
+            continue
+        records.append((path[len(root) + 1:], kind, mode & 0o777, uid, gid, digest))
+    if root not in directories or any(
+            os.path.dirname(path) not in directories for path in seen if path != root):
+        raise RuntimeError("The approved native Fluidd inventory is incomplete")
+    records.sort(key=lambda item: item[0])
+    return hashlib.sha256(json.dumps(
+        records, ensure_ascii=True, separators=(",", ":")).encode("ascii")).hexdigest()
+
+
 def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehensive",
                                presentation_cache=None, mount_identity=None,
                                manifest_cache=None, core_update=False):
@@ -910,7 +977,8 @@ def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehens
         if manifest_cache is None:
             manifest = reference.validate_reference_manifest(reference_root)
         else:
-            manifest = reference.validate_reference_manifest(reference_root, cache=manifest_cache)
+            manifest = reference.validate_reference_manifest(
+                reference_root, cache=manifest_cache, mount_identity=mount_identity)
     else:
         raise RuntimeError("Fluidd presentation reference scope is invalid")
     if core_update and reference_scope != "operation":
@@ -923,7 +991,22 @@ def verify_fluidd_presentation(feature, app_root, *, reference_scope="comprehens
         return _presentation_tree_digest(root, expected, mounts,
             presentation_cache if reference_scope == "operation" else None, mount_identity)
 
-    if tree_digest(rom_tree, presentation["native_tree_sha256"]) != presentation["native_tree_sha256"]:
+    # Core updates never change the captured ROM or the Fluidd route. The
+    # authenticated manifest already contains the original ROM file identities.
+    # Compare that inventory with the registry, then verify the live native view
+    # below. Feature operations and comprehensive audits still inspect the copy.
+    if core_update:
+        reference_digest = (manifest_cache.get("fluidd_tree_sha256")
+                            if manifest_cache is not None else None)
+        if reference_digest is None:
+            reference_digest = _approved_fluidd_tree_digest(manifest)
+            if manifest_cache is not None:
+                # The reference helper clears this cache when the verified
+                # manifest identity changes.
+                manifest_cache["fluidd_tree_sha256"] = reference_digest
+    else:
+        reference_digest = tree_digest(rom_tree, presentation["native_tree_sha256"])
+    if reference_digest != presentation["native_tree_sha256"]:
         raise RuntimeError("The registered native Fluidd tree differs from approved ROM")
 
     mountinfo = mounts._read_mountinfo()

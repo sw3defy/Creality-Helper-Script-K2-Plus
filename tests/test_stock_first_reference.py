@@ -100,6 +100,20 @@ class ReferenceLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceError, "metadata is invalid"):
             reference.validate_reference_manifest(str(root), cache=cache)
 
+    def test_transaction_manifest_reuse_requires_unchanged_mount_and_file(self):
+        root = pathlib.Path(self.capture()["path"])
+        cache = {}
+        first = reference.validate_reference_manifest(str(root), cache, "mount-a")
+        with mock.patch.object(reference.os, "fdopen", side_effect=AssertionError("unexpected read")):
+            self.assertIs(reference.validate_reference_manifest(str(root), cache, "mount-a"), first)
+        with mock.patch.object(reference.os, "fdopen", wraps=reference.os.fdopen) as opened:
+            reference.validate_reference_manifest(str(root), cache, "mount-b")
+            self.assertEqual(opened.call_count, 1)
+        manifest = root / "manifest.json"
+        manifest.write_bytes(b"{}")
+        with self.assertRaises(reference.ReferenceError):
+            reference.validate_reference_manifest(str(root), cache, "mount-b")
+
     def test_preexisting_active_modification_is_separate_from_rom(self):
         (self.rom / "etc/rc.local").write_text("# vendor baseline\n")
         active_file = self.active / "etc/rc.local"

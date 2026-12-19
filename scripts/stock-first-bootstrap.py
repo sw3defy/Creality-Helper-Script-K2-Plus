@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.83-dev"
+APP_VERSION = "0.3.84-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1808,7 +1808,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v86"
+RECOVERY_STORE = "approved-recovery-v87"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -2153,6 +2153,9 @@ def _validate_recovery_package_against_retained(package, current_store,
                 # if retained, but permit the installed v82 baseline to
                 # advance directly when that intermediate bundle is absent.
                 (82, 84, "0.3.79-dev", "0.3.81-dev"),
+                # v86 was an offline candidate. The verified v85 installation
+                # may advance to v87 without creating or replacing v86.
+                (85, 87, "0.3.82-dev", "0.3.84-dev"),
             }
             transition = (current_number, candidate_number,
                           current_manifest.get("core_version"), package["core_version"])
@@ -2746,12 +2749,9 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
     # Only the mapped components are staged or retained. Do not traverse an
     # arbitrary checkout, extracted documentation or unrelated user files.
     if verified_package is not None:
-        # A core update already verified every component. Revalidate the exact
-        # tree and mount here before reusing its size for the space check.
-        current = _source_component_identity(source_root, include_size=True)
-        if current != verified_package:
-            raise RuntimeError("Incoming update package changed during preflight.")
-        package_size = current[1]
+        # The locked update checks the same tree and mount again after this
+        # preflight. Reuse its size here instead of traversing it a third time.
+        package_size = verified_package[1]
     else:
         package_size = 0
         for relative in SOURCE_COMPONENTS:
@@ -3991,7 +3991,8 @@ def _timed_step(progress_ui, timing_label, callable_obj, *args, **kwargs):
 def update_installation(source_root, udisk_root, install, system_root, ui,
                         logger=None, confirmation=None, staged_checker=None,
                         preflight=None, verified_identity=None,
-                        incoming_checker=None, post_install_checker=None):
+                        incoming_checker=None, post_install_checker=None,
+                        expected_component_digest=None):
     """Stage and exchange the core while preserving reference bytes exactly."""
     import shutil
     import tempfile
@@ -4003,6 +4004,8 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
     package_before, source_digests = _timed_step(
         ui, "Incoming component hashes", _source_package_digest, source_root,
         return_records=True, verify_syntax=False, source_metadata_verified=True)
+    if expected_component_digest is not None and package_before != expected_component_digest:
+        raise RuntimeError("The incoming component digest differs from the authorized candidate.")
     if _source_component_identity(source_root) != source_identity:
         raise RuntimeError("Incoming update package changed while hashing.")
     # Native identity inspection is independent of package syntax and metadata
@@ -4046,10 +4049,9 @@ def update_installation(source_root, udisk_root, install, system_root, ui,
             udisk_root, source_root, system_root=system_root,
             verified_identity=verified_identity,
             verified_package=(source_identity, source_size))
-    if preflight:
-        if _timed_step(ui, "Incoming identity after preflight",
-                       _source_component_identity, source_root) != source_identity:
-            raise RuntimeError("Incoming update package changed during preflight.")
+    if _timed_step(ui, "Incoming identity after preflight",
+                   _source_component_identity, source_root) != source_identity:
+        raise RuntimeError("Incoming update package changed during preflight.")
 
     stock_session = None
     if incoming_checker is None and post_install_checker is None and staged_checker is None:
@@ -4806,7 +4808,7 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
               staged_checker=None, startup_checker=None, preflight=None,
               ui=None, update=False, update_confirmation=None,
               post_install_checker=None, incoming_checker=None,
-              reference_confirmation=None):
+              reference_confirmation=None, expected_component_digest=None):
     """Install once; subsequent calls verify the registry and baseline only.
 
     consent_provider is a boolean-only test seam. No digest/token interface is
@@ -4814,6 +4816,10 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
     """
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         raise RuntimeError("Stock First bootstrap must run as root")
+    if expected_component_digest is not None and (
+            not update or not isinstance(expected_component_digest, str) or
+            not SHA_RE.fullmatch(expected_component_digest)):
+        raise RuntimeError("An authorized component digest requires a core update and a SHA-256 value.")
     source_root = os.path.abspath(source_root)
     udisk_root = os.path.abspath(udisk_root)
     reject_symlink_components(udisk_root)
@@ -4827,7 +4833,8 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
                                      system_root, staged_checker, startup_checker,
                                      preflight, ui, logger, update,
                                      update_confirmation, post_install_checker,
-                                     incoming_checker, reference_confirmation)
+                                     incoming_checker, reference_confirmation,
+                                     expected_component_digest)
     finally:
         logger.close()
 
@@ -4835,10 +4842,12 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
 def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                       staged_checker, startup_checker, preflight, ui, logger,
                       update, update_confirmation, post_install_checker,
-                      incoming_checker, reference_confirmation):
+                      incoming_checker, reference_confirmation, expected_component_digest=None):
     import shutil
     import tempfile
     install = os.path.join(udisk_root, APP_NAME)
+    if expected_component_digest is not None and not os.path.lexists(install):
+        raise RuntimeError("The authorized update requires an existing installation.")
     if os.path.lexists(os.path.join(udisk_root, FEATURE_UPDATE_JOURNAL)):
         raise RuntimeError("Resume the pending optional feature transaction from independent recovery first.")
     pending_camera_webcam = os.path.lexists(os.path.join(
@@ -4868,7 +4877,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                 update_confirmation, staged_checker=staged_checker,
                 preflight=preflight, verified_identity=verified_identity,
                 incoming_checker=checker_override,
-                post_install_checker=post_install_checker)
+                post_install_checker=post_install_checker,
+                expected_component_digest=expected_component_digest)
 
         # A durable core journal is the signal for an interrupted transaction.
         # Historical stage directories without a journal are retained evidence,
@@ -5579,14 +5589,20 @@ def main(argv=None):
                         help="open the separate development diagnostic menu")
     parser.add_argument("--update", action="store_true",
                         help="safely update an existing development installation")
+    parser.add_argument("--expected-component-digest", metavar="SHA256",
+                        help="bind a guarded update to an independently verified candidate")
     args = parser.parse_args(argv)
+    if args.expected_component_digest is not None and (
+            not args.update or not SHA_RE.fullmatch(args.expected_component_digest)):
+        parser.error("--expected-component-digest requires --update and a lowercase SHA-256")
     # Existing installation: menu presentation is read-only. The menu
     # retains operation guards and blocks ordinary actions on pending journals.
     existing = os.path.join(args.udisk_root, APP_NAME)
     if args.menu and not args.update and os.path.lexists(existing):
         return _run_installed_menu(
             existing, startup_started, bootstrap_import_elapsed, main_started)
-    install = bootstrap(args.source_root, args.udisk_root, update=args.update)
+    install = bootstrap(args.source_root, args.udisk_root, update=args.update,
+                        expected_component_digest=args.expected_component_digest)
     if install is None:
         return 0
     if args.menu:

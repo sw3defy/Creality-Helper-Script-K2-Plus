@@ -1,3 +1,8 @@
+## v87 offline speed correction
+
+[The design record](../core-speed-correction-v87.md) distinguishes historical
+v85 measurements from unmeasured v87 physical performance. v85 remains installed.
+
 ## Offline core-only candidate — v85
 
 The installed 0.3.81-dev / v84 remains unchanged. The 0.3.82-dev / v85

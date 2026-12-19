@@ -1,5 +1,12 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Offline speed correction — Core 0.3.84-dev / recovery v87
+
+The installed v85 remains unchanged. The candidate removes duplicate package
+and native Fluidd reference work while retaining live native checks and rollback.
+[Design and acceptance boundary](docs/core-speed-correction-v87.md).
+
+
 ## Installed Core 0.3.82-dev / recovery v85
 
 The [guarded v85 update](docs/v85-installation.md) passed functional installation

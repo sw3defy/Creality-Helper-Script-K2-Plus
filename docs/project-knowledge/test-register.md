@@ -1,3 +1,12 @@
+## v87 focused offline verification
+
+Six affected Linux fixture cases passed in 0.436 s of test execution. They
+cover the native Fluidd inventory and live-view boundary, transaction manifest
+invalidation, pinned digest rejection, source mutation during preflight and
+v85-to-v87 recovery migration. Native checks were stubbed in the update fixture.
+No printer contact or performance benchmark occurred. HFR-005 remains 2/3.
+The existing CI suite covers the consolidated source.
+
 ## v85 final offline evidence — 19 December 2026
 
 [CI 50515668048](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50515668048) passed 704 tests on both Python versions, one skip each, in 70.111 s and 78.307 s. Isolated synthetic v84-to-v85 scoped update passed with native checking stubbed; the unrelated feature sentinel remained intact, v85 recovery was retained and no journal remained. Archive syntax, metadata and digest verified. No printer contact. HFR remains 2/3.
