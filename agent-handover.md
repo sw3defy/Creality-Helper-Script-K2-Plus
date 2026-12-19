@@ -1,3 +1,10 @@
+# Active writer — Codex
+
+- Assignment: fundamentally separate core updates from installed add-on payloads.
+- Base: development/stock-first, c5a0a4ec26004955100edb6e0cdd7286770804c9.
+- Installed v84 remains untouched; offline source and focused verification only.
+- Codex writer slot claimed.
+
 # Handover — v84 installed, writer released
 
 - Branch: `development/stock-first`. Source
