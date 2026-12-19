@@ -80,3 +80,15 @@ The optional wheels still require a pinned download when no reusable package
 is available. Shared base runtime reuse does not merge incompatible or mutable
 site-packages. No physical deployment, service activation, native audit, or
 full local regression run occurred.
+
+## Publication verification
+
+Both pinned native wheel URLs returned bytes matching their SHA-256 locks.
+The published archive was downloaded from the development branch and its
+SHA-256 matched the local candidate. The public README was merged in
+[PR 31](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/31);
+the GitHub Wiki was published at `62129454143394eb9e4a62ddfcaa2e8d733469e6`.
+[Web Wiki PR 14](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/14)
+merged and [Deploy Wiki 50501131390](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50501131390)
+passed. The homepage, banner, changelog and 15 affected pages returned the
+updated status over HTTPS.

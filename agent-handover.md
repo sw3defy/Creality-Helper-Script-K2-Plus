@@ -1,10 +1,29 @@
-# Active writer — Codex, v83 performance publication
+# Handover — v83 performance candidate, writer released
 
-Source `fb6859b0201f1f367606b286612cc1ab2b3b987f` passed CI
-[50500727408](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408).
-The verified v83 archive is staged for publication. Installed printer baseline
-remains 0.3.79-dev / v82. No printer contact or deployment occurred. HFR 2/3.
-Publication of candidate and public documentation is in progress.
+- Branch: development/stock-first. Source `fb6859b0201f1f367606b286612cc1ab2b3b987f`.
+  Candidate and evidence published at `80069a73bd3b33f09056e4bff553f73f57ef76bb`.
+- Core 0.3.80-dev / recovery v83. Archive
+  `core-0.3.80-dev-fb6859b0201f1f367606b286612cc1ab2b3b987f.zip`,
+  344,407 bytes, SHA-256
+  `e92696c77b2e4cb59997593549f13d4fc6287a90a43df99c1495aebd4470c2fe`.
+  Component digest `9a0d111ed2b1d1cfb82da4619b46cbbe78badb99e6adc59512685eea8932cf06`.
+- [CI 50500727408](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50500727408)
+  passed 697 tests on each Python version, one optional skip each. Initial
+  fixture failures were corrected. Isolated archive syntax, digest and recovery
+  metadata passed; published archive and pinned wheel downloads matched.
+- [README PR 31](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/31)
+  merged. GitHub Wiki `62129454143394eb9e4a62ddfcaa2e8d733469e6` pushed.
+  [Web Wiki PR 14](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/14)
+  merged; [Deploy Wiki 50501131390](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50501131390)
+  passed. The published homepage, banner and affected pages were checked.
+- The installed v82 baseline remains untouched. No printer contact, physical
+  deployment, service operation or hardware action occurred. Target performance
+  remains unverified. HFR remains 2/3 for this development-only assignment.
+- No tests, background jobs or printer transactions remain active. The release
+  commit contains documentation only. Next action is owner review of the
+  candidate before any separately authorized controlled deployment.
+
+The Codex writer slot is released.
 
 # Handover - v82 physical acceptance, writer released
 
