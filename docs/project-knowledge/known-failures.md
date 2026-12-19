@@ -1,5 +1,11 @@
 ## v88 core update performance
 
+## v89 core update performance
+
+The [single guarded update](../v89-installation.md) took 99.285 s excluding
+transfer, exceeding the mandatory 30 s limit. Functional installation passed.
+The installation was retained without another attempt.
+
 The [single guarded update](../v88-installation.md) took 130.521 s locally
 through the ready menu, exceeding the 30 s limit. The healthy installation
 was retained. No repeat installation was performed.

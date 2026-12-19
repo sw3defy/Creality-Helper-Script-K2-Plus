@@ -1,13 +1,18 @@
-# Handover — authorized v89 installation in progress
+# Handover — v89 guarded installation complete
 
-- Writer: Codex. Branch `development/stock-first`, starting at
-  `2ffe1edcdb8db5ebdb4c4fcffb9979f9aefc97e6`. Local and remote matched,
-  with no tracked, staged or untracked changes.
-- One direct v88-to-v89 update is authorized. Verify the pinned release and
-  live safety predicates before transfer. Use the guarded updater once and
-  retain its timing trace. No additional feature cycles or tests are authorized.
-- No transaction is active from this assignment yet. Preserve user data,
-  native state and retained recovery bundles. Report and release after verification.
+- Writer: released. Branch `development/stock-first`; this documentation-only
+  commit records the authorized v88-to-v89 migration.
+- Core 0.3.86-dev / recovery v89 installed successfully from
+  `f84fdc3bf7f073bbe04c1569ed5d5d0cc9480ede`. Installed component identity,
+  native readiness, registered add-on preservation, approved reference,
+  retained v88/v89 recovery and transaction completion passed.
+- [Installation record](docs/v89-installation.md) records 99.285 s through the
+  ready menu excluding 0.825 s transfer. Functional PASS; performance FAIL
+  against 30 s. No repeat installation or feature cycles were performed.
+- No transaction or updater remains active from this assignment. HFR remains
+  2/3. Next action is owner review of the measured performance result.
+
+The Codex writer slot is released.
 
 # Handover — fast modular update candidate published
 

@@ -1,5 +1,13 @@
 ## v89 modular correction — offline focused verification
 
+## v89 guarded installation — 20 December 2026
+
+One authorized update passed the installed component, native readiness,
+registered feature, approved reference, retained recovery and journal checks.
+Preparation through ready menu took 99.285 s excluding 0.825 s transfer.
+Performance failed the 30 s limit. No repeated tests or feature cycles ran.
+See [installation evidence](../v89-installation.md). HFR remains 2/3.
+
 Linux Python 3.9 focused release and scoped-core fixtures passed 19 tests
 (0.260 s combined test execution). Three version/recovery fixture checks passed
 in 0.879 s in an isolated root-owned checkout copy. A prior fixture run exposed

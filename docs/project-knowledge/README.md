@@ -1,5 +1,11 @@
 ## Fast modular updates — v89 candidate
 
+## v89 guarded installation
+
+The [v89 installation](../v89-installation.md) completed with native readiness,
+registered feature and reference preservation, retained recovery and no pending
+journal. Complete local time was 99.285 s, above the 30 s limit. HFR remains 2/3.
+
 The [changed-component design](../modular-git-architecture.md) preserves the
 installed v88 baseline and uses the existing guarded recovery engine.
 Physical timing remains unverified.

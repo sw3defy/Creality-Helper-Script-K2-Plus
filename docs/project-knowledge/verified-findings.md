@@ -1,5 +1,12 @@
 ## v88 physical installation
 
+## v89 physical installation evidence
+
+The [authorized update](../v89-installation.md) installed Core 0.3.86-dev /
+recovery v89. Installed component identity, native readiness, registered feature
+and reference preservation, retained recovery and journal completion passed.
+The complete local duration was 99.285 s; the 30 s limit was not met.
+
 The [guarded update](../v88-installation.md) installed Core 0.3.85-dev /
 recovery v88. Installed component identity, native readiness, registered
 feature state, reference preservation, retained recovery and journal
