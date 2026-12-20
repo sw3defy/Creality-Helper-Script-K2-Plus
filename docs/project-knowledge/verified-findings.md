@@ -1,3 +1,9 @@
+## v93 authorized migration — physical result
+
+One direct v91-to-v93 guarded migration installed Core `0.3.90-dev` / Recovery v93. The approved source, archive and component identities matched. The scoped updater checks passed, native Klipper/Moonraker readiness was confirmed, existing feature versions and states were preserved, and no transaction journals remained. The separately owned Git runtime reported version 2.50.1. No physical feature cycles or hardware operations were performed.
+
+The observed time from staging start to the ready menu was 144.736 s, including runtime setup and essential verification. Staging took 12.508 s; the updater returned at 86.133 s from staging start. The 30 s limit was exceeded for this migration. No subsequent Git update was performed or timed.
+
 ## Git checkout migration — offline evidence
 
 An isolated Linux fixture passed pinned Git fast-forward, reuse of verified

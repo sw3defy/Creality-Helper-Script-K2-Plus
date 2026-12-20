@@ -1,3 +1,7 @@
+## v93 guarded migration — physical maintenance record
+
+One authorized direct v91-to-v93 migration completed and returned to the ready menu in 144.736 s from staging start. The normal updater's scoped integrity and recovery guards passed. Native readiness, installed identity, unchanged existing feature states and absence of pending journals were verified. The private Git runtime reported 2.50.1. The migration exceeded 30 s; future Git-based update timing remains unmeasured. No repeated tests or feature cycles ran. HFR remains 2/3 for this maintenance migration.
+
 ## v93 Git architecture — focused development checks
 
 Three focused Linux checks passed in 0.810 s for Git updates, retained v91

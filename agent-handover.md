@@ -1,3 +1,17 @@
+# Handover — v93 migration completed
+
+- Writer slot released on publication to `development/stock-first`. The commit containing this record publishes the migration outcome. Previous HEAD `f0c46944c22b25768bfebf1e3fd42a44d474b493` was clean.
+- One authorized direct v91-to-v93 migration completed. Installed Core `0.3.90-dev` / Recovery v93 from `c2ec3f9e38bd8c263244d596d32a67d61487cd00`. The approved archive and component identities matched. No v92 migration ran.
+- Migration from staging through the ready menu took **144.736 s**. Staging took 12.508 s; the guarded updater returned at 86.133 s from staging start. Git runtime preparation and essential verification were included in the ready-menu time. This migration exceeded 30 s; future Git-update performance is unmeasured.
+- Scoped native guards and native readiness passed. Existing feature versions and states were preserved, no pending journals were found, and the independently owned Git HTTPS runtime reported `git version 2.50.1`. The private checkout is created on first genuine Git update. No feature cycles, hardware commands or reboot were performed.
+- HFR remains 2/3 for this maintenance migration. No further installation is authorized. Next routine core or feature update uses the new Git mechanism.
+
+# Handover — v93 authorized migration in progress
+
+- Writer slot: Codex active. Branch development/stock-first, baseline f0c46944c22b25768bfebf1e3fd42a44d474b493; checkout clean before this claim.
+- One authorized v91-to-v93 guarded migration, pinned source c2ec3f9e38bd8c263244d596d32a67d61487cd00. Read-only preflight passed. Preserve all stock, features, user data and recovery. No hardware operations.
+- Next: execute the single guarded migration, verify native readiness and Git runtime, publish outcome and release.
+
 # Handover — v93 Git checkout candidate
 
 - Writer slot released on `development/stock-first`. Candidate source commit
