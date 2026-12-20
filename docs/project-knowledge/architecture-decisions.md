@@ -1,3 +1,7 @@
+## Private Git zlib compatibility correction
+
+Use the existing feature transaction to repair the v93 private Git runtime's zlib and manifest only. Keep the v94 core release immutable and native libraries untouched. The [one-time repair](../git-runtime-zlib-repair.md) requires separate physical authorization.
+
 ## v94 — Guided GitHub backup workflow
 
 Keep Option 17 on the existing private Git, encrypted recovery and independent GitHub synchronization architecture. Provide numbered actions, guide first-time setup through file selection and separately confirmed upload, and display bounded history labels. Options 14, 19 and 20 retain their independent roles. The candidate uses the existing v93 Git-based core update and preserves retained recovery.

@@ -1,3 +1,11 @@
+# Handover — Git runtime correction, writer released
+
+- Branch `development/stock-first`, prior HEAD `650da88270999a1f286a03b7c39157980a803e91`. This commit contains the repair tool and documentation only. No other worktree changes or processes remain.
+- The isolated ARMv7 failure was reproduced and resolved by substituting the private zlib. The precise target-side fault is unconfirmed. The v93/v94 pinned Git fetch and ancestry checks passed offline with the replacement.
+- `tools/repair-git-runtime-zlib.py` uses the existing guarded feature transaction for the v93 private runtime. The v94 release identity is unchanged. No printer runtime modification or update occurred; the read-only Python xz/TLS check passed.
+- Focused fixture and pinned HTTPS download checks passed. HFR remains 2/3 for this maintenance correction. No full regression ran.
+- Writer slot released. Next action is separate owner authorization for the private-runtime repair and, after success, the v94 update. See [the repair procedure](docs/git-runtime-zlib-repair.md).
+
 # Handover — v94 Git update stopped, writer released
 
 - Branch `development/stock-first`, prior HEAD `8a806301b8e636738c18d849d37ded3a9deb5fe0`. This closeout contains only the handover and knowledge records; no source changes or other worktree files were present.

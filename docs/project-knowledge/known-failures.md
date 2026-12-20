@@ -1,3 +1,7 @@
+## Git runtime crash — isolated correction prepared
+
+The original v93 private runtime failed to index fetched objects. An isolated ARMv7 run passed with only the private zlib replaced. The [repair tool](../git-runtime-zlib-repair.md) is prepared; it has not been applied to the printer.
+
 ## v94 first Git update — shallow fetch failed
 
 The first private checkout's filtered shallow fetch failed before publication. A diagnostic fetch reproduced `--shallow-file died of signal 11` followed by `index-pack failed`. The precise cause is unconfirmed. The installed v93 remained unchanged, native readiness passed and no pending transaction was found. Do not retry the installation without separate authorization.

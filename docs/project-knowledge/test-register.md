@@ -1,3 +1,7 @@
+## Git runtime repair — focused offline verification
+
+An isolated ARMv7 environment reproduced the Git 2.50.1 crash. The alternate private zlib passed pinned v93/v94 fetch, ancestry and manifest retrieval with object checking enabled. A synthetic v93 ownership fixture verified that the repair changes only zlib and its manifest, that the existing runtime validator accepts the result, and that an unpinned package is rejected. The pinned HTTPS download also passed. A read-only target query confirmed Python xz and TLS modules are available. No runtime repair, installation, full regression or hardware action ran. HFR remains 2/3 for this maintenance correction.
+
 ## v94 authorized update — incomplete
 
 One guarded Option 27 attempt stopped at the initial Git fetch before publication. Read-only post-checks confirmed v93, native readiness and no pending transaction. No feature or hardware tests ran. The update did not complete, so the HFR counter remains 2/3.

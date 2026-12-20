@@ -1,3 +1,7 @@
+## Git runtime failure — isolated ARMv7 evidence
+
+The pinned Git 2.50.1 runtime reproduced the `index-pack` crash under ARMv7 emulation. Shallow, filter and thread changes did not resolve it. Replacing the private zlib-ng 2.3.3 library with the pinned Debian ARM soft-float zlib 1.2.13 allowed the v93/v94 fetch, ancestry and manifest blob checks to pass with object checking enabled. This isolates a library compatibility issue in emulation; the precise fault on the printer remains unconfirmed. See the [repair procedure](../git-runtime-zlib-repair.md).
+
 ## v94 authorized Git update — stopped before publication
 
 The installed v93 runtime initialized the private checkout but its first filtered shallow fetch failed. The guarded menu returned without publishing v94. Read-only follow-up confirmed Core 0.3.90-dev / Recovery v93, native service readiness and no pending transaction. A narrowly scoped diagnostic fetch reproduced Git's `--shallow-file died of signal 11` and `index-pack failed` error. Remote reference lookup succeeded. Native hardware behavior was not tested.
