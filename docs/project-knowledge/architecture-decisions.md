@@ -1,3 +1,11 @@
+## v91 bounded release downloads
+
+Stage changed Git components sequentially and limit each read to 64 KiB.
+Stream pinned upstream assets to private staging while hashing and enforcing
+size limits. Preserve the existing release identities, ownership, native guards,
+transaction publication and independent recovery. v91 advances the recovery
+store because the bootstrap is part of recovery support.
+
 ## v87 scoped verification and preparation
 
 Derive the registered Fluidd native tree identity from the verified ROM

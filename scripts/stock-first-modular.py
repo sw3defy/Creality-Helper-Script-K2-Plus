@@ -23,6 +23,7 @@ import zipfile
 REPOSITORY = "sw3defy/Creality-Helper-Script-K2-Plus"
 MAX_MANIFEST = 1024 * 1024
 MAX_ARCHIVE = 64 * 1024 * 1024
+READ_CHUNK = 64 * 1024
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 VERSION = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(-dev)?\Z")
@@ -152,7 +153,34 @@ class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def fetch(url, limit):
+def read_bounded(stream, limit):
+    """Read at most limit + 1 bytes without allocating the limit up front."""
+    data = bytearray()
+    while len(data) <= limit:
+        block = stream.read(min(READ_CHUNK, limit + 1 - len(data)))
+        if not block:
+            break
+        data.extend(block)
+    return bytes(data)
+
+
+def copy_bounded(stream, output=None, limit=MAX_ARCHIVE):
+    """Hash and optionally copy a release without retaining its payload in RAM."""
+    checksum = hashlib.sha256()
+    size = 0
+    while True:
+        block = stream.read(min(READ_CHUNK, limit + 1 - size))
+        if not block:
+            return checksum.hexdigest()
+        size += len(block)
+        if size > limit:
+            raise ValueError("Release response exceeds its size limit.")
+        checksum.update(block)
+        if output is not None:
+            output.write(block)
+
+
+def open_release(url):
     parsed = urllib.parse.urlsplit(url)
     if (parsed.scheme != "https" or parsed.hostname not in ("api.github.com", "raw.githubusercontent.com", "github.com")
             or parsed.username or parsed.password or parsed.port not in (None, 443)):
@@ -160,8 +188,12 @@ def fetch(url, limit):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), ReleaseRedirect())
     request = urllib.request.Request(url, headers={"User-Agent": "Sw3Defy-Helper-Script",
                                                  "Accept": "application/vnd.github+json"})
-    with opener.open(request, timeout=15) as response:
-        data = response.read(limit + 1)
+    return opener.open(request, timeout=15)
+
+
+def fetch(url, limit):
+    with open_release(url) as response:
+        data = read_bounded(response, limit)
     if len(data) > limit:
         raise ValueError("Release response exceeds its size limit.")
     return data
@@ -249,19 +281,21 @@ def official_payload(install, core, feature, release_version, sha256, *, get=fet
     if os.path.lexists(staged):
         core.secure_file(staged, exact_mode=None)
         with open(staged, "rb") as stream:
-            data = stream.read(MAX_ARCHIVE + 1)
-        if len(data) > MAX_ARCHIVE or digest(data) != sha256:
+            actual = copy_bounded(stream)
+        if actual != sha256:
             raise ValueError("The staged upstream package differs from its pin.")
         yield staged
         return
     url = "https://github.com/{}/releases/download/v{}/{}".format(repo, release_version, name)
-    data = get(url, MAX_ARCHIVE)
-    if digest(data) != sha256:
-        raise ValueError("The upstream package differs from its pin.")
     with tempfile.TemporaryDirectory(prefix=".stock-first-payload-", dir=os.path.dirname(install)) as root:
         path = os.path.join(root, name)
-        with open(path, "xb") as stream:
-            stream.write(data)
+        # The injectable getter is used by offline fixtures. Live assets stream
+        # straight to private staging, with the same size and digest checks.
+        with (open_release(url) if get is fetch else io.BytesIO(get(url, MAX_ARCHIVE))) as response:
+            with open(path, "xb") as stream:
+                actual = copy_bounded(response, stream)
+        if actual != sha256:
+            raise ValueError("The upstream package differs from its pin.")
         os.chmod(path, 0o600)
         yield path
 
@@ -343,7 +377,7 @@ def owned_bytes(core, install, entry):
                 info.st_gid != entry["gid"]):
             raise ValueError("An owned component has unsafe metadata.")
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            data = stream.read(MAX_ARCHIVE + 1)
+            data = read_bounded(stream, MAX_ARCHIVE)
         if (len(data) > MAX_ARCHIVE or digest(data) != entry["sha256"] or
                 core._registry_file_stamp(os.fstat(fd)) != stamp or
                 core._registry_file_stamp(os.lstat(path)) != stamp):
@@ -422,15 +456,10 @@ def prepare_core(install, core, release, *, get=fetch):
                 _write(root, source, owned_bytes(core, install, old))
             else:
                 downloads.append((source, expected))
-        # Bound network concurrency. No native checks or publication run while
-        # downloading, and each blob is checked against the release inventory.
-        from concurrent.futures import ThreadPoolExecutor
-        if downloads:
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                futures = [(source, pool.submit(git_blob, commit, source, expected, get=get))
-                           for source, expected in downloads]
-                for source, future in futures:
-                    _write(root, source, future.result())
+        # Stage each verified blob before fetching the next. Futures retain
+        # their results and parallel reads can exhaust the printer's RAM.
+        for source, expected in downloads:
+            _write(root, source, git_blob(commit, source, expected, get=get))
         yield root
 
 

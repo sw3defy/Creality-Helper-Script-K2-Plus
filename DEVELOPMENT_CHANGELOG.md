@@ -1,3 +1,9 @@
+## Core 0.3.88-dev / recovery v91 - bounded downloads
+
+Stage changed Git components sequentially, use 64 KiB reads and stream pinned
+upstream assets to private staging with size and SHA-256 checks. Preserve the
+guarded update and independent recovery. Physical acceptance is pending.
+
 ## Offline critical-path correction
 
 ## Core 0.3.86-dev / recovery v89 — changed-component updates

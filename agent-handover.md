@@ -1,3 +1,29 @@
+# Handover - v90 installed, v91 memory correction
+
+- Writer slot released on publication. Branch `development/stock-first`.
+  The commit containing this handover publishes the correction and manifest.
+- One authorized v89-to-v90 update completed. Core 0.3.87-dev / recovery v90
+  is installed. Selection to ready prompt took 97.937 s; confirmation to
+  ready took 94.193 s. The 30 s limit failed. Existing phase timings include
+  preparation 14.725 s, scoped stock verification 19.328 s, independent
+  recovery publication 0.950 s and scoped core publication 22.205 s. These
+  phases can overlap and do not sum to the complete time.
+- Native readiness passed, the guarded update completed, and the read-only
+  follow-up found standby, matching component identities, the stock reference,
+  retained v89/v90 recovery and no pending journal. No full native audit or
+  feature acceptance was repeated.
+- The separate offline candidate is Core 0.3.88-dev / recovery v91,
+  `core-0.3.88-dev.zip`, 365705 bytes, SHA-256
+  `d6565ad45fd0b73a702df07f1903b570170d3f35a0f7a2cf3008f326297a82a7`,
+  component digest
+  `fdf09f5bd43ed484217234aeb91c95624289b5a832a676f07ca10cb76d59a0de`.
+  It is not deployed. Sequential component staging and bounded reads replace
+  concurrent large allocations. Pinned upstream assets stream to private
+  staging with a size limit and SHA-256 check.
+- Next action: review the published candidate. Installing it requires separate
+  authorization. No additional printer operations are pending. HFR remains
+  2/3 because this was a maintenance assignment.
+
 # Handover — v90 attempt stopped by memory pressure
 
 - The authorized detached Option 27 attempt reached staging, but the menu

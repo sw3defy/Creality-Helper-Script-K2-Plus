@@ -1,3 +1,10 @@
+## v90 complete update exceeded the limit
+
+The 97.937 s update exceeded the mandatory 30 s maximum. Existing timings
+include 19.328 s scoped stock verification and 22.205 s core publication and
+verification. Phases may overlap. No repeat installation is needed for profiling.
+The v91 memory correction has no physical timing evidence.
+
 ## v90 staging out of memory
 
 The authorized detached Option 27 attempt reached staging, then the kernel

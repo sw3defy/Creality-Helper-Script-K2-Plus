@@ -1,3 +1,10 @@
+## v90 installed and v91 memory correction
+
+The single guarded v90 update completed in 97.937 s through the ready prompt,
+exceeding the 30 s limit. Native readiness and scoped guards passed. The v91
+candidate is offline only and stages Git components sequentially with bounded
+reads. See the handover for the package identity. HFR remains 2/3.
+
 ## Fast modular updates — v89 candidate
 
 ## v89 guarded installation

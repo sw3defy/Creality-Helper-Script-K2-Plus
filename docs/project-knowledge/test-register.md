@@ -1,3 +1,12 @@
+## v90 update and v91 focused verification
+
+One authorized v90 update completed in 97.937 s. Native readiness and the
+scoped updater guards passed. No feature tests or repeat installation ran.
+For v91, five existing focused release and recovery checks passed, together
+with a bounded-stream and oversize-rejection check using synthetic data.
+Canonical release packaging and manifest verification passed. No full local
+regression or physical v91 test ran. HFR remains 2/3.
+
 ## v90 detached update attempt
 
 The menu was killed for lack of memory before publication. v89 remained

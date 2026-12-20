@@ -1,3 +1,10 @@
+## v90 guarded installation
+
+The authorized update reached the ready menu in 97.937 s. The guarded native
+checks passed; a read-only follow-up confirmed native readiness, standby,
+component identities, retained recovery and no journal. This was not a full
+stock audit. The v91 bounded downloader is an offline source correction.
+
 ## v90 detached attempt — 20 December 2026
 
 The menu was killed by the kernel's out-of-memory handler during staging.
