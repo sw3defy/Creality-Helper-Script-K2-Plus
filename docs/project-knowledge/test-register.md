@@ -1,3 +1,10 @@
+## v90 detached update attempt
+
+The menu was killed for lack of memory before publication. v89 remained
+installed, native services were ready and no transaction journal was present.
+The bounded-read launcher passed one focused offline behavior check. No repeat
+installation or feature testing ran. HFR remains 2/3.
+
 ## v90 authorized update attempt
 
 Option 27 staging was interrupted before publication. The read-only follow-up

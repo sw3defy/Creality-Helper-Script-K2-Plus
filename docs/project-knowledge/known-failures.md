@@ -1,3 +1,13 @@
+## v90 staging out of memory
+
+The authorized detached Option 27 attempt reached staging, then the kernel
+killed the menu process for lack of memory. v89 remained installed and the
+verified partial staging was preserved. The v89 downloader requests up to
+64 MiB per read and can fetch four changed components concurrently. This is a
+likely source of peak allocation; the kernel log does not identify individual
+allocations. No complete update timing exists. The offline bounded-read launcher
+preserves the installed menu and its guards for a separately authorized attempt.
+
 ## v90 update interrupted during staging
 
 The single authorized Option 27 attempt ended before publication. The local

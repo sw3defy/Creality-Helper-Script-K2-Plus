@@ -1,3 +1,10 @@
+## v90 detached attempt — 20 December 2026
+
+The menu was killed by the kernel's out-of-memory handler during staging.
+Read-only checks reported v89, native services ready, standby and no pending
+journal. Verified partial staging was preserved. The new bounded-read launcher
+passed a focused offline check and has no physical acceptance evidence.
+
 ## v90 interrupted update — 20 December 2026
 
 The live read-only check after the interrupted staging reported Core

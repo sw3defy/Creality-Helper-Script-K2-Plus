@@ -1,3 +1,21 @@
+# Handover — v90 attempt stopped by memory pressure
+
+- The authorized detached Option 27 attempt reached staging, but the menu
+  process was killed by the kernel for lack of memory. Core 0.3.86-dev /
+  recovery v89 remains installed. Native services reported ready, standby and
+  no pending transaction. Both verified partial staging trees were preserved.
+- No publication or complete update timing was reached. The installed v89
+  downloader requests large reads concurrently. A scoped, offline
+  [bounded-read launcher](tools/run-v89-menu-bounded-downloads.py) is available
+  for review. It pins the v89 menu components and leaves the normal Option 27
+  guards in place. It has not been run on the printer.
+- The next physical attempt requires fresh authorization. Use the reviewed
+  launcher only for the verified v89 baseline, select the exact v90 release,
+  and preserve the existing recovery and stock references. No new candidate
+  was created. Branch `development/stock-first`.
+
+The Codex writer slot is released.
+
 # Handover — v90 update interrupted before publication
 
 - The single authorized Option 27 attempt ended during changed-component
