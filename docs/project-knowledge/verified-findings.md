@@ -1,3 +1,11 @@
+## v90 interrupted update — 20 December 2026
+
+The live read-only check after the interrupted staging reported Core
+0.3.86-dev / recovery v89, Klipper and Moonraker ready, standby and no pending
+transaction journal. No native service or hardware action was issued. Native
+file integrity was not established by this check. No complete update timing
+or v90 functional acceptance is available.
+
 ## v88 physical installation
 
 ## v89 physical installation evidence

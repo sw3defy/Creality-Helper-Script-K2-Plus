@@ -1,3 +1,11 @@
+## v90 authorized update attempt
+
+Option 27 staging was interrupted before publication. The read-only follow-up
+found v89 still installed, native services ready, standby and no pending journal.
+No feature tests or repeat installation ran. This was not a completed test
+assignment; HFR remains 2/3. Native integrity and complete update timing remain
+unverified for v90.
+
 ## v89 modular correction — offline focused verification
 
 ## v89 guarded installation — 20 December 2026

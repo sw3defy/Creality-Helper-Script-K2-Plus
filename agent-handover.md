@@ -1,3 +1,20 @@
+# Handover — v90 update interrupted before publication
+
+- The single authorized Option 27 attempt ended during changed-component
+  staging. The SSH controller exited before a success prompt. The printer still
+  reports Core 0.3.86-dev / recovery v89, Klipper and Moonraker ready, standby,
+  and no pending transaction journal. A partial release staging directory
+  remains. No retry, manual cleanup, feature cycle or hardware action ran.
+- Complete update time and native integrity acceptance are unavailable because
+  publication did not begin. A read-only fetch of the first changed component
+  subsequently matched its published digest; the connection termination cause
+  was not captured. The next physical attempt needs fresh authorization.
+- The development workflow now runs essential protection and manifest checks
+  on pushes. The existing full suite is available through manual dispatch.
+  Branch `development/stock-first`; no new candidate was created.
+
+The Codex writer slot is released.
+
 # Handover — v90 modular candidate published
 
 - Writer: released. Branch `development/stock-first`; source and release tag

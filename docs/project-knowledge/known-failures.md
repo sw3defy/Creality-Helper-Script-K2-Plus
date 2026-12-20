@@ -1,3 +1,12 @@
+## v90 update interrupted during staging
+
+The single authorized Option 27 attempt ended before publication. The local
+SSH controller exited without a success prompt, leaving partial release
+staging. A subsequent read-only check found v89 still installed and no pending
+transaction journal. The connection termination cause was not captured. The
+first changed component later downloaded and matched its digest in a read-only
+check. Do not retry without fresh authorization. The 30 s limit remains unmeasured.
+
 ## v88 core update performance
 
 ## v89 core update performance

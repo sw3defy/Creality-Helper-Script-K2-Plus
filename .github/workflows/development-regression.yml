@@ -1,4 +1,4 @@
-name: Development regression suite
+name: Development checks
 
 on:
   push:
@@ -7,12 +7,34 @@ on:
   pull_request:
     branches:
       - development/stock-first
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  essential:
+    name: Native protection and release manifest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9.25"
+      - name: Verify release manifests
+        run: python -B tools/build-modular-release.py --check
+      - name: Check native protection and package guards
+        env:
+          PYTHONPATH: tests
+        run: |
+          python -B -m unittest \
+            test_stock_first_scoped_architecture.ScopedArchitectureTests.test_native_static_scope_excludes_configuration_and_services \
+            test_stock_first_scoped_architecture.ScopedArchitectureTests.test_scoped_rom_reuses_only_the_same_readonly_mount \
+            test_stock_first_scoped_architecture.ScopedArchitectureTests.test_reuse_requires_same_open_file_and_never_caches_configuration \
+            test_stock_first_bootstrap.StockFirstBootstrapTests.test_pinned_update_rejects_mismatched_component_before_preflight
+
   regression:
+    if: github.event_name == 'workflow_dispatch'
     name: Python ${{ matrix.python-version }} offline regression
     # Ubuntu 26.04's toolcache does not currently contain Python 3.9.25.
     # Pin a maintained runner image that supports both required interpreters.

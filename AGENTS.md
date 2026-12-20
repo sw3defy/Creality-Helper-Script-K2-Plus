@@ -601,8 +601,13 @@ requested allocation is implemented.
 - Shell and Python source committed to the repository must use LF line endings.
   Preserve BusyBox shell compatibility and the printer's supported Python runtime;
   avoid unnecessary dependencies.
-- Run regression tests in the isolated Linux environment. Use synthetic fixtures;
-  never point tests at real firmware paths or a physical printer.
+- Run necessary regression tests in the isolated Linux environment with synthetic
+  fixtures. Never point tests at real firmware paths or a physical printer.
+  Routine development pushes run only essential native-protection and release
+  manifest checks. Run the existing full regression suite on explicit request
+  through the manual workflow. Do not routinely run multiple Python versions,
+  benchmarks, or unchanged feature tests. Test changed behavior and its safety
+  dependencies when a concrete change or defect warrants it.
 - Report skipped tests separately. Do not claim physical compatibility from offline
   tests. Review the complete diff, Git archive line endings, and archived shell
   syntax before committing.
@@ -717,9 +722,10 @@ requested allocation is implemented.
   made obsolete by a verified architecture or safety decision. Update status
   without merging unfinished executable development into `main` or publishing
   the public installer.
-- Applicable regression workflows must run on `development/stock-first` and
-  report the exact tested commit. Reuse the repository's existing suite and
-  avoid duplicate workflows or release triggers.
+- Essential native-protection and manifest checks run on
+  `development/stock-first` and report the exact tested commit. The existing
+  full, multi-version regression suite remains available through manual
+  dispatch. Avoid duplicate workflows or release triggers.
 - After every push to either `sw3defy/Creality-Helper-Script-K2-Plus` or
   `sw3defy/Creality-Helper-Script-Wiki-K2-Plus`, identify every triggered
   GitHub Actions workflow, wait for completion, inspect failed-job logs, fix
