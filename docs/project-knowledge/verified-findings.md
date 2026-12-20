@@ -1,3 +1,9 @@
+## v94 authorized Git update — stopped before publication
+
+The installed v93 runtime initialized the private checkout but its first filtered shallow fetch failed. The guarded menu returned without publishing v94. Read-only follow-up confirmed Core 0.3.90-dev / Recovery v93, native service readiness and no pending transaction. A narrowly scoped diagnostic fetch reproduced Git's `--shallow-file died of signal 11` and `index-pack failed` error. Remote reference lookup succeeded. Native hardware behavior was not tested.
+
+Checkout opening took 1.833 s, including 0.316 s for initialization and 0.914 s for the failed fetch. These nested timings do not establish a successful complete update duration.
+
 ## v94 — Option 17 source review
 
 The existing implementation verifies private repository access and retains local history on remote failure. First-time setup previously stopped before selection and upload; the offline candidate now guides those steps and displays numbered actions and bounded history labels. Focused UI and recovery-migration fixtures passed. This is source and offline evidence only. No live credentials, repository upload or printer changes occurred.

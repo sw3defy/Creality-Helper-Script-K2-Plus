@@ -1,3 +1,10 @@
+# Handover — v94 Git update stopped, writer released
+
+- Branch `development/stock-first`, prior HEAD `8a806301b8e636738c18d849d37ded3a9deb5fe0`. This closeout contains only the handover and knowledge records; no source changes or other worktree files were present.
+- The single authorized v93-to-v94 Option 27 attempt stopped before publication at Git fetch. Installed Core 0.3.90-dev / Recovery v93 remains in place. Native readiness passed before and after; no pending transaction was found. No hardware commands, feature cycles or legacy fallback ran.
+- Checkout open took 1.833 s, including 0.316 s initialization and 0.914 s failed fetch. No successful publication or complete update-to-ready time exists. A separately scoped diagnostic fetch reproduced `--shallow-file died of signal 11` / `index-pack failed`; the underlying cause is unconfirmed.
+- Writer slot released. HFR remains 2/3 because the update did not complete. Next action is to review the pinned Git runtime's shallow-fetch failure and obtain separate authorization before any further installation attempt.
+
 # Handover — v94 functional completion released
 
 - Writer slot released on `development/stock-first`. Source commit `6347b63421d813e0e8be57b0d2013d56cee49179` is published. This documentation closeout follows that source commit; the checkout was clean before closeout.

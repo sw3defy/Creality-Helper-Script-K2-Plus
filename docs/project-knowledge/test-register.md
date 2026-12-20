@@ -1,3 +1,7 @@
+## v94 authorized update — incomplete
+
+One guarded Option 27 attempt stopped at the initial Git fetch before publication. Read-only post-checks confirmed v93, native readiness and no pending transaction. No feature or hardware tests ran. The update did not complete, so the HFR counter remains 2/3.
+
 Publication evidence for source `6347b63421d813e0e8be57b0d2013d56cee49179`: [essential CI passed](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50673269341). The [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50673390950) passed. The [development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.91-dev) asset digest matched the canonical build.
 
 ## v94 — Focused Option 17 and migration verification

@@ -1,3 +1,7 @@
+## v94 first Git update — shallow fetch failed
+
+The first private checkout's filtered shallow fetch failed before publication. A diagnostic fetch reproduced `--shallow-file died of signal 11` followed by `index-pack failed`. The precise cause is unconfirmed. The installed v93 remained unchanged, native readiness passed and no pending transaction was found. Do not retry the installation without separate authorization.
+
 ## Resolved offline — Option 17 setup handoff
 
 The v93 menu saved the repository connection before returning, leaving selection and the first backup to a separate, undisclosed step. The v94 candidate resumes selection and offers the separately confirmed upload. Live GitHub synchronization remains unverified on a user-controlled private repository.
