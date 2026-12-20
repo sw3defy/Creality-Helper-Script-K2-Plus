@@ -1,3 +1,7 @@
+## Private Git zlib pin for future revisions
+
+The next genuine core revision must pin the private Git runtime to the Debian ARM zlib 1.2.13 package and library verified by the [repair procedure](../git-runtime-zlib-repair.md). The separate Entware feature retains its own package pin. Preserve compatibility with the already repaired runtime and leave the v94 release unchanged.
+
 ## Private Git zlib compatibility correction
 
 Use the existing feature transaction to repair the v93 private Git runtime's zlib and manifest only. Keep the v94 core release immutable and native libraries untouched. The [one-time repair](../git-runtime-zlib-repair.md) requires separate physical authorization.

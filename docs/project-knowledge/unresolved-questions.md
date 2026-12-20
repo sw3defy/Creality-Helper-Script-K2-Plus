@@ -1,10 +1,8 @@
-## Git runtime repair on the target
+## Remaining performance and runtime boundaries
 
-The isolated correction passed, but the printer's private runtime remains unchanged. A separately authorized runtime repair and later separately authorized v94 update are needed to establish physical success. The original zlib-ng failure's precise instruction-level cause is unknown.
+The v94 Git update completed in 97.723 s through the ready menu, above the 30 s limit. No repeat was performed. The original zlib-ng instruction-level fault remains unconfirmed. The corrected private zlib pin must be incorporated in the next genuine core revision.
 
-## Current acceptance boundaries — v94 offline
-
-The v93 migration was completed as recorded in the handover; earlier statements that it is pending are superseded. No genuine subsequent Git update has been measured. Live Option 17 synchronization requires separate owner authorization and a private repository. External pairing and notifications for Options 15–16, Timelapse recording/export during a normal authorized print, and native HelixScreen integration remain pending. Native selective restore remains locked without its exact authorization and safety gates.
+Live Option 17 synchronization requires separate owner authorization and a private repository. External pairing and notifications for Options 15-16, Timelapse recording/export during a normal authorized print, and native HelixScreen integration remain pending. Native selective restore remains locked without its exact authorization and safety gates.
 
 ## v93 Git architecture — target acceptance pending
 

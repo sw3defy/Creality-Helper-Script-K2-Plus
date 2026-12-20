@@ -1,3 +1,12 @@
+# Handover — v94 Git update completed
+
+- Writer slot released on publication to `development/stock-first`. Prior HEAD `702a0f20bc99a3384c4a10dedf96f8408d3644e3` was clean. This closeout changes the project records only.
+- The guarded private zlib repair completed in 38.018 s. Git remains 2.50.1. One Option 27 pinned Git update installed Core 0.3.91-dev / Recovery v94 from source `6347b63421d813e0e8be57b0d2013d56cee49179`.
+- Selection to ready menu took 97.723 s, exceeding the 30 s limit. Confirmation to ready took 88.963 s. Checkout open took 12.776 s and the core transaction 70.260 s, including 21.067 s for changed-component publication. These phases overlap.
+- Scoped native guards and native readiness passed. The postcheck confirmed component metadata, the private zlib, retained recovery and zero pending journals. No native files or hardware operations were changed. No feature cycles or legacy installer ran.
+- The repair tool holds the verified zlib pins for the next genuine core revision. The v94 source and release remain unchanged. No full regression ran; HFR remains 2/3.
+- Next action is to incorporate the repair pins into the next genuine core revision. No further installation is authorized by this closeout.
+
 # Handover — Git runtime correction, writer released
 
 - Branch `development/stock-first`, prior HEAD `650da88270999a1f286a03b7c39157980a803e91`. This commit contains the repair tool and documentation only. No other worktree changes or processes remain.

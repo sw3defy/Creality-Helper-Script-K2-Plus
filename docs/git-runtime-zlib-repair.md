@@ -21,11 +21,11 @@ Its SHA-256 is `e048eb368e45058d2a62449e8a967a4cb336c7af05c9075a9bbd1107c38f627a
 The package was obtained through Debian's signed package index. The library
 SHA-256 is `af340d9ad1063e7e008edfec063910b0bdbb5f0755ea2e5c7d04933e2fe6a0c1`.
 
-No printer repair or update is authorized by this document. After separate
-authorization, verify the tool from its published commit before transferring
-it. Running it without arguments makes no changes. The separately approved
-repair uses `python3 -B repair-git-runtime-zlib.py --apply` and the existing
-confirmation and recovery guards. Stop if any guard fails. A subsequent v94
-installation requires its own authorization. Physical fetch success remains
-unverified. Fresh v93 runtime installations still require this repair; the
-library pin should be incorporated into a future genuine core revision.
+The guarded repair has been applied on the target, followed by one successful
+v94 Git update. The complete update exceeded the 30 s limit. See the
+[handover](../agent-handover.md) for timings and postconditions.
+
+This procedure does not authorize another repair or update. The tool requires
+the exact v93 core and its original owned runtime. Do not rerun it on the
+repaired target. Incorporate the pinned library into the next genuine core
+revision without creating a release solely for this correction.

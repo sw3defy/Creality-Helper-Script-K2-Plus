@@ -1,3 +1,7 @@
+## v94 - guarded repair and Git update
+
+The private zlib repair completed in 38.018 s. One pinned Option 27 Git update installed Core 0.3.91-dev / Recovery v94 in 97.723 s from selection to ready menu. Native readiness, scoped guards, component metadata, retained recovery and absence of pending journals were confirmed. Checkout open took 12.776 s; the 70.260 s core transaction included 21.067 s of publication. No hardware commands or feature cycles ran.
+
 ## Git runtime failure — isolated ARMv7 evidence
 
 The pinned Git 2.50.1 runtime reproduced the `index-pack` crash under ARMv7 emulation. Shallow, filter and thread changes did not resolve it. Replacing the private zlib-ng 2.3.3 library with the pinned Debian ARM soft-float zlib 1.2.13 allowed the v93/v94 fetch, ancestry and manifest blob checks to pass with object checking enabled. This isolates a library compatibility issue in emulation; the precise fault on the printer remains unconfirmed. See the [repair procedure](../git-runtime-zlib-repair.md).

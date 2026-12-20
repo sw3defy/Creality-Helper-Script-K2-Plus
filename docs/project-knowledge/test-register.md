@@ -1,3 +1,7 @@
+## v94 - guarded repair and single Git update
+
+The authorized repair and Option 27 update completed on target. Read-only postchecks confirmed v94 identity, matching component metadata, native readiness, retained recovery, verified private zlib and no pending journal. Selection to ready menu took 97.723 s; the 30 s limit failed. Repair took 38.018 s separately. The next genuine revision must incorporate the existing repair pins. No full suite or repeated installation ran. HFR remains 2/3 for this maintenance operation.
+
 ## Git runtime repair — focused offline verification
 
 An isolated ARMv7 environment reproduced the Git 2.50.1 crash. The alternate private zlib passed pinned v93/v94 fetch, ancestry and manifest retrieval with object checking enabled. A synthetic v93 ownership fixture verified that the repair changes only zlib and its manifest, that the existing runtime validator accepts the result, and that an unpinned package is rejected. The pinned HTTPS download also passed. A read-only target query confirmed Python xz and TLS modules are available. No runtime repair, installation, full regression or hardware action ran. HFR remains 2/3 for this maintenance correction.

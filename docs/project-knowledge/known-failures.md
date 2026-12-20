@@ -1,6 +1,6 @@
-## Git runtime crash — isolated correction prepared
+## Resolved on target - private Git fetch crash
 
-The original v93 private runtime failed to index fetched objects. An isolated ARMv7 run passed with only the private zlib replaced. The [repair tool](../git-runtime-zlib-repair.md) is prepared; it has not been applied to the printer.
+The guarded private zlib replacement completed and the subsequent single v94 Git update succeeded. The original instruction-level cause remains unconfirmed. The installed v94 update took 97.723 s through the ready menu, above the 30 s limit.
 
 ## v94 first Git update — shallow fetch failed
 
