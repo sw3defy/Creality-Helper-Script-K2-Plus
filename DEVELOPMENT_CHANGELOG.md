@@ -1,3 +1,8 @@
+## Core 0.3.91-dev / recovery v94 — guided GitHub backup
+
+Option 17 now presents numbered actions, guides first-time setup through file selection and separately confirmed upload, and labels history entries. The existing private Git and age-encrypted recovery architecture remains in place. The candidate is offline only; v93 remains installed. See the [setup guide](docs/option17-github-backup.md).
+
+
 ## Core 0.3.90-dev / recovery v93 — Git checkout candidate
 
 Replace per-file HTTP retrieval with pinned Git fetch and fast-forward in

@@ -1,3 +1,5 @@
+Publication evidence for source `6347b63421d813e0e8be57b0d2013d56cee49179`: [essential CI passed](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50673269341). The [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50673390950) passed. The [development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.91-dev) asset digest matched the canonical build.
+
 ## v94 — Focused Option 17 and migration verification
 
 Offline Linux: numbered backup actions and cancellation, safe history labels, v93-to-v94 retained-recovery migration, and existing native-boundary version checks passed. Canonical modular packaging and manifest checks passed. No full regression, printer operation, live upload or feature cycle ran. HFR remains 2/3 for this maintenance change.

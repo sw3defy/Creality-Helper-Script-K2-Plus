@@ -1,11 +1,12 @@
-# Handover — v94 functional completion
+# Handover — v94 functional completion released
 
-- Writer slot released on publication to development/stock-first. The candidate is offline only; installed Core 0.3.90-dev / recovery v93 remains unchanged.
-- Option 17 now provides numbered actions, guided first setup and readable history labels. The existing private Git, encrypted recovery, native protection and independent recovery architecture remains in use.
-- Candidate Core 0.3.91-dev / recovery v94: core-0.3.91-dev.zip, 380032 bytes, SHA-256 41b43db29a0368e29f38f6b0edbced5d887c0a0432aa3acee5962c7f413cc1b4, component digest 8e8cc23b02b5472121409579ab78284d66db8dc3f162bd26f5246d0330a9b970. Preserve v93 and older recovery.
-- Focused offline UI, retained-recovery and native-boundary checks passed; canonical packaging passed. No printer contact, live backup, deployment or hardware action occurred. HFR remains 2/3.
+- Writer slot released on `development/stock-first`. Source commit `6347b63421d813e0e8be57b0d2013d56cee49179` is published. This documentation closeout follows that source commit; the checkout was clean before closeout.
+- Core 0.3.91-dev / recovery v94 remains an offline candidate. Installed Core 0.3.90-dev / recovery v93 is unchanged. No printer contact, hardware action, live backup, deployment or pending transaction occurred.
+- Option 17 now provides numbered actions, guided first setup and clearer history selection. Existing private Git, encrypted recovery and independent recovery remain in use. No unrelated feature was changed.
+- Candidate: `core-0.3.91-dev.zip`, 380032 bytes, SHA-256 `41b43db29a0368e29f38f6b0edbced5d887c0a0432aa3acee5962c7f413cc1b4`, component digest `8e8cc23b02b5472121409579ab78284d66db8dc3f162bd26f5246d0330a9b970`. The [release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.91-dev) asset and [essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50673269341) matched and passed.
+- GitHub Wiki published at `28ec1df11732a25577ec66f335f445eac1bc798f`. Web Wiki source `d09fc7adaf96ce7aee5e491d00a04203f44c8d04` [deployed successfully](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50673390950).
+- Focused offline UI, retained-recovery and native-boundary checks passed; canonical packaging passed. No test or transaction is in progress. HFR remains 2/3.
 - Next: separately authorize the exact candidate if desired. Live GitHub sync, external pairing, normal-print Timelapse export and native HelixScreen integration retain their documented approval and safety boundaries.
-- At release the checkout contains the v94 code, focused tests and documentation only. No printer transaction or test process is in progress. The source commit and CI are linked from the development release.
 
 # Handover — v93 migration completed
 
