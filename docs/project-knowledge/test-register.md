@@ -2,9 +2,11 @@
 
 Three focused Linux checks passed in 0.810 s for Git updates, retained v91
 recovery migration and scoped publication. A separate local TLS Git smoke
-check passed with the pinned ARMv7 runtime under QEMU. Canonical packaging
-and manifest verification passed. No full regression or physical test ran;
-HFR remains 2/3.
+check passed with the pinned ARMv7 runtime under QEMU. A read-only GitHub
+filtered fetch verified the published commit, manifest and selected blob.
+Canonical packaging and manifest verification passed.
+[Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50668674108)
+passed. No full regression or physical test ran; HFR remains 2/3.
 
 ## v91 installation and v92 focused correction
 

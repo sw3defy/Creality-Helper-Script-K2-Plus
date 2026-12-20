@@ -1,7 +1,10 @@
 # Handover — v93 Git checkout candidate
 
-- Writer slot released on publication to `development/stock-first`. The
-  source commit containing this handover publishes the candidate.
+- Writer slot released on `development/stock-first`. Candidate source commit
+  `c2ec3f9e38bd8c263244d596d32a67d61487cd00` is published as
+  [core-v0.3.90-dev](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.90-dev).
+  [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50668674108)
+  passed. The published asset digest and tag commit matched locally.
 - Reported installed baseline remains Core 0.3.88-dev / recovery v91. No
   printer connection, deployment or hardware action occurred in this work.
 - Core 0.3.90-dev / recovery v93: `core-0.3.90-dev.zip`, 379310 bytes,
@@ -9,7 +12,9 @@
   Component digest `1ebf43a6c8e67fb3f96ddf65f6f13fd56214d8c0644c77b81ee030449b4aae2f`.
 - Focused Linux Git fast-forward, installed-object seeding, v91-to-v93 recovery
   and scoped publication checks passed. The pinned ARMv7 Git runtime passed a
-  local QEMU HTTPS Git smoke check. Canonical packaging and manifest checks passed.
+  local QEMU HTTPS Git smoke check. A read-only GitHub filtered fetch verified
+  the published commit, manifest and one selected blob. Canonical packaging and
+  manifest checks passed.
 - No full regression or physical timing ran. Next action is review of the
   published candidate and CI before any separately authorized deployment.
 
