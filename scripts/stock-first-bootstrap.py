@@ -23,13 +23,15 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.89-dev"
+APP_VERSION = "0.3.90-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
 CANDIDATE_DIR = "review-candidate"
 SOURCE_COMPONENTS = {
     "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
+    "scripts/stock-first-git-updates.py": "scripts/stock-first-git-updates.py",
+    "scripts/stock-first-git-runtime.py": "scripts/stock-first-git-runtime.py",
     "scripts/stock-first-modular.py": "scripts/stock-first-modular.py",
     "scripts/stock-first-core-components.py": "scripts/stock-first-core-components.py",
     "scripts/stock-first-menu.sh": "bin/stock-first-menu.sh",
@@ -1983,7 +1985,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v92"
+RECOVERY_STORE = "approved-recovery-v93"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -2372,6 +2374,9 @@ def _validate_recovery_package_against_retained(package, current_store,
                 # v86 was an offline candidate. The verified v85 installation
                 # may advance to v87 without creating or replacing v86.
                 (85, 87, "0.3.82-dev", "0.3.84-dev"),
+                # v92 was published offline; preserve it if retained. The
+                # installed v91 may migrate directly to the Git architecture.
+                (91, 93, "0.3.88-dev", "0.3.90-dev"),
             }
             transition = (current_number, candidate_number,
                           current_manifest.get("core_version"), package["core_version"])

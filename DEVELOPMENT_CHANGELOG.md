@@ -1,3 +1,10 @@
+## Core 0.3.90-dev / recovery v93 — Git checkout candidate
+
+Replace per-file HTTP retrieval with pinned Git fetch and fast-forward in
+separate component checkouts. Seed matching objects from verified owned files
+and retain scoped publication and independent recovery. No physical deployment
+or performance acceptance has taken place. See [the design](docs/modular-git-architecture.md).
+
 ## Core 0.3.89-dev / recovery v92 — offline bootstrap validation reuse
 
 - Reuse verified unchanged execution controls and compiled bootstrap metadata

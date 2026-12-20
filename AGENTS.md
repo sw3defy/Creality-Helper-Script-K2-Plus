@@ -1,4 +1,16 @@
+## Permanent Git update boundary
+
+Use the isolated, root-owned Git checkouts for core and individual feature
+releases. Fetch the pinned owner release and fast-forward only; never run Git
+against native Creality files, installed user data, or recovery libraries.
+Publish only verified changed components through the existing durable ownership
+journal. Keep independent recovery usable without Git. Do not revive per-file
+HTTP downloads or a full-install pipeline for routine updates. The v91-to-v93
+migration is the one-time guarded bridge. See
+[the architecture](docs/modular-git-architecture.md).
+
 ## Native protection and proportionate verification
+
 
 Prioritize native Creality files, Moonraker, Klipper, configuration and behavior.
 Verify incoming package identity, relevant ownership and prerequisites, transaction

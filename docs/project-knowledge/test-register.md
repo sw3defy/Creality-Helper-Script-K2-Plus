@@ -1,3 +1,11 @@
+## v93 Git architecture — focused development checks
+
+Three focused Linux checks passed in 0.810 s for Git updates, retained v91
+recovery migration and scoped publication. A separate local TLS Git smoke
+check passed with the pinned ARMv7 runtime under QEMU. Canonical packaging
+and manifest verification passed. No full regression or physical test ran;
+HFR remains 2/3.
+
 ## v91 installation and v92 focused correction
 
 The authorized v91 update ran once and reached the ready menu in 96.258 s.

@@ -324,45 +324,6 @@ def unpack(data, files):
     return result
 
 
-def _write(root, relative, data):
-    path = os.path.join(root, *relative.split("/"))
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    with open(path, "xb") as stream:
-        stream.write(data)
-    os.chmod(path, 0o700)
-
-
-# These modules form the execution environment for a core transaction. When
-# all but the bootstrap are unchanged, the installed tree supplies them.
-CORE_CONTROLS = frozenset((
-    "scripts/stock-first-bootstrap.py", "scripts/stock-first-core-components.py",
-    "scripts/stock-first-ui.py", "scripts/stock-first-reference.py",
-    "scripts/integrity/stock-baseline.py", "scripts/integrity/stock-integrity-check.py",
-))
-
-
-def git_blob(commit, source, expected, *, get=fetch):
-    """Read one Git blob at the resolved release commit, without a checkout.
-
-    Frozen migration sources can live under core/legacy. Both locations are
-    bound to the same approved digest; neither is accepted on its own.
-    """
-    if (not isinstance(commit, str) or not COMMIT.fullmatch(commit) or not safe_path(source) or
-            not isinstance(expected, str) or not SHA.fullmatch(expected)):
-        raise ValueError("Invalid Git component identity.")
-    base = "https://raw.githubusercontent.com/{}/{}/".format(REPOSITORY, commit)
-    for path in (source, "core/legacy/" + source):
-        try:
-            data = get(base + urllib.parse.quote(path, safe="/"), MAX_ARCHIVE)
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                continue
-            raise
-        if len(data) <= MAX_ARCHIVE and digest(data) == expected:
-            return data
-    raise ValueError("Git component differs from the approved release: " + source)
-
-
 def owned_bytes(core, install, entry):
     """Read a registered file once through a no-follow, identity-checked fd."""
     relative = entry["path"]
@@ -427,60 +388,7 @@ def load_incoming(root, core, manifest, *, validation=None):
     return module
 
 
-@contextlib.contextmanager
-def prepare_core(install, core, release, *, get=fetch):
-    """Stage changed Git blobs and the small execution environment only.
-
-    Unchanged installed components stay in place. The incoming updater
-    verifies their live ownership and content under its transaction lock.
-    """
-    manifest = validate_manifest(release["manifest"], "core", core)
-    commit = release.get("commit")
-    if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
-        raise ValueError("The core release has no verified Git commit.")
-    registry_path = os.path.join(install, core.REGISTRY_NAME)
-    core.reject_symlink_components(registry_path)
-    core.secure_file(registry_path, 0o600)
-    registry = core.load_json_unique(registry_path)
-    core.validate_registry_data(registry, install, verify_files=False)
-    entries = {item["path"]: item for item in
-               registry["features"][core.CORE_FEATURE_ID]["owned_paths"]}
-    bootstrap = "scripts/stock-first-bootstrap.py"
-    target = core.SOURCE_COMPONENTS[bootstrap]
-    old = entries.get(target)
-    expected = manifest["files"][bootstrap]
-    bootstrap_data = (owned_bytes(core, install, old) if old and old["sha256"] == expected
-                      else git_blob(commit, bootstrap, expected, get=get))
-    with tempfile.TemporaryDirectory(prefix=".stock-first-release-", dir=os.path.dirname(install)) as root:
-        os.chmod(root, 0o700)
-        _write(root, bootstrap, bootstrap_data)
-        mapping, validation = _incoming_bootstrap(
-            bootstrap_data, manifest, core, os.path.join(root, bootstrap))
-        reuse_controls = all(
-            source == bootstrap or (entries.get(mapping[source]) is not None and
-                                    entries[mapping[source]]["sha256"] == manifest["files"][source])
-            for source in CORE_CONTROLS.intersection(mapping))
-        downloads = []
-        for source, target in sorted(mapping.items()):
-            if source == bootstrap:
-                continue
-            expected = manifest["files"][source]
-            old = entries.get(target)
-            unchanged = old is not None and old["sha256"] == expected
-            if unchanged and (source not in CORE_CONTROLS or reuse_controls):
-                continue
-            if unchanged:
-                _write(root, source, owned_bytes(core, install, old))
-            else:
-                downloads.append((source, expected))
-        # Stage each verified blob before fetching the next. Futures retain
-        # their results and parallel reads can exhaust the printer's RAM.
-        for source, expected in downloads:
-            _write(root, source, git_blob(commit, source, expected, get=get))
-        yield root, validation
-
-
-def install_module(manager, core, component, release, *, get=fetch):
+def install_module(manager, core, component, release, *, read_source):
     """Publish only changed code for the selected dormant release module."""
     manifest = validate_manifest(release["manifest"], component, core)
     owner = module_id(component)
@@ -513,7 +421,7 @@ def install_module(manager, core, component, release, *, get=fetch):
         if same_layout and old["sha256"] == expected:
             continue
         data = (owned_bytes(core, manager.app_root, old) if old and old["sha256"] == expected
-                else git_blob(release["commit"], inverse[path], expected, get=get))
+                else read_source(path, expected))
         files[target] = (data, expected, 0o600)
     if same_layout:
         return manager.transact_feature_components(owner, files, version=manifest["version"],

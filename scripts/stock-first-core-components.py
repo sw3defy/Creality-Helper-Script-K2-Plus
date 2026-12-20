@@ -108,7 +108,8 @@ def _target(core, install, relative):
     return path
 
 
-def verify_core(core, install, registry, *, evidence=None, capture_paths=(), recovery_paths=()):
+def verify_core(core, install, registry, *, evidence=None, capture_paths=(), recovery_paths=(),
+                only_paths=None):
     """Read only positively registered core files, never the features tree."""
     core.secure_directory(install, exact_mode=0o700)
     mount = core._update_mount_identity(install) if evidence is not None else None
@@ -123,6 +124,8 @@ def verify_core(core, install, registry, *, evidence=None, capture_paths=(), rec
         raise RuntimeError("The installed core ownership layout is unsupported.")
     with core._OwnedTreeReader(install) as reader:
         for relative, entry in entries.items():
+            if only_paths is not None and relative not in only_paths:
+                continue
             prior = evidence["files"].get(relative) if evidence is not None else None
             capture = evidence is not None and relative in capture_paths and prior is None
             recovery = (evidence is not None and relative in recovery_paths and prior is None and
@@ -371,7 +374,8 @@ def _move_snapshot(core, source, target, mode, digest, *, evidence=None, sync_di
 
 def publish(core, udisk, install, source, prior, replacement, old, new, changed,
             services, post_verify, *, commit=None, hook=None, recovery_key, build_fingerprint,
-            core_evidence=None, staged_evidence=None, compiled_bootstrap_sha256=None):
+            core_evidence=None, staged_evidence=None, compiled_bootstrap_sha256=None,
+            source_paths=None, verification_paths=None):
     """Publish changed core files only, with durable independent rollback."""
     for path in changed:
         if path not in old and os.path.lexists(_target(core, install, path)):
@@ -410,7 +414,8 @@ def publish(core, udisk, install, source, prior, replacement, old, new, changed,
                         raise RuntimeError("An owned core component changed before staging.")
                 stage_snapshot("old-{:04d}".format(i), data, old[path]["mode"],
                                old[path]["sha256"])
-            src = os.path.join(source, *sources[path].split("/"))
+            src = (source_paths[path] if source_paths is not None else
+                   os.path.join(source, *sources[path].split("/")))
             data = core._verified_staged_bytes(src, new[path]["sha256"], staged_evidence)
             if data is None:
                 data = _read(core, src, stat.S_IMODE(os.lstat(src).st_mode))
@@ -481,7 +486,8 @@ def publish(core, udisk, install, source, prior, replacement, old, new, changed,
                        0o600, journal["incoming_registry"], evidence=snapshots)
         if hook:
             hook("registry-published")
-        verify_core(core, install, replacement, evidence=core_evidence)
+        verify_core(core, install, replacement, evidence=core_evidence,
+                    only_paths=verification_paths)
         if not post_verify(replacement, journal["mount"]):
             raise RuntimeError("The updated core failed its native verification.")
         if services:

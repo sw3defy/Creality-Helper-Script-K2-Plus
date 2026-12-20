@@ -22,6 +22,14 @@ limit remains unverified; no replacement package has been prepared.
 
 # Creality K2 Plus Helper Script — Stock First development
 
+## Git checkout candidate — Core 0.3.90-dev / recovery v93
+
+Option 27 uses isolated Git checkouts for independent core and feature updates.
+Native files, user data and recovery remain outside Git. The reported installed
+baseline is v91; the first migration uses its existing guarded updater.
+[Architecture and limits](docs/modular-git-architecture.md). Public installation
+remains disabled.
+
 ## Installed Core 0.3.84-dev / recovery v87
 
 The guarded v87 update passed functional installation checks. Preparation

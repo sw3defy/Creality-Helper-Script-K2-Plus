@@ -1,3 +1,10 @@
+## v93 Git architecture — target acceptance pending
+
+The v91-to-v93 migration and subsequent Git updates have not been performed
+on the printer. Target Git HTTPS access, runtime installation and complete
+update timing remain unverified. Keep the existing installed baseline until
+the exact candidate receives separate deployment authorization.
+
 ## Remaining v91 performance gap
 
 The v92 offline change removes repeated bootstrap parsing on future modular

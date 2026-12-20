@@ -1,5 +1,43 @@
 # Modular Git architecture
 
+## Git checkouts — Core 0.3.90-dev / recovery v93
+
+The v93 candidate replaces per-file HTTP downloads with Git itself. Option 27
+uses a fixed owner repository, resolves the published release tag to a commit,
+and checks the manifest at that commit. It fetches filtered Git objects and
+fast-forwards a separate sparse checkout for each component. Git never runs
+against native Creality paths, installed services, credentials or user data.
+Only the selected component is published through the existing ownership journal.
+Feature code updates remain independent of core updates; applying a feature's
+runtime changes uses that feature's existing guarded menu action.
+
+Private checkouts live under `.stock-first-git` beside the installation, with
+root-only ownership, an exclusive lock, fixed Git configuration, HTTPS
+verification, no hooks or credential helpers, and no force updates. The
+installed receipt advances only after the transaction succeeds. A failed
+transaction can leave the private checkout ahead; the next operation reconciles
+it against the installed ownership record before proceeding. Unexpected local
+changes or divergent history block the update. A release manifest and SHA-256
+bind the selected files to the resolved commit. This relies on the fixed
+repository's HTTPS publication and is not a publisher signature.
+
+On first use, matching installed files can seed Git objects after live ownership,
+SHA-256 and Git object identity checks. Unchanged bytes need no network download.
+The v91-to-v93 migration uses the installed v91 updater once, preserving retained
+recovery versions. Subsequent updates use Git and the scoped journal directly.
+The independent recovery library remains outside the checkouts and does not
+depend on Git. Existing feature data and native configuration are left in place.
+
+The updater uses a suitable root-owned system Git when available. Otherwise it
+offers to install an independently owned, pinned ARMv7 Git HTTPS runtime and CA
+bundle from verified Entware packages. It does not install Entware globally,
+change `/opt`, or execute package scripts. The runtime has its own ownership
+record and is included in normal uninstall recovery. The private checkout cache
+is retained for review; it contains published source objects, not backups or
+credentials. No physical deployment or target timing was performed for v93.
+
+The sections below describe earlier releases and their migration behavior.
+
 ## Changed-component updates — Core 0.3.86-dev / recovery v89
 
 This offline candidate retains the reported v88 installation. The v88

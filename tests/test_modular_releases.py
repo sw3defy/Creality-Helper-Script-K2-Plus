@@ -55,19 +55,108 @@ def archive(files):
 
 
 class ModularReleaseTests(unittest.TestCase):
-    def test_git_blob_checks_pinned_canonical_or_frozen_content(self):
-        commit = "a" * 40
-        source = "scripts/stock-first-companions.py"
-        body = b"frozen compatibility code"
-        calls = []
-        def get(url, _limit):
-            calls.append(url)
-            return body if "/core/legacy/" in url else b"newer source"
-        self.assertEqual(mod.git_blob(commit, source, mod.digest(body), get=get), body)
-        self.assertEqual(len(calls), 2)
-        self.assertTrue(all("/" + commit + "/" in url for url in calls))
-        with self.assertRaises(ValueError):
-            mod.git_blob(commit, source, mod.digest(body), get=lambda *_: b"tampered")
+    @unittest.skipUnless(__import__("os").name == "posix" and
+                         __import__("os").geteuid() == 0 and __import__("shutil").which("git"),
+                         "Git checkout ownership fixtures require root on Linux")
+    def test_git_fetch_fast_forwards_only_selected_components(self):
+        import os
+        import subprocess
+        import types
+        def load(name, relative):
+            spec = importlib.util.spec_from_file_location(name, ROOT / relative)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+        bootstrap = load("stock_first_git_test_core", "scripts/stock-first-bootstrap.py")
+        git = load("stock_first_git_test", "scripts/stock-first-git-updates.py")
+        core = types.SimpleNamespace(**vars(bootstrap))
+        core.SOURCE_COMPONENTS = {
+            "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
+            "scripts/example.py": "scripts/example.py",
+        }
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root) / "source"
+            source.mkdir()
+            def run(*args):
+                return subprocess.check_output(["git", "-C", str(source), *args],
+                    stderr=subprocess.DEVNULL).decode().strip()
+            run("init", "-q")
+            run("config", "user.email", "fixture@example.invalid")
+            run("config", "user.name", "Fixture")
+            run("config", "uploadpack.allowFilter", "true")
+            run("config", "uploadpack.allowAnySHA1InWant", "true")
+            (source / "scripts").mkdir()
+            (source / "manifests/releases").mkdir(parents=True)
+            (source / "scripts/stock-first-bootstrap.py").write_bytes(b"# bootstrap")
+            (source / "scripts/example.py").write_bytes(b"first")
+            (source / "unrelated.bin").write_bytes(b"not part of any component")
+            def publish(version):
+                files = {p: mod.digest((source / p).read_bytes())
+                         for p in core.SOURCE_COMPONENTS}
+                manifest = {"schema": 1, "component": "core", "version": version,
+                    "minimum_core": None, "requires": [], "files": files,
+                    "archive": "core-" + version + ".zip", "archive_sha256": "1" * 64,
+                    "archive_size": 1}
+                (source / "manifests/releases/core.json").write_text(json.dumps(manifest))
+                run("add", ".")
+                run("commit", "-qm", version)
+                return {"commit": run("rev-parse", "HEAD"), "manifest": manifest}
+            first = publish("1.0.0-dev")
+            unrelated = run("rev-parse", "HEAD:unrelated.bin")
+            runtime = {"git": __import__("shutil").which("git"),
+                       "exec_path": subprocess.check_output(["git", "--exec-path"]).decode().strip(),
+                       "ca": None}
+            store = git.GitStore(core, str(Path(root) / "cache"), runtime,
+                                 url=source.as_uri(), protocol="file")
+            installed = Path(root) / "installed"
+            installed.mkdir(mode=0o700)
+            for src, dst in core.SOURCE_COMPONENTS.items():
+                path = installed / dst
+                path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                path.write_bytes((source / src).read_bytes())
+                path.chmod(0o700)
+            initial_registry = {"features": {core.CORE_FEATURE_ID: {
+                "version": first["manifest"]["version"],
+                "owned_paths": [{"path": dst, "mode": 0o700,
+                                 "sha256": first["manifest"]["files"][src]}
+                                for src, dst in core.SOURCE_COMPONENTS.items()]}}}
+            with store.lock():
+                with mock.patch.object(store, "_hash_blobs", wraps=store._hash_blobs) as hashed:
+                    repo, selection, _ = store.open("core", first, mod, core,
+                        registry=initial_registry, install=str(installed))
+                    self.assertEqual(hashed.call_args.args[1], set())
+                store.committed(repo, first["commit"])
+                self.assertEqual(store.read(repo, selection, "scripts/example.py",
+                                            mod.digest(b"first"))[1], b"first")
+                self.assertIsNone(store._run(repo, "cat-file", "-e", unrelated, check=False))
+                unchanged = os.stat(Path(repo) / "scripts/stock-first-bootstrap.py").st_ino
+                (source / "scripts/example.py").write_bytes(b"second")
+                second = publish("1.0.1-dev")
+                registry = {"features": {core.CORE_FEATURE_ID: {
+                    "version": first["manifest"]["version"],
+                    "owned_paths": [{"path": dst, "sha256": first["manifest"]["files"][src]}
+                                    for src, dst in core.SOURCE_COMPONENTS.items()]}}}
+                migration = git.GitStore(core, str(Path(root) / "migration-cache"), runtime,
+                                         url=source.as_uri(), protocol="file")
+                with migration.lock(), mock.patch.object(mod, "_api", return_value={"sha": first["commit"]}):
+                    migrated, selected, _ = migration.open("core", second, mod, core,
+                        installed_version="1.0.0-dev", registry=initial_registry, install=str(installed))
+                    self.assertEqual(migration._run(migrated, "rev-parse", git.INSTALLED_REF).decode().strip(),
+                                     first["commit"])
+                    self.assertEqual(migration.read(migrated, selected, "scripts/example.py",
+                                                    mod.digest(b"second"))[1], b"second")
+                    retried, _, _ = migration.open("core", second, mod, core,
+                        installed_version="1.0.0-dev", registry=initial_registry, install=str(installed))
+                    self.assertEqual(retried, migrated)
+                repo, selection, _ = store.open("core", second, mod, core,
+                    installed_version="1.0.0-dev", registry=registry)
+                self.assertEqual(os.stat(Path(repo) / "scripts/stock-first-bootstrap.py").st_ino, unchanged)
+                self.assertEqual(store.read(repo, selection, "scripts/example.py",
+                                            mod.digest(b"second"))[1], b"second")
+                store.committed(repo, second["commit"])
+                (Path(repo) / "scripts/example.py").write_bytes(b"tampered")
+                with self.assertRaisesRegex(ValueError, "unexpected changes"):
+                    store.open("core", second, mod, core)
 
     def test_pinned_upstream_download_is_scoped_and_removed(self):
         with tempfile.TemporaryDirectory() as root:
@@ -82,54 +171,6 @@ class ModularReleaseTests(unittest.TestCase):
                 with mod.official_payload(str(install), Core, "fluidd", "1.38.1", mod.digest(payload),
                                           get=lambda *_args: b"modified"):
                     self.fail("An unverified package was accepted")
-
-    def test_core_stages_changed_components_and_controls_only(self):
-        bootstrap = "scripts/stock-first-bootstrap.py"
-        unchanged = "scripts/unchanged.py"
-        changed = "scripts/changed.py"
-        control = "scripts/stock-first-reference.py"
-        mapping = {bootstrap: "bin/stock-first-bootstrap.py", unchanged: unchanged,
-                   changed: changed, control: control}
-        body = ("APP_VERSION = '0.3.85-dev'\nSOURCE_COMPONENTS = " + repr(mapping) +
-                "\nRECOVERY_STORE = 'approved-recovery-v88'\nRECOVERY_SUPPORT = ()\n").encode()
-        bodies = {bootstrap: body, unchanged: b"unchanged", changed: b"new", control: b"control"}
-        class FixtureCore(Core):
-            SOURCE_COMPONENTS = mapping
-            @staticmethod
-            def _package_literals(tree, names):
-                import ast
-                return {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
-                        if isinstance(node, ast.Assign) and node.targets[0].id in names}
-        files = {path: mod.digest(data) for path, data in bodies.items()}
-        files["development-install.sh"] = mod.digest(b"launcher")
-        manifest = {"schema": 1, "component": "core", "version": Core.APP_VERSION,
-                    "minimum_core": None, "requires": [], "files": files,
-                    "archive": "core-0.3.85-dev.zip", "archive_sha256": "1" * 64, "archive_size": 1}
-        with tempfile.TemporaryDirectory() as root:
-            install = Path(root) / "install"
-            install.mkdir()
-            (install / Core.REGISTRY_NAME).write_text(json.dumps({"features": {Core.CORE_FEATURE_ID: {
-                "owned_paths": [{"path": p, "sha256": files[p]} for p in (unchanged, control)]}}}))
-            by_source = {bootstrap: body, changed: b"new"}
-            def get(url, _limit):
-                return by_source[url.split("/" + "a" * 40 + "/", 1)[1]]
-            with mod.prepare_core(str(install), FixtureCore,
-                                  {"commit": "a" * 40, "manifest": manifest}, get=get) as (stage, validation):
-                self.assertEqual((Path(stage) / bootstrap).read_bytes(), body)
-                self.assertEqual((Path(stage) / changed).read_bytes(), b"new")
-                self.assertFalse((Path(stage) / unchanged).exists())
-                self.assertFalse((Path(stage) / control).exists())
-                self.assertEqual(validation[0], mod.digest(body))
-                self.assertEqual(validation[2]["SOURCE_COMPONENTS"], mapping)
-                with mock.patch.object(mod, "owned_bytes", return_value=body):
-                    incoming = mod.load_incoming(stage, FixtureCore, manifest, validation=validation)
-                    self.assertEqual(incoming._BOOTSTRAP_VALIDATION, (mod.digest(body), validation[2]))
-                    with self.assertRaisesRegex(ValueError, "compiled bootstrap identity"):
-                        mod.load_incoming(stage, FixtureCore, manifest,
-                                          validation=("0" * 64, validation[1], validation[2]))
-            expected = sorted((p, d) for p, d in files.items() if p != "development-install.sh")
-            self.assertEqual(mod.component_digest(manifest),
-                             mod.digest(json.dumps(expected, separators=(",", ":")).encode()))
 
     def test_exact_inventory_rejects_traversal_and_changed_bytes(self):
         files = {"scripts/example.py": b"safe"}
@@ -218,7 +259,7 @@ class ModularReleaseTests(unittest.TestCase):
             manager = Manager(root)
             self.assertTrue(mod.install_module(manager, Core, "mainsail",
                                                {"manifest": manifest, "commit": "a" * 40},
-                                               get=lambda *_args: files[target]))
+                                               read_source=lambda path, _digest: files[path]))
             self.assertEqual(manager.call[0], ("install", "module-mainsail"))
             self.assertTrue(all(p.startswith("features/module-mainsail/") for p in manager.call[1]["files"]))
 
@@ -247,7 +288,7 @@ class ModularReleaseTests(unittest.TestCase):
                                   "owned_paths": entries}}}))
             manager = Manager(root)
             self.assertTrue(mod.install_module(manager, FixtureCore, name,
-                {"manifest": manifest, "commit": "a" * 40}, get=lambda *_: b"new"))
+                {"manifest": manifest, "commit": "a" * 40}, read_source=lambda *_: b"new"))
             self.assertEqual(manager.call[0][0], "module-camera")
             self.assertEqual(set(manager.call[0][1]), {base + "manifest.json", base + "files/" + paths[0]})
 

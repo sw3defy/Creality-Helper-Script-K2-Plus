@@ -755,85 +755,104 @@ def _install_pinned_frontend(ui, app_root, bootstrap, registry, service, feature
         return lifecycle.install_and_activate(path, confirm=lambda _message: True, **kwargs)
 
 
+def _git_update_runtime(ui, app_root, bootstrap, registry, manager):
+    runtime = _verified_core_component(app_root, bootstrap, registry,
+                                      "scripts/stock-first-git-runtime.py")
+    selected = runtime.installed(bootstrap, app_root, registry)
+    if selected:
+        return selected, registry
+    if not ui.confirm("Install the private pinned Git HTTPS runtime? It is required for "
+                      "Git updates and will not change native services."):
+        return None, registry
+    entware = _verified_core_component(app_root, bootstrap, registry,
+                                       "scripts/stock-first-entware.py")
+    if not runtime.install(manager, bootstrap, entware):
+        return None, registry
+    registry = _read_managed_registry(app_root, bootstrap)
+    selected = runtime.installed(bootstrap, app_root, registry)
+    if not selected:
+        raise ValueError("The installed Git runtime could not be verified.")
+    return selected, registry
+
+
 def _modular_action(ui, app_root, bootstrap, registry):
-    """Manage release code separately from installed services and private data."""
+    """Update each component from its own pinned, fast-forward Git checkout."""
     try:
         library = _modular_library(app_root, bootstrap, registry)
         ui.line("1. Core release   2. Feature releases   3. Check upstream versions   0. Return")
         choice = ui._read()
         if choice == "3":
             return _check_addon_updates(ui, registry)
-        if choice == "1":
-            if not ui.confirm("Check the Helper Script repository for a published core release?"):
+        if choice not in ("1", "2"):
+            return
+        component = "core"
+        if choice == "2":
+            names = sorted(library.MODULES)
+            for index, name in enumerate(names, 1):
+                record = registry["features"].get(library.module_id(name), {})
+                ui.line("{}. {} | release code: {}".format(
+                    index, name, record.get("version", "core fallback")))
+            ui.line("0. Return")
+            try:
+                index = int(ui._read() or "0")
+            except ValueError:
                 return
-            release = library.discover("core", bootstrap,
-                                       allow_development=bootstrap.APP_VERSION.endswith("-dev"))
-            installed = registry["features"][bootstrap.CORE_FEATURE_ID]["version"]
-            available = release["manifest"]["version"]
-            ui.line("Core installed {} | available {}".format(installed, available))
-            if library.version(available) <= library.version(installed):
+            if not 1 <= index <= len(names):
                 return
-            if not ui.confirm("Update only the Helper Script core to the published release? "
-                              "Installed add-ons and settings will be preserved."):
+            component = names[index - 1]
+            owner = library.module_id(component)
+            record = registry["features"].get(owner)
+            ui.line("Actions: install/update, remove, check, cancel")
+            action = _read_feature_action(ui, ("install", "update", "remove", "check"))
+            if action in (None, "cancel"):
                 return
-            with library.prepare_core(app_root, bootstrap, release) as (source, validation):
-                # The incoming bootstrap verifies the sparse source and uses the
-                # existing core transaction. Installed feature payloads stay put.
-                incoming = library.load_incoming(source, bootstrap, release["manifest"],
-                                                 validation=validation)
-                if incoming.APP_VERSION != available:
-                    raise ValueError("The incoming core version differs from the release manifest.")
-                digests = {name: digest for name, digest in release["manifest"]["files"].items()
-                           if name != "development-install.sh"}
-                result = incoming.update_modular_core(
-                    source, os.path.dirname(app_root), digests,
-                    library.component_digest(release["manifest"]), ui=ui)
-            if result:
-                import sys
-                os.execv(sys.executable, [sys.executable, "-B",
-                    os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "--menu"])
-            return
-        if choice != "2":
-            return
-        names = sorted(library.MODULES)
-        for index, name in enumerate(names, 1):
-            record = registry["features"].get(library.module_id(name), {})
-            ui.line("{}. {} | release code: {}".format(index, name, record.get("version", "core fallback")))
-        ui.line("0. Return")
-        try:
-            index = int(ui._read() or "0")
-        except ValueError:
-            return
-        if not 1 <= index <= len(names):
-            return
-        name = names[index - 1]
-        owner = library.module_id(name)
-        record = registry["features"].get(owner)
-        ui.line("Actions: install/update, remove, check, cancel")
-        action = _read_feature_action(ui, ("install", "update", "remove", "check"))
-        if action in (None, "cancel"):
-            return
-        recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+        recovery = _verified_core_component(app_root, bootstrap, registry,
+                                             "scripts/stock-first-recovery.py")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        if action == "remove":
+        if component != "core" and action == "remove":
             if record and ui.confirm("Remove this release code? Installed services and user data remain."):
                 manager.transact_static_feature("remove", owner, confirm=lambda _message: True)
             return
-        if not ui.confirm("Check the Helper Script repository for this feature release?"):
+        if not ui.confirm("Check the Helper Script repository for this release?"):
             return
-        release = library.discover(name, bootstrap,
+        release = library.discover(component, bootstrap,
                                    allow_development=bootstrap.APP_VERSION.endswith("-dev"))
+        if component == "core":
+            installed = registry["features"][bootstrap.CORE_FEATURE_ID]["version"]
+        else:
+            installed = record.get("version") if record else None
         available = release["manifest"]["version"]
-        ui.line("{} release code installed {} | available {}".format(
-            name, record.get("version", "core fallback") if record else "core fallback", available))
-        if action == "check" or (record and library.version(record["version"]) >= library.version(available)):
+        ui.line("{} installed {} | available {}".format(component, installed or "core fallback", available))
+        if (component != "core" and action == "check") or (
+                installed and library.version(available) <= library.version(installed)):
             return
-        if ui.confirm("Install this feature's release code? Running services and settings remain unchanged. "
-                      "Use the feature's Update action to apply it to an installed service."):
-            if library.install_module(manager, bootstrap, name, release):
-                ui.status("OK", "Feature release code verified and installed.")
+        if not ui.confirm("Update only the selected component from its verified Git release? "
+                          "Other features and settings will be preserved."):
+            return
+        runtime, registry = _git_update_runtime(ui, app_root, bootstrap, registry, manager)
+        if not runtime:
+            return
+        updates = _verified_core_component(app_root, bootstrap, registry,
+                                           "scripts/stock-first-git-updates.py")
+        store = updates.GitStore(bootstrap, os.path.join(os.path.dirname(app_root),
+                                                        ".stock-first-git"), runtime)
+        with store.lock():
+            repo, selection, _manifest = store.open(component, release, library, bootstrap,
+                installed_version=installed, registry=registry, install=app_root)
+            if component == "core":
+                result = updates.update_core(store, repo, selection, release, library,
+                                             bootstrap, app_root, ui)
+            else:
+                result = updates.update_feature(store, repo, selection, release, library,
+                                                bootstrap, manager, component)
+        if result and component == "core":
+            import sys
+            os.execv(sys.executable, [sys.executable, "-B",
+                os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "--menu"])
+        elif result:
+            ui.status("OK", "Feature release code verified and installed.")
     except (OSError, ValueError, RuntimeError) as error:
-        ui.status("FAIL", "Component release operation did not complete.")
+        ui.status("FAIL", "Component Git update did not complete.")
         ui.status("WARN", str(error))
 
 

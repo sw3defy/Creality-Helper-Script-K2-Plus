@@ -1,3 +1,11 @@
+## Git checkout migration — offline evidence
+
+An isolated Linux fixture passed pinned Git fast-forward, reuse of verified
+installed objects, unchanged-file preservation and tamper rejection. The
+v91-to-v93 retained-recovery fixture and scoped publication fixture passed.
+The pinned ARMv7 Git runtime completed a local HTTPS Git request under QEMU.
+These are offline results. No printer connection or deployment occurred.
+
 ## v91 guarded installation
 
 One authorized v90-to-v91 update reached the ready menu in 96.258 s from

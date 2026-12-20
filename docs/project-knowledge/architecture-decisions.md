@@ -221,6 +221,15 @@ was made. The measurements do not establish the underlying cause of those costs.
 
 # Architecture decisions
 
+## Isolated Git checkouts — v93 candidate
+
+Core and feature releases use independent, root-owned sparse Git checkouts.
+Pinned release commits are fetched and fast-forwarded, with verified installed
+files seeding the initial object store when possible. The existing scoped
+ownership journal publishes changed files; native state and independent recovery
+remain outside Git. v91 uses the existing updater once to reach this design.
+See [the architecture](../modular-git-architecture.md).
+
 ## Efficient descriptor verification — offline candidate
 
 Keep the existing descriptor-based Python checker and its native hashing
