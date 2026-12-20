@@ -1,3 +1,11 @@
+## v91 update exceeded the limit
+
+The single authorized update took 96.258 s through the ready menu, above the
+30 s maximum. Native scoped checks passed. The controller initially missed the
+new menu version in its prompt detection; a read-only identity check confirmed
+installation. No retry was performed. The large pre-check route phase remains
+unresolved.
+
 ## v90 complete update exceeded the limit
 
 The 97.937 s update exceeded the mandatory 30 s maximum. Existing timings

@@ -1,3 +1,10 @@
+## Core 0.3.89-dev / recovery v92 — offline bootstrap validation reuse
+
+- Reuse verified unchanged execution controls and compiled bootstrap metadata
+  within the modular update process.
+- Preserve live native checks and independent recovery. Physical performance
+  remains unverified.
+
 ## Core 0.3.88-dev / recovery v91 - bounded downloads
 
 Stage changed Git components sequentially, use 64 KiB reads and stream pinned

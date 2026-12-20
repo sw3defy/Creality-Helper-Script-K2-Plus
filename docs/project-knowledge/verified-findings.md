@@ -1,3 +1,18 @@
+## v91 guarded installation
+
+One authorized v90-to-v91 update reached the ready menu in 96.258 s from
+selection and 92.497 s from final confirmation. The 30 s limit failed. The
+updater reported success. A read-only follow-up confirmed Core 0.3.88-dev,
+standby, native service readiness, matching changed-component identities,
+retained v90/v91 recovery and no pending core journal. The scoped native guards
+passed. No comprehensive audit or feature lifecycle test was repeated.
+
+The recorded pre-check took 17.757 s, including 10.001 s for registered native
+routes and presentation. The corresponding post-check route phase took 2.318 s.
+Core/recovery preparation took 14.010 s and scoped publication and verification
+21.610 s. Some phases overlap and must not be added as independent elapsed time.
+The route phase has no finer breakdown, so its underlying cause is unconfirmed.
+
 ## v90 guarded installation
 
 The authorized update reached the ready menu in 97.937 s. The guarded native

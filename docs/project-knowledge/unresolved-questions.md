@@ -1,3 +1,11 @@
+## Remaining v91 performance gap
+
+The v92 offline change removes repeated bootstrap parsing on future modular
+updates. Its physical benefit is unmeasured, and an update launched from v91
+uses the older controller path. The native route pre-check remains the largest
+individually recorded pre-check phase. No safe reduction in its live coverage
+has been established. The 30 s limit remains open.
+
 ## v87 remaining performance
 
 The 30 s complete update limit remains unmet. Native route verification and

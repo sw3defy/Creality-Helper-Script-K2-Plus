@@ -1,3 +1,15 @@
+## v92 sparse execution controls and bootstrap validation
+
+The modular updater uses the installed execution controls when all are unchanged.
+It verifies their ownership and live file identities before use and reuses that
+evidence within the locked transaction. Changed controls retain the complete
+staged execution environment. The updater also parses, checks and compiles the
+pinned bootstrap once and passes its metadata and code to the incoming updater. The
+recovery validator binds that evidence to the verified bootstrap digest and
+still checks the metadata against the running core. Older launchers retain the
+original validation path. This removes repeated parsing on subsequent modular
+updates. Live native verification, transaction guards and recovery stay active.
+
 ## v91 bounded release downloads
 
 Stage changed Git components sequentially and limit each read to 64 KiB.

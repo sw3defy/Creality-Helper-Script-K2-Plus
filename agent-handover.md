@@ -1,3 +1,28 @@
+# Handover - v91 installed, v92 offline correction
+
+- Writer slot released on publication to `development/stock-first`. The commit
+  containing this handover publishes the correction and release manifest.
+- Core 0.3.88-dev / recovery v91 installed once. The ready menu appeared after
+  96.258 s from selection, exceeding the 30 s limit. The controller missed the
+  new prompt, then read-only checks confirmed the installed identities, native
+  readiness, standby, retained v90/v91 recovery and no pending core journal.
+  Scoped native guards passed. No feature cycles or full audit were repeated.
+- Pre-check 17.757 s included 10.001 s for native routes and presentation.
+  Preparation took 14.010 s and scoped publication and verification 21.610 s.
+  Phases overlap. The route phase has no finer breakdown.
+- Offline candidate Core 0.3.89-dev / recovery v92, `core-0.3.89-dev.zip`,
+  366625 bytes, SHA-256
+  `ef11fcd70eb813658b2199d5f2cb9c9ce1761076a128f763697ef50111bf6df7`,
+  component digest
+  `51652a1c15ebb639f7cd230bf0e808827636035e1aa5b6afd03aba56f7c1f101`.
+  The modular path reuses verified unchanged execution controls and compiled,
+  digest-bound bootstrap metadata. The v91
+  controller uses its older path for a v92 update. No physical v92 work is
+  authorized. Native route cost and the 30 s target remain open.
+- Seven focused offline checks and release packaging passed. The last read-only
+  check found no pending core journal. Next action is review of the published
+  candidate and CI before any separately authorized deployment.
+
 # Handover - v90 installed, v91 memory correction
 
 - Writer slot released on publication. Branch `development/stock-first`.

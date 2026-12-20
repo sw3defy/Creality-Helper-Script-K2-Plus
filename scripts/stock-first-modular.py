@@ -332,8 +332,8 @@ def _write(root, relative, data):
     os.chmod(path, 0o700)
 
 
-# These modules form the execution environment for a core transaction. They
-# must be adjacent in the private source tree for their relative imports.
+# These modules form the execution environment for a core transaction. When
+# all but the bootstrap are unchanged, the installed tree supplies them.
 CORE_CONTROLS = frozenset((
     "scripts/stock-first-bootstrap.py", "scripts/stock-first-core-components.py",
     "scripts/stock-first-ui.py", "scripts/stock-first-reference.py",
@@ -387,9 +387,11 @@ def owned_bytes(core, install, entry):
         os.close(fd)
 
 
-def _incoming_mapping(data, manifest, current):
-    """Check the verified incoming bootstrap's literal layout before use."""
-    metadata = current._package_literals(ast.parse(data), ("APP_VERSION", "SOURCE_COMPONENTS"))
+def _incoming_bootstrap(data, manifest, current, filename):
+    """Validate and compile the pinned bootstrap once for this update."""
+    tree = ast.parse(data, filename=filename)
+    metadata = current._package_literals(
+        tree, ("APP_VERSION", "SOURCE_COMPONENTS", "RECOVERY_STORE", "RECOVERY_SUPPORT"))
     mapping = metadata["SOURCE_COMPONENTS"]
     if (metadata["APP_VERSION"] != manifest["version"] or not isinstance(mapping, dict) or
             set(mapping) != set(manifest["files"]) - {"development-install.sh"} or
@@ -400,10 +402,11 @@ def _incoming_mapping(data, manifest, current):
                 for src, dst in mapping.items()) or
             any(mapping.get(src) != dst for src, dst in current.SOURCE_COMPONENTS.items())):
         raise ValueError("The core layout requires a separate guarded migration.")
-    return mapping
+    code = compile(tree, filename, "exec", dont_inherit=True)
+    return mapping, (digest(data), code, metadata)
 
 
-def load_incoming(root, core, manifest):
+def load_incoming(root, core, manifest, *, validation=None):
     """Execute only the bootstrap bytes bound to the published inventory."""
     import types
     relative = "scripts/stock-first-bootstrap.py"
@@ -411,7 +414,16 @@ def load_incoming(root, core, manifest):
                                   "mode": 0o700, "uid": 0, "gid": 0})
     module = types.ModuleType("stock_first_incoming_core")
     module.__file__ = os.path.join(root, *relative.split("/"))
-    exec(compile(data, module.__file__, "exec", dont_inherit=True), module.__dict__)
+    expected = manifest["files"][relative]
+    if validation is not None:
+        checked_digest, code, metadata = validation
+        if checked_digest != expected or not isinstance(code, type((lambda: None).__code__)):
+            raise ValueError("The compiled bootstrap identity differs from the release.")
+    else:
+        code = compile(data, module.__file__, "exec", dont_inherit=True)
+    exec(code, module.__dict__)
+    if validation is not None:
+        module._BOOTSTRAP_VALIDATION = (expected, metadata)
     return module
 
 
@@ -439,10 +451,15 @@ def prepare_core(install, core, release, *, get=fetch):
     expected = manifest["files"][bootstrap]
     bootstrap_data = (owned_bytes(core, install, old) if old and old["sha256"] == expected
                       else git_blob(commit, bootstrap, expected, get=get))
-    mapping = _incoming_mapping(bootstrap_data, manifest, core)
     with tempfile.TemporaryDirectory(prefix=".stock-first-release-", dir=os.path.dirname(install)) as root:
         os.chmod(root, 0o700)
         _write(root, bootstrap, bootstrap_data)
+        mapping, validation = _incoming_bootstrap(
+            bootstrap_data, manifest, core, os.path.join(root, bootstrap))
+        reuse_controls = all(
+            source == bootstrap or (entries.get(mapping[source]) is not None and
+                                    entries[mapping[source]]["sha256"] == manifest["files"][source])
+            for source in CORE_CONTROLS.intersection(mapping))
         downloads = []
         for source, target in sorted(mapping.items()):
             if source == bootstrap:
@@ -450,7 +467,7 @@ def prepare_core(install, core, release, *, get=fetch):
             expected = manifest["files"][source]
             old = entries.get(target)
             unchanged = old is not None and old["sha256"] == expected
-            if unchanged and source not in CORE_CONTROLS:
+            if unchanged and (source not in CORE_CONTROLS or reuse_controls):
                 continue
             if unchanged:
                 _write(root, source, owned_bytes(core, install, old))
@@ -460,7 +477,7 @@ def prepare_core(install, core, release, *, get=fetch):
         # their results and parallel reads can exhaust the printer's RAM.
         for source, expected in downloads:
             _write(root, source, git_blob(commit, source, expected, get=get))
-        yield root
+        yield root, validation
 
 
 def install_module(manager, core, component, release, *, get=fetch):

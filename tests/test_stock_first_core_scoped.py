@@ -169,6 +169,35 @@ class ScopedCoreTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "inventory differs"):
             core._modular_core_sources(str(self.source), str(self.app), hashes, "0" * 64)
 
+    def test_sparse_execution_controls_are_verified_before_reuse(self):
+        bootstrap_path = "scripts/stock-first-bootstrap.py"
+        controls = ("scripts/stock-first-reference.py", "scripts/stock-first-ui.py")
+        mapping = {bootstrap_path: "bin/stock-first-bootstrap.py", **{p: p for p in controls}}
+        for path in controls:
+            core.write_exclusive(str(self.app / path), b"control", 0o700)
+            self.prior["features"][core.CORE_FEATURE_ID]["owned_paths"].append(
+                core._registry_entry(str(self.app), path))
+        core.write_exclusive(str(self.source / bootstrap_path), b"new", 0o700)
+        (self.app / core.REGISTRY_NAME).write_bytes(core.canonical(self.prior))
+        hashes = {p: hashlib.sha256(b"control").hexdigest() for p in controls}
+        hashes[bootstrap_path] = hashlib.sha256(b"new").hexdigest()
+        identity = hashlib.sha256(core.canonical(sorted(hashes.items()))).hexdigest()
+        with mock.patch.object(core, "SOURCE_COMPONENTS", mapping):
+            paths, _, validate, _ = core._modular_core_sources(
+                str(self.source), str(self.app), hashes, identity)
+            self.assertEqual(validate.control_root, str(self.app))
+            self.assertEqual(paths[controls[0]], str(self.app / controls[0]))
+            validate()
+            core.write_exclusive(str(self.source / controls[0]), b"control", 0o700)
+            with self.assertRaisesRegex(RuntimeError, "environment is incomplete"):
+                core._modular_core_sources(str(self.source), str(self.app), hashes, identity)
+            (self.source / controls[0]).unlink()
+            (self.app / controls[0]).write_bytes(b"changed")
+            with self.assertRaisesRegex(RuntimeError, "changed during preflight"):
+                validate()
+            with self.assertRaisesRegex(RuntimeError, "digest verification"):
+                core._modular_core_sources(str(self.source), str(self.app), hashes, identity)
+
     def test_legacy_full_tree_is_bound_to_the_same_component_digest(self):
         identity = hashlib.sha256(core.canonical(sorted(self.hashes.items()))).hexdigest()
         paths, _size, revalidate, hashes = core._modular_core_sources(

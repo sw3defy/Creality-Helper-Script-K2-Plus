@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.88-dev"
+APP_VERSION = "0.3.89-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1983,7 +1983,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v91"
+RECOVERY_STORE = "approved-recovery-v92"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -2223,13 +2223,18 @@ def _validate_recovery_package(source_root, *, check_syntax=False, source_digest
             "scripts/stock-first-bootstrap.py") != bootstrap_digest:
         raise RuntimeError("The incoming bootstrap changed during recovery validation.")
     try:
-        tree = ast.parse(source, filename=source_path)
-        if check_syntax:
-            # Reuse the parsed bootstrap for syntax validation. Compilation
-            # still checks constructs that parsing alone permits at top level.
-            compile(tree, source_path, "exec", dont_inherit=True)
-        metadata = _package_literals(tree, (
-            "APP_VERSION", "RECOVERY_STORE", "RECOVERY_SUPPORT", "SOURCE_COMPONENTS"))
+        validation = globals().get("_BOOTSTRAP_VALIDATION")
+        if validation is not None:
+            checked_digest, metadata = validation
+            if checked_digest != bootstrap_digest:
+                raise RuntimeError("The compiled bootstrap identity changed.")
+        else:
+            tree = ast.parse(source, filename=source_path)
+            if check_syntax:
+                # Parsing alone does not check all top-level syntax constraints.
+                compile(tree, source_path, "exec", dont_inherit=True)
+            metadata = _package_literals(tree, (
+                "APP_VERSION", "RECOVERY_STORE", "RECOVERY_SUPPORT", "SOURCE_COMPONENTS"))
         version = metadata["APP_VERSION"]
         store = metadata["RECOVERY_STORE"]
         support = metadata["RECOVERY_SUPPORT"]
@@ -4162,8 +4167,9 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     if stock_session is None:
         raise RuntimeError("The scoped core integrity session is unavailable.")
     stock_session.core_update = True
+    control_root = getattr(validate_sources, "control_root", source_root)
     components = _load_core_components(
-        source_root, source_digests["scripts/stock-first-core-components.py"],
+        control_root, source_digests["scripts/stock-first-core-components.py"],
         getattr(validate_sources, "verified_bytes", None))
     pending = (FEATURE_UPDATE_JOURNAL, ".stock-first-feature-lifecycle.json",
                PROCD_STATE_JOURNAL, ".stock-first-camera-nginx-transaction.json",
@@ -4182,19 +4188,19 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
     if timelapse_pending(install, prior) or os.path.lexists(os.path.join(
             udisk_root, ".stock-first-camera-webcam-transaction.json")):
         raise RuntimeError("Resume pending feature recovery before updating the core.")
-    checker = os.path.join(source_root, "scripts", "integrity", "stock-integrity-check.py")
+    checker = os.path.join(control_root, "scripts", "integrity", "stock-integrity-check.py")
     reference = os.path.join(install, *APPROVED_DIR.split("/"))
     def stock_check(event):
         return run_checker_file(checker, reference, print_output=False, logger=logger,
                                 event=event, operation_scoped=True, session=stock_session) == 0
     def prepare_read_only():
         started = time.monotonic()
-        evidence = {}
+        evidence = getattr(validate_sources, "installed_evidence", None) or {}
         plan = components.prepare(
             _core_api(), install, source_root, prior, source_digests, evidence=evidence)
         services = _affected_core_services(prior, source_digests)
         _ref, library, key, identity = _reference_context(
-            source_root, udisk_root, system_root, preflight_result,
+            control_root, udisk_root, system_root, preflight_result,
             verified_identity=verified_identity)
         if identity.get("build_fingerprint") != load_approved_identity(install).get("build_fingerprint"):
             raise RuntimeError("The firmware identity changed after preflight.")
@@ -4233,14 +4239,14 @@ def _update_core_scoped(source_root, udisk_root, install, system_root, ui, logge
                            for path in components._references(_core_api())})
     _timed_step(ui, "Independent recovery publication", _publish_retained_recovery,
                 install, library, key, identity["build_fingerprint"],
-                _import_baseline(source_root)._rename_noreplace,
+                _import_baseline(control_root)._rename_noreplace,
                 verified_files=verified_files, source_paths=source_paths,
                 verified_sources=core_evidence, staged_evidence=staged_evidence)
     def post_verify(registry, mount):
         return (_update_mount_identity(install) == mount and
                 stock_check("core_post_update_integrity"))
     def commit():
-        return _append_library_history(source_root, udisk_root, "core_update", {
+        return _append_library_history(control_root, udisk_root, "core_update", {
             "result": "verified", "version": APP_VERSION})
     _timed_step(ui, "Scoped core publication and verification", components.publish,
                 _core_api(), udisk_root, install, source_root, prior, replacement,
@@ -4290,6 +4296,12 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
         "scripts/stock-first-ui.py", "scripts/stock-first-reference.py",
         "scripts/integrity/stock-baseline.py", "scripts/integrity/stock-integrity-check.py",
     }
+    reusable_controls = (controls - {"scripts/stock-first-bootstrap.py"}) & set(SOURCE_COMPONENTS)
+    present_controls = {source for source in reusable_controls
+                        if os.path.lexists(os.path.join(source_root, *source.split("/")))}
+    if present_controls and present_controls != reusable_controls:
+        raise RuntimeError("The modular execution environment is incomplete.")
+    reuse_controls = bool(reusable_controls) and not discover and not present_controls
     paths, stamps, verified_bytes, size, captured_size = {}, {}, {}, 0, 0
     for source, target in SOURCE_COMPONENTS.items():
         staged = os.path.join(source_root, *source.split("/"))
@@ -4333,7 +4345,8 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
                 os.close(fd)
             paths[source] = staged
         else:
-            if discover or source in controls or not prior or prior["sha256"] != source_digests[source]:
+            if (discover or (source in controls and not reuse_controls) or
+                    not prior or prior["sha256"] != source_digests[source]):
                 raise RuntimeError("A required modular core component is missing.")
             path = os.path.join(install, *target.split("/"))
             reject_symlink_components(path)
@@ -4342,12 +4355,45 @@ def _modular_core_sources(source_root, install, source_digests, expected_digest)
             size += os.lstat(path).st_size
     if discover and hashlib.sha256(canonical(sorted(source_digests.items()))).hexdigest() != expected_digest:
         raise RuntimeError("The modular core inventory differs from the approved release.")
+    installed_evidence = None
+    control_root = source_root
+    if reuse_controls:
+        # Verify the exact installed execution environment before importing it.
+        # Its identities can also be reused by the locked core transaction.
+        control_root = install
+        mount = _update_mount_identity(install)
+        installed_evidence = {"mount": mount, "files": {}, "recovery_bytes": {},
+                              "recovery_bytes_size": 0}
+        with _OwnedTreeReader(install) as reader:
+            for source in sorted(reusable_controls):
+                target = SOURCE_COMPONENTS[source]
+                entry = entries[target]
+                if entry["mode"] != 0o700:
+                    raise RuntimeError("An installed execution component has an unsafe mode.")
+                limit = min(2 * 1024 * 1024, 16 * 1024 * 1024 - captured_size)
+                stamp, data = reader.read(target, entry["mode"], source_digests[source],
+                                          capture=True, capture_limit=limit)
+                installed_evidence["files"][target] = (entry["sha256"], stamp)
+                if data is not None:
+                    captured_size += len(data)
+                    path = paths[source]
+                    verified_bytes[path] = (entry["sha256"], stamp, data)
+                    if target in RECOVERY_SUPPORT:
+                        installed_evidence["recovery_bytes"][target] = (entry["sha256"], stamp, data)
+                        installed_evidence["recovery_bytes_size"] += len(data)
+                stamps[paths[source]] = stamp
+        if _update_mount_identity(install) != mount:
+            raise RuntimeError("The installed execution environment mount changed.")
     def validate_sources():
+        if installed_evidence and _update_mount_identity(install) != installed_evidence["mount"]:
+            raise RuntimeError("The installed execution environment mount changed.")
         for path, stamp in stamps.items():
             reject_symlink_components(path)
             if _registry_file_stamp(os.lstat(path)) != stamp:
                 raise RuntimeError("A staged modular core component changed during preflight.")
     validate_sources.verified_bytes = verified_bytes
+    validate_sources.control_root = control_root
+    validate_sources.installed_evidence = installed_evidence
     return paths, size, validate_sources, source_digests
 
 
@@ -4382,20 +4428,22 @@ def _update_modular_core_locked(source_root, udisk_root, install, system_root,
         raise RuntimeError("Resume the pending transaction from independent recovery first.")
     paths, size, validate_sources, source_digests = _modular_core_sources(
         source_root, install, source_digests, expected_component_digest)
+    control_root = validate_sources.control_root
+    validate_sources()
     recovery = _validate_recovery_package(
         source_root, check_syntax=True, source_digests=source_digests,
         source_metadata_verified=True, staged_evidence=validate_sources.verified_bytes)
-    identity = _live_firmware_identity(source_root, system_root, protected_only=True)
+    identity = _live_firmware_identity(control_root, system_root, protected_only=True)
     preflight = automatic_preflight(udisk_root, source_root, system_root=system_root,
                                     verified_identity=identity, verified_package=(None, size))
     own_logger = logger is None
     if own_logger:
-        ui_module = _load_ui(source_root)
+        ui_module = _load_ui(control_root)
         ui = ui or ui_module.TerminalUI()
         logger = ui_module.DiagnosticLogger(_diagnostic_root(udisk_root))
     try:
         session = ScopedStockCheckSession(
-            source_root, source_digests["scripts/integrity/stock-integrity-check.py"],
+            control_root, source_digests["scripts/integrity/stock-integrity-check.py"],
             validate_sources.verified_bytes)
         validate_sources()
         return _update_core_scoped(

@@ -1,3 +1,13 @@
+## v91 installation and v92 focused correction
+
+The authorized v91 update ran once and reached the ready menu in 96.258 s.
+Scoped native guards and read-only identity/readiness checks passed. No feature
+cycles or repeat installation ran. Seven focused offline checks passed for
+sparse control staging, live ownership and digest rejection, compiled bootstrap
+reuse, duplicate metadata rejection and recovery consistency. Canonical release
+packaging and manifest verification passed. HFR remains 2/3 for this maintenance
+assignment.
+
 ## v90 update and v91 focused verification
 
 One authorized v90 update completed in 97.937 s. Native readiness and the

@@ -87,14 +87,19 @@ class ModularReleaseTests(unittest.TestCase):
         bootstrap = "scripts/stock-first-bootstrap.py"
         unchanged = "scripts/unchanged.py"
         changed = "scripts/changed.py"
-        mapping = {bootstrap: "bin/stock-first-bootstrap.py", unchanged: unchanged, changed: changed}
-        body = ("APP_VERSION = '0.3.85-dev'\nSOURCE_COMPONENTS = " + repr(mapping)).encode()
-        bodies = {bootstrap: body, unchanged: b"unchanged", changed: b"new"}
+        control = "scripts/stock-first-reference.py"
+        mapping = {bootstrap: "bin/stock-first-bootstrap.py", unchanged: unchanged,
+                   changed: changed, control: control}
+        body = ("APP_VERSION = '0.3.85-dev'\nSOURCE_COMPONENTS = " + repr(mapping) +
+                "\nRECOVERY_STORE = 'approved-recovery-v88'\nRECOVERY_SUPPORT = ()\n").encode()
+        bodies = {bootstrap: body, unchanged: b"unchanged", changed: b"new", control: b"control"}
         class FixtureCore(Core):
             SOURCE_COMPONENTS = mapping
             @staticmethod
-            def _package_literals(_tree, _names):
-                return {"APP_VERSION": Core.APP_VERSION, "SOURCE_COMPONENTS": mapping}
+            def _package_literals(tree, names):
+                import ast
+                return {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
+                        if isinstance(node, ast.Assign) and node.targets[0].id in names}
         files = {path: mod.digest(data) for path, data in bodies.items()}
         files["development-install.sh"] = mod.digest(b"launcher")
         manifest = {"schema": 1, "component": "core", "version": Core.APP_VERSION,
@@ -104,15 +109,24 @@ class ModularReleaseTests(unittest.TestCase):
             install = Path(root) / "install"
             install.mkdir()
             (install / Core.REGISTRY_NAME).write_text(json.dumps({"features": {Core.CORE_FEATURE_ID: {
-                "owned_paths": [{"path": unchanged, "sha256": files[unchanged]}]}}}))
+                "owned_paths": [{"path": p, "sha256": files[p]} for p in (unchanged, control)]}}}))
             by_source = {bootstrap: body, changed: b"new"}
             def get(url, _limit):
                 return by_source[url.split("/" + "a" * 40 + "/", 1)[1]]
             with mod.prepare_core(str(install), FixtureCore,
-                                  {"commit": "a" * 40, "manifest": manifest}, get=get) as stage:
+                                  {"commit": "a" * 40, "manifest": manifest}, get=get) as (stage, validation):
                 self.assertEqual((Path(stage) / bootstrap).read_bytes(), body)
                 self.assertEqual((Path(stage) / changed).read_bytes(), b"new")
                 self.assertFalse((Path(stage) / unchanged).exists())
+                self.assertFalse((Path(stage) / control).exists())
+                self.assertEqual(validation[0], mod.digest(body))
+                self.assertEqual(validation[2]["SOURCE_COMPONENTS"], mapping)
+                with mock.patch.object(mod, "owned_bytes", return_value=body):
+                    incoming = mod.load_incoming(stage, FixtureCore, manifest, validation=validation)
+                    self.assertEqual(incoming._BOOTSTRAP_VALIDATION, (mod.digest(body), validation[2]))
+                    with self.assertRaisesRegex(ValueError, "compiled bootstrap identity"):
+                        mod.load_incoming(stage, FixtureCore, manifest,
+                                          validation=("0" * 64, validation[1], validation[2]))
             expected = sorted((p, d) for p, d in files.items() if p != "development-install.sh")
             self.assertEqual(mod.component_digest(manifest),
                              mod.digest(json.dumps(expected, separators=(",", ":")).encode()))

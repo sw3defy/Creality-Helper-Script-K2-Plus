@@ -776,10 +776,11 @@ def _modular_action(ui, app_root, bootstrap, registry):
             if not ui.confirm("Update only the Helper Script core to the published release? "
                               "Installed add-ons and settings will be preserved."):
                 return
-            with library.prepare_core(app_root, bootstrap, release) as source:
+            with library.prepare_core(app_root, bootstrap, release) as (source, validation):
                 # The incoming bootstrap verifies the sparse source and uses the
                 # existing core transaction. Installed feature payloads stay put.
-                incoming = library.load_incoming(source, bootstrap, release["manifest"])
+                incoming = library.load_incoming(source, bootstrap, release["manifest"],
+                                                 validation=validation)
                 if incoming.APP_VERSION != available:
                     raise ValueError("The incoming core version differs from the release manifest.")
                 digests = {name: digest for name, digest in release["manifest"]["files"].items()
