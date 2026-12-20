@@ -513,6 +513,23 @@ class StockFirstUITests(unittest.TestCase):
                          "disable")
         self.assertIn("Choose one of the listed frontend actions.", output.getvalue())
 
+    def test_github_history_labels_preserve_order_and_reject_unsafe_metadata(self):
+        first, second = "a" * 40, "b" * 40
+        choices = menu_module._github_history_choices([
+            {"sha": first, "commit": {"author": {"date": "2026-12-20T12:34:56Z"}}},
+            {"sha": "invalid"},
+            {"sha": second, "commit": {"author": {"date": "\x1b[31munsafe"}}},
+        ])
+        self.assertEqual(choices, [(first, "2026-12-20 12:34 UTC | " + first[:12]),
+                                   (second, "Date unavailable | " + second[:12])])
+
+    def test_github_backup_menu_accepts_number_and_cancellation(self):
+        ui, output = self.make_ui(("invalid", " 4 "))
+        self.assertEqual(menu_module._github_menu_action(ui), "recover")
+        self.assertIn("4  Browse backup for selective recovery", output.getvalue())
+        ui, _output = self.make_ui(("0",))
+        self.assertIsNone(menu_module._github_menu_action(ui))
+
     def test_yes_variants_and_whitespace(self):
         for answer in ("y", "yes", "Y", "YES", "YeS", "  yes  "):
             ui, output = self.make_ui((answer,))

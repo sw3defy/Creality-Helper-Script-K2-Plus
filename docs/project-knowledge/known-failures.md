@@ -1,3 +1,7 @@
+## Resolved offline — Option 17 setup handoff
+
+The v93 menu saved the repository connection before returning, leaving selection and the first backup to a separate, undisclosed step. The v94 candidate resumes selection and offers the separately confirmed upload. Live GitHub synchronization remains unverified on a user-controlled private repository.
+
 ## v91 update exceeded the limit
 
 The single authorized update took 96.258 s through the ready menu, above the

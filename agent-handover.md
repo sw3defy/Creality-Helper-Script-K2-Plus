@@ -1,3 +1,12 @@
+# Handover — v94 functional completion
+
+- Writer slot released on publication to development/stock-first. The candidate is offline only; installed Core 0.3.90-dev / recovery v93 remains unchanged.
+- Option 17 now provides numbered actions, guided first setup and readable history labels. The existing private Git, encrypted recovery, native protection and independent recovery architecture remains in use.
+- Candidate Core 0.3.91-dev / recovery v94: core-0.3.91-dev.zip, 380032 bytes, SHA-256 41b43db29a0368e29f38f6b0edbced5d887c0a0432aa3acee5962c7f413cc1b4, component digest 8e8cc23b02b5472121409579ab78284d66db8dc3f162bd26f5246d0330a9b970. Preserve v93 and older recovery.
+- Focused offline UI, retained-recovery and native-boundary checks passed; canonical packaging passed. No printer contact, live backup, deployment or hardware action occurred. HFR remains 2/3.
+- Next: separately authorize the exact candidate if desired. Live GitHub sync, external pairing, normal-print Timelapse export and native HelixScreen integration retain their documented approval and safety boundaries.
+- At release the checkout contains the v94 code, focused tests and documentation only. No printer transaction or test process is in progress. The source commit and CI are linked from the development release.
+
 # Handover — v93 migration completed
 
 - Writer slot released on publication to `development/stock-first`. The commit containing this record publishes the migration outcome. Previous HEAD `f0c46944c22b25768bfebf1e3fd42a44d474b493` was clean.

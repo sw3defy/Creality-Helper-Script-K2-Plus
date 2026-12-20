@@ -1,3 +1,7 @@
+## v94 — Option 17 source review
+
+The existing implementation verifies private repository access and retains local history on remote failure. First-time setup previously stopped before selection and upload; the offline candidate now guides those steps and displays numbered actions and bounded history labels. Focused UI and recovery-migration fixtures passed. This is source and offline evidence only. No live credentials, repository upload or printer changes occurred.
+
 ## v93 authorized migration — physical result
 
 One direct v91-to-v93 guarded migration installed Core `0.3.90-dev` / Recovery v93. The approved source, archive and component identities matched. The scoped updater checks passed, native Klipper/Moonraker readiness was confirmed, existing feature versions and states were preserved, and no transaction journals remained. The separately owned Git runtime reported version 2.50.1. No physical feature cycles or hardware operations were performed.

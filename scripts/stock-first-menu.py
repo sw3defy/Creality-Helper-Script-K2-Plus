@@ -987,6 +987,56 @@ def _companion_action(ui, app_root, bootstrap, feature, selected=None):
             ui.status("WARN", _redact_log_line(str(error)))
 
 
+def _github_history_choices(entries):
+    """Display only bounded, validated GitHub commit metadata."""
+    import re
+    if not isinstance(entries, list):
+        raise ValueError("Invalid GitHub backup history.")
+    choices = []
+    for item in entries[:30]:
+        if not isinstance(item, dict):
+            continue
+        sha = item.get("sha")
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+            continue
+        commit = item.get("commit")
+        author = commit.get("author") if isinstance(commit, dict) else None
+        date = author.get("date") if isinstance(author, dict) else None
+        if isinstance(date, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", date):
+            label = date[:16].replace("T", " ") + " UTC"
+        else:
+            label = "Date unavailable"
+        choices.append((sha, label + " | " + sha[:12]))
+    return choices
+
+
+def _github_menu_action(ui):
+    actions = (
+        ("setup", "Set up repository access"),
+        ("backup", "Create and upload backup"),
+        ("history", "View backup history"),
+        ("recover", "Browse backup for selective recovery"),
+        ("automatic", "Configure automatic backups"),
+        ("settings", "Change repository settings"),
+        ("disconnect", "Disconnect GitHub backup"),
+        ("preferences", "Change selected files and encryption"),
+        ("disable", "Disable automatic backups"),
+        ("update", "Update backup service code"),
+    )
+    for number, (_action, label) in enumerate(actions, 1):
+        ui.line("{}  {}".format(number, label))
+    ui.line("0  Return")
+    while True:
+        ui._write("Select an option: ")
+        answer = (ui._read() or "").strip().casefold()
+        if answer in ("", "0", "cancel"):
+            return None
+        for number, (action, _label) in enumerate(actions, 1):
+            if answer in (str(number), action):
+                return action
+        ui.status("WARN", "Choose a listed backup action.")
+
+
 def _github_action(ui, app_root, bootstrap):
     """Manage a private repository connection and the optional owned scheduler."""
     import hashlib
@@ -1018,11 +1068,9 @@ def _github_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         feature = registry["features"].get("github-backup")
         action = "setup"
+        follow_action = None
         if feature:
-            ui.line("GitHub backup actions: setup, backup, history, recover, preferences, automatic, "
-                    "disable, settings, update, disconnect, cancel")
-            action = _read_feature_action(ui, ("setup", "backup", "history", "recover", "preferences",
-                                                "automatic", "disable", "settings", "update", "disconnect"))
+            action = _github_menu_action(ui)
         if action in (None, "cancel"):
             return
         if action == "disable":
@@ -1080,7 +1128,9 @@ def _github_action(ui, app_root, bootstrap):
             if not manifest or not entware.has_git(json.loads(
                     entware._owned_bytes(app_root, manifest)).get("packages")):
                 raise ValueError("Install Option 14 with its Git package first.")
-            ui.line("Enter the HTTPS URL of your private GitHub repository, initialized with a README.")
+            ui.line("Create a private GitHub repository under your account and initialize it with a README.")
+            ui.line("Create a fine-grained token limited to that repository with Contents read/write access.")
+            ui.line("Enter the HTTPS URL of your private GitHub repository.")
             url = ui._read()
             if not url:
                 return
@@ -1120,8 +1170,17 @@ def _github_action(ui, app_root, bootstrap):
                     life.activate(confirm=lambda _message: True)
             ui.status("OK", "Private repository access verified and connection saved. "
                       "No backup uploaded.")
-            return
+            if old_config and "mode" in old_config:
+                return
+            # Continue first-time setup with file selection and the separately
+            # confirmed initial upload. Reload ownership after installation.
+            registry = _read_managed_registry(app_root, bootstrap)
+            feature = registry["features"]["github-backup"]
+            follow_action = "backup"
+            action = "preferences"
         config, client = gh.connection(app_root, bootstrap, registry)
+        if "mode" not in config and action in ("backup", "automatic"):
+            follow_action, action = action, "preferences"
         def save_config(value, enable=False):
             gh.settings(value)
             with service.feature_profile("github-backup"):
@@ -1197,7 +1256,15 @@ def _github_action(ui, app_root, bootstrap):
             if ui.confirm("Save these backup preferences? Readable files will be uploaded only after backup is confirmed."):
                 save_config(value)
                 ui.status("OK", "Backup preferences saved. No configuration uploaded.")
-            return
+                if follow_action:
+                    config = value
+                    action = follow_action
+                    registry = _read_managed_registry(app_root, bootstrap)
+                    feature = registry["features"]["github-backup"]
+                else:
+                    return
+            else:
+                return
         if action == "backup":
             gh.preferences(config, formats)
             if not ui.confirm("Create the selected local backups and upload them to your private GitHub repository?"):
@@ -1220,19 +1287,23 @@ def _github_action(ui, app_root, bootstrap):
             if origin == "local":
                 entries = git.github_history(udisk)
                 commits = [e["commit"] for e in entries]
+                labels = ["Local version {} | {}".format(e["sequence"], e["commit"][:12])
+                          for e in entries]
             elif origin == "local-encrypted":
                 commits = gh.encrypted_history(udisk)
+                labels = ["Encrypted local version {}".format(name) for name in commits]
             else:
                 if not ui.confirm("Read the private GitHub backup history?"):
                     return
                 entries = client.history() if origin == "legacy" else client.history_v2(origin)
-                commits = [item["sha"] for item in entries if isinstance(item, dict) and
-                           isinstance(item.get("sha"), str) and gh.SHA.fullmatch(item["sha"])]
+                choices = _github_history_choices(entries)
+                commits = [sha for sha, _label in choices]
+                labels = [label for _sha, label in choices]
             if not commits:
                 ui.status("INFO", "No backups found in this history.")
                 return
-            for index, commit in enumerate(commits, 1):
-                ui.line("{}  {}".format(index, commit))
+            for index, label in enumerate(labels, 1):
+                ui.line("{}  {}".format(index, label))
             if action != "recover":
                 return
             ui.line("Select a backup number to prepare an Option 20 review, or Enter to cancel.")

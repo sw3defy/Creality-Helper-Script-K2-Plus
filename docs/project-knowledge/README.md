@@ -1,3 +1,7 @@
+## Current functional completion — v94 offline candidate
+
+The installed baseline remains Core 0.3.90-dev / recovery v93. The offline v94 candidate improves the Option 17 setup and history menu. See the [setup guide](../option17-github-backup.md). No printer operation or live repository upload was authorized. The sections below retain historical evidence.
+
 ## v90 installed and v91 memory correction
 
 The single guarded v90 update completed in 97.937 s through the ready prompt,

@@ -1,3 +1,7 @@
+## v94 — Focused Option 17 and migration verification
+
+Offline Linux: numbered backup actions and cancellation, safe history labels, v93-to-v94 retained-recovery migration, and existing native-boundary version checks passed. Canonical modular packaging and manifest checks passed. No full regression, printer operation, live upload or feature cycle ran. HFR remains 2/3 for this maintenance change.
+
 ## v93 guarded migration — physical maintenance record
 
 One authorized direct v91-to-v93 migration completed and returned to the ready menu in 144.736 s from staging start. The normal updater's scoped integrity and recovery guards passed. Native readiness, installed identity, unchanged existing feature states and absence of pending journals were verified. The private Git runtime reported 2.50.1. The migration exceeded 30 s; future Git-based update timing remains unmeasured. No repeated tests or feature cycles ran. HFR remains 2/3 for this maintenance migration.

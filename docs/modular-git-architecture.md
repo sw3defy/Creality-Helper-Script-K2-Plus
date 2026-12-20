@@ -1,3 +1,7 @@
+## Current status — v93 installed, v94 offline
+
+The authorized v91-to-v93 migration completed. Native readiness and the independently owned Git runtime were verified during that migration. A subsequent genuine Git update has not yet been measured. The v94 offline candidate changes the core menu workflow and advances the retained recovery version; it has not been installed. Routine core and feature updates continue to use separate pinned Git checkouts.
+
 # Modular Git architecture
 
 ## Git checkouts — Core 0.3.90-dev / recovery v93
@@ -34,7 +38,7 @@ bundle from verified Entware packages. It does not install Entware globally,
 change `/opt`, or execute package scripts. The runtime has its own ownership
 record and is included in normal uninstall recovery. The private checkout cache
 is retained for review; it contains published source objects, not backups or
-credentials. No physical deployment or target timing was performed for v93.
+credentials. The authorized v93 migration completed in 144.736 s; subsequent Git update timing remains unmeasured.
 
 The sections below describe earlier releases and their migration behavior.
 

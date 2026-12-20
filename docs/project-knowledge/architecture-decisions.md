@@ -1,3 +1,7 @@
+## v94 — Guided GitHub backup workflow
+
+Keep Option 17 on the existing private Git, encrypted recovery and independent GitHub synchronization architecture. Provide numbered actions, guide first-time setup through file selection and separately confirmed upload, and display bounded history labels. Options 14, 19 and 20 retain their independent roles. The candidate uses the existing v93 Git-based core update and preserves retained recovery.
+
 ## v92 sparse execution controls and bootstrap validation
 
 The modular updater uses the installed execution controls when all are unchanged.

@@ -1,3 +1,7 @@
+## Current acceptance boundaries — v94 offline
+
+The v93 migration was completed as recorded in the handover; earlier statements that it is pending are superseded. No genuine subsequent Git update has been measured. Live Option 17 synchronization requires separate owner authorization and a private repository. External pairing and notifications for Options 15–16, Timelapse recording/export during a normal authorized print, and native HelixScreen integration remain pending. Native selective restore remains locked without its exact authorization and safety gates.
+
 ## v93 Git architecture — target acceptance pending
 
 The v91-to-v93 migration and subsequent Git updates have not been performed
