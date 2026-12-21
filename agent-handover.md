@@ -1,6 +1,6 @@
-# Active writer — Codex Option 06 scoped calibration, 21 December 2026
+# Closeout — Codex Option 06 scoped calibration, 21 December 2026
 
-- Writer: Codex. Branch development/stock-first, starting HEAD 05c16172b67fbd9617c096ceabd02e36aacd1ea1; clean worktree, matched origin.
+- Writer slot released on publication. Branch development/stock-first, starting HEAD 05c16172b67fbd9617c096ceabd02e36aacd1ea1; clean worktree, matched origin.
 - Scope: offline implementation of independently owned native measurement/fitting coordinator and scoped persistence, focused safety tests and documentation. No printer contact, physical calibration, native changes, deployment or public activation. Home-Z hold remains active.
 - Source implementation and nine focused Linux checks are complete. Candidate
   0.3.102-dev / v96 has component digest
@@ -11,8 +11,18 @@
   The 1.x layout is now preserved for rollback, and the 2.x layout remains
   strictly checked. Nine direct-Git and nine scoped-calibration checks passed
   in Linux fixtures; package validation passed.
-- Next action: publish correction, verify essential CI and update the two wikis,
-  then release the writer slot. HFR remains 2/3 for this source-only assignment.
+- Published source 4ee3b82f9f6651e9d03c13e397a38cee8ffb2145, tagged as
+  [0.3.102-dev](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.102-dev).
+  [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50906975381)
+  passed after the compatibility fix. Full regression was skipped.
+- GitHub Wiki b7cdb56af27ace47c05861d853a42025c2af6f9f and Web Wiki
+  bf82ac6028547dc097164a073a4c307534703bb5 were updated. The
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50907209643)
+  passed. The checkout has no pending source changes or transactions.
+- HFR remains 2/3 for this source-only assignment. Next action requires separate
+  owner authorization for exact native registration and reload, after the
+  Home-Z incident is resolved. Physical calibration needs separate approval.
+  Option 02 and native selective restoration remain separately documented blockers.
 
 ---
 # Closeout — Codex installed calibration review, 21 December 2026
