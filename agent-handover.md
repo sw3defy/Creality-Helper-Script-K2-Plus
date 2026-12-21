@@ -1,3 +1,28 @@
+# Handover — Core 0.3.95-dev direct Git update completed
+
+- Writer slot released on `development/stock-first`. The authorized source
+  `49eefdffed77c09deff4234abdb72dfc113c3d89` and component digest
+  `e63a52d7c188e49393d7b094ab4aefac1dd0ef59bf7a99ebb51a9492a018e3e4`
+  matched. Recovery v96 is unchanged. No pending transaction or feature refresh.
+- One guarded Option 27 update completed. The native boundary passed; Klipper
+  was ready/standby and Moonraker returned HTTP 200. No hardware commands,
+  restarts, feature cycles or repeated updates ran.
+- Selection through ready menu took 51.075 s, exceeding the 30 s maximum.
+  Selection to confirmation took 8.698 s including the external tag check;
+  confirmation to ready took 42.377 s. Inner costs remain unmeasured. The
+  v94 updater ran the transaction; the v95 source corrections apply to future
+  genuine updates. No speculative candidate was created. HFR remains 2/3.
+- [Result](docs/v95-direct-git-update.md) was published in `74d21c9`.
+  Main README [PR 43](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/43)
+  and Web Wiki [PR 27](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/27)
+  merged. GitHub Wiki `1126649058411eb60eb9b14f75786bb982bf7f33` and release
+  notes were updated. [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50792971243)
+  passed; rendered status pages were checked. The public announcement was updated.
+- No tests or transactions are running. Public installation remains disabled.
+  Next action is owner review of the performance failure before public release.
+
+---
+
 # Handover — Core 0.3.95-dev Git-only candidate
 
 - Writer slot released on `development/stock-first`. Source
