@@ -1312,3 +1312,9 @@ The [single guarded update](../v99-direct-git-update.md) matched the approved
 identity and passed scoped native protection. Update time was 34.465 s and
 standalone startup 3.306 s, both above their limits. Public installation stays
 disabled. The incoming updater has not performed a subsequent update.
+
+## v1.0.0 release preparation
+
+The owner accepted the recorded v99 timing deviations for this release.
+The [release record](../v1.0.0-release.md) preserves the measured limits,
+native protection result, staged asset identity and outstanding approval.

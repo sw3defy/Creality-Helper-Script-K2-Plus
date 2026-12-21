@@ -1,5 +1,12 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## v1.0.0 — staged for release approval
+
+The owner accepted the measured v99 performance deviations. The release
+retains Core 0.3.99-dev / Recovery v96 and direct Git updates. The public
+installer remains disabled pending final approval. See the
+[release record, proposed installation command and limitations](docs/v1.0.0-release.md).
+
 ## Core 0.3.99-dev — installed
 
 Core 0.3.99-dev / Recovery v96 is installed on the development printer. The

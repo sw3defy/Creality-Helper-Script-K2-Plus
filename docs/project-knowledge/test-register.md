@@ -3470,3 +3470,12 @@ shell launch to prompt took 3.306 s. Both limits failed. Native readiness and
 transaction completion passed; CFS mechanical activity was unknown. No full
 regression, feature cycle or hardware test ran. This maintenance installation
 leaves HFR at 2/3. [Phase evidence](../v99-direct-git-update.md).
+
+## v1.0.0 release identity and owner decision
+
+The owner accepted the v99 timing deviations without changing the original
+limits or the physical results. Release packaging checked each source against
+the pinned manifest and the component digest; GitHub reported the matching
+asset size and SHA-256 on the draft. No regression, benchmark, printer
+operation or feature test ran. HFR remains 2/3.
+[Release record](../v1.0.0-release.md).

@@ -57,6 +57,16 @@ No live credentials, repository creation or printer upload during offline work.
 
 # Permanent development rules
 
+## Owner-approved v1.0.0 release deviations
+
+For this release only, the owner accepts the v99 update measurements of
+34.465 s excluding confirmation waits and 36.698 s externally, standalone
+startup of 3.306 s and internal startup of 0.872 s. Scoped native protection
+passed. The 30 s update and 1 s startup limits were exceeded. Keep these
+recorded as accepted deviations, with the original targets available for future
+work. Do not repeat installations or create a performance candidate to
+remeasure them. Public installation requires final owner approval.
+
 ## Protection by design
 
 - Protect native Creality and Moonraker through exact ownership and write

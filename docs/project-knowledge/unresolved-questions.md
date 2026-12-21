@@ -2190,3 +2190,11 @@ Physical installation and scoped native protection passed. The update and
 standalone startup exceeded their mandatory limits. The v99 updater's own
 performance remains unmeasured until a genuine future update. Public release
 approval is pending. [Evidence](../v99-direct-git-update.md).
+
+## v1.0.0 final approval
+
+The stable product release is staged as a draft. Final owner approval is
+required before publication and public installation. The v99 updater's own
+update duration remains unmeasured. External pairing, live private backup,
+normal-print Timelapse export, native HelixScreen and native restoration
+retain their existing gates. [Release record](../v1.0.0-release.md).

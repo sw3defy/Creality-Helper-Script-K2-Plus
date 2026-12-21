@@ -2095,3 +2095,11 @@ explicit operation. [Design](../protection-by-design.md).
 The v99 installation retained direct Git and Recovery v96. No architecture
 change or additional candidate was made during physical acceptance. The v98
 updater performed the transaction, so the v99 updater remains unmeasured.
+
+## v1.0.0 product release
+
+The product tag is separate from independently versioned core and feature
+tags. Retain the verified v99 core, v96 recovery, direct Git architecture,
+stock boundaries and independent recovery. The initial bootstrap uses the
+existing guarded installer and Option 27 establishes direct Git execution.
+Public activation remains a separate owner decision.

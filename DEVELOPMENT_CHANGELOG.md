@@ -232,6 +232,14 @@ The installed v76 baseline is unchanged.
 
 # Development changelog
 
+## v1.0.0 — staged for owner approval
+
+Prepared a product release from the verified Core 0.3.99-dev / Recovery v96
+source. The owner accepted the measured update and startup deviations.
+The direct Git architecture and native protections are unchanged. Public
+installation remains disabled pending final approval.
+[Release record](docs/v1.0.0-release.md).
+
 ## Option 12 offline timelapse and Option 13 preparation - 18 December 2026
 
 - Added a passive, fixed-camera timelapse component and guarded file transaction

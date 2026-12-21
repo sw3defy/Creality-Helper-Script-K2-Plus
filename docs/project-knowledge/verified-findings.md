@@ -4537,3 +4537,12 @@ Scoped native protection passed; read-only checks found Klipper and Moonraker
 ready, print standby and no pending transaction. CFS mechanical activity was
 unknown. The v98 updater took 34.465 s excluding confirmation waits; standalone
 startup took 3.306 s. [Evidence](../v99-direct-git-update.md).
+
+## v1.0.0 staged identity
+
+The release asset was built from the pinned v99 source and every included
+source file matched the core manifest. The component digest remains
+`333cb0418fdbdaa78e86f8ce8a3c5c0bb29fc532d3370547a65fd4c4a1eda4db`.
+The GitHub draft asset is 377845 bytes with SHA-256
+`cf3ab1c7645241d5a33bc4876113ac906f60ab15167d9c738f5d9d4a0620d42c`.
+This is release packaging evidence, with no new printer operation.
