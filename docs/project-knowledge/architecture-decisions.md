@@ -2091,3 +2091,7 @@ native file and mount identities on both sides of the locked transaction.
 Reuse a verified hash only for the same identity; otherwise hash again or fail
 closed. No evidence survives the transaction. Comprehensive audits remain an
 explicit operation. [Design](../protection-by-design.md).
+
+The v99 installation retained direct Git and Recovery v96. No architecture
+change or additional candidate was made during physical acceptance. The v98
+updater performed the transaction, so the v99 updater remains unmeasured.

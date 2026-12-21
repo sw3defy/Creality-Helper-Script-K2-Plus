@@ -1,11 +1,13 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Core 0.3.99-dev — offline candidate
+## Core 0.3.99-dev — installed
 
-The [Git-only candidate](docs/protection-by-design.md) keeps Recovery v96 and
-scopes native verification to the locked operation. Core 0.3.98-dev remains
-installed. Candidate performance and physical acceptance are pending. Public
-installation remains disabled.
+Core 0.3.99-dev / Recovery v96 is installed on the development printer. The
+guarded native checks passed and no transaction remains. The v98 updater took
+**34.465 s** excluding confirmation waits, above 30 s. External selection to
+ready took 36.698 s. Standalone launch to prompt took 3.306 s, above 1 s.
+[Update record](docs/v99-direct-git-update.md). Public installation remains
+disabled. The v99 updater itself remains unmeasured.
 
 ## Core 0.3.98-dev — installed
 

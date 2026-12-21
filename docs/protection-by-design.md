@@ -1,5 +1,9 @@
 # Core 0.3.99-dev — protection by design
 
+Core 0.3.99-dev is now installed. The [physical acceptance](v99-direct-git-update.md)
+passed scoped native protection and failed the update and startup time limits.
+The offline proposal below records the original design rationale.
+
 The installed baseline remains Core 0.3.98-dev / Recovery v96. This Git-only
 candidate retains v96 recovery, independent feature checkouts, ownership
 registration, the transaction journal and the prior verified revision. No

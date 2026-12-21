@@ -2454,3 +2454,10 @@ v96 update path, and the v98 updater remains unmeasured.
 The last observed v96-driven update took 36.205 s against 30 s, and menu
 relaunch took 1.412 s against 1 s. The new updater has not been measured on the
 printer. No physical repeat is authorized. [Evidence](../v98-direct-git-update.md).
+
+## Core 0.3.99-dev — measured acceptance failure
+
+The v98-driven update took 34.465 s excluding confirmation waits, above 30 s.
+Standalone startup took 3.306 s, above 1 s. The update was functional and native
+protection passed. Keep the installation; no repeat or speculative candidate was
+authorized. [Evidence](../v99-direct-git-update.md).

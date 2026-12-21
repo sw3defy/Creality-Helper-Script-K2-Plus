@@ -2183,3 +2183,10 @@ The candidate's direct update and menu timing remain unmeasured. One genuine,
 separately authorized update must establish complete duration and essential
 native readiness. Public installation remains disabled. No additional feature
 acceptance or artificial update is proposed.
+
+## Core 0.3.99-dev — release acceptance
+
+Physical installation and scoped native protection passed. The update and
+standalone startup exceeded their mandatory limits. The v99 updater's own
+performance remains unmeasured until a genuine future update. Public release
+approval is pending. [Evidence](../v99-direct-git-update.md).

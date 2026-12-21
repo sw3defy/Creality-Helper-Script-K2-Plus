@@ -4529,3 +4529,11 @@ digest processing. The correction retains live identity checks, release digest
 validation and rollback. Linux focused fixtures passed for identity invalidation,
 module loading, digest rejection, native guards and Git rollback. No physical
 verification or benchmark ran. [Scope](../protection-by-design.md).
+
+## Core 0.3.99-dev — physical update
+
+The approved source and component digest matched after one guarded update.
+Scoped native protection passed; read-only checks found Klipper and Moonraker
+ready, print standby and no pending transaction. CFS mechanical activity was
+unknown. The v98 updater took 34.465 s excluding confirmation waits; standalone
+startup took 3.306 s. [Evidence](../v99-direct-git-update.md).

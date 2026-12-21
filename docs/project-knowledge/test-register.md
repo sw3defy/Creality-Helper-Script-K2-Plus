@@ -3460,3 +3460,13 @@ Linux Python 3.14.4 with root ownership semantics passed five focused tests in
 in 0.825 s. The first non-root invocation skipped the ownership-gated tests;
 the root run above executed them. No full regression, benchmark, physical
 operation or feature cycle ran. HFR remains 2/3 for this maintenance assignment.
+
+## Core 0.3.99-dev — authorized physical update
+
+One guarded v98-to-v99 update passed identity and scoped native protection.
+The updater reported 34.465 s through the ready menu excluding confirmation
+waits; external selection-to-ready was 36.698 s including prompts. Standalone
+shell launch to prompt took 3.306 s. Both limits failed. Native readiness and
+transaction completion passed; CFS mechanical activity was unknown. No full
+regression, feature cycle or hardware test ran. This maintenance installation
+leaves HFR at 2/3. [Phase evidence](../v99-direct-git-update.md).

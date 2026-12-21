@@ -1305,3 +1305,10 @@ The installed baseline remains 0.3.98-dev / Recovery v96. The candidate uses
 transaction-local native identity evidence and avoids repeated selected-source
 reads. [Correction and limits](../protection-by-design.md). Public installation
 remains disabled; physical acceptance requires separate authorization.
+
+## Core 0.3.99-dev — installed
+
+The [single guarded update](../v99-direct-git-update.md) matched the approved
+identity and passed scoped native protection. Update time was 34.465 s and
+standalone startup 3.306 s, both above their limits. Public installation stays
+disabled. The incoming updater has not performed a subsequent update.

@@ -48,6 +48,14 @@ remained. The available timing partitions do not isolate a specific inner
 bottleneck. No repeated installation or extra regression campaign ran. See
 the [installation record](docs/v94-installation.md).
 
+
+## Core 0.3.99-dev / Recovery v96 — installed
+
+The guarded update matched the approved identity and passed scoped native
+protection. The v98 updater took 34.465 s excluding confirmation waits;
+standalone startup took 3.306 s. Both limits failed. Public installation stays
+disabled. [Update record](docs/v99-direct-git-update.md).
+
 ## Core 0.3.94-dev — direct Git uninstall correction
 
 Option 32 prepares a resumable cleanup plan for verified managed Git state after
