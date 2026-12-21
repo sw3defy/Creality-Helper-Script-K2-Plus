@@ -1,12 +1,10 @@
 # Creality K2 Plus — Helper Script
 
-## Core 0.3.98-dev - development candidate
+## Core 0.3.98-dev - installed
 
-Core 0.3.98-dev / Recovery v96 is a Git-only development candidate. The development printer remains on 0.3.96-dev / Recovery v96, whose 35.107 s update exceeded the 30 s limit. The candidate removes a duplicate core manifest download and initializes the runtime site once before operation dispatch. The v97 prerelease was withdrawn after a dispatch issue was found. Printer performance remains unmeasured. Public installation is disabled. [Release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.98-dev) | [Correction](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v98-final-performance.md).
+Core 0.3.98-dev / Recovery v96 is installed on the development printer. Scoped native protection passed and Klipper and Moonraker were ready. The v96 updater took 36.205 s through the ready menu excluding confirmation waits, above the 30 s limit. Menu relaunch took 1.412 s, above 1 s. The v98 updater remains unmeasured. Public installation is disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v98-direct-git-update.md).
 
-## Core 0.3.96-dev - installed
-
-Core 0.3.96-dev / Recovery v96 is installed on the development printer. The guarded native boundary passed, Klipper and Moonraker were ready, and no transaction remained. The update took 35.107 s through the ready menu excluding confirmation waits, exceeding the 30 s limit. The v95 updater ran the transaction; v96 phase timings remain unmeasured. Public installation remains disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v96-direct-git-update.md).
+Previous [v96 update](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v96-direct-git-update.md) took 35.107 s. The v95 updater performed that transaction.
 
 
 ## Earlier direct Git update - 21 December 2026
