@@ -2604,3 +2604,30 @@ The Codex writer slot is active.
 - Review scoped verification and ownership, preserve native protection and
   independent recovery. No full regressions, benchmarks, feature cycles or
   printer access. HFR remains 2/3.
+
+# Handover — Core 0.3.99-dev offline candidate, writer slot released
+
+- Codex completed the offline assignment on `development/stock-first`. The
+  [pinned candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.99-dev)
+  is source `f2580635f9aef7ecd635003eb34a015fd61cb251`, component digest
+  `333cb0418fdbdaa78e86f8ce8a3c5c0bb29fc532d3370547a65fd4c4a1eda4db`.
+  Recovery v96 is unchanged. The source and manifest were pushed; this
+  closeout changes documentation only.
+- Native checks reuse hashes only for matching live file and mount identities
+  inside the locked transaction. Changed identities are rehashed or rejected.
+  Selected source reads and bootstrap digest processing are consolidated.
+  Independent recovery, ownership and live safety gates remain in place.
+- Five focused Linux checks passed in 0.155 s; the affected Git rollback and
+  interrupted-recovery fixture passed in 0.825 s. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50847585018)
+  passed. The full regression job was skipped. HFR remains 2/3.
+- Main README PR #48 and Web Wiki PR #33 merged. GitHub Wiki commit
+  `3487e7eabb08b054a27310676f21d87cfb6dd041`, release notes and issue #20
+  were updated. [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50848101712)
+  passed; the four updated pages returned HTTP 200 with candidate status.
+- No printer contact, physical operation or additional installation occurred.
+  Installed 0.3.98-dev / v96 remains the baseline. Its v96-driven update took
+  36.205 s against 30 s; menu relaunch took 1.412 s against 1 s. The candidate's
+  physical performance and activation remain unverified. Public installation
+  stays disabled. No tests or transactions are running.
+- The writer slot is released on publication of this closeout. The next action
+  is owner authorization of one pinned v99 update and essential native checks.
