@@ -3410,3 +3410,7 @@ source-development assignment.
 One Linux root fixture passed in 0.010 s. It checks reuse of the verified
 reference for firmware identity and rejects an identity request without that
 reference. No physical test or benchmark ran. The maintenance HFR remains 2/3.
+
+[Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50799202461)
+passed release-manifest, native protection, direct Git rollback and owned
+uninstall recovery checks. The full regression job was not run.

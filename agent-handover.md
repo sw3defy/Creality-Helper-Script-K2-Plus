@@ -1,12 +1,24 @@
-# Handover — Codex direct Git performance correction in progress
+# Handover — Core 0.3.96-dev Git-only proposal
 
-- Writer slot claimed by Codex on `development/stock-first` at
-  `17c5680069ce7cefa68f69fd83473eb95749e898`.
-- Offline work only. Installed baseline is 0.3.95-dev / Recovery v96.
-  No printer contact, deployment, repeated tests or hardware actions.
-- Review confirmed duplicate approved-reference and selected-module reads.
-  Preserve native checks and independent recovery; add lightweight phase timings
-  where the existing 51.075 s evidence cannot isolate costs.
+- Writer slot released on `development/stock-first`. Candidate source
+  `2364de267ac7d565ff0fa7a6d4bec02aaa6e7418`, component digest
+  `26d01c9c87a39e0e3a57837ec7030e8c75e3890311a222c69f6f86ff8bde7ee4`.
+  Recovery v96 remains unchanged. The installed baseline is 0.3.95-dev / v96.
+- The source reuses the verified reference for firmware identity and records
+  bounded direct Git phase timings. Live native checks and rollback remain.
+  The last physical update took 51.075 s against 30 s; the candidate's actual
+  improvement and inner bottleneck costs remain unmeasured.
+- The focused reference fixture passed in 0.010 s. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50799202461)
+  passed. The [Git-only release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.96-dev)
+  and GitHub Wiki commit `bb8aa425e06c5852a6e7a3232238f5a99867147b` are published.
+  [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50799591808)
+  passed and the updated pages returned HTTP 200.
+- Changes cover the direct updater, menu timing, version and core manifest,
+  focused fixture, release proposal, README, changelog and project knowledge.
+  No printer contact, deployment, hardware action or full regression ran.
+  No tests or transactions are running. No other changes are pending.
+- Next action is owner review of the [release proposal](docs/final-release-proposal.md).
+  Public installation remains disabled. No physical update is authorized.
 
 ---
 
