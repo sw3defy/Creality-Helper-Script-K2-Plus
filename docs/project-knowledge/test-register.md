@@ -3354,3 +3354,10 @@ isolated Linux checkout (0.973 s). The source implementation was unchanged.
 [CI 50555863455](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50555863455)
 passed 730 tests on Python 3.9.25 and 3.15.2, one skip each, in 74.319 s and
 81.774 s. The published v90 asset and tag matched the verified identities.
+## v95 — focused offline maintenance checks
+
+Linux Python 3.9 focused Git checkout and changed-byte rejection, native
+transaction identity invalidation, and v94-to-v95 retained recovery checks passed.
+The first recovery fixture used an obsolete version and was corrected to the
+actual preceding version. No full regression or physical test ran. HFR remains
+2/3 for this maintenance change.

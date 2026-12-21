@@ -2041,3 +2041,10 @@ Reuse bounded verified component bytes and approved reference data only while
 the corresponding live file and mount identities match. Keep independent
 recovery verification and live native pre/post guards. See
 [the scope](../modular-update-overhead-v90.md).
+## v95 — verify changed bytes at use
+
+Pinned Git checkouts remain isolated. Release bytes are SHA-256 verified when
+consumed rather than prehashed as a second Git pass. Core native inventory
+checks may reuse a digest only for the same live file and mount identity within
+the locked transaction. Changes trigger hashing, and full audits remain separate.
+Recovery retains independent versioned bundles and verified source identities.

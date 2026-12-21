@@ -363,6 +363,21 @@ class ScopedArchitectureTests(unittest.TestCase):
             self.assertEqual(checker._transaction_code_evidence(cache, rom, (1, 3))["previous"], {})
             self.assertIsNone(checker._transaction_code_evidence(cache, rom, None))
 
+            # Core-only transactions also reuse unchanged configuration identities,
+            # but a live change must still be hashed and included in the inventory.
+            first = checker._transaction_code_evidence({}, rom, (1, 2))
+            first["scope"] = "core"
+            checker.collect(str(root), {}, code_evidence=first)
+            cache = {"identity": (1, 2), "files": first["next"]}
+            self.assertIn(str(config), cache["files"])
+            config.write_bytes(b"changed")
+            second = checker._transaction_code_evidence(cache, rom, (1, 2))
+            second["scope"] = "core"
+            actual = {}
+            checker.collect(str(root), actual, code_evidence=second)
+            self.assertEqual(second["reused"], 1)
+            self.assertEqual(actual[str(config)]["sha256"], hashlib.sha256(b"changed").hexdigest())
+
     @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0, "root-owned menu fixture")
     def test_menu_metadata_rejects_pending_journal_and_symlinks(self):
         with tempfile.TemporaryDirectory() as temporary:

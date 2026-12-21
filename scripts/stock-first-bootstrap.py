@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.91-dev"
+APP_VERSION = "0.3.92-dev"
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
@@ -1985,7 +1985,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v94"
+RECOVERY_STORE = "approved-recovery-v95"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-core-components.py",
@@ -2989,7 +2989,7 @@ def display_information(stock_integrity="UNKNOWN", verified_identity=None):
 
 
 def automatic_preflight(udisk_root, source_root, system_root="/",
-                        verified_identity=None, verified_package=None):
+                        verified_identity=None, verified_package=None, operation_scoped=False):
     import shutil
     verified_identity = verified_identity or _live_firmware_identity(
         source_root, system_root)
@@ -3002,15 +3002,20 @@ def automatic_preflight(udisk_root, source_root, system_root="/",
     state = detect_printer_state()
     if state not in ("STANDBY", "IDLE", "COMPLETE", "CANCELLED"):
         raise RuntimeError("The printer operating state could not be verified as safe.")
-    try:
-        ip_address = detect_ip_address()
-    except Exception:
-        ip_address = "UNKNOWN"
-    try:
-        cfs = detect_cfs_hardware()
-    except Exception:
-        cfs = {"status": "UNKNOWN", "units": "UNKNOWN",
-               "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
+    ip_address = "UNKNOWN"
+    cfs = {"status": "UNKNOWN", "units": "UNKNOWN",
+           "filament_slots": "UNKNOWN", "api": "UNAVAILABLE"}
+    if not operation_scoped:
+        # These display-only facts do not authorize a core update. Keep the
+        # live printer-state and firmware gates above for every operation.
+        try:
+            ip_address = detect_ip_address()
+        except Exception:
+            pass
+        try:
+            cfs = detect_cfs_hardware()
+        except Exception:
+            pass
     # Only the mapped components are staged or retained. Do not traverse an
     # arbitrary checkout, extracted documentation or unrelated user files.
     if verified_package is not None:

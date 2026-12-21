@@ -1,6 +1,6 @@
-## Current development — Core 0.3.91-dev / recovery v94
+## Current development — Core 0.3.92-dev / recovery v95
 
-Core 0.3.90-dev / recovery v93 remains installed. The offline v94 candidate improves Option 17 setup and backup history navigation. It preserves independent Git updates, native files and recovery. No printer deployment or live GitHub backup was performed.
+Core 0.3.91-dev / recovery v94 remains installed. The offline v95 candidate removes duplicate Git and native verification work within guarded transactions and pins the corrected private Git zlib for new installations. Native files and independent recovery remain protected. No printer deployment or live GitHub backup was performed.
 
 [Option 17 setup](docs/option17-github-backup.md) · [Git architecture](docs/modular-git-architecture.md). Public installation remains disabled.
 

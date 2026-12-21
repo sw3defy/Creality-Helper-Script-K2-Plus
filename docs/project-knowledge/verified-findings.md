@@ -4422,3 +4422,10 @@ Source review found repeated hashing of staged components, installed recovery
 sources and approved references. The candidate reuses transaction-bound
 evidence with live identity checks. No target timing was measured. See
 [the correction](../modular-update-overhead-v90.md).
+## v95 offline performance correction
+
+Source review confirms the former Git path hashed selected blobs before reading
+them again. The candidate verifies consumed bytes at use and reuses live native
+file identities across the locked pre/post checks. Focused Linux Git checkout,
+native identity invalidation and retained-recovery migration checks passed.
+No printer contact or v95 performance measurement occurred.

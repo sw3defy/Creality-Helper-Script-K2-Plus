@@ -121,13 +121,16 @@ class ModularReleaseTests(unittest.TestCase):
                                  "sha256": first["manifest"]["files"][src]}
                                 for src, dst in core.SOURCE_COMPONENTS.items()]}}}
             with store.lock():
-                with mock.patch.object(store, "_hash_blobs", wraps=store._hash_blobs) as hashed:
-                    repo, selection, _ = store.open("core", first, mod, core,
-                        registry=initial_registry, install=str(installed))
-                    self.assertEqual(hashed.call_args.args[1], set())
+                repo, selection, _ = store.open("core", first, mod, core,
+                    registry=initial_registry, install=str(installed))
                 store.committed(repo, first["commit"])
                 self.assertEqual(store.read(repo, selection, "scripts/example.py",
                                             mod.digest(b"first"))[1], b"first")
+                example = Path(repo) / "scripts/example.py"
+                example.write_bytes(b"tampered")
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    store.read(repo, selection, "scripts/example.py", mod.digest(b"first"))
+                example.write_bytes(b"first")
                 self.assertIsNone(store._run(repo, "cat-file", "-e", unrelated, check=False))
                 unchanged = os.stat(Path(repo) / "scripts/stock-first-bootstrap.py").st_ino
                 (source / "scripts/example.py").write_bytes(b"second")

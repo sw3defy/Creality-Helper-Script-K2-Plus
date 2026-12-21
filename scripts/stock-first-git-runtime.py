@@ -5,11 +5,13 @@ The Entware packages are read as data. No package scripts run and /opt is
 never installed or mounted. The runtime is owned by a separate feature.
 """
 import hashlib
+import io
 import json
 import os
 import platform
 import re
 import subprocess
+import tarfile
 
 OWNER = "git-runtime"
 FEED = "https://bin.entware.net/armv7sf-k3.2/"
@@ -20,6 +22,12 @@ EXTRA = {
     "ca-certificates": ("ca-certificates_20260816-2_all.ipk", 115905, "6feef505deb8967cef2621fadde5185b6dbd9fbc0a60e82e55feeba676ff4267"),
 }
 BASE = ("libgcc", "libc", "libssp", "libpthread", "librt", "zlib", "libopenssl", "git")
+OLD_ZLIB_PACKAGE = "384d1850d83df086d6f5cc34952ebb4c8dcab55fc452db490d0e7a8064abc509"
+ZLIB_URL = ("https://deb.debian.org/debian/pool/main/z/zlib/"
+            "zlib1g_1.2.13.dfsg-1_armel.deb")
+ZLIB_PACKAGE_SIZE = 73580
+ZLIB_PACKAGE_SHA = "e048eb368e45058d2a62449e8a967a4cb336c7af05c9075a9bbd1107c38f627a"
+ZLIB_SHA = "af340d9ad1063e7e008edfec063910b0bdbb5f0755ea2e5c7d04933e2fe6a0c1"
 LIBS = ("ld-linux.so.3", "libc.so.6", "libpthread.so.0", "libgcc_s.so.1",
         "libz.so.1", "libssl.so.3", "libcrypto.so.3", "libcurl.so.4",
         "libnghttp2.so.14", "libnss_dns.so.2", "libnss_files.so.2",
@@ -41,6 +49,52 @@ def _arm_elf(data):
             and int.from_bytes(data[18:20], "little") == 40)
 
 
+def _extract_zlib(deb):
+    """Read the one pinned library without installing or executing Debian code."""
+    if len(deb) != ZLIB_PACKAGE_SIZE or _sha(deb) != ZLIB_PACKAGE_SHA or deb[:8] != b"!<arch>\n":
+        raise ValueError("The pinned private zlib package differs.")
+    offset, payload = 8, None
+    while offset < len(deb):
+        header = deb[offset:offset + 60]
+        if len(header) != 60 or header[58:] != b"`\n":
+            raise ValueError("Invalid private zlib package header.")
+        size = int(header[48:58].strip())
+        end = offset + 60 + size
+        if size < 0 or end > len(deb):
+            raise ValueError("Invalid private zlib package member.")
+        if header[:16].strip().rstrip(b"/") == b"data.tar.xz":
+            if payload is not None:
+                raise ValueError("Duplicate private zlib data archive.")
+            payload = deb[offset + 60:end]
+        offset = end + size % 2
+    if payload is None:
+        raise ValueError("The private zlib data archive is missing.")
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:xz") as archive:
+        members = [m for m in archive.getmembers()
+                   if m.name == "./lib/arm-linux-gnueabi/libz.so.1.2.13"]
+        if len(members) != 1 or not members[0].isfile() or members[0].size != 132752:
+            raise ValueError("The pinned private zlib member is invalid.")
+        data = archive.extractfile(members[0]).read(132753)
+    if _sha(data) != ZLIB_SHA or not _arm_elf(data):
+        raise ValueError("The pinned ARM private zlib differs.")
+    return data
+
+
+def _download_zlib(certificates):
+    import ssl
+    import urllib.request
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            raise ValueError("The pinned private zlib source redirected.")
+
+    context = ssl.create_default_context(cadata=b"\n".join(certificates).decode("ascii"))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect(),
+                                        urllib.request.HTTPSHandler(context=context))
+    with opener.open(ZLIB_URL, timeout=30) as response:
+        return _extract_zlib(response.read(ZLIB_PACKAGE_SIZE + 1))
+
+
 def payloads(entware, download):
     """Extract only the fixed Git runtime and CA bundle from pinned packages."""
     pins = dict(entware.PACKAGES, **EXTRA)
@@ -48,6 +102,8 @@ def payloads(entware, download):
     found = {}
     certificates = []
     for package in BASE + tuple(EXTRA):
+        if package == "zlib":
+            continue
         filename, size, expected = pins[package]
         raw = download(filename, size)
         if len(raw) != size or _sha(raw) != expected:
@@ -73,8 +129,11 @@ def payloads(entware, download):
         if package == "ca-certificates":
             certificates = [data for name, data in sorted(files.items())
                             if name.startswith("opt/etc/ssl/certs/") and name.endswith(".crt")]
-    if set(found) != wanted or not certificates or any(
+    if "opt/lib/libz.so.1" in found or not certificates or any(
             b"-----BEGIN CERTIFICATE-----" not in data for data in certificates):
+        raise ValueError("The pinned Git runtime is incomplete.")
+    found["opt/lib/libz.so.1"] = _download_zlib(certificates)
+    if set(found) != wanted:
         raise ValueError("The pinned Git runtime is incomplete.")
     content = dict(found)
     content.update(WRAPPERS)
@@ -84,8 +143,9 @@ def payloads(entware, download):
     for name, data in content.items():
         mode = 0o700 if name in WRAPPERS or name in BINARIES or name == "opt/lib/ld-linux.so.3" else 0o600
         result[prefix + name] = (data, _sha(data), mode)
-    manifest = (json.dumps({"schema": 1, "packages": {name: pins[name][2]
-                for name in BASE + tuple(EXTRA)},
+    package_hashes = {name: pins[name][2] for name in BASE + tuple(EXTRA)}
+    package_hashes["zlib"] = ZLIB_PACKAGE_SHA
+    manifest = (json.dumps({"schema": 1, "packages": package_hashes,
                 "files": {p[len(prefix):]: v[1] for p, v in result.items()}},
                 sort_keys=True, separators=(",", ":")) + "\n").encode()
     result[prefix + "manifest.json"] = (manifest, _sha(manifest), 0o600)
@@ -169,6 +229,11 @@ def installed(core, root, registry):
                 or not set(BINARIES).union(WRAPPERS, ("etc/ca-bundle.crt",),
                     ("opt/lib/" + name for name in LIBS)).issubset(manifest["files"])):
             raise ValueError("The private Git runtime manifest is invalid.")
+        zlib_pin = manifest["packages"].get("zlib")
+        if (zlib_pin not in (OLD_ZLIB_PACKAGE, ZLIB_PACKAGE_SHA) or
+                (zlib_pin == ZLIB_PACKAGE_SHA and
+                 manifest["files"].get("opt/lib/libz.so.1") != ZLIB_SHA)):
+            raise ValueError("The private Git runtime zlib identity is invalid.")
         for name, digest in manifest["files"].items():
             path = prefix + name
             entry = entries[path]

@@ -620,6 +620,10 @@ requested allocation is implemented.
   through the manual workflow. Do not routinely run multiple Python versions,
   benchmarks, or unchanged feature tests. Test changed behavior and its safety
   dependencies when a concrete change or defect warrants it.
+- Routine Git updates verify consumed bytes once against the pinned release and
+  reuse live identity evidence only inside the same locked transaction. Keep
+  native safety, ownership, durability and independent recovery checks intact.
+  Do not repeat accepted tests or run benchmarks to justify routine changes.
 - Report skipped tests separately. Do not claim physical compatibility from offline
   tests. Review the complete diff, Git archive line endings, and archived shell
   syntax before committing.

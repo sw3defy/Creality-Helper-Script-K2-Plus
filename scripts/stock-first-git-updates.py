@@ -230,47 +230,6 @@ class GitStore:
             result[name] = oid
         return result
 
-    def _hash_blobs(self, repo, oids):
-        """Hash Git objects in one streaming process, without retaining payloads."""
-        if not oids:
-            return {}
-        self._ensure_blobs(repo, oids)
-        proc = subprocess.Popen(self._command(repo, "cat-file", "--batch"), env=self._env(),
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL)
-        result = {}
-        try:
-            for oid in sorted(oids):
-                proc.stdin.write((oid + "\n").encode())
-                proc.stdin.flush()
-                header = proc.stdout.readline(128).decode("ascii").strip().split()
-                if len(header) != 3 or header[:2] != [oid, "blob"]:
-                    raise ValueError("Invalid Git blob.")
-                remaining = int(header[2])
-                if not 0 <= remaining <= MAX_BLOB:
-                    raise ValueError("Git blob exceeds the component limit.")
-                digest = hashlib.sha256()
-                while remaining:
-                    block = proc.stdout.read(min(65536, remaining))
-                    if not block:
-                        raise ValueError("Incomplete Git blob.")
-                    digest.update(block)
-                    remaining -= len(block)
-                if proc.stdout.read(1) != b"\n":
-                    raise ValueError("Invalid Git batch response.")
-                result[oid] = digest.hexdigest()
-            proc.stdin.close()
-            if proc.wait(timeout=10):
-                raise ValueError("Git object verification failed.")
-            return result
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
-            proc.stdout.close()
-            if not proc.stdin.closed:
-                proc.stdin.close()
-
     def _ensure_blobs(self, repo, oids):
         """Fetch selected missing objects in one Git request, with no lazy fetches."""
         if not oids:
@@ -306,14 +265,6 @@ class GitStore:
             raise ValueError("Unsafe release source path.")
         candidates = sources | {"core/legacy/" + s for s in sources}
         tree = self._tree(repo, commit, candidates)
-        cache_path = os.path.join(repo, ".git", "stock-first-selection.json")
-        cached = {}
-        if os.path.lexists(cache_path):
-            self.core.secure_file(cache_path, 0o600)
-            with open(cache_path, "rb") as stream:
-                cached = json.loads(stream.read(1024 * 1024), object_pairs_hook=self.core._unique_json_object)
-        known = {(v["path"], v["oid"]): v["sha256"] for v in cached.get("files", {}).values()
-                 if isinstance(v, dict) and set(v) == {"path", "oid", "sha256"}}
         chosen = {}
         for source in sorted(sources):
             expected = manifest["files"][source if component == "core"
@@ -327,15 +278,10 @@ class GitStore:
                 raise ValueError("Git source differs from the release manifest: " + source)
             chosen[source] = {"path": path, "oid": oid, "sha256": expected}
         if install and registry:
-            known.update(self._seed_owned(repo, chosen, component, core, install, registry))
-        needed = {v["oid"] for v in chosen.values() if (v["path"], v["oid"]) not in known}
-        hashes = self._hash_blobs(repo, needed)
-        for source, item in chosen.items():
-            observed = known.get((item["path"], item["oid"]), hashes.get(item["oid"]))
-            if observed != item["sha256"]:
-                raise ValueError("Git source differs from the release manifest: " + source)
-        _private_write(self.core, cache_path, (json.dumps({"commit": commit, "files": chosen},
-            sort_keys=True, separators=(",", ":")) + "\n").encode())
+            self._seed_owned(repo, chosen, component, core, install, registry)
+        # The pinned tree determines paths and object IDs. read() verifies the
+        # actual bytes against the release SHA-256 at their point of use.
+        # Hashing every Git blob here would repeat that work for unchanged files.
         return chosen
 
     def _seed_owned(self, repo, selection, component, core, install, registry):
@@ -349,7 +295,6 @@ class GitStore:
         core_entries = {e["path"]: e for e in features[core.CORE_FEATURE_ID]["owned_paths"]}
         module = features.get("module-" + component, {}) if component != "core" else {}
         module_entries = {e["path"]: e for e in module.get("owned_paths", [])}
-        verified = {}
         proc = subprocess.Popen(self._command(repo, "fast-import", "--quiet", "--done"),
             env=self._env(), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL)
@@ -372,12 +317,10 @@ class GitStore:
                     proc.stdin.write(b"blob\ndata " + str(len(data)).encode("ascii") + b"\n")
                     proc.stdin.write(data)
                     proc.stdin.write(b"\n")
-                    verified[(item["path"], item["oid"])] = item["sha256"]
             proc.stdin.write(b"done\n")
             proc.stdin.close()
             if proc.wait(timeout=30):
                 raise ValueError("The private Git object store could not be initialized.")
-            return verified
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -594,19 +537,26 @@ def update_core(store, repo, selection, release, modular, core, install, ui):
         controls = (CONTROL | set(incoming.RECOVERY_SUPPORT) | refs) & set(old)
         evidence = {}
         components.verify_core(incoming, install, prior, evidence=evidence,
-                               capture_paths=set(changed), only_paths=controls | set(changed))
+                               capture_paths=set(changed),
+                               recovery_paths=(set(incoming.RECOVERY_SUPPORT) | refs) - set(changed),
+                               only_paths=controls | set(changed))
 
-        # Bind only the changed files, recovery support and checker dependencies
-        # to their checked-out identities. The remaining files stay in place.
-        needed = {src for src, dst in mapping.items()
-                  if dst in set(changed) | set(incoming.RECOVERY_SUPPORT) | CONTROL}
-        staged, source_paths = {}, {}
+        # Recovery can read unchanged support from the verified installed tree.
+        # Only changed files and executable checker dependencies need Git bytes.
+        needed = set(changed) | CONTROL
+        staged = {boot_path: (manifest["files"][boot], stamp, data)}
+        source_paths = {}
         for src, dst in mapping.items():
             item = selection.get(src)
             if not item:
                 raise ValueError("A core Git source is missing.")
-            source_paths[dst] = os.path.join(repo, *item["path"].split("/"))
-            if src in needed or dst in needed:
+            if dst in incoming.RECOVERY_SUPPORT and dst not in needed:
+                if dst not in old or old[dst]["sha256"] != digests[src]:
+                    raise ValueError("An unchanged recovery component is not registered.")
+                source_paths[dst] = os.path.join(install, *dst.split("/"))
+            else:
+                source_paths[dst] = os.path.join(repo, *item["path"].split("/"))
+            if dst in needed and src != boot:
                 path, content, identity = store.read(repo, selection, src, digests[src])
                 staged[path] = (digests[src], identity, content)
         # The checker loads these adjacent helpers from its checkout.
@@ -620,7 +570,8 @@ def update_core(store, repo, selection, release, modular, core, install, ui):
             source_digests=digests, source_metadata_verified=True, staged_evidence=staged)
         identity = core._live_firmware_identity(install, "/", protected_only=True)
         preflight = core.automatic_preflight(udisk, install, verified_identity=identity,
-            verified_package=(None, sum(len(proof[2]) for proof in staged.values())))
+            verified_package=(None, sum(len(proof[2]) for proof in staged.values())),
+            operation_scoped=True)
         _ref, library, key, device = core._reference_context(
             install, udisk, "/", preflight, verified_identity=identity)
         if device["build_fingerprint"] != core.load_approved_identity(install)["build_fingerprint"]:
@@ -636,8 +587,9 @@ def update_core(store, repo, selection, release, modular, core, install, ui):
         def stock_check(event):
             # The checker imports adjacent helpers. Recheck their identities at
             # each use, including after publication.
-            for path, (digest, _stamp, _data) in staged.items():
-                core._verified_staged_bytes(path, digest, staged)
+            for target in CONTROL:
+                path = source_paths[target]
+                core._verified_staged_bytes(path, staged[path][0], staged)
             return core.run_checker_file(checker, reference, print_output=False,
                 event=event, operation_scoped=True, session=session) == 0
         if not stock_check("git_core_pre_update_integrity"):
@@ -646,7 +598,7 @@ def update_core(store, repo, selection, release, modular, core, install, ui):
         verified_files.update({p: old[p]["sha256"] for p in refs})
         incoming._publish_retained_recovery(install, library, key, device["build_fingerprint"],
             core._import_baseline(install)._rename_noreplace, verified_files=verified_files,
-            source_paths=source_paths, staged_evidence=staged)
+            source_paths=source_paths, verified_sources=evidence, staged_evidence=staged)
         services = core._affected_core_services(prior, digests)
         def post(_registry, mount):
             return core._update_mount_identity(install) == mount and stock_check("git_core_post_update_integrity")

@@ -435,9 +435,9 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
             # transaction. The live no-follow identity includes ctime and
             # link count; a changed identity takes the descriptor/hash path.
             cached = None
-            presentation = (code_evidence is not None and
-                            code_evidence.get("scope") == "presentation")
-            if code_evidence is not None and (presentation or _native_code_path(child_path)):
+            all_files = (code_evidence is not None and
+                         code_evidence.get("scope") in ("presentation", "core"))
+            if code_evidence is not None and (all_files or _native_code_path(child_path)):
                 cached = code_evidence["previous"].get(child_path)
             if cached is not None:
                 current = (before_child if before_child is not None else
@@ -462,10 +462,10 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
                     raise RuntimeError("Integrity scan file changed during open")
                 entry = _entry_metadata(opened)
                 cached = None
-                presentation = (code_evidence is not None and
-                                code_evidence.get("scope") == "presentation")
+                all_files = (code_evidence is not None and
+                             code_evidence.get("scope") in ("presentation", "core"))
                 eligible = (code_evidence is not None and
-                            (presentation or _native_code_path(child_path)) and opened.st_nlink == 1 and
+                            (all_files or _native_code_path(child_path)) and opened.st_nlink == 1 and
                             None not in opened_identity)
                 if eligible:
                     cached = code_evidence["previous"].get(child_path)
@@ -489,9 +489,10 @@ def _collect_descriptor_children(path, dir_fd, entries, prefix, code_evidence=No
                     raise RuntimeError("Integrity scan file changed while hashing")
                 entry["type"] = "file"
                 entry["sha256"] = checksum
-                # Only ROM-identical code can be reused, and only while its
-                # open descriptor identity remains unchanged in this transaction.
-                if eligible and (presentation or entry == code_evidence["rom"].get(child_path)):
+                # Core transactions may reuse any live digest, including mutable
+                # configuration, only with the same secure descriptor identity.
+                # Ordinary scoped checks retain their narrower ROM-code policy.
+                if eligible and (all_files or entry == code_evidence["rom"].get(child_path)):
                     code_evidence["next"][child_path] = (after_identity, checksum)
             finally:
                 os.close(file_fd)
@@ -1755,6 +1756,11 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     mount_identity = (_active_mount_identity() if operation_scoped and
                       active_cache is not None else None)
     evidence = _transaction_code_evidence(active_cache, rom, mount_identity)
+    if evidence is not None and core_update:
+        # A core transaction never writes native paths. The second pass still
+        # inventories the live tree and hashes every changed file. Only exact
+        # unchanged descriptor identities can reuse the first pass's digest.
+        evidence["scope"] = "core"
     active = {}
     for root in ROOTS:
         if os.path.lexists(root):
@@ -1762,8 +1768,9 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     if evidence is not None:
         if _active_mount_identity() != mount_identity:
             raise RuntimeError("Native mount identity changed during integrity verification")
-        active_cache.clear()
-        active_cache.update(identity=mount_identity, files=evidence["next"])
+        if not core_update:
+            active_cache.clear()
+            active_cache.update(identity=mount_identity, files=evidence["next"])
         print("[SCOPE] Transaction-verified unchanged native code files: {}".format(
             evidence["reused"]))
     elif active_cache is not None:
@@ -1871,7 +1878,12 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
 
     # The complete inventory walk also hashes these protected files.
     actual_inventory = {}
-    collect(CONFIG_ROOT, actual_inventory)
+    collect(CONFIG_ROOT, actual_inventory, code_evidence=evidence if core_update else None)
+    if evidence is not None and core_update:
+        if _active_mount_identity() != mount_identity:
+            raise RuntimeError("Native mount identity changed during configuration verification")
+        active_cache.clear()
+        active_cache.update(identity=mount_identity, files=evidence["next"])
     phase("live configuration inventory")
     active_configs = {path: actual_inventory[path] for path in configs
                       if path in actual_inventory}

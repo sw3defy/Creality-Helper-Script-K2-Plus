@@ -1,6 +1,21 @@
-## Current status — v93 installed, v94 offline
+## Current status — v94 installed, v95 offline
 
-The authorized v91-to-v93 migration completed. Native readiness and the independently owned Git runtime were verified during that migration. A subsequent genuine Git update has not yet been measured. The v94 offline candidate changes the core menu workflow and advances the retained recovery version; it has not been installed. Routine core and feature updates continue to use separate pinned Git checkouts.
+The authorized v94 update completed in 97.723 seconds. The private Git runtime uses Git 2.50.1 and corrected zlib 1.2.13. The v95 candidate is offline. Routine core and feature updates use separate pinned Git checkouts.
+
+## v95 transaction scope
+
+Git selects paths from the pinned tree and verifies the release SHA-256 when
+bytes are used. It no longer streams every selected blob through a separate
+hashing process. Changed core files and checker dependencies are staged once;
+unchanged recovery support can use the live verified installed bytes. The
+native pre/post inventory still checks paths, metadata and changes, reusing
+file hashes only within the locked transaction when the live file and mount
+identities match. Changed files are hashed again. Display-only CFS and network
+queries are omitted from core preflight; live activity and firmware gates remain.
+
+New private Git runtimes use the pinned Debian ARM zlib 1.2.13 library. Existing
+registered runtimes remain untouched. Independent recovery and comprehensive
+audits remain available. Target performance has not been measured for v95.
 
 # Modular Git architecture
 

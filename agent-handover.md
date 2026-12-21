@@ -1,3 +1,10 @@
+# Handover — v95 offline performance candidate
+
+- Writer slot released on publication and successful essential CI on `development/stock-first`. The installed baseline remains Core 0.3.91-dev / Recovery v94. No printer access or deployment occurred.
+- Candidate Core 0.3.92-dev / Recovery v95, source tag `core-v0.3.92-dev`: `core-0.3.92-dev.zip`, 380819 bytes, SHA-256 `f3c52a3c1cbdf21cedc75fb894ad7f7e968142294371b141de94f4858226b784`, component digest `c5446e096d165bbeed0d8b901a33da8e4ceef090ba102bc823085bd3cbc2704b`.
+- Git now verifies consumed bytes at use, native core checks reuse transaction-bound live identities, and unchanged recovery sources are reused by the new updater. The corrected private Git zlib is pinned for new runtimes. Native safety, ownership and recovery guards remain in place.
+- Focused offline Git, native identity and recovery checks passed, as did canonical packaging and pinned zlib extraction. Physical performance remains unmeasured. The installed v94 updater still performs its existing preparation on the first migration; the new updater benefits subsequent operations. Next action is separate owner authorization for physical acceptance.
+
 # Handover — v94 Git update completed
 
 - Writer slot released on publication to `development/stock-first`. Prior HEAD `702a0f20bc99a3384c4a10dedf96f8408d3644e3` was clean. This closeout changes the project records only.
