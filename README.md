@@ -2,18 +2,18 @@
 
 ## Current release preparation — 21 December 2026
 
-**Public installation remains disabled.** Core 0.3.99-dev / Recovery v96 remains installed on the development printer; the revised 22-option interface (Core 0.3.100-dev / Recovery v96) is offline only. The previous v1.0.0 draft is superseded.
+**Public installation remains disabled.** Core 0.3.99-dev / Recovery v96 remains installed on the development printer. Core 0.3.101-dev / Recovery v96 is a source-only functional review, not a released installer. The prior v1.0.0 draft is superseded.
 
-- Option 06 is being revised to **A Better Input Calibration**: one shared Fluidd/Mainsail macro using compatible native Klipper X/Y resonance calibration and automatic saving after successful validation. Preserve Creality's existing calibration, native Moonraker and all unrelated settings. Motion and saving remain gated until compatibility and physical authorization are established.
-- Review all 22 options against their original requirements, including live printer and CFS information and automatic refresh.
-- Research additional genuinely useful Klipper macros against native Creality functionality. Recommendations require owner approval; no additional macro is announced as implemented.
-- After interface and functional review, perform a complete guarded uninstall, fresh installation and physical acceptance, option by option. Existing accepted timing deviations stand; no repeated regression suites or artificial update cycles.
+- The revised 22-option interface, feature review and physical acceptance register are published.
+- **Option 06 — A Better Input Calibration:** native Klipper compatibility review is implemented; automatic calibration and saving remain blocked because the examined public K2 source saves before a wrapper can validate both axis results, installed-source equivalence is unverified, and the motion hold remains active. Existing read-only analysis is retained.
+- Printer/CFS information and refresh require physical acceptance. Additional Klipper macros have been assessed as research only, not approved for installation.
+- After owner approval and resolution of applicable guards, the planned acceptance is a complete guarded uninstall, verification of stock functionality, fresh installation and individual physical feature acceptance. The previously accepted timing deviations stand.
 
-[Current interface](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/helper-script/interface/) · [Calibration development](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/helper-script/improved-shapers-calibrations-k2plus/) · [Final physical acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/final-physical-acceptance.md)
+[Current interface](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/helper-script/interface/) · [Calibration design](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/helper-script/improved-shapers-calibrations-k2plus/) · [Advanced macro assessment](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/helper-script/advanced-macro-assessment/) · [Functional review](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/final-functional-review.md) · [Final physical acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/final-physical-acceptance.md)
 
 Earlier release and installation records below are historical, not current installation instructions.
 
-## v1.0.0 — staged for release approval
+## Previous v1.0.0 draft — superseded
 
 The owner accepted the measured v99 performance deviations. The release retains Core 0.3.99-dev / Recovery v96 and direct Git updates. Public installation remains disabled pending final approval. [Release record and proposed installation command](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v1.0.0-release.md).
 
