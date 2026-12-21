@@ -2486,19 +2486,27 @@ The Codex writer slot is active.
   Installed baseline remains v95. Next action is separate owner review of
   the migration candidate. Physical migration and subsequent update timing
   remain unverified. HFR remains 2/3.
-# Handover — Codex v96 update completed, publication in progress
+# Handover - Codex v96 update complete, writer slot released
 
-- Writer slot remains with Codex while release-status documents are published.
-- The single authorized direct Git update selected 0.3.96-dev / Recovery v96,
-  commit 2364de267ac7d565ff0fa7a6d4bec02aaa6e7418. The installed component
-  digest matched the authorized value. Scoped native protection passed,
-  Klipper and Moonraker were ready, and no transaction remained.
-- The ready-menu operation took 35.107 s excluding confirmation waits.
-  Performance failed the 30 s limit. The v95 updater ran this transaction,
-  so the new v96 phase timings were not collected. See the
-  [update record](docs/v96-direct-git-update.md).
+- Branch: development/stock-first. Installation record published at
+  940bd7271ecd95a96343a80db355fe172507b9f6. This closeout changes only
+  agent-handover.md. No staged or untracked work was present before closeout.
+- Installed Core 0.3.96-dev / Recovery v96, source
+  2364de267ac7d565ff0fa7a6d4bec02aaa6e7418. The approved component digest
+  matched. The scoped native guard passed, Klipper and Moonraker were ready,
+  and no transaction or feature refresh remained.
+- The single authorized update took 35.107 s through the ready menu excluding
+  confirmation waits, failing the 30 s limit. The v95 updater executed it, so
+  v96 phase instrumentation remains unmeasured. Relaunch startup was 1.609 s
+  through the prompt. No standalone startup test was repeated.
 - No hardware commands, service restarts, feature cycles or full regression
-  ran. Existing essential CI evidence remains applicable. HFR remains 2/3.
-- Public installation remains disabled. No further deployment or speculative
-  candidate is authorized. Finish documentation publication and release the
-  writer slot.
+  ran. Existing essential CI remains applicable. HFR remains 2/3.
+- Public README PR #44, the prerelease notes, issue #20 and GitHub Wiki
+  7b3230c38bf161cef063f71d0862a7f8eadd2a42 were updated. Web Wiki PR #29
+  merged at 54ebb42fa9b544d2ab943a4a075e104d2e272f0b. Deployment
+  50812535993 passed and the updated pages returned HTTP 200.
+- Public installation remains disabled. No additional candidate or physical
+  operation is authorized. The exact inner bottleneck remains unknown. Use
+  installed phase timings on the next genuine authorized update.
+- Writer slot released on publication of this handover. Next action is owner
+  review of the performance failure and release status.
