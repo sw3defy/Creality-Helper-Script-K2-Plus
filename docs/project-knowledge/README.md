@@ -1,3 +1,7 @@
+## Current baseline - v95 installed
+
+Core 0.3.92-dev / Recovery v95 completed one guarded Git update. Native readiness and scoped protection passed, with no pending transaction. The 132.205 s selection-to-ready time exceeded the 30 s limit. See [the result](../v95-installation.md).
+
 ## Current baseline - v94 installed
 
 The guarded private Git zlib repair and one pinned Git update completed. Core 0.3.91-dev / Recovery v94 is installed. Native readiness and scoped protection checks passed, with no pending journal. The 97.723 s update exceeded the 30 s limit. The repair tool records the corrected pin for the next genuine revision. See the [handover](../../agent-handover.md).

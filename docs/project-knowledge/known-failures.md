@@ -1,3 +1,7 @@
+## v95 migration exceeds the core update limit
+
+The single guarded update took 132.205 s against 30 s. It used the v94 updater, so this does not measure a future v95 Git update. The available trace does not establish phase costs. [Result](../v95-installation.md).
+
 ## Resolved on target - private Git fetch crash
 
 The guarded private zlib replacement completed and the subsequent single v94 Git update succeeded. The original instruction-level cause remains unconfirmed. The installed v94 update took 97.723 s through the ready menu, above the 30 s limit.

@@ -1,10 +1,10 @@
-## Current development — Core 0.3.92-dev / recovery v95
+## Current development - Core 0.3.92-dev / Recovery v95
 
-Core 0.3.91-dev / recovery v94 remains installed. The offline v95 candidate removes duplicate Git and native verification work within guarded transactions and pins the corrected private Git zlib for new installations. Native files and independent recovery remain protected. No printer deployment or live GitHub backup was performed.
+The authorized v94-to-v95 Git update completed on the development printer. Scoped native protection passed, native services were ready and no transaction remained pending. The complete update took **132.205 seconds**, exceeding the **30-second** limit. The migration used the prior updater; future Git update performance remains unmeasured.
 
-[Option 17 setup](docs/option17-github-backup.md) · [Git architecture](docs/modular-git-architecture.md). Public installation remains disabled.
+[Installation result](docs/v95-installation.md) | [Development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.92-dev) | [Git architecture](docs/modular-git-architecture.md) | [Option 17 setup](docs/option17-github-backup.md)
 
-Earlier release notes below are historical.
+Public installation remains disabled. Earlier release notes below are historical.
 
 ---
 

@@ -1,3 +1,7 @@
+## v95 physical update - 21 December 2026
+
+Directly observed: one guarded v94-to-v95 Git update returned to the menu in 132.205 s. Installed version and component metadata matched the approved identity. Scoped native protection and readiness passed, retained recovery remained present, and no transaction was pending. No feature or hardware cycles ran. [Result](../v95-installation.md).
+
 ## v94 - guarded repair and Git update
 
 The private zlib repair completed in 38.018 s. One pinned Option 27 Git update installed Core 0.3.91-dev / Recovery v94 in 97.723 s from selection to ready menu. Native readiness, scoped guards, component metadata, retained recovery and absence of pending journals were confirmed. Checkout open took 12.776 s; the 70.260 s core transaction included 21.067 s of publication. No hardware commands or feature cycles ran.

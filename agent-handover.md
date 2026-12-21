@@ -1,3 +1,12 @@
+# Handover - v95 guarded update completed
+
+- Branch `development/stock-first`; prior HEAD `7a3990269eb647c75e268b1a9ad313d8a692d22e`. The commit containing this record publishes the closeout. No unrelated changes were present.
+- One authorized Option 27 Git update installed Core 0.3.92-dev / Recovery v95. The approved component identity matched. Scoped native protection and native readiness passed, retained recovery was preserved, and no pending journal remained.
+- Selection to ready menu took 132.205 s, above the 30 s maximum. The installed v94 updater drove the migration. Subsequent v95 Git update performance is unmeasured. The controller's noninteractive bootstrap prompt reported 3.629 s; standalone fast-launcher startup was not measured.
+- No feature cycles, native restarts, hardware commands, live backups or external account pairing ran. No test or transaction remains active. HFR stays 2/3 for this maintenance operation.
+- PR #39 merged as `a956ee5b4627cb369691ca1570c296b003e008ad`. GitHub Wiki `14d2d1d86ed73c9f8c1b8767765121bc9530c14e` and Web Wiki `5627b9bb7b55358e12e8bc70c239656ebebaa315` were updated; the Web Wiki deployment passed. The v95 prerelease notes were updated without changing its asset or tag.
+- Writer slot released on publication of this record. Next: review the unresolved performance limit before any further physical update or public release. Public installation remains disabled.
+
 # Handover — v95 offline performance candidate
 
 - Writer slot released on publication and successful essential CI on `development/stock-first`. The installed baseline remains Core 0.3.91-dev / Recovery v94. No printer access or deployment occurred.

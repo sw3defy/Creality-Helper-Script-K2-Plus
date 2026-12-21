@@ -1,3 +1,7 @@
+## Core 0.3.92-dev / Recovery v95 - 21 December 2026
+
+One guarded v94-to-v95 Git update completed in 132.205 s through the ready menu. Scoped native protection and native readiness passed; retained recovery and feature ownership were preserved. The 30 s limit failed. The migration used the prior updater. See [the installation result](docs/v95-installation.md).
+
 ## Core 0.3.91-dev / recovery v94 — guided GitHub backup
 
 Option 17 now presents numbered actions, guides first-time setup through file selection and separately confirmed upload, and labels history entries. The existing private Git and age-encrypted recovery architecture remains in place. The candidate is offline only; v93 remains installed. See the [setup guide](docs/option17-github-backup.md).

@@ -1,3 +1,7 @@
+## v95 performance and release boundary
+
+The 30 s limit remains unverified for the new v95 update path and failed for the v94-to-v95 migration. No subsequent physical update is authorized. Live private GitHub backup, external pairing, normal-print Timelapse export and native HelixScreen integration remain separately gated. Public installation stays disabled.
+
 ## Remaining performance and runtime boundaries
 
 The v94 Git update completed in 97.723 s through the ready menu, above the 30 s limit. No repeat was performed. The original zlib-ng instruction-level fault remains unconfirmed. The corrected private zlib pin must be incorporated in the next genuine core revision.

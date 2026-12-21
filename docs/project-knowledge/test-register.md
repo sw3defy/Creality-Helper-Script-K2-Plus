@@ -1,3 +1,7 @@
+## v95 authorized update - 21 December 2026
+
+One guarded update completed in 132.205 s through the ready menu. Identity, scoped native protection, native readiness, retained recovery and absence of pending journals were confirmed. Performance failed the 30 s maximum. No full regression, feature cycles or hardware tests ran. This maintenance installation does not advance the completed-test-assignment HFR counter, which remains 2/3. [Result](../v95-installation.md).
+
 ## v94 - guarded repair and single Git update
 
 The authorized repair and Option 27 update completed on target. Read-only postchecks confirmed v94 identity, matching component metadata, native readiness, retained recovery, verified private zlib and no pending journal. Selection to ready menu took 97.723 s; the 30 s limit failed. Repair took 38.018 s separately. The next genuine revision must incorporate the existing repair pins. No full suite or repeated installation ran. HFR remains 2/3 for this maintenance operation.
