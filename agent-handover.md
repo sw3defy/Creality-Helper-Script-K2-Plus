@@ -1,3 +1,27 @@
+# Closeout — Codex installed calibration review, 21 December 2026
+
+- Writer slot released on publication. Branch development/stock-first; source
+  6a378c30585252a810f5d32da3ecf40d8a4f3cf1. Only this closeout follows
+  the reviewed source. No staged or untracked project files or transactions remain.
+- The [installed-source review](docs/installed-input-calibration-review.md) used
+  read-only access. Native X/Y fitting and automatic CXSAVE_CONFIG are present
+  on disk. The shared save has no scoped argument or caller checkpoint and can
+  rewrite includes. Loaded bytecode identity and physical calibration remain
+  unverified. No configuration, service or hardware changes occurred.
+- Option 06 and the Home-Z hold remain blocked. The 22-option menu is retained.
+  No candidate was rebuilt, no public installer was enabled, and no tests or
+  physical operations were run. HFR remains 2/3.
+- GitHub Wiki 6eec4d42e72b93e98795db72f4c98fdd2bd6cf3e; Web Wiki
+  b408a1e283fdc37b574c6fdcc4647fe8ffdf5f2d. The
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50894779671)
+  passed. The source change is documentation only; CI was intentionally skipped.
+- Next action: establish a supported scoped native save/validation contract or
+  review an independently owned coordinator with equivalent transaction and
+  recovery guarantees. Do not approve calibration or physical acceptance while
+  the safety hold and save boundary remain unresolved.
+
+---
+
 # Active writer — Codex installed calibration review, 21 December 2026
 
 - Writer: Codex. Branch `development/stock-first`; starting HEAD `d44210af28532935f7d5e20fa534725e2b1f3226`. The checkout was clean and matched origin.
