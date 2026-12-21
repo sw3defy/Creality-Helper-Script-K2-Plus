@@ -1,3 +1,7 @@
+[Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50889266690)
+passed on source `a9000c6`. The full regression job was skipped as requested.
+[Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50889865280)
+passed. No physical acceptance was performed.
 ## Final functional review — focused offline checks
 
 Linux Python 3.14.4 ran 12 focused checks for menu refresh, blocked calibration,

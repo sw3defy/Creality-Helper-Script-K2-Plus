@@ -1,10 +1,11 @@
-# Active writer — Codex final functional review, 21 December 2026
+# Closeout — Codex final functional review, 21 December 2026
 
-- Writer: Codex. Branch `development/stock-first`, starting HEAD `4325ae2e088376808259e88cd46b713c9d7c83df`. The checkout was clean and tracking origin when claimed.
-- Scope: offline feature review, menu corrections, desktop installer and macro-value research. No printer contact, hardware operations, public installer or release asset. Existing Home-Z hold remains active.
-- Installed baseline remains 0.3.99-dev / v96. The 22-option review is complete. Option 06 remains blocked because the public native command saves before wrapper validation. Twelve focused offline checks and the exact confirmation check passed.
-- Source-only candidate 0.3.101-dev / v96, component digest `f926f9d05d476c41f07d0d524ac66dd51c996b2a9cd89d012a756673af605f16`. Next action is publish source, verify essential CI and synchronize both wikis, then release the writer slot.
-
+- Writer slot released on publication of this closeout. Branch `development/stock-first`; source `a9000c6aa4633d05e64ec044d00029fbfd4a6daa`. Only this closeout and the CI record follow the source commit. No staged or untracked project files or running transactions are expected.
+- Core 0.3.101-dev / Recovery v96 is source-only, component digest `f926f9d05d476c41f07d0d524ac66dd51c996b2a9cd89d012a756673af605f16`. Installed baseline remains 0.3.99-dev / v96. No printer contact, hardware action, native change, installation or public asset.
+- [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50889266690) passed native protection, release manifests and owned Git recovery. Full regression was skipped. Twelve focused offline checks and one exact-confirmation check passed.
+- GitHub Wiki commit `b0dc92d4b3687d224e88fd74d398350624830d98`; Web Wiki commit `e1ff29c609b9deb6ba0477ce8fe181699bbd8c25`. [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50889865280) passed; interface, preview and review pages returned HTTP 200.
+- Option 06 remains blocked. The public K2 native command saves before wrapper validation, and installed source equivalence is unverified. The Home-Z hold remains active. No calibration macro was installed. Additional macros are research only.
+- Next action: owner review of the [functional review](docs/final-functional-review.md), [calibration design](docs/input-calibration-design.md) and [physical register](docs/final-physical-acceptance.md). Physical acceptance, native changes and public installation require separate approval.
 ---
 
 # Closeout — Codex interface finalization, 21 December 2026
