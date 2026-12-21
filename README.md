@@ -1,12 +1,19 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Core 0.3.96-dev — Git-only release proposal
+## Core 0.3.96-dev — installed
 
-The candidate retains Recovery v96 and direct Git execution. It reuses the
-verified approved reference for firmware identity and adds bounded update
-phase timings. Installed Core 0.3.95-dev took 51.075 s against the 30 s limit;
-the candidate has not been physically measured. [Release proposal](docs/final-release-proposal.md).
-The public installer remains disabled.
+Core 0.3.96-dev / Recovery v96 is installed. The guarded native boundary passed
+and native services were ready. The update took **35.107 s** through the ready
+menu excluding confirmation waits, exceeding the 30 s limit. The v95 updater
+ran the transaction; v96 phase timings remain unmeasured.
+[Update record](docs/v96-direct-git-update.md). Public installation remains disabled.
+
+## Core 0.3.96-dev — release status
+
+The installed revision reuses the verified approved reference for firmware
+identity and adds bounded update phase timings. The v95 updater performed the
+installation, so the new timing and reference changes remain physically
+unmeasured. [Release status](docs/final-release-proposal.md).
 
 ## Core 0.3.95-dev — direct Git update
 

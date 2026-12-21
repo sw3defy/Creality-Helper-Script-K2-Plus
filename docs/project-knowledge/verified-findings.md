@@ -4491,3 +4491,10 @@ candidate uses the latter verified baseline for both. The native boundary is
 still checked live before and after the update. The duplicate read's elapsed
 cost is unknown. The [release proposal](../final-release-proposal.md) records
 the remaining physical acceptance boundary.
+
+## Core 0.3.96-dev — physical update
+
+The authorized direct Git update installed the pinned revision and component
+digest. The guarded native boundary passed; read-only post-checks found Klipper
+safe and Moonraker ready. No pending transaction remained.
+[Update record](../v96-direct-git-update.md).

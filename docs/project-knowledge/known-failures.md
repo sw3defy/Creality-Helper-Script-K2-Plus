@@ -2421,3 +2421,9 @@ unmeasured. The historical v95 result remains valid for that migration.
 The observed 51.075 s update failed the 30 s limit. Its 42.377 s
 confirmation-to-ready segment lacks inner phase timings. The v96 candidate
 adds bounded timings; no physical improvement has been measured.
+
+## Core 0.3.96-dev — update timing
+
+The v95 updater took 35.107 s through the ready menu excluding confirmation
+waits, exceeding 30 s. It did not emit v96's new phase timings. The precise
+remaining bottleneck is unknown. [Update record](../v96-direct-git-update.md).

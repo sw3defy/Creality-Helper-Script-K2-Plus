@@ -1,8 +1,7 @@
-# Final release proposal — 21 December 2026
+# Final release status — 21 December 2026
 
-The proposed development candidate is Core 0.3.96-dev with Recovery v96.
-The installed printer remains Core 0.3.95-dev / Recovery v96. The public
-installer stays disabled until owner approval.
+Core 0.3.96-dev / Recovery v96 is installed on the development printer.
+The public installer stays disabled until owner approval.
 
 The Git component digest is
 `26d01c9c87a39e0e3a57837ec7030e8c75e3890311a222c69f6f86ff8bde7ee4`.
@@ -15,25 +14,24 @@ longer parses the approved baseline separately for that identity. Live native
 checks, ownership checks, transaction durability and independent recovery
 remain in place.
 
-Option 27 now reports phase durations for release resolution, runtime
+The installed Option 27 reports phase durations for release resolution, runtime
 verification, native checks, Git fetch and checkout, synchronization and
 changed-file publication. The existing ready-menu timer remains the complete
-operation boundary. Phase timings do not establish printer performance until
-a necessary, separately authorized update runs the new updater. An update from
-v95 still uses the v95 updater and needs external timing through the ready menu.
+operation boundary. The v95 updater ran this installation, so the new phase
+timings and duplicate-read correction have not been measured on the printer.
 
 ## Release decision
 
-The last observed update took 51.075 s against the 30 s maximum. It ran the
-previous updater, and its 42.377 s confirmation-to-ready interval was not
-broken down. The cost of the duplicate reference read and the candidate's
-physical performance are unmeasured. Do not mark performance accepted.
+The [authorized update](v96-direct-git-update.md) took 35.107 s through the
+ready menu excluding confirmation waits, exceeding the 30 s maximum.
+Scoped native protection passed. The v95 updater did not capture inner phase
+costs. A further candidate is not justified by the available timing alone.
 
 The existing external-account pairing, live private GitHub backup, normal-print
 Timelapse export and native HelixScreen integration remain separately gated.
 Physical Complete Uninstall and native restore remain unverified or locked
 under their existing safeguards. No hardware testing is proposed here.
 
-Next action is owner review of the Git-only candidate. A future genuine update
-requires separate authorization and the existing live safety gates. If it
-exceeds 30 s, use the measured phases before proposing further work.
+Performance acceptance remains **FAIL**. Public release is not ready under the
+mandatory limit. Use the installed instrumentation during the next genuine,
+separately authorized update. No artificial update is proposed.

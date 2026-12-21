@@ -9,6 +9,11 @@ remains unverified. Native and rollback gates are unchanged.
 
 # Direct Git execution
 
+Core 0.3.96-dev / Recovery v96 is installed on the development printer.
+[The single guarded update](v96-direct-git-update.md) exceeded the 30 s limit.
+Option 27 phase timings apply when the installed v96 updater runs a future
+genuine update. The public installer remains disabled.
+
 Core 0.3.93-dev / recovery v96 established direct execution on the development
 printer in one guarded migration. The [migration result](v96-migration.md)
 records the timing and its limits. Subsequent Option 27 updates fetch a pinned

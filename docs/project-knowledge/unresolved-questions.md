@@ -2150,3 +2150,10 @@ The candidate's physical update time is unknown. The last installed result
 failed 30 s. Public installation remains disabled pending owner review.
 Previously gated external pairing, live private backup, normal-print Timelapse
 export, native HelixScreen and physical uninstall/restore remain outstanding.
+
+## Core 0.3.96-dev — installed performance boundary
+
+The installed v96 phase instrumentation has not run in a genuine update.
+The 30 s limit remains failed on the observed v95-to-v96 operation. Do not
+repeat the update or prepare another candidate without evidence of a defect.
+Public installation remains disabled.

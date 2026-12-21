@@ -2486,3 +2486,19 @@ The Codex writer slot is active.
   Installed baseline remains v95. Next action is separate owner review of
   the migration candidate. Physical migration and subsequent update timing
   remain unverified. HFR remains 2/3.
+# Handover — Codex v96 update completed, publication in progress
+
+- Writer slot remains with Codex while release-status documents are published.
+- The single authorized direct Git update selected 0.3.96-dev / Recovery v96,
+  commit 2364de267ac7d565ff0fa7a6d4bec02aaa6e7418. The installed component
+  digest matched the authorized value. Scoped native protection passed,
+  Klipper and Moonraker were ready, and no transaction remained.
+- The ready-menu operation took 35.107 s excluding confirmation waits.
+  Performance failed the 30 s limit. The v95 updater ran this transaction,
+  so the new v96 phase timings were not collected. See the
+  [update record](docs/v96-direct-git-update.md).
+- No hardware commands, service restarts, feature cycles or full regression
+  ran. Existing essential CI evidence remains applicable. HFR remains 2/3.
+- Public installation remains disabled. No further deployment or speculative
+  candidate is authorized. Finish documentation publication and release the
+  writer slot.

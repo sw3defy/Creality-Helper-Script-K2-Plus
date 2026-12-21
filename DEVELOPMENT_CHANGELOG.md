@@ -1087,3 +1087,9 @@ Reuse the verified reference for firmware identity and report direct-update
 phase timings. The installed v95 update took 51.075 s against the 30 s limit;
 the candidate's physical performance remains unmeasured.
 See the [release proposal](docs/final-release-proposal.md).
+## Core 0.3.96-dev / Recovery v96 — installed, 21 December 2026
+
+The guarded direct Git update completed with matching identity, scoped native
+protection and no pending transaction. The 35.107 s ready-menu operation
+exceeded the 30 s limit. The v95 updater ran the transaction; v96 phase
+instrumentation remains unmeasured. [Update record](docs/v96-direct-git-update.md).

@@ -3414,3 +3414,13 @@ reference. No physical test or benchmark ran. The maintenance HFR remains 2/3.
 [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50799202461)
 passed release-manifest, native protection, direct Git rollback and owned
 uninstall recovery checks. The full regression job was not run.
+
+## Core 0.3.96-dev — guarded physical update, 21 December 2026
+
+One authorized v95-to-v96 update completed with the pinned identity and
+unchanged Recovery v96. Scoped native protection and read-only Klipper and
+Moonraker readiness passed. No pending transaction remained. The operation
+took 35.107 s excluding confirmation waits, **FAIL** against 30 s. External
+selection-to-ready was 37.630 s including prompts. No full regression, feature
+cycle or hardware operation ran. The v95 updater did not emit v96 phase timings.
+This was a maintenance installation, so HFR remains 2/3.
