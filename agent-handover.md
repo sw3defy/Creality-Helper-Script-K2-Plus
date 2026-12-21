@@ -2562,3 +2562,34 @@ The Codex writer slot is active.
 - Public installation remains disabled. No physical deployment is authorized.
   Writer slot released on publication of this closeout. Next action is owner
   review of the candidate and outstanding acceptance limitations.
+
+# Handover — Codex v98 update complete, writer slot released
+
+- Branch development/stock-first. The authorized source was
+  641afdbabfeb8612b80a23978d47ec3a7c8ab29c. The update evidence was
+  published at 0ef6830147000956251587a0a04eeaccab40881f; only this
+  handover remained modified before closeout. No staged or untracked work,
+  running test, SSH session or transaction remains.
+- One authorized direct Git update installed 0.3.98-dev / Recovery v96.
+  The component digest matched
+  6b0a70b6ccbe57e37be9e25c739a90f57a22cded544326289f27ffd5fb181221.
+  Scoped native pre/post checks passed. Klipper and Moonraker were ready,
+  print standby and no pause or manual probe were observed. CFS activity
+  was unknown in the native interface. No hardware action or service
+  restart was requested.
+- The v96 updater reported 36.205 s through the ready menu excluding
+  confirmation waits, failing 30 s. External selection-to-ready was
+  40.953 s including prompts. Menu relaunch took 1.412 s, failing 1 s.
+  Native pre/post checks took 6.963 / 4.855 s and release verification
+  8.283 s. [Full phase record](docs/v98-direct-git-update.md).
+- Functional installation passed. Performance failed. The v98 updater
+  has not performed a subsequent update. No repeated installation,
+  regression suite or feature cycle ran. HFR remains 2/3.
+- Main README PR #47, Web Wiki PR #32, GitHub Wiki
+  fd0c2fda8af24948d612377307da6695a0bebad5, issue #20 and release notes
+  reflect the result. [Web deployment 50836113353](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50836113353)
+  passed. The updated homepage, helper page, modular page and changelog
+  returned HTTP 200 with the new banner and result.
+- Public installation remains disabled. No further deployment or release
+  activation is authorized. Writer slot released on publication of this
+  closeout. Next action is owner review of the failed performance limits.
