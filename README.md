@@ -1,5 +1,17 @@
 # Creality K2 Plus — Helper Script
 
+## Development update — 21 December 2026
+
+**Core 0.3.91-dev / Recovery v94 is installed on the development K2 Plus.** The first genuine Git-based update succeeded using Git 2.50.1 with the corrected private zlib 1.2.13. Scoped native integrity and service readiness passed. Existing feature states and retained recovery were preserved; no transaction remains pending.
+
+Option 27 uses pinned Git fetch and fast-forward in independent Helper Script-owned checkouts. Native Creality files, native Moonraker, user data and independent recovery stay outside Git. Option 17 adds guided private GitHub backup setup, numbered actions and clearer history selection. Live backup synchronization and external account pairing remain unverified; Timelapse recording/export await normal authorized use.
+
+The complete update took **97.723 seconds** (30-second maximum); the core transaction took 70.260 seconds, including changed-component publication. The next development correction focuses on reducing installation overhead, redundant staging and verification. Targets: initial installation 60 s; core update 30 s; each feature operation 15 s; menu startup 1 s; submenu navigation 0.2 s; essential health checks 5 s. These are not claims of achieved performance. Routine CI now runs essential native protection and release integrity checks; full regression is available on demand.
+
+[Installed development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.91-dev) · [Physical result](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/5a7be204739f5f9b72085e12522db2639adc1ca3) · [Git architecture](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/modular-git-architecture.md)
+
+**Public installation remains disabled.** Earlier status and instructions below are historical, not current deployment instructions.
+
 ## Modular Git migration - 19 December 2026
 
 Core 0.3.85-dev / recovery v88 is a development candidate. Core 0.3.84-dev / recovery v87 remains installed. Option 27 manages separately versioned feature releases. Public installation remains disabled.
