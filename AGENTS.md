@@ -850,3 +850,12 @@ transaction and independent recovery. Keep native pre/post verification live,
 and avoid overlapping storage-heavy preparation with the native scan. The
 legacy launcher may still prepare a full tree on its first migration. Do not
 claim target timing passes without physical measurements.
+## Direct Git execution
+
+After the one-time guarded migration, use the private Git worktree as the
+runtime. Routine updates fetch a pinned owner-published commit and fast-forward
+only the selected component. Do not copy the core into a second installation
+tree, rebuild unchanged recovery bundles, or use the legacy installer as a
+routine fallback. Keep native files, private data and independent recovery
+outside Git. Preserve a verified previous revision, durable journals and live
+safety checks. Record actual performance separately from offline evidence.

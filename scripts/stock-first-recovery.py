@@ -1067,6 +1067,8 @@ class RecoveryManager:
 
     def _require_no_owned_exchange(self, allow_procd_removal=False,
                                    allow_camera_webcam_removal=False):
+        if os.path.lexists(os.path.join(self.udisk_root, ".stock-first-direct", "transaction.json")):
+            raise RecoveryError("Resume the pending direct Git transaction from independent recovery.")
         if self.bootstrap.timelapse_pending(self.app_root):
             raise RecoveryError("Resume the pending timelapse transaction from independent recovery.")
         names = (".stock-first-core-update-transaction.json",
@@ -1898,6 +1900,38 @@ class RecoveryManager:
         return True
 
     def run(self, confirm=None, complete_confirm=None, independent_root=None):
+        direct_journal = os.path.join(self.udisk_root, ".stock-first-direct", "transaction.json")
+        if os.path.lexists(direct_journal):
+            if independent_root is None:
+                raise RecoveryError("Resume the direct Git transaction from retained independent recovery.")
+            bundle, manifest = self._retained_bundle(audit_live=False)
+            if os.path.abspath(bundle) != os.path.abspath(independent_root):
+                raise RecoveryError("The direct Git transaction requires its retained recovery bundle.")
+            def support(relative, name):
+                path = os.path.join(independent_root, *relative.split("/"))
+                if _sha256(path) != manifest["files"].get(relative):
+                    raise RecoveryError("Independent Git recovery support differs from its manifest.")
+                spec = importlib.util.spec_from_file_location(name, path)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+            direct = support("scripts/stock-first-direct.py", "stock_first_direct_recovery")
+            updates = support("scripts/stock-first-git-updates.py", "stock_first_git_recovery")
+            library = support("scripts/stock-first-modular.py", "stock_first_modular_recovery")
+            runtime_module = support("scripts/stock-first-git-runtime.py", "stock_first_runtime_recovery")
+            registry = self._validate_installation()
+            runtime = runtime_module.installed(self.bootstrap, self.app_root, registry)
+            if not runtime:
+                raise RecoveryError("The verified Git runtime is unavailable; the transaction is preserved.")
+            store = direct.DirectStore(self.bootstrap, updates, os.path.dirname(direct_journal), runtime)
+            if not (confirm or self.ui.confirm)("Restore the previous verified Git revision?"):
+                return False
+            with self.bootstrap.operation_lock(self.udisk_root), store.lock():
+                direct.safety_gate(self.bootstrap, sys.modules[__name__], self.app_root)
+                store.resume(library)
+            self.ui.final_result("Git recovery verified", "The direct Git transaction was reconciled.",
+                                 success=True)
+            return True
         core_journal = os.path.join(self.udisk_root, self.bootstrap.CORE_UPDATE_JOURNAL)
         if os.path.lexists(core_journal):
             self.bootstrap.secure_file(core_journal, 0o600)

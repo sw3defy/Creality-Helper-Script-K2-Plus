@@ -838,6 +838,11 @@ def _load_owned_module(path, name, *, package_component=False):
             stat.S_IMODE(info.st_mode) not in accepted_modes or
             stat.S_IMODE(info.st_mode) & 0o022 or info.st_nlink != 1):
         raise RuntimeError("The retained route verification component is insecure")
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct:
+        module = direct.load(path, name)
+        if module is not None:
+            return module
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise RuntimeError("The retained route verification component is unavailable")

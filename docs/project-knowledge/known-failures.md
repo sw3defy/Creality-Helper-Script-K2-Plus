@@ -2380,3 +2380,8 @@ fixtures as target acceptance.
 The [published v89 update](../v89-installation.md) took 99.285 s excluding
 transfer, exceeding the 30 s limit. The v90 source correction has not yet been
 measured on the printer.
+## Superseded routine publication path
+
+The v95 migration took 132.205 s against the 30 s maximum. The v96 candidate
+replaces routine publication with direct Git execution. Its target timing is
+unmeasured. The historical v95 result remains valid for that migration.

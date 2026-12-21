@@ -32,6 +32,14 @@ limit remains unverified; no replacement package has been prepared.
 
 # Creality K2 Plus Helper Script — Stock First development
 
+## Direct Git execution candidate
+
+Core 0.3.93-dev / recovery v96 prepares direct execution from private Git
+worktrees. The one-time migration uses the existing guarded updater. Routine
+updates fast-forward only the selected core or feature. Native files and user
+data remain separate. [Architecture and recovery](docs/direct-git-execution.md).
+The candidate is not installed and target performance is unverified.
+
 ## Git checkout candidate — Core 0.3.90-dev / recovery v93
 
 Option 27 uses isolated Git checkouts for independent core and feature updates.

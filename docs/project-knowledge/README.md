@@ -1252,3 +1252,8 @@ separates feature release code, core publication, user data and recovery.
 [The source correction](../modular-update-overhead-v90.md) reduces repeated
 transaction-local reads and recovery publication checks. Installed v89 remains
 unchanged. Physical performance is unverified.
+## Direct Git execution candidate
+
+The [v96 migration design](../direct-git-execution.md) replaces routine core
+publication with pinned fast-forward of the executing checkout. Installed v95
+remains unchanged. Physical performance and migration are unverified.

@@ -152,6 +152,11 @@ def _redact_log_line(line):
 
 
 def load(path, name):
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct:
+        module = direct.load(path, name)
+        if module is not None:
+            return module
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -159,6 +164,11 @@ def load(path, name):
 
 
 def load_installed(path, name):
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct:
+        module = direct.load(path, name)
+        if module is not None:
+            return module
     if os.path.realpath(path) != os.path.abspath(path):
         raise RuntimeError("Installed module path contains a symbolic link")
     parent = os.path.dirname(os.path.abspath(path))
@@ -716,6 +726,10 @@ def _verified_core_component(app_root, bootstrap, registry, relative, module=Non
     if module is not None:
         path = _feature_component_path(app_root, bootstrap, registry, module, relative)
         return load_installed(path, "stock_first_" + module.replace("-", "_"))
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct and app_root == direct.APP and direct.core_path(relative):
+        return load_installed(os.path.join(app_root, *relative.split("/")),
+                              "stock_first_" + relative.replace("/", "_").replace("-", "_"))
     core = registry.get("features", {}).get(bootstrap.CORE_FEATURE_ID, {})
     entries = [item for item in core.get("owned_paths", [])
                if item.get("path") == relative]
@@ -735,6 +749,11 @@ def _feature_component_path(app_root, bootstrap, registry, module, relative):
     path = library.resolve(app_root, bootstrap, registry, module, relative)
     if path is not None:
         return path
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct and app_root == direct.APP:
+        path = direct.core_path(relative)
+        if path:
+            return path
     entries = [item for item in registry["features"][bootstrap.CORE_FEATURE_ID]["owned_paths"]
                if item["path"] == relative]
     path = os.path.join(app_root, *relative.split("/"))
@@ -776,22 +795,59 @@ def _git_update_runtime(ui, app_root, bootstrap, registry, manager):
 
 
 def _modular_action(ui, app_root, bootstrap, registry):
-    """Update each component from its own pinned, fast-forward Git checkout."""
+    """Select a direct Git release. The legacy publisher is never used here."""
+    return _direct_action(ui, app_root, bootstrap, registry)
+
+
+def _direct_action(ui, app_root, bootstrap, registry):
     try:
         library = _modular_library(app_root, bootstrap, registry)
-        ui.line("1. Core release   2. Feature releases   3. Check upstream versions   0. Return")
+        direct = _verified_core_component(app_root, bootstrap, registry,
+                                          "scripts/stock-first-direct.py")
+        updates = _verified_core_component(app_root, bootstrap, registry,
+                                           "scripts/stock-first-git-updates.py")
+        recovery = _verified_core_component(app_root, bootstrap, registry,
+                                            "scripts/stock-first-recovery.py")
+        loader = sys.modules.get("stock_first_direct_loader")
+        if not loader:
+            if not ui.confirm("Set up direct Git execution for this installed release? "
+                              "The existing installation and independent recovery stay intact."):
+                return
+            tag = "core-v" + bootstrap.APP_VERSION
+            commit = library._api("commits/" + tag, library.fetch).get("sha")
+            if not isinstance(commit, str) or not library.COMMIT.fullmatch(commit):
+                raise ValueError("The installed release could not be resolved.")
+            url = "https://raw.githubusercontent.com/{}/{}/manifests/releases/core.json".format(
+                library.REPOSITORY, commit)
+            manifest = library.validate_manifest(library.decode(library.fetch(url, library.MAX_MANIFEST)),
+                                                 "core", bootstrap)
+            release = {"tag": tag, "commit": commit, "manifest": manifest}
+            runtime, registry = _git_update_runtime(
+                ui, app_root, bootstrap, registry,
+                recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap))
+            if runtime and direct.migrate(bootstrap, updates, library, recovery, app_root,
+                                          registry, runtime, release):
+                _restart_direct(app_root)
+            return
+        root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
+        pending = direct.pending_refresh(bootstrap, root)
+        if pending:
+            ui.line("A feature runtime refresh is pending for " + pending["component"] + ".")
+            if ui.confirm("Resume the selected feature's scoped runtime refresh?"):
+                _refresh_direct_feature(ui, app_root, bootstrap, direct, pending)
+            return
+        ui.line("1. Core release   2. Feature releases   3. Roll back a revision   0. Return")
         choice = ui._read()
-        if choice == "3":
-            return _check_addon_updates(ui, registry)
-        if choice not in ("1", "2"):
+        if choice not in ("1", "2", "3"):
             return
         component = "core"
-        if choice == "2":
+        if choice in ("2", "3"):
             names = sorted(library.MODULES)
+            if choice == "3":
+                names = ["core"] + names
             for index, name in enumerate(names, 1):
-                record = registry["features"].get(library.module_id(name), {})
-                ui.line("{}. {} | release code: {}".format(
-                    index, name, record.get("version", "core fallback")))
+                record = loader.selection()["components"].get(name, {})
+                ui.line("{}. {} | {}".format(index, name, record.get("version", "core fallback")))
             ui.line("0. Return")
             try:
                 index = int(ui._read() or "0")
@@ -800,60 +856,173 @@ def _modular_action(ui, app_root, bootstrap, registry):
             if not 1 <= index <= len(names):
                 return
             component = names[index - 1]
-            owner = library.module_id(component)
-            record = registry["features"].get(owner)
-            ui.line("Actions: install/update, remove, check, cancel")
-            action = _read_feature_action(ui, ("install", "update", "remove", "check"))
-            if action in (None, "cancel"):
+        if choice == "3":
+            release = None
+            if not ui.confirm("Select the previous verified {} Git revision?".format(component)):
                 return
-        recovery = _verified_core_component(app_root, bootstrap, registry,
-                                             "scripts/stock-first-recovery.py")
-        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        if component != "core" and action == "remove":
-            if record and ui.confirm("Remove this release code? Installed services and user data remain."):
-                manager.transact_static_feature("remove", owner, confirm=lambda _message: True)
-            return
-        if not ui.confirm("Check the Helper Script repository for this release?"):
-            return
-        release = library.discover(component, bootstrap,
-                                   allow_development=bootstrap.APP_VERSION.endswith("-dev"))
-        if component == "core":
-            installed = registry["features"][bootstrap.CORE_FEATURE_ID]["version"]
         else:
-            installed = record.get("version") if record else None
-        available = release["manifest"]["version"]
-        ui.line("{} installed {} | available {}".format(component, installed or "core fallback", available))
-        if (component != "core" and action == "check") or (
-                installed and library.version(available) <= library.version(installed)):
-            return
-        if not ui.confirm("Update only the selected component from its verified Git release? "
-                          "Other features and settings will be preserved."):
-            return
-        runtime, registry = _git_update_runtime(ui, app_root, bootstrap, registry, manager)
+            if not ui.confirm("Check the published {} Git release?".format(component)):
+                return
+            release = library.discover(component, bootstrap,
+                                       allow_development=bootstrap.APP_VERSION.endswith("-dev"))
+            current = loader.selection()["components"].get(component, {}).get("version")
+            if not current and component != "core":
+                current = registry["features"].get("module-" + component, {}).get("version")
+            available = release["manifest"]["version"]
+            ui.line("{} installed {} | available {}".format(component, current or "core fallback", available))
+            if current and (library.version(available) < library.version(current) or
+                            (library.version(available) == library.version(current) and
+                             component in loader.selection()["components"])):
+                return
+            if not ui.confirm("Activate only this verified Git revision? An installed affected "
+                              "feature may briefly restart its own service."):
+                return
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        runtime, _registry = _git_update_runtime(ui, app_root, bootstrap, registry, manager)
         if not runtime:
             return
-        updates = _verified_core_component(app_root, bootstrap, registry,
-                                           "scripts/stock-first-git-updates.py")
-        store = updates.GitStore(bootstrap, os.path.join(os.path.dirname(app_root),
-                                                        ".stock-first-git"), runtime)
-        with store.lock():
-            repo, selection, _manifest = store.open(component, release, library, bootstrap,
-                installed_version=installed, registry=registry, install=app_root)
-            if component == "core":
-                result = updates.update_core(store, repo, selection, release, library,
-                                             bootstrap, app_root, ui)
-            else:
-                result = updates.update_feature(store, repo, selection, release, library,
-                                                bootstrap, manager, component)
-        if result and component == "core":
-            import sys
-            os.execv(sys.executable, [sys.executable, "-B",
-                os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "--menu"])
-        elif result:
-            ui.status("OK", "Feature release code verified and installed.")
+        runtime_feature = {"timelapse": "timelapse-standalone"}.get(component, component)
+        refresh = (component in ("fluidd", "mainsail", "camera", "timelapse",
+                                  "octoeverywhere", "mobileraker", "github-backup") and
+                   runtime_feature in registry["features"])
+        result = direct.update(bootstrap, updates, library, recovery, app_root, runtime,
+                               component, release, rollback=choice == "3", refresh=refresh,
+                               was_active=refresh and registry["features"][runtime_feature]["transaction_state"] == "active")
+        if result:
+            if refresh:
+                pending = direct.pending_refresh(bootstrap, root)
+                _refresh_direct_feature(ui, app_root, bootstrap, direct, pending)
+            ui.status("OK", "The selected Git revision is active.")
+            _restart_direct(app_root)
     except (OSError, ValueError, RuntimeError) as error:
-        ui.status("FAIL", "Component Git update did not complete.")
+        ui.status("FAIL", "Direct Git update stopped.")
         ui.status("WARN", str(error))
+
+
+def _refresh_direct_feature(ui, app_root, bootstrap, direct, pending):
+    """Apply only the selected feature's changed runtime using its owned lifecycle."""
+    import hashlib
+    loader = sys.modules["stock_first_direct_loader"]
+    root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
+    component, commit = pending["component"], pending["commit"]
+    with direct.refresh_lock(bootstrap, root):
+        loader._selection = None
+        record = loader.selection()["components"].get(component, {})
+        if record.get("commit") != commit:
+            # The Git transaction rolled back before runtime work began.
+            direct.finish_refresh(bootstrap, root, component, commit)
+            return
+        recovery = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                            "scripts/stock-first-recovery.py")
+        service = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                           "scripts/stock-first-feature-service.py")
+        direct.safety_gate(bootstrap, recovery, app_root)
+        registry = _read_managed_registry(app_root, bootstrap)
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        feature_id = "timelapse-standalone" if component == "timelapse" else component
+        feature = registry["features"].get(feature_id)
+        if not feature:
+            raise ValueError("The installed feature disappeared during its pending refresh.")
+        if not pending["was_active"] and feature["transaction_state"] == "active":
+            raise ValueError("The feature state changed during its pending refresh.")
+        entries = {item["path"]: item for item in feature["owned_paths"]}
+        def payload(target):
+            path = loader.component_path(component, target)
+            if not path:
+                raise ValueError("The selected feature source is missing.")
+            selected = loader.read_selected(path)[1]
+            return selected, hashlib.sha256(selected).hexdigest()
+        def matches(relative, target):
+            return relative in entries and entries[relative]["sha256"] == payload(target)[1]
+        if component in ("fluidd", "mainsail"):
+            target = "scripts/stock-first-feature-payload/" + component + "-server.py"
+            if not matches("features/" + component + "/server.py", target):
+                with service.feature_profile(component):
+                    if not service.FluiddLifecycle(app_root, manager).update(
+                            None, confirm=lambda _message: True):
+                        raise ValueError("The selected frontend refresh did not complete.")
+        elif component == "camera":
+            names = {"server.py": "camera-server.py", "gateway.py": "camera-gateway.py",
+                     "viewer.html": "camera-viewer.html", "viewer.css": "camera-viewer.css",
+                     "viewer.js": "camera-viewer.js"}
+            files = {}
+            for name, source in names.items():
+                relative = "features/camera/" + name
+                data, digest = payload("scripts/stock-first-feature-payload/" + source)
+                if relative not in entries:
+                    raise ValueError("The installed camera layout differs from its ownership record.")
+                if entries[relative]["sha256"] != digest:
+                    files[relative] = (data, digest, entries[relative]["mode"])
+            if files:
+                # The native nginx route, webcam record, binary and user settings
+                # remain untouched. Only the registered owned runtime is changed.
+                manager._verify_feature_scope("camera")
+                relative = "features/camera/manifest.json"
+                if relative not in entries:
+                    raise ValueError("The camera manifest is not registered.")
+                with open(os.path.join(app_root, *relative.split("/")), "rb") as stream:
+                    raw = stream.read(1024 * 1024 + 1)
+                if len(raw) > 1024 * 1024 or hashlib.sha256(raw).hexdigest() != entries[relative]["sha256"]:
+                    raise ValueError("The camera manifest changed.")
+                manifest = json.loads(raw)
+                for path, (_data, digest, _mode) in files.items():
+                    manifest["files"][os.path.basename(path)] = digest
+                raw = (json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+                files[relative] = (raw, hashlib.sha256(raw).hexdigest(), entries[relative]["mode"])
+                with service.feature_profile("camera"):
+                    active = feature["transaction_state"] == "active"
+                    if active and not service.disable_procd(app_root, manager, confirm=lambda _message: True):
+                        raise ValueError("The selected camera service could not be stopped.")
+                    if not manager.transact_feature_components("camera", files, version=feature["version"],
+                                                               confirm=lambda _message: True):
+                        raise ValueError("The selected camera runtime update did not complete.")
+                    if active and not service.activate_procd(app_root, manager, confirm=lambda _message: True):
+                        raise ValueError("The selected camera service could not be restarted.")
+        elif component in ("octoeverywhere", "mobileraker"):
+            with service.feature_profile(component):
+                if not service.CompanionLifecycle(app_root, manager).update(confirm=lambda _message: True):
+                    raise ValueError("The selected companion refresh did not complete.")
+        elif component in ("timelapse", "github-backup"):
+            if component == "timelapse":
+                sources = {"server.py": "scripts/stock-first-feature-payload/timelapse-standalone-server.py",
+                           "component.py": "scripts/stock-first-feature-payload/timelapse-component.py",
+                           "manifest.json": "scripts/stock-first-feature-payload/timelapse-standalone-manifest.json"}
+            else:
+                sources = {"server.py": "scripts/stock-first-github-backup.py",
+                           "lib/git-backup.py": "scripts/stock-first-git-backup.py",
+                           "lib/formats.py": "scripts/stock-first-backup-formats.py"}
+            files = {}
+            for name, source in sources.items():
+                relative = "features/" + feature_id + "/" + name
+                data, digest = payload(source)
+                if relative not in entries:
+                    raise ValueError("The installed feature layout differs from its registered runtime.")
+                if entries[relative]["sha256"] != digest:
+                    files[relative] = (data, digest, entries[relative]["mode"])
+            if files:
+                with service.feature_profile(feature_id):
+                    lifecycle = service.FluiddLifecycle(app_root, manager)
+                    active = feature["transaction_state"] == "active"
+                    if active and not lifecycle.disable(confirm=lambda _message: True):
+                        raise ValueError("The selected feature could not be disabled.")
+                    if not manager.transact_feature_components(feature_id, files, version=feature["version"],
+                                                               confirm=lambda _message: True):
+                        raise ValueError("The selected runtime update did not complete.")
+                    if active and not lifecycle.activate(confirm=lambda _message: True):
+                        raise ValueError("The selected feature could not be reactivated.")
+        # A previous attempt may have stopped the service before interruption.
+        # Restore its recorded state only after the scoped update completes.
+        current = _read_managed_registry(app_root, bootstrap)["features"][feature_id]
+        if pending["was_active"] and current["transaction_state"] == "disabled":
+            with service.feature_profile(feature_id):
+                if not service.activate_procd(app_root, manager, confirm=lambda _message: True):
+                    raise ValueError("The selected service could not be restored.")
+        direct.finish_refresh(bootstrap, root, component, commit)
+
+
+def _restart_direct(app_root):
+    os.execv(sys.executable, [sys.executable, "-B",
+        os.path.join(app_root, "bin", "stock-first-direct-launch.py"), "--menu"])
 
 
 def _read_managed_registry(app_root, bootstrap):

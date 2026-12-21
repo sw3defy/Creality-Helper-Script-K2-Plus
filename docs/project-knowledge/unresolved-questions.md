@@ -2112,3 +2112,9 @@ was authorized in this assignment. Retain the working v87 installation.
 The source reduces repeated work, but the complete v90 update time and 30 s
 acceptance limit remain unverified. Keep v89 installed until separately
 authorized. See [the scope](../modular-update-overhead-v90.md).
+## Direct Git migration acceptance
+
+The v96 candidate needs separate physical authorization. Target migration and
+subsequent Git update timing remain unmeasured. An installed feature whose
+source differs from the bundled baseline is blocked until an exact verified
+baseline can be established. See [the design](../direct-git-execution.md).

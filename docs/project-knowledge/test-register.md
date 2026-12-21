@@ -3365,3 +3365,9 @@ transaction identity invalidation, and v94-to-v95 retained recovery checks passe
 The first recovery fixture used an obsolete version and was corrected to the
 actual preceding version. No full regression or physical test ran. HFR remains
 2/3 for this maintenance change.
+## Direct checkout — focused offline fixture
+
+Two focused Linux tests passed in 0.633 s of test execution. They cover pinned
+fast-forward, rollback, interrupted recovery with a stale index lock, and
+independent feature rollback, plus rejection of changed native code. No physical test ran. HFR remains 2/3 for this
+source-development assignment.

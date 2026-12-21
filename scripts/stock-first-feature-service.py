@@ -26,6 +26,20 @@ import zipfile
 
 sys.dont_write_bytecode = True
 
+# Existing procd definitions retain this stable, registered entry path. Once
+# direct Git is selected, execute the corresponding verified checkout source.
+if (__name__ == "__main__" and "stock_first_direct_loader" not in sys.modules and
+        os.path.abspath(__file__) == "/mnt/UDISK/stock-first-helper/scripts/stock-first-feature-service.py" and
+        os.path.isfile("/mnt/UDISK/.stock-first-direct/active.json")):
+    # Keep the original process argv: procd and the lifecycle manager identify
+    # this exact registered supervisor command through /proc.
+    launcher_path = "/mnt/UDISK/stock-first-helper/bin/stock-first-direct-launch.py"
+    spec = importlib.util.spec_from_file_location("stock_first_direct_loader", launcher_path)
+    launcher = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = launcher
+    spec.loader.exec_module(launcher)
+    sys.exit(launcher.main(["--service"] + sys.argv[1:]))
+
 FEATURE_ID = "fluidd"
 FEATURE_LABEL = "Fluidd"
 FEATURE_VERSION = "1.38.1"
@@ -672,6 +686,11 @@ def read_file(path):
 
 
 def _import(path, name):
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct:
+        module = direct.load(path, name)
+        if module is not None:
+            return module
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise FeatureError("The feature lifecycle support is unavailable")
@@ -1139,6 +1158,11 @@ def _core_owned_source(registry, app_root, relative, *, verify_content=True):
     if (not parts or relative.startswith("/") or "\\" in relative or
             any(part in ("", ".", "..") for part in parts)):
         raise FeatureError("The retained core component path is unsafe")
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct and app_root == direct.APP:
+        path = direct.core_path(relative)
+        if path:
+            return path
     core = registry.get("features", {}).get("stock-first-core")
     record = (next((item for item in core.get("owned_paths", ())
                    if item.get("path") == relative), None)
@@ -1181,6 +1205,12 @@ def _feature_release_source(registry, app_root, component, relative):
 
     Recovery and native route helpers continue using _core_owned_source.
     """
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct and app_root == direct.APP:
+        path = direct.component_path("timelapse" if component == "timelapse-standalone" else component,
+                                     relative)
+        if path:
+            return path
     if "module-" + component not in registry.get("features", {}):
         return _core_owned_source(registry, app_root, relative)
     core = _load_bootstrap_module(app_root)

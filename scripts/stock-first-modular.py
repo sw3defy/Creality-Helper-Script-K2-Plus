@@ -435,6 +435,12 @@ def resolve(root, core, registry, component, target):
     owner = module_id(component)
     if target not in MODULES[component]:
         raise ValueError("Component path is outside the feature definition.")
+    import sys
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct and root == direct.APP:
+        selected = direct.component_path(component, target)
+        if selected:
+            return selected
     feature = registry["features"].get(owner)
     if not feature:
         return None

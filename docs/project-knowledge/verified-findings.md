@@ -4433,3 +4433,8 @@ them again. The candidate verifies consumed bytes at use and reuses live native
 file identities across the locked pre/post checks. Focused Linux Git checkout,
 native identity invalidation and retained-recovery migration checks passed.
 No printer contact or v95 performance measurement occurred.
+## Direct checkout — offline source and fixture evidence
+
+The focused Linux fixture passed fast-forward, rollback, interrupted recovery
+with a stale Git lock, and first feature baseline/rollback. This verifies the
+synthetic checkout path only. No printer operation or performance benchmark ran.

@@ -2048,3 +2048,9 @@ consumed rather than prehashed as a second Git pass. Core native inventory
 checks may reuse a digest only for the same live file and mount identity within
 the locked transaction. Changes trigger hashing, and full audits remain separate.
 Recovery retains independent versioned bundles and verified source identities.
+## Direct Git execution
+
+The private Git checkout is the runtime after one guarded migration. Feature
+checkouts are independent, with scoped runtime changes only when needed.
+Selection receipts, previous revisions and journals stay outside Git. Native
+files and user data remain separate. See [the design](../direct-git-execution.md).

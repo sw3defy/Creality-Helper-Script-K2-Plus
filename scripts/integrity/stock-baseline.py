@@ -24,12 +24,13 @@ import tempfile
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location(
-    "stock_integrity_checker",
-    os.path.join(HERE, "stock-integrity-check.py"),
-)
-checker = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(checker)
+_checker_path = os.path.join(HERE, "stock-integrity-check.py")
+_direct = sys.modules.get("stock_first_direct_loader")
+checker = _direct.load(_checker_path, "stock_integrity_checker") if _direct else None
+if checker is None:
+    _spec = importlib.util.spec_from_file_location("stock_integrity_checker", _checker_path)
+    checker = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(checker)
 
 ROOTS = checker.ROOTS
 CONFIG_ROOT = checker.CONFIG_ROOT

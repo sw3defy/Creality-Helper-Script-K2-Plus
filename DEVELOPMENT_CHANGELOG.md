@@ -1039,3 +1039,10 @@ installation remain disabled.
   response; the three focused route lifecycle tests pass on Python 3.9.25 and
   3.15.2. Corrected CI run `49241454305` passed both matrix jobs on commit
   `26f656faa2f3373bc5f3ff9fb02114720b5b6d2e`; each job ran all 518 tests.
+## Core 0.3.93-dev / Recovery v96 — direct Git candidate
+
+Run the core from its verified private Git checkout and independently
+fast-forward feature worktrees. Retain the prior revision and a durable
+transaction for rollback. The one-time migration uses the guarded updater;
+physical installation and performance acceptance remain pending.
+See [direct Git execution](docs/direct-git-execution.md).

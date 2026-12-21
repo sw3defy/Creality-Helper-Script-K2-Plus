@@ -23,13 +23,16 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.92-dev"
+APP_VERSION = "0.3.93-dev"
+DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
 APPROVED_DIR = "references/approved-v3"
 CANDIDATE_DIR = "review-candidate"
 SOURCE_COMPONENTS = {
     "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
+    "scripts/stock-first-direct-launch.py": "bin/stock-first-direct-launch.py",
+    "scripts/stock-first-direct.py": "scripts/stock-first-direct.py",
     "scripts/stock-first-git-updates.py": "scripts/stock-first-git-updates.py",
     "scripts/stock-first-git-runtime.py": "scripts/stock-first-git-runtime.py",
     "scripts/stock-first-modular.py": "scripts/stock-first-modular.py",
@@ -1456,13 +1459,15 @@ def _registry_for_core(app_root, *, verified_stamps=None):
 
 def _import_baseline(app_root):
     path = os.path.join(app_root, "scripts", "integrity", "stock-baseline.py")
-    spec = importlib.util.spec_from_file_location("stock_first_baseline", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _import_module(path, "stock_first_baseline")
 
 
 def _import_module(path, name):
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct:
+        module = direct.load(path, name)
+        if module is not None:
+            return module
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -1985,9 +1990,11 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v95"
+RECOVERY_STORE = "approved-recovery-v96"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
+    "scripts/stock-first-direct.py", "scripts/stock-first-git-updates.py",
+    "scripts/stock-first-git-runtime.py", "scripts/stock-first-modular.py",
     "scripts/stock-first-core-components.py",
     "scripts/stock-first-companion-package.py",
     "bin/stock-first-bootstrap.py", "scripts/stock-first-recovery.py",
@@ -2041,7 +2048,11 @@ V79_RECOVERY_SUPPORT = frozenset((
 ))
 V80_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-backup-formats.py",))
 V82_RECOVERY_SUPPORT = frozenset(("scripts/stock-first-companion-package.py",))
-V84_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - frozenset(("scripts/stock-first-core-components.py",))
+DIRECT_RECOVERY_SUPPORT = frozenset((
+    "scripts/stock-first-direct.py", "scripts/stock-first-git-updates.py",
+    "scripts/stock-first-git-runtime.py", "scripts/stock-first-modular.py"))
+V95_RETAINED_SUPPORT = frozenset(RECOVERY_SUPPORT) - DIRECT_RECOVERY_SUPPORT
+V84_RETAINED_SUPPORT = V95_RETAINED_SUPPORT - frozenset(("scripts/stock-first-core-components.py",))
 V81_RETAINED_SUPPORT = V84_RETAINED_SUPPORT - V82_RECOVERY_SUPPORT
 V78_RECOVERY_SUPPORT = V81_RETAINED_SUPPORT - V79_RECOVERY_SUPPORT - V80_RECOVERY_SUPPORT
 V79_RETAINED_SUPPORT = V81_RETAINED_SUPPORT - V80_RECOVERY_SUPPORT
@@ -2102,7 +2113,8 @@ def verify_retained_recovery(path, key, build_fingerprint, *, _written=None, _ca
                V78_RECOVERY_SUPPORT if version == 78 else
                V79_RETAINED_SUPPORT if version == 79 else
                V81_RETAINED_SUPPORT if version < 82 else
-               V84_RETAINED_SUPPORT if version <= 84 else frozenset(RECOVERY_SUPPORT))
+               V84_RETAINED_SUPPORT if version <= 84 else
+               V95_RETAINED_SUPPORT if version <= 95 else frozenset(RECOVERY_SUPPORT))
     paths = set(_retained_paths()) | support
     schema_one = {"schema", "identity", "build_fingerprint", "files"}
     schema_two = schema_one | {"recovery_store", "core_version"}
@@ -5708,7 +5720,13 @@ def run_checker_file(checker, reference, print_output=True, logger=None,
         if print_output:
             print(result.stdout, end="")
     else:
-        args.insert(1, "-B")
+        direct = sys.modules.get("stock_first_direct_loader")
+        if direct and os.path.abspath(checker) == os.path.join(
+                direct.APP, "scripts", "integrity", "stock-integrity-check.py"):
+            args = [sys.executable, "-B", os.path.join(direct.APP, "bin",
+                    "stock-first-direct-launch.py"), "--verify-stock"] + args[2:]
+        else:
+            args.insert(1, "-B")
         result = subprocess.run(args, check=False,
                                 stdout=None if print_output else subprocess.PIPE,
                                 stderr=None if print_output else subprocess.PIPE,
