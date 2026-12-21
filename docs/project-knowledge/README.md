@@ -1292,3 +1292,9 @@ v96 remains unchanged and its 35.107 s update failed the 30 s limit.
 
 [The correction](../v98-final-performance.md) supersedes the withdrawn v97
 prerelease. Installed v96 remains unchanged and its update missed 30 s.
+
+## Core 0.3.98-dev — installed
+
+The [guarded update](../v98-direct-git-update.md) passed scoped native
+protection and identity checks. The v96 updater took 36.205 s, failing the
+30 s maximum. Public installation remains disabled.

@@ -2440,3 +2440,11 @@ printer saving. [Correction](../v97-final-performance.md).
 The fast menu could skip deferred site initialization when a bootstrap module
 was supplied. The v98 source restores initialization at operation dispatch.
 The v97 tag remains pinned and its release is a draft.
+
+## Core 0.3.98-dev — installed performance
+
+The v96 updater took 36.205 s through the ready menu excluding waits, above
+30 s. Live native checks took 6.963 s before and 4.855 s after publication;
+release verification took 8.283 s. Menu relaunch took 1.412 s against 1 s.
+[Phase evidence](../v98-direct-git-update.md). These are measurements of the
+v96 update path, and the v98 updater remains unmeasured.

@@ -3442,3 +3442,13 @@ test or benchmark ran. HFR remains 2/3.
 Essential [CI 50830528528](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50830528528)
 passed release manifest, native protection, direct Git rollback and owned
 uninstall recovery. The full regression job was skipped.
+
+## Core 0.3.98-dev — authorized direct Git update
+
+One v96-to-v98 update passed identity and scoped native protection. The
+installed v96 updater recorded 36.205 s through the ready menu excluding
+confirmation waits; external selection-to-ready was 40.953 s including
+prompts. Menu relaunch was 1.412 s. Both performance limits failed.
+Read-only post-checks confirmed native readiness and no pending transaction.
+[Phase evidence](../v98-direct-git-update.md). No repeated installation,
+feature cycle, hardware action or regression suite ran. HFR remains 2/3.

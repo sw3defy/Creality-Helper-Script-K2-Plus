@@ -1,5 +1,10 @@
 # Core 0.3.98-dev — direct Git performance candidate
 
+The subsequent authorized [v98 installation](v98-direct-git-update.md) passed
+functional checks and took 36.205 s with the v96 updater, exceeding 30 s.
+The v98 updater remains physically unmeasured. The following records the
+preceding offline preparation.
+
 Core 0.3.96-dev / Recovery v96 remains installed. Its authorized update took
 35.107 s through the ready menu excluding confirmation waits, above the 30 s
 limit. Scoped native protection passed. The v95 updater executed that update,

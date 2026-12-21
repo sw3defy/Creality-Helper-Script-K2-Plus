@@ -1,3 +1,10 @@
+# Core 0.3.98-dev / Recovery v96 — installed, 21 December 2026
+
+One guarded direct Git update completed with the approved identity and
+scoped native protection. The v96 updater reported 36.205 s through the
+ready menu, exceeding 30 s. Menu relaunch took 1.412 s, exceeding 1 s.
+[Update and phase timings](docs/v98-direct-git-update.md).
+
 # Core 0.3.98-dev - Git-only performance candidate
 
 Retain Recovery v96. Verify the core manifest from the pinned Git commit and

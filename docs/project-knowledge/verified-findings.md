@@ -4513,3 +4513,11 @@ Source review found that the fast menu could receive an existing bootstrap
 and skip the helper that initializes site. The candidate invokes that helper
 before dispatch and initializes site once per menu process. The v97 prerelease
 was withdrawn. [Correction](../v98-final-performance.md).
+
+## Core 0.3.98-dev — physical update
+
+The authorized pinned update installed 0.3.98-dev / Recovery v96 with the
+approved digest. Scoped native pre/post checks passed; read-only post-checks
+found Klipper and Moonraker ready and no pending transaction. The native
+status did not establish CFS activity. The v96 updater recorded 36.205 s
+through the ready menu excluding confirmation waits. [Phase evidence](../v98-direct-git-update.md).

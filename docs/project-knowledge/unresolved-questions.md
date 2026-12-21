@@ -2169,3 +2169,10 @@ The 30 s limit remains unaccepted. No artificial update is proposed.
 The installed v96 updater would perform the first update to v98. The new
 update path and relaunch remain physically unmeasured. The 30 s limit remains
 unaccepted. No artificial update is proposed.
+
+## Core 0.3.98-dev — remaining performance acceptance
+
+The v96-driven update failed 30 s and the v98 menu relaunch took 1.412 s
+against 1 s. The v98 updater has not performed a subsequent genuine update.
+Do not repeat an installation for profiling. Public release approval and
+previously gated external or physical feature acceptance remain pending.
