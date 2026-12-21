@@ -1,3 +1,12 @@
+# Active writer — Codex final functional review, 21 December 2026
+
+- Writer: Codex. Branch `development/stock-first`, starting HEAD `4325ae2e088376808259e88cd46b713c9d7c83df`. The checkout was clean and tracking origin when claimed.
+- Scope: offline feature review, menu corrections, desktop installer and macro-value research. No printer contact, hardware operations, public installer or release asset. Existing Home-Z hold remains active.
+- Installed baseline remains 0.3.99-dev / v96. The 22-option review is complete. Option 06 remains blocked because the public native command saves before wrapper validation. Twelve focused offline checks and the exact confirmation check passed.
+- Source-only candidate 0.3.101-dev / v96, component digest `f926f9d05d476c41f07d0d524ac66dd51c996b2a9cd89d012a756673af605f16`. Next action is publish source, verify essential CI and synchronize both wikis, then release the writer slot.
+
+---
+
 # Closeout — Codex interface finalization, 21 December 2026
 
 - Writer slot released on publication of this closeout. Branch

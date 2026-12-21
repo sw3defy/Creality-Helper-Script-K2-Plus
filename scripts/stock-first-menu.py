@@ -299,7 +299,7 @@ def _show_feature_header(ui, ui_module, choice, registry, statuses):
 
 _SIMPLE_SUBMENUS = {
     1: "Inspect stock references and recovery history", 2: "Assess native Moonraker",
-    11: "Analyze existing input shaper measurements", 13: "Review desktop setup",
+    13: "Review desktop setup",
     19: "Create a private configuration backup", 20: "Prepare a selective restore review",
     24: "View recent Klipper log", 25: "View recent Moonraker log", 26: "Show installed features",
     28: "Audit Moonraker configuration", 29: "Inspect firmware information",
@@ -325,6 +325,16 @@ def _choose_simple_action(ui, choice):
 
 
 def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
+    """Keep refreshes nonblocking after returning from an operation."""
+    while True:
+        result = _run_fast_once(app_root, bootstrap_module=bootstrap_module,
+                                startup_started=startup_started)
+        if result != -1:
+            return result
+        startup_started = time.perf_counter()
+
+
+def _run_fast_once(app_root, *, bootstrap_module=None, startup_started=None):
     """Render without importing the transaction engine or validating history."""
     started = MENU_IMPORT_STARTED if startup_started is None else startup_started
     ui_module = load_installed(os.path.join(app_root, "scripts", "stock-first-ui.py"),
@@ -350,12 +360,15 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
     ui.startup_started = started
     observations = {}
     observation_done = threading.Event()
+    observation_lock = threading.Lock()
     observations_shown = False
     observation_started = False
+    refresh_requested = False
 
     def collect_observations():
         # Display only. These results never authorize an operation or replace
         # its live safety checks. Do not delay the first interactive prompt.
+        result = {}
         try:
             loaded = _presentation_registry(app_root)
             core = loaded.get("features", {}).get("stock-first-core", {})
@@ -363,62 +376,95 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             if not isinstance(version, str) or len(version) > 40 or not version.isprintable():
                 version = "UNKNOWN"
             registry.update(loaded)
-            info["version"] = version
+            result["version"] = version
         except Exception as error:
             metadata_error.append(str(error))
-            info["version"] = "UNKNOWN"
+            result["version"] = "UNKNOWN"
         finally:
             metadata_ready.set()
         if metadata_error:
-            observation_done.set()
-            return
+            return result
         try:
             engine = bootstrap_module or load_installed(
                 os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
                 "stock_first_menu_observations")
             connection = os.environ.get("SSH_CONNECTION", "").split()
             try:
-                observations["ip"] = (connection[2] if len(connection) == 4 else
-                                      engine.detect_ip_address())
+                address = engine.detect_ip_address()
+                result["ip"] = (address if address != "UNKNOWN" else
+                                connection[2] if len(connection) == 4 else "UNKNOWN")
             except (OSError, ValueError, RuntimeError):
-                observations["ip"] = "UNKNOWN"
+                result["ip"] = connection[2] if len(connection) == 4 else "UNKNOWN"
             try:
                 runtime = engine.detect_menu_runtime(timeout=0.8)
-                observations.update(state=runtime.get("state", "UNKNOWN"),
+                result.update(state=runtime.get("state", "UNKNOWN"),
                     cfs=runtime.get("cfs", {}), runtime_metadata_source=(
                         "LAST_OBSERVED_MOONRAKER" if runtime.get("source") == "LIVE_MOONRAKER"
                         else runtime.get("source", "UNAVAILABLE")))
             except Exception:
-                observations.update(state="UNKNOWN", cfs={"status": "UNKNOWN"})
+                result.update(state="UNKNOWN", cfs={"status": "UNKNOWN"})
             try:
-                observed = engine.detect_device_identity(engine.load_approved_identity(app_root))
+                try:
+                    approved = engine.load_approved_identity(app_root)
+                except (OSError, ValueError, RuntimeError):
+                    approved = None
+                observed = engine.detect_device_identity(approved)
                 for key in ("model", "model_code", "firmware", "architecture", "platform",
                             "os", "openwrt_version"):
-                    observations[key] = observed.get(key, "UNKNOWN")
-                observations["firmware_warning"] = observed.get("firmware_warning")
-                observations["firmware_validation"] = observed.get(
+                    result[key] = observed.get(key, "UNKNOWN")
+                result["model_source"] = ("APPROVED_REFERENCE" if approved and
+                    observed.get("model_code", "UNKNOWN") != "UNKNOWN" else "UNKNOWN")
+                result["firmware_warning"] = observed.get("firmware_warning")
+                result["firmware_validation"] = observed.get(
                     "firmware_build_validation", "UNKNOWN")
-                if observed:
-                    observations["firmware_validation_source"] = "APPROVED_REFERENCE"
+                if approved and observed:
+                    result["firmware_validation_source"] = "APPROVED_REFERENCE"
             except (OSError, ValueError, RuntimeError):
-                observations["firmware_validation"] = "UNKNOWN"
-            observations["latest_integrity_record"] = _latest_integrity_record(
+                result["firmware_validation"] = "UNKNOWN"
+            result["latest_integrity_record"] = _latest_integrity_record(
                 app_root, registry, engine)
         except Exception:
-            observations.setdefault("state", "UNKNOWN")
-            observations.setdefault("cfs", {"status": "UNKNOWN"})
-        finally:
-            observation_done.set()
+            result.setdefault("state", "UNKNOWN")
+            result.setdefault("cfs", {"status": "UNKNOWN"})
+        return result
 
-    def start_observations():
-        nonlocal observation_started
-        if not observation_started:
+    def observe():
+        nonlocal observation_started, refresh_requested
+        while True:
+            metadata_error.clear()
+            result = collect_observations()
+            with observation_lock:
+                # An explicit refresh during a read requires a new observation.
+                # Publish only the latest complete result and never overlap reads.
+                if refresh_requested:
+                    refresh_requested = False
+                    continue
+                observations.clear()
+                observations.update(result)
+                observation_started = False
+                observation_done.set()
+                return
+
+    def start_observations(refresh=False):
+        nonlocal observation_started, refresh_requested
+        with observation_lock:
+            if refresh:
+                observation_done.clear()
+                observations.clear()
+                if observation_started:
+                    refresh_requested = True
+                    return
+                metadata_error.clear()
+            elif observation_started or observation_done.is_set():
+                return
             observation_started = True
-            try:
-                threading.Thread(target=collect_observations, daemon=True).start()
-            except RuntimeError:
+        try:
+            threading.Thread(target=observe, daemon=True).start()
+        except RuntimeError:
+            with observation_lock:
+                observation_started = False
                 metadata_error.append("Background metadata loading is unavailable.")
-                info["version"] = "UNKNOWN"
+                observations["version"] = "UNKNOWN"
                 metadata_ready.set()
                 observation_done.set()
 
@@ -457,19 +503,13 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
         else:
             statuses = _presentation_statuses(ui_module, registry, recovery_path)
         if choice == -1:
-            # Refresh only after the previous observation completes. Never
-            # overlap two history/identity reads or reuse results as a gate.
-            if observation_done.is_set():
-                observation_started = False
-                metadata_ready.clear()
-                metadata_error.clear()
-                registry.clear()
-                observations.clear()
-                observation_done.clear()
-                info.clear()
-                info.update(version="PENDING", stock_integrity="NOT AUDITED",
-                    stock_integrity_source="NOT_RUN_THIS_SESSION", state="PENDING",
-                    cfs={"status": "PENDING"})
+            start_observations(refresh=True)
+            info.clear()
+            core = registry.get("features", {}).get("stock-first-core", {})
+            info.update(version=core.get("version", "PENDING") if isinstance(core, dict) else "PENDING",
+                stock_integrity="NOT AUDITED",
+                stock_integrity_source="NOT_RUN_THIS_SESSION", state="PENDING",
+                cfs={"status": "PENDING"})
             ui.return_to_menu_started = time.perf_counter()
             continue
         if not registry and choice not in (31, 32):
@@ -695,7 +735,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                     continue
         selected, pending_action = pending_action, None
         if choice == -1:
-            return run(app_root, bootstrap_module=bootstrap)
+            return -1
         if choice == 0:
             ui.line("Goodbye.", ui_module.CYAN)
             return 0
@@ -753,7 +793,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                 ui, choice, app_root, bootstrap, ui_module, registry, statuses,
                 selected=selected)
         elif choice == 11:
-            _timed_operation(ui, "Input shaper analysis", lambda: _shaper_analysis_action(
+            _timed_operation(ui, "Input calibration", lambda: _calibration_menu_action(
                 ui, app_root, bootstrap))
         elif choice == 12:
             _timed_operation(ui, "Timelapse operation", lambda: _timelapse_action(
@@ -1193,11 +1233,12 @@ def _helixscreen_plan(ui):
         plan = _verified_core_component(root, bootstrap, registry, "scripts/stock-first-helixscreen-plan.py",
                                         module="helixscreen")
         ui.line("Use the independent Linux x86_64 desktop installation. The native screen stays unchanged.")
-        ui.line("Download the official HelixScreen v1.1.4 desktop ZIP on the desktop.")
-        ui.line("Copy tools/helixscreen_remote_plan.py from this project to that desktop.")
-        ui.line("Run: python3 helixscreen_remote_plan.py install helixscreen-x86-desktop.zip")
-        ui.line("Run: python3 helixscreen_remote_plan.py check")
-        ui.line("Enter the printer hostname or IP for the separate desktop launch command.")
+        ui.line("On the desktop, download tools/helixscreen_remote_plan.py from the project repository.")
+        ui.line("https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/tools/helixscreen_remote_plan.py")
+        ui.line("Requires glibc 2.31 or newer and libusb-1.0.")
+        ui.line("Install on the desktop: python3 helixscreen_remote_plan.py install --download")
+        ui.line("Check on the desktop: python3 helixscreen_remote_plan.py check")
+        ui.line("Enter the printer hostname or IP for a launch command, or press Enter to return.")
         host = ui._read()
         if not host or not host.strip():
             return
@@ -1687,6 +1728,76 @@ def _github_action(ui, app_root, bootstrap):
         # Exception messages may originate from credential handling or a remote API.
         ui.status("FAIL", "GitHub backup did not complete. Check the private repository, "
                   "scoped token, Entware Git and native idle safeguards.")
+
+
+_K2_PUBLIC_CALIBRATION_FILES = {
+    # CrealityOfficial/K2_Series_Klipper, bc0a52078ace1e4d82995e396b38457b9f441024.
+    # These identify a known unsafe-to-wrap implementation only. They never
+    # authorize calibration or establish which code the running process loaded.
+    "extras/resonance_tester.py": "06646462b35d9797614f7937e7aa86787da4c60666a88adde4cfc0031daeff8e",
+    "extras/shaper_calibrate.py": "084d9a3840611677e4b1b2aadae324d0947cf3dddfc5ba707210093267cbb8ee",
+    "configfile.py": "cddc5c81125e599364c8ada6f8dc7cd57e0467c818478c6eabd1f220a3e15d06",
+}
+
+
+def _native_calibration_source_digest(relative):
+    """Read one known native source file for display only, without following links."""
+    import hashlib
+    if relative not in _K2_PUBLIC_CALIBRATION_FILES:
+        return None
+    path = os.path.join("/usr/share/klipper/klippy", *relative.split("/"))
+    try:
+        if os.path.realpath(path) != path:
+            return None
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            before = os.fstat(fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid != 0 or
+                    before.st_mode & 0o022 or before.st_nlink != 1 or
+                    not 0 < before.st_size <= 256 * 1024):
+                return None
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read(256 * 1024 + 1)
+            after = os.fstat(fd)
+            current = os.lstat(path)
+            stamp = lambda s: (s.st_dev, s.st_ino, s.st_mode, s.st_uid, s.st_gid,
+                               s.st_nlink, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+            if len(data) != before.st_size or stamp(before) != stamp(after) or stamp(after) != stamp(current):
+                return None
+            return hashlib.sha256(data).hexdigest()
+        finally:
+            os.close(fd)
+    except (OSError, ValueError):
+        return None
+
+
+def _calibration_menu_action(ui, app_root, bootstrap):
+    """Offer read-only review while native saving and the motion hold are unresolved."""
+    ui.line("Status: NOT INSTALLED. Calibration installation is blocked.")
+    ui.line("The Home-Z motion hold remains active. No calibration will be started.")
+    ui.submenu(("Review native calibration compatibility", "Analyze existing measurements"))
+    while True:
+        ui.prompt()
+        try:
+            answer = ui._read()
+        except (EOFError, KeyboardInterrupt):
+            return
+        if answer in (None, "", "0"):
+            return
+        if answer == "1":
+            matches = {path: _native_calibration_source_digest(path) == digest
+                       for path, digest in _K2_PUBLIC_CALIBRATION_FILES.items()}
+            if all(matches.values()):
+                ui.status("WARN", "On-disk files match the reviewed public K2 source.")
+                ui.line("Its native calibration writes configuration before a wrapper can validate both results.")
+                ui.line("Its single-axis Y mode also copies the result to X.")
+            else:
+                ui.status("WARN", "The installed native calibration source is unverified.")
+            ui.line("Installation remains blocked until native save behavior and motion safety are verified.")
+        elif answer == "2":
+            _shaper_analysis_action(ui, app_root, bootstrap)
+        else:
+            ui.status("WARN", "Choose a listed option or 0 to return.")
 
 
 def _shaper_analysis_action(ui, app_root, bootstrap):

@@ -1,10 +1,16 @@
 # Finalized interface — offline review
 
-The [colored terminal renderings](interface-preview.html) show the complete menu,
+The current [calibration and menu preview](calibration-interface-preview.html)
+supersedes the historical preview below. Core 0.3.101-dev / Recovery v96 is
+source-only. Option 06 is blocked pending a safe native save path; see the
+[functional review](final-functional-review.md) and
+[calibration design](input-calibration-design.md).
+
+The [historical colored terminal renderings](interface-preview.html) show the previous menu,
 every feature submenu, state variants, confirmations and result examples.
 Values in the preview are illustrative. No printer was contacted.
 
-The source-only candidate is Core 0.3.100-dev with Recovery v96 unchanged.
+The preceding source-only candidate was Core 0.3.100-dev with Recovery v96 unchanged.
 The previous v1.0.0 draft was built from the older v99 interface and is
 superseded for this review. Public installation remains disabled. No replacement
 public asset has been built or deployed.
@@ -21,7 +27,7 @@ to identify existing registry entries, feature checkouts and recovery records.
 | 03 | Install / Update Full Fluidd | 03 | `_fluidd_action` |
 | 04 | Install / Update Full Mainsail | 04 | `_mainsail_action` |
 | 05 | Camera Support | 05 | `_camera_action` |
-| 06 | Input Shaper Analysis | 11 | `_shaper_analysis_action` |
+| 06 | A Better Input Calibration | 11 | `_calibration_menu_action` |
 | 07 | Timelapse | 12 | `_timelapse_action` |
 | 08 | HelixScreen | 13 | `_helixscreen_plan` |
 | 09 | Entware Package Manager | 14 | `_entware_action` |
@@ -46,7 +52,7 @@ existing operation guards still verify live safety and ownership before changes.
 
 ## Confirmation and results
 
-The shared prompt is `Do you want to proceed? (y/n):`. Y/yes accepts, N/no
+The shared prompt is `Do you want to proceed: yes (y) / no (n)?`. Y/yes accepts, N/no
 and empty input cancel, invalid input is requested again, and EOF or Ctrl+C
 cancels. Confirmation flushes terminal type-ahead. Feature lifecycle operations
 describe their scope before their guarded work begins. Camera operations also

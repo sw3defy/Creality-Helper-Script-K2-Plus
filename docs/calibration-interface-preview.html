@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helper Script calibration and menu preview</title>
+<style>
+body{background:#11151b;color:#f5f5f5;font:16px system-ui;margin:2rem auto;max-width:980px;padding:0 1rem}
+h1,h2,.cyan{color:#54dfff}.dim{color:#a6a6af}.red{color:#ff7373}.green{color:#6be59b}
+pre,.dialog{background:#101010;border:1px solid #444;border-radius:6px;padding:1rem}
+pre{overflow:auto;font:14px/1.35 Consolas,monospace}.dialogs{display:flex;gap:1rem;flex-wrap:wrap}
+.dialog{flex:1;min-width:220px}.button{display:inline-block;border:1px solid #777;border-radius:4px;padding:.4rem .8rem;margin:.3rem}
+</style>
+<h1>Helper Script interface preview</h1>
+<p>Illustrative values only. These are not live printer observations. No
+calibration macro is installed. Actual frontend appearance depends on the
+frontend version and configuration.</p>
+<h2>Main menu</h2>
+<pre><span class="cyan">────────────────────────────────────────────────────────────
+Sw3Defy | CREALITY HELPER SCRIPT
+STOCK FIRST EDITION</span>
+Version: 0.3.101-dev  |  Printer (reference): Creality K2 Plus
+Native model family (reference): F008
+Firmware: 1.1.8.0  |  Architecture: armv7l
+Firmware build validation (cached reference): PHYSICALLY VERIFIED
+OS: OpenWrt 21.02-SNAPSHOT  |  Hardware platform: [detected]
+IP address: 192.0.2.10  |  Printer state (last observed): STANDBY
+<span class="dim">CFS (last observed): 1 CONNECTED  |  CFS slots (capacity): 4
+Stock integrity: NOT AUDITED (no live scan at startup)
+Latest recorded check (historical; not current): [result, scope, time]</span>
+<span class="cyan">────────────────────────────────────────────────────────────
+01 / STOCK REFERENCE &amp; RECOVERY LIBRARY</span>
+01) Stock Reference &amp; Recovery Library
+<span class="cyan">02 / STOCK MOONRAKER &amp; WEB INTERFACES</span>
+02) Install / Restore Stock Moonraker
+03) Install / Update Full Fluidd
+04) Install / Update Full Mainsail
+05) Camera Support
+<span class="cyan">03 / PRINTING &amp; CALIBRATION</span>
+06) A Better Input Calibration                         <span class="red">[BLOCKED]</span>
+07) Timelapse
+<span class="cyan">04 / APPLICATIONS &amp; INTEGRATIONS</span>
+08) HelixScreen                                 <span class="dim">[DESKTOP ONLY]</span>
+09) Entware Package Manager
+10) OctoEverywhere
+11) Mobileraker Companion
+12) GitHub Configuration Backup
+<span class="cyan">05 / SYSTEM MAINTENANCE</span>
+13) Backup Klipper Configuration
+14) Prepare Selective Configuration Restore
+<span class="cyan">06 / DIAGNOSTICS &amp; UPDATES</span>
+15) View Klipper log
+16) View Moonraker log
+17) Show Installed Features
+18) Check Add-on Updates
+19) Audit Moonraker configuration
+20) K2 Plus Firmware Inspector
+<span class="cyan">07 / RECOVERY</span>
+21) Disable All Add-ons (Stock Mode)
+22) Uninstall Helper Script and Restore Stock
+0) Exit
+R) Refresh live status
+Select an option: </pre>
+<h2>Option 06 — current blocked submenu</h2>
+<pre><span class="cyan">06 / A BETTER INPUT CALIBRATION</span>
+<span class="red">Status: NOT INSTALLED. Calibration installation is blocked.</span>
+The Home-Z motion hold remains active. No calibration will be started.
+1) Review native calibration compatibility
+2) Analyze existing measurements
+0) Back to main menu
+Select an option: </pre>
+<h2>Proposed confirmation — not installed</h2>
+<p>The proposed native prompt uses the shared Klipper response protocol.
+The current source deliberately blocks Start. These previews do not establish
+frontend behavior or authorize calibration.</p>
+<div class="dialogs">
+<section class="dialog"><h3>Fluidd</h3><strong>A Better Input Calibration</strong>
+<p>Measure X and Y resonances, calculate and save the recommended settings.
+The printer will move and vibrate. Clear the build plate and movement area.
+Klipper will restart after successful saving.</p>
+<span class="button">Cancel</span><span class="button">Start calibration</span></section>
+<section class="dialog"><h3>Mainsail</h3><strong>A Better Input Calibration</strong>
+<p>Measure X and Y resonances, calculate and save the recommended settings.
+The printer will move and vibrate. Clear the build plate and movement area.
+Klipper will restart after successful saving.</p>
+<span class="button">Cancel</span><span class="button">Start calibration</span></section>
+</div>
+<p><a href="input-calibration-design.md">Calibration design and blocker</a> ·
+<a href="final-functional-review.md">Functional review</a></p>
+</html>

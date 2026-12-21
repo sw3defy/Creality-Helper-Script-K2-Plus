@@ -1,3 +1,12 @@
+## Final functional review — focused offline checks
+
+Linux Python 3.14.4 ran 12 focused checks for menu refresh, blocked calibration,
+confirmation presentation and the HelixScreen desktop installer/download
+fixture. All passed. These checks do not establish native calibration, desktop
+GUI or physical printer compatibility. No physical operation, benchmark or full
+regression ran. HFR remains 2/3 for this source maintenance review.
+[Physical register](../final-physical-acceptance.md).
+
 ## Core 0.3.95-dev — authorized direct Git update
 
 One Option 27 update selected the approved revision and digest, with no pending

@@ -16,6 +16,8 @@ import zipfile
 import re
 import shlex
 import sys
+import urllib.parse
+import urllib.request
 
 
 def moonraker_endpoint(host):
@@ -44,6 +46,9 @@ def moonraker_endpoint(host):
 # Official Linux desktop release, verified against the upstream GitHub asset digest.
 DESKTOP_SHA256 = "09165fc663d268c9670bcf4968ef1151d81a372e32494d88d9835e87cc015ae1"
 DESKTOP_VERSION = "1.1.4"
+DESKTOP_SIZE = 83160390
+DESKTOP_URL = ("https://github.com/prestonbrown/helixscreen/releases/download/"
+               "v1.1.4/helixscreen-x86-desktop.zip")
 MARKER = ".stock-first-desktop.json"
 DEFAULT_DIRECTORY = "~/.local/share/stock-first-helixscreen"
 
@@ -69,6 +74,35 @@ def file_digest(path):
     return digest.hexdigest()
 
 
+def download_archive(destination):
+    """Download only the pinned desktop asset, using bounded reads."""
+    class DesktopRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            url = urllib.parse.urlsplit(newurl)
+            if (url.scheme != "https" or url.username or url.password or
+                    url.port not in (None, 443) or url.hostname not in (
+                        "github.com", "release-assets.githubusercontent.com",
+                        "objects.githubusercontent.com", "github-releases.githubusercontent.com")):
+                raise ValueError("The desktop download redirected to an unapproved host.")
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    opener = urllib.request.build_opener(DesktopRedirect())
+    digest = hashlib.sha256()
+    size = 0
+    with opener.open(DESKTOP_URL, timeout=30) as response, open(destination, "xb") as out:
+        while True:
+            block = response.read(min(65536, DESKTOP_SIZE + 1 - size))
+            if not block:
+                break
+            size += len(block)
+            if size > DESKTOP_SIZE:
+                raise ValueError("The desktop download exceeds the pinned size.")
+            digest.update(block)
+            out.write(block)
+    if size != DESKTOP_SIZE or digest.hexdigest() != DESKTOP_SHA256:
+        raise ValueError("The desktop download does not match the pinned release.")
+
+
 def install_archive(archive, destination, expected=DESKTOP_SHA256):
     """Extract a verified local release into a new directory. Never run its installer."""
     destination = os.path.abspath(os.path.expanduser(destination))
@@ -92,6 +126,7 @@ def install_archive(archive, destination, expected=DESKTOP_SHA256):
                     or name.startswith("/") or stat.S_ISLNK(mode)
                     or (stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR))):
                 raise ValueError("The desktop archive contains an unsafe path.")
+        os.makedirs(parent, mode=0o700, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".helix-stage-", dir=parent) as stage:
             tree = os.path.join(stage, "tree")
             os.mkdir(tree, 0o700)
@@ -151,7 +186,8 @@ def main(argv=None):
             parser.error(str(exc))
     sub = parser.add_subparsers(dest="action", required=True)
     install = sub.add_parser("install", help="Extract the pinned upstream desktop ZIP locally")
-    install.add_argument("archive")
+    install.add_argument("archive", nargs="?", help="Previously downloaded official ZIP")
+    install.add_argument("--download", action="store_true", help="Download the pinned official ZIP")
     for action in (install, sub.add_parser("check"), sub.add_parser("launch"), sub.add_parser("remove")):
         action.add_argument("--directory", default=DEFAULT_DIRECTORY)
         if action.prog.endswith("launch"):
@@ -160,7 +196,15 @@ def main(argv=None):
     try:
         if args.action == "install":
             desktop_requirements()
-            print(install_archive(args.archive, args.directory))
+            if bool(args.archive) == bool(args.download):
+                raise ValueError("Choose an existing archive or --download.")
+            if args.download:
+                with tempfile.TemporaryDirectory(prefix="stock-first-helix-") as directory:
+                    archive = os.path.join(directory, "desktop.zip")
+                    download_archive(archive)
+                    print(install_archive(archive, args.directory))
+            else:
+                print(install_archive(args.archive, args.directory))
         elif args.action == "check":
             root, _binary = installed(args.directory)
             desktop_requirements()

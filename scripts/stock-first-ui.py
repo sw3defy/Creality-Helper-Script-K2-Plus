@@ -44,7 +44,7 @@ FEATURES = {
     1: "Stock Reference & Recovery Library",
     2: "Install / Restore Stock Moonraker", 3: "Install / Update Full Fluidd",
     4: "Install / Update Full Mainsail", 5: "Camera Support",
-    11: "Input Shaper Analysis", 12: "Standalone Timelapse",
+    11: "A Better Input Calibration", 12: "Timelapse",
     13: "HelixScreen", 14: "Entware Package Manager", 15: "OctoEverywhere",
     16: "Mobileraker Companion", 17: "GitHub Configuration Backup",
     19: "Backup Klipper configuration", 20: "Prepare selective configuration restore",
@@ -54,7 +54,6 @@ FEATURES = {
 }
 FEATURES[31] = "Disable All Add-ons (Stock Mode)"
 FEATURES[32] = "Uninstall Helper Script and Restore Stock"
-FEATURES[12] = "Timelapse"
 FEATURES[27] = "Check Add-on Updates"
 FEATURES[19] = "Backup Klipper Configuration"
 FEATURES[20] = "Prepare Selective Configuration Restore"
@@ -70,9 +69,9 @@ DESCRIPTIONS = {
     3: "Full Fluidd provides a web interface for printer monitoring and management using the existing native Moonraker.",
     4: "Full Mainsail provides a web interface for printer monitoring and management using the existing native Moonraker.",
     5: "Provide camera viewing and snapshots for the full web interfaces while retaining the native camera source.",
-    11: "Analyze existing input shaper measurements without starting calibration or moving the printer.",
+    11: "Review native X/Y calibration compatibility and existing measurements. Automatic saving remains blocked until its safety conditions are verified.",
     12: "Capture and render automatic timelapses for the full web interfaces without replacing native Moonraker.",
-    13: "Review the independent HelixScreen desktop. Native touchscreen integration remains locked.",
+    13: "Install and manage HelixScreen on a separate Linux desktop. Native touchscreen integration remains locked.",
     14: "Manage private Entware packages used by optional features while leaving native system packages alone.",
     15: "Manage the optional OctoEverywhere companion for native Moonraker. Cloud pairing is separate.",
     16: "Manage the optional Mobileraker companion for native Moonraker. Account pairing is separate.",
@@ -236,7 +235,7 @@ class TerminalUI:
         self.line(glyph * self.width, CYAN)
 
     def status(self, kind, message):
-        palette = {"OK": GREEN, "INFO": WHITE, "WARN": DIM, "FAIL": RED}
+        palette = {"OK": GREEN, "INFO": WHITE, "WARN": RED, "FAIL": RED}
         color = palette.get(kind, None)
         label = {"OK": "SUCCESS", "FAIL": "ERROR"}.get(kind, kind)
         if kind in ("OK", "FAIL"):
@@ -306,10 +305,15 @@ class TerminalUI:
         self.divider()
         self.line("Sw3Defy | CREALITY HELPER SCRIPT", CYAN)
         self.line("STOCK FIRST EDITION", CYAN)
-        self.line("Version: {version}  |  Printer: {model}".format(
+        model_label = ("Printer (reference)" if information.get("model_source") ==
+                       "APPROVED_REFERENCE" else "Printer")
+        self.line("Version: {version}  |  {label}: {model}".format(
             version=information.get("version", "UNKNOWN"),
+            label=model_label,
             model=information.get("model", "UNKNOWN")))
-        self.line("Native model family: " + information.get("model_code", "UNKNOWN"))
+        model_family_label = ("Native model family (reference)" if information.get("model_source") ==
+                              "APPROVED_REFERENCE" else "Native model family")
+        self.line(model_family_label + ": " + information.get("model_code", "UNKNOWN"))
         self.line("Firmware: {firmware}  |  Architecture: {architecture}".format(
             firmware=information.get("firmware", "UNKNOWN"),
             architecture=information.get("architecture", "UNKNOWN")))
@@ -375,7 +379,7 @@ class TerminalUI:
     def _status_color(self, status):
         if status in ("ACTIVE", "HEALTHY", "VERIFIED"):
             return GREEN
-        if status in ("INCOMPATIBLE", "ERROR", "NEEDS REPAIR", "MISSING DEPENDENCY"):
+        if status in ("BLOCKED", "INCOMPATIBLE", "ERROR", "NEEDS REPAIR", "MISSING DEPENDENCY"):
             return RED
         return DIM
 
@@ -554,7 +558,7 @@ class TerminalUI:
         self.line(explanation)
         self.line()
         while True:
-            self._write(self._paint("Do you want to proceed? (y/n): ", WHITE))
+            self._write(self._paint("Do you want to proceed: yes (y) / no (n)? ", WHITE))
             self._active_color = False
             try:
                 answer = self._read()
@@ -628,8 +632,8 @@ def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
     statuses[1] = "AVAILABLE"
-    statuses[11] = "AVAILABLE"
-    statuses[13] = "LOCKED"
+    statuses[11] = "BLOCKED"
+    statuses[13] = "DESKTOP ONLY"
     statuses[14] = "AVAILABLE"
     statuses[15] = "AVAILABLE"
     statuses[16] = "AVAILABLE"

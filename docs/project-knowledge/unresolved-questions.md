@@ -1,3 +1,11 @@
+## Remaining functional acceptance
+
+[The 22-option register](../final-physical-acceptance.md) records the gaps.
+Safe native calibration saving and the Home-Z hold block Option 06. Native
+Moonraker replacement and selective native restore remain gated. Timelapse
+recording/export, desktop GUI parity, cloud pairing and live private GitHub
+synchronization need their own authorized evidence. No printer contact occurred.
+
 ## Core 0.3.95-dev — remaining performance acceptance
 
 The v95 source corrections were installed by the v94 updater. Their effect on

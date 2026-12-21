@@ -1,10 +1,14 @@
 import contextlib
+import hashlib
 import io
 import pathlib
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+import helixscreen_remote_plan as helix
 from helixscreen_remote_plan import main, moonraker_endpoint
 
 
@@ -30,6 +34,20 @@ class RemotePlanTests(unittest.TestCase):
             self.assertEqual(main(["printer.example"]), 0)
         self.assertEqual(output.getvalue().strip(),
                          "helix-screen --moonraker ws://printer.example:7125")
+
+    def test_pinned_download_rejects_truncation_and_accepts_exact_content(self):
+        data = b"synthetic desktop archive"
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(helix, "DESKTOP_SIZE", len(data)), \
+                mock.patch.object(helix, "DESKTOP_SHA256", hashlib.sha256(data).hexdigest()), \
+                mock.patch.object(helix.urllib.request, "build_opener") as opener:
+            path = pathlib.Path(directory) / "archive"
+            opener.return_value.open.return_value = io.BytesIO(data)
+            helix.download_archive(path)
+            self.assertEqual(path.read_bytes(), data)
+            opener.return_value.open.return_value = io.BytesIO(data[:-1])
+            with self.assertRaisesRegex(ValueError, "pinned release"):
+                helix.download_archive(path.with_name("truncated"))
 
 
 if __name__ == "__main__":

@@ -1147,3 +1147,12 @@ Offline Git-only candidate retains Recovery v96. Reuse live native file hashes
 within a locked transaction only when file and mount identities match. Avoid
 duplicate selected-module reads and bootstrap hashing. No printer deployment.
 [Correction and limits](docs/protection-by-design.md).
+## Core 0.3.101-dev — offline functional review
+
+Retains Recovery v96 and direct Git updates. Clarifies the blocked native
+calibration save path, improves display refresh and reference labeling, and
+adds an explicit pinned desktop download to the HelixScreen installer.
+The [22-option review](docs/final-functional-review.md) and
+[acceptance register](docs/final-physical-acceptance.md) distinguish historical
+evidence from pending physical acceptance. Advanced macros remain research
+only. No public asset, printer operation or native configuration change.

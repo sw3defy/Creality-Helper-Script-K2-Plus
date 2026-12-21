@@ -1,3 +1,9 @@
+## Final functional review — 0.3.101-dev / v96
+
+[22-option review](../final-functional-review.md), [physical register](../final-physical-acceptance.md),
+[calibration design](../input-calibration-design.md) and [macro assessment](../advanced-macro-assessment.md).
+Source-only changes. Installed baseline remains 0.3.99-dev / v96; public installation is disabled.
+
 ## Core 0.3.95-dev — installed
 
 The single guarded update completed with Recovery v96 unchanged. Scoped native

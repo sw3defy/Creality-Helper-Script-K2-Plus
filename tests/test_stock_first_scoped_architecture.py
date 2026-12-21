@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -186,6 +187,7 @@ class ScopedArchitectureTests(unittest.TestCase):
 
     def test_menu_observations_do_not_delay_first_prompt_or_load_for_listing(self):
         ui, ui_module, engine = mock.Mock(), mock.Mock(), mock.Mock()
+        ui._read.return_value = "1"
         ui_module.FEATURES = {3: "Fluidd", 26: "Installed features"}
         ui_module.TerminalUI.return_value = ui
         engine.detect_menu_runtime.return_value = {
@@ -211,6 +213,66 @@ class ScopedArchitectureTests(unittest.TestCase):
         self.assertEqual(seen[1]["state"], "standby")
         self.assertEqual(seen[1]["runtime_metadata_source"], "LAST_OBSERVED_MOONRAKER")
         thread.assert_called_once()
+
+    def test_refresh_during_observation_runs_one_followup_without_blocking_prompt(self):
+        entered, release, completed = (threading.Event() for _ in range(3))
+        ui, ui_module, engine = mock.Mock(), mock.Mock(), mock.Mock()
+        ui_module.FEATURES = {3: "Fluidd"}
+        ui_module.TerminalUI.return_value = ui
+        registry = {"features": {"stock-first-core": {"version": "test"}}}
+        calls = []
+
+        def runtime(**_kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                entered.set()
+                self.assertTrue(release.wait(5))
+            return {"state": "STANDBY", "cfs": {"status": "CONNECTED"},
+                    "source": "LIVE_MOONRAKER"}
+
+        def prompt(_info, _statuses, *, on_prompt):
+            on_prompt()
+            if not release.is_set():
+                self.assertTrue(entered.wait(5))
+                return -1
+            return 0
+
+        def history(*_args):
+            if len(calls) == 2:
+                completed.set()
+            return {}
+
+        engine.detect_menu_runtime.side_effect = runtime
+        engine.detect_ip_address.return_value = "192.0.2.1"
+        engine.load_approved_identity.side_effect = RuntimeError("no reference")
+        engine.detect_device_identity.return_value = {"firmware": "test"}
+        prompt_count = []
+
+        def prompts(*args, **kwargs):
+            if prompt_count:
+                release.set()
+                self.assertTrue(completed.wait(5))
+            prompt_count.append(1)
+            return prompt(*args, **kwargs)
+
+        ui.menu.side_effect = prompts
+        with mock.patch.object(menu, "load_installed", return_value=ui_module), \
+             mock.patch.object(menu, "_presentation_registry", return_value=registry), \
+             mock.patch.object(menu, "_presentation_statuses", return_value={}), \
+             mock.patch.object(menu, "_latest_integrity_record", side_effect=history):
+            self.assertEqual(menu.run_fast("/fixture", bootstrap_module=engine), 0)
+        self.assertEqual(len(calls), 2)
+        engine.detect_device_identity.assert_called_with(None)
+
+    def test_calibration_review_never_enables_native_execution(self):
+        ui = mock.Mock()
+        ui._read.side_effect = ["1", "0"]
+        with mock.patch.object(menu, "_native_calibration_source_digest",
+                               side_effect=lambda path: menu._K2_PUBLIC_CALIBRATION_FILES[path]):
+            menu._calibration_menu_action(ui, "/fixture", mock.Mock())
+        self.assertTrue(any("before a wrapper" in str(call) for call in ui.line.call_args_list))
+        ui.confirm.assert_not_called()
+        ui.status.assert_called()
 
     def test_scoped_rom_uses_approved_reference_and_live_extended_scope(self):
         firmware = {"/usr/share/klipper/klippy/a.py": {"sha256": "approved"}}

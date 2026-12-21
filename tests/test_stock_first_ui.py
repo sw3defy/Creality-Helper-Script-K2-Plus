@@ -531,7 +531,7 @@ class StockFirstUITests(unittest.TestCase):
         self.assertIn("2) Disable Full Fluidd", text)
         self.assertIn("0) Back to main menu", text)
         self.assertIn("Installed version: 1.38.1", text)
-        self.assertIn("Do you want to proceed? (y/n):", text)
+        self.assertIn("yes (y) / no (n)?", text)
 
     def test_interface_uses_no_yellow(self):
         ui, output = self.make_ui(("n",), color=True)
@@ -563,7 +563,7 @@ class StockFirstUITests(unittest.TestCase):
         for answer in ("y", "yes", "Y", "YES", "YeS", "  yes  "):
             ui, output = self.make_ui((answer,))
             self.assertTrue(ui.confirm("This will perform a test."), answer)
-            self.assertIn("Do you want to proceed? (y/n):", output.getvalue())
+            self.assertIn("yes (y) / no (n)?", output.getvalue())
 
     def test_no_variants_and_empty_default(self):
         for answer in ("n", "no", "N", "NO", "nO", "", "  "):
@@ -590,7 +590,7 @@ class StockFirstUITests(unittest.TestCase):
         ui.confirm("This will install Fluidd.")
         ui.confirm("Install Entware first? It is required by the selected feature.")
         text = output.getvalue()
-        self.assertEqual(text.count("Do you want to proceed? (y/n):"), 3)
+        self.assertEqual(text.count("Do you want to proceed: yes (y) / no (n)?"), 3)
         self.assertIn("Install Entware first?", text)
         self.assertNotIn("APPROVE", text)
 

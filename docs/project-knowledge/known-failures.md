@@ -1,3 +1,11 @@
+## Native calibration save boundary
+
+The public K2 SHAPER_CALIBRATE implementation saves through CXSAVE_CONFIG
+before the caller can validate the result. A wrapper cannot guarantee a
+restricted save. Its Y-only path also copies to X. Installed-source identity
+remains unverified. Option 06 is blocked, with no native modification.
+[Detailed source analysis](../input-calibration-design.md).
+
 ## Core 0.3.95-dev — performance limit failed
 
 Selection through ready took 51.075 s against 30 s. The measured partitions

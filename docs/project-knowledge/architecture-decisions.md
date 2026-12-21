@@ -1,3 +1,10 @@
+## Calibration and optional macros
+
+Keep Option 06 blocked until the native save path can validate independent
+results and exclude unrelated pending changes. Preserve native macros and
+the Home-Z hold. No new macro collection is approved. The [assessment](../advanced-macro-assessment.md)
+recommends read-only diagnostics first and defers motion, heating and extrusion.
+
 ## Direct Git metadata reuse
 
 Batch pinned header and attribute inventory lookups. Reuse object identities only

@@ -1,3 +1,11 @@
+## Final functional review — source evidence
+
+The [pinned public Creality K2 source](https://github.com/CrealityOfficial/K2_Series_Klipper/tree/bc0a52078ace1e4d82995e396b38457b9f441024)
+calls CXSAVE_CONFIG inside SHAPER_CALIBRATE and copies Y to X for Y-only
+calibration. This is source evidence, not proof of the installed firmware.
+The menu can compare the relevant on-disk files read-only, on request.
+[Functional review](../final-functional-review.md) and [design](../input-calibration-design.md).
+
 ## Core 0.3.95-dev — direct Git update
 
 The approved commit and component digest matched. The guarded native boundary

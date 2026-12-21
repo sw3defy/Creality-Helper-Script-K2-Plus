@@ -1,5 +1,20 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Final functional review — offline
+
+The source-only 0.3.101-dev / Recovery v96 review retains the 22-option menu.
+Option 06, **A Better Input Calibration**, is blocked for safe automatic saving
+and motion. The existing read-only analysis remains available. The separate
+HelixScreen desktop installer is usable on its documented Linux scope; native
+screen integration remains locked. Public installation stays disabled.
+
+See the [functional review](docs/final-functional-review.md),
+[calibration design](docs/input-calibration-design.md),
+[interface previews](docs/calibration-interface-preview.html),
+[physical acceptance register](docs/final-physical-acceptance.md) and
+[Advanced Klipper Macros assessment](docs/advanced-macro-assessment.md).
+The installed printer baseline remains 0.3.99-dev / v96.
+
 ## Interface review — offline only
 
 Core 0.3.100-dev retains Recovery v96 and introduces the approved 22-option

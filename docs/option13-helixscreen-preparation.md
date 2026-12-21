@@ -50,3 +50,16 @@ camera behavior, resource use and authentication require a separately scoped
 review and authorization before any live testing. The on-printer path remains
 blocked by the upstream native-screen and AI conflicts. No printer operation
 or frontend configuration was performed for this preparation.
+# Current desktop installer
+
+Option 08 retains a separate Linux x86_64 desktop path. On that computer,
+with glibc 2.31 or newer and libusb-1.0, obtain
+`tools/helixscreen_remote_plan.py` from the project and run
+`python3 helixscreen_remote_plan.py install --download`. The tool downloads
+the pinned official v1.1.4 archive in bounded chunks and checks its SHA-256
+before safe extraction. Alternatively pass the downloaded ZIP to `install`.
+Use `check`, `launch PRINTER_HOST` and `remove` for the local lifecycle.
+Removal preserves the installation and settings under a new name. The launch
+connects to native Moonraker only when explicitly invoked. No printer files or
+native screen are changed. Desktop GUI and native behavioral parity remain
+unverified. Historical notes below describe earlier states.

@@ -1,42 +1,53 @@
 # Final physical acceptance register
 
-Status — awaiting owner review and separate authorization. No physical test or
-printer contact occurred during the interface assignment. This register is a
-plan, and does not change previous acceptance evidence.
+This is the bounded plan for a future owner-authorized acceptance. The current
+printer baseline is 0.3.99-dev / v96. No printer contact, fresh installation,
+feature cycle, native restoration or hardware operation occurred in this
+offline review. The source-only candidate is 0.3.101-dev / v96.
 
-| Visible option | Physical interface check | Current result |
-| --- | --- | --- |
-| 01 Stock Reference & Recovery Library | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 02 Install / Restore Stock Moonraker | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 03 Install / Update Full Fluidd | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 04 Install / Update Full Mainsail | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 05 Camera Support | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 06 Input Shaper Analysis | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 07 Timelapse | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 08 HelixScreen | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 09 Entware Package Manager | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 10 OctoEverywhere | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 11 Mobileraker Companion | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 12 GitHub Configuration Backup | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 13 Backup Klipper Configuration | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 14 Prepare Selective Configuration Restore | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 15 View Klipper log | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 16 View Moonraker log | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 17 Show Installed Features | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 18 Check Add-on Updates | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 19 Audit Moonraker configuration | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 20 K2 Plus Firmware Inspector | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 21 Disable All Add-ons (Stock Mode) | Confirm label, state and supported navigation during authorized acceptance | Pending |
-| 22 Uninstall Helper Script and Restore Stock | Confirm label, state and supported navigation during authorized acceptance | Pending |
+The [requirements review](final-functional-review.md) gives the original
+requirements and implemented behavior for every row. Evidence below refers to
+historical reports. A scoped service or snapshot check does not establish
+complete native behavioral parity. “Unknown” means no applicable measured
+duration was retained. Never infer a pass from a menu entry or offline fixture.
 
-For an approved fresh-install cycle, verify the approved release identity,
-native protection, retained recovery and user data before any feature
-operations. Verify operation-specific confirmations and cancellation without
-starting unapproved actions. Physical feature operations require their own
-applicable safety and parity gates. Cloud pairing, live private uploads,
-native configuration restoration and hardware operations require separate
-authorization. Retain the Home-Z safety hold and existing behavioral parity
-gaps. No public installer activation is authorized here.
+| No. | Existing verification | Fresh install | Functional / lifecycle evidence | Native preservation | Measured duration | Remaining limitation / status |
+|---|---|---|---|---|---|---|
+| 01 | v80, v82, v99 scoped recovery/reference reports | Historical reference retained; fresh unknown | Scoped checks and retained bundles observed; recovery source reviewed | Scoped pass | Unknown | Fresh recovery acceptance pending; complete within scoped evidence |
+| 02 | Native assessment source | Not available | Read-only assessment; restoration locked | No native replacement | Unknown | Blocked until verified source and safety path |
+| 03 | [v76](v76-physical-acceptance.md), [v80](v80-physical-acceptance.md) | Historical scoped install | Fluidd 4408 and panel checks passed; no new cycle | Scoped pass | Unknown | Prior scoped acceptance retained |
+| 04 | v76, v80 | Historical scoped install | Mainsail 4409 and panel checks passed; no new cycle | Scoped pass | Unknown | Prior scoped acceptance retained |
+| 05 | v76, v80 | Historical scoped install | JPEG routes passed, earlier live camera evidence retained | Scoped pass | Unknown | No new streaming or reconnect test |
+| 06 | Public K2 source and offline review | Blocked | Read-only review and prior measurement analysis only | No native changes | Unknown | Automatic calibration/save blocked; motion hold |
+| 07 | v76, v80 | Historically installed | Panels and automatic settings passed; recording/export pending | Scoped pass | Unknown | Normal authorized print required for recording, playback and export |
+| 08 | [v80](v80-physical-acceptance.md), offline desktop tests | Desktop archive fixture passed | Desktop check/removal fixture passed; GUI launch unverified | No native screen change | Unknown | Desktop scope only; native screen locked |
+| 09 | v80 | Historical install | Private Git and age executed; shared ownership retained | Native packages unchanged | 36.703 s through menu, Git/age operation | Historical operation exceeded 15 s |
+| 10 | [v82](v82-physical-acceptance.md) | Installed disabled | Target interpreter and native read-only API passed; activation/pairing pending | Native files unchanged in scope | 85.058 s scoped transaction | Over 15 s; cloud and boot acceptance pending |
+| 11 | v82 | Installed disabled | Target interpreter and native read-only API passed; activation/pairing pending | Native files unchanged in scope | 85.140 s scoped transaction | Over 15 s; cloud and boot acceptance pending |
+| 12 | v80, v82 | No live setup | Synthetic Git history and encrypted recovery verified; scheduling source reviewed | Synthetic data only | 12.466 s synthetic history check | Live private repo, credentials and sync require owner approval |
+| 13 | [v70](v70-physical-acceptance.md) | Historical archive creation | One archive verified, 22 files, private permissions | No restore | 7.843 s through menu | Supported local archive accepted historically |
+| 14 | v80, v82 | Not applicable | Synthetic import and selected comparison passed; native apply not performed | Native files unchanged | Unknown | Native apply separately gated and authorized |
+| 15 | Bounded log source review | Not applicable | Read-only viewer implemented; no new physical check | No writes | Unknown | Current-device functional check pending |
+| 16 | Bounded log source review | Not applicable | Read-only viewer implemented; no new physical check | No writes | Unknown | Current-device functional check pending |
+| 17 | Offline UI checks and prior physical menu | Not applicable | Registry presentation implemented; new refresh checked offline | No native operation | Unknown | Current physical display pending |
+| 18 | [v99](v99-direct-git-update.md) | Historical Git migration | One core Git update and rollback guards verified; no new feature update | Scoped pass | 34.465 s core, excluding confirmation waits | Core exceeded 30 s; owner accepted that specific deviation |
+| 19 | Read-only source review | Not applicable | Native configuration inspection implemented | No writes | Unknown | No new device audit |
+| 20 | Prior identity evidence and offline checks | Not applicable | Native firmware detection and reference validation kept separate | No writes | Unknown | Physical display of changed menu pending |
+| 21 | Recovery source and historical scoped evidence | Not applicable | Guarded disable preserves data; no new full cycle | Exact owned paths only | Unknown | Fresh physical cycle pending |
+| 22 | Recovery source and historical scoped evidence | Not applicable | Separately confirmed owned cleanup; no new uninstall | Independent recovery retained | Unknown | Physical uninstall requires separate approval |
 
-Previously observed v99 timing deviations remain owner accepted. The revised
-interface has no physical timing or behavioral acceptance evidence yet.
+## Physical acceptance gate
+
+After owner review, a separately authorized fresh install must preserve the
+stock reference, user data and independent recovery and verify native service
+readiness. Use the existing verified reference and exact release identity.
+Verify menu state and only applicable changed feature behavior. Record actual
+durations through the ready menu, native preservation and remaining gaps.
+Do not run a dedicated print, calibration, CFS operation, live upload, cloud
+pairing, native restore, uninstall or reboot without the applicable separate
+authorization. Stop on contradictory or unknown required safety state.
+
+The owner accepted the specific v99 timing deviations of 34.465 s for update
+and 3.306 s for standalone startup. They remain measured failures against the
+original 30 s and 1 s limits. No new performance acceptance is claimed.
+Public installation remains disabled.

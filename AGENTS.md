@@ -9,7 +9,7 @@ Entware. References in dated historical records retain their original numbers.
 Use cyan headings, white options and prompts, green verified success, red
 errors or safety warnings, and grey inactive or unavailable states. Never
 use yellow. Describe each state-changing operation and use the exact shared
-prompt `Do you want to proceed? (y/n):`. Public installation stays disabled
+prompt `Do you want to proceed: yes (y) / no (n)?`. Public installation stays disabled
 until the owner approves the finalized interface and physical acceptance.
 
 ## Permanent Git update boundary
@@ -462,7 +462,7 @@ requested allocation is implemented.
   words. Candidate, identity, configuration, backup, ownership, and package hashes
   remain internal and are verified automatically.
 - Use one shared confirmation implementation and exactly:
-  `Do you want to proceed? (y/n):` after describing the operation. Accept y/yes and n/no in any
+  `Do you want to proceed: yes (y) / no (n)?` after describing the operation. Accept y/yes and n/no in any
   case, trim whitespace, treat empty input as No, repeat after invalid input, and
   cancel on EOF or Ctrl+C. Invalid input is never consent.
 - Obtain separate consent for a materially different operation or missing required
@@ -617,7 +617,7 @@ requested allocation is implemented.
   ```text
   This will revert your printer to Stock Creality operation.
   Your printer settings, calibration and personal files will be preserved.
-  Do you want to proceed? (y/n):
+  Do you want to proceed: yes (y) / no (n)?
   ```
 
   Complete Uninstall must separately explain removal of owned Helper Script
@@ -903,3 +903,13 @@ tree, rebuild unchanged recovery bundles, or use the legacy installer as a
 routine fallback. Keep native files, private data and independent recovery
 outside Git. Preserve a verified previous revision, durable journals and live
 safety checks. Record actual performance separately from offline evidence.
+## A Better Input Calibration and macro proposals
+
+Option 06 remains blocked for installation and motion until the exact native
+implementation can validate independent X/Y results and restrict saving to
+approved input-shaper changes. The public K2 implementation calls
+CXSAVE_CONFIG internally. Do not wrap it as a safe automatic save or override
+native calibration. The Home-Z hold remains active. See
+[the design](docs/input-calibration-design.md). Additional macro collections
+are research only until the owner approves a demonstrated benefit, scope,
+native compatibility and reversible registration.
