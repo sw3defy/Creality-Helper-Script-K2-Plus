@@ -1,3 +1,11 @@
+## Calibration uses native fitting; persistence remains gated
+
+Prefer the native independent-axis workflow and automatic save when a
+supported contract can validate both results and restrict persistence.
+Do not override native commands or modify protected Klipper files. The
+[installed-source review](../installed-input-calibration-review.md) explains
+why the current wrapper cannot establish that contract.
+
 ## Calibration and optional macros
 
 Keep Option 06 blocked until the native save path can validate independent

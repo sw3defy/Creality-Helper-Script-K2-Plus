@@ -1,3 +1,11 @@
+# Active writer — Codex installed calibration review, 21 December 2026
+
+- Writer: Codex. Branch `development/stock-first`; starting HEAD `d44210af28532935f7d5e20fa534725e2b1f3226`. The checkout was clean and matched origin.
+- Scope: targeted read-only review of the installed Klipper calibration and save source, followed by justified offline corrections and documentation. No motion, calibration, native changes, installation, service restarts, reboot or public activation are authorized.
+- Installed baseline remains 0.3.99-dev / v96. The Home-Z hold remains active. Next action is the pinned-host-key read-only source review.
+
+---
+
 # Closeout — Codex final functional review, 21 December 2026
 
 - Writer slot released on publication of this closeout. Branch `development/stock-first`; source `a9000c6aa4633d05e64ec044d00029fbfd4a6daa`. Only this closeout and the CI record follow the source commit. No staged or untracked project files or running transactions are expected.

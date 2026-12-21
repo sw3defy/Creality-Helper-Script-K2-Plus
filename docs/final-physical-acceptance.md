@@ -3,7 +3,8 @@
 This is the bounded plan for a future owner-authorized acceptance. The current
 printer baseline is 0.3.99-dev / v96. No printer contact, fresh installation,
 feature cycle, native restoration or hardware operation occurred in this
-offline review. The source-only candidate is 0.3.101-dev / v96.
+offline review. A subsequent installed-source review used read-only access only.
+The source-only candidate is 0.3.101-dev / v96.
 
 The [requirements review](final-functional-review.md) gives the original
 requirements and implemented behavior for every row. Evidence below refers to
@@ -18,7 +19,7 @@ duration was retained. Never infer a pass from a menu entry or offline fixture.
 | 03 | [v76](v76-physical-acceptance.md), [v80](v80-physical-acceptance.md) | Historical scoped install | Fluidd 4408 and panel checks passed; no new cycle | Scoped pass | Unknown | Prior scoped acceptance retained |
 | 04 | v76, v80 | Historical scoped install | Mainsail 4409 and panel checks passed; no new cycle | Scoped pass | Unknown | Prior scoped acceptance retained |
 | 05 | v76, v80 | Historical scoped install | JPEG routes passed, earlier live camera evidence retained | Scoped pass | Unknown | No new streaming or reconnect test |
-| 06 | Public K2 source and offline review | Blocked | Read-only review and prior measurement analysis only | No native changes | Unknown | Automatic calibration/save blocked; motion hold |
+| 06 | Installed-source review and prior measurement analysis | Blocked | Native independent X/Y and automatic save confirmed in on-disk source; no calibration run | No native changes | Unknown | Shared save cannot be scoped or intercepted; motion hold |
 | 07 | v76, v80 | Historically installed | Panels and automatic settings passed; recording/export pending | Scoped pass | Unknown | Normal authorized print required for recording, playback and export |
 | 08 | [v80](v80-physical-acceptance.md), offline desktop tests | Desktop archive fixture passed | Desktop check/removal fixture passed; GUI launch unverified | No native screen change | Unknown | Desktop scope only; native screen locked |
 | 09 | v80 | Historical install | Private Git and age executed; shared ownership retained | Native packages unchanged | 36.703 s through menu, Git/age operation | Historical operation exceeded 15 s |

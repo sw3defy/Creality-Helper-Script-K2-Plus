@@ -1,3 +1,10 @@
+## Calibration save contract
+
+Find a supported native scoped persistence and validation interface, or
+separately review an owned coordinator with equivalent transaction and
+recovery guarantees. The current native command exposes no pre-save
+checkpoint. Motion remains held. [Review](../installed-input-calibration-review.md).
+
 ## Remaining functional acceptance
 
 [The 22-option register](../final-physical-acceptance.md) records the gaps.

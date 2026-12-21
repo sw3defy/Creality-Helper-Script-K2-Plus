@@ -4,7 +4,8 @@ The current [calibration and menu preview](calibration-interface-preview.html)
 supersedes the historical preview below. Core 0.3.101-dev / Recovery v96 is
 source-only. Option 06 is blocked pending a safe native save path; see the
 [functional review](final-functional-review.md) and
-[calibration design](input-calibration-design.md).
+[calibration design](input-calibration-design.md) and
+[installed-source findings](installed-input-calibration-review.md).
 
 The [historical colored terminal renderings](interface-preview.html) show the previous menu,
 every feature submenu, state variants, confirmations and result examples.

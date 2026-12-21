@@ -1,3 +1,10 @@
+## Installed calibration source review
+
+[Read-only findings](../installed-input-calibration-review.md) confirm native
+independent X/Y fitting and automatic saving. The shared save cannot be scoped
+or intercepted by a wrapper. No motion or installation occurred; Option 06
+remains blocked and the Home-Z hold stays active.
+
 ## Final functional review — 0.3.101-dev / v96
 
 [22-option review](../final-functional-review.md), [physical register](../final-physical-acceptance.md),

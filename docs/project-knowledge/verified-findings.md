@@ -1,3 +1,11 @@
+## Installed calibration source — read-only
+
+The reviewed on-disk native command measures and fits X/Y independently by
+default, applies each axis, then calls CXSAVE_CONFIG without a restart.
+[Source review](../installed-input-calibration-review.md) records limits of
+the evidence, including shared autosave and possible included-file rewrites.
+No calibration or native modification was performed.
+
 ## Final functional review — source evidence
 
 The [pinned public Creality K2 source](https://github.com/CrealityOfficial/K2_Series_Klipper/tree/bc0a52078ace1e4d82995e396b38457b9f441024)

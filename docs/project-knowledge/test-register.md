@@ -1,3 +1,10 @@
+## Installed calibration source review — 21 December 2026
+
+Read-only inspection of installed source and process identity established
+the native axis and save paths. No test suite, calibration, installation or
+hardware operation ran. This source review does not advance the HFR counter,
+which remains 2/3. [Findings](../installed-input-calibration-review.md).
+
 [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50889266690)
 passed on source `a9000c6`. The full regression job was skipped as requested.
 [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50889865280)

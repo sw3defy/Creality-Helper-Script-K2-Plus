@@ -5,33 +5,31 @@ remains active. Option 06 retains the existing read-only measurement analysis
 and provides a read-only native-source compatibility review. It does not
 install a macro or change printer configuration.
 
-## Why the automatic save cannot be safely wrapped
+## Installed native workflow
 
-The [public Creality K2 Klipper source at bc0a520](https://github.com/CrealityOfficial/K2_Series_Klipper/tree/bc0a52078ace1e4d82995e396b38457b9f441024)
-contains the following behavior:
+The [installed-source review](installed-input-calibration-review.md) confirms
+separate X/Y samples and native per-axis fitting. The default native command
+applies results and calls CXSAVE_CONFIG automatically without requesting a
+restart. Y-only mode copies Y to X. The installed resonance and shaper sources
+differ from the earlier pinned public source.
 
-- [resonance_tester.py](https://github.com/CrealityOfficial/K2_Series_Klipper/blob/bc0a52078ace1e4d82995e396b38457b9f441024/klippy/extras/resonance_tester.py)
-  calculates both axes when no axis is specified. Its Y-only path copies the Y
-  result to X. It calls CXSAVE_CONFIG internally after setting the results.
-- [shaper_calibrate.py](https://github.com/CrealityOfficial/K2_Series_Klipper/blob/bc0a52078ace1e4d82995e396b38457b9f441024/klippy/extras/shaper_calibrate.py)
-  supplies the axis settings.
-- [configfile.py](https://github.com/CrealityOfficial/K2_Series_Klipper/blob/bc0a52078ace1e4d82995e396b38457b9f441024/klippy/configfile.py)
-  handles CXSAVE_CONFIG by writing pending changes and processing included
-  configuration. A wrapper cannot inspect the results or pending changes
-  before that internal save. Standard SAVE_CONFIG also saves pending changes
-  and normally restarts Klipper.
+The native save uses shared autosave state and can rewrite included files.
+There is no section-scoped save or checkpoint between the command's result
+processing and save. An initial empty-pending check cannot guarantee that
+other native activity will not add changes. A wrapper cannot guarantee
+validation of both axes before saving or exclusion of unrelated changes.
+The installed-file review is device-specific and does not establish loaded
+bytecode or physical calibration acceptance.
 
-The public source is not proof of the installed 1.1.8.0 implementation. The
-menu compares the three on-disk files to the pinned public source only when
-the user requests this read-only review. A match reports the conflict; a
-mismatch remains unknown. Neither result authorizes motion or installation.
-The existing Creality AUTOTUNE_SHAPERS and native configuration are untouched.
+The menu's on-demand comparison against pinned public files remains a
+read-only comparison. A mismatch does not imply the installed source has been
+reviewed on another device. Neither outcome authorizes motion or installation.
 
 ## Installation design after the blocker is resolved
 
 The intended unique macro name is A_BETTER_INPUT_CALIBRATION. Before enabling
-it, establish the exact installed native source and supported no-save behavior
-or obtain a separately approved, documented native solution. Confirm the
+it, establish a supported scoped persistence and validation contract for the
+installed source or obtain a separately approved, documented solution. Confirm the
 verified accelerometer, independent X/Y results, safety conditions and conflict-
 free macro inventory. No native override, second calibration engine or
 automatic acceleration changes are acceptable.
@@ -42,8 +40,8 @@ Record original bytes and metadata and obtain separate approval for the exact
 native registration and physical calibration. Preserve prior shaper settings.
 Require no unrelated pending changes before starting. Validate both independent
 results and restrict pending changes to the expected input_shaper fields before
-the supported save. Allow the native restart, verify persisted values and
-readiness, and report actual results. On failure or cancellation, do not save;
+the supported save. Verify persisted values and readiness, and report actual results. The reviewed
+CXSAVE_CONFIG does not request a restart. On failure or cancellation, do not save;
 restore only the registered prior shaper state through the guarded recovery
 path. Never overwrite unrelated calibration, CFS or user configuration.
 
@@ -69,7 +67,7 @@ native response module and frontend prompt support.
 description: A Better Input Calibration
 gcode:
   RESPOND TYPE=command MSG="action:prompt_begin A Better Input Calibration"
-  RESPOND TYPE=command MSG="action:prompt_text This measures X and Y, moves and vibrates the printer, then saves and restarts Klipper."
+  RESPOND TYPE=command MSG="action:prompt_text This measures X and Y, moves and vibrates the printer, and may save settings."
   RESPOND TYPE=command MSG="action:prompt_button Cancel|_SW3DEFY_ABIC_CANCEL|secondary"
   RESPOND TYPE=command MSG="action:prompt_button Start calibration|_SW3DEFY_ABIC_START|primary"
   RESPOND TYPE=command MSG="action:prompt_show"

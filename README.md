@@ -10,6 +10,7 @@ screen integration remains locked. Public installation stays disabled.
 
 See the [functional review](docs/final-functional-review.md),
 [calibration design](docs/input-calibration-design.md),
+[installed-source review](docs/installed-input-calibration-review.md),
 [interface previews](docs/calibration-interface-preview.html),
 [physical acceptance register](docs/final-physical-acceptance.md) and
 [Advanced Klipper Macros assessment](docs/advanced-macro-assessment.md).

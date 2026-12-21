@@ -4,7 +4,8 @@ Source-only review of the 22 visible options. The menu maps to stable internal
 IDs for ownership and recovery. The installed printer remains 0.3.99-dev /
 Recovery v96. The 0.3.101-dev / v96 source changes have not been deployed.
 The [physical register](final-physical-acceptance.md) separates earlier
-observations from unverified behavior. No printer was contacted for this review.
+observations from unverified behavior. A subsequent [installed-source review](installed-input-calibration-review.md)
+used read-only access without starting calibration.
 
 | No. | Original requirement | Implemented and reviewed | Classification |
 |---|---|---|---|
@@ -34,8 +35,10 @@ observations from unverified behavior. No printer was contacted for this review.
 ## Boundaries and missing functionality
 
 - Option 06 still lacks the requested safe automated calibration and save.
-  The public K2 source has an internal save before caller validation. See
-  [the exact conflict and proposed design](input-calibration-design.md).
+  The installed native command automatically saves both axes without a restart,
+  but its shared save cannot be scoped or intercepted by a wrapper. See the
+  [installed-source findings](installed-input-calibration-review.md) and
+  [proposed design](input-calibration-design.md).
 - Option 02 cannot safely replace a healthy or unverified native installation.
   Option 14 cannot apply arbitrary native files. Separate approval and proven
   source, exact-target, safety and recovery gates are required.

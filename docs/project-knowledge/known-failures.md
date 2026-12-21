@@ -1,3 +1,11 @@
+## Installed calibration save boundary
+
+The native command can apply one axis before a later failure. Its global
+CXSAVE_CONFIG has no scoped save or caller checkpoint and can rewrite
+included files. A native address-table change can also request a save.
+This is source evidence of a possible conflict, not an observed calibration
+incident. [Review](../installed-input-calibration-review.md).
+
 ## Native calibration save boundary
 
 The public K2 SHAPER_CALIBRATE implementation saves through CXSAVE_CONFIG
