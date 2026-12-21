@@ -1,3 +1,5 @@
+> Withdrawn development candidate. The dispatch correction is in [v98](v98-final-performance.md).
+
 # Core 0.3.97-dev — direct Git performance correction
 
 Core 0.3.96-dev / Recovery v96 remains installed. Its authorized update took

@@ -23,6 +23,15 @@ def module(name, path):
 @unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() == 0,
                      "direct checkout ownership checks require Linux root")
 class DirectCheckoutTest(unittest.TestCase):
+    def test_menu_initializes_site_before_using_existing_bootstrap(self):
+        menu = module("direct_menu_site_test", "scripts/stock-first-menu.py")
+        bootstrap = object()
+        with mock.patch.object(menu, "sys", types.SimpleNamespace(
+                flags=types.SimpleNamespace(no_site=1))), mock.patch("site.main") as initialize:
+            self.assertIs(menu._load_operation_engine("/fixture", bootstrap), bootstrap)
+            self.assertIs(menu._load_operation_engine("/fixture", bootstrap), bootstrap)
+        initialize.assert_called_once_with()
+
     def test_core_discovery_defers_and_verifies_pinned_manifest(self):
         library = module("direct_discovery_test", "scripts/stock-first-modular.py")
         direct = module("direct_deferred_test", "scripts/stock-first-direct.py")

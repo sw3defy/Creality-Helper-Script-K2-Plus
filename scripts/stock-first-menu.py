@@ -14,6 +14,7 @@ import stat
 
 _NO_STATE_CHANGE = object()
 _LOG_PATTERNS_READY = False
+_SITE_INITIALIZED = False
 
 _ADDON_RELEASES = {
     "fluidd": ("Fluidd", "fluidd-core/fluidd"),
@@ -210,14 +211,16 @@ def load_installed(path, name):
     return load(path, name)
 
 
-def _load_operation_engine(app_root):
+def _load_operation_engine(app_root, bootstrap_module=None):
     # The presentation launcher skips site initialization. Restore the normal
     # interpreter environment before dispatching any operation.
-    if sys.flags.no_site:
+    global _SITE_INITIALIZED
+    if sys.flags.no_site and not _SITE_INITIALIZED:
         import site
         site.main()
-    return load_installed(os.path.join(app_root, "bin", "stock-first-bootstrap.py"),
-                          "stock_first_bootstrap")
+        _SITE_INITIALIZED = True
+    return bootstrap_module or load_installed(
+        os.path.join(app_root, "bin", "stock-first-bootstrap.py"), "stock_first_bootstrap")
 
 
 def _presentation_registry(app_root):
@@ -449,7 +452,7 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
             continue
         selected = (state, action)
         break
-    bootstrap = bootstrap_module or _load_operation_engine(app_root)
+    bootstrap = _load_operation_engine(app_root, bootstrap_module=bootstrap_module)
     return run(app_root, bootstrap_module=bootstrap, startup_started=started,
                first_choice=choice, first_action=selected, display_result=observations,
                display_event=observation_done)

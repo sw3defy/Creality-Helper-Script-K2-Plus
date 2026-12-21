@@ -2535,3 +2535,17 @@ The Codex writer slot is active.
 - Candidate 0.3.97-dev / Recovery v96, component digest
   b8c6dba0ee1da95f36ee743426ec4b2d8358965719a16a2125d0a38be9808dc1.
   Physical performance is unmeasured. Public installation remains disabled.
+
+# Active Codex v98 correction — publication in progress
+
+- Writer slot remains with Codex on development/stock-first. The published v97
+  tag is preserved and its prerelease withdrawn to draft after the deferred
+  site-initialization dispatch defect was found.
+- v98 restores site initialization once before operation dispatch, including
+  when the bootstrap is already supplied. The focused Linux test passed in
+  0.035 s. Canonical manifest rebuilt with Recovery v96 unchanged.
+- Installed baseline remains 0.3.96-dev / Recovery v96. No printer contact,
+  deployment, hardware operation or feature cycle ran. HFR remains 2/3.
+- Publish v98, wait for essential CI, synchronize public status and release
+  the writer slot. Candidate component digest:
+  6b0a70b6ccbe57e37be9e25c739a90f57a22cded544326289f27ffd5fb181221.

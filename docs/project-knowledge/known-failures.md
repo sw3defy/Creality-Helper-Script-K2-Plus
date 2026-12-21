@@ -2434,3 +2434,9 @@ The observed v95-to-v96 operation took 35.107 s against 30 s. The v95 updater
 did not emit the new phase timings. The v97 source removes duplicate core
 manifest retrieval and defers site initialization at relaunch, with no measured
 printer saving. [Correction](../v97-final-performance.md).
+
+## Withdrawn v97 candidate
+
+The fast menu could skip deferred site initialization when a bootstrap module
+was supplied. The v98 source restores initialization at operation dispatch.
+The v97 tag remains pinned and its release is a draft.

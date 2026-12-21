@@ -2163,3 +2163,9 @@ Public installation remains disabled.
 The installed v96 updater would perform the first update to v97. The new
 behavior and its timings require a later genuine, separately authorized update.
 The 30 s limit remains unaccepted. No artificial update is proposed.
+
+## Core 0.3.98-dev — physical timing
+
+The installed v96 updater would perform the first update to v98. The new
+update path and relaunch remain physically unmeasured. The 30 s limit remains
+unaccepted. No artificial update is proposed.

@@ -1,3 +1,11 @@
+# Core 0.3.98-dev - Git-only performance candidate
+
+Retain Recovery v96. Verify the core manifest from the pinned Git commit and
+initialize site before dispatching operations after a deferred menu launch.
+The v97 prerelease was withdrawn because the fast menu could skip site
+initialization when passed an existing bootstrap. No printer operation ran.
+[Correction and identity](docs/v98-final-performance.md).
+
 # Core 0.3.97-dev — Git-only performance candidate
 
 Retain Recovery v96 and direct Git execution. Resolve the core manifest once

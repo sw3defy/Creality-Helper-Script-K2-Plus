@@ -1,25 +1,12 @@
 ## Core 0.3.95-dev candidate
 
-## Core 0.3.97-dev — candidate
+## Core 0.3.98-dev — candidate
 
-Core discovery can defer manifest retrieval to the pinned Git checkout.
-The manifest blob identity and version are checked before activation. Feature
-discovery remains unchanged. Menu relaunch uses the existing deferred site
-initialization path. [Correction](v97-final-performance.md).
-
-The Git-only candidate retains Recovery v96. Release headers and attribute
-discovery are batched; selected modules are read and verified once at use.
-The existing operation timer is carried across the menu relaunch. The installed
-v94 updater cannot supply the new timer handoff on its first update, so record
-the complete first update externally through the ready prompt. Physical timing
-remains unverified. Native and rollback gates are unchanged.
-
-# Direct Git execution
-
-Core 0.3.96-dev / Recovery v96 is installed on the development printer.
-[The single guarded update](v96-direct-git-update.md) exceeded the 30 s limit.
-Option 27 phase timings apply when the installed v96 updater runs a future
-genuine update. The public installer remains disabled.
+Core discovery defers manifest retrieval to the pinned Git checkout.
+The manifest blob and tag version are checked before activation. Feature
+discovery remains unchanged. Menu relaunch defers site initialization until
+operation dispatch. The v97 prerelease was withdrawn after identifying a
+dispatch path that skipped initialization. [Correction](v98-final-performance.md).
 
 Core 0.3.93-dev / recovery v96 established direct execution on the development
 printer in one guarded migration. The [migration result](v96-migration.md)

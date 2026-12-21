@@ -4506,3 +4506,10 @@ it from the same Git commit. The candidate removes the duplicate request and
 checks the Git blob identity and release tag. The relaunch now uses the same
 deferred site initialization as normal startup. Printer time savings remain
 unmeasured. [Source correction](../v97-final-performance.md).
+
+## Core 0.3.98-dev — deferred site initialization
+
+Source review found that the fast menu could receive an existing bootstrap
+and skip the helper that initializes site. The candidate invokes that helper
+before dispatch and initializes site once per menu process. The v97 prerelease
+was withdrawn. [Correction](../v98-final-performance.md).

@@ -3431,3 +3431,10 @@ Linux Python 3.14.4, root, synthetic checkout: the new discovery and manifest
 rejection test passed in 0.051 s. The affected fast-forward, rollback and
 interrupted-recovery fixture passed in 0.464 s with deferred core manifest
 resolution. No physical test, benchmark or full regression ran. HFR remains 2/3.
+
+## Core 0.3.98-dev — focused dispatch correction
+
+Linux Python 3.14.4, root: the focused site-initialization test passed in
+0.035 s, verifying initialization once with an existing bootstrap. The v97
+focused Git manifest and fast-forward fixtures remain applicable. No physical
+test or benchmark ran. HFR remains 2/3.

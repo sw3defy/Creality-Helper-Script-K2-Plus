@@ -1287,3 +1287,8 @@ the 30 s limit failed. See the [release status](../final-release-proposal.md).
 [The correction](../v97-final-performance.md) removes one duplicate core
 manifest request and defers site initialization at menu relaunch. Installed
 v96 remains unchanged and its 35.107 s update failed the 30 s limit.
+
+## Core 0.3.98-dev — corrected offline candidate
+
+[The correction](../v98-final-performance.md) supersedes the withdrawn v97
+prerelease. Installed v96 remains unchanged and its update missed 30 s.
