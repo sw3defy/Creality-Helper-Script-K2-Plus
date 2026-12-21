@@ -1,3 +1,11 @@
+# Handover - direct Git migration candidate published
+
+- Writer slot released on `development/stock-first` after publication and essential CI. Source `509beee3af14fa77b6fcedf256a949fe88234b2c`; this closeout contains documentation only. Installed printer baseline remains v95 per the prior handover. No printer contact or deployment occurred.
+- [Core 0.3.93-dev / Recovery v96](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.93-dev) is a development candidate. Core archive 395284 bytes, SHA-256 `6dda5155f347a9dcfb1aa5afa3158dce32ff85ee05c360789170d87923e858dd`, component digest `b5d9592e2d8e3b8caa4a20cbea42a8ea073dd9091a173b882373d34f8376bef8`. The release tag resolves to the source above.
+- Routine updates fast-forward the managed Git checkout and execute verified source directly. Feature checkouts and scoped runtime refresh remain independent. Native files and private data stay outside Git. One-time migration uses the existing guarded updater.
+- Two focused Linux checks passed in 0.633 s, including interrupted recovery and the native boundary. Canonical packaging and shell syntax checks passed. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50761154234) and [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50761481227) passed. GitHub Wiki `2698775de00322a280d3c71462aaaac93c9d6f43`; Web Wiki `94e77b8039b603176665477d2a027236aecb0cd6`.
+- Physical migration, native behavior and timing remain unverified. Complete Uninstall currently retains the private Git checkout directory; cleanup and reinstall with retained selection need a safe follow-up. No tests or transactions are running. HFR remains 2/3. Next action is review of the candidate and the retained-checkout limitation before separate deployment authorization. Public installation remains disabled.
+
 # Handover - v95 guarded update completed
 
 - Branch `development/stock-first`; prior HEAD `7a3990269eb647c75e268b1a9ad313d8a692d22e`. The commit containing this record publishes the closeout. No unrelated changes were present.

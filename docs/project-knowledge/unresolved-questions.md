@@ -1,3 +1,7 @@
+## Direct Git migration acceptance
+
+Core 0.3.93-dev / recovery v96 has only offline evidence. The first authorized migration and the next genuine direct Git update must establish target compatibility and elapsed time. Complete Uninstall currently retains the private Git checkout directory for review; safe cleanup and reinstallation with a retained selection remain to be addressed.
+
 ## v95 performance and release boundary
 
 The 30 s limit remains unverified for the new v95 update path and failed for the v94-to-v95 migration. No subsequent physical update is authorized. Live private GitHub backup, external pairing, normal-print Timelapse export and native HelixScreen integration remain separately gated. Public installation stays disabled.

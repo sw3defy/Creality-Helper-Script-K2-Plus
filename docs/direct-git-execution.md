@@ -35,3 +35,9 @@ Routine updates do not perform comprehensive stock audits or rebuild the
 recovery library. The 30-second core and 15-second feature limits remain
 mandatory. Direct execution and its target performance await a separately
 authorized physical migration and a genuine subsequent update.
+
+The managed Git directories are retained if Complete Uninstall removes the
+installed application. They contain software checkouts and rollback evidence;
+current uninstall does not remove them automatically. Review their ownership
+and contents before any separate cleanup. Reinstallation must account for the
+retained selection.
