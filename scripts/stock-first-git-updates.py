@@ -227,7 +227,8 @@ class GitStore:
         if not 0 < size <= modular.MAX_MANIFEST:
             raise ValueError("The Git release manifest exceeds its limit.")
         raw = self._run(repo, "cat-file", "blob", oid)
-        if len(raw) != size:
+        header = ("blob " + str(size)).encode("ascii") + b"\0"
+        if len(raw) != size or hashlib.sha1(header + raw).hexdigest() != oid:
             raise ValueError("The Git release manifest changed.")
         return modular.validate_manifest(modular.decode(raw), component, core)
 

@@ -2510,3 +2510,28 @@ The Codex writer slot is active.
   installed phase timings on the next genuine authorized update.
 - Writer slot released on publication of this handover. Next action is owner
   review of the performance failure and release status.
+
+# Active assignment - Codex final performance review, 21 December 2026
+
+- Writer slot claimed by Codex on development/stock-first at
+  38c71624466c57f97ea45ca9df7d472a4855f02e. Checkout clean and matched origin.
+- Installed baseline remains 0.3.96-dev / Recovery v96. No physical deployment
+  or printer access is authorized by this assignment. Review the direct Git
+  execution path against the retained evidence and publish only justified work.
+- Preserve existing safety boundaries and artifacts. No full regression,
+  benchmarks, feature cycles or artificial updates. HFR remains 2/3.
+
+# Active Codex v97 correction — publication in progress
+
+- Writer slot remains with Codex on development/stock-first.
+- Installed baseline remains 0.3.96-dev / Recovery v96. No printer contact,
+  deployment, hardware operation or feature cycle is authorized or performed.
+- Source now retrieves the core manifest from the pinned Git commit, verifies
+  its blob and tag version, and defers site initialization on menu relaunch.
+  Existing native, ownership and recovery gates remain intact.
+- Focused Linux tests passed in 0.051 s and 0.464 s. Canonical manifest build
+  completed. HFR remains 2/3. Publish source, await essential CI, publish the
+  Git-only development release and synchronize relevant public status pages.
+- Candidate 0.3.97-dev / Recovery v96, component digest
+  b8c6dba0ee1da95f36ee743426ec4b2d8358965719a16a2125d0a38be9808dc1.
+  Physical performance is unmeasured. Public installation remains disabled.

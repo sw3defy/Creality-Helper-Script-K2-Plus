@@ -1,5 +1,12 @@
 ## Core 0.3.95-dev candidate
 
+## Core 0.3.97-dev — candidate
+
+Core discovery can defer manifest retrieval to the pinned Git checkout.
+The manifest blob identity and version are checked before activation. Feature
+discovery remains unchanged. Menu relaunch uses the existing deferred site
+initialization path. [Correction](v97-final-performance.md).
+
 The Git-only candidate retains Recovery v96. Release headers and attribute
 discovery are batched; selected modules are read and verified once at use.
 The existing operation timer is carried across the menu relaunch. The installed

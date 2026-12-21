@@ -2427,3 +2427,10 @@ adds bounded timings; no physical improvement has been measured.
 The v95 updater took 35.107 s through the ready menu excluding confirmation
 waits, exceeding 30 s. It did not emit v96's new phase timings. The precise
 remaining bottleneck is unknown. [Update record](../v96-direct-git-update.md).
+
+## Core 0.3.96-dev — performance remains unaccepted
+
+The observed v95-to-v96 operation took 35.107 s against 30 s. The v95 updater
+did not emit the new phase timings. The v97 source removes duplicate core
+manifest retrieval and defers site initialization at relaunch, with no measured
+printer saving. [Correction](../v97-final-performance.md).

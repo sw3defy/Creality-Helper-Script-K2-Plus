@@ -203,7 +203,7 @@ def _api(path, get):
     return decode(get("https://api.github.com/repos/" + REPOSITORY + "/" + path, MAX_MANIFEST))
 
 
-def discover(component, core, *, get=fetch, allow_development=False):
+def discover(component, core, *, get=fetch, allow_development=False, git_core=False):
     """Resolve an owner-published tag to an immutable commit and its manifest.
 
     The manifest is read from the resolved commit, not from an untrusted asset.
@@ -241,6 +241,10 @@ def discover(component, core, *, get=fetch, allow_development=False):
     commit = _api("commits/" + tag, get).get("sha")
     if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise ValueError("The release tag could not be resolved to a commit.")
+    if git_core and component == "core":
+        # The direct updater verifies the manifest from this pinned Git commit
+        # before activation. Avoid downloading the same manifest over HTTPS.
+        return {"tag": tag, "commit": commit, "manifest": None}
     url = "https://raw.githubusercontent.com/{}/{}/manifests/releases/{}.json".format(REPOSITORY, commit, component)
     raw = get(url, MAX_MANIFEST)
     manifest = validate_manifest(decode(raw), component, core)

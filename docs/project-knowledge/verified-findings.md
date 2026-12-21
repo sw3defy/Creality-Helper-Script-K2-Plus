@@ -4498,3 +4498,11 @@ The authorized direct Git update installed the pinned revision and component
 digest. The guarded native boundary passed; read-only post-checks found Klipper
 safe and Moonraker ready. No pending transaction remained.
 [Update record](../v96-direct-git-update.md).
+
+## Core 0.3.97-dev — source finding
+
+Core discovery fetched the manifest over HTTPS before the direct updater read
+it from the same Git commit. The candidate removes the duplicate request and
+checks the Git blob identity and release tag. The relaunch now uses the same
+deferred site initialization as normal startup. Printer time savings remain
+unmeasured. [Source correction](../v97-final-performance.md).

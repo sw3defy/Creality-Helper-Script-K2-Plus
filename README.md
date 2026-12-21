@@ -1,5 +1,13 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Core 0.3.97-dev — Git-only candidate
+
+Core 0.3.96-dev / Recovery v96 remains installed. Its update took 35.107 s,
+exceeding the 30 s maximum. The candidate removes a duplicate core manifest
+download and defers site initialization at menu relaunch. Its printer
+performance remains unmeasured. [Correction and identity](docs/v97-final-performance.md).
+Public installation remains disabled.
+
 ## Core 0.3.96-dev — installed
 
 Core 0.3.96-dev / Recovery v96 is installed. The guarded native boundary passed

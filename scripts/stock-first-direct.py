@@ -140,7 +140,10 @@ class DirectStore:
         commit = release["commit"]
         headers = git.core_headers(repo, commit) if component == "core" else None
         manifest = git.manifest(repo, commit, component, library, core, headers=headers)
-        if manifest != release["manifest"]:
+        if release["manifest"] is None:
+            if component != "core" or release["tag"] != "core-v" + manifest["version"]:
+                raise ValueError("The pinned Git manifest differs from the approved release.")
+        elif manifest != release["manifest"]:
             raise ValueError("The pinned Git manifest differs from the approved release.")
         if plan is None:
             selection = git.select(repo, commit, component, manifest, core)

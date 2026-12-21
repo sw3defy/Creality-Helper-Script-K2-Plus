@@ -1,3 +1,11 @@
+# Core 0.3.97-dev — Git-only performance candidate
+
+Retain Recovery v96 and direct Git execution. Resolve the core manifest once
+from the pinned Git commit, verify its blob and tag identity, and defer site
+initialization at menu relaunch. The installed v96 update took 35.107 s against
+the 30 s limit. Candidate timing remains unmeasured.
+[Correction and identity](docs/v97-final-performance.md).
+
 # Core 0.3.95-dev / Recovery v96 — 21 December 2026
 
 One guarded direct Git update completed with matching identity, native boundary

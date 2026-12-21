@@ -914,11 +914,13 @@ def _direct_action(ui, app_root, bootstrap, registry):
             if not ui.confirm("Check the published {} Git release?".format(component)):
                 return
             release = _timed_direct(ui, "Release resolution", lambda: library.discover(
-                component, bootstrap, allow_development=bootstrap.APP_VERSION.endswith("-dev")))
+                component, bootstrap, allow_development=bootstrap.APP_VERSION.endswith("-dev"),
+                git_core=component == "core"))
             current = loader.selection()["components"].get(component, {}).get("version")
             if not current and component != "core":
                 current = registry["features"].get("module-" + component, {}).get("version")
-            available = release["manifest"]["version"]
+            available = (release["manifest"]["version"] if release["manifest"] is not None
+                         else release["tag"][len("core-v"):])
             ui.line("{} installed {} | available {}".format(component, current or "core fallback", available))
             if current and (library.version(available) < library.version(current) or
                             (library.version(available) == library.version(current) and
@@ -1090,7 +1092,7 @@ def _restart_direct(app_root, ui):
         adjusted = started + max(0.0, ui.input_wait_seconds - input_before)
         os.environ["STOCK_FIRST_OPERATION_STARTED"] = repr(min(now, adjusted))
     try:
-        os.execv(sys.executable, [sys.executable, "-B",
+        os.execv(sys.executable, [sys.executable, "-S", "-B",
             os.path.join(app_root, "bin", "stock-first-direct-launch.py"), "--menu"])
     finally:
         os.environ.pop("STOCK_FIRST_OPERATION_STARTED", None)

@@ -2076,3 +2076,10 @@ Derive the approved firmware identity from the same checksum-verified baseline
 used by the live native boundary check. Do not cache live native state across
 transactions. Report bounded phase timings inside the existing complete
 operation timer; no change to the journal or rollback protocol.
+
+## Core manifest verification on the direct Git path
+
+Resolve the published core tag and commit, then validate the manifest blob and
+tag version from the pinned Git checkout before activation. Do not fetch the
+same manifest separately over raw HTTPS. Feature discovery and all native,
+ownership, durability and rollback gates remain unchanged.

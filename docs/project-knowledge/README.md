@@ -1281,3 +1281,9 @@ remains unchanged. Physical performance and migration are unverified.
 The [single guarded update](../v96-direct-git-update.md) took 35.107 s through
 the ready menu excluding confirmation waits. Scoped native protection passed;
 the 30 s limit failed. See the [release status](../final-release-proposal.md).
+
+## Core 0.3.97-dev — offline candidate
+
+[The correction](../v97-final-performance.md) removes one duplicate core
+manifest request and defers site initialization at menu relaunch. Installed
+v96 remains unchanged and its 35.107 s update failed the 30 s limit.

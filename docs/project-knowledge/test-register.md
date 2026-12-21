@@ -3424,3 +3424,10 @@ took 35.107 s excluding confirmation waits, **FAIL** against 30 s. External
 selection-to-ready was 37.630 s including prompts. No full regression, feature
 cycle or hardware operation ran. The v95 updater did not emit v96 phase timings.
 This was a maintenance installation, so HFR remains 2/3.
+
+## Core 0.3.97-dev — focused offline verification
+
+Linux Python 3.14.4, root, synthetic checkout: the new discovery and manifest
+rejection test passed in 0.051 s. The affected fast-forward, rollback and
+interrupted-recovery fixture passed in 0.464 s with deferred core manifest
+resolution. No physical test, benchmark or full regression ran. HFR remains 2/3.

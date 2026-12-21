@@ -23,6 +23,38 @@ def module(name, path):
 @unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() == 0,
                      "direct checkout ownership checks require Linux root")
 class DirectCheckoutTest(unittest.TestCase):
+    def test_core_discovery_defers_and_verifies_pinned_manifest(self):
+        library = module("direct_discovery_test", "scripts/stock-first-modular.py")
+        direct = module("direct_deferred_test", "scripts/stock-first-direct.py")
+        git = module("direct_manifest_test", "scripts/stock-first-git-updates.py")
+        commit = "a" * 40
+        urls = []
+
+        def get(url, _limit):
+            urls.append(url)
+            value = ([{"tag_name": "core-v0.3.97-dev", "draft": False, "prerelease": True}]
+                     if "/releases?" in url else {"sha": commit})
+            return json.dumps(value).encode()
+
+        release = library.discover("core", types.SimpleNamespace(), get=get,
+                                   allow_development=True, git_core=True)
+        self.assertEqual(len(urls), 2)
+        self.assertFalse(any("raw.githubusercontent.com" in url for url in urls))
+        self.assertIsNone(release["manifest"])
+        store = direct.DirectStore.__new__(direct.DirectStore)
+        store.core = None
+        store.transport = types.SimpleNamespace(core_headers=lambda *_: {},
+            manifest=lambda *a, **k: {"version": "0.3.98-dev"})
+        with self.assertRaisesRegex(ValueError, "pinned Git manifest"):
+            store._record("core", release, library, "/fixture")
+
+        transport = git.GitStore.__new__(git.GitStore)
+        transport._run = mock.Mock(side_effect=[b"3\n", b"bad"])
+        oid = hashlib.sha1(b"blob 3\0abc").hexdigest()
+        with self.assertRaisesRegex(ValueError, "manifest changed"):
+            transport.manifest("/fixture", commit, "core", library, None,
+                               headers={"manifests/releases/core.json": oid})
+
     def test_selected_menu_module_is_read_once(self):
         menu = module("direct_menu_test", "scripts/stock-first-menu.py")
         source = "/state/core/scripts/example.py"
@@ -140,7 +172,9 @@ class DirectCheckoutTest(unittest.TestCase):
                 second = release("0.3.94-dev", "second\n")
                 with mock.patch.object(store.transport, "_ensure_blobs",
                                        wraps=store.transport._ensure_blobs) as ensure:
-                    self.assertTrue(store.activate("core", second, library))
+                    deferred = {"commit": second["commit"], "tag": "core-v0.3.94-dev",
+                                "manifest": None}
+                    self.assertTrue(store.activate("core", deferred, library))
                 self.assertEqual(ensure.call_count, 2)
                 headers, remaining = (set(call.args[1]) for call in ensure.call_args_list)
                 self.assertEqual(len(headers), 2)
