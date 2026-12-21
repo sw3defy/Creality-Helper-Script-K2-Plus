@@ -1,5 +1,13 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Core 0.3.95-dev — direct Git update
+
+Core 0.3.95-dev / Recovery v96 is installed on the development printer. The
+approved revision and component digest matched, the guarded native boundary
+passed, and Klipper and Moonraker were ready. The update took **51.075 s**
+through the ready menu, exceeding the **30 s** maximum.
+[Update record](docs/v95-direct-git-update.md). Public installation remains disabled.
+
 ## Core 0.3.95-dev — direct Git candidate
 
 The installed baseline remains Core 0.3.94-dev / Recovery v96. The offline

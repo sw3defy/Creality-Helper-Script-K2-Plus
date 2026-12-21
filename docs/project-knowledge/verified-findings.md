@@ -1,3 +1,10 @@
+## Core 0.3.95-dev — direct Git update
+
+The approved commit and component digest matched. The guarded native boundary
+passed; read-only post-checks observed Klipper ready/standby and Moonraker
+HTTP 200. No direct transaction or feature refresh remained. The complete
+update took 51.075 s. [Result](../v95-direct-git-update.md).
+
 ## Core 0.3.95-dev — source findings
 
 Source review identified separate header retrieval, repeated bootstrap parsing

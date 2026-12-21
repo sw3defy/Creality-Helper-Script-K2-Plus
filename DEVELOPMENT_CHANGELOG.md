@@ -1,3 +1,10 @@
+# Core 0.3.95-dev / Recovery v96 — 21 December 2026
+
+One guarded direct Git update completed with matching identity, native boundary
+and readiness checks. Selection through the ready menu took 51.075 s, exceeding
+the 30 s maximum. The v94 updater performed the transaction. No repeat update
+or feature cycle ran. [Result](docs/v95-direct-git-update.md).
+
 # Core 0.3.95-dev — Git-only performance candidate, 21 December 2026
 
 Retains Recovery v96 and the direct Git architecture. Combine pinned release

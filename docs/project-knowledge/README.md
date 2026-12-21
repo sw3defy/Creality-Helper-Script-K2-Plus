@@ -1,3 +1,9 @@
+## Core 0.3.95-dev — installed
+
+The single guarded update completed with Recovery v96 unchanged. Scoped native
+checks passed. The 51.075 s update failed the 30 s limit.
+[Result](../v95-direct-git-update.md).
+
 ## Core 0.3.95-dev — offline candidate
 
 Direct Git execution and Recovery v96 remain unchanged. The candidate reduces

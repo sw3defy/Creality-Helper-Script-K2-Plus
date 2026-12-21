@@ -1,3 +1,10 @@
+## Core 0.3.95-dev — remaining performance acceptance
+
+The v95 source corrections were installed by the v94 updater. Their effect on
+a subsequent genuine update remains unmeasured. The 30 s limit failed for the
+observed operation; its inner bottleneck is unestablished. Do not repeat an
+update for profiling. Public release approval remains pending.
+
 ## Core 0.3.95-dev physical acceptance
 
 A separately authorized genuine Git update is needed to measure end-to-end

@@ -1,3 +1,11 @@
+## Core 0.3.95-dev — performance limit failed
+
+Selection through ready took 51.075 s against 30 s. The measured partitions
+were 8.698 s to confirmation and 42.377 s from confirmation to ready. The
+selection segment included a separate tag-identity request. Inner phase costs
+were not captured; no specific cause is established. The v94 updater performed
+this operation. [Result](../v95-direct-git-update.md).
+
 ## Direct update timing and duplicate work
 
 The v94 update exceeded 30 s at 47.751 s. Its two recorded segments do not

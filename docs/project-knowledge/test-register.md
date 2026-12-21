@@ -1,3 +1,11 @@
+## Core 0.3.95-dev — authorized direct Git update
+
+One Option 27 update selected the approved revision and digest, with no pending
+transaction. Scoped native protection and readiness passed. Complete time
+51.075 s failed the 30 s limit. No repeated update, feature cycle or regression
+suite ran. HFR remains 2/3 for this maintenance operation.
+[Result](../v95-direct-git-update.md).
+
 ## Core 0.3.95-dev — offline maintenance
 
 The focused Linux direct-checkout fixture passed three tests in 0.375 s before
