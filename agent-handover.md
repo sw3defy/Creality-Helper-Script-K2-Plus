@@ -1,28 +1,29 @@
-# Handover - Codex final Git performance assignment in progress
+# Handover — Core 0.3.95-dev Git-only candidate
 
-- Writer: Codex on development/stock-first, baseline 596b343600d6a6567afd7dc76fb0865b1c40abc1.
-- Owner authorizes offline corrections and one consolidated Git-only candidate, retaining recovery v96 where compatible. No printer contact or deployment.
-- Reuse v94 physical evidence. Focus on duplicate Git retrieval, bootstrap parsing and selected-module verification; preserve all safety gates. HFR remains 2/3 pending a completed test assignment.
-
----
-
-# Handover — Core 0.3.94-dev direct Git update completed
-
-- Writer slot released on `development/stock-first`. The commit containing this
-  record publishes the result and the permanent performance guidance. The
-  implementation remains pinned to `9750466d20c2225b1b41155273eb178106fb13e6`.
-- One authorized Option 27 update advanced Core 0.3.93-dev to 0.3.94-dev.
-  Recovery v96 remained unchanged. The approved component digest matched.
-- Selection through ready menu took 47.751 s, exceeding the 30 s maximum.
-  Selection/release resolution took 7.347 s and confirmation through ready menu
-  40.404 s. The inner phases were not individually timed; the cause of the
-  overrun is unestablished. No repeated update or speculative release was made.
-- The guarded native boundary passed. Read-only post-checks observed Klipper
-  ready/standby and Moonraker HTTP 200. No direct transaction or feature refresh
-  remained. No hardware commands, feature cycles, reboot or uninstall ran.
-- Only documentation changed after the pinned release. No local tests or
-  transactions are running. HFR remains 2/3 for this maintenance operation.
-  Public installation remains disabled. See [the update record](docs/v94-installation.md).
+- Writer slot released on `development/stock-first`. Source
+  `49eefdffed77c09deff4234abdb72dfc113c3d89` is published as the
+  [0.3.95-dev candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.95-dev).
+  Recovery remains v96. Component digest
+  `e63a52d7c188e49393d7b094ab4aefac1dd0ef59bf7a99ebb51a9492a018e3e4`.
+- Direct Git batches pinned metadata and removes duplicate bootstrap parsing and
+  selected-module reads. Existing native, ownership and recovery guards remain.
+  The menu relaunch carries the operation timer to the ready prompt.
+- [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50779592807)
+  passed. The focused Linux fixture passed three tests in 0.375 s before the
+  final timer change. No full regression, benchmark, printer contact or
+  deployment occurred. HFR remains 2/3.
+- Installed baseline remains v94. The last update took 47.751 s and failed the
+  30 s limit. Candidate target timing and physical acceptance remain unverified.
+  The first update's complete duration must be measured externally because the
+  installed v94 launcher predates the timer handoff.
+- Main README [PR 42](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/42)
+  and Web Wiki [PR 26](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/26)
+  merged. GitHub Wiki commit `bc0a1ea5429f2b4dcf3833845019f552ce510179`;
+  [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50779916073)
+  passed and rendered pages were checked. The public development announcement
+  was updated. Public installation remains disabled.
+- No tests or transactions are running. Next action is owner review and separate
+  authorization for any genuine deployment.
 
 ---
 

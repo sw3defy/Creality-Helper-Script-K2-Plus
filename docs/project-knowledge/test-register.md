@@ -1,7 +1,7 @@
 ## Core 0.3.95-dev — offline maintenance
 
 The focused Linux direct-checkout fixture passed three tests in 0.375 s before
-the final timer handoff change. Existing essential CI verifies the final source.
+the final timer handoff change. Final-source essential CI passed (run 50779592807).
 No full regression, benchmark or physical operation was run. HFR remains 2/3.
 
 ## Core 0.3.94-dev — authorized direct Git update, 21 December 2026
