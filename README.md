@@ -8,19 +8,9 @@ Core 0.3.94-dev / Recovery v96 is selected on the development printer. The singl
 
 ## Previous v95 development update — 21 December 2026
 
-## Core 0.3.95-dev — development candidate
+## Core 0.3.95-dev — installed
 
-Core 0.3.95-dev / Recovery v96 is a Git-only development candidate. The development printer remains on v94. The candidate batches pinned Git metadata and avoids repeated bootstrap and selected-module reads. Native safeguards remain in place. Physical performance is unverified; the 30 s limit remains mandatory. Public installation is disabled. [Release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.95-dev)
-
-**Core 0.3.92-dev / Recovery v95 is installed on the development K2 Plus.** The guarded Git update completed and returned to the menu. Scoped native protection passed, Klipper and Moonraker were ready, and no transaction remained pending. Installed feature data and retained recovery were preserved.
-
-Option 27 uses pinned Git fetch and fast-forward in independent Helper Script-owned checkouts. Native Creality files, user data and independent recovery stay outside Git. Option 17 provides guided private GitHub backup setup; live synchronization and external account pairing still require separate authorization.
-
-The complete update took **132.205 seconds**, exceeding the **30-second** maximum. The v94-to-v95 migration used the previously installed updater. The new scoped verification changes apply to subsequent updates, whose performance remains unmeasured.
-
-[Development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.92-dev) · [Git architecture](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/modular-git-architecture.md)
-
-**Public installation remains disabled.** Earlier status and instructions below are historical.
+Core 0.3.95-dev / Recovery v96 is installed on the development printer. The approved revision and digest matched, the guarded native boundary passed, and Klipper and Moonraker were ready. The complete update took 51.075 s, exceeding the 30 s maximum. The v94 updater performed this transaction. The inner bottleneck remains unmeasured. Public installation remains disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v95-direct-git-update.md).
 
 ## Modular Git migration - 19 December 2026
 
