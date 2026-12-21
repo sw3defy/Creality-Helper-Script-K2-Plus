@@ -1,12 +1,20 @@
-# Active writer — Codex advanced macro assessment, 21 December 2026
+# Closeout — Codex advanced macro assessment, 21 December 2026
 
-- Writer: Codex. Branch `development/stock-first`, starting HEAD
+- Writer slot released on publication. Branch `development/stock-first`, starting HEAD
   `2003b789b8ae4c2ca599f7c2bb749cdb927e4933`. Clean and matched origin.
 - Scope: owner-approved Stock First policy and bounded source-only macro
   recommendations. Preserve Option 06 and all physical safety holds. No printer
   contact, hardware operations, implementation of proposed macros or deployment.
-- Next action: document source comparisons, recommendations and pending owner
-  approval, publish documentation and release the writer slot. HFR remains 2/3.
+- Source `8d01a1fa45b1ea93d84c8b762b24752508b6d8ca` publishes the policy and
+  [macro review](docs/advanced-klipper-macros-review.md). Documentation only;
+  no software tests, printer contact, installation or motion occurred. HFR stays
+  2/3. No new candidate was created.
+- GitHub Wiki `c7cf16bb6c0278b44c9b63414950fb49a3203b7f` and Web Wiki
+  `5679d1d18c24591751462bbc9c4e30afd1f48947` are published. The
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50909975304)
+  passed. The checkout has no pending changes or running transactions.
+- Next action: owner review of Resonance Graphs and conditional Bed Mesh
+  Comparison. No new macro implementation or physical action is approved.
 
 ---
 # Closeout — Codex Option 06 scoped calibration, 21 December 2026
