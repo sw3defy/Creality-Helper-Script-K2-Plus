@@ -1,10 +1,17 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## A Better Input Calibration — offline candidate
+
+Core 0.3.102-dev / Recovery v96 adds the Option 06 coordinator, scoped
+persistence and recovery. The [calibration design](docs/input-calibration-design.md)
+explains installation and separate physical authorization. Home-Z remains held.
+The candidate is not installed and the public installer remains disabled.
+
 ## Final functional review — offline
 
 The source-only 0.3.101-dev / Recovery v96 review retains the 22-option menu.
-Option 06, **A Better Input Calibration**, is blocked for safe automatic saving
-and motion. The existing read-only analysis remains available. The separate
+Option 06, **A Better Input Calibration**, has an offline scoped-save coordinator.
+Physical motion remains held pending separate safety resolution and approval. The separate
 HelixScreen desktop installer is usable on its documented Linux scope; native
 screen integration remains locked. Public installation stays disabled.
 

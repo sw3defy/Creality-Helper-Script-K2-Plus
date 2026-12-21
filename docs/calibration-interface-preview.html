@@ -11,14 +11,14 @@ pre{overflow:auto;font:14px/1.35 Consolas,monospace}.dialogs{display:flex;gap:1r
 .dialog{flex:1;min-width:220px}.button{display:inline-block;border:1px solid #777;border-radius:4px;padding:.4rem .8rem;margin:.3rem}
 </style>
 <h1>Helper Script interface preview</h1>
-<p>Illustrative values only. These are not live printer observations. No
-calibration macro is installed. Actual frontend appearance depends on the
+<p>Illustrative values only. These are not live printer observations. The
+offline candidate is not installed. Actual frontend appearance depends on the
 frontend version and configuration.</p>
 <h2>Main menu</h2>
 <pre><span class="cyan">────────────────────────────────────────────────────────────
 Sw3Defy | CREALITY HELPER SCRIPT
 STOCK FIRST EDITION</span>
-Version: 0.3.101-dev  |  Printer (reference): Creality K2 Plus
+Version: 0.3.102-dev  |  Printer (reference): Creality K2 Plus
 Native model family (reference): F008
 Firmware: 1.1.8.0  |  Architecture: armv7l
 Firmware build validation (cached reference): PHYSICALLY VERIFIED
@@ -36,7 +36,7 @@ Latest recorded check (historical; not current): [result, scope, time]</span>
 04) Install / Update Full Mainsail
 05) Camera Support
 <span class="cyan">03 / PRINTING &amp; CALIBRATION</span>
-06) A Better Input Calibration                         <span class="red">[BLOCKED]</span>
+06) A Better Input Calibration                         <span class="dim">[NOT INSTALLED]</span>
 07) Timelapse
 <span class="cyan">04 / APPLICATIONS &amp; INTEGRATIONS</span>
 08) HelixScreen                                 <span class="dim">[DESKTOP ONLY]</span>
@@ -60,30 +60,38 @@ Latest recorded check (historical; not current): [result, scope, time]</span>
 0) Exit
 R) Refresh live status
 Select an option: </pre>
-<h2>Option 06 — current blocked submenu</h2>
+<h2>Option 06 — installation and installed submenu</h2>
 <pre><span class="cyan">06 / A BETTER INPUT CALIBRATION</span>
-<span class="red">Status: NOT INSTALLED. Calibration installation is blocked.</span>
-The Home-Z motion hold remains active. No calibration will be started.
-1) Review native calibration compatibility
-2) Analyze existing measurements
+Status: NOT REGISTERED
+1) Install A Better Input Calibration
+2) View calibration results
+3) Apply or verify native configuration reload
 0) Back to main menu
 Select an option: </pre>
-<h2>Proposed confirmation — not installed</h2>
-<p>The proposed native prompt uses the shared Klipper response protocol.
-The current source deliberately blocks Start. These previews do not establish
-frontend behavior or authorize calibration.</p>
+<pre><span class="cyan">06 / A BETTER INPUT CALIBRATION</span>
+Status: REGISTERED
+1) Update A Better Input Calibration
+2) View calibration results
+3) Restore previous calibration settings
+4) Uninstall A Better Input Calibration
+5) Apply or verify native configuration reload
+0) Back to main menu</pre>
+<h2>Calibration confirmation</h2>
+<p>The native response prompt requires separate confirmation. The Home-Z hold
+and live checks prevent motion until independently cleared. These previews do
+not establish frontend behavior or authorize calibration.</p>
 <div class="dialogs">
 <section class="dialog"><h3>Fluidd</h3><strong>A Better Input Calibration</strong>
 <p>Measure X and Y resonances, calculate and save the recommended settings.
 The printer will move and vibrate. Clear the build plate and movement area.
-The native save may write shared configuration.</p>
+Only validated input shaper settings are saved.</p>
 <span class="button">Cancel</span><span class="button">Start calibration</span></section>
 <section class="dialog"><h3>Mainsail</h3><strong>A Better Input Calibration</strong>
 <p>Measure X and Y resonances, calculate and save the recommended settings.
 The printer will move and vibrate. Clear the build plate and movement area.
-The native save may write shared configuration.</p>
+Only validated input shaper settings are saved.</p>
 <span class="button">Cancel</span><span class="button">Start calibration</span></section>
 </div>
-<p><a href="input-calibration-design.md">Calibration design and blocker</a> ·
+<p><a href="input-calibration-design.md">Calibration design and safety gates</a> ·
 <a href="final-functional-review.md">Functional review</a></p>
 </html>

@@ -10,6 +10,7 @@ MENU_IMPORT_STARTED = time.perf_counter()
 import importlib.util
 import json
 import os
+import re
 import stat
 
 _NO_STATE_CHANGE = object()
@@ -1772,32 +1773,164 @@ def _native_calibration_source_digest(relative):
 
 
 def _calibration_menu_action(ui, app_root, bootstrap):
-    """Offer read-only review while native saving and the motion hold are unresolved."""
-    ui.line("Status: NOT INSTALLED. Calibration installation is blocked.")
-    ui.line("The Home-Z motion hold remains active. No calibration will be started.")
-    ui.submenu(("Review native calibration compatibility", "Analyze existing measurements"))
-    while True:
-        ui.prompt()
-        try:
-            answer = ui._read()
-        except (EOFError, KeyboardInterrupt):
-            return
-        if answer in (None, "", "0"):
-            return
-        if answer == "1":
-            matches = {path: _native_calibration_source_digest(path) == digest
-                       for path, digest in _K2_PUBLIC_CALIBRATION_FILES.items()}
-            if all(matches.values()):
-                ui.status("WARN", "On-disk files match the reviewed public K2 source.")
-                ui.line("Its native calibration writes configuration before a wrapper can validate both results.")
-                ui.line("Its single-axis Y mode also copies the result to X.")
-            else:
-                ui.status("WARN", "The installed native calibration source is unverified.")
-            ui.line("Installation remains blocked until native save behavior and motion safety are verified.")
-        elif answer == "2":
-            _shaper_analysis_action(ui, app_root, bootstrap)
-        else:
-            ui.status("WARN", "Choose a listed option or 0 to return.")
+    """Manage the owned coordinator. Native registration and reload are separate approvals."""
+    try:
+        registry = _read_managed_registry(app_root, bootstrap)
+        relative = "scripts/stock-first-input-calibration.py"
+        calibration = _verified_core_component(app_root, bootstrap, registry, relative, module="input-shapers")
+        recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        registration = calibration.Registration()
+        udisk = os.path.dirname(app_root)
+
+        def guarded(action):
+            with bootstrap.operation_lock(udisk):
+                manager._require_no_owned_exchange()
+                safe, reason = recovery.evaluate_static_uninstall_status(manager.state_probe())
+                healthy, native_reason = manager.native_check()
+                if not safe or not healthy:
+                    raise ValueError(reason if not safe else native_reason)
+                return action()
+
+        def source_bytes():
+            path = _feature_component_path(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                           "input-shapers", relative)
+            return calibration.read_file(path)[0]
+
+        def owned_source():
+            current = _read_managed_registry(app_root, bootstrap)
+            entry = next((e for e in current["features"].get("input-shapers", {}).get(
+                "owned_paths", []) if e["path"] == "features/input-shapers/calibration.py"), None)
+            if not entry or bootstrap._registry_entry(app_root, entry["path"]) != entry:
+                raise ValueError("The installed calibration payload is not verified.")
+            return calibration.read_file(os.path.join(app_root, *entry["path"].split("/")), private=True)[0]
+
+        def register(source):
+            calibration.check_native_registration()
+            plan = registration.plan(source)
+            ui.line("Native exception: " + plan["config"] + " and " + plan["module"])
+            ui.line(plan["diff"])
+            ui.line("A separate native reload is required before the macro appears.")
+            if not ui.confirm("Register exactly this calibration block and owned module link?"):
+                return False
+            return plan
+
+        while True:
+            registry = _read_managed_registry(app_root, bootstrap)
+            if calibration.pending(udisk):
+                ui.status("WARN", "A calibration transaction needs recovery.")
+                action = _read_feature_action(ui, ("recover",), ("Recover interrupted calibration files",))
+                if action and ui.confirm("Recover the interrupted calibration files without restarting native services?"):
+                    ui.status("OK", calibration.recover_interrupted())
+                    ui.line("Verify native runtime settings before further calibration.")
+                return
+            evidence = calibration.inspect_registered(app_root, registry)
+            feature = registry["features"].get("input-shapers")
+            reload_needed = registration.reload_needed()
+            ui.line("Automatically measure X and Y and save only validated input shaper settings.")
+            ui.status("INFO", "Status: " + ("REGISTERED" if evidence else "NOT REGISTERED"))
+            if reload_needed is not None:
+                ui.line("Native configuration reload is pending verification.")
+            choices = (("update", "history", "restore", "remove", "reload") if evidence else
+                       ("install", "history", "reload") if not feature else
+                       ("install", "history", "remove", "reload"))
+            labels = {"install": "Install A Better Input Calibration", "update": "Update A Better Input Calibration",
+                      "history": "View calibration results", "restore": "Restore previous calibration settings",
+                      "remove": "Uninstall A Better Input Calibration",
+                      "reload": "Apply or verify native configuration reload"}
+            action = _read_feature_action(ui, choices, [labels[c] for c in choices])
+            if action is None:
+                return
+            if action == "history":
+                directory = os.path.join(calibration.STATE, "history")
+                if not os.path.isdir(directory):
+                    ui.line("No saved calibration results.")
+                    continue
+                for name in sorted(os.listdir(directory)):
+                    if not re.fullmatch(r"[0-9a-f]{32}\.json", name):
+                        continue
+                    raw, _ = calibration.read_file(os.path.join(directory, name), private=True)
+                    record = json.loads(raw)
+                    if record.get("id") != name[:-5]:
+                        raise ValueError("A calibration history entry is invalid.")
+                    ui.line("{}  X {} {} Hz, Y {} {} Hz".format(record["id"],
+                        record["values"]["shaper_type_x"], record["values"]["shaper_freq_x"],
+                        record["values"]["shaper_type_y"], record["values"]["shaper_freq_y"]))
+                continue
+            if action == "restore":
+                directory = os.path.join(calibration.STATE, "history")
+                ids = sorted(n[:-5] for n in os.listdir(directory) if re.fullmatch(r"[0-9a-f]{32}\.json", n))
+                if not ids:
+                    ui.line("No saved calibration results.")
+                    continue
+                for index, ident in enumerate(ids, 1):
+                    ui.line("{}  {}".format(index, ident))
+                ui.line("Select a history number or 0 to cancel.")
+                choice = ui._read()
+                if not choice or not str(choice).isdigit() or not 1 <= int(choice) <= len(ids):
+                    continue
+                if ui.confirm("Restore the selected four input shaper settings? No motion will be requested."):
+                    calibration.restore_native(ids[int(choice) - 1])
+                continue
+            if action == "reload":
+                desired = registration.reload_needed()
+                if desired is None:
+                    ui.line("No native reload is pending.")
+                    continue
+                actual = calibration.native_registration_active()
+                if actual != desired:
+                    ui.line("A native Klipper reload may initialize hardware and CFS.")
+                    if not ui.confirm("Separately authorize one native Klipper reload, including possible CFS initialization?"):
+                        continue
+                    guarded(calibration.reload_native)
+                    ui.line("Reload requested. Reopen this action to verify native readiness.")
+                    continue
+                calibration._read_only_idle()
+                with bootstrap.operation_lock(udisk):
+                    if registration.reload_needed() != desired or calibration.native_registration_active() != desired:
+                        raise ValueError("Native reload state changed.")
+                    os.unlink(registration.reload_marker)
+                    calibration._sync(calibration.STATE)
+                ui.status("OK", "Native registration state verified.")
+                continue
+            if action == "update" and evidence and calibration.digest(source_bytes()) == evidence["source_sha256"]:
+                ui.line("The installed calibration is already current.")
+                continue
+            if action in ("remove", "update") and evidence:
+                ui.line("Uninstall removes only the owned macro and link. Saved shaper settings and history are retained.")
+                if not ui.confirm("Remove the exact registered native calibration block and module link?"):
+                    continue
+                guarded(registration.remove)
+                ui.line("Native reload is pending. Saved calibration settings remain.")
+            if action == "remove":
+                if feature and ui.confirm("Remove the dormant owned calibration payload? Saved settings remain."):
+                    manager.transact_static_feature("remove", "input-shapers", confirm=lambda _m: True)
+                continue
+            source = source_bytes()
+            plan = register(source)
+            if not plan:
+                continue
+            feature = _read_managed_registry(app_root, bootstrap)["features"].get("input-shapers")
+            if feature and {e["path"] for e in feature["owned_paths"]} != {"features/input-shapers/calibration.py"}:
+                raise ValueError("The installed calibration payload has an unexpected layout.")
+            if not feature or owned_source() != source:
+                files = {"features/input-shapers/calibration.py": (source, calibration.digest(source), 0o600)}
+                manager.transact_static_feature("update" if feature else "install", "input-shapers",
+                    version=calibration.VERSION, files=files, confirm=lambda _m: True)
+            def publish():
+                if owned_source() != source or registration.plan(source) != plan:
+                    raise ValueError("The approved calibration registration changed.")
+                backup = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                                   "scripts/stock-first-config-backup.py", module="config-backup")
+                baseline = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                                     "scripts/integrity/stock-baseline.py")
+                backup.create_backup(udisk, os.path.join(udisk, "printer_data", "config"), baseline._rename_noreplace)
+                registration.install(source, plan)
+            guarded(publish)
+            ui.status("OK", "Calibration registered. Verify the separately authorized native reload before use.")
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("FAIL", "Calibration operation stopped.")
+        ui.status("WARN", str(error))
 
 
 def _shaper_analysis_action(ui, app_root, bootstrap):

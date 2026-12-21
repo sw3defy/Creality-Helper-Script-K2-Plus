@@ -1,3 +1,11 @@
+## Scoped calibration — offline implementation
+
+Source implements independent native X/Y measurement and fitting, a four-field
+save, history, restoration and exact registration removal. Focused root-owned
+Linux fixtures cover persistence, conflicts, interruption, registration metadata
+and stock-checker parsing. No native runtime or physical operation was verified.
+See the [design](../input-calibration-design.md) and test register.
+
 ## Installed calibration source — read-only
 
 The reviewed on-disk native command measures and fits X/Y independently by

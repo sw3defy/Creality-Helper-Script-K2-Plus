@@ -1,3 +1,11 @@
+## Option 06 physical acceptance
+
+The offline coordinator is implemented. Resolve the Home-Z incident and obtain
+separate authorization for exact native registration, native reload and
+physical calibration. Verify loaded native code, actual prompts, independent
+results, persistence and recovery on the supported device. No physical
+acceptance is claimed. See the [design](../input-calibration-design.md).
+
 ## Calibration save contract
 
 Find a supported native scoped persistence and validation interface, or

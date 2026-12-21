@@ -1,3 +1,11 @@
+## Scoped calibration compatibility limits
+
+The native global save remains unsuitable for scoped persistence. The owned
+coordinator avoids it. Unsupported native identities, conflicting includes,
+missing safety clearance or unavailable live state stop calibration. Physical
+compatibility and prompt behavior remain unverified. See the
+[design](../input-calibration-design.md).
+
 ## Installed calibration save boundary
 
 The native command can apply one axis before a later failure. Its global

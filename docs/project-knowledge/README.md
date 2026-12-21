@@ -1,3 +1,10 @@
+## Option 06 — offline scoped calibration
+
+Core 0.3.102-dev / Recovery v96 implements the owned coordinator and scoped
+save described in the [design](../input-calibration-design.md). The installed
+baseline remains 0.3.99-dev / v96. No printer changes or calibration occurred.
+Native registration, reload and motion remain separately authorized.
+
 ## Installed calibration source review
 
 [Read-only findings](../installed-input-calibration-review.md) confirm native

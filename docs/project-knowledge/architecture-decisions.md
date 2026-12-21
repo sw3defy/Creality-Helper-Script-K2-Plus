@@ -1,3 +1,11 @@
+## Owned calibration coordinator
+
+Reuse the reviewed native resonance and fitting methods without calling the
+global save command. Register an exact reversible native block and module link
+only with separate approval. Persist four validated input-shaper fields under
+the shared lock with a durable journal and independent recovery. Preserve the
+Home-Z hold and live safety gates. See the [design](../input-calibration-design.md).
+
 ## Calibration uses native fitting; persistence remains gated
 
 Prefer the native independent-axis workflow and automatic save when a

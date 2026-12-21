@@ -1,5 +1,9 @@
 # Installed input calibration review
 
+This is the historical read-only review. The subsequent
+[owned coordinator](input-calibration-design.md) avoids the native global save.
+The installed printer was not changed and physical acceptance remains pending.
+
 ## Result
 
 The read-only review of the installed Klipper source found independent X/Y

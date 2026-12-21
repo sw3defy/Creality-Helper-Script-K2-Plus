@@ -851,7 +851,7 @@ its evidence. Preserve the project-wide HFR counter.
 
 The authorized v69 acceptance completed with functional PASS and performance
 FAIL. Retain the healthy installation and use the [physical report](docs/v69-physical-acceptance.md).
-Option 06 was retired after the owner requested a value review. Keep native fan
+The historical Option 06 fan control was retired after an owner value review. Keep native fan
 controls unchanged. Option 07 remains locked until a distinct, justified benefit
 is established. No physical deployment or hardware action is authorized by this
 review. Future physical operations require separate exact authorization and live
@@ -903,13 +903,20 @@ tree, rebuild unchanged recovery bundles, or use the legacy installer as a
 routine fallback. Keep native files, private data and independent recovery
 outside Git. Preserve a verified previous revision, durable journals and live
 safety checks. Record actual performance separately from offline evidence.
-## A Better Input Calibration and macro proposals
+## A Better Input Calibration and release completeness
 
-Option 06 remains blocked for installation and motion until the exact native
-implementation can validate independent X/Y results and restrict saving to
-approved input-shaper changes. The public K2 implementation calls
-CXSAVE_CONFIG internally. Do not wrap it as a safe automatic save or override
-native calibration. The Home-Z hold remains active. See
-[the design](docs/input-calibration-design.md). Additional macro collections
-are research only until the owner approves a demonstrated benefit, scope,
+Option 06 uses the separately owned coordinator described in
+[the design](docs/input-calibration-design.md). It delegates measurement and
+fitting to the reviewed native Klipper implementation and saves only the four
+approved input-shaper fields. Never invoke the global CXSAVE_CONFIG as a
+scoped save or override native calibration. The Home-Z hold remains active.
+Native registration, reload and physical calibration each require separate
+explicit authorization. Source checks and offline fixtures do not establish
+physical acceptance.
+
+The final public menu must not advertise permanently unfinished features.
+Distinguish temporary safety interlocks from incomplete implementations.
+Complete incomplete features or obtain owner approval to defer them from the
+public menu. Do not retire features without owner consent. Additional macro
+collections remain research only pending owner approval of scope, benefit,
 native compatibility and reversible registration.

@@ -69,7 +69,7 @@ DESCRIPTIONS = {
     3: "Full Fluidd provides a web interface for printer monitoring and management using the existing native Moonraker.",
     4: "Full Mainsail provides a web interface for printer monitoring and management using the existing native Moonraker.",
     5: "Provide camera viewing and snapshots for the full web interfaces while retaining the native camera source.",
-    11: "Review native X/Y calibration compatibility and existing measurements. Automatic saving remains blocked until its safety conditions are verified.",
+    11: "Measure and fit X/Y input shapers with native Klipper and save only validated shaper settings. Motion requires separate safety clearance.",
     12: "Capture and render automatic timelapses for the full web interfaces without replacing native Moonraker.",
     13: "Install and manage HelixScreen on a separate Linux desktop. Native touchscreen integration remains locked.",
     14: "Manage private Entware packages used by optional features while leaving native system packages alone.",

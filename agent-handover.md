@@ -1,3 +1,16 @@
+# Active writer — Codex Option 06 scoped calibration, 21 December 2026
+
+- Writer: Codex. Branch development/stock-first, starting HEAD 05c16172b67fbd9617c096ceabd02e36aacd1ea1; clean worktree, matched origin.
+- Scope: offline implementation of independently owned native measurement/fitting coordinator and scoped persistence, focused safety tests and documentation. No printer contact, physical calibration, native changes, deployment or public activation. Home-Z hold remains active.
+- Source implementation and nine focused Linux checks are complete. Candidate
+  0.3.102-dev / v96 has component digest
+  `e7d27b426f095c45308fab7f735e5fdcba539e0fb454093` and archive SHA-256
+  `8d792b535891a2338643f18b3f283acc7a88f25692dcce15aed19b90f0fa2072`.
+  The archive is 428901 bytes. No printer contact or native change occurred.
+- Next action: publish source, verify essential CI and update the two wikis,
+  then release the writer slot. HFR remains 2/3 for this source-only assignment.
+
+---
 # Closeout — Codex installed calibration review, 21 December 2026
 
 - Writer slot released on publication. Branch development/stock-first; source

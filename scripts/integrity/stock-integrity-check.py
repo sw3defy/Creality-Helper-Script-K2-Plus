@@ -12,6 +12,7 @@ import json
 import hashlib
 import configparser
 import importlib.util
+import io
 import re
 from collections import Counter
 
@@ -801,6 +802,40 @@ def registered_procd_additions(app_root="/mnt/UDISK/stock-first-helper",
     return result
 
 
+def registered_input_calibration(app_root="/mnt/UDISK/stock-first-helper"):
+    state = "/mnt/UDISK/.stock-first-input-calibration"
+    module_path = "/usr/share/klipper/klippy/extras/stock_first_input_calibration"
+    if not any(os.path.lexists(p) for p in (os.path.join(state, "registration.json"),
+                                           os.path.join(state, "package"), module_path)):
+        return None
+    registry_path = os.path.join(app_root, "ownership-registry.json")
+    check_parents(registry_path)
+    registry = load_json_unique(registry_path)
+    relative = "scripts/stock-first-input-calibration.py"
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct:
+        path = direct.core_path(relative)
+        if not path:
+            raise RuntimeError("The calibration coordinator is missing from the selected revision")
+    else:
+        entries = [e for e in registry["features"]["stock-first-core"]["owned_paths"]
+                   if e["path"] == relative]
+        path = os.path.join(app_root, relative)
+        check_parents(path)
+        info = os.lstat(path)
+        if (len(entries) != 1 or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or
+                digest(path) != entries[0]["sha256"]):
+            raise RuntimeError("The calibration coordinator is not verified")
+    spec = importlib.util.spec_from_file_location("stock_integrity_input_calibration", path)
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    evidence = helper.inspect_registered(app_root, registry)
+    if not evidence or evidence["state"] != "installed":
+        raise RuntimeError("The native calibration registration needs recovery")
+    return {"module": helper.MODULE_LINK, "block": helper.BLOCK}
+
+
 def registered_timelapse(app_root="/mnt/UDISK/stock-first-helper"):
     """Validate the exact native timelapse receipt before allowing any difference."""
     registry_path = os.path.join(app_root, "ownership-registry.json")
@@ -1117,14 +1152,20 @@ def config_structure(path):
         }
     )
 
-def parse_saved_config(path):
+def parse_saved_config(path, remove_block=None):
     """Parse Klipper's commented SAVE_CONFIG block without executing it."""
     if os.stat(path).st_size > 2 * 1024 * 1024:
         raise RuntimeError("Configuration file exceeds the validation limit")
     main_lines = []
     save_lines = []
     found_marker = False
-    with open(path, encoding="utf-8", newline="") as stream:
+    with open(path, encoding="utf-8", newline="") as native:
+        text = native.read()
+    if remove_block is not None:
+        if text.count(remove_block) != 1:
+            raise RuntimeError("The exact registered calibration block is missing or changed")
+        text = text.replace(remove_block, "", 1)
+    with io.StringIO(text) as stream:
         for raw in stream:
             if "\x00" in raw:
                 raise RuntimeError("NUL byte in native configuration")
@@ -1351,6 +1392,47 @@ def _validate_bed_mesh_profile(profile, stock_lines):
             if not math.isfinite(point):
                 raise RuntimeError("Native bed-mesh point is not finite")
 
+def recorded_disabled_shapers(fields, state="/mnt/UDISK/.stock-first-input-calibration"):
+    """Accept disabled shapers only when they match an owned prior setting."""
+    keys = {"shaper_type_x", "shaper_freq_x", "shaper_type_y", "shaper_freq_y"}
+    if set(fields) != keys:
+        return False
+    expected = {}
+    for key, value in fields.items():
+        if key.startswith("shaper_type_"):
+            if value not in SHAPER_TYPES:
+                return False
+            expected[key] = value
+        else:
+            expected[key] = _number(value, key)
+    history = os.path.join(state, "history")
+    for directory in (state, history):
+        try:
+            info = os.lstat(directory)
+        except FileNotFoundError:
+            return False
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o700):
+            raise RuntimeError("Unsafe calibration history directory")
+    names = os.listdir(history)
+    if len(names) > 4096:
+        raise RuntimeError("Calibration history exceeds the supported limit")
+    for name in names:
+        if not re.fullmatch(r"[0-9a-f]{32}\.json", name):
+            continue
+        path = os.path.join(history, name)
+        info = os.lstat(path)
+        if stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 65536:
+            raise RuntimeError("Unsafe calibration history entry")
+        record = json.loads(_read_secure_reference(path), object_pairs_hook=_unique_pairs)
+        if (set(record) != {"schema", "id", "time", "previous", "values"} or
+                record["schema"] != 1 or record["id"] != name[:-5]):
+            raise RuntimeError("Invalid calibration history entry")
+        if record["previous"] == expected:
+            return True
+    return False
+
+
 def validate_saved_calibration(path, stock_path):
     """Validate the known native SAVE_CONFIG serializations, not provenance."""
     _active_main, sections = parse_saved_config(path)
@@ -1364,12 +1446,18 @@ def validate_saved_calibration(path, stock_path):
     if ("box" in sections and set(sections["box"]) != {"cut_pos_x"}):
         raise RuntimeError("Native cut calibration is incomplete")
     if "input_shaper" in sections:
+        disabled = False
         for key, value in sections["input_shaper"].items():
             if key.startswith("shaper_type_"):
                 if value.lower() not in SHAPER_TYPES:
                     raise RuntimeError("Unsupported native input-shaper type")
-            elif _number(value, key) <= 0.0:
-                raise RuntimeError("Native input-shaper frequency is invalid")
+            else:
+                frequency = _number(value, key)
+                if frequency < 0:
+                    raise RuntimeError("Native input-shaper frequency is invalid")
+                disabled |= frequency == 0
+        if disabled and not recorded_disabled_shapers(sections["input_shaper"]):
+            raise RuntimeError("Disabled input shapers lack a verified prior setting")
     if "auto_addr" in sections:
         fragments = sections["auto_addr"].get("mb_addr_table_uniids")
         if (not isinstance(fragments, list) or
@@ -1393,7 +1481,7 @@ def validate_saved_calibration(path, stock_path):
         _validate_bed_mesh_profile(sections["bed_mesh default"], stock_main)
     return sections
 
-def validate_printer_config(path, stock_path):
+def validate_printer_config(path, stock_path, registration_block=None):
     for candidate in (path, stock_path):
         info = os.lstat(candidate)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or
@@ -1401,7 +1489,7 @@ def validate_printer_config(path, stock_path):
                 stat.S_IMODE(info.st_mode) & 0o022):
             raise RuntimeError("Native printer configuration metadata is insecure")
     stock_lines, _ = parse_saved_config(stock_path)
-    active_lines, sections = parse_saved_config(path)
+    active_lines, sections = parse_saved_config(path, registration_block)
 
     def transform_stock(lines):
         section = None
@@ -1791,6 +1879,9 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     timelapse = registered_timelapse()
     if timelapse and timelapse["linked"]:
         registered_procd.add(timelapse["module"])
+    input_calibration = registered_input_calibration()
+    if input_calibration:
+        registered_procd.add(input_calibration["module"])
     phase("registered native routes and presentation")
     needs_worker_identity = any(
         path in active and path not in rom for path in NGINX_RUNTIME_DIRECTORIES)
@@ -1841,7 +1932,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     calibration_error = None
     try:
         calibration_sections = validate_printer_config(
-            printer_config_path, stock_printer_path)
+            printer_config_path, stock_printer_path,
+            input_calibration["block"] if input_calibration else None)
     except (OSError, RuntimeError, UnicodeError, ValueError) as error:
         calibration_valid = False
         calibration_error = str(error)

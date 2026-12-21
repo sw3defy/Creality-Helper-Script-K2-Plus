@@ -1,5 +1,11 @@
 # Final functional requirements review
 
+The Option 06 source-only correction is described in the
+[calibration design](input-calibration-design.md). The installed baseline remains
+0.3.99-dev / v96. Native registration, reload and physical calibration are pending
+separate authorization. Other blocked features still need their own resolution
+or an owner decision before a final public release.
+
 Source-only review of the 22 visible options. The menu maps to stable internal
 IDs for ownership and recovery. The installed printer remains 0.3.99-dev /
 Recovery v96. The 0.3.101-dev / v96 source changes have not been deployed.
@@ -14,7 +20,7 @@ used read-only access without starting calibration.
 | 03 | Independently install, update, enable, disable and remove Fluidd on 4408 | Owned presentation and lifecycle, native Moonraker 7125 | Complete within approved scope; prior scoped evidence |
 | 04 | Independently manage Mainsail on 4409 | Owned presentation and lifecycle, native Moonraker 7125 | Complete within approved scope; prior scoped evidence |
 | 05 | Live streams and snapshots in both frontends without replacing native camera | Managed camera bridge and authenticated routes; native source retained | Complete within approved scope; prior scoped evidence |
-| 06 | Native independent X/Y calibration, automatic safe save and frontend confirmation | Read-only source review and existing measurement analysis. No installed macro or safe automatic save | Blocked |
+| 06 | Native independent X/Y calibration, automatic safe save and frontend confirmation | Owned coordinator, scoped save and menu implemented offline; native runtime and physical acceptance pending | Source implementation complete; physical safety hold |
 | 07 | Automatic capture, rendering, settings, playback and export in both frontends | Standalone Timelapse, capture/render defaults on, panels and settings retained | Physical acceptance pending for actual recording/export |
 | 08 | Usable HelixScreen installation within approved scope | Separate Linux x86_64 desktop installer, checker, launcher and reversible detachment; native screen stays locked | Complete within approved desktop scope; GUI/print parity pending |
 | 09 | Private Entware and supported packages | Independently owned package environment, pinned Git and age where selected | Complete within approved scope |
@@ -34,11 +40,10 @@ used read-only access without starting calibration.
 
 ## Boundaries and missing functionality
 
-- Option 06 still lacks the requested safe automated calibration and save.
-  The installed native command automatically saves both axes without a restart,
-  but its shared save cannot be scoped or intercepted by a wrapper. See the
+- Option 06 has an offline owned coordinator. The native command's shared save
+  remains unsuitable for scoped persistence. See the
   [installed-source findings](installed-input-calibration-review.md) and
-  [proposed design](input-calibration-design.md).
+  [implementation](input-calibration-design.md). Physical acceptance is pending.
 - Option 02 cannot safely replace a healthy or unverified native installation.
   Option 14 cannot apply arbitrary native files. Separate approval and proven
   source, exact-target, safety and recovery gates are required.
@@ -61,8 +66,8 @@ used read-only access without starting calibration.
 
 ## User-facing changes
 
-The menu retains 01–22 and stable internal IDs. Option 06 is now explicitly
-blocked and offers source review plus the existing analysis. Option 08 gives
+The menu retains 01–22 and stable internal IDs. Option 06 provides the owned
+calibration lifecycle and history. Option 08 gives
 an executable desktop installation path, including an explicit pinned
 download. The startup display refreshes automatically after observations and
 queues an R refresh during an existing read. Reference-derived model and build

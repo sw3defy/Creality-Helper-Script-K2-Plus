@@ -1,3 +1,12 @@
+## Option 06 scoped persistence — focused offline checks
+
+Root-owned Linux fixtures passed nine checks covering valid scoped saves,
+invalid results, interrupted saves, conflicts, registration/removal, metadata
+and stock-checker parsing, including recorded disabled-shaper restoration.
+No hardware, printer contact, full suite or benchmark
+ran. This is source development, not a completed physical test assignment.
+HFR remains 2/3 after HFR-007.
+
 ## Installed calibration source review — 21 December 2026
 
 Read-only inspection of installed source and process identity established

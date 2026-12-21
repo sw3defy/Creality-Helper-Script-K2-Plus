@@ -6,6 +6,14 @@ numbered submenus and operation-specific confirmations. Internal identifiers
 remain unchanged. [Preview and mapping](docs/interface-finalization.md).
 Physical acceptance and a replacement public asset remain pending.
 
+# Core 0.3.102-dev / Recovery v96 — offline candidate
+
+Option 06 adds the owned native measurement and fitting coordinator, scoped
+four-field persistence, history, restoration and reversible registration.
+Focused Linux persistence and registration fixtures passed. Native runtime,
+frontend prompts and motion remain unverified. No printer operation occurred.
+[Design and acceptance](docs/input-calibration-design.md).
+
 # Core 0.3.98-dev / Recovery v96 — installed, 21 December 2026
 
 One guarded direct Git update completed with the approved identity and

@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.101-dev"
+APP_VERSION = "0.3.102-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -56,6 +56,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-github-backup.py": "scripts/stock-first-github-backup.py",
     "scripts/stock-first-backup-formats.py": "scripts/stock-first-backup-formats.py",
     "scripts/stock-first-shaper-analysis.py": "scripts/stock-first-shaper-analysis.py",
+    "scripts/stock-first-input-calibration.py": "scripts/stock-first-input-calibration.py",
     "scripts/stock-first-companions.py": "scripts/stock-first-companions.py",
     "scripts/stock-first-companion-package.py": "scripts/stock-first-companion-package.py",
     "scripts/stock-first-companion-runner.py": "scripts/stock-first-companion-runner.py",
@@ -1509,7 +1510,8 @@ def _diagnostic_root(udisk_root):
 
 
 @contextlib.contextmanager
-def operation_lock(udisk_root, *, allow_config_restore_recovery=False):
+def operation_lock(udisk_root, *, allow_config_restore_recovery=False,
+                   allow_input_calibration_recovery=False):
     import fcntl
     path = os.path.join(udisk_root, ".stock-first-helper.lock")
     flags = os.O_RDWR | os.O_CREAT
@@ -1531,6 +1533,16 @@ def operation_lock(udisk_root, *, allow_config_restore_recovery=False):
         if (not allow_config_restore_recovery and os.path.lexists(os.path.join(
                 udisk_root, ".stock-first-config-restore-transaction.json"))):
             raise RuntimeError("Resume the pending configuration restore from independent recovery.")
+        if not allow_input_calibration_recovery:
+            state = os.path.join(udisk_root, ".stock-first-input-calibration")
+            receipt = os.path.join(state, "registration.json")
+            if os.path.lexists(os.path.join(state, "save-transaction.json")):
+                raise RuntimeError("Resume the pending input calibration save from independent recovery.")
+            if os.path.lexists(receipt):
+                reject_symlink_components(receipt)
+                secure_file(receipt, 0o600)
+                if load_json_unique(receipt).get("state") != "installed":
+                    raise RuntimeError("Resume the pending input calibration registration from independent recovery.")
         yield
     finally:
         try:

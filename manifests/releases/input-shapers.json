@@ -1,13 +1,14 @@
 {
-  "archive": "input-shapers-1.0.0.zip",
-  "archive_sha256": "e9b05d6b2c633544d8b6b99724ef55b839956d95d7517a79526875873fb8d8be",
-  "archive_size": 4350,
+  "archive": "input-shapers-2.0.0.zip",
+  "archive_sha256": "6020ebd7ce7a5f52e773f15f4957f987b47e54df27fa9acf6fafda453576252e",
+  "archive_size": 20955,
   "component": "input-shapers",
   "files": {
+    "scripts/stock-first-input-calibration.py": "b6f05c899a24ff4014b9e60d71f008fe5e571d8979f58092c8a799f40af941ce",
     "scripts/stock-first-shaper-analysis.py": "b9ee27a544f6355f5bd6ba837086d164ffa92aefb24196d4b8cbfc2bb8611a89"
   },
-  "minimum_core": "0.3.85-dev",
+  "minimum_core": "0.3.102-dev",
   "requires": [],
   "schema": 1,
-  "version": "1.0.0"
+  "version": "2.0.0"
 }

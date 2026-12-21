@@ -651,6 +651,10 @@ class RecoveryManager:
 
     def _verify_static_uninstall_preconditions(self):
         self._progress("Checking printer activity before Complete Uninstall...")
+        calibration_state = os.path.join(self.udisk_root, ".stock-first-input-calibration")
+        if any(os.path.lexists(os.path.join(calibration_state, name)) for name in
+               ("registration.json", "reload-required.json", "save-transaction.json")):
+            raise RecoveryError("Uninstall A Better Input Calibration and verify its native reload first.")
         try:
             status = self.state_probe()
         except Exception as error:
@@ -892,6 +896,32 @@ class RecoveryManager:
         with self.bootstrap.operation_lock(self.udisk_root):
             self._require_no_owned_exchange()
             registry = self._verify_preconditions()
+            calibration_state = os.path.join(self.udisk_root, ".stock-first-input-calibration")
+            if os.path.lexists(os.path.join(calibration_state, "registration.json")):
+                relative = "scripts/stock-first-input-calibration.py"
+                direct = sys.modules.get("stock_first_direct_loader")
+                path = direct.core_path(relative) if direct else None
+                if not path:
+                    entries = [e for e in registry["features"][CORE_FEATURE]["owned_paths"]
+                               if e["path"] == relative]
+                    if len(entries) != 1 or self.bootstrap._registry_entry(self.app_root, relative) != entries[0]:
+                        raise RecoveryError("Calibration recovery support is not verified.")
+                    path = os.path.join(self.app_root, *relative.split("/"))
+                spec = importlib.util.spec_from_file_location("stock_first_input_recovery", path)
+                calibration = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(calibration)
+                registration = calibration.Registration()
+                if not (confirm or self.ui.confirm)(
+                        "Remove the exact A Better Input Calibration native block and module link? "
+                        "Saved shaper settings and history will be retained."):
+                    return False
+                registration.remove()
+                self.ui.final_result("Native reload pending",
+                    "Verify the separately authorized native reload in Option 06 before continuing Revert to Stock.",
+                    success=False)
+                return False
+            if os.path.lexists(os.path.join(calibration_state, "reload-required.json")):
+                raise RecoveryError("Verify the pending native calibration reload in Option 06 first.")
             active = self._active_features(registry)
             if not (confirm or self.ui.confirm)(REVERT_CONFIRMATION):
                 self.ui.final_result("Operation cancelled", "The Helper Script installation is unchanged.")

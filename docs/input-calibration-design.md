@@ -1,86 +1,88 @@
 # A Better Input Calibration
 
-Status — **blocked for installation and execution**. The Home-Z motion hold
-remains active. Option 06 retains the existing read-only measurement analysis
-and provides a read-only native-source compatibility review. It does not
-install a macro or change printer configuration.
+Core 0.3.102-dev introduces an offline implementation for Option 06. It is not
+installed on the printer. Native registration, reload and physical calibration
+require separate authorization. The Home-Z safety hold remains active.
 
-## Installed native workflow
+## Workflow
 
-The [installed-source review](installed-input-calibration-review.md) confirms
-separate X/Y samples and native per-axis fitting. The default native command
-applies results and calls CXSAVE_CONFIG automatically without requesting a
-restart. Y-only mode copies Y to X. The installed resonance and shaper sources
-differ from the earlier pinned public source.
+The [owned coordinator and macro source](../scripts/stock-first-input-calibration.py)
+provides `A_BETTER_INPUT_CALIBRATION` to both frontends. Its native response
+prompt offers Cancel and Start calibration. Start consumes a short-lived,
+single-use confirmation. The coordinator uses the reviewed Klipper resonance
+tester for separate X and Y samples and the native shaper fitting implementation.
+It validates both results before applying or saving either result. It never
+calls SHAPER_CALIBRATE or CXSAVE_CONFIG.
 
-The native save uses shared autosave state and can rewrite included files.
-There is no section-scoped save or checkpoint between the command's result
-processing and save. An initial empty-pending check cannot guarantee that
-other native activity will not add changes. A wrapper cannot guarantee
-validation of both axes before saving or exclusion of unrelated changes.
-The installed-file review is device-specific and does not establish loaded
-bytecode or physical calibration acceptance.
+The reviewed native source identities and loaded method checks restrict execution
+to the supported build. Firmware, native configuration precedence, existing
+homing, idle/print/pause/probe/heater state, travel bounds and acceleration limits
+are checked. Only XY movement is permitted by the bounded native interface.
+There is no automatic homing or acceleration increase. Unsupported source,
+missing status, configuration conflicts or an unresolved motion hold stop the
+operation. The separate motion-clearance record is not created by this feature.
+It requires independent resolution and authorization of the Home-Z incident.
 
-The menu's on-demand comparison against pinned public files remains a
-read-only comparison. A mismatch does not imply the installed source has been
-reviewed on another device. Neither outcome authorizes motion or installation.
+## Scoped persistence and recovery
 
-## Installation design after the blocker is resolved
-
-The intended unique macro name is A_BETTER_INPUT_CALIBRATION. Before enabling
-it, establish a supported scoped persistence and validation contract for the
-installed source or obtain a separately approved, documented solution. Confirm the
-verified accelerometer, independent X/Y results, safety conditions and conflict-
-free macro inventory. No native override, second calibration engine or
-automatic acceleration changes are acceptable.
-
-The managed macro file and exact include registration would use the existing
-ownership, durable transaction, backup and independent recovery mechanisms.
-Record original bytes and metadata and obtain separate approval for the exact
-native registration and physical calibration. Preserve prior shaper settings.
-Require no unrelated pending changes before starting. Validate both independent
-results and restrict pending changes to the expected input_shaper fields before
-the supported save. Verify persisted values and readiness, and report actual results. The reviewed
-CXSAVE_CONFIG does not request a restart. On failure or cancellation, do not save;
-restore only the registered prior shaper state through the guarded recovery
-path. Never overwrite unrelated calibration, CFS or user configuration.
-
-The [Klipper resonance guide](https://www.klipper3d.org/Measuring_Resonances.html),
-[G-code reference](https://www.klipper3d.org/G-Codes.html),
-[command templates](https://www.klipper3d.org/Command_Templates.html) and
-[configuration reference](https://www.klipper3d.org/Config_Reference.html)
-describe the upstream workflow. The Creality fork must be verified separately.
-The [Fluidd](https://docs.fluidd.xyz/features/macros/) and
-[Mainsail](https://docs.mainsail.xyz/overview/features/macro-prompts) prompt
-mechanisms provide the intended interface, with [Moonraker](https://moonraker.readthedocs.io/en/latest/external_api/printer/)
-delegating native commands. No frontend files need modification.
-
-## Non-installable prompt source
-
-This design example deliberately refuses to start. It is not registered or
-installed and must not be used as a calibration implementation. The eventual
-Start action requires the safety and save gates described above and a verified
-native response module and frontend prompt support.
+Only these four fields are written to the native SAVE_CONFIG block.
 
 ```ini
-[gcode_macro A_BETTER_INPUT_CALIBRATION]
-description: A Better Input Calibration
-gcode:
-  RESPOND TYPE=command MSG="action:prompt_begin A Better Input Calibration"
-  RESPOND TYPE=command MSG="action:prompt_text This measures X and Y, moves and vibrates the printer, and may save settings."
-  RESPOND TYPE=command MSG="action:prompt_button Cancel|_SW3DEFY_ABIC_CANCEL|secondary"
-  RESPOND TYPE=command MSG="action:prompt_button Start calibration|_SW3DEFY_ABIC_START|primary"
-  RESPOND TYPE=command MSG="action:prompt_show"
-
-[gcode_macro _SW3DEFY_ABIC_CANCEL]
-gcode:
-  RESPOND TYPE=command MSG="action:prompt_end"
-
-[gcode_macro _SW3DEFY_ABIC_START]
-gcode:
-  {action_raise_error("Calibration is blocked until native save and safety checks are verified")}
+[input_shaper]
+shaper_type_x: <validated X type>
+shaper_freq_x: <validated X frequency>
+shaper_type_y: <validated Y type>
+shaper_freq_y: <validated Y frequency>
 ```
 
-See the [illustrative interface](calibration-interface-preview.html) and
-[functional review](final-functional-review.md). Physical verification and
-native configuration registration require separate authorization.
+The values above are placeholders. The coordinator preserves other bytes,
+comments conflicting main-file fields in the native format, rejects conflicting
+includes, and checks native precedence. A shared exclusive lock, private durable
+journal, same-filesystem atomic exchange, metadata preservation and read-back
+verification protect the write. A changed file or include stops the transaction.
+The prior runtime values and successful result are retained in private history.
+Restoring a history entry is separately confirmed and changes the same four
+fields without movement. A conflict with the current values stops restoration.
+The stock checker accepts a disabled shaper only when the exact four settings
+match a verified private prior-history record.
+
+The registered exception consists of the exact block in
+`/mnt/UDISK/printer_data/config/printer.cfg`, the exact Klipper extras module
+link, and the separately owned private module and recovery copy. The menu shows
+the block and paths before consent. The existing private configuration backup
+runs before registration. The stock checker accepts only the registered block
+and link, with verified ownership. No Klipper, Moonraker or frontend source is
+replaced. The module link and config change require separate owner approval.
+Native reload is a separate action and can initialize hardware or CFS.
+
+After an interruption, use the exact retained `recovery-<sha256>.py --recover`
+entry in the private calibration directory. If the managed checkout is
+unavailable, the same verified entry supports `--remove-registration` for the
+exact registered block and link. Both require confirmation and native idle
+state. Neither restarts services. If native state is unavailable or files conflict, preserve the
+journal and request a separately authorized native recovery review. Verify
+runtime state before any further calibration. Uninstall removes the exact
+registered block and link, retains saved shapers and history, and requires a
+separately approved native reload. Revert to Stock and Complete Uninstall stop
+until this registration and reload are resolved.
+
+## Menu and acceptance
+
+Option 06 installs or updates the owned coordinator, displays history, restores
+a selected previous result, and removes its registration. The reload action
+reports pending native state. Status indicates registration, not physical
+calibration readiness. The public installer remains disabled.
+
+Offline Linux fixtures cover scoped writes, invalid or incomplete results,
+conflicting writes, interrupted recovery, registration/removal and stock-checker
+serialization. They do not prove native runtime compatibility, frontend prompt
+behavior or physical motion safety. Before physical acceptance, separately
+resolve the Home-Z incident, verify the exact supported native build and
+authorize the exact registration and native reload. Obtain separate approval
+for the physical calibration. Verify independent X/Y results, persistence after
+a separately authorized reload, native behavior and restoration. Stop on any
+unexpected motion or native safety error.
+
+The [installed-source review](installed-input-calibration-review.md) records why
+the global native save cannot provide this scope. The
+[interface preview](calibration-interface-preview.html) is illustrative.

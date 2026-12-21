@@ -1,5 +1,10 @@
 # Finalized interface — offline review
 
+The current Option 06 source adds a reversible coordinator and scoped saving.
+See the [calibration design](input-calibration-design.md) and
+[current preview](calibration-interface-preview.html). The older review below
+describes the preceding source.
+
 The current [calibration and menu preview](calibration-interface-preview.html)
 supersedes the historical preview below. Core 0.3.101-dev / Recovery v96 is
 source-only. Option 06 is blocked pending a safe native save path; see the

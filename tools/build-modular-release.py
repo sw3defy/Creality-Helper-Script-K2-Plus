@@ -63,8 +63,8 @@ def build():
     # releases build from the independently maintained source beside it.
     legacy = {source: "core/legacy/" + source for source in mapping
               if (ROOT / "core/legacy" / source).is_file()}
-    inverse = {target: source for source, target in mapping.items() if source in legacy}
     expected = set().union(*(set(paths) for paths in modular.MODULES.values()))
+    inverse = {target: source for source, target in mapping.items() if target in expected}
     if set(inverse) != expected or len(set(mapping.values())) != len(mapping):
         raise ValueError("Feature source mapping differs from the compatibility inventory.")
     versions = json.loads(source_bytes("manifests/feature-versions.json"))
@@ -81,7 +81,7 @@ def build():
         else:
             files = {target: source_bytes(inverse[target]) for target in modular.MODULES[component]}
             release_version = versions[component]
-            minimum = "0.3.85-dev"
+            minimum = "0.3.102-dev" if component == "input-shapers" else "0.3.85-dev"
             requires = list(modular.REQUIRES.get(component, ()))
         data = archive(files)
         manifest = {"schema": 1, "component": component, "version": release_version,
