@@ -1,6 +1,11 @@
 # Creality K2 Plus — Helper Script
 
-## Direct Git update — 21 December 2026
+## Core 0.3.96-dev - installed
+
+Core 0.3.96-dev / Recovery v96 is installed on the development printer. The guarded native boundary passed, Klipper and Moonraker were ready, and no transaction remained. The update took 35.107 s through the ready menu excluding confirmation waits, exceeding the 30 s limit. The v95 updater ran the transaction; v96 phase timings remain unmeasured. Public installation remains disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v96-direct-git-update.md).
+
+
+## Earlier direct Git update - 21 December 2026
 
 Core 0.3.94-dev / Recovery v96 is selected on the development printer. The single direct Git update took 47.751 s through the ready menu, exceeding the 30 s maximum. The guarded native boundary passed; Klipper and Moonraker were ready, with no pending transaction. Public installation remains disabled.
 
