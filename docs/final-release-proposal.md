@@ -1,3 +1,10 @@
+# Current release boundary
+
+The prior v1.0.0 draft predates the new interface. Review the
+[offline interface](interface-finalization.md) and
+[acceptance register](final-physical-acceptance.md) before approving a new asset
+or physical acceptance. Public installation remains disabled.
+
 # Final release proposal — v1.0.0
 
 The owner accepted the measured v99 performance deviations for this release.

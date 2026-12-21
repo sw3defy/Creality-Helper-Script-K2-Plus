@@ -2103,3 +2103,7 @@ tags. Retain the verified v99 core, v96 recovery, direct Git architecture,
 stock boundaries and independent recovery. The initial bootstrap uses the
 existing guarded installer and Option 27 establishes direct Git execution.
 Public activation remains a separate owner decision.
+
+## Interface finalization — offline review
+
+Visible menu numbers are mapped to stable internal IDs. The source-only 0.3.100-dev change retains direct Git execution and Recovery v96; no public asset is replaced.

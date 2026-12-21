@@ -1,3 +1,10 @@
+# Current navigation
+
+The [current interface](interface-finalization.md) displays 21 for Stock Mode
+and 22 for Complete Uninstall. Both retain separate confirmations using
+`Do you want to proceed? (y/n):`. The historical design below retains its
+original numbering and wording.
+
 # Stock First recovery design and offline verification
 
 Updated 2026-12-02. This document describes the independently owned recovery

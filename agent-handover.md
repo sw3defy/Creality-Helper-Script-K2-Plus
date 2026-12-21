@@ -2683,3 +2683,8 @@ The Codex writer slot is active.
 - Next action is final owner approval to publish the draft and enable the
   proposed public installation command. Preserve all feature and hardware
   safety gates.
+
+# Active writer — Codex interface finalization
+
+- Writer: Codex. Branch `development/stock-first`, starting at `ba0029156b3c3fe16ae72a390bf4f5fb36ee7dac`; clean worktree.
+- Offline interface finalization only. No printer contact, physical tests, public asset rebuild or installer activation. HFR remains 2/3.

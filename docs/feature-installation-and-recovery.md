@@ -1,10 +1,9 @@
 # Feature installation and recovery status
 
-For v1.0.0, use the [release record](v1.0.0-release.md) for the proposed
-first-install command, approval boundary and current limitations. Routine
-updates use Option 27 and the managed Git checkouts. Option 31 disables
-add-ons and Option 32 removes verified owned components after separate
-confirmation. Both preserve the stock reference and user data.
+The [current interface review](interface-finalization.md) maps the 22 visible
+options. Use 18 for managed Git updates, 21 for Stock Mode and 22 for Complete
+Uninstall. Public installation remains disabled. The earlier
+[v1.0.0 draft record](v1.0.0-release.md) describes the superseded interface.
 
 Updated for TEST 01.09A. This document describes the development branch only.
 It does not enable public installation or authorize physical deployment.

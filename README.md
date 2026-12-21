@@ -1,5 +1,14 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Interface review — offline only
+
+Core 0.3.100-dev retains Recovery v96 and introduces the approved 22-option
+visible menu. See the [colored terminal previews](docs/interface-preview.html),
+[dispatch mapping](docs/interface-finalization.md) and
+[physical acceptance register](docs/final-physical-acceptance.md).
+The earlier v1.0.0 draft contains the previous interface. Public installation
+remains disabled until owner review and separate acceptance.
+
 ## v1.0.0 — staged for release approval
 
 The owner accepted the measured v99 performance deviations. The release

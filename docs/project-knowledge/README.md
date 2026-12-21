@@ -1318,3 +1318,7 @@ disabled. The incoming updater has not performed a subsequent update.
 The owner accepted the recorded v99 timing deviations for this release.
 The [release record](../v1.0.0-release.md) preserves the measured limits,
 native protection result, staged asset identity and outstanding approval.
+
+## Interface finalization — offline review
+
+The [offline interface review](../interface-finalization.md) records the new visible 01–22 menu, unchanged internal IDs and pending physical acceptance. Installed baseline remains 0.3.99-dev / v96.

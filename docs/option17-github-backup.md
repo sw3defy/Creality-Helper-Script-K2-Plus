@@ -1,16 +1,16 @@
-# Option 17 — GitHub Configuration Backup
+# Option 12 — GitHub Configuration Backup
 
-Option 17 is opt-in. It keeps a private local Git history and can synchronize
-selected configuration to a private repository you own. Option 19 remains an
-independent full local backup, and Option 20 reviews selected files for recovery.
+Option 12 is opt-in. It keeps a private local Git history and can synchronize
+selected configuration to a private repository you own. Option 13 remains an
+independent full local backup, and Option 14 reviews selected files for recovery.
 
 ## Set up
 
 1. Create a private GitHub repository under your account and initialize it with
    a README. Create a fine-grained token limited to that repository with
-   Contents read/write access. Install Option 14 with Git; add age there if you
+   Contents read/write access. Install Option 09 with Git; add age there if you
    want encrypted recovery.
-2. Open Option 17 and enter the repository HTTPS URL and the token at the
+2. Open Option 12 and enter the repository HTTPS URL and the token at the
    private prompt. The helper verifies access and privacy. The token is stored
    in the root-only feature settings outside the backup history.
 3. Choose readable, encrypted or both. Review the listed files locally and
@@ -30,7 +30,7 @@ checked before writes; keep the repository private. Credentials and private age
 identities must never be selected for backup. New files require selection.
 
 Use the history or recovery action to select a version. Recovery imports a
-private review archive for Option 20; it does not apply native configuration.
+private review archive for Option 14; it does not apply native configuration.
 Native restoration remains subject to its separate safety and approval gates.
 Disconnecting preserves local and remote history. No live repository or printer
 configuration has been used to validate the v94 menu changes.

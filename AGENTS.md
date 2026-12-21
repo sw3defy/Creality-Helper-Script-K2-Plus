@@ -1,3 +1,17 @@
+# Current visible interface
+
+The approved offline menu has 22 consecutive visible options. Keep internal
+registry and Git IDs unchanged. The mapping is in
+[the interface record](docs/interface-finalization.md). Visible 18 manages
+updates, 21 enters Stock Mode and 22 performs Complete Uninstall. Visible 12
+is GitHub backup, 13 local backup and 14 selective restore; 09 supplies
+Entware. References in dated historical records retain their original numbers.
+Use cyan headings, white options and prompts, green verified success, red
+errors or safety warnings, and grey inactive or unavailable states. Never
+use yellow. Describe each state-changing operation and use the exact shared
+prompt `Do you want to proceed? (y/n):`. Public installation stays disabled
+until the owner approves the finalized interface and physical acceptance.
+
 ## Permanent Git update boundary
 
 Use the isolated, root-owned Git checkouts for core and individual feature
@@ -448,7 +462,7 @@ requested allocation is implemented.
   words. Candidate, identity, configuration, backup, ownership, and package hashes
   remain internal and are verified automatically.
 - Use one shared confirmation implementation and exactly:
-  `yes (y) / no (n)?` after describing the operation. Accept y/yes and n/no in any
+  `Do you want to proceed? (y/n):` after describing the operation. Accept y/yes and n/no in any
   case, trim whitespace, treat empty input as No, repeat after invalid input, and
   cancel on EOF or Ctrl+C. Invalid input is never consent.
 - Obtain separate consent for a materially different operation or missing required
@@ -554,8 +568,8 @@ requested allocation is implemented.
   reference before any feature installation. Store it separately at
   `/mnt/UDISK/stock-reference/`, never overwrite an approved firmware identity,
   and preserve the library through Complete Uninstall.
-- Menu option 31 is permanently reserved for **Disable All Add-ons (Stock Mode)** and
-  option 32 for **Uninstall Helper Script and Restore Stock**. Every current and future feature must
+- Visible menu option 21 is reserved for **Disable All Add-ons (Stock Mode)** and
+  option 22 for **Uninstall Helper Script and Restore Stock**. Every current and future feature must
   have a documented and tested recovery procedure integrated with this central
   recovery design. Historical test IDs are not renumbered with menu options.
 - Keep the stock ROM snapshot distinct from the current active/persistent
@@ -617,12 +631,12 @@ requested allocation is implemented.
 - Respect `NO_COLOR`, `TERM=dumb`, redirected output, and terminals without color.
   Use ASCII framing when Unicode is unsupported, reset color after every message,
   handle narrow widths, and require no UI package beyond the native runtime.
-- Preserve menu option numbers 1-30 and option 0. Keep unvalidated mutations
+- Preserve visible menu numbers 01-22 and option 0. Keep unvalidated mutations
   locked; read-only status must describe actual capabilities.
 - The approved menu sequence is: 01 Stock Reference Library; 02 Install / Restore
   Stock Moonraker; 03 Full Fluidd; 04 Full Mainsail; 05 Camera Support. Existing
-  options continue at 06–30. Option 31 remains Disable All Add-ons (Stock Mode) and
-  option 32 remains Uninstall Helper Script and Restore Stock. Option 02 may perform a read-only
+  options continue at 06–22 as listed in the interface record. Options 21 and 22
+  remain the two separate recovery operations. Option 02 may perform a read-only
   assessment while actual restoration stays locked until its source, data,
   transaction, independent recovery, and hardware safety gates all pass.
   Options 03–05 remain locked until their own package, lifecycle, recovery, and

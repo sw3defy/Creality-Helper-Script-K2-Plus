@@ -271,14 +271,57 @@ def _presentation_statuses(ui_module, registry, recovery_path, failed=False):
                          (15, "octoeverywhere"), (16, "mobileraker"),
                          (17, "github-backup")):
         feature = registry.get("features", {}).get(name)
-        statuses[number] = ("AVAILABLE" if feature is None else
+        statuses[number] = ("NOT INSTALLED" if feature is None else
+                            "DISABLED" if isinstance(feature, dict) and
+                            feature.get("transaction_state") == "disabled" else
                             "INSTALLED" if isinstance(feature, dict) and
-                            feature.get("transaction_state") in ("active", "disabled")
+                            feature.get("transaction_state") == "active"
                             else "UNKNOWN")
     if failed:
         statuses = {number: "LOCKED" for number in ui_module.FEATURES}
     statuses[31] = statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     return statuses
+
+
+def _show_feature_header(ui, ui_module, choice, registry, statuses):
+    keys = {3: "fluidd", 4: "mainsail", 5: "camera", 12: "timelapse-standalone",
+            14: "entware", 15: "octoeverywhere", 16: "mobileraker", 17: "github-backup"}
+    feature = registry.get("features", {}).get(keys.get(choice), {})
+    if not isinstance(feature, dict):
+        feature = {}
+    host = os.environ.get("SSH_CONNECTION", "").split()
+    access = None
+    if choice in (3, 4) and feature and len(host) == 4:
+        address = "[" + host[2] + "]" if ":" in host[2] else host[2]
+        access = "http://{}:{}".format(address, 4408 if choice == 3 else 4409)
+    ui.feature_header(choice, statuses.get(choice, "UNKNOWN"), feature.get("version"), access)
+
+
+_SIMPLE_SUBMENUS = {
+    1: "Inspect stock references and recovery history", 2: "Assess native Moonraker",
+    11: "Analyze existing input shaper measurements", 13: "Review desktop setup",
+    19: "Create a private configuration backup", 20: "Prepare a selective restore review",
+    24: "View recent Klipper log", 25: "View recent Moonraker log", 26: "Show installed features",
+    28: "Audit Moonraker configuration", 29: "Inspect firmware information",
+    31: "Disable all add-ons and verify stock operation", 32: "Uninstall Helper Script components",
+}
+
+
+def _choose_simple_action(ui, choice):
+    if choice not in _SIMPLE_SUBMENUS:
+        return True
+    ui.submenu((_SIMPLE_SUBMENUS[choice],))
+    while True:
+        ui.prompt()
+        try:
+            answer = ui._read()
+        except (EOFError, KeyboardInterrupt):
+            return False
+        if answer == "1":
+            return True
+        if answer in (None, "", "0"):
+            return False
+        ui.status("WARN", "Choose a listed option or 0 to return.")
 
 
 def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
@@ -411,6 +454,8 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
         metadata_ready.wait()
         if metadata_error:
             ui.status("WARN", "Installation metadata unavailable: " + metadata_error[0])
+        else:
+            statuses = _presentation_statuses(ui_module, registry, recovery_path)
         if choice == -1:
             # Refresh only after the previous observation completes. Never
             # overlap two history/identity reads or reuse results as a gate.
@@ -430,6 +475,11 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
         if not registry and choice not in (31, 32):
             ui.return_to_menu_started = time.perf_counter()
             continue
+        if choice in ui_module.FEATURES:
+            _show_feature_header(ui, ui_module, choice, registry, statuses)
+            if not _choose_simple_action(ui, choice):
+                ui.return_to_menu_started = time.perf_counter()
+                continue
         if choice == 26 and registry:
             _show_features(ui, registry)
             ui.return_to_menu_started = time.perf_counter()
@@ -573,20 +623,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
     # Avoid adding an IP discovery subprocess to routine menu startup.
     info["ip"] = os.environ.get("SSH_CONNECTION", "").split()[2] if len(
         os.environ.get("SSH_CONNECTION", "").split()) == 4 else "UNKNOWN"
-    statuses = ui_module.safe_status_from_registry(registry)
-    for number, name in ((3, "fluidd"), (4, "mainsail"), (5, "camera"), (12, "timelapse-standalone")):
-        feature = registry.get("features", {}).get(name)
-        statuses[number] = ("AVAILABLE" if feature is None else
-                            "INSTALLED" if isinstance(feature, dict) and
-                            feature.get("transaction_state") in ("active", "disabled")
-                            else "UNKNOWN")
+    statuses = _presentation_statuses(ui_module, registry, os.path.join(
+        app_root, "scripts", "stock-first-recovery.py"), failed=startup_error is not None)
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
-    statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
-    statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
-    if startup_error is not None:
-        statuses = {number: "LOCKED" for number in ui_module.FEATURES}
-        statuses[31] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
-        statuses[32] = "AVAILABLE" if os.path.isfile(recovery_path) else "LOCKED"
     logs = "/mnt/UDISK/printer_data/logs"
     if first_choice is None:
         ui.progress("[TIME] Menu module loading: {:.3f}s".format(module_load_elapsed))
@@ -649,6 +688,11 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                 return dict(info), dict(statuses)
             ui.menu_refresh = refresh_display
             choice = ui.menu(info, statuses)
+            if choice in ui_module.FEATURES:
+                _show_feature_header(ui, ui_module, choice, registry, statuses)
+                if not _choose_simple_action(ui, choice):
+                    ui.return_to_menu_started = time.perf_counter()
+                    continue
         selected, pending_action = pending_action, None
         if choice == -1:
             return run(app_root, bootstrap_module=bootstrap)
@@ -804,9 +848,6 @@ def _feature_component_path(app_root, bootstrap, registry, module, relative):
 
 def _install_pinned_frontend(ui, app_root, bootstrap, registry, service, feature, lifecycle, **kwargs):
     profile = service.FEATURE_PROFILES[feature]
-    if not ui.confirm("Download or reuse the verified {} package and install it? "
-                      "Native services and settings will be preserved.".format(profile["label"])):
-        return False
     library = _modular_library(app_root, bootstrap, registry)
     with library.official_payload(app_root, bootstrap, feature, profile["version"],
                                   profile["package_sha256"]) as path:
@@ -835,6 +876,16 @@ def _git_update_runtime(ui, app_root, bootstrap, registry, manager):
 
 def _modular_action(ui, app_root, bootstrap, registry):
     """Select a direct Git release. The legacy publisher is never used here."""
+    ui.submenu(("Check published add-on updates", "Manage core and feature Git releases"))
+    ui.prompt()
+    try:
+        choice = ui._read()
+    except (EOFError, KeyboardInterrupt):
+        return
+    if choice == "1":
+        return _check_addon_updates(ui, registry)
+    if choice != "2":
+        return
     return _direct_action(ui, app_root, bootstrap, registry)
 
 
@@ -889,7 +940,8 @@ def _direct_action(ui, app_root, bootstrap, registry):
             if ui.confirm("Resume the selected feature's scoped runtime refresh?"):
                 _refresh_direct_feature(ui, app_root, bootstrap, direct, pending)
             return
-        ui.line("1. Core release   2. Feature releases   3. Roll back a revision   0. Return")
+        ui.submenu(("Core release", "Feature releases", "Roll back a revision"))
+        ui.prompt()
         choice = ui._read()
         if choice not in ("1", "2", "3"):
             return
@@ -900,8 +952,9 @@ def _direct_action(ui, app_root, bootstrap, registry):
                 names = ["core"] + names
             for index, name in enumerate(names, 1):
                 record = loader.selection()["components"].get(name, {})
-                ui.line("{}. {} | {}".format(index, name, record.get("version", "core fallback")))
-            ui.line("0. Return")
+                ui.line("{}) {} | {}".format(index, name, record.get("version", "core fallback")))
+            ui.line("0) Back")
+            ui.prompt()
             try:
                 index = int(ui._read() or "0")
             except ValueError:
@@ -1168,23 +1221,23 @@ def _entware_action(ui, app_root, bootstrap):
         feature = registry["features"].get("entware")
         if not entware.compatible():
             raise ValueError("The private Entware runtime requires ARMv7 Linux.")
-        if feature:
-            ui.line("Entware actions: update/repair, remove, cancel")
-            action = _read_feature_action(ui, ("update", "repair", "remove"))
-        else:
-            action = "install"
+        action = _read_feature_action(ui, ("update", "repair", "remove") if feature else ("install",))
         if action in (None, "cancel"):
             return
         if action == "remove":
-            manager.transact_static_feature("remove", "entware")
+            if not ui.confirm("UNINSTALL ENTWARE\n\nRemove only the private Entware installation. "
+                              "Native system packages and user backups remain. "
+                              "Removal is blocked if another feature needs these packages."):
+                return
+            manager.transact_static_feature("remove", "entware", confirm=lambda _message: True)
             ui.status("OK", "Private Entware removed; user backups remain.")
             return
         ui.line("Package selection: base, git, or git-age (Git and encryption).")
         selection = _read_feature_action(ui, ("base", "git", "git-age"))
         if selection in (None, "cancel"):
             return
-        if not ui.confirm("Download and verify the pinned Entware packages into the private Helper "
-                          "Script environment? System /opt and native packages remain unchanged."):
+        if not ui.confirm(action.upper() + " ENTWARE\n\nDownload and verify the selected packages "
+                          "in the private Helper Script environment. System /opt and native packages remain unchanged."):
             return
         files = entware.build_payloads(selection != "base", with_age=selection == "git-age")
         manager.transact_static_feature("install" if action == "install" else "update",
@@ -1212,6 +1265,8 @@ def _companion_action(ui, app_root, bootstrap, feature, selected=None):
         action = _choose_frontend_action(ui, feature, state, selected)
         if action in (None, "cancel"):
             return
+        if not _confirm_feature_action(ui, feature, action):
+            return
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         with service.feature_profile(feature):
             lifecycle = service.CompanionLifecycle(app_root, manager)
@@ -1229,16 +1284,16 @@ def _companion_action(ui, app_root, bootstrap, feature, selected=None):
                     if not companions.check_native_readiness(package.native_request, key):
                         raise RuntimeError("Native Moonraker did not accept the supplied key.")
                 ui.progress("Preparing pinned companion packages. Downloads are verified before installation.")
-                result = lifecycle.install_and_activate(api_key=key)
+                result = lifecycle.install_and_activate(api_key=key, confirm=lambda _message: True)
             elif action == "update":
                 ui.progress("Preparing the pinned companion update.")
-                result = lifecycle.update()
+                result = lifecycle.update(confirm=lambda _message: True)
             elif action == "activate":
-                result = lifecycle.activate()
+                result = lifecycle.activate(confirm=lambda _message: True)
             elif action == "disable":
-                result = lifecycle.disable()
+                result = lifecycle.disable(confirm=lambda _message: True)
             elif action == "remove":
-                result = lifecycle.remove()
+                result = lifecycle.remove(confirm=lambda _message: True)
             elif action == "health":
                 ui.status("OK" if lifecycle.health() else "WARN",
                           "Companion process and native API checked. Verify cloud pairing in the service UI.")
@@ -1289,11 +1344,9 @@ def _github_menu_action(ui):
         ("disable", "Disable automatic backups"),
         ("update", "Update backup service code"),
     )
-    for number, (_action, label) in enumerate(actions, 1):
-        ui.line("{}  {}".format(number, label))
-    ui.line("0  Return")
+    ui.submenu([label for _action, label in actions])
     while True:
-        ui._write("Select an option: ")
+        ui.prompt()
         answer = (ui._read() or "").strip().casefold()
         if answer in ("", "0", "cancel"):
             return None
@@ -1337,18 +1390,26 @@ def _github_action(ui, app_root, bootstrap):
         follow_action = None
         if feature:
             action = _github_menu_action(ui)
+        else:
+            action = _read_feature_action(ui, ("setup",), ("Set up repository access",))
         if action in (None, "cancel"):
             return
         if action == "disable":
+            if not ui.confirm("DISABLE GITHUB BACKUP\n\nStop automatic backups and keep the "
+                              "repository connection and existing history."):
+                return
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
-                if life.disable():
+                if life.disable(confirm=lambda _message: True):
                     ui.status("OK", "Automatic GitHub backups disabled.")
             return
         if action == "disconnect":
+            if not ui.confirm("DISCONNECT GITHUB BACKUP\n\nStop the backup service and remove its "
+                              "owned connection files. Local and remote backup history remain."):
+                return
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
-                if life.remove():
+                if life.remove(confirm=lambda _message: True):
                     ui.status("OK", "Connection removed. Local and remote history remain.")
             return
         if action == "update":
@@ -1388,12 +1449,12 @@ def _github_action(ui, app_root, bootstrap):
         if action in ("setup", "settings"):
             ent = registry["features"].get("entware")
             if not ent or not entware.compatible():
-                raise ValueError("Install Option 14 with its Git package first.")
+                raise ValueError("Install Option 09 with its Git package first.")
             manager._verify_feature_scope("entware")
             manifest = next((e for e in ent["owned_paths"] if e["path"] == entware.MANIFEST), None)
             if not manifest or not entware.has_git(json.loads(
                     entware._owned_bytes(app_root, manifest)).get("packages")):
-                raise ValueError("Install Option 14 with its Git package first.")
+                raise ValueError("Install Option 09 with its Git package first.")
             ui.line("Create a private GitHub repository under your account and initialize it with a README.")
             ui.line("Create a fine-grained token limited to that repository with Contents read/write access.")
             ui.line("Enter the HTTPS URL of your private GitHub repository.")
@@ -1401,8 +1462,9 @@ def _github_action(ui, app_root, bootstrap):
             if not url:
                 return
             gh.repository(url.strip())
-            if not ui.confirm("Verify access to this private repository with a fine-grained GitHub "
-                              "token? No configuration will be uploaded during setup."):
+            if not ui.confirm("SET UP GITHUB BACKUP\n\nVerify private repository access with your "
+                              "token and save the connection in private Helper Script storage. "
+                              "No configuration will be uploaded during this step."):
                 return
             if not sys.stdin.isatty():
                 raise ValueError("A private interactive terminal is required for the token.")
@@ -1572,7 +1634,7 @@ def _github_action(ui, app_root, bootstrap):
                 ui.line("{}  {}".format(index, label))
             if action != "recover":
                 return
-            ui.line("Select a backup number to prepare an Option 20 review, or Enter to cancel.")
+            ui.line("Select a backup number to prepare an Option 14 review, or Enter to cancel.")
             answer = ui._read()
             if not answer or not answer.strip().isdigit() or not 1 <= int(answer) <= len(commits):
                 return
@@ -1601,7 +1663,7 @@ def _github_action(ui, app_root, bootstrap):
                 backup = _verified_core_component(app_root, bootstrap, registry,
                     "scripts/stock-first-config-backup.py", module="config-backup")
                 files = formats.archive_files(formats.decrypt(ciphertext, identity, age), backup)
-            if ui.confirm("Import these verified files for selective review in Option 20? No native files will change."):
+            if ui.confirm("Import these verified files for selective review in Option 14? No native files will change."):
                 backup = _verified_core_component(app_root, bootstrap, registry,
                     "scripts/stock-first-config-backup.py", module="config-backup")
                 baseline = component("scripts/integrity/stock-baseline.py")
@@ -1805,7 +1867,10 @@ def _config_restore_review_action(ui, app_root, bootstrap):
         build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
         applied = restore.apply_review(
             backup, bootstrap, udisk_root, source, os.path.basename(path),
-            bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0], ui.confirm,
+            bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0],
+            lambda message: ui.confirm("Restore the selected approved files in "
+                "printer_data/config using the reviewed backup. This changes native "
+                "Klipper configuration.\n" + message),
             reference_root=app_root)
         ui.status("OK" if applied else "WARN",
                   "Approved configuration restored." if applied else "Restore cancelled.")
@@ -1822,9 +1887,14 @@ def _timed_operation(ui, label, callback):
     started = time.perf_counter() if token is None else None
     input_before = getattr(ui, "input_wait_seconds", 0.0)
     ui._active_operation_timing = (token[0] if token is not None else started, input_before)
+    ui.operation_outcome = None
     try:
         return callback()
     finally:
+        if (getattr(ui, "operation_outcome", None) in ("OK", "FAIL") and
+                (label != "Uninstall Helper Script and Restore Stock" or
+                 getattr(ui, "operation_outcome", None) == "FAIL") and getattr(ui, "interactive", False)):
+            ui.wait_for_menu()
         ui._active_operation_timing = None
         discard = getattr(ui, "discard_pending_input", None)
         if callable(discard) and discard():
@@ -1884,7 +1954,8 @@ def _refresh_frontend_statuses(ui_module, app_root, bootstrap, registry, statuse
             if os.path.lexists(os.path.join(os.path.dirname(app_root), journal)):
                 raise RuntimeError("An interrupted transaction requires recovery")
         registry = current
-        statuses.update(ui_module.safe_status_from_registry(registry))
+        statuses.update(_presentation_statuses(ui_module, registry, os.path.join(
+            app_root, "scripts", "stock-first-recovery.py")))
         for number, status_reader in ((3, _fluidd_status),
                                       (4, _mainsail_status),
                                       (5, _camera_status)):
@@ -1914,9 +1985,10 @@ def _camera_status(app_root, bootstrap, registry):
 def _recorded_feature_status(registry, feature_id):
     feature = registry.get("features", {}).get(feature_id)
     if feature is None:
-        return "AVAILABLE"
-    if (isinstance(feature, dict) and
-            feature.get("transaction_state") in ("active", "disabled")):
+        return "NOT INSTALLED"
+    if isinstance(feature, dict) and feature.get("transaction_state") == "disabled":
+        return "DISABLED"
+    if isinstance(feature, dict) and feature.get("transaction_state") == "active":
         return "INSTALLED"
     return "UNKNOWN"
 
@@ -2036,6 +2108,8 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
         action = _choose_frontend_action(ui, feature_id, state, selected)
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
+        if not _confirm_feature_action(ui, feature_id, action, feature.get("version") if feature else None):
+            return
         recovery = _verified_core_component(
             app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
@@ -2060,9 +2134,6 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
                     import hashlib
                     files["features/" + feature_id + "/" + name] = (
                         data, hashlib.sha256(data).hexdigest(), 0o600)
-                if not ui.confirm(action.capitalize() + " standalone Timelapse and its frontend "
-                                  "integration? Automatic capture and rendering are enabled by default."):
-                    return _NO_STATE_CHANGE
                 was_active = state == "active"
                 if was_active and not lifecycle.disable(confirm=lambda _message: True):
                     return _NO_STATE_CHANGE
@@ -2072,11 +2143,11 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
                 result = (lifecycle.activate(confirm=lambda _message: True)
                           if action == "install" or was_active else True)
             elif action == "activate":
-                result = lifecycle.activate()
+                result = lifecycle.activate(confirm=lambda _message: True)
             elif action == "disable":
-                result = lifecycle.disable()
+                result = lifecycle.disable(confirm=lambda _message: True)
             elif action == "remove":
-                result = lifecycle.remove()
+                result = lifecycle.remove(confirm=lambda _message: True)
             else:
                 result = lifecycle.health()
         ui.status("OK" if result else "WARN", "Timelapse operation verified." if result
@@ -2104,6 +2175,8 @@ def _camera_action(ui, app_root, bootstrap, selected=None):
         action = _choose_frontend_action(ui, "camera", state, selected)
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
+        if not _confirm_feature_action(ui, "camera", action, feature.get("version") if feature else None):
+            return
         ui.status("INFO", "Verifying selected operation...")
         service = load(service_path, "stock_first_camera_lifecycle")
         recovery = load(recovery_path, "stock_first_camera_lifecycle_recovery")
@@ -2129,7 +2202,7 @@ def _camera_action(ui, app_root, bootstrap, selected=None):
                     "camera", lifecycle, printer_host=printer_host)
             else:
                 _native_feature_preflight(ui, app_root, bootstrap, manager)
-                result = lifecycle.activate()
+                result = lifecycle.activate(confirm=lambda _message: True)
         elif action in ("repair",):
             _native_feature_preflight(ui, app_root, bootstrap, manager)
             printer_host = bootstrap.detect_ip_address()
@@ -2141,11 +2214,11 @@ def _camera_action(ui, app_root, bootstrap, selected=None):
             bootstrap.reject_symlink_components(binary)
             if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
                 raise RuntimeError("The installed camera binary differs from ownership.")
-            result = lifecycle.update(binary, printer_host=printer_host)
+            result = lifecycle.update(binary, printer_host=printer_host, confirm=lambda _message: True)
         elif action == "disable":
-            result = lifecycle.disable(confirm=ui.confirm)
+            result = lifecycle.disable(confirm=lambda _message: True)
         else:
-            result = lifecycle.remove()
+            result = lifecycle.remove(confirm=lambda _message: True)
         if result is False:
             ui.status("WARN", "Camera Support operation was cancelled; no success was reported.")
         elif ((action in ("install", "activate") or
@@ -2177,6 +2250,8 @@ def _fluidd_action(ui, app_root, bootstrap, selected=None):
 
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
+        if not _confirm_feature_action(ui, "fluidd", action, feature.get("version") if feature else None):
+            return
         ui.status("INFO", "Verifying selected operation...")
         service = load(service_path, "stock_first_fluidd_lifecycle")
         recovery = load(recovery_path, "stock_first_fluidd_lifecycle_recovery")
@@ -2200,16 +2275,16 @@ def _fluidd_action(ui, app_root, bootstrap, selected=None):
                 result = _install_pinned_frontend(ui, app_root, bootstrap, verified, service,
                                                   "fluidd", lifecycle)
             else:
-                result = lifecycle.activate()
+                result = lifecycle.activate(confirm=lambda _message: True)
         elif action == "update":
             if state == "active":
                 _fluidd_native_preflight(ui, app_root, bootstrap, manager)
             archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
-            result = lifecycle.update(archive)
+            result = lifecycle.update(archive, confirm=lambda _message: True)
         elif action == "disable":
-            result = lifecycle.disable()
+            result = lifecycle.disable(confirm=lambda _message: True)
         else:
-            result = lifecycle.remove()
+            result = lifecycle.remove(confirm=lambda _message: True)
         if result is False:
             ui.status("WARN", "Fluidd operation was cancelled; no success was reported.")
         else:
@@ -2239,6 +2314,8 @@ def _mainsail_action(ui, app_root, bootstrap, selected=None):
 
         if action in (None, "cancel"):
             return _NO_STATE_CHANGE
+        if not _confirm_feature_action(ui, "mainsail", action, feature.get("version") if feature else None):
+            return
         ui.status("INFO", "Verifying selected operation...")
         phase_started = time.perf_counter()
         service = load(service_path, "stock_first_mainsail_lifecycle")
@@ -2266,16 +2343,16 @@ def _mainsail_action(ui, app_root, bootstrap, selected=None):
                 result = _install_pinned_frontend(ui, app_root, bootstrap, verified, service,
                                                   "mainsail", lifecycle)
             else:
-                result = lifecycle.activate()
+                result = lifecycle.activate(confirm=lambda _message: True)
         elif action == "update":
             if state == "active":
                 _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
             archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
-            result = lifecycle.update(archive)
+            result = lifecycle.update(archive, confirm=lambda _message: True)
         elif action == "disable":
-            result = lifecycle.disable()
+            result = lifecycle.disable(confirm=lambda _message: True)
         else:
-            result = lifecycle.remove()
+            result = lifecycle.remove(confirm=lambda _message: True)
         if result is False:
             ui.status("WARN", "Mainsail operation was cancelled; no success was reported.")
         else:
@@ -2287,9 +2364,7 @@ def _mainsail_action(ui, app_root, bootstrap, selected=None):
 
 def _choose_frontend_action(ui, feature_id, state, selected=None):
     """Render from recorded state; revalidate a selection before any action."""
-    choices = (("health", "disable") if feature_id == "timelapse" and state == "active" else
-               ("activate", "remove") if feature_id == "timelapse" and state == "disabled" else
-               ("health", "disable", "repair" if feature_id == "camera" else "update", "remove")
+    choices = (("repair" if feature_id == "camera" else "update", "disable", "remove", "health")
                if state == "active" else
                ("activate", "repair" if feature_id == "camera" else "update", "remove")
                if state == "disabled" else ("install",))
@@ -2298,20 +2373,23 @@ def _choose_frontend_action(ui, feature_id, state, selected=None):
         if expected != state or action not in choices:
             raise RuntimeError("The feature state changed; reopen the menu.")
         return action
-    if state == "absent":
-        return "install"
-    if state not in ("active", "disabled"):
+    if state not in ("absent", "active", "disabled"):
         raise RuntimeError("Feature ownership state is not safe to manage.")
-    label = "Camera" if feature_id == "camera" else feature_id.capitalize()
-    displayed = ["update/repair" if feature_id == "camera" and item == "repair" else item
-                 for item in choices]
-    ui.line(label + " actions: " + ", ".join(displayed) + ", cancel")
-    return _read_feature_action(ui, choices)
+    label = _FEATURE_LABELS[feature_id]
+    verbs = {"activate": "Enable", "remove": "Uninstall", "health": "Check health"}
+    labels = ["{} {}".format(verbs.get(action, action.capitalize()), label) for action in choices]
+    return _read_feature_action(ui, choices, labels)
 
 
-def _read_feature_action(ui, choices):
+_FEATURE_LABELS = {"fluidd": "Full Fluidd", "mainsail": "Full Mainsail", "camera": "Camera Support",
+                   "timelapse-standalone": "Timelapse", "octoeverywhere": "OctoEverywhere",
+                   "mobileraker": "Mobileraker Companion"}
+
+
+def _read_feature_action(ui, choices, labels=None):
+    ui.submenu(labels or [choice.replace("-", " ").capitalize() for choice in choices])
     while True:
-        ui._write("Choose an action (" + "/".join(choices) + "/cancel): ")
+        ui.prompt()
         try:
             answer = ui._read()
         except (EOFError, KeyboardInterrupt):
@@ -2319,9 +2397,47 @@ def _read_feature_action(ui, choices):
         if answer is None:
             return None
         answer = str(answer).strip().casefold()
-        if answer in choices or answer == "cancel":
+        if answer in ("", "0", "cancel"):
+            return None
+        if answer.isdigit() and 1 <= int(answer) <= len(choices):
+            return choices[int(answer) - 1]
+        if answer in choices:
             return answer
-        ui.status("WARN", "Choose one of the listed frontend actions.")
+        ui.status("WARN", "Choose a listed option or 0 to return.")
+
+
+def _confirm_feature_action(ui, feature_id, action, version=None):
+    if action == "health":
+        return True
+    label = _FEATURE_LABELS[feature_id]
+    verb = {"activate": "Enable", "remove": "Uninstall"}.get(action, action.capitalize())
+    details = {
+        "install": ["Install the verified {} components.".format(label),
+                    "Register and start the independently managed service."],
+        "update": ["Update the verified {} components.".format(label),
+                   "Restart only the affected service if required."],
+        "repair": ["Repair the registered {} components.".format(label),
+                   "Restart only the affected service if required."],
+        "activate": ["Start the registered {} service.".format(label)],
+        "disable": ["Stop only the registered {} service.".format(label),
+                    "Keep its installed components available for later use."],
+        "remove": ["Stop the registered {} service if it is running.".format(label),
+                   "Remove its owned installation and startup entries."],
+    }[action]
+    if feature_id == "camera":
+        details.append("Manage the registered Moonraker webcam record and the reversible "
+                       "camera route in /etc/nginx/nginx.conf as required.")
+    if feature_id in ("octoeverywhere", "mobileraker") and action in ("install", "activate"):
+        details.append("The enabled companion can connect to its external service. Account pairing is separate.")
+    if feature_id in ("fluidd", "mainsail") and action in ("install", "activate"):
+        details.append("Open the web interface on port {} using native Moonraker.".format(
+            4408 if feature_id == "fluidd" else 4409))
+    details.append("Native printer services and unrelated features remain protected.")
+    heading = verb.upper() + " " + label.upper()
+    if version:
+        heading += "\nInstalled version: " + str(version)
+    return ui.confirm(heading + "\n\nThis operation will:\n- " +
+                      "\n- ".join(details))
 
 
 def _fluidd_native_preflight(ui, app_root, bootstrap, manager):

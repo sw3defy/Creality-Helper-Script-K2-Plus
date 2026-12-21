@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.99-dev"
+APP_VERSION = "0.3.100-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -5544,7 +5544,9 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
             })
 
         approved = (consent_provider(review) if consent_provider is not None else
-                    ui.confirm("This will install the Creality K2 Plus Helper Script."))
+                    ui.confirm("INSTALL HELPER SCRIPT\n\nCreate or verify the device-specific stock "
+                               "reference, install the owned Helper Script files and prepare "
+                               "independent recovery. Native printer settings remain protected."))
         if not approved:
             ui.final_result("Operation cancelled", "No baseline or Helper Script was published.")
             shutil.rmtree(stage)

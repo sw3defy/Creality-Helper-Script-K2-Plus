@@ -4546,3 +4546,7 @@ source file matched the core manifest. The component digest remains
 The GitHub draft asset is 377845 bytes with SHA-256
 `cf3ab1c7645241d5a33bc4876113ac906f60ab15167d9c738f5d9d4a0620d42c`.
 This is release packaging evidence, with no new printer operation.
+
+## Interface finalization — offline review
+
+Focused offline interface checks covered visible dispatch, confirmation, color and state rendering. The rendered previews use illustrative data. No native or physical checks occurred.

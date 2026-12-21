@@ -2198,3 +2198,7 @@ required before publication and public installation. The v99 updater's own
 update duration remains unmeasured. External pairing, live private backup,
 normal-print Timelapse export, native HelixScreen and native restoration
 retain their existing gates. [Release record](../v1.0.0-release.md).
+
+## Interface finalization — offline review
+
+Owner review of the [interface previews](../interface-preview.html) and separate physical acceptance remain pending. A replacement public release asset has not been built.

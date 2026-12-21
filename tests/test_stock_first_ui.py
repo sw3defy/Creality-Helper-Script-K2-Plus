@@ -40,24 +40,24 @@ class StockFirstUITests(unittest.TestCase):
 
     def test_fluidd_option_is_available_only_when_not_installed(self):
         self.assertEqual(menu_module._fluidd_status("/unused", None,
-                                                    {"features": {}}), "AVAILABLE")
+                                                    {"features": {}}), "NOT INSTALLED")
         self.assertEqual(menu_module._fluidd_status("/unused", None, {
             "features": {"fluidd": {"transaction_state": "disabled"}},
-        }), "INSTALLED")
+        }), "DISABLED")
 
     def test_mainsail_option_is_available_only_when_not_installed(self):
         self.assertEqual(menu_module._mainsail_status("/unused", None,
-                                                     {"features": {}}), "AVAILABLE")
+                                                     {"features": {}}), "NOT INSTALLED")
         self.assertEqual(menu_module._mainsail_status("/unused", None, {
             "features": {"mainsail": {"transaction_state": "disabled"}},
-        }), "INSTALLED")
+        }), "DISABLED")
 
     def test_camera_option_is_available_only_when_not_installed(self):
         self.assertEqual(menu_module._camera_status("/unused", None,
-                                                    {"features": {}}), "AVAILABLE")
+                                                    {"features": {}}), "NOT INSTALLED")
         self.assertEqual(menu_module._camera_status("/unused", None, {
             "features": {"camera": {"transaction_state": "disabled"}},
-        }), "INSTALLED")
+        }), "DISABLED")
 
     def test_terminal_typeahead_is_flushed_only_for_interactive_tty(self):
         class FileTTY(TTY):
@@ -87,7 +87,7 @@ class StockFirstUITests(unittest.TestCase):
         ui._write = lambda *_args, **_kwargs: events.append("question")
         ui._read = lambda: events.append("read") or "yes"
         self.assertTrue(ui.confirm("Disable Camera Support?"))
-        self.assertEqual(events, ["flush", "explanation", "question", "read"])
+        self.assertEqual(events, ["flush", "explanation", "explanation", "explanation", "question", "read"])
 
     def test_terminal_read_avoids_text_wrapper_read_ahead(self):
         class FileTTY(TTY):
@@ -424,9 +424,9 @@ class StockFirstUITests(unittest.TestCase):
             registry, statuses = menu_module._refresh_frontend_statuses(
                 ui_module, "/app", Bootstrap, {"features": {}},
                 {3: "AVAILABLE", 4: "AVAILABLE", 5: "LOCKED"})
-        self.assertEqual(statuses[3], "AVAILABLE")
+        self.assertEqual(statuses[3], "NOT INSTALLED")
         self.assertEqual(statuses[4], "INSTALLED")
-        self.assertEqual(statuses[5], "AVAILABLE")
+        self.assertEqual(statuses[5], "NOT INSTALLED")
         self.assertEqual((statuses[31], statuses[32]), ("AVAILABLE", "AVAILABLE"))
         self.assertIn("mainsail", registry["features"])
 
@@ -484,7 +484,7 @@ class StockFirstUITests(unittest.TestCase):
             def __init__(self, _root, _manager):
                 pass
 
-            def update(self, binary, *, printer_host):
+            def update(self, binary, *, printer_host, confirm):
                 calls.append((binary, printer_host))
                 return True
 
@@ -511,7 +511,36 @@ class StockFirstUITests(unittest.TestCase):
         ui, output = self.make_ui(("unknown", "disable"))
         self.assertEqual(menu_module._read_feature_action(ui, ("disable", "update")),
                          "disable")
-        self.assertIn("Choose one of the listed frontend actions.", output.getvalue())
+        self.assertIn("Choose a listed option or 0 to return.", output.getvalue())
+
+    def test_visible_numbers_preserve_internal_dispatch(self):
+        expected = (1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17, 19, 20,
+                    24, 25, 26, 27, 28, 29, 31, 32)
+        for number, internal in enumerate(expected, 1):
+            ui, _ = self.make_ui((str(number),))
+            self.assertEqual(ui.select_menu_option(), internal)
+        ui, _ = self.make_ui(("R",))
+        self.assertEqual(ui.select_menu_option(), -1)
+
+    def test_feature_submenu_and_cancelled_confirmation(self):
+        ui, output = self.make_ui(("2", "n"), color=False)
+        self.assertEqual(menu_module._choose_frontend_action(ui, "fluidd", "active"), "disable")
+        self.assertFalse(menu_module._confirm_feature_action(ui, "fluidd", "disable", "1.38.1"))
+        text = output.getvalue()
+        self.assertIn("1) Update Full Fluidd", text)
+        self.assertIn("2) Disable Full Fluidd", text)
+        self.assertIn("0) Back to main menu", text)
+        self.assertIn("Installed version: 1.38.1", text)
+        self.assertIn("Do you want to proceed? (y/n):", text)
+
+    def test_interface_uses_no_yellow(self):
+        ui, output = self.make_ui(("n",), color=True)
+        ui._render_menu({}, {})
+        ui.status("WARN", "Unavailable")
+        ui.error("Failed")
+        ui.confirm("Install Full Fluidd")
+        self.assertNotIn("\033[93m", output.getvalue())
+        self.assertNotIn("\033[33m", output.getvalue())
 
     def test_github_history_labels_preserve_order_and_reject_unsafe_metadata(self):
         first, second = "a" * 40, "b" * 40
@@ -526,7 +555,7 @@ class StockFirstUITests(unittest.TestCase):
     def test_github_backup_menu_accepts_number_and_cancellation(self):
         ui, output = self.make_ui(("invalid", " 4 "))
         self.assertEqual(menu_module._github_menu_action(ui), "recover")
-        self.assertIn("4  Browse backup for selective recovery", output.getvalue())
+        self.assertIn("4) Browse backup for selective recovery", output.getvalue())
         ui, _output = self.make_ui(("0",))
         self.assertIsNone(menu_module._github_menu_action(ui))
 
@@ -534,7 +563,7 @@ class StockFirstUITests(unittest.TestCase):
         for answer in ("y", "yes", "Y", "YES", "YeS", "  yes  "):
             ui, output = self.make_ui((answer,))
             self.assertTrue(ui.confirm("This will perform a test."), answer)
-            self.assertIn("Do you want to proceed: yes (y) / no (n)?", output.getvalue())
+            self.assertIn("Do you want to proceed? (y/n):", output.getvalue())
 
     def test_no_variants_and_empty_default(self):
         for answer in ("n", "no", "N", "NO", "nO", "", "  "):
@@ -559,15 +588,10 @@ class StockFirstUITests(unittest.TestCase):
         ui, output = self.make_ui(("y", "y", "y"), color=False)
         ui.confirm("This will install the Creality K2 Plus Helper Script.")
         ui.confirm("This will install Fluidd.")
-        ui.confirm("This requires Entware to be installed.",
-                   "Do you want to install Entware first: yes (y) / no (n)?")
+        ui.confirm("Install Entware first? It is required by the selected feature.")
         text = output.getvalue()
-        self.assertIn("This will install the Creality K2 Plus Helper Script.\n"
-                      "Do you want to proceed: yes (y) / no (n)?", text)
-        self.assertIn("This will install Fluidd.\n"
-                      "Do you want to proceed: yes (y) / no (n)?", text)
-        self.assertIn("This requires Entware to be installed.\n"
-                      "Do you want to install Entware first: yes (y) / no (n)?", text)
+        self.assertEqual(text.count("Do you want to proceed? (y/n):"), 3)
+        self.assertIn("Install Entware first?", text)
         self.assertNotIn("APPROVE", text)
 
     def test_color_plain_fallback_no_color_term_dumb_and_redirected(self):
@@ -587,13 +611,13 @@ class StockFirstUITests(unittest.TestCase):
             self.assertNotIn("\033[", output.getvalue())
 
     def test_menu_groups_numbering_status_and_leading_zero(self):
-        ui, output = self.make_ui(("06", "02"))
+        ui, output = self.make_ui(("23", "02"), color=False)
         ui.startup_started = time.perf_counter() - 0.02
         choice = ui.menu({"version": "test", "model": "UNKNOWN",
                           "firmware": "UNKNOWN", "architecture": "UNKNOWN",
                           "ip": "UNKNOWN", "state": "UNKNOWN",
                           "stock_integrity": "UNKNOWN"},
-                         {31: "AVAILABLE", 32: "AVAILABLE"})
+                         {13: "LOCKED", 31: "AVAILABLE", 32: "AVAILABLE"})
         self.assertEqual(choice, 2)
         text = output.getvalue()
         self.assertEqual(set(ui_module.FEATURES), set(range(1, 33)) - {6, 7, 8, 9, 10, 18, 21, 22, 23, 30})
@@ -611,10 +635,13 @@ class StockFirstUITests(unittest.TestCase):
         self.assertIn("04) Install / Update Full Mainsail", text)
         self.assertIn("05) Camera Support", text)
         self.assertIn("[LOCKED]", text)
-        self.assertIn("31) Disable All Add-ons (Stock Mode)", text)
-        self.assertRegex(text, r"31\)\s+Disable All Add-ons \(Stock Mode\)\s+\[AVAILABLE\]")
-        self.assertIn("32) Uninstall Helper Script and Restore Stock", text)
-        self.assertIn(" 0) Exit", text)
+        self.assertIn("21) Disable All Add-ons (Stock Mode)", text)
+        self.assertRegex(text, r"21\) Disable All Add-ons \(Stock Mode\)\s+\[AVAILABLE\]")
+        self.assertIn("22) Uninstall Helper Script and Restore Stock", text)
+        self.assertIn("0) Exit", text)
+        self.assertEqual(list(ui_module.MENU_OPTIONS), list(range(1, 23)))
+        self.assertEqual(ui_module.MENU_OPTIONS[18], 27)
+        self.assertEqual(ui_module.MENU_OPTIONS[21], 31)
         self.assertIn("[TIME] Main menu render:", text)
         self.assertRegex(text, r"Startup through prompt: [0-9.]+s")
 
@@ -819,7 +846,7 @@ class StockFirstUITests(unittest.TestCase):
         ui.line("normal")
         text = output.getvalue()
         self.assertIn(ui_module.RESET, text)
-        self.assertTrue(text.endswith("normal\n"))
+        self.assertTrue(text.endswith("normal" + ui_module.RESET + "\n"))
 
     def test_progress_output_and_private_diagnostic_redaction_and_bounds(self):
         ui, output = self.make_ui()

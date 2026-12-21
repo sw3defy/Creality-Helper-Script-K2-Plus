@@ -1,3 +1,11 @@
+# Interface finalization — offline source
+
+Core 0.3.100-dev keeps Recovery v96 and the direct Git architecture. The visible
+menu now uses 01–22, with shared white, cyan, green, red and grey rendering,
+numbered submenus and operation-specific confirmations. Internal identifiers
+remain unchanged. [Preview and mapping](docs/interface-finalization.md).
+Physical acceptance and a replacement public asset remain pending.
+
 # Core 0.3.98-dev / Recovery v96 — installed, 21 December 2026
 
 One guarded direct Git update completed with the approved identity and

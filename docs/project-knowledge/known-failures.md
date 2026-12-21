@@ -2469,3 +2469,7 @@ and 36.698 s externally. Standalone startup took 3.306 s, with 0.872 s
 internal. The 30 s and 1 s limits were exceeded. The owner accepted these
 specific deviations for v1.0.0; the original measurements remain failures
 against those limits. No further performance cycle is requested.
+
+## Interface finalization — offline review
+
+The earlier v1.0.0 draft contains the previous interface and is superseded for review. The draft remains disabled; the revised interface has no physical acceptance evidence.

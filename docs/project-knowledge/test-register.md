@@ -3479,3 +3479,7 @@ the pinned manifest and the component digest; GitHub reported the matching
 asset size and SHA-256 on the draft. No regression, benchmark, printer
 operation or feature test ran. HFR remains 2/3.
 [Release record](../v1.0.0-release.md).
+
+## Interface finalization — offline review
+
+Offline focused UI run: 12 checks, 11 initially passed and one outdated color-sensitive assertion was corrected and passed on its own. Additional affected status checks are recorded in the handover. No full regression, physical operation or benchmark ran. HFR remains 2/3.

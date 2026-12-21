@@ -24,9 +24,8 @@ def _terminal_columns():
         return 80
 
 CYAN = "\033[96m"
-BLUE = "\033[94m"
+WHITE = "\033[97m"
 GREEN = "\033[92m"
-YELLOW = "\033[93m"
 RED = "\033[91m"
 DIM = "\033[90m"
 RESET = "\033[0m"
@@ -34,11 +33,11 @@ RESET = "\033[0m"
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
     ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
-    ("03 / PRINTING & CALIBRATION", (11, 12)),
-    ("04 / APPLICATIONS & INTEGRATIONS", (13, 14, 15, 16, 17)),
-    ("05 / SYSTEM MAINTENANCE", (19, 20)),
-    ("06 / DIAGNOSTICS & UPDATES", (24, 25, 26, 27, 28, 29)),
-    ("07 / RECOVERY", (31, 32)),
+    ("03 / PRINTING & CALIBRATION", (6, 7)),
+    ("04 / APPLICATIONS & INTEGRATIONS", (8, 9, 10, 11, 12)),
+    ("05 / SYSTEM MAINTENANCE", (13, 14)),
+    ("06 / DIAGNOSTICS & UPDATES", (15, 16, 17, 18, 19, 20)),
+    ("07 / RECOVERY", (21, 22)),
 )
 
 FEATURES = {
@@ -55,6 +54,40 @@ FEATURES = {
 }
 FEATURES[31] = "Disable All Add-ons (Stock Mode)"
 FEATURES[32] = "Uninstall Helper Script and Restore Stock"
+FEATURES[12] = "Timelapse"
+FEATURES[27] = "Check Add-on Updates"
+FEATURES[19] = "Backup Klipper Configuration"
+FEATURES[20] = "Prepare Selective Configuration Restore"
+FEATURES[26] = "Show Installed Features"
+
+# Display numbers are independent of persistent feature IDs and recovery records.
+MENU_OPTIONS = dict(enumerate((1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17,
+                               19, 20, 24, 25, 26, 27, 28, 29, 31, 32), 1))
+MENU_NUMBERS = {internal: number for number, internal in MENU_OPTIONS.items()}
+DESCRIPTIONS = {
+    1: "Inspect the separate stock reference and recovery history. Original printer files are kept outside the add-ons.",
+    2: "Identify the native Moonraker installation and its version. Restoration remains locked until its safety gates pass.",
+    3: "Full Fluidd provides a web interface for printer monitoring and management using the existing native Moonraker.",
+    4: "Full Mainsail provides a web interface for printer monitoring and management using the existing native Moonraker.",
+    5: "Provide camera viewing and snapshots for the full web interfaces while retaining the native camera source.",
+    11: "Analyze existing input shaper measurements without starting calibration or moving the printer.",
+    12: "Capture and render automatic timelapses for the full web interfaces without replacing native Moonraker.",
+    13: "Review the independent HelixScreen desktop. Native touchscreen integration remains locked.",
+    14: "Manage private Entware packages used by optional features while leaving native system packages alone.",
+    15: "Manage the optional OctoEverywhere companion for native Moonraker. Cloud pairing is separate.",
+    16: "Manage the optional Mobileraker companion for native Moonraker. Account pairing is separate.",
+    17: "Back up selected configuration to your private GitHub repository. Sensitive recovery data stays encrypted.",
+    19: "Create a private local archive of the current Klipper configuration for later selective recovery.",
+    20: "Review selected files from a local backup. Native restoration remains subject to separate safeguards.",
+    24: "Read recent native Klipper log entries for troubleshooting. The log is not modified.",
+    25: "Read recent native Moonraker log entries for troubleshooting. The log is not modified.",
+    26: "Review the recorded installation state of Helper Script features.",
+    27: "Check published add-on releases or manage pinned Git revisions for the core and individual features.",
+    28: "Inspect the native Moonraker configuration layout without changing it.",
+    29: "Inspect detected K2 Plus firmware and compatibility information without changing the printer.",
+    31: "Disable registered Helper Script additions and verify stock operation while retaining installed files.",
+    32: "Remove registered Helper Script components after verified stock recovery. User data is preserved.",
+}
 
 
 def _is_tty(stream):
@@ -195,7 +228,7 @@ class TerminalUI:
         return color + str(text) + RESET
 
     def line(self, text="", color=None):
-        self._write(self._paint(text, color) + "\n")
+        self._write(self._paint(text, WHITE if color is None else color) + "\n")
         self._active_color = False
 
     def divider(self):
@@ -203,9 +236,21 @@ class TerminalUI:
         self.line(glyph * self.width, CYAN)
 
     def status(self, kind, message):
-        palette = {"OK": GREEN, "INFO": CYAN, "WARN": YELLOW, "FAIL": RED}
+        palette = {"OK": GREEN, "INFO": WHITE, "WARN": DIM, "FAIL": RED}
         color = palette.get(kind, None)
-        self.line("[ {:<4} ] {}".format(kind, message), color)
+        label = {"OK": "SUCCESS", "FAIL": "ERROR"}.get(kind, kind)
+        if kind in ("OK", "FAIL"):
+            self.operation_outcome = kind
+        self.line("[ {} ] {}".format(label, message), color)
+
+    def wait_for_menu(self):
+        """Require a fresh Enter after displaying an operation result."""
+        self.discard_pending_input()
+        self._write(self._paint("Press Enter to return to the menu. ", WHITE))
+        try:
+            self._read()
+        except (EOFError, KeyboardInterrupt):
+            self.line()
 
     def progress(self, message):
         self.status("INFO", message)
@@ -239,7 +284,7 @@ class TerminalUI:
         self.line(operation.upper() + " FAILED", RED)
         self.line(reason)
         if recovery:
-            self.line(recovery, YELLOW)
+            self.line(recovery, RED)
         if next_step:
             self.line(next_step)
         self.line("Technical details are available in the private diagnostic log.", DIM)
@@ -247,15 +292,20 @@ class TerminalUI:
 
     def final_result(self, title, explanation=None, success=False):
         self.divider()
-        self.line(title.upper(), GREEN if success else (YELLOW if title == "Operation cancelled" else RED))
+        if success:
+            self.status("OK", title)
+        elif title == "Operation cancelled":
+            self.status("INFO", title)
+        else:
+            self.status("FAIL", title)
         if explanation:
             self.line(explanation)
         self.divider()
 
     def header(self, information):
         self.divider()
-        self.line("Sw3Defy  |  CREALITY HELPER SCRIPT", CYAN)
-        self.line("STOCK FIRST EDITION", BLUE)
+        self.line("Sw3Defy | CREALITY HELPER SCRIPT", CYAN)
+        self.line("STOCK FIRST EDITION", CYAN)
         self.line("Version: {version}  |  Printer: {model}".format(
             version=information.get("version", "UNKNOWN"),
             model=information.get("model", "UNKNOWN")))
@@ -270,7 +320,7 @@ class TerminalUI:
             "firmware_validation", "UNKNOWN"))
         firmware_warning = information.get("firmware_warning")
         if firmware_warning:
-            self.line("WARNING: " + firmware_warning, YELLOW)
+            self.line("WARNING: " + firmware_warning, RED)
         self.line("OS: {os} {os_version}  |  Hardware platform: {platform}".format(
             os=information.get("os", "UNKNOWN"),
             os_version=information.get("openwrt_version", "UNKNOWN"),
@@ -301,36 +351,55 @@ class TerminalUI:
         self.line("{cfs_label}: {status}  |  CFS slots (capacity): {slots}".format(
             cfs_label=cfs_label,
             status=cfs_display, slots=cfs.get("filament_slots", "UNKNOWN")),
-            GREEN if cfs_status == "CONNECTED" else YELLOW)
+            GREEN if cfs_status == "CONNECTED" and cfs_label.endswith("(live)") else DIM)
         stock = information.get("stock_integrity", "UNKNOWN")
         stock_label = "Stock integrity"
         if information.get("stock_integrity_source") == "NOT_RUN_THIS_SESSION":
             stock += " (no live scan at startup)"
         self.line(stock_label + ": " + stock,
-                  GREEN if stock == "VERIFIED" else YELLOW)
+                  GREEN if stock == "VERIFIED" else DIM)
         latest = information.get("latest_integrity_record", {})
         if isinstance(latest, dict) and latest.get("source") == "VALIDATED_HISTORY_NOT_CURRENT":
             result = latest.get("result", "UNKNOWN")
             scope = latest.get("scope", "UNKNOWN")
             recorded = latest.get("recorded_utc", "UNKNOWN")
             self.line("Latest recorded check (historical; not current): {} | scope: {} | {}".format(
-                result, scope, recorded), YELLOW)
+                result, scope, recorded), DIM)
         elif isinstance(latest, dict) and latest.get("source") == "NO_RECORDED_CHECK":
-            self.line("Latest recorded check: none", YELLOW)
+            self.line("Latest recorded check: none", DIM)
         else:
             self.line("Latest recorded check: UNKNOWN (history unavailable or invalid)",
-                      YELLOW)
+                      DIM)
         self.divider()
 
     def _status_color(self, status):
-        if status in ("INSTALLED", "HEALTHY", "VERIFIED"):
+        if status in ("ACTIVE", "HEALTHY", "VERIFIED"):
             return GREEN
-        if status in ("AVAILABLE", "UPDATE AVAILABLE", "NEEDS REPAIR",
-                      "MISSING DEPENDENCY", "UNKNOWN"):
-            return YELLOW
-        if status == "INCOMPATIBLE":
+        if status in ("INCOMPATIBLE", "ERROR", "NEEDS REPAIR", "MISSING DEPENDENCY"):
             return RED
         return DIM
+
+    def feature_header(self, internal, status, version=None, access=None):
+        number = MENU_NUMBERS[internal]
+        self.divider()
+        self.line("{:02d} / {}".format(number, FEATURES[internal].upper()), CYAN)
+        self.divider()
+        self.line(DESCRIPTIONS[internal])
+        self.line("Status: " + status, self._status_color(status))
+        if version:
+            self.line("Installed version: " + str(version))
+        if access:
+            self.line("Access: " + access)
+        self.line()
+
+    def submenu(self, choices):
+        for number, label in enumerate(choices, 1):
+            self.line("{}) {}".format(number, label))
+        self.line("0) Back to main menu")
+        self.line()
+
+    def prompt(self, message="Select an option: "):
+        self._write(self._paint(message, WHITE))
 
     def menu(self, information, statuses=None, *, on_prompt=None):
         # Batch the menu body, then measure after its actual terminal flush.
@@ -361,22 +430,20 @@ class TerminalUI:
         for heading, numbers in SECTIONS:
             self.line(heading, CYAN)
             for number in numbers:
-                status = statuses.get(number)
+                internal = MENU_OPTIONS[number]
+                status = statuses.get(internal)
                 if status is None:
-                    status = "READ ONLY" if number in (1, 24, 25, 26, 27, 28, 29) else "LOCKED"
-                available = max(4, self.width - 18)
-                feature = FEATURES[number]
-                if len(feature) > available:
-                    feature = feature[:max(5, available - 3)] + "..."
-                label = "{:02d}) {:<{}} [{}]".format(
-                    number, feature, available, status)
-                color = self._status_color(status)
-                if status in ("LOCKED", "READ ONLY"):
-                    color = DIM
-                self.line(label, color)
+                    status = "UNKNOWN"
+                label = "{:02d}) {}".format(number, FEATURES[internal])
+                if len(label) + len(status) + 3 > self.width:
+                    self.line(label)
+                    label = ""
+                padding = max(1, self.width - len(label) - len(status) - 3)
+                self._write(self._paint(label + " " * padding, WHITE) +
+                            self._paint("[" + status + "]", self._status_color(status)) + "\n")
             self.divider()
-        self.line(" 0) Exit", CYAN)
-        self.line(" R) Refresh live status", DIM)
+        self.line("0) Exit")
+        self.line("R) Refresh live status")
 
     def _menu_prompt(self, render_started):
         render_elapsed = time.perf_counter() - render_started
@@ -398,7 +465,7 @@ class TerminalUI:
                 label, total)
             self.pending_operation_timing = None
         self.status("INFO", message)
-        self._write(self._paint("Select an option: ", CYAN))
+        self._write(self._paint("Select an option: ", WHITE))
 
     def discard_pending_input(self):
         """Discard terminal type-ahead at an operation boundary, never piped input."""
@@ -472,31 +539,36 @@ class TerminalUI:
             if line == "":
                 return None
             return line.rstrip("\n")
+        except (EOFError, KeyboardInterrupt):
+            return None
         finally:
             self.input_wait_seconds += max(0.0, time.perf_counter() - started)
 
-    def confirm(self, explanation, question="Do you want to proceed: yes (y) / no (n)?"):
+    def confirm(self, explanation):
         """Return False for all cancellation and invalid termination paths."""
         # A destructive action must require input entered after its prompt.
         # TTY reads are byte-wise, so this also clears kernel-buffered typeahead
         # instead of leaving it hidden in TextIOWrapper for the next menu.
         self.discard_pending_input()
+        self.divider()
         self.line(explanation)
+        self.line()
         while True:
-            self._write(self._paint(question + " ", CYAN))
+            self._write(self._paint("Do you want to proceed? (y/n): ", WHITE))
             self._active_color = False
             try:
                 answer = self._read()
             except (EOFError, KeyboardInterrupt):
-                self.line("\nOperation cancelled.", YELLOW)
+                self.line("\n[ INFO ] Operation cancelled.", DIM)
                 return False
             if answer is None:
-                self.line("\nOperation cancelled.", YELLOW)
+                self.line("\n[ INFO ] Operation cancelled.", DIM)
                 return False
             answer = str(answer).strip().casefold()
             if answer in ("y", "yes"):
                 return True
             if answer in ("n", "no", ""):
+                self.status("INFO", "Operation cancelled.")
                 return False
             self.status("WARN", "Please answer yes (y) or no (n).")
 
@@ -506,7 +578,7 @@ class TerminalUI:
                 self._refresh_menu_while_waiting()
                 answer = self._read()
             except (EOFError, KeyboardInterrupt):
-                self.line("\nGoodbye.", CYAN)
+                self.line("\nGoodbye.")
                 return 0
             if answer is None:
                 return 0
@@ -515,10 +587,12 @@ class TerminalUI:
                 return -1
             if answer.isdigit():
                 number = int(answer, 10)
-                if number == 0 or number in FEATURES:
-                    return number
-            self.status("WARN", "Choose a listed option from 0 to 32.")
-            self._write(self._paint("Select an option: ", CYAN))
+                if number == 0:
+                    return 0
+                if number in MENU_OPTIONS:
+                    return MENU_OPTIONS[number]
+            self.status("WARN", "Choose a listed option from 0 to 22.")
+            self._write(self._paint("Select an option: ", WHITE))
 
     def _refresh_menu_while_waiting(self):
         """Show completed display-only observations without blocking the prompt."""
@@ -539,7 +613,7 @@ class TerminalUI:
                 try:
                     self.line()
                     self._render_menu(*update)
-                    self._write(self._paint("Select an option: ", CYAN))
+                    self._write(self._paint("Select an option: ", WHITE))
                     output = "".join(self._menu_output)
                 finally:
                     self._menu_output = None
@@ -553,9 +627,9 @@ class TerminalUI:
 def safe_status_from_registry(registry):
     """All optional features remain locked until their own validation exists."""
     statuses = {number: "LOCKED" for number in FEATURES}
-    statuses[1] = "READ ONLY"
-    statuses[11] = "READ ONLY"
-    statuses[13] = "READ ONLY"
+    statuses[1] = "AVAILABLE"
+    statuses[11] = "AVAILABLE"
+    statuses[13] = "LOCKED"
     statuses[14] = "AVAILABLE"
     statuses[15] = "AVAILABLE"
     statuses[16] = "AVAILABLE"
@@ -563,5 +637,5 @@ def safe_status_from_registry(registry):
     statuses[19] = "AVAILABLE"
     statuses[20] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):
-        statuses[number] = "READ ONLY"
+        statuses[number] = "AVAILABLE"
     return statuses

@@ -145,7 +145,7 @@ class DependencyManager:
             message = ("This will update {} to a compatible version." if updating else
                        "This will repair {} because its installation is not healthy.").format(
                            spec["name"])
-            if not self.ui.confirm(message, "Do you want to proceed: yes (y) / no (n)?"):
+            if not self.ui.confirm(message):
                 return False
             action_started = False
             try:
@@ -180,9 +180,8 @@ class DependencyManager:
         finally:
             self._stack.pop()
 
-        question = "Do you want to install {} first: yes (y) / no (n)?".format(spec["name"])
-        explanation = "This requires {} to be installed.".format(spec["name"])
-        if not self.ui.confirm(explanation, question):
+        explanation = "Install {} first? It is required by the selected feature.".format(spec["name"])
+        if not self.ui.confirm(explanation):
             return False
         self.ui.status("WARN", "Missing dependency: {}.".format(spec["name"]))
         self.logger("dependency_install_started", {"feature_id": feature_id})
@@ -242,7 +241,7 @@ class DependencyManager:
                     raise DependencyError(feature["name"] +
                                           " needs a validated reversible repair handler.")
                 if not self.ui.confirm("This will repair {} because its installation is not healthy.".format(
-                        feature["name"]), "Do you want to proceed: yes (y) / no (n)?"):
+                        feature["name"])):
                     self._newly_installed = []
                     return {"result": "cancelled", "recovered": True}
                 if self.integrity_check() != 0:
@@ -263,8 +262,7 @@ class DependencyManager:
                     raise
                 self._newly_installed = []
                 return {"result": "success", "recovered": True}
-            if not self.ui.confirm("This will install {}.".format(feature["name"]),
-                                   "Do you want to proceed: yes (y) / no (n)?"):
+            if not self.ui.confirm("This will install {}.".format(feature["name"])):
                 kept = bool(self._newly_installed)
                 self._newly_installed = []
                 explanation = "The requested feature was not installed."
@@ -329,8 +327,7 @@ class DependencyManager:
         if not self.ui.confirm(
                 "{} is currently installed.\nInstalled version: {}\nTarget version: {}\n"
                 "This will update {}.".format(spec["name"], current,
-                                               target_version or "UNKNOWN", spec["name"]),
-                "Do you want to proceed: yes (y) / no (n)?"):
+                                               target_version or "UNKNOWN", spec["name"])):
             kept = bool(self._newly_installed)
             self._newly_installed = []
             explanation = "The update was cancelled."
@@ -386,8 +383,7 @@ class DependencyManager:
                     return {"result": "failed", "recovered": True,
                             "error": "Cannot remove {}; installed {} depends on it.".format(
                                 spec["name"], dependent["name"])}
-        if not self.ui.confirm("This will remove {}.".format(spec["name"]),
-                               "Do you want to proceed: yes (y) / no (n)?"):
+        if not self.ui.confirm("This will remove {}.".format(spec["name"])):
             self.ui.final_result("Operation cancelled", spec["name"] + " was not removed.")
             return {"result": "cancelled", "recovered": True}
         try:

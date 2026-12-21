@@ -1,3 +1,11 @@
+# Current menu navigation
+
+The finalized offline interface uses **18 — Check Add-on Updates**. Its
+second action opens core and feature Git release management, including rollback.
+**21 — Disable All Add-ons** and **22 — Uninstall** retain the existing recovery
+handlers. See the [current mapping](interface-finalization.md). Earlier numbers
+in the historical record below are the previous visible numbers.
+
 ## Core 0.3.95-dev candidate
 
 ## Core 0.3.98-dev — candidate
