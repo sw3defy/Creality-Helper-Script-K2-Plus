@@ -1,9 +1,10 @@
-# Handover — Codex direct Git assignment, publication in progress
+# Handover — direct Git assignment completed
 
-- Writer: Codex. Branch `development/stock-first`, baseline `76b9fb0af8913d39e78ea411d3aa2db61c391955`; clean checkout before this claim.
-- One authorized v95-to-v96 guarded migration and direct Git activation completed. Controller start to ready menu 205.331 s; 30 s limit failed. Scoped native protection and readiness passed. No hardware commands or repeated installations ran.
-- Offline Core 0.3.94-dev retains v96 recovery and corrects owned Git cleanup on Option 32. Focused Linux cleanup/interruption fixture passed in 0.326 s. No physical deployment of this correction is authorized. HFR remains 2/3.
-- Next action is publication, essential CI and documentation synchronization, then writer release. See `docs/v96-migration.md`.
+- Writer slot released. Branch `development/stock-first`; implementation published at `9750466d20c2225b1b41155273eb178106fb13e`. No other writer or transaction is active.
+- One authorized v95-to-v96 guarded migration and direct Git activation completed. Controller start to ready menu 205.331 s; 30 s limit failed. Scoped native protection and readiness passed. No hardware commands or repeated installations ran. Subsequent Git update duration is unmeasured. See [migration result](docs/v96-migration.md).
+- [Core 0.3.94-dev](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.94-dev) is a Git-only candidate retaining recovery v96. Component digest `b000cbcbf79bc9a0d8cc0b0dc8fc97cc4b4f090892f22d3a2270c75129896956`. It corrects owned Git cleanup on Option 32; Option 31 retains installed components. No physical deployment or uninstall is authorized. Unknown files stop cleanup. Physical uninstall/reinstall remains unverified.
+- Focused Linux cleanup/interruption fixture passed in 0.326 s. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50766802179) passed. Main README [PR 40](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/40) and Web Wiki [PR 23](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/23) merged. GitHub Wiki `86efed0f82cc02c166dfbf274b1112317d3bd7e1`; [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50767563659) passed. Release notes updated without changing v96 identity.
+- No tests, installation or recovery are running. HFR remains 2/3 for this maintenance assignment. Next action is owner review of the Git-only candidate before any further deployment. Public installation remains disabled.
 
 # Handover - direct Git migration candidate published
 
