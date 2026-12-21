@@ -1,5 +1,9 @@
 # Creality K2 Plus — Helper Script
 
+## Core 0.3.97-dev - development candidate
+
+Core 0.3.97-dev / Recovery v96 is a Git-only development candidate. The development printer remains on 0.3.96-dev / Recovery v96, whose 35.107 s update exceeded the 30 s limit. The candidate removes a duplicate core manifest download and defers site initialization at menu relaunch. Printer performance remains unmeasured. Public installation is disabled. [Release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.97-dev) | [Correction](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v97-final-performance.md).
+
 ## Core 0.3.96-dev - installed
 
 Core 0.3.96-dev / Recovery v96 is installed on the development printer. The guarded native boundary passed, Klipper and Moonraker were ready, and no transaction remained. The update took 35.107 s through the ready menu excluding confirmation waits, exceeding the 30 s limit. The v95 updater ran the transaction; v96 phase timings remain unmeasured. Public installation remains disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v96-direct-git-update.md).
