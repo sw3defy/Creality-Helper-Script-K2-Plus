@@ -268,12 +268,15 @@ to or import this file; they must not copy or override its policies.
 
 ## Stock First
 
-**STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Native Creality functionality has
-priority. Stock First does not mean Stock Only: a narrowly scoped native change
-may be proposed when evidence shows it is genuinely required for a reliable
-feature. Such an exception is governed by the mandatory process below; it does
-not bypass other Stock First requirements or safety holds. These rules apply to
-all 32 menu options, dependencies, and future updates.
+**STOCK FIRST. NATIVE FIRST. ADD-ONS SECOND.** Stock First means preserving
+native functionality, including Creality Print, CFS, touchscreen, cameras,
+Moonraker and hardware safety. It does not require every stock file to remain
+byte-identical. Necessary, narrowly scoped changes to native configuration,
+macros or software are permitted when they add genuine value, preserve native
+behavior, are documented and reversible, and have ownership, backup and recovery
+protection. Prefer the simplest compatible solution. Apply the exact-change
+review and approval process below before physical application. No policy change
+releases a motion, calibration or other safety hold.
 
 This is not an absolute prohibition on native changes. In particular, a
 camera feature may require a narrowly scoped change to a native camera-related
@@ -345,15 +348,15 @@ requested allocation is implemented.
 - Prefer original Creality macros and supported native interfaces. Use independent
   Helper Script-owned files. Never create hidden stock modifications, broad path
   exceptions, or automatic stock-file restoration.
-- Preserve the native Klipper macro inventory exactly. Do not copy, rename,
-  override, wrap, shadow, or add generic replacements for native macros by
-  default. Preserve every native macro name, definition, description, parameter,
+- Preserve native Klipper macro definitions by default. Do not copy, rename,
+  override, wrap, shadow, or add generic replacements for native macros without
+  a specifically approved, reversible change. Preserve native names, definitions, descriptions, parameters,
   default, variable, dependency, and native visibility rule. Frontends must
   discover and invoke the original macros through native Moonraker. Macro
   acceptance is dynamic for each verified model/firmware/build: compare the
   native inventory and full definitions against that identity's approved
-  read-only reference, and fail acceptance on an unexplained addition, missing
-  macro, or changed definition. The historical K2 Plus inventory of 94 macros,
+  read-only reference and exact registered changes. Fail acceptance on an
+  unexplained addition, missing macro, or changed definition. The historical K2 Plus inventory of 94 macros,
   89 visible and five hidden underscore-prefixed macros, is evidence for that
   tested device only, not a universal count.
 - All installed/enabled Helper Script services must be automatically managed.
@@ -368,9 +371,10 @@ requested allocation is implemented.
 - Use native OpenWrt `procd` where appropriate. Keep Helper Script init
   definitions and boot links independently owned, exactly registered, integrity
   checked, and covered by transactional recovery. The integrity checker may
-  recognize only exact verified registered additions. Never modify native
-  Creality service definitions, startup scripts, `rc.local`, firmware, or
-  system parameters; never broaden integrity exclusions or regenerate an
+  recognize only exact verified registered additions and approved changes.
+  Native service and startup changes require the exact-change process below.
+  Firmware and protected safety changes remain separately restricted. Never
+  broaden integrity exclusions or regenerate an
   approved stock baseline. Offline service-manager fixtures do not establish
   physical boot acceptance; prepare a separately confirmed controlled reboot
   test.

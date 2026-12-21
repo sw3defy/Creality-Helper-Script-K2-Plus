@@ -1,3 +1,12 @@
+# Advanced macro proposals — 21 December 2026
+
+Owner approval is pending for the proposed read-only resonance graphs and
+conditional bed mesh comparison. Verify retained data, native status shape
+and safe output access before implementing either. Motion-based diagnostics
+remain deferred under the Home-Z hold. Native Moonraker restoration, selective
+native restore and on-printer HelixScreen still require the scoped evidence
+and approval described in the [review](../advanced-klipper-macros-review.md).
+
 ## Option 06 physical acceptance
 
 The offline coordinator is implemented. Resolve the Home-Z incident and obtain

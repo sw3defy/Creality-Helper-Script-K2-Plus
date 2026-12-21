@@ -1,3 +1,10 @@
+# Stock First policy and macro review
+
+The [21 December source review](../advanced-klipper-macros-review.md) records
+the revised Stock First policy, proposed additional macros and remaining
+native-restoration and HelixScreen boundaries. It did not change the printer
+or implement the proposed macros. HFR remains 2/3 for this documentation review.
+
 ## Option 06 — offline scoped calibration
 
 Core 0.3.102-dev / Recovery v96 implements the owned coordinator and scoped

@@ -1,3 +1,13 @@
+# Stock First — owner clarification, 21 December 2026
+
+Preserve native behavior rather than requiring byte-identical stock files.
+Necessary scoped native configuration, macro or software changes may be
+considered when compatible, documented, reversible and covered by ownership,
+backup and independent recovery. Review the exact change before physical
+approval. Motion and other safety holds remain active. The
+[advanced macro review](../advanced-klipper-macros-review.md) proposes only
+read-only graph and mesh comparisons for consideration.
+
 ## Owned calibration coordinator
 
 Reuse the reviewed native resonance and fitting methods without calling the

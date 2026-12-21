@@ -1,5 +1,14 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Stock First and advanced macros
+
+Stock First protects native functionality. Necessary, narrowly scoped native
+changes can be considered with documented compatibility, ownership, backup,
+recovery and exact physical approval. Safety holds remain active.
+The [advanced macro review](docs/advanced-klipper-macros-review.md) proposes
+resonance graphs and conditional bed mesh comparison for owner approval.
+No additional macros or printer changes are installed by this review.
+
 ## A Better Input Calibration — offline candidate
 
 Core 0.3.102-dev / Recovery v96 adds the Option 06 coordinator, scoped

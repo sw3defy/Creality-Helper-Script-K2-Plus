@@ -1,5 +1,9 @@
 # Advanced Klipper Macros — feature-value assessment
 
+This earlier assessment is retained for history. The current
+[source review and proposed menu](advanced-klipper-macros-review.md) incorporates
+the owner's revised Stock First policy and the completed offline Option 06.
+
 Research only. No macro collection, menu entry, dependency or native change is
 approved by this assessment. The native inventory and behavioral evidence in
 project knowledge apply to the previously examined K2 build. The historical

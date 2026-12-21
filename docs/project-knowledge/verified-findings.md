@@ -1,3 +1,12 @@
+# Advanced macro source review — 21 December 2026
+
+The pinned public K2 definitions show input shaper, belt-tension and, on one
+variant, maintenance macros. Guilouz's graph and vibration macros can move
+or home the printer, and its installer edits native macros. These source facts
+do not establish the installed build's behavior. The historical inventory and
+Option 06 review were reused. See the [bounded comparison](../advanced-klipper-macros-review.md).
+No printer contact or physical testing occurred.
+
 ## Scoped calibration — offline implementation
 
 Source implements independent native X/Y measurement and fitting, a four-field

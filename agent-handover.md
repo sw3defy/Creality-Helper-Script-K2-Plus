@@ -1,3 +1,14 @@
+# Active writer — Codex advanced macro assessment, 21 December 2026
+
+- Writer: Codex. Branch `development/stock-first`, starting HEAD
+  `2003b789b8ae4c2ca599f7c2bb749cdb927e4933`. Clean and matched origin.
+- Scope: owner-approved Stock First policy and bounded source-only macro
+  recommendations. Preserve Option 06 and all physical safety holds. No printer
+  contact, hardware operations, implementation of proposed macros or deployment.
+- Next action: document source comparisons, recommendations and pending owner
+  approval, publish documentation and release the writer slot. HFR remains 2/3.
+
+---
 # Closeout — Codex Option 06 scoped calibration, 21 December 2026
 
 - Writer slot released on publication. Branch development/stock-first, starting HEAD 05c16172b67fbd9617c096ceabd02e36aacd1ea1; clean worktree, matched origin.
