@@ -1,10 +1,10 @@
 # Creality K2 Plus — Helper Script
 
-## Direct Git migration completed — 21 December 2026
+## Direct Git update — 21 December 2026
 
-Core 0.3.93-dev / recovery v96 is installed on the development printer with direct Git execution selected. The single migration took 205.331 seconds through the ready menu, exceeding the 30-second limit. Scoped native protection and readiness passed. The next genuine Git update remains unmeasured.
+Core 0.3.94-dev / Recovery v96 is selected on the development printer. The single direct Git update took 47.751 s through the ready menu, exceeding the 30 s maximum. The guarded native boundary passed; Klipper and Moonraker were ready, with no pending transaction. Public installation remains disabled.
 
-[Core 0.3.94-dev Git-only candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.94-dev) corrects owned Git cleanup on Complete Uninstall and awaits separate authorization. [Migration result](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v96-migration.md). Public installation remains disabled.
+[Release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.94-dev) · [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v94-installation.md)
 
 ## Previous v95 development update — 21 December 2026
 
