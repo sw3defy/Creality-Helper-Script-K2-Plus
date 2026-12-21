@@ -2657,3 +2657,29 @@ The Codex writer slot is active.
 - HFR remains 2/3 for this maintenance installation. Public installation
   remains disabled. No stable release or additional candidate was prepared.
   Next action is owner review of the performance acceptance failure.
+
+# Closeout — Codex v1.0.0 release preparation, 21 December 2026
+
+- Writer released. Branch `development/stock-first`; release preparation
+  published at `a5c35ec`. Only this handover changes in the closeout commit.
+  No staged/untracked project files, tests, processes or transactions remain.
+- The owner accepted the specific v99 timing deviations. The original 30 s
+  and 1 s limits were exceeded. Scoped native protection passed in the prior
+  physical update. No printer contact or new physical/test cycle occurred.
+- [v1.0.0 draft release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/untagged-f5361f186f7a56ced55b)
+  targets `f2580635f9aef7ecd635003eb34a015fd61cb251`. Asset
+  `stock-first-v1.0.0.tar.gz` is 377845 bytes, SHA-256
+  `cf3ab1c7645241d5a33bc4876113ac906f60ab15167d9c738f5d9d4a0620d42c`.
+  The product release retains Core 0.3.99-dev / Recovery v96 and the existing
+  component digest. [Release record](docs/v1.0.0-release.md).
+- Main README [PR 50](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/50)
+  and Web Wiki [PR 35](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/35)
+  merged. GitHub Wiki commit `ec20e44cadd7d8530a227d7828576b88c76eeee2`,
+  issue 20 and the release notes were updated. [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50859624228)
+  passed and seven updated pages returned HTTP 200.
+- HFR remains 2/3 for this documentation and packaging assignment. The release
+  is a draft and the legacy public installer remains disabled. No additional
+  candidate, regression suite or performance experiment ran.
+- Next action is final owner approval to publish the draft and enable the
+  proposed public installation command. Preserve all feature and hardware
+  safety gates.
