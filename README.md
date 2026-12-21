@@ -1,5 +1,9 @@
 # Creality K2 Plus — Helper Script
 
+## v1.0.0 — staged for release approval
+
+The owner accepted the measured v99 performance deviations. The release retains Core 0.3.99-dev / Recovery v96 and direct Git updates. Public installation remains disabled pending final approval. [Release record and proposed installation command](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v1.0.0-release.md).
+
 ## Core 0.3.99-dev — installed
 
 Core 0.3.99-dev / Recovery v96 is installed on the development printer. The guarded update and scoped native protection passed. The v98 updater took 34.465 s through the ready menu excluding confirmation waits, above 30 s. Standalone startup took 3.306 s, above 1 s. The v99 updater remains unmeasured. Public installation remains disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v99-direct-git-update.md).
