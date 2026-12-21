@@ -1,3 +1,20 @@
+## Core 0.3.94-dev — direct Git physical update, 21 December 2026
+
+Directly observed in the authorized Option 27 operation: the active core
+advanced from 0.3.93-dev to the pinned 0.3.94-dev commit
+`9750466d20c2225b1b41155273eb178106fb13e6`; the component digest matched the
+owner-approved value and Recovery v96 was unchanged. Selection to the next
+usable main-menu prompt took 47.751 s, above the 30 s maximum. Native Klipper
+reported ready/standby, Moonraker returned HTTP 200 on port 7125, the guarded
+native file boundary passed, and no direct Git transaction or feature refresh
+remained. No hardware commands or feature tests ran.
+
+The observed 7.347 s selection/release-resolution segment and 40.404 s from
+final confirmation through ready menu are elapsed partitions, not detailed
+phase instrumentation. Existing evidence does not isolate a responsible inner
+phase or justify a specific performance code change. See the [v94 update
+record](../v94-installation.md). HFR remains 2/3.
+
 ## v96 direct migration — 21 December 2026
 
 Directly observed: one guarded v95-to-v96 migration selected direct Git. The

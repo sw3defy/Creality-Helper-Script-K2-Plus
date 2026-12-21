@@ -1,3 +1,14 @@
+# Core 0.3.94-dev — direct Git update result, 21 December 2026
+
+One authorized Option 27 update selected the approved Git revision directly.
+Core 0.3.94-dev and its approved component digest were confirmed; Recovery v96
+was unchanged. The complete selection-to-ready operation took **47.751 s**,
+above the **30 s** maximum. Native boundary verification passed, Klipper
+reported ready/standby, Moonraker returned HTTP 200, and no direct transaction
+remained. The available timing partitions do not isolate a specific inner
+bottleneck. No repeated installation or extra regression campaign ran. See
+the [installation record](docs/v94-installation.md).
+
 ## Core 0.3.94-dev — direct Git uninstall correction
 
 Option 32 prepares a resumable cleanup plan for verified managed Git state after

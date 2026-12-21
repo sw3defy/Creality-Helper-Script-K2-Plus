@@ -1,4 +1,15 @@
-## Current development - Core 0.3.92-dev / Recovery v95
+# Creality K2 Plus Helper Script — Stock First development
+
+Core 0.3.94-dev / Recovery v96 is now selected through the direct Git
+architecture. The single authorized update took 47.751 s through the ready
+menu, so it did not meet the 30 s maximum. Native boundary verification passed,
+Klipper and Moonraker were ready, and no update transaction remained. See the
+[v94 installation record](docs/v94-installation.md). Public installation
+remains disabled.
+
+---
+
+## Historical development — Core 0.3.92-dev / Recovery v95
 
 The authorized v94-to-v95 Git update completed on the development printer. Scoped native protection passed, native services were ready and no transaction remained pending. The complete update took **132.205 seconds**, exceeding the **30-second** limit. The migration used the prior updater; future Git update performance remains unmeasured.
 
@@ -30,7 +41,8 @@ Installed v87 remains unchanged. [The offline correction](docs/v87-critical-path
 reduces duplicate work and refreshes menu information automatically. The 30 s
 limit remains unverified; no replacement package has been prepared.
 
-# Creality K2 Plus Helper Script — Stock First development
+
+
 
 Core 0.3.93-dev / recovery v96 is installed on the development printer with
 direct Git execution selected. The [single migration](docs/v96-migration.md)

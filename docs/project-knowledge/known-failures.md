@@ -1,3 +1,13 @@
+## Direct Git update performance — Core 0.3.94-dev
+
+The authorized 0.3.93-dev to 0.3.94-dev direct update took 47.751 s from
+Option 27 selection to the ready menu, exceeding the 30 s maximum. The
+selection/release-resolution segment was 7.347 s and the final-confirmation to
+ready segment was 40.404 s. These do not identify the inner Git, native-check,
+publication, or launcher costs. No cause is established. Do not infer one or
+repeat the installation solely for profiling. The installed v94 revision is
+healthy under its guarded native boundary and basic read-only readiness check.
+
 ## v96 migration performance and uninstall boundary
 
 The authorized migration took 205.331 s to the ready menu, above 30 s. It used

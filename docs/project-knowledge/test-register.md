@@ -1,3 +1,14 @@
+## Core 0.3.94-dev — authorized direct Git update, 21 December 2026
+
+One physical Option 27 update advanced the selected core from 0.3.93-dev to
+the authorized 0.3.94-dev commit. The component digest matched. Native boundary
+verification passed; read-only post-checks observed Klipper ready/standby and
+Moonraker HTTP 200. No pending direct transaction or feature refresh remained.
+Complete selection-to-ready elapsed time was 47.751 s, failing the 30 s
+maximum. No repeat update, feature cycle, full regression, or hardware command
+ran. This maintenance assignment does not advance HFR, which remains 2/3.
+[Record](../v94-installation.md).
+
 ## v96 migration and direct Git cleanup — 21 December 2026
 
 One authorized physical migration completed; timing and scope are recorded in

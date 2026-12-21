@@ -107,6 +107,12 @@ cleanup and rendering. Report external downloads and transfers separately, and
 exclude user input wait. Never move a measurement boundary to obtain a pass.
 Health checks remain scoped and within their existing 5 s maximum.
 
+Every listed time is a hard upper limit. Optimize for the minimum safe execution
+time, including when an operation already meets its limit. Aim for near-instant
+menus and avoid processing simply because time remains in the budget. A faster
+operation is preferable when native protection, integrity and recovery remain
+equivalent. Measure only necessary operations.
+
 Optimize the shared engine and reuse verified results only within a valid,
 unchanged transaction. Preserve stock integrity, ownership, authentication,
 durability and independent rollback. Do not increase timeouts or skip safeguards.
