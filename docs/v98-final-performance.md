@@ -33,3 +33,6 @@ The installed v96 updater would perform the first update to v98. The new
 updater and relaunch remain physically unmeasured. The 30 s limit is unaccepted.
 No extra update is proposed for measurement. Public installation remains
 disabled pending owner approval.
+
+The [pinned source](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/commit/641afdbabfeb8612b80a23978d47ec3a7c8ab29c)
+passed [essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50830528528).

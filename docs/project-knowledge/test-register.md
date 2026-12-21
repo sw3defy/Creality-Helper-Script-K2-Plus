@@ -3438,3 +3438,7 @@ Linux Python 3.14.4, root: the focused site-initialization test passed in
 0.035 s, verifying initialization once with an existing bootstrap. The v97
 focused Git manifest and fast-forward fixtures remain applicable. No physical
 test or benchmark ran. HFR remains 2/3.
+
+Essential [CI 50830528528](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50830528528)
+passed release manifest, native protection, direct Git rollback and owned
+uninstall recovery. The full regression job was skipped.

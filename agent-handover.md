@@ -2521,7 +2521,7 @@ The Codex writer slot is active.
 - Preserve existing safety boundaries and artifacts. No full regression,
   benchmarks, feature cycles or artificial updates. HFR remains 2/3.
 
-# Active Codex v97 correction — publication in progress
+# Historical Codex v97 correction — withdrawn
 
 - Writer slot remains with Codex on development/stock-first.
 - Installed baseline remains 0.3.96-dev / Recovery v96. No printer contact,
@@ -2536,16 +2536,29 @@ The Codex writer slot is active.
   b8c6dba0ee1da95f36ee743426ec4b2d8358965719a16a2125d0a38be9808dc1.
   Physical performance is unmeasured. Public installation remains disabled.
 
-# Active Codex v98 correction — publication in progress
+# Handover — Codex v98 candidate published, writer slot released
 
-- Writer slot remains with Codex on development/stock-first. The published v97
-  tag is preserved and its prerelease withdrawn to draft after the deferred
-  site-initialization dispatch defect was found.
-- v98 restores site initialization once before operation dispatch, including
-  when the bootstrap is already supplied. The focused Linux test passed in
-  0.035 s. Canonical manifest rebuilt with Recovery v96 unchanged.
-- Installed baseline remains 0.3.96-dev / Recovery v96. No printer contact,
-  deployment, hardware operation or feature cycle ran. HFR remains 2/3.
-- Publish v98, wait for essential CI, synchronize public status and release
-  the writer slot. Candidate component digest:
+- Branch: development/stock-first. Source and pinned release:
+  641afdbabfeb8612b80a23978d47ec3a7c8ab29c. The subsequent closeout
+  changes only documentation. No staged or untracked work was present before
+  closeout. No test, process or transaction remains in progress.
+- Candidate 0.3.98-dev / Recovery v96, component digest
   6b0a70b6ccbe57e37be9e25c739a90f57a22cded544326289f27ffd5fb181221.
+  The v97 prerelease was withdrawn to draft after the site-dispatch gap was
+  found; its tag remains pinned. The corrected candidate initializes site
+  once before dispatch and removes the duplicate core manifest download.
+- Focused Linux tests passed in 0.051 s, 0.464 s and 0.035 s. Essential
+  [CI 50830528528](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50830528528)
+  passed native protection, release manifest, direct Git rollback and owned
+  uninstall recovery. Full regression was skipped. HFR remains 2/3.
+- Main README PR #46, Web Wiki PR #31, GitHub Wiki
+  f69c5e2f3c3489a64bbbb14b7d90ab1115ff9930 and issue #20 reflect the
+  corrected status. [Web deployment 50831134610](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50831134610)
+  passed; the four updated public pages returned HTTP 200.
+- Installed baseline remains 0.3.96-dev / Recovery v96. The last update
+  took 35.107 s and failed the 30 s limit. No printer contact, deployment,
+  hardware operation or feature cycle ran. Candidate performance remains
+  unmeasured; the v96 updater would perform the first candidate update.
+- Public installation remains disabled. No physical deployment is authorized.
+  Writer slot released on publication of this closeout. Next action is owner
+  review of the candidate and outstanding acceptance limitations.
