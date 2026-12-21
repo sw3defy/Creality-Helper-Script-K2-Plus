@@ -95,11 +95,19 @@ def module_id(name):
     return "module-" + name
 
 
+def module_files(name, release_version):
+    """Keep the original input-shapers 1.x rollback layout readable."""
+    parsed = version(release_version)
+    if name == "input-shapers" and parsed[0] == 1:
+        return ("scripts/stock-first-shaper-analysis.py",)
+    return MODULES[name]
+
+
 def module_manifest(name, release_version, minimum_core, files):
     module_id(name)
     version(release_version)
     version(minimum_core)
-    if (set(files) != set(MODULES[name]) or
+    if (set(files) != set(module_files(name, release_version)) or
             not all(isinstance(v, str) and SHA.fullmatch(v) for v in files.values())):
         raise ValueError("Feature release does not match its approved component paths.")
     return {"schema": 1, "component": name, "version": release_version,
@@ -457,7 +465,8 @@ def resolve(root, core, registry, component, target):
         raise ValueError("Unexpected module runtime state.")
     entries = {item["path"]: item for item in feature["owned_paths"]}
     base = "features/" + owner + "/"
-    expected = {base + "manifest.json"} | {base + "files/" + p for p in MODULES[component]}
+    files = module_files(component, feature["version"])
+    expected = {base + "manifest.json"} | {base + "files/" + p for p in files}
     if set(entries) != expected:
         raise ValueError("Installed module layout differs from its definition.")
     def read(relative):
@@ -475,6 +484,8 @@ def resolve(root, core, registry, component, target):
     expected_manifest = module_manifest(component, feature["version"], manifest["minimum_core"], manifest["files"])
     if manifest != expected_manifest or version(core.APP_VERSION) < version(manifest["minimum_core"]):
         raise ValueError("Installed module manifest is incompatible.")
+    if target not in files:
+        return None
     path, data = read(base + "files/" + target)
     if digest(data) != manifest["files"][target]:
         raise ValueError("Installed module content differs from its manifest.")

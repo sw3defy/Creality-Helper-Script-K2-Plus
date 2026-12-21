@@ -1,5 +1,11 @@
 ## Option 06 scoped persistence — focused offline checks
 
+Essential CI exposed an existing input-shapers 1.x manifest compatibility
+requirement. The shared validator now accepts its exact original layout for
+rollback and requires the expanded layout for 2.x. Nine direct-Git fixture
+checks and the nine scoped-calibration checks passed on Linux after the fix.
+The generated release manifest check passed. No printer operation occurred.
+
 Root-owned Linux fixtures passed nine checks covering valid scoped saves,
 invalid results, interrupted saves, conflicts, registration/removal, metadata
 and stock-checker parsing, including recorded disabled-shaper restoration.

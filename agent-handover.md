@@ -4,10 +4,14 @@
 - Scope: offline implementation of independently owned native measurement/fitting coordinator and scoped persistence, focused safety tests and documentation. No printer contact, physical calibration, native changes, deployment or public activation. Home-Z hold remains active.
 - Source implementation and nine focused Linux checks are complete. Candidate
   0.3.102-dev / v96 has component digest
-  `e7d27b426f095c45308fab7f735e5fdcba539e0fb454093` and archive SHA-256
-  `8d792b535891a2338643f18b3f283acc7a88f25692dcce15aed19b90f0fa2072`.
-  The archive is 428901 bytes. No printer contact or native change occurred.
-- Next action: publish source, verify essential CI and update the two wikis,
+  `5efa3e2c57c59e233505a60681491d6d4a3f9893346f63d98450dbaa8dc51bc4` and archive SHA-256
+  `2a1e891a172e8d3a45af1f4511f09f9f5d3b9d11ca662a3afef35cb52107643d`.
+  The archive is 428991 bytes. No printer contact or native change occurred.
+- Initial CI exposed a legacy input-shapers manifest layout incompatibility.
+  The 1.x layout is now preserved for rollback, and the 2.x layout remains
+  strictly checked. Nine direct-Git and nine scoped-calibration checks passed
+  in Linux fixtures; package validation passed.
+- Next action: publish correction, verify essential CI and update the two wikis,
   then release the writer slot. HFR remains 2/3 for this source-only assignment.
 
 ---

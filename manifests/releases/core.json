@@ -1,7 +1,7 @@
 {
   "archive": "core-0.3.102-dev.zip",
-  "archive_sha256": "8d792b535891a2338643f18b3f283acc7a88f25692dcce15aed19b90f0fa2072",
-  "archive_size": 428901,
+  "archive_sha256": "2a1e891a172e8d3a45af1f4511f09f9f5d3b9d11ca662a3afef35cb52107643d",
+  "archive_size": 428991,
   "component": "core",
   "files": {
     "development-install.sh": "712dea1d3791c28145268d2a19a5f14760815d4a3c916b9c40182d858381a933",
@@ -43,7 +43,7 @@
     "scripts/stock-first-input-calibration.py": "b6f05c899a24ff4014b9e60d71f008fe5e571d8979f58092c8a799f40af941ce",
     "scripts/stock-first-menu.py": "0fde1005c8e083968858dc3a2eee59b96e1415cc6659a7e275f397e06dab6943",
     "scripts/stock-first-menu.sh": "e26157f0d18a4b37d85e8a9b5ad9b6306cbe2832c6a13e5cd28c00045edea39d",
-    "scripts/stock-first-modular.py": "895ed82ff1c77a6dc647ae226af10d18a4bf6db731236add65850ab92da3a909",
+    "scripts/stock-first-modular.py": "7db8716459ac13a43e4372b7b658c9c9ff06460ea7260130e53564a99fff0940",
     "scripts/stock-first-moonraker-audit.py": "ab0349f778e4b84dc79e2f2b86bbbeb0598b473474f7ad6e185cd96b48f6a374",
     "scripts/stock-first-mounts.py": "33dbe64d7d14d0627a869405294d642dfa4123c2c85de47fd0000aa20b567c86",
     "scripts/stock-first-recovery.py": "3ba5e857d23c637ff3f352a1ac711e77b0bfb9132f44e2f8bc845e05072ca2a9",
