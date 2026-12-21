@@ -627,7 +627,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                     if choice == 31:
                         manager.revert_to_stock()
                     else:
-                        manager.complete_uninstall()
+                        _uninstall_direct(manager, app_root, bootstrap)
                 except Exception as error:
                     try:
                         if manager is not None:
@@ -830,6 +830,9 @@ def _direct_action(ui, app_root, bootstrap, registry):
                 _restart_direct(app_root)
             return
         root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
+        if os.path.lexists(os.path.join(os.path.dirname(app_root), ".stock-first-direct-cleanup")):
+            ui.status("WARN", "Finish the pending Git cleanup before updating.")
+            return
         pending = direct.pending_refresh(bootstrap, root)
         if pending:
             ui.line("A feature runtime refresh is pending for " + pending["component"] + ".")
@@ -1023,6 +1026,27 @@ def _refresh_direct_feature(ui, app_root, bootstrap, direct, pending):
 def _restart_direct(app_root):
     os.execv(sys.executable, [sys.executable, "-B",
         os.path.join(app_root, "bin", "stock-first-direct-launch.py"), "--menu"])
+
+
+def _uninstall_direct(manager, app_root, bootstrap):
+    loader = sys.modules.get("stock_first_direct_loader")
+    if not loader or not loader.core_path("scripts/stock-first-direct-uninstall.py"):
+        return manager.complete_uninstall()
+    registry = _read_managed_registry(app_root, bootstrap)
+    cleanup = _verified_core_component(app_root, bootstrap, registry,
+                                       "scripts/stock-first-direct-uninstall.py")
+    direct = _verified_core_component(app_root, bootstrap, registry,
+                                      "scripts/stock-first-direct.py")
+    updates = _verified_core_component(app_root, bootstrap, registry,
+                                       "scripts/stock-first-git-updates.py")
+    runtime_module = _verified_core_component(app_root, bootstrap, registry,
+                                             "scripts/stock-first-git-runtime.py")
+    runtime = runtime_module.installed(bootstrap, app_root, registry)
+    if not runtime:
+        raise ValueError("The verified Git runtime is unavailable; Git state was preserved.")
+    base = os.path.dirname(app_root)
+    store = direct.DirectStore(bootstrap, updates, os.path.join(base, cleanup.STATE), runtime)
+    return cleanup.run(manager, bootstrap, store, _modular_library(app_root, bootstrap, registry), loader)
 
 
 def _read_managed_registry(app_root, bootstrap):

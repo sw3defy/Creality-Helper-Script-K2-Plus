@@ -1,3 +1,11 @@
+## Direct Git acceptance boundary
+
+The next genuine Git update must establish its own elapsed time. The v96
+migration is not a 30 s performance pass. Physical Option 32 cleanup and
+reinstallation remain unverified; the correction is an offline Git-only
+candidate awaiting separate authorization. No additional printer operation is
+approved by this record.
+
 ## Direct Git migration acceptance
 
 Core 0.3.93-dev / recovery v96 has only offline evidence. The first authorized migration and the next genuine direct Git update must establish target compatibility and elapsed time. Complete Uninstall currently retains the private Git checkout directory for review; safe cleanup and reinstallation with a retained selection remain to be addressed.

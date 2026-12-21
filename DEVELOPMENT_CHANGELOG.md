@@ -1,3 +1,11 @@
+## Core 0.3.94-dev — direct Git uninstall correction
+
+Option 32 prepares a resumable cleanup plan for verified managed Git state after
+the guarded stock uninstall. Unknown files are preserved. Option 31 retains
+installed components. Recovery v96 remains unchanged; this Git-only candidate
+requires separate deployment authorization. The [v96 migration](docs/v96-migration.md)
+completed in 205.331 s and failed the 30 s performance limit.
+
 ## Core 0.3.92-dev / Recovery v95 - 21 December 2026
 
 One guarded v94-to-v95 Git update completed in 132.205 s through the ready menu. Scoped native protection and native readiness passed; retained recovery and feature ownership were preserved. The 30 s limit failed. The migration used the prior updater. See [the installation result](docs/v95-installation.md).

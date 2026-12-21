@@ -1,3 +1,12 @@
+## v96 migration and direct Git cleanup — 21 December 2026
+
+One authorized physical migration completed; timing and scope are recorded in
+[the result](../v96-migration.md). No repeated installation or feature cycle ran.
+The focused Linux root-owned Git fixture passed in 0.326 s. It covered retained
+revisions, unknown-file refusal, interrupted cleanup, preservation of a user
+backup and fresh state initialization. No full regression ran. HFR remains 2/3
+for this maintenance assignment.
+
 ## v95 authorized update - 21 December 2026
 
 One guarded update completed in 132.205 s through the ready menu. Identity, scoped native protection, native readiness, retained recovery and absence of pending journals were confirmed. Performance failed the 30 s maximum. No full regression, feature cycles or hardware tests ran. This maintenance installation does not advance the completed-test-assignment HFR counter, which remains 2/3. [Result](../v95-installation.md).

@@ -34,6 +34,8 @@ jobs:
             test_stock_first_bootstrap.StockFirstBootstrapTests.test_pinned_update_rejects_mismatched_component_before_preflight
       - name: Check direct Git rollback in an isolated fixture
         run: sudo "$(command -v python)" -B -m unittest discover -s tests -p test_direct_git_checkout.py
+      - name: Check owned Git uninstall recovery
+        run: sudo "$(command -v python)" -B -m unittest discover -s tests -p test_direct_git_uninstall.py
 
   regression:
     if: github.event_name == 'workflow_dispatch'

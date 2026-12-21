@@ -32,13 +32,21 @@ limit remains unverified; no replacement package has been prepared.
 
 # Creality K2 Plus Helper Script — Stock First development
 
-## Direct Git execution candidate
+Core 0.3.93-dev / recovery v96 is installed on the development printer with
+direct Git execution selected. The [single migration](docs/v96-migration.md)
+took 205.331 s to the ready menu and exceeded the 30 s limit. The next Git-only
+candidate, 0.3.94-dev, corrects Complete Uninstall cleanup of owned Git state.
+It is not installed. [Direct Git and recovery](docs/direct-git-execution.md).
+Public installation remains disabled.
 
-Core 0.3.93-dev / recovery v96 prepares direct execution from private Git
-worktrees. The one-time migration uses the existing guarded updater. Routine
+## Direct Git execution migration
+
+Core 0.3.93-dev / recovery v96 enables direct execution from private Git
+worktrees. The one-time migration used the existing guarded updater. Routine
 updates fast-forward only the selected core or feature. Native files and user
 data remain separate. [Architecture and recovery](docs/direct-git-execution.md).
-The candidate is not installed and target performance is unverified.
+The one-time migration result is recorded above. Subsequent direct Git update
+performance remains unverified.
 
 ## Git checkout candidate — Core 0.3.90-dev / recovery v93
 

@@ -1,3 +1,10 @@
+## Direct Git migration and uninstall correction
+
+The single v96 migration completed in 205.331 s, exceeding the 30 s limit.
+Direct Git is selected. The Git-only 0.3.94-dev candidate addresses owned
+checkout removal on Option 32 and retains v96 recovery. It is not deployed.
+See the [migration result](../v96-migration.md) and [architecture](../direct-git-execution.md).
+
 ## Current baseline - v95 installed
 
 Core 0.3.92-dev / Recovery v95 completed one guarded Git update. Native readiness and scoped protection passed, with no pending transaction. The 132.205 s selection-to-ready time exceeded the 30 s limit. See [the result](../v95-installation.md).

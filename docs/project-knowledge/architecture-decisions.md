@@ -1,3 +1,11 @@
+## Git-only uninstall correction
+
+Keep the v96 independent recovery protocol and bundle unchanged. The next
+direct Git revision prepares a durable cleanup plan before the existing stock
+uninstall, then removes only the verified managed Git state. Preserve unknown
+files and user data. Option 31 only disables add-ons. No legacy archive is
+published for this direct-only correction.
+
 ## Private Git zlib pin for future revisions
 
 The next genuine core revision must pin the private Git runtime to the Debian ARM zlib 1.2.13 package and library verified by the [repair procedure](../git-runtime-zlib-repair.md). The separate Entware feature retains its own package pin. Preserve compatibility with the already repaired runtime and leave the v94 release unchanged.

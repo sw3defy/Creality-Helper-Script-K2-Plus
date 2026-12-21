@@ -1,3 +1,10 @@
+## v96 migration performance and uninstall boundary
+
+The authorized migration took 205.331 s to the ready menu, above 30 s. It used
+the one-time guarded updater and Git setup. The v96 uninstall retained Git state;
+the 0.3.94-dev offline candidate adds guarded cleanup. Neither a future Git
+update time nor physical uninstall has been measured. [Result](../v96-migration.md).
+
 ## v95 migration exceeds the core update limit
 
 The single guarded update took 132.205 s against 30 s. It used the v94 updater, so this does not measure a future v95 Git update. The available trace does not establish phase costs. [Result](../v95-installation.md).

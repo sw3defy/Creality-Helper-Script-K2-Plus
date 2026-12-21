@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.93-dev"
+APP_VERSION = "0.3.94-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -33,6 +33,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-bootstrap.py": "bin/stock-first-bootstrap.py",
     "scripts/stock-first-direct-launch.py": "bin/stock-first-direct-launch.py",
     "scripts/stock-first-direct.py": "scripts/stock-first-direct.py",
+    "scripts/stock-first-direct-uninstall.py": "scripts/stock-first-direct-uninstall.py",
     "scripts/stock-first-git-updates.py": "scripts/stock-first-git-updates.py",
     "scripts/stock-first-git-runtime.py": "scripts/stock-first-git-runtime.py",
     "scripts/stock-first-modular.py": "scripts/stock-first-modular.py",

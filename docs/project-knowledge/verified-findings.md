@@ -1,3 +1,15 @@
+## v96 direct migration — 21 December 2026
+
+Directly observed: one guarded v95-to-v96 migration selected direct Git. The
+authorized identity, scoped native protection and readiness passed; no direct
+transaction remained. Controller start to ready menu was 205.331 s. The
+subsequent Git update duration is unmeasured. No hardware commands or feature
+cycles ran. [Result](../v96-migration.md).
+
+Offline source and a focused Linux fixture verify the new owned Git cleanup
+path, interruption and unknown-file preservation. Physical uninstall remains
+unverified. The candidate retains the v96 recovery bundle.
+
 ## v95 physical update - 21 December 2026
 
 Directly observed: one guarded v94-to-v95 Git update returned to the menu in 132.205 s. Installed version and component metadata matched the approved identity. Scoped native protection and readiness passed, retained recovery remained present, and no transaction was pending. No feature or hardware cycles ran. [Result](../v95-installation.md).

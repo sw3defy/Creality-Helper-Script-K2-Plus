@@ -1,7 +1,7 @@
 {
-  "archive": "core-0.3.93-dev.zip",
-  "archive_sha256": "6dda5155f347a9dcfb1aa5afa3158dce32ff85ee05c360789170d87923e858dd",
-  "archive_size": 395284,
+  "archive": "core-0.3.94-dev.zip",
+  "archive_sha256": "065ebde198417346ea8a661bc6719d7491008984cb928f989fe56005b52865b0",
+  "archive_size": 401405,
   "component": "core",
   "files": {
     "development-install.sh": "712dea1d3791c28145268d2a19a5f14760815d4a3c916b9c40182d858381a933",
@@ -23,7 +23,7 @@
     "scripts/integrity/stock-baseline.py": "e24c7a9adb67154af3ce3896474488050efa71762a27527e606b11b11493c9e7",
     "scripts/integrity/stock-integrity-check.py": "345b5dbfb44f601a4c06bc90daf0724b6c94494788a951fae1a1b7724ef2e5e0",
     "scripts/stock-first-backup-formats.py": "0bb2f72aa5287f26260647f08b28d3f5182cd061cb022eca4e11dfc8f014c6ab",
-    "scripts/stock-first-bootstrap.py": "fd8b9ba8cc51bb5f94ed9c290618091dc7bfd1ce4e205c5ddf44db6444d2630c",
+    "scripts/stock-first-bootstrap.py": "60a0b2cb6b0922bc4ba6c18cd90c8ee25b1885a77b133856f9fe99976357eea6",
     "scripts/stock-first-companion-package.py": "effff3982d6f35f7518d202edf1d2a577563c682d9226068f4710833aac038ca",
     "scripts/stock-first-companion-runner.py": "6f9e8a37948d4a32ce00fce4f21045e1fd90c5703788e94d3599dd3c9ce4dd19",
     "scripts/stock-first-companions.py": "8afe6ef1c195a18fd17f21d12f96a42066ac2a80492186023a4a1f96446de25d",
@@ -32,6 +32,7 @@
     "scripts/stock-first-core-components.py": "f0f4fb4d85a6e63535a9c2c59d1122d84a776aa243a295293886b70a1271bd24",
     "scripts/stock-first-dependencies.py": "5e30856578bf70b97b3b0ab7ff5b1a426e9a5eb67bfb79576118a96b431849da",
     "scripts/stock-first-direct-launch.py": "075c680677bfdc9ccce3b3eff4a818618142199cac98a16ad7979c4f414c0ae4",
+    "scripts/stock-first-direct-uninstall.py": "4a33988655fe440ef1f24bfb8f2fbc2d50d9f07dd362925083223045a2354f71",
     "scripts/stock-first-direct.py": "c17c7bc09e8d31c7f8caaebb32d143d31866ff238040a26d37d5f326d290a652",
     "scripts/stock-first-entware.py": "2d39d0483d05dae3bf5e4b5f14d2336eeb4fbf6022655a5f3a2afd61e36cea9d",
     "scripts/stock-first-feature-service.py": "d4f625d8022c0020158e26d0dc28c17790e561ff72ab0759983c3b180c242761",
@@ -39,7 +40,7 @@
     "scripts/stock-first-git-runtime.py": "a04994b4df415207d8fdbc87e8737fd67c196d5df49cd4e34891e0f4667acde8",
     "scripts/stock-first-git-updates.py": "6f62c336a9a1e68ec110739d60319b377e4c1865872756b76d6fc112401c8aff",
     "scripts/stock-first-github-backup.py": "f7790e59119f5779c27ab0018423b85436518f5b2684673d9709950b3f5ba331",
-    "scripts/stock-first-menu.py": "de8192fc82b1c7c228c808d48ecc2e32e235a9ad3ab23d948546dc6cbf4ee409",
+    "scripts/stock-first-menu.py": "65ac03999c221405cdb7820678c32bc1cf6f7201af14ee1e5d007a0134480156",
     "scripts/stock-first-menu.sh": "e26157f0d18a4b37d85e8a9b5ad9b6306cbe2832c6a13e5cd28c00045edea39d",
     "scripts/stock-first-modular.py": "3432a6730de2cc8c7d1e235a4b9943eecc76f86cfbd656f9fbe8bd0dc8792cfa",
     "scripts/stock-first-moonraker-audit.py": "ab0349f778e4b84dc79e2f2b86bbbeb0598b473474f7ad6e185cd96b48f6a374",
@@ -59,5 +60,5 @@
   "minimum_core": null,
   "requires": [],
   "schema": 1,
-  "version": "0.3.93-dev"
+  "version": "0.3.94-dev"
 }

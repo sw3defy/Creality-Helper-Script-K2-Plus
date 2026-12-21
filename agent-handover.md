@@ -1,3 +1,10 @@
+# Handover — Codex direct Git assignment, publication in progress
+
+- Writer: Codex. Branch `development/stock-first`, baseline `76b9fb0af8913d39e78ea411d3aa2db61c391955`; clean checkout before this claim.
+- One authorized v95-to-v96 guarded migration and direct Git activation completed. Controller start to ready menu 205.331 s; 30 s limit failed. Scoped native protection and readiness passed. No hardware commands or repeated installations ran.
+- Offline Core 0.3.94-dev retains v96 recovery and corrects owned Git cleanup on Option 32. Focused Linux cleanup/interruption fixture passed in 0.326 s. No physical deployment of this correction is authorized. HFR remains 2/3.
+- Next action is publication, essential CI and documentation synchronization, then writer release. See `docs/v96-migration.md`.
+
 # Handover - direct Git migration candidate published
 
 - Writer slot released on `development/stock-first` after publication and essential CI. Source `509beee3af14fa77b6fcedf256a949fe88234b2c`; this closeout contains documentation only. Installed printer baseline remains v95 per the prior handover. No printer contact or deployment occurred.
