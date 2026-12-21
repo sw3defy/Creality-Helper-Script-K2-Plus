@@ -1,3 +1,10 @@
+## Direct Git metadata reuse
+
+Batch pinned header and attribute inventory lookups. Reuse object identities only
+inside the current locked transaction; verify selected bytes at use. Keep the
+stable launcher, native protection, independent recovery and v96 protocol
+unchanged. Carry the existing operation timer across a direct menu relaunch.
+
 ## Git-only uninstall correction
 
 Keep the v96 independent recovery protocol and bundle unchanged. The next

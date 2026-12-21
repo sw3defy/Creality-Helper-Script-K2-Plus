@@ -200,16 +200,33 @@ class GitStore:
         if actual != commit:
             raise ValueError("Git fetched a different commit.")
 
-    def manifest(self, repo, commit, component, modular, core):
+    def core_headers(self, repo, commit):
+        """Fetch the release manifest and bootstrap together before validation."""
+        manifest = "manifests/releases/core.json"
+        boot = "scripts/stock-first-bootstrap.py"
+        legacy = "core/legacy/" + boot
+        tree = self._tree(repo, commit, {manifest, boot, legacy})
+        boot = legacy if legacy in tree else boot
+        if manifest not in tree or boot not in tree:
+            raise ValueError("The Git core release headers are missing.")
+        headers = {manifest: tree[manifest], boot: tree[boot]}
+        self._ensure_blobs(repo, set(headers.values()))
+        return headers
+
+    def manifest(self, repo, commit, component, modular, core, *, headers=None):
         path = "manifests/releases/" + component + ".json"
-        tree = self._tree(repo, commit, {path})
-        if path not in tree:
-            raise ValueError("The Git release manifest is missing.")
-        self._ensure_blobs(repo, {tree[path]})
-        size = int(self._run(repo, "cat-file", "-s", commit + ":" + path))
+        if headers is None:
+            tree = self._tree(repo, commit, {path})
+            if path not in tree:
+                raise ValueError("The Git release manifest is missing.")
+            self._ensure_blobs(repo, {tree[path]})
+        else:
+            tree = headers
+        oid = tree[path]
+        size = int(self._run(repo, "cat-file", "-s", oid))
         if not 0 < size <= modular.MAX_MANIFEST:
             raise ValueError("The Git release manifest exceeds its limit.")
-        raw = self._run(repo, "show", commit + ":" + path)
+        raw = self._run(repo, "cat-file", "blob", oid)
         if len(raw) != size:
             raise ValueError("The Git release manifest changed.")
         return modular.validate_manifest(modular.decode(raw), component, core)
@@ -234,13 +251,16 @@ class GitStore:
         """Fetch selected missing objects in one Git request, with no lazy fetches."""
         if not oids:
             return
-        data = "".join(oid + "\n" for oid in sorted(oids)).encode("ascii")
+        ordered = sorted(oids)
+        data = "".join(oid + "\n" for oid in ordered).encode("ascii")
         lines = self._run(repo, "cat-file", "--batch-check", input_data=data).decode("ascii").splitlines()
         missing = []
         if len(lines) != len(oids):
             raise ValueError("Invalid Git object inventory.")
-        for line in lines:
+        for oid, line in zip(ordered, lines):
             fields = line.split()
+            if not fields or fields[0] != oid:
+                raise ValueError("Invalid Git object identity.")
             if len(fields) == 2 and fields[1] == "missing":
                 missing.append(fields[0])
             elif len(fields) != 3 or fields[1] != "blob":
@@ -253,7 +273,18 @@ class GitStore:
                 "--no-recurse-submodules", "--filter=blob:none", "--stdin", "origin",
                 input_data=("".join(oid + "\n" for oid in missing)).encode("ascii"))
 
-    def select(self, repo, commit, component, manifest, core, *, install=None, registry=None):
+    @staticmethod
+    def _attribute_paths(paths):
+        attributes = {".gitattributes"}
+        for path in paths:
+            parent = os.path.dirname(path)
+            while parent:
+                attributes.add(parent + "/.gitattributes")
+                parent = os.path.dirname(parent)
+        return attributes
+
+    def select(self, repo, commit, component, manifest, core, *, install=None, registry=None,
+               with_attributes=False):
         if component == "core":
             sources = set(manifest["files"]) - {"development-install.sh"}
         else:
@@ -264,7 +295,9 @@ class GitStore:
         if any(not self._safe_source(s) for s in sources):
             raise ValueError("Unsafe release source path.")
         candidates = sources | {"core/legacy/" + s for s in sources}
-        tree = self._tree(repo, commit, candidates)
+        manifest_path = "manifests/releases/" + component + ".json"
+        attributes = self._attribute_paths(candidates | {manifest_path}) if with_attributes else set()
+        tree = self._tree(repo, commit, candidates | attributes)
         chosen = {}
         for source in sorted(sources):
             expected = manifest["files"][source if component == "core"
@@ -282,6 +315,9 @@ class GitStore:
         # The pinned tree determines paths and object IDs. read() verifies the
         # actual bytes against the release SHA-256 at their point of use.
         # Hashing every Git blob here would repeat that work for unchanged files.
+        if with_attributes:
+            needed = self._attribute_paths({v["path"] for v in chosen.values()} | {manifest_path})
+            return chosen, {tree[path] for path in needed if path in tree}
         return chosen
 
     def _seed_owned(self, repo, selection, component, core, install, registry):
@@ -328,20 +364,18 @@ class GitStore:
             if not proc.stdin.closed:
                 proc.stdin.close()
 
-    def checkout(self, repo, commit, selection, component, *, initial=False):
+    def checkout(self, repo, commit, selection, component, *, initial=False,
+                 attributes=None, verified_oids=()):
         paths = {v["path"] for v in selection.values()} | {"manifests/releases/" + component + ".json"}
         if any(not self._safe_source(p) for p in paths):
             raise ValueError("Unsafe Git checkout path.")
         # Git may consult attributes in parent directories even when they are
         # outside the sparse worktree. Fetch those small control blobs as well.
-        attributes = {".gitattributes"}
-        for path in paths:
-            parent = os.path.dirname(path)
-            while parent:
-                attributes.add(parent + "/.gitattributes")
-                parent = os.path.dirname(parent)
-        tree = self._tree(repo, commit, attributes)
-        self._ensure_blobs(repo, set(tree.values()) | {v["oid"] for v in selection.values()})
+        if attributes is None:
+            tree = self._tree(repo, commit, self._attribute_paths(paths))
+            attributes = set(tree.values())
+        self._ensure_blobs(repo, (set(attributes) | {v["oid"] for v in selection.values()})
+                           - set(verified_oids))
         sparse = os.path.join(repo, ".git", "info", "sparse-checkout")
         desired = "".join("/" + p + "\n" for p in sorted(paths)).encode("ascii")
         with open(sparse, "rb") as stream:

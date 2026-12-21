@@ -1,5 +1,15 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Core 0.3.95-dev — direct Git candidate
+
+The installed baseline remains Core 0.3.94-dev / Recovery v96. The offline
+[0.3.95-dev candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.95-dev)
+keeps v96 recovery and direct Git execution. It batches release metadata
+retrieval, removes duplicate bootstrap parsing and selected-module reads, and
+carries operation timing through the restarted menu. Physical performance and
+deployment remain unverified. The 30 s core-update limit is mandatory.
+Public installation remains disabled.
+
 Core 0.3.94-dev / Recovery v96 is now selected through the direct Git
 architecture. The single authorized update took 47.751 s through the ready
 menu, so it did not meet the 30 s maximum. Native boundary verification passed,

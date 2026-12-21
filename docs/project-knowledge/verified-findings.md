@@ -1,3 +1,12 @@
+## Core 0.3.95-dev — source findings
+
+Source review identified separate header retrieval, repeated bootstrap parsing
+and duplicate selected-module reads. The candidate combines these within the
+existing pinned transaction and retains live native and recovery checks.
+The focused Linux direct-checkout fixture passed three tests in 0.375 s before
+the timer handoff change. Exact final-source checks are covered by essential CI.
+No physical improvement has been measured.
+
 ## Core 0.3.94-dev — direct Git physical update, 21 December 2026
 
 Directly observed in the authorized Option 27 operation: the active core

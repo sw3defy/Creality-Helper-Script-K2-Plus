@@ -1,3 +1,9 @@
+## Core 0.3.95-dev — offline candidate
+
+Direct Git execution and Recovery v96 remain unchanged. The candidate reduces
+duplicate metadata and selected-module processing. Installed v94 remains in
+place; no deployment or physical acceptance was performed.
+
 ## Direct Git migration and uninstall correction
 
 The single v96 migration completed in 205.331 s, exceeding the 30 s limit.

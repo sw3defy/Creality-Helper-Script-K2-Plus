@@ -1,3 +1,11 @@
+# Handover - Codex final Git performance assignment in progress
+
+- Writer: Codex on development/stock-first, baseline 596b343600d6a6567afd7dc76fb0865b1c40abc1.
+- Owner authorizes offline corrections and one consolidated Git-only candidate, retaining recovery v96 where compatible. No printer contact or deployment.
+- Reuse v94 physical evidence. Focus on duplicate Git retrieval, bootstrap parsing and selected-module verification; preserve all safety gates. HFR remains 2/3 pending a completed test assignment.
+
+---
+
 # Handover — Core 0.3.94-dev direct Git update completed
 
 - Writer slot released on `development/stock-first`. The commit containing this

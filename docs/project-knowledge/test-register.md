@@ -1,3 +1,9 @@
+## Core 0.3.95-dev — offline maintenance
+
+The focused Linux direct-checkout fixture passed three tests in 0.375 s before
+the final timer handoff change. Existing essential CI verifies the final source.
+No full regression, benchmark or physical operation was run. HFR remains 2/3.
+
 ## Core 0.3.94-dev — authorized direct Git update, 21 December 2026
 
 One physical Option 27 update advanced the selected core from 0.3.93-dev to

@@ -151,12 +151,40 @@ def _redact_log_line(line):
     return _LOG_MAC.sub("[mac]", line)[:1000]
 
 
-def load(path, name):
+def _load_direct(path, name):
+    """Load selected bytes once, keeping the logical installed module path."""
     direct = sys.modules.get("stock_first_direct_loader")
-    if direct:
-        module = direct.load(path, name)
-        if module is not None:
-            return module
+    if not direct:
+        return None
+    logical = os.path.abspath(path)
+    source = logical
+    if logical.startswith(direct.APP + os.sep):
+        target = os.path.relpath(logical, direct.APP).replace(os.sep, "/")
+        component = "core"
+        if target.startswith("features/module-"):
+            import re
+            match = re.fullmatch(r"features/module-([a-z][a-z-]*)/files/(.+)", target)
+            if match:
+                component, target = match.groups()
+        record = direct.selection()["components"].get(component)
+        entry = record and record["files"].get(target)
+        if not entry:
+            return None
+        source = os.path.join(direct.STATE, component, *entry["path"].split("/"))
+    selected = direct.read_selected(source)
+    if selected is None:
+        return None
+    import types
+    module = types.ModuleType(name)
+    module.__file__ = logical if logical.startswith(direct.APP + os.sep) else selected[0]
+    exec(compile(selected[1], module.__file__, "exec", dont_inherit=True), module.__dict__)
+    return module
+
+
+def load(path, name):
+    module = _load_direct(path, name)
+    if module is not None:
+        return module
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -164,11 +192,9 @@ def load(path, name):
 
 
 def load_installed(path, name):
-    direct = sys.modules.get("stock_first_direct_loader")
-    if direct:
-        module = direct.load(path, name)
-        if module is not None:
-            return module
+    module = _load_direct(path, name)
+    if module is not None:
+        return module
     if os.path.realpath(path) != os.path.abspath(path):
         raise RuntimeError("Installed module path contains a symbolic link")
     parent = os.path.dirname(os.path.abspath(path))
@@ -258,6 +284,15 @@ def run_fast(app_root, *, bootstrap_module=None, startup_started=None):
     ui_module = load_installed(os.path.join(app_root, "scripts", "stock-first-ui.py"),
                                "stock_first_ui")
     ui = ui_module.TerminalUI()
+    # The direct launcher execs the selected revision. Carry the existing
+    # operation timer across that exec so it ends at the first usable prompt.
+    resume = os.environ.pop("STOCK_FIRST_OPERATION_STARTED", "")
+    try:
+        operation_started = float(resume)
+        if 0 <= operation_started <= time.perf_counter():
+            ui.pending_operation_timing = (operation_started, 0.0, "Manage component releases")
+    except ValueError:
+        pass
     recovery_path = os.path.join(app_root, "scripts", "stock-first-recovery.py")
     import threading
     registry = {}
@@ -727,7 +762,8 @@ def _verified_core_component(app_root, bootstrap, registry, relative, module=Non
         path = _feature_component_path(app_root, bootstrap, registry, module, relative)
         return load_installed(path, "stock_first_" + module.replace("-", "_"))
     direct = sys.modules.get("stock_first_direct_loader")
-    if direct and app_root == direct.APP and direct.core_path(relative):
+    if (direct and app_root == direct.APP and
+            relative in direct.selection()["components"]["core"]["files"]):
         return load_installed(os.path.join(app_root, *relative.split("/")),
                               "stock_first_" + relative.replace("/", "_").replace("-", "_"))
     core = registry.get("features", {}).get(bootstrap.CORE_FEATURE_ID, {})
@@ -827,7 +863,7 @@ def _direct_action(ui, app_root, bootstrap, registry):
                 recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap))
             if runtime and direct.migrate(bootstrap, updates, library, recovery, app_root,
                                           registry, runtime, release):
-                _restart_direct(app_root)
+                _restart_direct(app_root, ui)
             return
         root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
         if os.path.lexists(os.path.join(os.path.dirname(app_root), ".stock-first-direct-cleanup")):
@@ -896,7 +932,7 @@ def _direct_action(ui, app_root, bootstrap, registry):
                 pending = direct.pending_refresh(bootstrap, root)
                 _refresh_direct_feature(ui, app_root, bootstrap, direct, pending)
             ui.status("OK", "The selected Git revision is active.")
-            _restart_direct(app_root)
+            _restart_direct(app_root, ui)
     except (OSError, ValueError, RuntimeError) as error:
         ui.status("FAIL", "Direct Git update stopped.")
         ui.status("WARN", str(error))
@@ -1023,9 +1059,19 @@ def _refresh_direct_feature(ui, app_root, bootstrap, direct, pending):
         direct.finish_refresh(bootstrap, root, component, commit)
 
 
-def _restart_direct(app_root):
-    os.execv(sys.executable, [sys.executable, "-B",
-        os.path.join(app_root, "bin", "stock-first-direct-launch.py"), "--menu"])
+def _restart_direct(app_root, ui):
+    timing = getattr(ui, "_active_operation_timing", None)
+    if timing:
+        started, input_before = timing
+        now = time.perf_counter()
+        # Exclude confirmation waits while keeping the original monotonic clock.
+        adjusted = started + max(0.0, ui.input_wait_seconds - input_before)
+        os.environ["STOCK_FIRST_OPERATION_STARTED"] = repr(min(now, adjusted))
+    try:
+        os.execv(sys.executable, [sys.executable, "-B",
+            os.path.join(app_root, "bin", "stock-first-direct-launch.py"), "--menu"])
+    finally:
+        os.environ.pop("STOCK_FIRST_OPERATION_STARTED", None)
 
 
 def _uninstall_direct(manager, app_root, bootstrap):
@@ -1748,9 +1794,11 @@ def _timed_operation(ui, label, callback):
     token = begin() if callable(begin) and callable(finish) else None
     started = time.perf_counter() if token is None else None
     input_before = getattr(ui, "input_wait_seconds", 0.0)
+    ui._active_operation_timing = (token[0] if token is not None else started, input_before)
     try:
         return callback()
     finally:
+        ui._active_operation_timing = None
         discard = getattr(ui, "discard_pending_input", None)
         if callable(discard) and discard():
             ui.status("WARN", "Input typed ahead during the operation was ignored; "

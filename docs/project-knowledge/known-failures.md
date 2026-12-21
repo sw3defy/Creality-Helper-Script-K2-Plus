@@ -1,3 +1,9 @@
+## Direct update timing and duplicate work
+
+The v94 update exceeded 30 s at 47.751 s. Its two recorded segments do not
+establish an inner bottleneck. Source-level duplicate retrieval and module reads
+are corrected in the offline v95 candidate. Actual target speed remains unknown.
+
 ## Direct Git update performance — Core 0.3.94-dev
 
 The authorized 0.3.93-dev to 0.3.94-dev direct update took 47.751 s from

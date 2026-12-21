@@ -348,11 +348,13 @@ def owned_bytes(core, install, entry):
         os.close(fd)
 
 
-def _incoming_bootstrap(data, manifest, current, filename):
+def _incoming_bootstrap(data, manifest, current, filename, *, direct=False):
     """Validate and compile the pinned bootstrap once for this update."""
     tree = ast.parse(data, filename=filename)
-    metadata = current._package_literals(
-        tree, ("APP_VERSION", "SOURCE_COMPONENTS", "RECOVERY_STORE", "RECOVERY_SUPPORT"))
+    names = ("APP_VERSION", "SOURCE_COMPONENTS", "RECOVERY_STORE", "RECOVERY_SUPPORT")
+    if direct:
+        names += ("DIRECT_RECOVERY_PROTOCOL",)
+    metadata = current._package_literals(tree, names)
     mapping = metadata["SOURCE_COMPONENTS"]
     if (metadata["APP_VERSION"] != manifest["version"] or not isinstance(mapping, dict) or
             set(mapping) != set(manifest["files"]) - {"development-install.sh"} or

@@ -1,3 +1,12 @@
+## Core 0.3.95-dev candidate
+
+The Git-only candidate retains Recovery v96. Release headers and attribute
+discovery are batched; selected modules are read and verified once at use.
+The existing operation timer is carried across the menu relaunch. The installed
+v94 updater cannot supply the new timer handoff on its first update, so record
+the complete first update externally through the ready prompt. Physical timing
+remains unverified. Native and rollback gates are unchanged.
+
 # Direct Git execution
 
 Core 0.3.93-dev / recovery v96 established direct execution on the development

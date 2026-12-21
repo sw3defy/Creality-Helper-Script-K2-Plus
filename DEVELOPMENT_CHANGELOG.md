@@ -1,3 +1,12 @@
+# Core 0.3.95-dev — Git-only performance candidate, 21 December 2026
+
+Retains Recovery v96 and the direct Git architecture. Combine pinned release
+headers and attribute discovery, reuse verified objects within the transaction,
+parse the bootstrap once and read selected menu modules once. Carry the existing
+operation timer through the direct launcher to the next ready prompt.
+Component digest: `e63a52d7c188e49393d7b094ab4aefac1dd0ef59bf7a99ebb51a9492a018e3e4`. No physical deployment or performance pass is
+claimed. Native, ownership and recovery gates remain in place.
+
 # Core 0.3.94-dev — direct Git update result, 21 December 2026
 
 One authorized Option 27 update selected the approved Git revision directly.

@@ -6,7 +6,6 @@ in-place fast-forward; native files and installed feature data are never Git
 targets. Previous commits remain pinned in the private object store.
 """
 import contextlib
-import ast
 import hashlib
 import json
 import os
@@ -121,26 +120,33 @@ class DirectStore:
         shutil.rmtree(repo)
         self.core._sync_directory(self.root)
 
-    def _record(self, component, release, library, repo):
+    def _record(self, component, release, library, repo, *, plan=None):
         git, core = self.transport, self.core
         commit = release["commit"]
-        manifest = git.manifest(repo, commit, component, library, core)
+        headers = git.core_headers(repo, commit) if component == "core" else None
+        manifest = git.manifest(repo, commit, component, library, core, headers=headers)
         if manifest != release["manifest"]:
             raise ValueError("The pinned Git manifest differs from the approved release.")
-        selection = git.select(repo, commit, component, manifest, core)
+        if plan is None:
+            selection = git.select(repo, commit, component, manifest, core)
+        else:
+            selection, plan["attributes"] = git.select(
+                repo, commit, component, manifest, core, with_attributes=True)
+            plan["verified_oids"] = set(headers.values()) if headers else set()
         if component == "core":
             boot = "scripts/stock-first-bootstrap.py"
             path = selection[boot]["path"]
-            git._ensure_blobs(repo, {selection[boot]["oid"]})
-            size = int(git._run(repo, "cat-file", "-s", commit + ":" + path))
+            oid = selection[boot]["oid"]
+            if headers.get(path) != oid:
+                raise ValueError("The Git bootstrap identity changed.")
+            size = int(git._run(repo, "cat-file", "-s", oid))
             if not 0 < size <= library.MAX_MANIFEST * 4:
                 raise ValueError("The incoming bootstrap exceeds its size limit.")
-            data = git._run(repo, "show", commit + ":" + path)
+            data = git._run(repo, "cat-file", "blob", oid)
             if hashlib.sha256(data).hexdigest() != manifest["files"][boot]:
                 raise ValueError("The incoming bootstrap differs from its release.")
-            mapping, _validation = library._incoming_bootstrap(data, manifest, core, path)
-            metadata = core._package_literals(ast.parse(data),
-                ("DIRECT_RECOVERY_PROTOCOL", "RECOVERY_STORE", "RECOVERY_SUPPORT"))
+            mapping, (_, _code, metadata) = library._incoming_bootstrap(
+                data, manifest, core, path, direct=True)
             if (metadata["DIRECT_RECOVERY_PROTOCOL"] != core.DIRECT_RECOVERY_PROTOCOL or
                     metadata["RECOVERY_STORE"] != core.RECOVERY_STORE or
                     tuple(metadata["RECOVERY_SUPPORT"]) != tuple(core.RECOVERY_SUPPORT)):
@@ -414,7 +420,8 @@ class DirectStore:
         if not fresh and git._run(repo, "status", "--porcelain=v1", "--untracked-files=all", "--ignored"):
             raise ValueError("The Git checkout has unexpected changes.")
         git._fetch(repo, release["commit"], initial=fresh)
-        after, selection = self._record(component, release, library, repo)
+        plan = {}
+        after, selection = self._record(component, release, library, repo, plan=plan)
         if before:
             stable = ("bin/stock-first-direct-launch.py", "bin/stock-first-start.sh",
                       "bin/stock-first-menu.sh")
@@ -432,10 +439,12 @@ class DirectStore:
         _json(self.core, self.journal, transaction)
         try:
             # Git changes only the paths needed to fast-forward this checkout.
-            git.checkout(repo, after["commit"], selection, component, initial=fresh)
+            git.checkout(repo, after["commit"], selection, component, initial=fresh, **plan)
             self._sync_changes(repo, before, after)
+            old_files = {(entry["path"], entry["sha256"]) for entry in
+                         (before or {}).get("files", {}).values()}
             for entry in after["files"].values():
-                if before and entry in before["files"].values():
+                if (entry["path"], entry["sha256"]) in old_files:
                     continue
                 path = os.path.join(repo, *entry["path"].split("/"))
                 self.core.reject_symlink_components(path)

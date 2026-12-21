@@ -23,6 +23,19 @@ def module(name, path):
 @unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() == 0,
                      "direct checkout ownership checks require Linux root")
 class DirectCheckoutTest(unittest.TestCase):
+    def test_selected_menu_module_is_read_once(self):
+        menu = module("direct_menu_test", "scripts/stock-first-menu.py")
+        source = "/state/core/scripts/example.py"
+        direct = types.SimpleNamespace(APP="/app", STATE="/state",
+            selection=lambda: {"components": {"core": {"files": {
+                "scripts/example.py": {"path": "scripts/example.py"}}}}},
+            read_selected=mock.Mock(return_value=(source, b"value = 42\n")))
+        with mock.patch.dict(menu.sys.modules, {"stock_first_direct_loader": direct}):
+            loaded = menu._load_direct("/app/scripts/example.py", "selected_example")
+        direct.read_selected.assert_called_once_with(source)
+        self.assertEqual(loaded.value, 42)
+        self.assertEqual(loaded.__file__, "/app/scripts/example.py")
+
     def test_native_boundary_rejects_changed_code(self):
         direct = module("direct_boundary_test", "scripts/stock-first-direct.py")
         entry = {"path": "scripts/integrity/stock-integrity-check.py"}
@@ -101,7 +114,13 @@ class DirectCheckoutTest(unittest.TestCase):
             with store.lock(initialize=True):
                 self.assertTrue(store.activate("core", first, library, migrate=True))
                 second = release("0.3.94-dev", "second\n")
-                self.assertTrue(store.activate("core", second, library))
+                with mock.patch.object(store.transport, "_ensure_blobs",
+                                       wraps=store.transport._ensure_blobs) as ensure:
+                    self.assertTrue(store.activate("core", second, library))
+                self.assertEqual(ensure.call_count, 2)
+                headers, remaining = (set(call.args[1]) for call in ensure.call_args_list)
+                self.assertEqual(len(headers), 2)
+                self.assertTrue(headers.isdisjoint(remaining))
                 self.assertEqual((state / "core/scripts/example.py").read_text(), "second\n")
                 self.assertTrue(store.rollback("core"))
                 self.assertEqual((state / "core/scripts/example.py").read_text(), "first\n")

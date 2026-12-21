@@ -1,3 +1,10 @@
+## Core 0.3.95-dev physical acceptance
+
+A separately authorized genuine Git update is needed to measure end-to-end
+time and establish whether the 30 s limit passes. Preserve v94 until approval.
+The first update uses the installed v94 timer behavior; measure through the
+ready prompt externally. No physical operation is authorized here.
+
 ## Direct Git acceptance boundary
 
 The next genuine Git update must establish its own elapsed time. The v96
