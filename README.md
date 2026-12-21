@@ -6,7 +6,7 @@ Core 0.3.93-dev / recovery v96 is installed on the development printer with dire
 
 [Core 0.3.94-dev Git-only candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.94-dev) corrects owned Git cleanup on Complete Uninstall and awaits separate authorization. [Migration result](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v96-migration.md). Public installation remains disabled.
 
-## Development update — 21 December 2026
+## Previous v95 development update — 21 December 2026
 
 **Core 0.3.92-dev / Recovery v95 is installed on the development K2 Plus.** The guarded Git update completed and returned to the menu. Scoped native protection passed, Klipper and Moonraker were ready, and no transaction remained pending. Installed feature data and retained recovery were preserved.
 
