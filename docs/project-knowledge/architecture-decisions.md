@@ -2083,3 +2083,11 @@ Resolve the published core tag and commit, then validate the manifest blob and
 tag version from the pinned Git checkout before activation. Do not fetch the
 same manifest separately over raw HTTPS. Feature discovery and all native,
 ownership, durability and rollback gates remain unchanged.
+
+## Protection by design — core 0.3.99-dev
+
+Keep direct Git, independent feature checkouts and Recovery v96. Recheck live
+native file and mount identities on both sides of the locked transaction.
+Reuse a verified hash only for the same identity; otherwise hash again or fail
+closed. No evidence survives the transaction. Comprehensive audits remain an
+explicit operation. [Design](../protection-by-design.md).

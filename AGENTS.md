@@ -57,6 +57,20 @@ No live credentials, repository creation or printer upload during offline work.
 
 # Permanent development rules
 
+## Protection by design
+
+- Protect native Creality and Moonraker through exact ownership and write
+  boundaries. Installers may act only within their authorized scope.
+- Keep features independently installable, updateable and removable. Direct
+  Git is the permanent update path, with verified revisions and rollback.
+- Scope routine verification to the operation. Reserve comprehensive stock
+  audits for explicit audits, recovery, identity changes or integrity anomalies.
+  Reuse verified evidence only while its transaction and live identities hold.
+- Treat performance limits as hard maxima and minimize elapsed time without
+  weakening safety, durability or recovery. Include required local work.
+- Reuse accepted evidence. Avoid repeated tests and investigations, and focus
+  development on a complete, usable product.
+
 ## Feature retirement requires owner consent
 
 Keep every existing option and its implementation unless the owner explicitly

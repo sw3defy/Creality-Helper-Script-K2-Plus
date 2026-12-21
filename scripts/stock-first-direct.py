@@ -161,10 +161,10 @@ class DirectStore:
             if not 0 < size <= library.MAX_MANIFEST * 4:
                 raise ValueError("The incoming bootstrap exceeds its size limit.")
             data = git._run(repo, "cat-file", "blob", oid)
-            if hashlib.sha256(data).hexdigest() != manifest["files"][boot]:
-                raise ValueError("The incoming bootstrap differs from its release.")
+            if len(data) != size:
+                raise ValueError("The incoming bootstrap size changed.")
             mapping, (_, _code, metadata) = library._incoming_bootstrap(
-                data, manifest, core, path, direct=True)
+                data, manifest, core, path, direct=True, expected_digest=manifest["files"][boot])
             if (metadata["DIRECT_RECOVERY_PROTOCOL"] != core.DIRECT_RECOVERY_PROTOCOL or
                     metadata["RECOVERY_STORE"] != core.RECOVERY_STORE or
                     tuple(metadata["RECOVERY_SUPPORT"]) != tuple(core.RECOVERY_SUPPORT)):
@@ -527,7 +527,65 @@ NATIVE_BOUNDARY = (
 )
 
 
-def native_boundary(core, app_root, expected=None, *, with_identity=False):
+def _native_file_stamp(info):
+    # A missing nanosecond timestamp prevents reuse on this filesystem.
+    fields = ("st_dev", "st_ino", "st_mode", "st_uid", "st_gid", "st_nlink",
+              "st_size", "st_mtime_ns", "st_ctime_ns")
+    values = tuple(getattr(info, field, None) for field in fields)
+    return values if all(value is not None for value in values) and info.st_ino else None
+
+
+def _native_mount(fd):
+    """Identify the live mount, or decline reuse when Linux cannot identify it."""
+    try:
+        namespace = os.stat("/proc/self/ns/mnt")
+        with open("/proc/self/fdinfo/" + str(fd), "rb") as stream:
+            lines = stream.read(4096).splitlines()
+        ids = [line.split()[1] for line in lines if line.startswith(b"mnt_id:")]
+        if len(ids) == 1 and ids[0].isdigit():
+            return namespace.st_dev, namespace.st_ino, int(ids[0])
+    except (OSError, IndexError, ValueError):
+        pass
+    return None
+
+
+def _native_digest(fd):
+    digest = hashlib.sha256()
+    with os.fdopen(fd, "rb", closefd=False) as stream:
+        for chunk in iter(lambda: stream.read(1048576), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _native_file_metadata(path, checker, evidence):
+    """Verify live file identity; reuse a hash only inside this transaction."""
+    checker.check_parents(path)
+    # Do not block if the path is replaced with a FIFO before open.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("A protected native execution path is not a regular file: " + path)
+        stamp, mount = _native_file_stamp(info), _native_mount(fd)
+        if stamp is None or _native_file_stamp(os.lstat(path)) != stamp:
+            # Missing identity cannot establish that the descriptor is the path.
+            raise ValueError("A protected native execution file cannot be identified: " + path)
+        prior = evidence.get(path)
+        if mount is not None and prior and prior[:2] == (stamp, mount):
+            checksum = prior[2]
+        else:
+            checksum = _native_digest(fd)
+        if (_native_file_stamp(os.fstat(fd)) != stamp or
+                _native_file_stamp(os.lstat(path)) != stamp or _native_mount(fd) != mount):
+            raise ValueError("A protected native execution file changed during verification: " + path)
+        checker.check_parents(path)
+        return ({"type": "file", "mode": stat.S_IMODE(info.st_mode), "uid": info.st_uid,
+                 "gid": info.st_gid, "sha256": checksum}, (stamp, mount, checksum))
+    finally:
+        os.close(fd)
+
+
+def native_boundary(core, app_root, expected=None, *, with_identity=False, evidence=None):
     """Verify the exact native execution boundary against the approved reference."""
     if with_identity and expected is not None:
         raise ValueError("An approved reference is required for firmware identity.")
@@ -552,14 +610,20 @@ def native_boundary(core, app_root, expected=None, *, with_identity=False):
         if any(not entry or entry.get("type") != "file" for entry in expected.values()):
             raise ValueError("The approved native execution boundary is incomplete.")
     for path, entry in expected.items():
-        if checker.metadata(path) != entry:
+        if evidence is None:
+            actual = checker.metadata(path)
+        else:
+            actual, proof = _native_file_metadata(path, checker, evidence)
+        if actual != entry:
             raise ValueError("A protected native execution file differs from its reference: " + path)
+        if evidence is not None and proof[1] is not None:
+            evidence[path] = proof
     if with_identity:
         return expected, approved
     return expected
 
 
-def safety_gate(core, recovery, app_root):
+def safety_gate(core, recovery, app_root, *, evidence=None):
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         raise ValueError("Direct Git updates require root.")
     udisk = os.path.dirname(app_root)
@@ -573,7 +637,7 @@ def safety_gate(core, recovery, app_root):
     safe, reason = recovery.evaluate_static_uninstall_status(recovery.query_klipper_status())
     if not safe:
         raise ValueError(reason)
-    boundary, approved = native_boundary(core, app_root, with_identity=True)
+    boundary, approved = native_boundary(core, app_root, with_identity=True, evidence=evidence)
     identity = core._live_firmware_identity(app_root, "/", protected_only=True)
     if identity["build_fingerprint"] != approved["build_fingerprint"]:
         raise ValueError("The native firmware identity differs from the approved reference.")
@@ -607,8 +671,11 @@ def update(core, updates, library, recovery, app_root, runtime, component, relea
     root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
     store = DirectStore(core, updates, root, runtime, timings=timings)
     with core.operation_lock(os.path.dirname(app_root)), store.lock():
+        # This evidence never leaves the locked transaction. Both checks open
+        # each live native file and validate its descriptor and mount identity.
+        evidence = {}
         with _phase(timings, "Live native pre-check"):
-            boundary = safety_gate(core, recovery, app_root)
+            boundary = safety_gate(core, recovery, app_root, evidence=evidence)
         if os.path.lexists(store.refresh_path):
             raise ValueError("Finish the pending feature runtime refresh first.")
         if not rollback and component != "core" and component not in store.receipt()["components"]:
@@ -629,7 +696,7 @@ def update(core, updates, library, recovery, app_root, runtime, component, relea
                     loader._selection = None
                 try:
                     with _phase(timings, "Live native post-check"):
-                        native_boundary(core, app_root, boundary)
+                        native_boundary(core, app_root, boundary, evidence=evidence)
                 except BaseException:
                     store.rollback(component)
                     if loader:

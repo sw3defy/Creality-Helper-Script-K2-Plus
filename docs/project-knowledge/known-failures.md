@@ -2448,3 +2448,9 @@ The v96 updater took 36.205 s through the ready menu excluding waits, above
 release verification took 8.283 s. Menu relaunch took 1.412 s against 1 s.
 [Phase evidence](../v98-direct-git-update.md). These are measurements of the
 v96 update path, and the v98 updater remains unmeasured.
+
+## Core 0.3.99-dev — performance not yet accepted
+
+The last observed v96-driven update took 36.205 s against 30 s, and menu
+relaunch took 1.412 s against 1 s. The new updater has not been measured on the
+printer. No physical repeat is authorized. [Evidence](../v98-direct-git-update.md).

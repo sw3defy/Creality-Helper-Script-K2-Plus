@@ -4521,3 +4521,11 @@ approved digest. Scoped native pre/post checks passed; read-only post-checks
 found Klipper and Moonraker ready and no pending transaction. The native
 status did not establish CFS activity. The v96 updater recorded 36.205 s
 through the ready menu excluding confirmation waits. [Phase evidence](../v98-direct-git-update.md).
+
+## Core 0.3.99-dev — source and focused fixtures
+
+Source review found repeated native hashing, selected-module reads and bootstrap
+digest processing. The correction retains live identity checks, release digest
+validation and rollback. Linux focused fixtures passed for identity invalidation,
+module loading, digest rejection, native guards and Git rollback. No physical
+verification or benchmark ran. [Scope](../protection-by-design.md).

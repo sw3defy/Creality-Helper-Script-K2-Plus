@@ -352,8 +352,11 @@ def owned_bytes(core, install, entry):
         os.close(fd)
 
 
-def _incoming_bootstrap(data, manifest, current, filename, *, direct=False):
+def _incoming_bootstrap(data, manifest, current, filename, *, direct=False, expected_digest=None):
     """Validate and compile the pinned bootstrap once for this update."""
+    checksum = digest(data)
+    if expected_digest is not None and checksum != expected_digest:
+        raise ValueError("The incoming bootstrap differs from its release.")
     tree = ast.parse(data, filename=filename)
     names = ("APP_VERSION", "SOURCE_COMPONENTS", "RECOVERY_STORE", "RECOVERY_SUPPORT")
     if direct:
@@ -370,7 +373,7 @@ def _incoming_bootstrap(data, manifest, current, filename, *, direct=False):
             any(mapping.get(src) != dst for src, dst in current.SOURCE_COMPONENTS.items())):
         raise ValueError("The core layout requires a separate guarded migration.")
     code = compile(tree, filename, "exec", dont_inherit=True)
-    return mapping, (digest(data), code, metadata)
+    return mapping, (checksum, code, metadata)
 
 
 def load_incoming(root, core, manifest, *, validation=None):

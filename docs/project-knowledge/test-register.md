@@ -3452,3 +3452,11 @@ prompts. Menu relaunch was 1.412 s. Both performance limits failed.
 Read-only post-checks confirmed native readiness and no pending transaction.
 [Phase evidence](../v98-direct-git-update.md). No repeated installation,
 feature cycle, hardware action or regression suite ran. HFR remains 2/3.
+
+## Core 0.3.99-dev — focused offline correction
+
+Linux Python 3.14.4 with root ownership semantics passed five focused tests in
+0.155 s and the direct Git fast-forward/rollback/interrupted-recovery fixture
+in 0.825 s. The first non-root invocation skipped the ownership-gated tests;
+the root run above executed them. No full regression, benchmark, physical
+operation or feature cycle ran. HFR remains 2/3 for this maintenance assignment.

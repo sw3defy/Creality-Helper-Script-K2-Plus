@@ -88,6 +88,55 @@ class DirectCheckoutTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "protected native execution file"):
             direct.native_boundary(core, "/fixture", {"/native/file": {"sha256": "expected"}})
 
+    def test_native_evidence_is_limited_to_live_file_and_mount(self):
+        direct = module("direct_evidence_test", "scripts/stock-first-direct.py")
+        checker = types.SimpleNamespace(check_parents=lambda _path: None)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "native.py"
+            path.write_bytes(b"first")
+            evidence = {}
+            with mock.patch.object(direct, "_native_mount", return_value=(1, 2, 3)) as mount, \
+                    mock.patch.object(direct, "_native_digest", wraps=direct._native_digest) as digest:
+                first, proof = direct._native_file_metadata(str(path), checker, evidence)
+                evidence[str(path)] = proof
+                self.assertEqual(direct._native_file_metadata(str(path), checker, evidence)[0], first)
+                self.assertEqual(digest.call_count, 1)
+                mount.return_value = (1, 2, 4)
+                direct._native_file_metadata(str(path), checker, evidence)
+                self.assertEqual(digest.call_count, 2)
+                mount.return_value = None
+                direct._native_file_metadata(str(path), checker, evidence)
+                self.assertEqual(digest.call_count, 3)
+                mount.return_value = (1, 2, 3)
+                replacement = path.with_suffix(".new")
+                replacement.write_bytes(b"other")
+                os.replace(replacement, path)
+                changed, _ = direct._native_file_metadata(str(path), checker, evidence)
+                self.assertNotEqual(changed["sha256"], first["sha256"])
+                self.assertEqual(digest.call_count, 4)
+            path.unlink()
+            path.symlink_to("missing")
+            with self.assertRaises(OSError):
+                direct._native_file_metadata(str(path), checker, evidence)
+
+    def test_direct_import_reads_selected_source_once(self):
+        core = module("direct_import_test", "scripts/stock-first-bootstrap.py")
+        source = "/state/core/scripts/example.py"
+        direct = types.SimpleNamespace(APP="/app", STATE="/state",
+            selection=lambda: {"components": {"core": {"files": {
+                "scripts/example.py": {"path": "scripts/example.py"}}}}},
+            read_selected=mock.Mock(return_value=(source, b"value = 42\n")))
+        with mock.patch.dict(core.sys.modules, {"stock_first_direct_loader": direct}):
+            loaded = core._import_module("/app/scripts/example.py", "selected_example")
+        direct.read_selected.assert_called_once_with(source)
+        self.assertEqual((loaded.value, loaded.__file__), (42, "/app/scripts/example.py"))
+
+    def test_incoming_bootstrap_rejects_wrong_digest_before_parsing(self):
+        library = module("direct_bootstrap_digest_test", "scripts/stock-first-modular.py")
+        with self.assertRaisesRegex(ValueError, "incoming bootstrap differs"):
+            library._incoming_bootstrap(b"not valid Python (", {}, None, "fixture.py",
+                                        direct=True, expected_digest="0" * 64)
+
     def test_native_identity_uses_verified_reference(self):
         direct = module("direct_reference_test", "scripts/stock-first-direct.py")
         entry = {"path": "scripts/integrity/stock-integrity-check.py"}

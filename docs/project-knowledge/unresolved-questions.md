@@ -2176,3 +2176,10 @@ The v96-driven update failed 30 s and the v98 menu relaunch took 1.412 s
 against 1 s. The v98 updater has not performed a subsequent genuine update.
 Do not repeat an installation for profiling. Public release approval and
 previously gated external or physical feature acceptance remain pending.
+
+## Core 0.3.99-dev — physical acceptance pending
+
+The candidate's direct update and menu timing remain unmeasured. One genuine,
+separately authorized update must establish complete duration and essential
+native readiness. Public installation remains disabled. No additional feature
+acceptance or artificial update is proposed.

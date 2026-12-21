@@ -1,5 +1,12 @@
 # Final release status - 21 December 2026
 
+Core 0.3.99-dev / Recovery v96 is the offline Git-only candidate. It reuses
+native file hashes only within the locked transaction while live file and mount
+identities match, and removes repeated selected-module reads and bootstrap
+hashing. [Correction](protection-by-design.md). The installed baseline remains
+0.3.98-dev / v96. Physical performance and candidate activation are unmeasured.
+Public installation remains disabled pending owner approval and acceptance.
+
 Core 0.3.98-dev / Recovery v96 is installed. The approved pinned revision and
 component digest matched, the guarded native boundary passed, native services
 were ready and no transaction remained. [Update record](v98-direct-git-update.md).

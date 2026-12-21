@@ -2593,3 +2593,14 @@ The Codex writer slot is active.
 - Public installation remains disabled. No further deployment or release
   activation is authorized. Writer slot released on publication of this
   closeout. Next action is owner review of the failed performance limits.
+
+# Active assignment — Codex protection by design, 21 December 2026
+
+- Writer slot claimed by Codex on development/stock-first, clean starting HEAD
+  048bc71abb48db73bf88eec29ec74e67d0242a42 matching origin.
+- Installed baseline 0.3.98-dev / Recovery v96. The owner authorizes offline
+  consolidation and publication. Physical deployment requires separate approval
+  of the exact candidate. Public installation remains disabled.
+- Review scoped verification and ownership, preserve native protection and
+  independent recovery. No full regressions, benchmarks, feature cycles or
+  printer access. HFR remains 2/3.

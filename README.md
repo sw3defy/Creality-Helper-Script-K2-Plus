@@ -1,5 +1,12 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Core 0.3.99-dev — offline candidate
+
+The [Git-only candidate](docs/protection-by-design.md) keeps Recovery v96 and
+scopes native verification to the locked operation. Core 0.3.98-dev remains
+installed. Candidate performance and physical acceptance are pending. Public
+installation remains disabled.
+
 ## Core 0.3.98-dev — installed
 
 Core 0.3.98-dev / Recovery v96 is installed on the development printer.

@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.98-dev"
+APP_VERSION = "0.3.99-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -1466,8 +1466,26 @@ def _import_baseline(app_root):
 def _import_module(path, name):
     direct = sys.modules.get("stock_first_direct_loader")
     if direct:
-        module = direct.load(path, name)
-        if module is not None:
+        # Resolve the receipt without calling component_path first: that call
+        # reads and hashes the same source that read_selected verifies below.
+        logical = os.path.abspath(path)
+        source = logical
+        if logical.startswith(direct.APP + os.sep):
+            target = os.path.relpath(logical, direct.APP).replace(os.sep, "/")
+            component = "core"
+            match = re.fullmatch(r"features/module-([a-z][a-z-]*)/files/(.+)", target)
+            if match:
+                component, target = match.groups()
+            record = direct.selection()["components"].get(component)
+            entry = record and record["files"].get(target)
+            source = (os.path.join(direct.STATE, component, *entry["path"].split("/"))
+                      if entry else None)
+        selected = direct.read_selected(source) if source else None
+        if selected is not None:
+            import types
+            module = types.ModuleType(name)
+            module.__file__ = logical if logical.startswith(direct.APP + os.sep) else selected[0]
+            exec(compile(selected[1], module.__file__, "exec", dont_inherit=True), module.__dict__)
             return module
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)

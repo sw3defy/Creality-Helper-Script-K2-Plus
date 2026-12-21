@@ -1116,3 +1116,10 @@ The guarded direct Git update completed with matching identity, scoped native
 protection and no pending transaction. The 35.107 s ready-menu operation
 exceeded the 30 s limit. The v95 updater ran the transaction; v96 phase
 instrumentation remains unmeasured. [Update record](docs/v96-direct-git-update.md).
+
+## Core 0.3.99-dev — protection by design
+
+Offline Git-only candidate retains Recovery v96. Reuse live native file hashes
+within a locked transaction only when file and mount identities match. Avoid
+duplicate selected-module reads and bootstrap hashing. No printer deployment.
+[Correction and limits](docs/protection-by-design.md).

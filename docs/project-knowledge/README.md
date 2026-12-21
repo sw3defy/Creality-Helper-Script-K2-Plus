@@ -1298,3 +1298,10 @@ prerelease. Installed v96 remains unchanged and its update missed 30 s.
 The [guarded update](../v98-direct-git-update.md) passed scoped native
 protection and identity checks. The v96 updater took 36.205 s, failing the
 30 s maximum. Public installation remains disabled.
+
+## Core 0.3.99-dev — offline candidate
+
+The installed baseline remains 0.3.98-dev / Recovery v96. The candidate uses
+transaction-local native identity evidence and avoids repeated selected-source
+reads. [Correction and limits](../protection-by-design.md). Public installation
+remains disabled; physical acceptance requires separate authorization.
