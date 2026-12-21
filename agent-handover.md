@@ -2631,3 +2631,29 @@ The Codex writer slot is active.
   stays disabled. No tests or transactions are running.
 - The writer slot is released on publication of this closeout. The next action
   is owner authorization of one pinned v99 update and essential native checks.
+
+# Closeout — Codex final physical acceptance, 21 December 2026
+
+- Writer released. Branch `development/stock-first`; documentation result
+  published at `df83732`. The closeout commit adds only this handover.
+  No staged or untracked project files, tests, processes or transactions remain.
+- One guarded Option 27 update installed Core 0.3.99-dev / Recovery v96,
+  source `f2580635f9aef7ecd635003eb34a015fd61cb251`, digest
+  `333cb0418fdbdaa78e86f8ce8a3c5c0bb29fc532d3370547a65fd4c4a1eda4db`.
+  Native protection passed; read-only native readiness passed. CFS mechanical
+  activity was unknown. No feature cycles, hardware commands, restart, audit or
+  regression suite ran. No transaction remained.
+- The v98 updater took 34.465 s through the ready menu excluding confirmation
+  waits (30 s limit); external selection to ready took 36.698 s. Standalone
+  startup took 3.306 s (1 s limit). Functional PASS, performance FAIL.
+  The incoming v99 updater remains unmeasured.
+- [Phase record](docs/v99-direct-git-update.md). Main README
+  [PR 49](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/49)
+  and Web Wiki
+  [PR 34](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/pull/34)
+  merged. GitHub Wiki commit `322f4a18906d53f7f536c919a0d1e828bee6728b`,
+  release notes and issue 20 updated. [Web deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50855961896)
+  passed and four pages returned HTTP 200 with the new status.
+- HFR remains 2/3 for this maintenance installation. Public installation
+  remains disabled. No stable release or additional candidate was prepared.
+  Next action is owner review of the performance acceptance failure.
