@@ -37,14 +37,14 @@ regression coverage. Consolidate genuinely duplicate tests when touching them, w
 preserving meaningful safety coverage. Documentation-only work needs no software
 regression run. Progress is measured by working functionality and reliability.
 
-## Option 17 backup architecture — current
+## Option 12 backup architecture
 
-Option 17 provides opt-in, user-owned private GitHub configuration history and
+Option 12 provides opt-in, user-owned private GitHub configuration history and
 separately selected age-encrypted recovery. Keep private identities off the
 backup repository and never upload authentication credentials or private keys.
 Verify private repository ownership and write access before each write; never
-force-push. Preserve independent Option 19 and use Option 20 for reviewed,
-separately authorized restoration. Option 14 supplies optional isolated Git and
+force-push. Preserve independent Option 13 and use Option 14 for reviewed,
+separately authorized restoration. Option 09 supplies optional isolated Git and
 age. No additional menu retirement is authorized. Physical acceptance remains
 separate from offline evidence.
 
@@ -55,18 +55,18 @@ transaction when only owned components change. Preserve verified unchanged
 assets and running services where possible. Retain the full-tree transaction
 for structural changes and all applicable live safety, ownership, stock and
 independent recovery gates. Never claim an offline timing as physical
-acceptance. Option 17 uses verified private Entware Git and a separately
+acceptance. Option 12 uses verified private Entware Git and a separately
 confirmed private GitHub repository as described below.
 
-## Option 17 GitHub configuration backup
+## GitHub configuration backup
 
-Retain the local Git foundation and use Option 14's private, pinned Git runtime.
+Retain the local Git foundation and use Option 09's private, pinned Git runtime.
 Remote synchronization is opt-in and limited to a user-owned private GitHub
 repository. Verify visibility and write access before each write, never force
 push, and keep credentials outside backup history. Only reconstructed, explicitly
 allowlisted non-sensitive values may enter the new Git history or remote.
-Preserve legacy history and user files. Keep Option 19 independent and use
-Option 20 for selective review. Removing Option 14 must not break Option 17.
+Preserve legacy history and user files. Keep Option 13 independent and use
+Option 14 for selective review. Removing Option 09 must not break Option 12.
 No live credentials, repository creation or printer upload during offline work.
 
 # Permanent development rules
@@ -612,12 +612,12 @@ requested allocation is implemented.
   health, and native communication after recovery. Report success only when every
   required verification passes; otherwise report recovery as unverified and retain
   the journal and evidence for repair.
-- Use this exact Revert to Stock confirmation after describing the operation:
+- Describe the Revert to Stock operation and use the shared confirmation:
 
   ```text
   This will revert your printer to Stock Creality operation.
   Your printer settings, calibration and personal files will be preserved.
-  Do you want to proceed: yes (y) / no (n)?
+  Do you want to proceed? (y/n):
   ```
 
   Complete Uninstall must separately explain removal of owned Helper Script
@@ -625,9 +625,9 @@ requested allocation is implemented.
 
 ## Terminal interface
 
-- Use the shared Sw3Defy terminal UI module: cyan/blue identity and prompts, green
-  verified results, yellow warnings, red errors, dim locked options, aligned menu
-  groups, and meaningful text alongside color.
+- Use the shared Sw3Defy terminal UI module: cyan headings, white options and
+  prompts, green verified results, red errors and safety warnings, and grey
+  inactive states. Do not use yellow. Keep groups aligned and include text labels.
 - Respect `NO_COLOR`, `TERM=dumb`, redirected output, and terminals without color.
   Use ASCII framing when Unicode is unsupported, reset color after every message,
   handle narrow widths, and require no UI package beyond the native runtime.
@@ -639,8 +639,8 @@ requested allocation is implemented.
   remain the two separate recovery operations. Option 02 may perform a read-only
   assessment while actual restoration stays locked until its source, data,
   transaction, independent recovery, and hardware safety gates all pass.
-  Options 03–05 remain locked until their own package, lifecycle, recovery, and
-  physical acceptance requirements pass.
+  Options 03–05 retain their existing package, lifecycle, recovery, and live
+  safety gates. Physical acceptance of the revised interface remains pending.
 - Preserve the required main-menu device metadata during performance work:
   firmware build classification from the validated approved-reference identity
   (clearly labeled as cached/reference-derived), current printer state and CFS
@@ -882,8 +882,8 @@ changes belong in the feature source and its own versioned manifest. Publish
 trusted owner-controlled release artifacts only after applicable CI. Never use
 Git against live user files or force-push remote history.
 
-Option 27 manages releases. Option 31 is Disable All Add-ons (Stock Mode), and
-Option 32 is Uninstall Helper Script and Restore Stock. Keep the existing
+Option 18 manages releases. Option 21 is Disable All Add-ons (Stock Mode), and
+Option 22 is Uninstall Helper Script and Restore Stock. Keep the existing
 native protections and explicit physical approval boundary. No stable installer
 publication before final acceptance. The mandatory timing limits remain in force.
 See [the architecture](docs/modular-git-architecture.md).

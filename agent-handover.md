@@ -1,3 +1,28 @@
+# Closeout — Codex interface finalization, 21 December 2026
+
+- Writer slot released on publication of this closeout. Branch
+  `development/stock-first`; source `545a01a766368e7b6e52ed929d3e046293f9cab1`.
+  The only subsequent changes are this handover, `AGENTS.md`, the recovery guide
+  and the test register. No staged or untracked project files are expected.
+- Core 0.3.100-dev / Recovery v96 is an offline source candidate. The installed
+  baseline remains the previously accepted 0.3.99-dev / v96. No printer contact,
+  installation, hardware action, full regression or benchmark occurred.
+- Focused UI checks passed after correcting one obsolete color assertion. Four
+  additional status checks passed. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50865833835)
+  passed. The source manifest is current; no public asset was rebuilt.
+- [GitHub Wiki](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/wiki/Helper-Script-Interface)
+  was updated at `dd6e8a456695486d7d9140c0c8133fe5fa30c654`. The
+  [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/50866632011)
+  passed at `5f4aab4f9ba6088149fafda1bfed0ac87d06eb0e`; the interface and
+  preview returned HTTP 200. Its initial deployment hit artifact visibility lag;
+  the workflow now waits for the uploaded artifact.
+- The existing v1.0.0 draft is marked superseded and remains unpublished.
+  Public installation stays disabled. HFR remains 2/3. No tests, processes or
+  transactions are running. Next action is owner review of the
+  [interface preview](docs/interface-preview.html) and dispatch map.
+
+---
+
 # Handover — Core 0.3.96-dev Git-only proposal
 
 - Writer slot released on `development/stock-first`. Candidate source

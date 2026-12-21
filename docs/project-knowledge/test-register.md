@@ -3482,4 +3482,4 @@ operation or feature test ran. HFR remains 2/3.
 
 ## Interface finalization — offline review
 
-Offline focused UI run: 12 checks, 11 initially passed and one outdated color-sensitive assertion was corrected and passed on its own. Additional affected status checks are recorded in the handover. No full regression, physical operation or benchmark ran. HFR remains 2/3.
+Offline focused UI run: 12 checks, 11 initially passed and one outdated color-sensitive assertion was corrected and passed on its own. Four affected status checks also passed. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/50865833835) passed for the published source. No full regression, physical operation or benchmark ran. HFR remains 2/3.

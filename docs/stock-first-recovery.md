@@ -7,6 +7,18 @@ original numbering and wording.
 
 # Stock First recovery design and offline verification
 
+## Current recovery navigation
+
+Use **21 — Disable All Add-ons (Stock Mode)** to disable registered add-ons
+while retaining their installed components. Use **22 — Uninstall Helper Script
+and Restore Stock** for separately confirmed removal of verified owned files.
+Both preserve the stock reference and independent recovery. Existing safety,
+ownership and native verification gates remain in force. Each operation explains
+its scope and asks `Do you want to proceed? (y/n):`.
+
+The design and test records below describe the historical implementation and
+retain the option numbers used at the time.
+
 Updated 2026-12-02. This document describes the independently owned recovery
 code and its limits. For the physical SR.04A outcome, see the
 [test register](project-knowledge/test-register.md#test-sr04a--recovery-independence).
