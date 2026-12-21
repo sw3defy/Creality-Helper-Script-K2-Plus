@@ -835,8 +835,18 @@ def _modular_action(ui, app_root, bootstrap, registry):
     return _direct_action(ui, app_root, bootstrap, registry)
 
 
+def _timed_direct(ui, label, callback):
+    """Report one measured phase without changing the operation's timing boundary."""
+    started = time.perf_counter()
+    try:
+        return callback()
+    finally:
+        ui.progress("[TIME] {}: {:.3f}s".format(label, time.perf_counter() - started))
+
+
 def _direct_action(ui, app_root, bootstrap, registry):
     try:
+        loading = time.perf_counter()
         library = _modular_library(app_root, bootstrap, registry)
         direct = _verified_core_component(app_root, bootstrap, registry,
                                           "scripts/stock-first-direct.py")
@@ -844,6 +854,7 @@ def _direct_action(ui, app_root, bootstrap, registry):
                                            "scripts/stock-first-git-updates.py")
         recovery = _verified_core_component(app_root, bootstrap, registry,
                                             "scripts/stock-first-recovery.py")
+        ui.progress("[TIME] Update modules: {:.3f}s".format(time.perf_counter() - loading))
         loader = sys.modules.get("stock_first_direct_loader")
         if not loader:
             if not ui.confirm("Set up direct Git execution for this installed release? "
@@ -902,8 +913,8 @@ def _direct_action(ui, app_root, bootstrap, registry):
         else:
             if not ui.confirm("Check the published {} Git release?".format(component)):
                 return
-            release = library.discover(component, bootstrap,
-                                       allow_development=bootstrap.APP_VERSION.endswith("-dev"))
+            release = _timed_direct(ui, "Release resolution", lambda: library.discover(
+                component, bootstrap, allow_development=bootstrap.APP_VERSION.endswith("-dev")))
             current = loader.selection()["components"].get(component, {}).get("version")
             if not current and component != "core":
                 current = registry["features"].get("module-" + component, {}).get("version")
@@ -917,16 +928,27 @@ def _direct_action(ui, app_root, bootstrap, registry):
                               "feature may briefly restart its own service."):
                 return
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
-        runtime, _registry = _git_update_runtime(ui, app_root, bootstrap, registry, manager)
+        runtime, _registry = _timed_direct(ui, "Git runtime verification", lambda:
+            _git_update_runtime(ui, app_root, bootstrap, registry, manager))
         if not runtime:
             return
         runtime_feature = {"timelapse": "timelapse-standalone"}.get(component, component)
         refresh = (component in ("fluidd", "mainsail", "camera", "timelapse",
                                   "octoeverywhere", "mobileraker", "github-backup") and
                    runtime_feature in registry["features"])
-        result = direct.update(bootstrap, updates, library, recovery, app_root, runtime,
-                               component, release, rollback=choice == "3", refresh=refresh,
-                               was_active=refresh and registry["features"][runtime_feature]["transaction_state"] == "active")
+        timings = {}
+        started = time.perf_counter()
+        try:
+            result = direct.update(bootstrap, updates, library, recovery, app_root, runtime,
+                                   component, release, rollback=choice == "3", refresh=refresh,
+                                   was_active=refresh and registry["features"][runtime_feature]["transaction_state"] == "active",
+                                   timings=timings)
+        finally:
+            total = time.perf_counter() - started
+            for label, elapsed in timings.items():
+                ui.progress("[TIME] {}: {:.3f}s".format(label, elapsed))
+            ui.progress("[TIME] Transaction overhead: {:.3f}s".format(
+                max(0.0, total - sum(timings.values()))))
         if result:
             if refresh:
                 pending = direct.pending_refresh(bootstrap, root)

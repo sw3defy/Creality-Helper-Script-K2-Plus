@@ -2069,3 +2069,10 @@ The private Git checkout is the runtime after one guarded migration. Feature
 checkouts are independent, with scoped runtime changes only when needed.
 Selection receipts, previous revisions and journals stay outside Git. Native
 files and user data remain separate. See [the design](../direct-git-execution.md).
+
+## v96 direct Git verification
+
+Derive the approved firmware identity from the same checksum-verified baseline
+used by the live native boundary check. Do not cache live native state across
+transactions. Report bounded phase timings inside the existing complete
+operation timer; no change to the journal or rollback protocol.

@@ -4483,3 +4483,11 @@ No printer contact or v95 performance measurement occurred.
 The focused Linux fixture passed fast-forward, rollback, interrupted recovery
 with a stale Git lock, and first feature baseline/rollback. This verifies the
 synthetic checkout path only. No printer operation or performance benchmark ran.
+## Core 0.3.96-dev — offline source correction
+
+Source review found that the safety gate parsed the approved baseline separately
+for firmware identity and for the checksum-verified native boundary. The
+candidate uses the latter verified baseline for both. The native boundary is
+still checked live before and after the update. The duplicate read's elapsed
+cost is unknown. The [release proposal](../final-release-proposal.md) records
+the remaining physical acceptance boundary.

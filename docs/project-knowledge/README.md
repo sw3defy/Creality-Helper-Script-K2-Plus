@@ -1276,3 +1276,7 @@ unchanged. Physical performance is unverified.
 The [v96 migration design](../direct-git-execution.md) replaces routine core
 publication with pinned fast-forward of the executing checkout. Installed v95
 remains unchanged. Physical performance and migration are unverified.
+## Core 0.3.96-dev — Git-only proposal
+
+The [release proposal](../final-release-proposal.md) separates the installed
+v95 result from the unmeasured candidate and outstanding release gates.

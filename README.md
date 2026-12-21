@@ -1,5 +1,13 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Core 0.3.96-dev — Git-only release proposal
+
+The candidate retains Recovery v96 and direct Git execution. It reuses the
+verified approved reference for firmware identity and adds bounded update
+phase timings. Installed Core 0.3.95-dev took 51.075 s against the 30 s limit;
+the candidate has not been physically measured. [Release proposal](docs/final-release-proposal.md).
+The public installer remains disabled.
+
 ## Core 0.3.95-dev — direct Git update
 
 Core 0.3.95-dev / Recovery v96 is installed on the development printer. The

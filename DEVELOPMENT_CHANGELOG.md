@@ -1081,3 +1081,9 @@ fast-forward feature worktrees. Retain the prior revision and a durable
 transaction for rollback. The one-time migration uses the guarded updater;
 physical installation and performance acceptance remain pending.
 See [direct Git execution](docs/direct-git-execution.md).
+# Core 0.3.96-dev / Recovery v96 — Git-only candidate
+
+Reuse the verified reference for firmware identity and report direct-update
+phase timings. The installed v95 update took 51.075 s against the 30 s limit;
+the candidate's physical performance remains unmeasured.
+See the [release proposal](docs/final-release-proposal.md).

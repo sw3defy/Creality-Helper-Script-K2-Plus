@@ -2416,3 +2416,8 @@ measured on the printer.
 The v95 migration took 132.205 s against the 30 s maximum. The v96 candidate
 replaces routine publication with direct Git execution. Its target timing is
 unmeasured. The historical v95 result remains valid for that migration.
+## Core 0.3.95-dev — update timing
+
+The observed 51.075 s update failed the 30 s limit. Its 42.377 s
+confirmation-to-ready segment lacks inner phase timings. The v96 candidate
+adds bounded timings; no physical improvement has been measured.

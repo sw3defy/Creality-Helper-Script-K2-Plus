@@ -13,6 +13,7 @@ import re
 import shutil
 import stat
 import sys
+import time
 
 OWNER = b"stock-first-direct-v1\n"
 
@@ -39,9 +40,23 @@ def _json(core, path, value):
     _write(core, path, core.canonical(value))
 
 
+@contextlib.contextmanager
+def _phase(timings, label):
+    """Collect bounded, in-memory timings without changing transaction handling."""
+    if timings is None:
+        yield
+        return
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        timings[label] = timings.get(label, 0.0) + time.perf_counter() - started
+
+
 class DirectStore:
-    def __init__(self, core, updates, root, runtime):
+    def __init__(self, core, updates, root, runtime, *, timings=None):
         self.core, self.updates, self.root = core, updates, root
+        self.timings = timings
         self.transport = updates.GitStore(core, root, runtime)
         # Git must durably write its objects, index and references as well.
         command = self.transport._command
@@ -410,18 +425,22 @@ class DirectStore:
         before = receipt["components"].get(component)
         if component == "core" and not before and not migrate:
             raise ValueError("Complete the one-time direct Git setup first.")
-        repo, fresh = self._prepare_repo(component)
+        with _phase(self.timings, "Checkout precheck"):
+            repo, fresh = self._prepare_repo(component)
         git = self.transport
         if prepared_empty:
             if (fresh or before or set(os.listdir(repo)) != {".git"} or
                     git._run(repo, "rev-parse", "--verify", "HEAD", check=False) is not None):
                 raise ValueError("The prepared feature checkout is not empty.")
             fresh = True
-        if not fresh and git._run(repo, "status", "--porcelain=v1", "--untracked-files=all", "--ignored"):
-            raise ValueError("The Git checkout has unexpected changes.")
-        git._fetch(repo, release["commit"], initial=fresh)
+        with _phase(self.timings, "Checkout precheck"):
+            if not fresh and git._run(repo, "status", "--porcelain=v1", "--untracked-files=all", "--ignored"):
+                raise ValueError("The Git checkout has unexpected changes.")
+        with _phase(self.timings, "Git fetch"):
+            git._fetch(repo, release["commit"], initial=fresh)
         plan = {}
-        after, selection = self._record(component, release, library, repo, plan=plan)
+        with _phase(self.timings, "Release verification"):
+            after, selection = self._record(component, release, library, repo, plan=plan)
         if before:
             stable = ("bin/stock-first-direct-launch.py", "bin/stock-first-start.sh",
                       "bin/stock-first-menu.sh")
@@ -439,25 +458,28 @@ class DirectStore:
         _json(self.core, self.journal, transaction)
         try:
             # Git changes only the paths needed to fast-forward this checkout.
-            git.checkout(repo, after["commit"], selection, component, initial=fresh, **plan)
-            self._sync_changes(repo, before, after)
-            old_files = {(entry["path"], entry["sha256"]) for entry in
-                         (before or {}).get("files", {}).values()}
-            for entry in after["files"].values():
-                if (entry["path"], entry["sha256"]) in old_files:
-                    continue
-                path = os.path.join(repo, *entry["path"].split("/"))
-                self.core.reject_symlink_components(path)
-                self.core.secure_file(path, None)
-                if self.core.sha256_file(path) != entry["sha256"]:
-                    raise ValueError("A changed Git component failed verification.")
-            git._run(repo, "update-ref", "refs/stock-first/verified", after["commit"])
-            if before:
-                receipt["previous"][component] = before
-            receipt["components"][component] = after
-            _json(self.core, self.receipt_path, receipt)
-            os.unlink(self.journal)
-            self.core._sync_directory(self.root)
+            with _phase(self.timings, "Git objects and checkout"):
+                git.checkout(repo, after["commit"], selection, component, initial=fresh, **plan)
+            with _phase(self.timings, "Storage synchronization"):
+                self._sync_changes(repo, before, after)
+            with _phase(self.timings, "Changed files and receipt"):
+                old_files = {(entry["path"], entry["sha256"]) for entry in
+                             (before or {}).get("files", {}).values()}
+                for entry in after["files"].values():
+                    if (entry["path"], entry["sha256"]) in old_files:
+                        continue
+                    path = os.path.join(repo, *entry["path"].split("/"))
+                    self.core.reject_symlink_components(path)
+                    self.core.secure_file(path, None)
+                    if self.core.sha256_file(path) != entry["sha256"]:
+                        raise ValueError("A changed Git component failed verification.")
+                git._run(repo, "update-ref", "refs/stock-first/verified", after["commit"])
+                if before:
+                    receipt["previous"][component] = before
+                receipt["components"][component] = after
+                _json(self.core, self.receipt_path, receipt)
+                os.unlink(self.journal)
+                self.core._sync_directory(self.root)
         except BaseException:
             # Preserve the journal if the checkout cannot be proven safe.
             self._restore(transaction)
@@ -502,8 +524,10 @@ NATIVE_BOUNDARY = (
 )
 
 
-def native_boundary(core, app_root, expected=None):
+def native_boundary(core, app_root, expected=None, *, with_identity=False):
     """Verify the exact native execution boundary against the approved reference."""
+    if with_identity and expected is not None:
+        raise ValueError("An approved reference is required for firmware identity.")
     relative = "scripts/integrity/stock-integrity-check.py"
     registry = core.load_json_unique(os.path.join(app_root, core.REGISTRY_NAME))
     core.validate_registry_data(registry, app_root, verify_files=False)
@@ -519,12 +543,16 @@ def native_boundary(core, app_root, expected=None):
             core.secure_file(os.path.join(reference, name))
         baseline = checker.approved_baseline(*(os.path.join(reference, name)
                                               for name in core.REFERENCE_FILES[:2]))
+        if with_identity:
+            approved = core._approved_identity_from_data(baseline)
         expected = {path: baseline["firmware"].get(path) for path in NATIVE_BOUNDARY}
         if any(not entry or entry.get("type") != "file" for entry in expected.values()):
             raise ValueError("The approved native execution boundary is incomplete.")
     for path, entry in expected.items():
         if checker.metadata(path) != entry:
             raise ValueError("A protected native execution file differs from its reference: " + path)
+    if with_identity:
+        return expected, approved
     return expected
 
 
@@ -542,11 +570,12 @@ def safety_gate(core, recovery, app_root):
     safe, reason = recovery.evaluate_static_uninstall_status(recovery.query_klipper_status())
     if not safe:
         raise ValueError(reason)
+    boundary, approved = native_boundary(core, app_root, with_identity=True)
     identity = core._live_firmware_identity(app_root, "/", protected_only=True)
-    if identity["build_fingerprint"] != core.load_approved_identity(app_root)["build_fingerprint"]:
+    if identity["build_fingerprint"] != approved["build_fingerprint"]:
         raise ValueError("The native firmware identity differs from the approved reference.")
     core._verified_supported_environment(identity, "/")
-    return native_boundary(core, app_root)
+    return boundary
 
 
 def migrate(core, updates, library, recovery, app_root, registry, runtime, release):
@@ -571,11 +600,12 @@ def migrate(core, updates, library, recovery, app_root, registry, runtime, relea
 
 
 def update(core, updates, library, recovery, app_root, runtime, component, release,
-           rollback=False, refresh=False, was_active=False):
+           rollback=False, refresh=False, was_active=False, timings=None):
     root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
-    store = DirectStore(core, updates, root, runtime)
+    store = DirectStore(core, updates, root, runtime, timings=timings)
     with core.operation_lock(os.path.dirname(app_root)), store.lock():
-        boundary = safety_gate(core, recovery, app_root)
+        with _phase(timings, "Live native pre-check"):
+            boundary = safety_gate(core, recovery, app_root)
         if os.path.lexists(store.refresh_path):
             raise ValueError("Finish the pending feature runtime refresh first.")
         if not rollback and component != "core" and component not in store.receipt()["components"]:
@@ -595,7 +625,8 @@ def update(core, updates, library, recovery, app_root, runtime, component, relea
                 if loader:
                     loader._selection = None
                 try:
-                    native_boundary(core, app_root, boundary)
+                    with _phase(timings, "Live native post-check"):
+                        native_boundary(core, app_root, boundary)
                 except BaseException:
                     store.rollback(component)
                     if loader:

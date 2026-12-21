@@ -3405,3 +3405,8 @@ Two focused Linux tests passed in 0.633 s of test execution. They cover pinned
 fast-forward, rollback, interrupted recovery with a stale index lock, and
 independent feature rollback, plus rejection of changed native code. No physical test ran. HFR remains 2/3 for this
 source-development assignment.
+## Core 0.3.96-dev — focused offline verification
+
+One Linux root fixture passed in 0.010 s. It checks reuse of the verified
+reference for firmware identity and rejects an identity request without that
+reference. No physical test or benchmark ran. The maintenance HFR remains 2/3.

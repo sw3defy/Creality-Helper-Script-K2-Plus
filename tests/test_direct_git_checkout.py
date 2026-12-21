@@ -47,6 +47,30 @@ class DirectCheckoutTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "protected native execution file"):
             direct.native_boundary(core, "/fixture", {"/native/file": {"sha256": "expected"}})
 
+    def test_native_identity_uses_verified_reference(self):
+        direct = module("direct_reference_test", "scripts/stock-first-direct.py")
+        entry = {"path": "scripts/integrity/stock-integrity-check.py"}
+        registry = {"features": {"core": {"owned_paths": [entry]}}}
+        files = {path: {"type": "file"} for path in direct.NATIVE_BOUNDARY}
+        baseline = {"firmware": files}
+        approved = {"build_fingerprint": "fixture"}
+        checker = types.SimpleNamespace(
+            approved_baseline=mock.Mock(return_value=baseline), metadata=files.__getitem__)
+        core = types.SimpleNamespace(
+            REGISTRY_NAME="registry", CORE_FEATURE_ID="core", APPROVED_DIR="references",
+            REFERENCE_FILES=("baseline.json", "baseline.sha256"),
+            load_json_unique=lambda _path: registry, validate_registry_data=lambda *a, **k: None,
+            _registry_entry=lambda *_args: entry, _import_module=lambda *_args: checker,
+            secure_file=lambda _path: None,
+            _approved_identity_from_data=mock.Mock(return_value=approved))
+        boundary, identity = direct.native_boundary(core, "/fixture", with_identity=True)
+        self.assertEqual(boundary, files)
+        self.assertEqual(identity, approved)
+        checker.approved_baseline.assert_called_once()
+        core._approved_identity_from_data.assert_called_once_with(baseline)
+        with self.assertRaisesRegex(ValueError, "approved reference"):
+            direct.native_boundary(core, "/fixture", files, with_identity=True)
+
     def test_fast_forward_rollback_and_interrupted_recovery(self):
         core = module("direct_test_core", "scripts/stock-first-bootstrap.py")
         git_updates = module("direct_test_git", "scripts/stock-first-git-updates.py")

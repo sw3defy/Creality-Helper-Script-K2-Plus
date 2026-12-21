@@ -1,3 +1,15 @@
+# Handover — Codex direct Git performance correction in progress
+
+- Writer slot claimed by Codex on `development/stock-first` at
+  `17c5680069ce7cefa68f69fd83473eb95749e898`.
+- Offline work only. Installed baseline is 0.3.95-dev / Recovery v96.
+  No printer contact, deployment, repeated tests or hardware actions.
+- Review confirmed duplicate approved-reference and selected-module reads.
+  Preserve native checks and independent recovery; add lightweight phase timings
+  where the existing 51.075 s evidence cannot isolate costs.
+
+---
+
 # Handover — Core 0.3.95-dev direct Git update completed
 
 - Writer slot released on `development/stock-first`. The authorized source

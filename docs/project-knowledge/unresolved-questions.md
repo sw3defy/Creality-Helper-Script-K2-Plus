@@ -2144,3 +2144,9 @@ The v96 candidate needs separate physical authorization. Target migration and
 subsequent Git update timing remain unmeasured. An installed feature whose
 source differs from the bundled baseline is blocked until an exact verified
 baseline can be established. See [the design](../direct-git-execution.md).
+## Core 0.3.96-dev — release boundary
+
+The candidate's physical update time is unknown. The last installed result
+failed 30 s. Public installation remains disabled pending owner review.
+Previously gated external pairing, live private backup, normal-print Timelapse
+export, native HelixScreen and physical uninstall/restore remain outstanding.
