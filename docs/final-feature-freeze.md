@@ -1,5 +1,19 @@
 # v1.0.0 feature freeze
 
+## Published candidate
+
+[Core 0.3.103-dev / v96](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.103-dev)
+is pinned to `94f5167572c3bfddeb41d2f88903c67e8b45192f`. The consolidated component
+digest is `c0b95774a6ea8366b6745fb866d570c7c347a652f943a27f846e6f31043bab24`.
+The generated manifest archive is 445,268 bytes with SHA-256
+`dac0152bf682710c2da21cb16e2ef018f2d331939b4c78ec792b0f958b02edfd`.
+The release is Git-only and has no installer archive asset. The three changed
+component tags point to the same source commit.
+
+[Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51019890087)
+passed. [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51020310283)
+passed. The full regression job was skipped.
+
 Core 0.3.103-dev / Recovery v96 is the consolidated offline candidate. The
 owner-reported installed baseline remains 0.3.99-dev / v96. Direct Git is the
 update mechanism. The public installer remains disabled. No printer connection,

@@ -2,6 +2,11 @@
 
 ## Final feature paths — 22 December 2026
 
+[Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51019890087)
+passed for source `94f5167572c3bfddeb41d2f88903c67e8b45192f`; the full
+regression job was skipped. [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51020310283)
+passed.
+
 Four focused Linux synthetic checks passed for exact advanced registrations,
 mesh coordinates, graph rendering, response-only restoration, native source
 planning and rollback. Release manifests are checked by essential CI. No full

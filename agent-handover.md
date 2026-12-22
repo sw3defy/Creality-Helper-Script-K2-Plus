@@ -1,13 +1,23 @@
-# Active writer — Codex final feature completion, 22 December 2026
+# Closeout — Codex final feature freeze, 22 December 2026
 
-- Writer: Codex. Branch `development/stock-first`, starting HEAD
-  `8466d2c947677d4641f52bdd4b4810c8b5f25bd3`. Clean and matched origin.
-- Scope: offline implementation of the owner-approved advanced macros and
-  restoration/recovery work, final interface and documentation. No printer
-  contact, hardware actions, native service changes or public installation.
-- Next action: inspect existing integration and recovery boundaries, implement
-  the approved scope, run focused checks and publish. HFR remains 2/3 pending a
-  completed test assignment. Home-Z hold remains active.
+- Writer slot released on publication of this closeout. Branch
+  `development/stock-first`; source candidate
+  `94f5167572c3bfddeb41d2f88903c67e8b45192f`. The branch contains the
+  source and this documentation-only closeout.
+- Core 0.3.103-dev / Recovery v96 is published as a Git-only development
+  candidate. The owner-reported installed baseline remains 0.3.99-dev / v96.
+  The advanced-macros 1.0.0, input-shapers 2.1.0 and config-restore 1.1.0
+  component tags point to the same candidate commit.
+- [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51019890087)
+  passed; full regression was skipped. Four focused Linux checks passed.
+  [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51020310283)
+  passed. GitHub Wiki published at `d889f8bdde665fef4d727e65c05ad8f9036a0769`.
+- The main-branch README was synchronized through [PR 53](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/53), merged as 4670c3da2a966a38060ec3802b5276989d7460d8.
+- No printer contact, hardware operations, native service changes or public
+  installation occurred. No running transaction remains. HFR stays 2/3.
+- Next action: owner review and separate authorization of the bounded physical
+  acceptance. Home-Z remains held. Do not enable the public installer or
+  publish a stable asset.
 
 ---
 # Closeout — Codex advanced macro assessment, 21 December 2026
