@@ -1,3 +1,7 @@
+## Final acceptance still pending
+
+The installed direct updater rejects a changed recovery version. The corrected candidate is intended for fresh bootstrap following managed uninstall. Stock Mode still requires verified CFS mechanical inactivity. Physical calibration, external accounts and native restoration remain separately gated. [Register](../v105-physical-acceptance.md).
+
 # Advanced macro proposals — 21 December 2026
 
 ## Final physical acceptance recovery gates

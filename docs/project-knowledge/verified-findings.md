@@ -1,3 +1,7 @@
+## Timelapse shutdown evidence — 22 December 2026
+
+A targeted physical trace identified the installed v99 immediate process-exit check after a successful procd stop. Rollback restored the prior active state. A focused offline test covers delayed exit and deadline failure in v105. No hardware command was issued. [Acceptance register](../v105-physical-acceptance.md).
+
 # Final acceptance observations — 22 December 2026
 
 The owner reports successful prints without recurring homing faults. This is

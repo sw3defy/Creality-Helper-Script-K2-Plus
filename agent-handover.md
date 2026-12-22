@@ -1,3 +1,11 @@
+# Active writer - Codex final physical acceptance
+
+- Branch development/stock-first, clean HEAD 2bc447251a663e3bbed12eafd9bfe7d1b9930309 matched origin.
+- Owner explicitly approved registered nginx restoration and reload, owned webcam removal, and Fluidd mount restoration with registered rollback. No hardware operations or native service restarts.
+- Continue guarded acceptance; stop on failed checks. HFR 2/3.
+
+---
+
 # Handover — Codex final acceptance, 22 December 2026
 
 - Writer slot released on publication. Branch `development/stock-first`,

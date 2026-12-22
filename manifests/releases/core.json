@@ -1,7 +1,7 @@
 {
-  "archive": "core-0.3.104-dev.zip",
-  "archive_sha256": "cd05efd9633a5bb1ef39895ff49df145477f347848f64cb9c4f8498129cc1dbd",
-  "archive_size": 447050,
+  "archive": "core-0.3.105-dev.zip",
+  "archive_sha256": "58dc65b3394bcb1b98bf3b63400891e78519a9c20aaf8b70ff5e73ebaa6d46bd",
+  "archive_size": 447113,
   "component": "core",
   "files": {
     "development-install.sh": "712dea1d3791c28145268d2a19a5f14760815d4a3c916b9c40182d858381a933",
@@ -23,7 +23,7 @@
     "scripts/integrity/stock-baseline.py": "e24c7a9adb67154af3ce3896474488050efa71762a27527e606b11b11493c9e7",
     "scripts/integrity/stock-integrity-check.py": "3d201107ca8980c6cbc9fd7bc3e3b2533e81cca6e49ee46bebb9570c861ebb68",
     "scripts/stock-first-backup-formats.py": "0bb2f72aa5287f26260647f08b28d3f5182cd061cb022eca4e11dfc8f014c6ab",
-    "scripts/stock-first-bootstrap.py": "3903e6a3e37ff72d0cbab08095ac798adb1f79f5d27b0339f3e793bb3eacd922",
+    "scripts/stock-first-bootstrap.py": "c956f0d32fac2f5303569bb151572ad3e46b96b24cbcff1faee2bb128f687fdd",
     "scripts/stock-first-companion-package.py": "effff3982d6f35f7518d202edf1d2a577563c682d9226068f4710833aac038ca",
     "scripts/stock-first-companion-runner.py": "6f9e8a37948d4a32ce00fce4f21045e1fd90c5703788e94d3599dd3c9ce4dd19",
     "scripts/stock-first-companions.py": "8afe6ef1c195a18fd17f21d12f96a42066ac2a80492186023a4a1f96446de25d",
@@ -35,7 +35,7 @@
     "scripts/stock-first-direct-uninstall.py": "4a33988655fe440ef1f24bfb8f2fbc2d50d9f07dd362925083223045a2354f71",
     "scripts/stock-first-direct.py": "f74b3bcef2f89aef089fcb5ad4214c12cb9fd5b8ea5fa3087bb38167ed6525d9",
     "scripts/stock-first-entware.py": "2d39d0483d05dae3bf5e4b5f14d2336eeb4fbf6022655a5f3a2afd61e36cea9d",
-    "scripts/stock-first-feature-service.py": "a456180150ae9566297f588a6ecd4e6f5467bfa014a8afd400f8bdf9aa4868a3",
+    "scripts/stock-first-feature-service.py": "2bcf385cff9b3c4f44accbc8a93442e06d71c25830c4113a127dc8878f6e8a59",
     "scripts/stock-first-git-backup.py": "4a2bd81f4b011785f9f55132c041dc0db3acbf35bfd3ef5853f81ffe2a568431",
     "scripts/stock-first-git-runtime.py": "a04994b4df415207d8fdbc87e8737fd67c196d5df49cd4e34891e0f4667acde8",
     "scripts/stock-first-git-updates.py": "2a8a47135323a7e5dcc08fd6f04bba64a1539d9622bd7102292edb798805ae12",
@@ -62,5 +62,5 @@
   "minimum_core": null,
   "requires": [],
   "schema": 1,
-  "version": "0.3.104-dev"
+  "version": "0.3.105-dev"
 }

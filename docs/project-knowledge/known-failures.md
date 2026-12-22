@@ -1,3 +1,7 @@
+## Timelapse asynchronous shutdown — 22 December 2026
+
+The installed v99 menu observed the exact Timelapse process after procd stop and triggered guarded rollback. The diagnostic returned to the ready menu in 413.659 s. Read-only follow-up found the prior active state and no pending journal. The v105 source uses the existing bounded shutdown wait before the original process guard. Physical acceptance is pending. See [the register](../v105-physical-acceptance.md).
+
 ## Final physical acceptance — installed lifecycle observations
 
 The standalone Timelapse disable did not return to the menu within the

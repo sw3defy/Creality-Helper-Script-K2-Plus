@@ -2022,6 +2022,10 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
                     _report_procd_timing(
                         recovery_manager, "camera process shutdown",
                         time.perf_counter() - stopped_started)
+            elif FEATURE_ID == "timelapse-standalone":
+                # procd stop is asynchronous; retain the exact process check
+                # until the supervised server has actually exited.
+                _wait_procd_stopped(app_root)
             else:
                 _verify_procd_stopped(app_root)
             if FEATURE_ID == "fluidd" and feature.get("presentation"):
@@ -2670,20 +2674,24 @@ def _github_processes(app_root, include_supervisor=False, proc_root="/proc"):
     return matches
 
 
-def _wait_camera_procd_stopped(app_root, *, clock=time.monotonic,
-                               sleep_fn=time.sleep):
-    """Wait for procd's asynchronous stop, then verify exact process/listener absence."""
+def _wait_procd_stopped(app_root, *, clock=time.monotonic, sleep_fn=time.sleep):
+    """Wait for the exact supervised process to exit after asynchronous stop."""
     deadline = clock() + PROCD_TERM_TIMEOUT
     while True:
         matches = _find_processes(
             app_root, None, procd=True, verify_executable_content=False)
-        if not matches and camera_ports_available():
+        if not matches and (FEATURE_ID != "camera" or camera_ports_available()):
             return True
         remaining = deadline - clock()
         if remaining <= 0:
-            raise FeatureError(
-                "The owned Camera Support process or listener remains after procd stop")
+            raise FeatureError("The owned {} process or listener remains after procd stop".format(
+                FEATURE_LABEL))
         sleep_fn(min(0.25, remaining))
+
+
+def _wait_camera_procd_stopped(app_root, *, clock=time.monotonic,
+                               sleep_fn=time.sleep):
+    return _wait_procd_stopped(app_root, clock=clock, sleep_fn=sleep_fn)
 
 
 def probe_health(port, package_sha256, timeout=1.0, opener=None):
