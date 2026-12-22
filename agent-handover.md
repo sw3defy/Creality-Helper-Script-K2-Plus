@@ -2888,3 +2888,16 @@ The Codex writer slot is active.
 
 - Writer: Codex. Branch `development/stock-first`, starting at `ba0029156b3c3fe16ae72a390bf4f5fb36ee7dac`; clean worktree.
 - Offline interface finalization only. No printer contact, physical tests, public asset rebuild or installer activation. HFR remains 2/3.
+
+# Active writer — Codex, managed uninstall recovery
+
+- Branch development/stock-first, starting candidate eeaa3137e59e8e92c6712aa22629427ce324953d.
+- The installed v99 uninstall is interrupted at a durable journal cursor. All
+  add-ons are disabled; the stock reference and independent v96 recovery
+  remain. No hardware commands were issued.
+- The narrowly scoped resume tool and four focused synthetic tests are being
+  published before use. The tool preserves the original recovery guards and
+  uses the already prepared exact Git cleanup plan.
+- Next action: resume guarded uninstall, verify stock, then fresh bootstrap of
+  the corrected v105 candidate. Preserve user data and keep native changes
+  separately gated. HFR remains 2/3 until a completed test assignment.

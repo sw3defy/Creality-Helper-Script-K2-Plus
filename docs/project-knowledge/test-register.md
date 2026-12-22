@@ -3562,3 +3562,13 @@ activity remained unknown. No transaction was
 pending. Active Timelapse requires the strict CFS gate before its native
 Moonraker restoration and restart. No mutation or complete stock audit ran.
 This interrupted assignment does not advance HFR.
+
+## Final acceptance — interrupted uninstall recovery
+
+The installed Timelapse, Camera and Fluidd disables completed, with timings in
+the [physical register](../v105-physical-acceptance.md). Mainsail evidence was
+reused. The original Complete Uninstall was interrupted at its durable cursor
+after journal write amplification was observed. Four focused synthetic checks
+of bounded recovery, transaction binding and unknown/changed file rejection
+passed on Linux. No full regression ran. HFR remains 2/3 while the assignment
+is incomplete.

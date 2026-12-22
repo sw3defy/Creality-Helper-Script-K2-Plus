@@ -2519,3 +2519,12 @@ against those limits. No further performance cycle is requested.
 ## Interface finalization — offline review
 
 The earlier v1.0.0 draft contains the previous interface and is superseded for review. The draft remains disabled; the revised interface has no physical acceptance evidence.
+
+## Complete Uninstall journal amplification
+
+The observed v99 uninstall rewrote the full schema-2 journal twice per owned
+file. With 4,289 entries and a 2.23 MB journal, this would write roughly 19 GB
+of journal data. The operation was stopped at a durable cursor. The scoped
+resume tool batches journal checkpoints while retaining exact ownership,
+native and stock checks and the independent recovery bundle. Its synthetic
+interruption and rejection checks passed. Physical completion remains pending.

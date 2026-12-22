@@ -60,3 +60,20 @@ remain unchanged. Do not mark an offline result as physical acceptance.
 All pending entries have unmeasured times. Native preservation, progress and
 functional results are recorded only for operations actually observed. See the
 previous register for historical evidence and actual installed-version details.
+## Managed uninstall recovery
+
+The owner-approved camera and Fluidd route restorations completed through their
+guarded lifecycle operations. Camera disable took 95.417 s through the ready
+menu, Fluidd 55.164 s, and the earlier Mainsail disable 43.222 s. The Timelapse
+disable completed with a process-local bounded shutdown wait and the original
+guard, taking 24.791 s internally and 47.157 s externally without a menu return.
+These exceed the 15 s feature limit. The source correction is included in v105.
+
+Complete Uninstall passed its initial native, ownership, recovery and stock
+checks, then exposed a journal scalability defect. The original implementation
+rewrote a 2.23 MB journal twice for each of 4,289 registered files. It was
+interrupted at a durable cursor to avoid excessive writes. A narrowly scoped
+resume tool retains the original journal and checks, with a durable sidecar
+covering at most 128 registered unlinks. The independent recovery bundle and
+registered Git cleanup remain required. Physical completion is recorded
+separately when observed. Four synthetic focused checks passed offline.
