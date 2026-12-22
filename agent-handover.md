@@ -1,3 +1,15 @@
+# Active writer - Codex final physical acceptance preparation, 22 December 2026
+
+- Writer: Codex. Branch development/stock-first, starting HEAD
+  80545e51fef8313db875ef87811a56b48ae8ef65; clean and matched origin.
+- Scope: implement measured progress display, publish one development candidate,
+  then bounded physical acceptance only after the required live gates and
+  separate destructive/native confirmations. No public installer activation.
+- No transaction is active. Home-Z and other hardware holds remain in force.
+- Next action: inspect existing progress events and implement the shared display.
+
+---
+
 # Closeout — Codex final feature freeze, 22 December 2026
 
 - Writer slot released on publication of this closeout. Branch

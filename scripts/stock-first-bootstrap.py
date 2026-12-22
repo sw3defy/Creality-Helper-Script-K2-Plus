@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.103-dev"
+APP_VERSION = "0.3.104-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -2034,7 +2034,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v96"
+RECOVERY_STORE = "approved-recovery-v97"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-direct.py", "scripts/stock-first-git-updates.py",
@@ -5362,12 +5362,16 @@ def bootstrap(source_root, udisk_root, consent_provider=None, system_root="/",
     logger = ui_module.DiagnosticLogger(_diagnostic_root(udisk_root))
     try:
         with operation_lock(udisk_root):
-            return _bootstrap_locked(source_root, udisk_root, consent_provider,
-                                     system_root, staged_checker, startup_checker,
-                                     preflight, ui, logger, update,
-                                     update_confirmation, post_install_checker,
-                                     incoming_checker, reference_confirmation,
-                                     expected_component_digest)
+            args = (source_root, udisk_root, consent_provider,
+                    system_root, staged_checker, startup_checker,
+                    preflight, ui, logger, update, update_confirmation,
+                    post_install_checker, incoming_checker, reference_confirmation,
+                    expected_component_digest)
+            perform = getattr(ui, "perform", None)
+            if callable(perform):
+                return perform("Update Helper Script" if update else "Install Helper Script",
+                               _bootstrap_locked, *args)
+            return _bootstrap_locked(*args)
     finally:
         logger.close()
 
@@ -5610,6 +5614,8 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                 )
             ui.status("OK", "Stock reference candidate validated and published in staging.")
 
+        checkpoint = getattr(ui, "operation_checkpoint", lambda *_args: None)
+        checkpoint(1, "Stock reference prepared and validated")
         registry = _registry_for_core(stage)
         validate_registry_data(registry, stage)
         registry_path = os.path.join(stage, REGISTRY_NAME)
@@ -5620,6 +5626,7 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
 
         generator._rename_noreplace(stage, install)
         published = True
+        checkpoint(2, "Owned installation published")
         secure_directory(install, exact_mode=0o700)
         validate_registry(os.path.join(install, REGISTRY_NAME), install)
         post_check = post_install_checker or (lambda path: run_checker(path, print_output=False))
@@ -5642,6 +5649,7 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
                 {"result": "verified", "version": APP_VERSION},
                 reference_result.get("firmware_identity_sha256")):
             raise RuntimeError("The verified core installation could not be recorded in the private history.")
+        checkpoint(3, "Native protection and independent recovery verified")
         if logger:
             logger.record("installation_succeeded", {
                 "elapsed_seconds": elapsed,

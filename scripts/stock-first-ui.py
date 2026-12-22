@@ -217,6 +217,7 @@ class TerminalUI:
         self._menu_output = None
         self.last_menu_ready_at = None
         self.menu_refresh = None
+        self._operation_task = None
 
     def _write(self, text):
         if self._menu_output is not None:
@@ -256,16 +257,73 @@ class TerminalUI:
         except (EOFError, KeyboardInterrupt):
             self.line()
 
+    def _draw_operation(self, phase, percent):
+        task = self._operation_task
+        if task is None:
+            return
+        width = max(6, min(20, self.width - 12))
+        filled = min(width, int(width * percent / 100))
+        full, empty = ("\u2588", "\u2591") if self.unicode else ("#", "-")
+        self.line(task["title"].upper(), CYAN)
+        self.line(phase)
+        self.line("[{}{}] {}%".format(full * filled, empty * (width - filled), percent),
+                  GREEN if percent == 100 else WHITE)
+
+    def operation_checkpoint(self, completed, phase):
+        """Report completed transaction stages, never elapsed-time estimates."""
+        task = self._operation_task
+        if task is None or type(completed) is not int or not 1 <= completed <= 3:
+            return
+        if completed <= task["stage"]:
+            return
+        task["stage"] = completed
+        self._draw_operation(phase, completed * 25)
+
+    def perform(self, title, callback, *args, **kwargs):
+        """Track an operation whose return value confirms successful completion."""
+        if self._operation_task is not None:
+            return callback(*args, **kwargs)
+        self._operation_task = {"title": str(title), "stage": 0}
+        self._draw_operation("Preparing operation", 0)
+        try:
+            result = callback(*args, **kwargs)
+            if result is False or result is None:
+                self._draw_operation("Stopped or cancelled; completion not verified",
+                                     self._operation_task["stage"] * 25)
+            else:
+                self._draw_operation("Required steps completed and verified", 100)
+            return result
+        except BaseException:
+            self._draw_operation("Operation stopped; check the reported recovery state",
+                                 self._operation_task["stage"] * 25)
+            raise
+        finally:
+            self._operation_task = None
+
     def progress(self, message):
-        self.status("INFO", message)
+        task = self._operation_task
+        if task is not None and not str(message).startswith("[TIME]"):
+            self._draw_operation(str(message).rstrip("."), task["stage"] * 25)
+        else:
+            self.status("INFO", message)
 
     def operation_progress(self, operation, component, stage, *, elapsed=0.0,
                            completed=None, total=None, bytes_done=None,
                            bytes_total=None, speed=None, finished=False):
         """Show measured progress; never invent completion percentages."""
         parts = [str(operation), str(component), str(stage)]
+        if self._operation_task is not None:
+            # Counts describe the current stage, not completion of the transaction.
+            if type(completed) is int and type(total) is int and total > 0:
+                parts.append("Stage files: {} / {}".format(completed, total))
+            if type(bytes_done) is int and type(bytes_total) is int:
+                parts.append("Bytes: {} / {}".format(bytes_done, bytes_total))
+            if speed is not None:
+                parts.append("Speed: {:.1f} MB/s".format(max(0.0, float(speed)) / (1024 * 1024)))
+            self.progress(" | ".join(parts))
+            return
         if (type(completed) is int and type(total) is int and total > 0):
-            percent = max(0, min(100 if finished else 99,
+            percent = max(0, min(99,
                                  int(completed * 100 / total)))
             width = 20
             filled = min(width, int(percent * width / 100))

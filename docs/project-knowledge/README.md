@@ -1,5 +1,11 @@
 # Stock First policy and macro review
 
+## Final acceptance preparation
+
+Core 0.3.104-dev / Recovery v97 adds shared operation progress while retaining
+the frozen 23-option menu. See the [acceptance register](../v104-physical-acceptance.md)
+for the candidate and the distinction between historical and physical evidence.
+
 ## Consolidated feature freeze — 22 December 2026
 
 The [0.3.103-dev / v96 candidate](../final-feature-freeze.md) implements

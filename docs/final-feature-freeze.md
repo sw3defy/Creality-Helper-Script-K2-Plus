@@ -1,5 +1,13 @@
 # v1.0.0 feature freeze
 
+## Progress-display candidate
+
+Core 0.3.104-dev / Recovery v97 retains the frozen 23 options and direct Git
+architecture. The shared display reports completed stages and measured file
+counts, with 100% reserved for successful completion. The
+[physical register](v104-physical-acceptance.md) records acceptance separately.
+The public installer remains disabled.
+
 ## Published candidate
 
 [Core 0.3.103-dev / v96](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.103-dev)

@@ -705,6 +705,9 @@ class RecoveryManager:
             raise RecoveryError(reason)
         return registry
 
+    def _checkpoint(self, stage, message):
+        getattr(self.ui, "operation_checkpoint", lambda *_args: None)(stage, message)
+
     def _progress(self, message):
         reporter = getattr(self.ui, "progress", None)
         if callable(reporter):
@@ -961,6 +964,7 @@ class RecoveryManager:
                                                              "mode": "revert-to-stock"}):
                 raise RecoveryError("The Revert operation could not be recorded in private history.")
             operation_started = time.monotonic()
+            self._checkpoint(1, "Recovery prerequisites verified")
             for index, (feature_id, feature) in enumerate(active):
                 self._progress("Disabling registered {} feature...".format(feature_id))
                 if feature_id == "timelapse":
@@ -1029,11 +1033,13 @@ class RecoveryManager:
                     self.app_root, False)
                 if isinstance(saved, dict):
                     camera["webcam"] = saved
+            self._checkpoint(2, "Owned add-ons disabled")
             self._verify_postconditions()
             if not self._record_library_event("recovery", {"state": "verified",
                                                              "mode": "revert-to-stock"}):
                 raise RecoveryError("Revert verification could not be recorded in private history.")
             self._clear_lifecycle_journal()
+            self._checkpoint(3, "Native recovery checks completed")
             self.ui.final_result(
                 "Stock recovery verified",
                 "All registered optional features are disabled; native Creality files and settings were preserved.",
@@ -1082,6 +1088,7 @@ class RecoveryManager:
             if not self._record_library_event("recovery", {"state": "started",
                                                              "mode": "complete-uninstall"}):
                 raise RecoveryError("The uninstall operation could not be recorded in private history.")
+            self._checkpoint(1, "Independent recovery and uninstall prerequisites verified")
             return self._begin_uninstall(registry, bundle, manifest, fault_hook)
 
     def _validate_camera_webcam_removal_journal(self):
@@ -1212,6 +1219,7 @@ class RecoveryManager:
                 return True
             if not (confirm or self.ui.confirm)("Update the changed owned components of '{}'?".format(feature_id)):
                 return False
+            self._checkpoint(1, "Feature prerequisites and ownership verified")
             stage = tempfile.mkdtemp(prefix=".stock-first-feature-", dir=self.udisk_root)
             journal_path = os.path.join(self.udisk_root, core.FEATURE_UPDATE_JOURNAL)
             journal_created = False
@@ -1266,6 +1274,7 @@ class RecoveryManager:
                         phase_hook("component-published")
                 os.replace(os.path.join(stage, "registry.publish"), prior_path)
                 core._sync_directory(self.app_root)
+                self._checkpoint(2, "Owned components published")
                 core._sync_directory(stage)
                 if phase_hook:
                     phase_hook("registry-published")
@@ -1277,6 +1286,7 @@ class RecoveryManager:
                 core._verify_component_stage(stage, old, new, changed, journal)
                 core._clear_core_update_journal(journal_path)
                 journal_created = False
+                self._checkpoint(3, "Feature verification and journal completion finished")
                 return True
             finally:
                 if not journal_created and not os.path.lexists(journal_path) and os.path.isdir(stage):
@@ -1365,6 +1375,7 @@ class RecoveryManager:
             if not (confirm or self.ui.confirm)(
                     "{} the dormant optional feature '{}'?".format(action.capitalize(), feature_id)):
                 return False
+            self._checkpoint(1, "Feature prerequisites and recovery verified")
             stage = tempfile.mkdtemp(prefix=".stock-first-feature-", dir=self.udisk_root)
             journal_path = os.path.join(self.udisk_root, core.FEATURE_UPDATE_JOURNAL)
             journal_created = False
@@ -1540,6 +1551,7 @@ class RecoveryManager:
                     os.fsync(output.fileno())
                 os.replace(registry_publish, prior_registry_path)
                 core._sync_directory(self.app_root)
+                self._checkpoint(2, "Owned feature and registry published")
                 if phase_hook:
                     phase_hook("registry-published")
                 if fault_hook:
@@ -1564,6 +1576,7 @@ class RecoveryManager:
                     raise RecoveryError("The optional feature transaction could not be recorded.")
                 core._clear_core_update_journal(journal_path)
                 journal_created = False
+                self._checkpoint(3, "Feature and native checks completed")
                 if verified_output is not None and prepared_stamps is not None:
                     verified_output.update(feature_id=feature_id, registry=replacement,
                                            stamps=prepared_stamps, mount=prepared_mount)
@@ -1903,6 +1916,7 @@ class RecoveryManager:
                 last_progress = now
         journal["phase"] = "verifying"
         self._write_journal(journal)
+        self._checkpoint(2, "Registered Helper Script files removed")
         self._progress("Verifying stock integrity after removal...")
         if self._run_checker_bundle(bundle) != 0:
             raise RecoveryError("Post-recovery stock integrity verification failed.")
@@ -1948,6 +1962,7 @@ class RecoveryManager:
             raise RecoveryError("The completed uninstall could not be recorded in private history.")
         os.unlink(self.journal_path)
         self.bootstrap._sync_directory(self.udisk_root)
+        self._checkpoint(3, "Stock integrity and native readiness verified")
         if callable(reporter):
             reporter("Complete Uninstall", "Helper Script",
                      "Stock integrity and native services verified",
@@ -2370,8 +2385,8 @@ def run(app_root, ui=None, **kwargs):
     bootstrap = kwargs.pop("bootstrap_module", None) or _load_bootstrap(app_root)
     ui = ui or bootstrap._load_ui(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__)))).TerminalUI()
-    return RecoveryManager(app_root, ui, bootstrap_module=bootstrap,
-                           **kwargs).run()
+    manager = RecoveryManager(app_root, ui, bootstrap_module=bootstrap, **kwargs)
+    return ui.perform("Resume Stock First recovery", manager.run)
 
 
 def main(argv=None):
@@ -2411,7 +2426,8 @@ def main(argv=None):
                     raise RecoveryError("The independent stock integrity checker did not pass.")
                 print("Independent recovery and approved stock integrity verified.")
                 return 0
-            return 0 if manager.run(independent_root=independent) else 1
+            return 0 if manager.ui.perform("Resume Stock First recovery", manager.run,
+                                           independent_root=independent) else 1
         return 0 if run(args.app_root) else 1
     except (RuntimeError, OSError, ValueError, KeyError, TypeError) as error:
         print("Recovery could not be verified; no stock files were changed.",

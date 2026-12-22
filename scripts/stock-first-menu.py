@@ -748,9 +748,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                     manager = recovery.RecoveryManager(
                         app_root, ui, bootstrap_module=bootstrap)
                     if choice == 31:
-                        manager.revert_to_stock()
+                        ui.perform("Disable All Add-ons - Stock Mode", manager.revert_to_stock)
                     else:
-                        _uninstall_direct(manager, app_root, bootstrap)
+                        ui.perform("Complete Uninstall", _uninstall_direct, manager, app_root, bootstrap)
                 except Exception as error:
                     try:
                         if manager is not None:
@@ -895,7 +895,7 @@ def _install_pinned_frontend(ui, app_root, bootstrap, registry, service, feature
     library = _modular_library(app_root, bootstrap, registry)
     with library.official_payload(app_root, bootstrap, feature, profile["version"],
                                   profile["package_sha256"]) as path:
-        return lifecycle.install_and_activate(path, confirm=lambda _message: True, **kwargs)
+        return ui.perform('Install and activate managed feature', lifecycle.install_and_activate, path, confirm=lambda _message: True, **kwargs)
 
 
 def _git_update_runtime(ui, app_root, bootstrap, registry, manager):
@@ -909,7 +909,7 @@ def _git_update_runtime(ui, app_root, bootstrap, registry, manager):
         return None, registry
     entware = _verified_core_component(app_root, bootstrap, registry,
                                        "scripts/stock-first-entware.py")
-    if not runtime.install(manager, bootstrap, entware):
+    if not ui.perform("Install private Git runtime", runtime.install, manager, bootstrap, entware):
         return None, registry
     registry = _read_managed_registry(app_root, bootstrap)
     selected = runtime.installed(bootstrap, app_root, registry)
@@ -970,8 +970,9 @@ def _direct_action(ui, app_root, bootstrap, registry):
             runtime, registry = _git_update_runtime(
                 ui, app_root, bootstrap, registry,
                 recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap))
-            if runtime and direct.migrate(bootstrap, updates, library, recovery, app_root,
-                                          registry, runtime, release):
+            if runtime and ui.perform("Initialize direct Git updates", direct.migrate,
+                                      bootstrap, updates, library, recovery, app_root,
+                                      registry, runtime, release):
                 _restart_direct(app_root, ui)
             return
         root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
@@ -1040,21 +1041,24 @@ def _direct_action(ui, app_root, bootstrap, registry):
                    runtime_feature in registry["features"])
         timings = {}
         started = time.perf_counter()
-        try:
-            result = direct.update(bootstrap, updates, library, recovery, app_root, runtime,
-                                   component, release, rollback=choice == "3", refresh=refresh,
-                                   was_active=refresh and registry["features"][runtime_feature]["transaction_state"] == "active",
-                                   timings=timings)
-        finally:
-            total = time.perf_counter() - started
-            for label, elapsed in timings.items():
-                ui.progress("[TIME] {}: {:.3f}s".format(label, elapsed))
-            ui.progress("[TIME] Transaction overhead: {:.3f}s".format(
-                max(0.0, total - sum(timings.values()))))
-        if result:
-            if refresh:
+        def apply_selected():
+            try:
+                result = direct.update(bootstrap, updates, library, recovery, app_root, runtime,
+                                       component, release, rollback=choice == "3", refresh=refresh,
+                                       was_active=refresh and registry["features"][runtime_feature]["transaction_state"] == "active",
+                                       timings=timings, progress=ui)
+            finally:
+                total = time.perf_counter() - started
+                for label, elapsed in timings.items():
+                    ui.progress("[TIME] {}: {:.3f}s".format(label, elapsed))
+                ui.progress("[TIME] Transaction overhead: {:.3f}s".format(
+                    max(0.0, total - sum(timings.values()))))
+            if result and refresh:
                 pending = direct.pending_refresh(bootstrap, root)
                 _refresh_direct_feature(ui, app_root, bootstrap, direct, pending)
+            return result
+        result = ui.perform(("Roll back " if choice == "3" else "Update ") + component, apply_selected)
+        if result:
             ui.status("OK", "The selected Git revision is active.")
             _restart_direct(app_root, ui)
     except (OSError, ValueError, RuntimeError) as error:
@@ -1136,7 +1140,7 @@ def _refresh_direct_feature(ui, app_root, bootstrap, direct, pending):
                     active = feature["transaction_state"] == "active"
                     if active and not service.disable_procd(app_root, manager, confirm=lambda _message: True):
                         raise ValueError("The selected camera service could not be stopped.")
-                    if not manager.transact_feature_components("camera", files, version=feature["version"],
+                    if not ui.perform("Update owned feature components", manager.transact_feature_components, "camera", files, version=feature["version"],
                                                                confirm=lambda _message: True):
                         raise ValueError("The selected camera runtime update did not complete.")
                     if active and not service.activate_procd(app_root, manager, confirm=lambda _message: True):
@@ -1166,12 +1170,12 @@ def _refresh_direct_feature(ui, app_root, bootstrap, direct, pending):
                 with service.feature_profile(feature_id):
                     lifecycle = service.FluiddLifecycle(app_root, manager)
                     active = feature["transaction_state"] == "active"
-                    if active and not lifecycle.disable(confirm=lambda _message: True):
+                    if active and not ui.perform('Disable managed feature', lifecycle.disable, confirm=lambda _message: True):
                         raise ValueError("The selected feature could not be disabled.")
-                    if not manager.transact_feature_components(feature_id, files, version=feature["version"],
+                    if not ui.perform("Update owned feature components", manager.transact_feature_components, feature_id, files, version=feature["version"],
                                                                confirm=lambda _message: True):
                         raise ValueError("The selected runtime update did not complete.")
-                    if active and not lifecycle.activate(confirm=lambda _message: True):
+                    if active and not ui.perform('Activate managed feature', lifecycle.activate, confirm=lambda _message: True):
                         raise ValueError("The selected feature could not be reactivated.")
         # A previous attempt may have stopped the service before interruption.
         # Restore its recorded state only after the scoped update completes.
@@ -1274,7 +1278,7 @@ def _entware_action(ui, app_root, bootstrap):
                               "Native system packages and user backups remain. "
                               "Removal is blocked if another feature needs these packages."):
                 return
-            manager.transact_static_feature("remove", "entware", confirm=lambda _message: True)
+            ui.perform(str("remove").capitalize() + " " + str("entware"), manager.transact_static_feature, "remove", "entware", confirm=lambda _message: True)
             ui.status("OK", "Private Entware removed; user backups remain.")
             return
         ui.line("Package selection: base, git, or git-age (Git and encryption).")
@@ -1285,7 +1289,7 @@ def _entware_action(ui, app_root, bootstrap):
                           "in the private Helper Script environment. System /opt and native packages remain unchanged."):
             return
         files = entware.build_payloads(selection != "base", with_age=selection == "git-age")
-        manager.transact_static_feature("install" if action == "install" else "update",
+        ui.perform(str("install" if action == "install" else "update").capitalize() + " " + str("entware"), manager.transact_static_feature, "install" if action == "install" else "update",
             "entware", version="1.0.0", files=files, confirm=lambda _message: True)
         ui.status("OK", "Private Entware packages verified and installed.")
     except Exception as error:
@@ -1329,16 +1333,16 @@ def _companion_action(ui, app_root, bootstrap, feature, selected=None):
                     if not companions.check_native_readiness(package.native_request, key):
                         raise RuntimeError("Native Moonraker did not accept the supplied key.")
                 ui.progress("Preparing pinned companion packages. Downloads are verified before installation.")
-                result = lifecycle.install_and_activate(api_key=key, confirm=lambda _message: True)
+                result = ui.perform('Install and activate Companion', lifecycle.install_and_activate, api_key=key, confirm=lambda _message: True)
             elif action == "update":
                 ui.progress("Preparing the pinned companion update.")
-                result = lifecycle.update(confirm=lambda _message: True)
+                result = ui.perform('Update Companion', lifecycle.update, confirm=lambda _message: True)
             elif action == "activate":
-                result = lifecycle.activate(confirm=lambda _message: True)
+                result = ui.perform('Activate Companion', lifecycle.activate, confirm=lambda _message: True)
             elif action == "disable":
-                result = lifecycle.disable(confirm=lambda _message: True)
+                result = ui.perform('Disable Companion', lifecycle.disable, confirm=lambda _message: True)
             elif action == "remove":
-                result = lifecycle.remove(confirm=lambda _message: True)
+                result = ui.perform('Remove Companion', lifecycle.remove, confirm=lambda _message: True)
             elif action == "health":
                 ui.status("OK" if lifecycle.health() else "WARN",
                           "Companion process and native API checked. Verify cloud pairing in the service UI.")
@@ -1445,7 +1449,7 @@ def _github_action(ui, app_root, bootstrap):
                 return
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
-                if life.disable(confirm=lambda _message: True):
+                if ui.perform('Disable GitHub Configuration Backup', life.disable, confirm=lambda _message: True):
                     ui.status("OK", "Automatic GitHub backups disabled.")
             return
         if action == "disconnect":
@@ -1454,7 +1458,7 @@ def _github_action(ui, app_root, bootstrap):
                 return
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
-                if life.remove(confirm=lambda _message: True):
+                if ui.perform('Remove GitHub Configuration Backup', life.remove, confirm=lambda _message: True):
                     ui.status("OK", "Connection removed. Local and remote history remain.")
             return
         if action == "update":
@@ -1478,17 +1482,17 @@ def _github_action(ui, app_root, bootstrap):
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
                 active = feature["transaction_state"] == "active"
-                if active and not life.disable(confirm=lambda _message: True):
+                if active and not ui.perform('Disable GitHub Configuration Backup', life.disable, confirm=lambda _message: True):
                     return
                 try:
-                    manager.transact_static_feature("update", "github-backup", files=files,
+                    ui.perform(str("update").capitalize() + " " + str("github-backup"), manager.transact_static_feature, "update", "github-backup", files=files,
                         version=feature["version"], confirm=lambda _message: True)
                 except BaseException:
                     if active:
-                        life.activate(confirm=lambda _message: True)
+                        ui.perform('Activate GitHub Configuration Backup', life.activate, confirm=lambda _message: True)
                     raise
                 if active:
-                    life.activate(confirm=lambda _message: True)
+                    ui.perform('Activate GitHub Configuration Backup', life.activate, confirm=lambda _message: True)
             ui.status("OK", "Backup service code updated; private settings were preserved.")
             return
         if action in ("setup", "settings"):
@@ -1535,12 +1539,12 @@ def _github_action(ui, app_root, bootstrap):
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
                 active = bool(feature and feature.get("transaction_state") == "active")
-                if active and not life.disable(confirm=lambda _message: True):
+                if active and not ui.perform('Disable GitHub Configuration Backup', life.disable, confirm=lambda _message: True):
                     return
-                manager.transact_static_feature("update" if feature else "install",
+                ui.perform(str("update" if feature else "install").capitalize() + " " + str("github-backup"), manager.transact_static_feature, "update" if feature else "install",
                     "github-backup", version="1.0.0", files=files, confirm=lambda _message: True)
                 if active:
-                    life.activate(confirm=lambda _message: True)
+                    ui.perform('Activate GitHub Configuration Backup', life.activate, confirm=lambda _message: True)
             ui.status("OK", "Private repository access verified and connection saved. "
                       "No backup uploaded.")
             if old_config and "mode" in old_config:
@@ -1559,7 +1563,7 @@ def _github_action(ui, app_root, bootstrap):
             with service.feature_profile("github-backup"):
                 life = service.FluiddLifecycle(app_root, manager)
                 active = feature.get("transaction_state") == "active"
-                if active and not life.disable(confirm=lambda _message: True):
+                if active and not ui.perform('Disable GitHub Configuration Backup', life.disable, confirm=lambda _message: True):
                     raise ValueError("Automatic backup could not be stopped.")
                 files = {}
                 for item in feature["owned_paths"]:
@@ -1573,10 +1577,10 @@ def _github_action(ui, app_root, bootstrap):
                         with open(os.path.join(app_root, *relative.split("/")), "rb") as stream:
                             data = stream.read()
                     files[relative] = (data, hashlib.sha256(data).hexdigest(), item["mode"])
-                manager.transact_static_feature("update", "github-backup", version="1.0.0",
+                ui.perform(str("update").capitalize() + " " + str("github-backup"), manager.transact_static_feature, "update", "github-backup", version="1.0.0",
                                                 files=files, confirm=lambda _message: True)
                 if active or enable:
-                    life.activate(confirm=lambda _message: True)
+                    ui.perform('Activate GitHub Configuration Backup', life.activate, confirm=lambda _message: True)
 
         udisk = os.path.dirname(app_root)
         if action == "preferences":
@@ -1796,7 +1800,8 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                 healthy, reason = manager.native_check()
                 if not healthy:
                     raise ValueError(reason)
-                return action()
+                result = action()
+                return True if result is None else result
 
         def payload():
             if direct and app_root == direct.APP:
@@ -1853,11 +1858,11 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                 continue
             if action == "recover":
                 if ui.confirm("Recover the exact interrupted macro registration without restarting native services?"):
-                    guarded(reg.recover, pending=True)
+                    ui.perform('Register or recover advanced macro', guarded, reg.recover, pending=True)
                 continue
             if action == "remove-payload":
                 if ui.confirm("Remove the dormant owned macro payload? Generated results remain."):
-                    manager.transact_static_feature("remove", "advanced-macros", confirm=lambda _m: True)
+                    ui.perform(str("remove").capitalize() + " " + str("advanced-macros"), manager.transact_static_feature, "remove", "advanced-macros", confirm=lambda _m: True)
                 continue
             if action == "reload":
                 desired = reg.reload_needed()
@@ -1868,9 +1873,9 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                 if actual != desired:
                     ui.line("Native Klipper reload can initialize hardware and CFS.")
                     if ui.confirm("Separately authorize one native Klipper reload, including possible CFS initialization?"):
-                        guarded(cal.reload_native)
+                        ui.perform('Register or recover advanced macro', guarded, cal.reload_native)
                     continue
-                guarded(lambda: (os.unlink(reg.reload_marker), cal._sync(reg.state)))
+                ui.perform('Register or recover advanced macro', guarded, lambda: (os.unlink(reg.reload_marker), cal._sync(reg.state)))
                 ui.status("OK", "Native registration state verified.")
                 continue
             if action in ("remove", "update"):
@@ -1878,7 +1883,7 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                     ui.line("This macro already uses the selected Git revision.")
                     continue
                 if ui.confirm("Remove only this macro's exact native registration and module link? Results remain."):
-                    guarded(reg.remove)
+                    ui.perform('Register or recover advanced macro', guarded, reg.remove)
                     ui.line("Verify the separately authorized native reload. Reinstall this macro afterward to use the selected revision.")
                 continue
             source = selected_source()
@@ -1896,7 +1901,7 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                 if any(r.inspect() or r.reload_needed() is not None for r in registrations):
                     raise ValueError("Remove both macros and verify their reload before updating the shared payload.")
             if existing != source and not (direct and app_root == direct.APP):
-                manager.transact_static_feature("update" if existing else "install", "advanced-macros", version="1.0.0",
+                ui.perform(str("update" if existing else "install").capitalize() + " " + str("advanced-macros"), manager.transact_static_feature, "update" if existing else "install", "advanced-macros", version="1.0.0",
                     files={"features/advanced-macros/coordinator.py": (source, cal.digest(source), 0o600)},
                     confirm=lambda _m: True)
             backup = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
@@ -1908,7 +1913,7 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                     raise ValueError("The approved registration changed.")
                 backup.create_backup(udisk, os.path.join(udisk, "printer_data", "config"), baseline._rename_noreplace)
                 reg.install(source, plan)
-            guarded(publish)
+            ui.perform('Register or recover advanced macro', guarded, publish)
             ui.status("OK", "Macro registered. Verify the separately authorized native reload.")
     except (OSError, ValueError, RuntimeError) as error:
         ui.status("FAIL", "Advanced macro operation stopped.")
@@ -1934,7 +1939,8 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                 healthy, native_reason = manager.native_check()
                 if not safe or not healthy:
                     raise ValueError(reason if not safe else native_reason)
-                return action()
+                result = action()
+                return True if result is None else result
 
         def source_bytes():
             path = _feature_component_path(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
@@ -2028,7 +2034,7 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                     ui.line("A native Klipper reload may initialize hardware and CFS.")
                     if not ui.confirm("Separately authorize one native Klipper reload, including possible CFS initialization?"):
                         continue
-                    guarded(calibration.reload_native)
+                    ui.perform('Manage calibration registration', guarded, calibration.reload_native)
                     ui.line("Reload requested. Reopen this action to verify native readiness.")
                     continue
                 calibration._read_only_idle()
@@ -2046,14 +2052,14 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                 ui.line("Uninstall removes only the owned macro and link. Saved shaper settings and history are retained.")
                 if not ui.confirm("Remove the exact registered native calibration block and module link?"):
                     continue
-                guarded(registration.remove)
+                ui.perform('Manage calibration registration', guarded, registration.remove)
                 ui.line("Native reload is pending. Saved calibration settings remain.")
                 if action == "update":
                     ui.line("Verify the native reload before installing the updated registration.")
                     continue
             if action == "remove":
                 if feature and ui.confirm("Remove the dormant owned calibration payload? Saved settings remain."):
-                    manager.transact_static_feature("remove", "input-shapers", confirm=lambda _m: True)
+                    ui.perform(str("remove").capitalize() + " " + str("input-shapers"), manager.transact_static_feature, "remove", "input-shapers", confirm=lambda _m: True)
                 continue
             source = source_bytes()
             plan = register(source)
@@ -2065,7 +2071,7 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                 raise ValueError("The installed calibration payload has an unexpected layout.")
             if not (direct and app_root == direct.APP) and (not feature or owned_source() != source):
                 files = {"features/input-shapers/calibration.py": (source, calibration.digest(source), 0o600)}
-                manager.transact_static_feature("update" if feature else "install", "input-shapers",
+                ui.perform(str("update" if feature else "install").capitalize() + " " + str("input-shapers"), manager.transact_static_feature, "update" if feature else "install", "input-shapers",
                     version=calibration.VERSION, files=files, confirm=lambda _m: True)
             def publish():
                 if owned_source() != source or registration.plan(source) != plan:
@@ -2076,7 +2082,7 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                                                      "scripts/integrity/stock-baseline.py")
                 backup.create_backup(udisk, os.path.join(udisk, "printer_data", "config"), baseline._rename_noreplace)
                 registration.install(source, plan)
-            guarded(publish)
+            ui.perform('Manage calibration registration', guarded, publish)
             ui.status("OK", "Calibration registered. Verify the separately authorized native reload before use.")
     except (OSError, ValueError, RuntimeError) as error:
         ui.status("FAIL", "Calibration operation stopped.")
@@ -2175,10 +2181,10 @@ def _config_backup_action(ui, app_root, bootstrap, versioned=False):
             if versioned:
                 git_backup = _verified_core_component(
                     app_root, bootstrap, registry, "scripts/stock-first-git-backup.py")
-                path = git_backup.create_git_backup(
+                path = ui.perform("Create Git configuration backup", git_backup.create_git_backup,
                     udisk_root, source, backup, baseline._rename_noreplace, progress=progress)
             else:
-                path = backup.create_backup(
+                path = ui.perform("Create configuration backup", backup.create_backup,
                     udisk_root, source, baseline._rename_noreplace, progress=progress)
         ui.status("OK", "Verified configuration backup saved to " + path)
     except Exception as error:
@@ -2260,7 +2266,7 @@ def _config_restore_review_action(ui, app_root, bootstrap):
         ui.status("OK", "Private restore review saved to " + path)
         ui.line("The private archive contains current and requested bytes and diff/ comparisons.")
         build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
-        applied = restore.apply_review(
+        applied = ui.perform("Restore supported configuration", restore.apply_review,
             backup, bootstrap, udisk_root, source, os.path.basename(path),
             bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0],
             lambda message: ui.confirm("Restore the selected approved files in "
@@ -2510,43 +2516,49 @@ def _timelapse_action(ui, app_root, bootstrap, selected=None):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         service = _verified_core_component(app_root, bootstrap, registry,
                                            "scripts/stock-first-feature-service.py")
-        with service.feature_profile(feature_id):
-            lifecycle = service.FluiddLifecycle(app_root, manager)
-            if action in ("install", "update"):
-                if registry["features"].get("camera", {}).get("transaction_state") != "active":
-                    raise RuntimeError("Enable Camera Support before installing Timelapse.")
-                sources = {
-                    "server.py": "timelapse-standalone-server.py",
-                    "component.py": "timelapse-component.py",
-                    "manifest.json": "timelapse-standalone-manifest.json",
-                }
-                files = {}
-                for name, source in sources.items():
-                    relative = "scripts/stock-first-feature-payload/" + source
-                    path = _feature_component_path(app_root, bootstrap, registry, "timelapse", relative)
-                    with open(path, "rb") as stream:
-                        data = stream.read()
-                    import hashlib
-                    files["features/" + feature_id + "/" + name] = (
-                        data, hashlib.sha256(data).hexdigest(), 0o600)
-                was_active = state == "active"
-                if was_active and not lifecycle.disable(confirm=lambda _message: True):
-                    return _NO_STATE_CHANGE
-                if not manager.transact_static_feature(action, feature_id, version="2.1.0",
-                        files=files, confirm=lambda _message: True):
-                    return _NO_STATE_CHANGE
-                result = (lifecycle.activate(confirm=lambda _message: True)
-                          if action == "install" or was_active else True)
-            elif action == "activate":
-                result = lifecycle.activate(confirm=lambda _message: True)
-            elif action == "disable":
-                result = lifecycle.disable(confirm=lambda _message: True)
-            elif action == "remove":
-                result = lifecycle.remove(confirm=lambda _message: True)
-            else:
-                result = lifecycle.health()
-        ui.status("OK" if result else "WARN", "Timelapse operation verified." if result
-                  else "Timelapse operation cancelled or not verified.")
+        def execute():
+            with service.feature_profile(feature_id):
+                lifecycle = service.FluiddLifecycle(app_root, manager)
+                if action in ("install", "update"):
+                    if registry["features"].get("camera", {}).get("transaction_state") != "active":
+                        raise RuntimeError("Enable Camera Support before installing Timelapse.")
+                    sources = {
+                        "server.py": "timelapse-standalone-server.py",
+                        "component.py": "timelapse-component.py",
+                        "manifest.json": "timelapse-standalone-manifest.json",
+                    }
+                    files = {}
+                    for name, source in sources.items():
+                        relative = "scripts/stock-first-feature-payload/" + source
+                        path = _feature_component_path(app_root, bootstrap, registry, "timelapse", relative)
+                        with open(path, "rb") as stream:
+                            data = stream.read()
+                        import hashlib
+                        files["features/" + feature_id + "/" + name] = (
+                            data, hashlib.sha256(data).hexdigest(), 0o600)
+                    was_active = state == "active"
+                    if was_active and not ui.perform('Disable Timelapse', lifecycle.disable, confirm=lambda _message: True):
+                        return _NO_STATE_CHANGE
+                    if not ui.perform(str(action).capitalize() + " " + str(feature_id), manager.transact_static_feature, action, feature_id, version="2.1.0",
+                            files=files, confirm=lambda _message: True):
+                        return _NO_STATE_CHANGE
+                    result = (ui.perform('Activate Timelapse', lifecycle.activate, confirm=lambda _message: True)
+                              if action == "install" or was_active else True)
+                elif action == "activate":
+                    result = ui.perform('Activate Timelapse', lifecycle.activate, confirm=lambda _message: True)
+                elif action == "disable":
+                    result = ui.perform('Disable Timelapse', lifecycle.disable, confirm=lambda _message: True)
+                elif action == "remove":
+                    result = ui.perform('Remove Timelapse', lifecycle.remove, confirm=lambda _message: True)
+                else:
+                    result = lifecycle.health()
+            ui.status("OK" if result else "WARN", "Timelapse operation verified." if result
+                      else "Timelapse operation cancelled or not verified.")
+            return bool(result)
+        if action == "health":
+            execute()
+        else:
+            ui.perform(action.capitalize() + " Timelapse", execute)
     except Exception as error:
         ui.status("FAIL", "Timelapse operation failed; use independent recovery if requested.")
         ui.status("WARN", str(error))
@@ -2587,41 +2599,45 @@ def _camera_action(ui, app_root, bootstrap, selected=None):
         bootstrap.validate_registry_data(verified, app_root, verify_files=False)
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
-        if action in ("install", "activate"):
-            if action == "install":
+        def execute():
+            if action in ("install", "activate"):
+                if action == "install":
+                    _native_feature_preflight(ui, app_root, bootstrap, manager)
+                    printer_host = bootstrap.detect_ip_address()
+                    if not printer_host or printer_host == "UNKNOWN":
+                        raise RuntimeError("The printer network address could not be verified.")
+                    result = ui.perform("Install " + str("camera"), _install_pinned_frontend, ui, app_root, bootstrap, registry, service,
+                        "camera", lifecycle, printer_host=printer_host)
+                else:
+                    _native_feature_preflight(ui, app_root, bootstrap, manager)
+                    result = ui.perform('Activate Camera Support', lifecycle.activate, confirm=lambda _message: True)
+            elif action in ("repair",):
                 _native_feature_preflight(ui, app_root, bootstrap, manager)
                 printer_host = bootstrap.detect_ip_address()
                 if not printer_host or printer_host == "UNKNOWN":
                     raise RuntimeError("The printer network address could not be verified.")
-                result = _install_pinned_frontend(ui, app_root, bootstrap, registry, service,
-                    "camera", lifecycle, printer_host=printer_host)
+                relative = "features/camera/go2rtc_linux_arm"
+                entries = [item for item in feature.get("owned_paths", []) if item["path"] == relative]
+                binary = os.path.join(app_root, *relative.split("/"))
+                bootstrap.reject_symlink_components(binary)
+                if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
+                    raise RuntimeError("The installed camera binary differs from ownership.")
+                result = ui.perform('Update Camera Support', lifecycle.update, binary, printer_host=printer_host, confirm=lambda _message: True)
+            elif action == "disable":
+                result = ui.perform('Disable Camera Support', lifecycle.disable, confirm=lambda _message: True)
             else:
-                _native_feature_preflight(ui, app_root, bootstrap, manager)
-                result = lifecycle.activate(confirm=lambda _message: True)
-        elif action in ("repair",):
-            _native_feature_preflight(ui, app_root, bootstrap, manager)
-            printer_host = bootstrap.detect_ip_address()
-            if not printer_host or printer_host == "UNKNOWN":
-                raise RuntimeError("The printer network address could not be verified.")
-            relative = "features/camera/go2rtc_linux_arm"
-            entries = [item for item in feature.get("owned_paths", []) if item["path"] == relative]
-            binary = os.path.join(app_root, *relative.split("/"))
-            bootstrap.reject_symlink_components(binary)
-            if len(entries) != 1 or bootstrap._registry_entry(app_root, relative) != entries[0]:
-                raise RuntimeError("The installed camera binary differs from ownership.")
-            result = lifecycle.update(binary, printer_host=printer_host, confirm=lambda _message: True)
-        elif action == "disable":
-            result = lifecycle.disable(confirm=lambda _message: True)
-        else:
-            result = lifecycle.remove(confirm=lambda _message: True)
-        if result is False:
-            ui.status("WARN", "Camera Support operation was cancelled; no success was reported.")
-        elif ((action in ("install", "activate") or
-               (action == "repair" and state == "active")) and
-              not lifecycle.health()):
-            raise RuntimeError("Camera Support failed its post-operation health check.")
-        else:
-            ui.status("OK", "Camera Support operation completed and its ownership state was verified.")
+                result = ui.perform('Remove Camera Support', lifecycle.remove, confirm=lambda _message: True)
+            if result is False:
+                ui.status("WARN", "Camera Support operation was cancelled; no success was reported.")
+                return False
+            elif ((action in ("install", "activate") or
+                   (action == "repair" and state == "active")) and
+                  not lifecycle.health()):
+                raise RuntimeError("Camera Support failed its post-operation health check.")
+            else:
+                ui.status("OK", "Camera Support operation completed and its ownership state was verified.")
+            return result is not False and result is not None
+        ui.perform(action.capitalize() + " Camera Support", execute)
     except Exception as error:
         ui.status("FAIL", "Camera Support operation failed; verify recovery before retrying.")
         ui.status("WARN", str(error))
@@ -2662,28 +2678,32 @@ def _fluidd_action(ui, app_root, bootstrap, selected=None):
         bootstrap.validate_registry_data(verified, app_root, verify_files=False)
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
-        if action in ("install", "activate"):
-            # Activation checks the same live prerequisites under its lock.
-            archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
-            if action == "install":
-                _fluidd_native_preflight(ui, app_root, bootstrap, manager)
-                result = _install_pinned_frontend(ui, app_root, bootstrap, verified, service,
-                                                  "fluidd", lifecycle)
+        def execute():
+            if action in ("install", "activate"):
+                # Activation checks the same live prerequisites under its lock.
+                archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
+                if action == "install":
+                    _fluidd_native_preflight(ui, app_root, bootstrap, manager)
+                    result = ui.perform("Install " + str("fluidd"), _install_pinned_frontend, ui, app_root, bootstrap, verified, service,
+                                                      "fluidd", lifecycle)
+                else:
+                    result = ui.perform('Activate Full Fluidd', lifecycle.activate, confirm=lambda _message: True)
+            elif action == "update":
+                if state == "active":
+                    _fluidd_native_preflight(ui, app_root, bootstrap, manager)
+                archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
+                result = ui.perform('Update Full Fluidd', lifecycle.update, archive, confirm=lambda _message: True)
+            elif action == "disable":
+                result = ui.perform('Disable Full Fluidd', lifecycle.disable, confirm=lambda _message: True)
             else:
-                result = lifecycle.activate(confirm=lambda _message: True)
-        elif action == "update":
-            if state == "active":
-                _fluidd_native_preflight(ui, app_root, bootstrap, manager)
-            archive = "/mnt/UDISK/.stock-first-staging/fluidd-v1.38.1/fluidd.zip"
-            result = lifecycle.update(archive, confirm=lambda _message: True)
-        elif action == "disable":
-            result = lifecycle.disable(confirm=lambda _message: True)
-        else:
-            result = lifecycle.remove(confirm=lambda _message: True)
-        if result is False:
-            ui.status("WARN", "Fluidd operation was cancelled; no success was reported.")
-        else:
-            ui.status("OK", "Fluidd operation completed and its ownership state was verified.")
+                result = ui.perform('Remove Full Fluidd', lifecycle.remove, confirm=lambda _message: True)
+            if result is False:
+                ui.status("WARN", "Fluidd operation was cancelled; no success was reported.")
+                return False
+            else:
+                ui.status("OK", "Fluidd operation completed and its ownership state was verified.")
+            return result is not False and result is not None
+        ui.perform(action.capitalize() + " Full Fluidd", execute)
     except Exception as error:
         ui.status("FAIL", "Fluidd operation failed; verify recovery before retrying.")
         ui.status("WARN", str(error))
@@ -2730,28 +2750,32 @@ def _mainsail_action(ui, app_root, bootstrap, selected=None):
         if verified != registry:
             raise RuntimeError("Installation metadata changed; reopen the menu.")
         _report_phase(ui, "Mainsail operation metadata recheck", phase_started)
-        if action in ("install", "activate"):
-            # Activation checks the same live prerequisites under its lock.
-            archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
-            if action == "install":
-                _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
-                result = _install_pinned_frontend(ui, app_root, bootstrap, verified, service,
-                                                  "mainsail", lifecycle)
+        def execute():
+            if action in ("install", "activate"):
+                # Activation checks the same live prerequisites under its lock.
+                archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
+                if action == "install":
+                    _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
+                    result = ui.perform("Install " + str("mainsail"), _install_pinned_frontend, ui, app_root, bootstrap, verified, service,
+                                                      "mainsail", lifecycle)
+                else:
+                    result = ui.perform('Activate Full Mainsail', lifecycle.activate, confirm=lambda _message: True)
+            elif action == "update":
+                if state == "active":
+                    _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
+                archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
+                result = ui.perform('Update Full Mainsail', lifecycle.update, archive, confirm=lambda _message: True)
+            elif action == "disable":
+                result = ui.perform('Disable Full Mainsail', lifecycle.disable, confirm=lambda _message: True)
             else:
-                result = lifecycle.activate(confirm=lambda _message: True)
-        elif action == "update":
-            if state == "active":
-                _native_feature_preflight(ui, app_root, bootstrap, manager, "mainsail")
-            archive = "/mnt/UDISK/.stock-first-staging/mainsail-v2.19.0/mainsail.zip"
-            result = lifecycle.update(archive, confirm=lambda _message: True)
-        elif action == "disable":
-            result = lifecycle.disable(confirm=lambda _message: True)
-        else:
-            result = lifecycle.remove(confirm=lambda _message: True)
-        if result is False:
-            ui.status("WARN", "Mainsail operation was cancelled; no success was reported.")
-        else:
-            ui.status("OK", "Mainsail operation completed and its ownership state was verified.")
+                result = ui.perform('Remove Full Mainsail', lifecycle.remove, confirm=lambda _message: True)
+            if result is False:
+                ui.status("WARN", "Mainsail operation was cancelled; no success was reported.")
+                return False
+            else:
+                ui.status("OK", "Mainsail operation completed and its ownership state was verified.")
+            return result is not False and result is not None
+        ui.perform(action.capitalize() + " Full Mainsail", execute)
     except Exception as error:
         ui.status("FAIL", "Mainsail operation failed; verify recovery before retrying.")
         ui.status("WARN", str(error))
@@ -3013,7 +3037,7 @@ def _stock_moonraker(ui, app_root, bootstrap):
                     safe, reason = recovery.evaluate_static_uninstall_status(manager.state_probe())
                     if not safe:
                         raise ValueError(reason)
-                if repair.apply(changes, build, ui.confirm, verify):
+                if ui.perform("Restore supported configuration", repair.apply, changes, build, ui.confirm, verify):
                     ui.status("OK", "Native source restored and Moonraker/Klipper readiness verified.")
         extras = result.get("extra_paths", [])
         if extras:

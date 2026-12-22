@@ -71,6 +71,17 @@ No live credentials, repository creation or printer upload during offline work.
 
 # Permanent development rules
 
+## Permanent operation progress display
+
+Show a progress bar, percentage and current phase for initial installation,
+core updates, feature installation, update, removal, activation and deactivation,
+restoration, recovery and Complete Uninstall. Use real byte counts where known
+and completed transaction stages otherwise. Keep the last completed stage while
+work is unmeasurable. Show 100% only after mandatory verification succeeds.
+Report cancellation and failure without claiming completion. Use the shared
+terminal colors and an ASCII fallback for PuTTY or limited terminals. Reuse
+existing events without adding delays, network requests or verification.
+
 ## Owner-approved v1.0.0 release deviations
 
 For this release only, the owner accepts the v99 update measurements of

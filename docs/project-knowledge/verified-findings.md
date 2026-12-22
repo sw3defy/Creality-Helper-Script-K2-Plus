@@ -430,6 +430,12 @@ recovery bundles verified. This is scoped functional evidence. See the
 
 # Verified findings
 
+## Shared progress display — offline
+
+Three focused Linux checks passed for stage reporting, nested operations,
+failure/cancellation and prevention of premature completion. These are source
+checks and do not establish physical acceptance.
+
 ## Verification efficiency — offline evidence
 
 The optimized Python walker retained the same inventory and reusable identity

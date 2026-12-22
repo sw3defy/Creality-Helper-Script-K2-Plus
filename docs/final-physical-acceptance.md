@@ -1,5 +1,9 @@
 # Final physical acceptance register
 
+The current consolidated run is tracked in the
+[0.3.104-dev / v97 register](v104-physical-acceptance.md). The historical
+evidence below remains valid only within its recorded scope.
+
 ## Consolidated 0.3.103-dev / v96 candidate
 
 The [23-option preview](final-feature-interface-preview.html) maps visible

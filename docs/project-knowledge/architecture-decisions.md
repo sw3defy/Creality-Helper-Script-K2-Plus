@@ -291,6 +291,14 @@ was made. The measurements do not establish the underlying cause of those costs.
 
 # Architecture decisions
 
+## Operation progress
+
+The shared terminal interface reports completed transaction stages and actual
+file or byte counts when available. It reserves 100% for successful completion,
+including required post-checks. Progress is presentation only and never grants
+authorization. Recovery v97 retains the changed independent support files;
+earlier retained bundles remain intact.
+
 ## Isolated Git checkouts — v93 candidate
 
 Core and feature releases use independent, root-owned sparse Git checkouts.

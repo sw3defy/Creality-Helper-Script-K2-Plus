@@ -667,7 +667,8 @@ def migrate(core, updates, library, recovery, app_root, registry, runtime, relea
 
 
 def update(core, updates, library, recovery, app_root, runtime, component, release,
-           rollback=False, refresh=False, was_active=False, timings=None):
+           rollback=False, refresh=False, was_active=False, timings=None, progress=None):
+    checkpoint = getattr(progress, "operation_checkpoint", lambda *_args: None)
     root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
     store = DirectStore(core, updates, root, runtime, timings=timings)
     with core.operation_lock(os.path.dirname(app_root)), store.lock():
@@ -688,15 +689,18 @@ def update(core, updates, library, recovery, app_root, runtime, component, relea
                 raise ValueError("No previous feature revision is available.")
             _json(core, store.refresh_path, {"schema": 1, "component": component,
                                             "commit": record["commit"], "was_active": was_active})
+        checkpoint(1, "Live safety and ownership checks passed")
         try:
             result = store.rollback(component) if rollback else store.activate(component, release, library)
             if result:
+                checkpoint(2, "Selected Git revision published")
                 loader = sys.modules.get("stock_first_direct_loader")
                 if loader:
                     loader._selection = None
                 try:
                     with _phase(timings, "Live native post-check"):
                         native_boundary(core, app_root, boundary, evidence=evidence)
+                    checkpoint(3, "Native protection verified")
                 except BaseException:
                     store.rollback(component)
                     if loader:

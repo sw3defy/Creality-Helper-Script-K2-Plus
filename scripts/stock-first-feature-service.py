@@ -1787,6 +1787,8 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                 "Enable and start official {} v{} under native procd?".format(
                     FEATURE_LABEL, FEATURE_VERSION)):
             return False
+        checkpoint = getattr(recovery_manager.ui, "operation_checkpoint", lambda *_args: None)
+        checkpoint(1, "Feature and native readiness verified")
         operation_started = time.perf_counter()
         prior = list(feature.get("service_resources", []))
         journal = {
@@ -1824,6 +1826,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
         for item in verified_feature.get("service_resources", []):
             _verify_procd_entry_metadata(item)
         _clear_procd_journal(core, journal_path, udisk_root)
+        checkpoint(2, "Owned service registration published")
         ticket = None
         try:
             if prepared_evidence is not None:
@@ -1858,6 +1861,7 @@ def activate_procd(app_root, recovery_manager, *, confirm=None, fault_hook=None,
                     _report_procd_timing(
                         recovery_manager, "enable total",
                         time.perf_counter() - operation_started)
+                    checkpoint(3, "Owned service readiness verified")
                     return True
                 sleep_fn(0.1)
             _report_procd_timing(
@@ -1987,6 +1991,8 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
         if not (confirm or recovery_manager.ui.confirm)(
                 _disable_procd_confirmation()):
             return False
+        checkpoint = getattr(recovery_manager.ui, "operation_checkpoint", lambda *_args: None)
+        checkpoint(1, "Owned service and removal prerequisites verified")
         operation_started = time.perf_counter()
         for item in resources:
             _verify_procd_entry(item)
@@ -2025,6 +2031,7 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
             # published. The journal binds those exact paths until removal finishes.
             disabled_registry = _set_procd_state(
                 core, app_root, registry_path, registry, False, [])
+            checkpoint(2, "Owned service stopped and disabled")
             for path in (PROCD_START_LINK, PROCD_STOP_LINK, PROCD_INIT):
                 entry = next((item for item in resources if item["path"] == path), None)
                 if entry is not None:
@@ -2044,6 +2051,7 @@ def disable_procd(app_root, recovery_manager, *, confirm=None, runner=subprocess
                 recovery_manager, FEATURE_ID, verify_content=False,
                 verify_recovery_support=False, validated_registry=disabled_registry)
             _clear_procd_journal(core, journal_path, udisk_root)
+            checkpoint(3, "Disabled service state verified")
         except BaseException as error:
             if os.path.lexists(journal_path):
                 try:
