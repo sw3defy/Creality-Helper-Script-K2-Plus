@@ -1,8 +1,8 @@
 # Handover — Codex final acceptance, 22 December 2026
 
-- Writer slot released on publication. Branch `development/stock-first`, starting
-  HEAD `36881abf55f413b7ce720930c22e87dd7b8b8e84` matched origin. Only the
-  documentation changes in this closeout are pending before publication.
+- Writer slot released on publication. Branch `development/stock-first`,
+  acceptance record commit `c683e5a335a47efaee709ae1b92c8b6743920ad9`.
+  The checkout contains only this documentation closeout before publication.
 - Owner reports several successful prints without recurring homing errors.
   Home-Z remains held. No hardware commands, calibration, reboot or native
   service changes were issued.
@@ -19,6 +19,9 @@
   removal of the exact owned webcam via Moonraker, and registered Fluidd mount
   restoration. No native Moonraker restart is needed for standalone Timelapse.
   Stop on a failed guard. Candidate 0.3.104-dev / v97 remains uninstalled.
+- Public documentation synchronized through [PR 55](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/55),
+  GitHub Wiki `1a2cdcd`, Web Wiki `07dbb70` and [successful Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51190136548).
+  Development release notes also reflect the partial run.
 - Next action: obtain the consolidated exact native-change approval and resolve
   the captured Timelapse failure without blind retries. Complete Uninstall needs
   its own confirmation. No public release or installer activation is approved.

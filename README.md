@@ -5,8 +5,9 @@
 Core 0.3.104-dev / Recovery v97 adds shared, phase-based operation progress.
 It retains the frozen 23-option feature set and direct Git updates. The progress
 bar reaches 100% after the operation returns successfully. [Acceptance register](docs/v104-physical-acceptance.md)
-tracks the clean-install run and any remaining physical gates. Public installation
-remains disabled.
+tracks the partial physical run and remaining gates. Mainsail disable succeeded;
+standalone Timelapse disable timed out. Native route restoration needs exact
+owner approval. Public installation remains disabled.
 
 ## Consolidated feature-freeze candidate
 
