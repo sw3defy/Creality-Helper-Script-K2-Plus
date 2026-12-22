@@ -36,6 +36,16 @@ Core 0.3.94-dev / Recovery v96 is selected on the development printer. The singl
 
 ## Previous v95 development update — 21 December 2026
 
+## Current development candidate - 22 December 2026
+
+**Public installation remains disabled.** The owner-reported installed baseline is Core 0.3.99-dev / Recovery v96. [Core 0.3.103-dev / v96](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.103-dev) is a Git-only offline candidate, not an installed or physically accepted release.
+
+The candidate includes the 23-option interface, Advanced Klipper Macros, scoped native Moonraker and selective configuration restoration, and integrated Stock Mode and Complete Uninstall handling. HelixScreen remains a separate desktop integration. Native touchscreen coexistence and physical acceptance remain unverified. Home-Z and other hardware safety holds remain in force.
+
+[Feature freeze and limitations](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/final-feature-freeze.md) | [Final physical acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/final-physical-acceptance.md) | [Web Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/)
+
+Earlier development records below are historical.
+
 ## Core 0.3.95-dev — installed
 
 Core 0.3.95-dev / Recovery v96 is installed on the development printer. The approved revision and digest matched, the guarded native boundary passed, and Klipper and Moonraker were ready. The complete update took 51.075 s, exceeding the 30 s maximum. The v94 updater performed this transaction. The inner bottleneck remains unmeasured. Public installation remains disabled. [Update record](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v95-direct-git-update.md).
