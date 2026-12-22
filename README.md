@@ -4,13 +4,14 @@
 
 **Public installation remains disabled.** Core 0.3.104-dev / Recovery v97 is
 a development candidate. The selected printer baseline remains 0.3.99-dev /
-v96. The shared progress display was verified offline. Physical acceptance
-stopped at the read-only preflight because the installed recovery guard cannot
-establish native CFS mechanical idle. No uninstall or fresh install was performed.
+v96. The owner reports successful prints without recurring homing errors.
+Mainsail was disabled successfully; standalone Timelapse disable timed out and
+its prior state was subsequently healthy. No fresh installation was performed.
 
-The 23-option feature set and direct Git architecture remain frozen. Native
-configuration and service changes require exact separate approval. Home-Z and
-other hardware safety holds remain in force.
+Stock Mode still needs a verified CFS activity signal. Complete Uninstall has a
+separate guarded path after all add-ons are disabled. Registered camera route
+restoration and webcam removal need exact owner approval. Home-Z remains held.
+See the [physical acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v104-physical-acceptance.md).
 
 [Development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.104-dev) |
 [Physical acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v104-physical-acceptance.md) |
