@@ -1,12 +1,11 @@
-## Final acceptance preflight — CFS activity unavailable
+## Final physical acceptance — installed lifecycle observations
 
-The installed active Timelapse integration must be disabled before Complete
-Uninstall. Its guarded disable requires verified CFS idle before restoring
-native Moonraker configuration and restarting Moonraker. The native status
-adapter returns unknown for CFS activity; connected slots do not prove mechanical
-idle. Stock Mode has the same strict gate. Do not bypass these guards. The
-read-only preflight passed the static print/probe checks and found retained
-recovery. [Acceptance record](../v104-physical-acceptance.md).
+The standalone Timelapse disable did not return to the menu within the
+observation limit after its stop command. The prior active state was subsequently
+healthy and no journal remained. The underlying exception was not captured.
+Do not infer a native Moonraker configuration change or restart from this result.
+Mainsail disable completed with verified ownership, but took 43.222 s through
+the ready menu. See the [current register](../v104-physical-acceptance.md).
 
 ## Scoped calibration compatibility limits
 

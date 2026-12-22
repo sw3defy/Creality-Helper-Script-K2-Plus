@@ -1,3 +1,11 @@
+# Recovery path clarification — 22 December 2026
+
+The installed standalone Timelapse uses an independently owned service. The
+legacy native Moonraker integration is a separate path. Stock Mode requires
+verified CFS inactivity; static Complete Uninstall uses its own fail-closed
+print, pause, idle-timeout and probe checks after all add-ons are disabled.
+Neither path may manufacture CFS activity evidence or bypass ownership guards.
+
 # Stock First — owner clarification, 21 December 2026
 
 ## Advanced macros and native restoration

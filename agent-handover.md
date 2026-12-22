@@ -1,3 +1,31 @@
+# Handover — Codex final acceptance, 22 December 2026
+
+- Writer slot released on publication. Branch `development/stock-first`, starting
+  HEAD `36881abf55f413b7ce720930c22e87dd7b8b8e84` matched origin. Only the
+  documentation changes in this closeout are pending before publication.
+- Owner reports several successful prints without recurring homing errors.
+  Home-Z remains held. No hardware commands, calibration, reboot or native
+  service changes were issued.
+- Installed selected core remains 0.3.99-dev / v96. Standalone Timelapse disable
+  did not return after its stop command; a later read-only check found the prior
+  active state healthy and no pending journal. Its underlying exception was not
+  captured. Mainsail disable succeeded, 43.222 s through the ready menu, and is
+  now disabled. Camera and Fluidd remain active. No native file was changed.
+- The prior closeout incorrectly described standalone Timelapse as modifying
+  native Moonraker. Stock Mode requires verified CFS idle; static Complete
+  Uninstall has a separate guard after all add-ons are disabled. Never bypass
+  either guard or infer mechanical idle from CFS connectivity.
+- Exact approval is needed for registered camera nginx restoration and reload,
+  removal of the exact owned webcam via Moonraker, and registered Fluidd mount
+  restoration. No native Moonraker restart is needed for standalone Timelapse.
+  Stop on a failed guard. Candidate 0.3.104-dev / v97 remains uninstalled.
+- Next action: obtain the consolidated exact native-change approval and resolve
+  the captured Timelapse failure without blind retries. Complete Uninstall needs
+  its own confirmation. No public release or installer activation is approved.
+  HFR remains 2/3. No running menu session or transaction remains.
+
+---
+
 # Handover — Codex final physical acceptance preflight, 22 December 2026
 
 - Writer slot released on publication of this closeout. Branch

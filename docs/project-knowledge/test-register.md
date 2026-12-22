@@ -1,3 +1,14 @@
+# Physical acceptance observation — 22 December 2026
+
+The owner reported successful prints without recurring homing errors. During the
+current incomplete run, installed Mainsail disable succeeded in 43.222 s through
+the ready menu (22.515 s internal), above the 15 s limit. Standalone Timelapse
+disable did not return within 180 s after confirmation; the subsequent read-only
+check found its prior active state healthy and no pending journal. The underlying
+exception was not captured. No fresh installation, candidate feature acceptance,
+physical calibration or CFS actuation occurred. HFR remains 2/3 because the
+assignment is incomplete. See the [physical register](../v104-physical-acceptance.md).
+
 ## Option 06 scoped persistence — focused offline checks
 
 ## Final feature paths — 22 December 2026

@@ -1,14 +1,14 @@
 # Advanced macro proposals — 21 December 2026
 
-## Final physical acceptance recovery gate
+## Final physical acceptance recovery gates
 
-Which supported native read-only signal reliably establishes CFS operation
-idle on the installed build? The current adapter has no verified signal.
-Resolving this requires evidence before any guard can be changed. Timelapse
-restoration also needs separate approval for its exact native configuration
-and module-link change and Moonraker restart. Camera route restoration needs
-approval for the registered nginx change and reload. The
-[acceptance record](../v104-physical-acceptance.md) remains pending.
+Stock Mode needs a supported read-only indication of CFS mechanical inactivity.
+The current native adapter reports unknown. Static Complete Uninstall has a
+separate guarded path after all add-ons are disabled. The Timelapse disable
+stalled after its service-stop command; its exact error is not yet known.
+The exact registered camera nginx restoration, reload and owned webcam removal
+need owner approval before physical application. No native Moonraker restart is
+required by standalone Timelapse. See the [current record](../v104-physical-acceptance.md).
 
 ## Feature-freeze acceptance
 

@@ -1,6 +1,6 @@
 # Final physical acceptance register
 
-The current consolidated run is tracked in the
+The current consolidated run and partial observations are tracked in the
 [0.3.104-dev / v97 register](v104-physical-acceptance.md). The historical
 evidence below remains valid only within its recorded scope.
 

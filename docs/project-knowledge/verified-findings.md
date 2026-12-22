@@ -1,3 +1,12 @@
+# Final acceptance observations — 22 December 2026
+
+The owner reports successful prints without recurring homing faults. This is
+owner-reported evidence and the Home-Z hold remains. Live read-only checks found
+no pending transaction, with standalone Timelapse and Camera/Fluidd active and
+Mainsail disabled after its successful menu operation. Timelapse disable did not
+return to the menu within the observation limit. No native modification, motion,
+calibration or fresh installation was performed. See the [register](../v104-physical-acceptance.md).
+
 # Advanced macro source review — 21 December 2026
 
 ## Consolidated offline implementation — 22 December 2026
