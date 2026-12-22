@@ -33,11 +33,11 @@ RESET = "\033[0m"
 SECTIONS = (
     ("01 / STOCK REFERENCE & RECOVERY LIBRARY", (1,)),
     ("02 / STOCK MOONRAKER & WEB INTERFACES", (2, 3, 4, 5)),
-    ("03 / PRINTING & CALIBRATION", (6, 7)),
-    ("04 / APPLICATIONS & INTEGRATIONS", (8, 9, 10, 11, 12)),
-    ("05 / SYSTEM MAINTENANCE", (13, 14)),
-    ("06 / DIAGNOSTICS & UPDATES", (15, 16, 17, 18, 19, 20)),
-    ("07 / RECOVERY", (21, 22)),
+    ("03 / PRINTING & CALIBRATION", (6, 7, 8)),
+    ("04 / APPLICATIONS & INTEGRATIONS", (9, 10, 11, 12, 13)),
+    ("05 / SYSTEM MAINTENANCE", (14, 15)),
+    ("06 / DIAGNOSTICS & UPDATES", (16, 17, 18, 19, 20, 21)),
+    ("07 / RECOVERY", (22, 23)),
 )
 
 FEATURES = {
@@ -58,14 +58,19 @@ FEATURES[27] = "Check Add-on Updates"
 FEATURES[19] = "Backup Klipper Configuration"
 FEATURES[20] = "Prepare Selective Configuration Restore"
 FEATURES[26] = "Show Installed Features"
+FEATURES[33] = "Advanced Klipper Macros"
+FEATURES[20] = "Selective Configuration Restore"
+FEATURES[31] = "Disable All Add-ons — Stock Mode"
+FEATURES[32] = "Uninstall Helper Script and Restore Stock"
 
 # Display numbers are independent of persistent feature IDs and recovery records.
-MENU_OPTIONS = dict(enumerate((1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17,
+MENU_OPTIONS = dict(enumerate((1, 2, 3, 4, 5, 11, 33, 12, 13, 14, 15, 16, 17,
                                19, 20, 24, 25, 26, 27, 28, 29, 31, 32), 1))
 MENU_NUMBERS = {internal: number for number, internal in MENU_OPTIONS.items()}
 DESCRIPTIONS = {
+    33: "Manage read-only resonance graphs and comparisons of saved native bed mesh profiles.",
     1: "Inspect the separate stock reference and recovery history. Original printer files are kept outside the add-ons.",
-    2: "Identify the native Moonraker installation and its version. Restoration remains locked until its safety gates pass.",
+    2: "Inspect native Moonraker and restore verified original Python source when a supported difference is found.",
     3: "Full Fluidd provides a web interface for printer monitoring and management using the existing native Moonraker.",
     4: "Full Mainsail provides a web interface for printer monitoring and management using the existing native Moonraker.",
     5: "Provide camera viewing and snapshots for the full web interfaces while retaining the native camera source.",
@@ -77,7 +82,7 @@ DESCRIPTIONS = {
     16: "Manage the optional Mobileraker companion for native Moonraker. Account pairing is separate.",
     17: "Back up selected configuration to your private GitHub repository. Sensitive recovery data stays encrypted.",
     19: "Create a private local archive of the current Klipper configuration for later selective recovery.",
-    20: "Review selected files from a local backup. Native restoration remains subject to separate safeguards.",
+    20: "Review a local backup and restore the supported native response setting after validation and confirmation.",
     24: "Read recent native Klipper log entries for troubleshooting. The log is not modified.",
     25: "Read recent native Moonraker log entries for troubleshooting. The log is not modified.",
     26: "Review the recorded installation state of Helper Script features.",
@@ -640,6 +645,7 @@ def safe_status_from_registry(registry):
     statuses[17] = "AVAILABLE"
     statuses[19] = "AVAILABLE"
     statuses[20] = "AVAILABLE"
+    statuses[33] = "AVAILABLE"
     for number in (2, 24, 25, 26, 27, 28, 29):
         statuses[number] = "AVAILABLE"
     return statuses

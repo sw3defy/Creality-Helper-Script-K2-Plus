@@ -322,7 +322,7 @@ def _matches_verified_upstream(active_root, manifest_path):
 
 
 def inspect_installed(app_root, *, system_root="/", proc_root="/proc",
-                      api_info_reader=None):
+                      api_info_reader=None, reference_module=None, upstream_manifest=None):
     """Assess the installed native service against the approved ROM reference.
 
     All operations are read-only. The active database and native configuration
@@ -334,7 +334,7 @@ def inspect_installed(app_root, *, system_root="/", proc_root="/proc",
     library = os.path.join(os.path.dirname(os.path.abspath(app_root)), "stock-reference")
     reference_file = os.path.join(app_root, "scripts", "stock-first-reference.py")
     try:
-        reference_module = _load_reference_module(reference_file)
+        reference_module = reference_module or _load_reference_module(reference_file)
         history = reference_module.validate_history(library)
         if not history:
             raise RuntimeError("The private history has no verified reference identity.")
@@ -354,7 +354,7 @@ def inspect_installed(app_root, *, system_root="/", proc_root="/proc",
     root = os.path.abspath(system_root)
     active = os.path.join(root, "usr", "share", "moonraker")
     reference = os.path.join(original_rom, "usr", "share", "moonraker")
-    upstream_manifest = os.path.join(
+    upstream_manifest = upstream_manifest or os.path.join(
         app_root, "references", "moonraker-v0.11.0-source-manifest.json")
     if os.path.isdir(active) and _matches_verified_upstream(active, upstream_manifest):
         result["classification"] = THIRD_PARTY

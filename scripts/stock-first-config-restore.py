@@ -6,13 +6,17 @@ The production allowlist is empty until such an approval is incorporated.
 """
 
 import contextlib
+import ast
 import base64
 import difflib
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import stat
+import sys
+import tempfile
 import uuid
 import zipfile
 
@@ -23,11 +27,214 @@ MAX_SELECTION = 16
 MAX_REVIEW_BYTES = 16 * 1024 * 1024
 MAX_DIFF_BYTES = 64 * 1024
 RESTORE_JOURNAL = ".stock-first-config-restore-transaction.json"
+SUPPORT_DIRECTORY = ".stock-first-config-restore-support"
 # Entries are (verified build fingerprint, relative path, current SHA, requested
 # SHA). Add only after a separate path-specific native change approval. Never
 # populate this from a review, backup, environment variable or user input.
 APPROVED_NATIVE_RESTORES = frozenset()
 MAX_JOURNAL_BYTES = 48 * 1024 * 1024
+
+
+def respond_field(data):
+    """Locate only the native response style in the primary configuration."""
+    text = data.decode("utf-8")
+    if "\x00" in text:
+        raise ValueError("Invalid native configuration.")
+    lines = text.splitlines(keepends=True)
+    section, found, field = None, False, None
+    for i, line in enumerate(lines):
+        header = re.fullmatch(r"\[([^\[\]]+)\][ \t]*(?:[#;][^\r\n]*)?\r?\n?", line)
+        if header:
+            section = header.group(1).lower()
+            if section == "respond":
+                if found:
+                    raise ValueError("Duplicate native respond section.")
+                found = True
+                start = i
+            continue
+        if section != "respond" or line.lstrip().startswith(("#", ";")):
+            continue
+        option = re.fullmatch(r"([ \t]*)([A-Za-z_]+)[ \t]*[:=][ \t]*([^\r\n]*)(\r?\n)?", line)
+        if option:
+            key = option.group(2).lower()
+            if key == "default_prefix":
+                raise ValueError("A custom native response prefix requires separate review.")
+            if key == "default_type":
+                value = re.fullmatch(r"(echo|error)([ \t]*(?:[#;][^\r\n]*)?)", option.group(3))
+                if field is not None or not value:
+                    raise ValueError("Unsupported native response style.")
+                field = (i, option.start(3), value.group(1))
+    if not found:
+        raise ValueError("The primary configuration has no native respond section.")
+    return lines, start, field
+
+
+def respond_value(data):
+    _, _, field = respond_field(data)
+    return field[2] if field else None
+
+
+def set_respond_value(data, value):
+    if value not in (None, "echo", "error"):
+        raise ValueError("Unsupported native response style.")
+    lines, start, field = respond_field(data)
+    if field and value is None:
+        index, _, _ = field
+        if lines[index] not in ("default_type: echo\n", "default_type: error\n",
+                                 "default_type: echo\r\n", "default_type: error\r\n"):
+            raise ValueError("Removing this response setting would discard formatting or comments.")
+        del lines[index]
+    elif field:
+        index, offset, old = field
+        lines[index] = lines[index][:offset] + value + lines[index][offset+len(old):]
+    elif value is not None:
+        newline = "\r\n" if lines[start].endswith("\r\n") else "\n"
+        lines.insert(start+1, "default_type: " + value + newline)
+    return "".join(lines).encode()
+
+
+def verify_native_respond(bootstrap, reference_root, build, requested, *, validate_candidate=True):
+    """Bind the one supported setting to this build's live native code and ROM default."""
+    if not reference_root:
+        raise RuntimeError("The native restore policy requires its verified reference.")
+    bootstrap.verify_config_restore_build(reference_root, build)
+    identity = bootstrap.load_approved_identity(reference_root)["identity"]
+    template = identity.get("rom_template")
+    if not isinstance(template, str) or os.path.basename(template) != template or template in ("", ".", ".."):
+        raise RuntimeError("The native configuration template is unavailable.")
+    if not os.statvfs("/rom").f_flag & os.ST_RDONLY:
+        raise RuntimeError("The native ROM is not read-only.")
+    def native_bytes(path):
+        if os.path.realpath(path) != path:
+            raise RuntimeError("The native restore source contains a symbolic link.")
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                    info.st_nlink != 1 or info.st_mode & 0o022 or info.st_size > 2*1024*1024):
+                raise RuntimeError("The native restore source is unsafe.")
+            with os.fdopen(os.dup(fd), "rb") as stream:
+                data = stream.read(2*1024*1024 + 1)
+            after = os.fstat(fd)
+            if ((info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) !=
+                    (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+                raise RuntimeError("The native restore source changed.")
+            return data
+        finally:
+            os.close(fd)
+    source = "/usr/share/klipper/klippy/extras/respond.py"
+    original = native_bytes("/rom" + source)
+    if native_bytes(source) != original:
+        raise RuntimeError("Native response implementation differs from ROM.")
+    tree = ast.parse(original)
+    mappings = [n for n in tree.body if isinstance(n, ast.Assign) and
+                any(isinstance(t, ast.Name) and t.id == "respond_types" for t in n.targets)]
+    if len(mappings) != 1 or ast.literal_eval(mappings[0].value) != {
+            "echo": "echo:", "command": "//", "error": "!!"}:
+        raise RuntimeError("Native response style semantics are unsupported.")
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and
+             isinstance(n.func, ast.Attribute) and n.func.attr == "getchoice" and
+             len(n.args) == 3 and isinstance(n.args[0], ast.Str) and n.args[0].s == "default_type"
+             and isinstance(n.args[1], ast.Name) and n.args[1].id == "respond_types"
+             and isinstance(n.args[2], ast.Str) and n.args[2].s == "echo"]
+    if len(calls) != 1:
+        raise RuntimeError("Native response style semantics are unsupported.")
+    stock_path = "/rom/usr/share/klipper/config/" + template + "/printer.cfg"
+    stock = native_bytes(stock_path)
+    if respond_value(requested) != respond_value(stock):
+        raise RuntimeError("Only the verified original native response style can be restored.")
+    if not validate_candidate:
+        return
+    checker = bootstrap._import_baseline(reference_root).checker
+    calibration = checker.registered_input_calibration()
+    advanced = checker.registered_advanced()
+    blocks = ([calibration["block"]] if calibration else []) + [a["block"] for a in advanced]
+    with tempfile.TemporaryDirectory(prefix="stock-first-config-check-") as directory:
+        candidate = os.path.join(directory, "printer.cfg")
+        fd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(requested)
+        checker.validate_printer_config(candidate, stock_path, blocks)
+
+
+def _support_file(path, maximum=2*1024*1024, mode=0o600):
+    if os.path.realpath(path) != path:
+        raise RuntimeError("Native restore support contains a symbolic link.")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != mode or info.st_size > maximum):
+            raise RuntimeError("Native restore support has unsafe metadata.")
+        with os.fdopen(os.dup(fd), "rb") as stream:
+            data = stream.read(maximum + 1)
+        after = os.fstat(fd)
+        if (len(data) > maximum or (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) !=
+                (after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+            raise RuntimeError("Native restore support changed.")
+        return data
+    finally:
+        os.close(fd)
+
+
+def prepare_native_support(backup, bootstrap, udisk_root, ident, build, reference_root):
+    """Retain the new policy outside the older, immutable recovery bundle."""
+    if not re.fullmatch(r"[0-9a-f]{32}", ident):
+        raise RuntimeError("Invalid native restore identity.")
+    library = os.path.join(udisk_root, "stock-reference")
+    # The approved bundle is located through the verified stock reference history.
+    reference = bootstrap._import_module(
+        os.path.join(reference_root, "scripts", "stock-first-reference.py"),
+        "stock_first_restore_reference")
+    history = reference.validate_history(library)
+    key = history[-1].get("firmware_identity_sha256", "") if history else ""
+    bundle = bootstrap.retained_recovery_path(library, key)
+    bootstrap.verify_retained_recovery(bundle, key, build)
+    direct = sys.modules.get("stock_first_direct_loader")
+    selected = direct.read_selected(__file__) if direct else None
+    source = selected[1] if selected else _support_file(os.path.abspath(__file__), mode=0o700)
+    if len(source) > 2*1024*1024:
+        raise RuntimeError("Native restore support exceeds the size limit.")
+    root = backup._open_directory(udisk_root)
+    try:
+        support = _private_directory(backup, root, SUPPORT_DIRECTORY, create=True)
+        try:
+            os.mkdir(ident, 0o700, dir_fd=support)
+            os.fsync(support)
+        finally:
+            os.close(support)
+    finally:
+        os.close(root)
+    directory = os.path.join(udisk_root, SUPPORT_DIRECTORY, ident)
+    manifest = {"schema": 1, "id": ident, "build": build, "key": key,
+                "store": os.path.basename(os.path.dirname(bundle)), "sha256": _sha(source)}
+    bootstrap.write_exclusive(os.path.join(directory, "restore.py"), source)
+    bootstrap.write_exclusive(os.path.join(directory, "manifest.json"), backup._canonical(manifest))
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def native_support(udisk_root, ident, build):
+    if not re.fullmatch(r"[0-9a-f]{32}", ident):
+        raise RuntimeError("Invalid native restore identity.")
+    directory = os.path.join(udisk_root, SUPPORT_DIRECTORY, ident)
+    for path in (os.path.dirname(directory), directory):
+        info = os.lstat(path)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or
+                stat.S_IMODE(info.st_mode) != 0o700):
+            raise RuntimeError("Native restore support directory is unsafe.")
+    manifest = json.loads(_support_file(os.path.join(directory, "manifest.json")), object_pairs_hook=_unique_pairs)
+    if (set(manifest) != {"schema", "id", "build", "key", "store", "sha256"} or
+            manifest["schema"] != 1 or manifest["id"] != ident or manifest["build"] != build or
+            not re.fullmatch(r"[0-9a-f]{64}", manifest["key"]) or
+            not re.fullmatch(r"approved-recovery-v[0-9]+", manifest["store"]) or
+            _sha(_support_file(os.path.join(directory, "restore.py"))) != manifest["sha256"]):
+        raise RuntimeError("Native restore support differs from its manifest.")
+    return os.path.join(directory, "restore.py"), os.path.join(
+        udisk_root, "stock-reference", manifest["store"], manifest["key"])
 
 
 def _unique_pairs(pairs):
@@ -214,7 +421,7 @@ def _private_diff(path, current, requested):
 
 
 def prepare_review(backup, udisk_root, config_directory, name, expected_digest,
-                   selected, rename_noreplace):
+                   selected, rename_noreplace, *, respond_only=False):
     """Publish a private review with selected backup and current bytes only.
 
     The caller holds the shared operation lock. No native path is opened for
@@ -259,6 +466,12 @@ def prepare_review(backup, udisk_root, config_directory, name, expected_digest,
                         requested = archive.read("config/" + path)
                         if hashlib.sha256(requested).hexdigest() != entries[path]["sha256"]:
                             raise RuntimeError("Selected backup content failed verification.")
+                        requested_meta = entries[path]
+                        if respond_only:
+                            if selected != ["printer.cfg"] or path != "printer.cfg":
+                                raise RuntimeError("Choose only the primary configuration for response-style recovery.")
+                            requested = set_respond_value(current, respond_value(requested))
+                            requested_meta = dict(requested_meta, size=len(requested), sha256=_sha(requested))
                         total += len(current) + len(requested)
                         if total > MAX_REVIEW_BYTES:
                             raise RuntimeError("The selected review exceeds the size limit.")
@@ -266,7 +479,7 @@ def prepare_review(backup, udisk_root, config_directory, name, expected_digest,
                         out.writestr("requested/{:04d}".format(index), requested)
                         out.writestr("previous/{:04d}".format(index), current)
                         out.writestr("diff/{:04d}".format(index), _private_diff(path, current, requested))
-                        manifest["files"].append({"path": path, "requested": entries[path],
+                        manifest["files"].append({"path": path, "requested": requested_meta,
                                                   "previous": current_meta})
                     manifest_bytes = backup._canonical(manifest)
                     out.writestr("manifest.json", manifest_bytes)
@@ -311,12 +524,21 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _approved(build, path, previous, requested):
+def _approved(build, path, previous, requested, prior_bytes=None, requested_bytes=None):
     # Native motion, safety, calibration and CFS files are never restore
     # targets. An exact reviewed byte pair is also mandatory for every file.
     protected = ("printer", "macro", "motion", "motor", "stepper", "hom",
                  "calibr", "probe", "safety", "cfs", "sensor", "endstop",
                  "mesh", "offset", "extrud", "box", "kinematic")
+    if (path == "printer.cfg" and isinstance(build, str) and re.fullmatch(r"[0-9a-f]{64}", build)
+            and prior_bytes is not None and requested_bytes is not None and previous != requested):
+        try:
+            target = respond_value(requested_bytes)
+            return (target in (None, "echo", "error") and _sha(prior_bytes) == previous
+                    and _sha(requested_bytes) == requested
+                    and set_respond_value(prior_bytes, target) == requested_bytes)
+        except (ValueError, UnicodeError):
+            return False
     return (isinstance(build, str) and re.fullmatch(r"[0-9a-f]{64}", build)
             and isinstance(path, str) and len(path) <= 256
             and all(part not in ("", ".", "..") and
@@ -464,7 +686,8 @@ def _decode_transaction(data):
         except (ValueError, TypeError) as error:
             raise RuntimeError("Invalid restore journal content.") from error
         total += len(prior) + len(requested)
-        if total > MAX_REVIEW_BYTES or not _approved(data["build"], path, _sha(prior), _sha(requested)):
+        if total > MAX_REVIEW_BYTES or not _approved(data["build"], path, _sha(prior), _sha(requested),
+                                                    prior, requested):
             raise RuntimeError("Restore journal is not an approved exact change.")
         result.append((path, meta, prior, requested))
     return data["id"], result
@@ -559,10 +782,15 @@ def _run_transaction(backup, config_directory, ident, entries, rollback, check_i
 
 
 def recover_transaction(backup, udisk_root, config_directory, build, check_idle, hook=None,
-                        *, verify_build):
+                        *, verify_build, policy_context=None):
     """Roll back an exact approved journal. Caller holds the shared operation lock."""
     ident, entries = _load_transaction(backup, udisk_root, build)
     verify_build()
+    for path, _meta, _prior, requested in entries:
+        if path == "printer.cfg":
+            if not policy_context:
+                raise RuntimeError("The native restore policy reference is unavailable.")
+            verify_native_respond(*policy_context, build, requested, validate_candidate=False)
     if not check_idle():
         raise RuntimeError("Native printer state is not safe for restore recovery.")
     _run_transaction(backup, config_directory, ident, entries, True, check_idle, hook)
@@ -628,8 +856,10 @@ def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
                     old, new = item["previous"], item["requested"]
                     if (total > MAX_REVIEW_BYTES or not isinstance(old, dict) or not isinstance(new, dict)
                             or old.get("sha256") != _sha(prior) or new.get("sha256") != _sha(requested)
-                            or not _approved(build, item["path"], _sha(prior), _sha(requested))):
+                            or not _approved(build, item["path"], _sha(prior), _sha(requested), prior, requested)):
                         raise RuntimeError("This exact native change has not been approved.")
+                    if item["path"] == "printer.cfg":
+                        verify_native_respond(bootstrap, reference_root, build, requested)
                     files.append((item["path"], old, prior, requested))
                 if set(members) != expected or len({f[0] for f in files}) != len(files):
                     raise RuntimeError("Restore review inventory is invalid.")
@@ -646,8 +876,11 @@ def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
                             "requested": base64.b64encode(requested).decode("ascii")})
         journal = {"schema": 1, "id": uuid.uuid4().hex, "build": build, "files": entries}
         ident, decoded = _decode_transaction(journal)
-        details = "\n".join("{}  {} -> {}".format(path, _sha(prior), _sha(requested))
-                            for path, _meta, prior, requested in decoded)
+        details = "\n".join(
+            ("printer.cfg [respond] default_type: {} -> {}".format(
+                respond_value(prior) or "native default", respond_value(requested) or "native default")
+             if path == "printer.cfg" else "{}  {} -> {}".format(path, _sha(prior), _sha(requested)))
+            for path, _meta, prior, requested in decoded)
         if not check_idle() or not confirm("Apply these separately approved configuration changes?\n"
                                             + details):
             return False
@@ -656,6 +889,8 @@ def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
         verify_build()
         if not check_idle():
             raise RuntimeError("Native printer state changed before restoration.")
+        if any(path == "printer.cfg" for path, _meta, _prior, _requested in decoded):
+            prepare_native_support(backup, bootstrap, udisk_root, ident, build, reference_root)
         _publish_transaction(backup, bootstrap, udisk_root, journal)
         try:
             if hook:
@@ -665,5 +900,56 @@ def apply_review(backup, bootstrap, udisk_root, config_directory, review_name,
             return True
         except BaseException:
             recover_transaction(backup, udisk_root, config_directory, build, check_idle,
-                                verify_build=verify_build)
+                                verify_build=verify_build, policy_context=(bootstrap, reference_root))
             raise
+
+
+if __name__ == "__main__":
+    root = "/mnt/UDISK"
+    directory = os.path.dirname(os.path.abspath(__file__))
+    if (sys.argv[1:] != ["--recover"] or os.path.basename(__file__) != "restore.py" or
+            os.path.dirname(directory) != os.path.join(root, SUPPORT_DIRECTORY)):
+        raise SystemExit("Use the retained native restore entry point with --recover.")
+    manifest = json.loads(_support_file(os.path.join(directory, "manifest.json")),
+                          object_pairs_hook=_unique_pairs)
+    source, bundle = native_support(root, os.path.basename(directory), manifest["build"])
+    if source != os.path.abspath(__file__):
+        raise SystemExit("Invalid native restore entry point.")
+    bundle_manifest = json.loads(_support_file(os.path.join(bundle, "manifest.json")),
+                                 object_pairs_hook=_unique_pairs)
+    def load_verified(relative, name, mode=0o700):
+        path = os.path.join(bundle, *relative.split("/"))
+        raw = _support_file(path, maximum=8*1024*1024, mode=mode)
+        if _sha(raw) != bundle_manifest["files"].get(relative):
+            raise SystemExit("Retained recovery support differs from its manifest.")
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    sys.dont_write_bytecode = True
+    bootstrap = load_verified("bin/stock-first-bootstrap.py", "stock_first_recovery_bootstrap")
+    key = manifest["key"]
+    if bootstrap.retained_recovery_path(os.path.join(root, "stock-reference"), key) != bundle:
+        raise SystemExit("The retained recovery version is unavailable.")
+    bootstrap.verify_retained_recovery(bundle, key, manifest["build"])
+    backup = load_verified("scripts/stock-first-config-backup.py", "stock_first_recovery_backup")
+    recovery = load_verified("scripts/stock-first-recovery.py", "stock_first_recovery_manager")
+    bootstrap.secure_file(os.path.join(root, RESTORE_JOURNAL), 0o600)
+    journal = bootstrap.load_json_unique(os.path.join(root, RESTORE_JOURNAL))
+    if journal.get("id") != manifest["id"] or journal.get("build") != manifest["build"]:
+        raise SystemExit("The pending restore differs from this recovery entry point.")
+    print("Restore the exact prior configuration from the pending transaction. Native services will not restart.")
+    try:
+        answer = input("yes (y) / no (n)? ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    if answer not in ("y", "yes"):
+        raise SystemExit("Cancelled.")
+    with bootstrap.operation_lock(root, allow_config_restore_recovery=True):
+        def idle():
+            return recovery.evaluate_static_uninstall_status(recovery.query_klipper_status())[0]
+        recover_transaction(backup, root, os.path.join(root, "printer_data", "config"),
+                            manifest["build"], idle, verify_build=lambda:
+                            bootstrap.verify_config_restore_build(bundle, manifest["build"]),
+                            policy_context=(bootstrap, bundle))
+    print("Prior configuration restored and verified. A native reload requires separate authorization.")

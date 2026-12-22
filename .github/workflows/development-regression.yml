@@ -38,6 +38,8 @@ jobs:
         run: sudo "$(command -v python)" -B -m unittest discover -s tests -p test_direct_git_uninstall.py
       - name: Check scoped input calibration transactions
         run: sudo "$(command -v python)" -B -m unittest discover -s tests -p test_input_calibration_scoped.py
+      - name: Check final macro and native restore paths
+        run: sudo "$(command -v python)" -B -m unittest discover -s tests -p test_final_feature_paths.py
 
   regression:
     if: github.event_name == 'workflow_dispatch'

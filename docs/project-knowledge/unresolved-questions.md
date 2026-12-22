@@ -1,5 +1,13 @@
 # Advanced macro proposals — 21 December 2026
 
+## Feature-freeze acceptance
+
+The two approved macros are implemented in source. Confirm their native
+registration, actual K2 data format, frontend access and recovery only under
+separate authorization. Confirm the native Moonraker and supported response-style
+restore paths on the target before public acceptance. HelixScreen native
+touchscreen and AI coexistence remains unverified. Home-Z remains held.
+
 Owner approval is pending for the proposed read-only resonance graphs and
 conditional bed mesh comparison. Verify retained data, native status shape
 and safe output access before implementing either. Motion-based diagnostics

@@ -38,6 +38,7 @@ MODULES = {
         "camera-server.py", "camera-gateway.py", "camera-viewer.html",
         "camera-viewer.css", "camera-viewer.js", "camera-go2rtc.yaml.template")),
     "input-shapers": ("scripts/stock-first-shaper-analysis.py", "scripts/stock-first-input-calibration.py"),
+    "advanced-macros": ("scripts/stock-first-input-calibration.py",),
     "timelapse": tuple(PAYLOAD + name for name in (
         "timelapse-component.py", "timelapse-standalone-server.py",
         "timelapse-standalone-manifest.json")),

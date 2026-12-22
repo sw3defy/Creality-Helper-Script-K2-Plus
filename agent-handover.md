@@ -1,3 +1,15 @@
+# Active writer — Codex final feature completion, 22 December 2026
+
+- Writer: Codex. Branch `development/stock-first`, starting HEAD
+  `8466d2c947677d4641f52bdd4b4810c8b5f25bd3`. Clean and matched origin.
+- Scope: offline implementation of the owner-approved advanced macros and
+  restoration/recovery work, final interface and documentation. No printer
+  contact, hardware actions, native service changes or public installation.
+- Next action: inspect existing integration and recovery boundaries, implement
+  the approved scope, run focused checks and publish. HFR remains 2/3 pending a
+  completed test assignment. Home-Z hold remains active.
+
+---
 # Closeout — Codex advanced macro assessment, 21 December 2026
 
 - Writer slot released on publication. Branch `development/stock-first`, starting HEAD

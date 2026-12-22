@@ -1,5 +1,13 @@
 # Stock First policy and macro review
 
+## Consolidated feature freeze — 22 December 2026
+
+The [0.3.103-dev / v96 candidate](../final-feature-freeze.md) implements
+advanced macros and scoped native restoration offline. The reported installed
+baseline remains 0.3.99-dev / v96. No printer contact occurred. The current
+[physical register](../final-physical-acceptance.md) uses the 23-option mapping.
+Public installation remains disabled.
+
 The [21 December source review](../advanced-klipper-macros-review.md) records
 the revised Stock First policy, proposed additional macros and remaining
 native-restoration and HelixScreen boundaries. It did not change the printer

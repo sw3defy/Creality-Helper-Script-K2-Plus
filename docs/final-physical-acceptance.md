@@ -1,5 +1,29 @@
 # Final physical acceptance register
 
+## Consolidated 0.3.103-dev / v96 candidate
+
+The [23-option preview](final-feature-interface-preview.html) maps visible
+numbers to the current source. The historical table below retains its original
+numbers. No printer contact or physical acceptance occurred in this assignment.
+
+| Visible | Evidence and remaining acceptance |
+|---|---|
+| 01 | Existing stock reference and independent recovery retained. |
+| 02 | Native Moonraker Python restoration and rollback implemented; target source, service recovery and readiness require separate approval and verification. |
+| 03–05 | Historical scoped Fluidd, Mainsail and camera evidence retained. No new cycles. |
+| 06 | Scoped calibration retained. Home-Z hold, native registration/reload and physical calibration remain separate gates. |
+| 07 | Graph and mesh paths checked with synthetic fixtures. Native registration, live data compatibility and frontend access remain unverified. |
+| 08 | Historical timelapse panel evidence retained. Recording and export await a normal authorized print. |
+| 09 | Independent Linux desktop workflow retained. On-printer touchscreen and AI coexistence unverified. |
+| 10–13 | Existing Entware and companion/backup evidence retained. Cloud pairing, notification delivery and live private GitHub synchronization require owner authorization. |
+| 14–15 | Local backup retained. Supported native response-style restore and rollback implemented; target application and reload unverified. |
+| 16–21 | Existing read-only diagnostics and update paths retained. Live target verification remains part of controlled acceptance. |
+| 22–23 | Stock Mode and Complete Uninstall handle registered macros and preserve user results. Physical recovery remains separately authorized. |
+
+No comprehensive stock audit, physical operation or public installer activation
+is implied. See [native restoration](native-restoration.md) and
+[feature freeze](final-feature-freeze.md).
+
 This is the bounded plan for a future owner-authorized acceptance. The current
 printer baseline is 0.3.99-dev / v96. No printer contact, fresh installation,
 feature cycle, native restoration or hardware operation occurred in this

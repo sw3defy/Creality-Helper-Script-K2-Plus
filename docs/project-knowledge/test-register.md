@@ -1,5 +1,13 @@
 ## Option 06 scoped persistence — focused offline checks
 
+## Final feature paths — 22 December 2026
+
+Four focused Linux synthetic checks passed for exact advanced registrations,
+mesh coordinates, graph rendering, response-only restoration, native source
+planning and rollback. Release manifests are checked by essential CI. No full
+suite, physical operation or benchmark ran. This source-development assignment
+does not advance the completed physical-test HFR counter, which remains 2/3.
+
 Essential CI exposed an existing input-shapers 1.x manifest compatibility
 requirement. The shared validator now accepts its exact original layout for
 rollback and requires the expanded layout for 2.x. Nine direct-Git fixture

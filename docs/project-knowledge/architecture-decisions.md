@@ -1,5 +1,15 @@
 # Stock First — owner clarification, 21 December 2026
 
+## Advanced macros and native restoration
+
+Option 07 reuses the calibration registration journal for two independent
+native blocks and module links. Saved spectra and mesh results remain user data.
+Native Moonraker restoration is limited to verified ROM Python files and a
+separately confirmed service transaction. Selective native configuration
+restoration permits only the verified ROM response style in the primary file
+without changing other settings. Per-transaction recovery support remains
+outside the removable installation. See [restoration scope](../native-restoration.md).
+
 Preserve native behavior rather than requiring byte-identical stock files.
 Necessary scoped native configuration, macro or software changes may be
 considered when compatible, documented, reversible and covered by ownership,

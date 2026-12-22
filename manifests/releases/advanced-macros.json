@@ -1,0 +1,13 @@
+{
+  "archive": "advanced-macros-1.0.0.zip",
+  "archive_sha256": "77900da33fda1762ca71d38d2e84cdf461649303b68ebd51d90d3ec1c9d4820b",
+  "archive_size": 22293,
+  "component": "advanced-macros",
+  "files": {
+    "scripts/stock-first-input-calibration.py": "720fb97c72dec2f17b1b283a4a5582b135558f2f6ee256d4d2fe2f324ddfad01"
+  },
+  "minimum_core": "0.3.103-dev",
+  "requires": [],
+  "schema": 1,
+  "version": "1.0.0"
+}

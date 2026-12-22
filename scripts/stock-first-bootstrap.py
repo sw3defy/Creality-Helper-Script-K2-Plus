@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.102-dev"
+APP_VERSION = "0.3.103-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -43,6 +43,7 @@ SOURCE_COMPONENTS = {
     "scripts/stock-first-menu.py": "scripts/stock-first-menu.py",
     "scripts/stock-first-ui.py": "scripts/stock-first-ui.py",
     "scripts/stock-moonraker.py": "scripts/stock-moonraker.py",
+    "scripts/stock-first-native-moonraker-restore.py": "scripts/stock-first-native-moonraker-restore.py",
     "scripts/stock-first-moonraker-audit.py":
         "scripts/stock-first-moonraker-audit.py",
     "scripts/stock-first-dependencies.py": "scripts/stock-first-dependencies.py",
@@ -1533,7 +1534,19 @@ def operation_lock(udisk_root, *, allow_config_restore_recovery=False,
         if (not allow_config_restore_recovery and os.path.lexists(os.path.join(
                 udisk_root, ".stock-first-config-restore-transaction.json"))):
             raise RuntimeError("Resume the pending configuration restore from independent recovery.")
+        if os.path.lexists(os.path.join(udisk_root, ".stock-first-moonraker-restore", "active.json")):
+            raise RuntimeError("Resume the pending native Moonraker restore from its independent recovery.")
         if not allow_input_calibration_recovery:
+            for kind in ("resonance-graphs", "bed-mesh-comparison"):
+                state = os.path.join(udisk_root, ".stock-first-" + kind)
+                receipt = os.path.join(state, "registration.json")
+                if os.path.lexists(receipt):
+                    reject_symlink_components(receipt)
+                    secure_file(receipt, 0o600)
+                    if load_json_unique(receipt).get("state") != "installed":
+                        raise RuntimeError("Resume the pending advanced macro registration from independent recovery.")
+                elif os.path.lexists(os.path.join(state, "package")):
+                    raise RuntimeError("An unregistered advanced macro package needs independent recovery.")
             state = os.path.join(udisk_root, ".stock-first-input-calibration")
             receipt = os.path.join(state, "registration.json")
             if os.path.lexists(os.path.join(state, "save-transaction.json")):

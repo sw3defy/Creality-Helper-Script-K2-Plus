@@ -836,6 +836,36 @@ def registered_input_calibration(app_root="/mnt/UDISK/stock-first-helper"):
     return {"module": helper.MODULE_LINK, "block": helper.BLOCK}
 
 
+def registered_advanced(app_root="/mnt/UDISK/stock-first-helper"):
+    states = ("/mnt/UDISK/.stock-first-resonance-graphs",
+              "/mnt/UDISK/.stock-first-bed-mesh-comparison")
+    links = ("/usr/share/klipper/klippy/extras/stock_first_resonance_graphs",
+             "/usr/share/klipper/klippy/extras/stock_first_bed_mesh_comparison")
+    if not any(os.path.lexists(p) for p in links + tuple(
+            os.path.join(s, "registration.json") for s in states)):
+        return []
+    registry_path = os.path.join(app_root, "ownership-registry.json")
+    check_parents(registry_path)
+    registry = load_json_unique(registry_path)
+    relative = "scripts/stock-first-input-calibration.py"
+    direct = sys.modules.get("stock_first_direct_loader")
+    path = direct.core_path(relative) if direct else None
+    if not path:
+        entries = [e for e in registry["features"]["stock-first-core"]["owned_paths"]
+                   if e["path"] == relative]
+        path = os.path.join(app_root, relative)
+        check_parents(path)
+        info = os.lstat(path)
+        if (len(entries) != 1 or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or
+                digest(path) != entries[0]["sha256"]):
+            raise RuntimeError("The advanced macro coordinator is not verified")
+    spec = importlib.util.spec_from_file_location("stock_integrity_advanced", path)
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    return helper.inspect_advanced_registered(app_root, registry)
+
+
 def registered_timelapse(app_root="/mnt/UDISK/stock-first-helper"):
     """Validate the exact native timelapse receipt before allowing any difference."""
     registry_path = os.path.join(app_root, "ownership-registry.json")
@@ -1162,9 +1192,11 @@ def parse_saved_config(path, remove_block=None):
     with open(path, encoding="utf-8", newline="") as native:
         text = native.read()
     if remove_block is not None:
-        if text.count(remove_block) != 1:
-            raise RuntimeError("The exact registered calibration block is missing or changed")
-        text = text.replace(remove_block, "", 1)
+        blocks = (remove_block,) if isinstance(remove_block, str) else remove_block
+        for block in blocks:
+            if not isinstance(block, str) or text.count(block) != 1:
+                raise RuntimeError("An exact registered macro block is missing or changed")
+            text = text.replace(block, "", 1)
     with io.StringIO(text) as stream:
         for raw in stream:
             if "\x00" in raw:
@@ -1882,6 +1914,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     input_calibration = registered_input_calibration()
     if input_calibration:
         registered_procd.add(input_calibration["module"])
+    advanced = registered_advanced()
+    registered_procd.update(item["module"] for item in advanced)
     phase("registered native routes and presentation")
     needs_worker_identity = any(
         path in active and path not in rom for path in NGINX_RUNTIME_DIRECTORIES)
@@ -1933,7 +1967,8 @@ def main(argv=None, *, rom_cache=None, active_cache=None, reference_cache=None,
     try:
         calibration_sections = validate_printer_config(
             printer_config_path, stock_printer_path,
-            input_calibration["block"] if input_calibration else None)
+            ([input_calibration["block"]] if input_calibration else []) +
+            [item["block"] for item in advanced])
     except (OSError, RuntimeError, UnicodeError, ValueError) as error:
         calibration_valid = False
         calibration_error = str(error)

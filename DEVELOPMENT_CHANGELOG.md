@@ -6,6 +6,15 @@ numbered submenus and operation-specific confirmations. Internal identifiers
 remain unchanged. [Preview and mapping](docs/interface-finalization.md).
 Physical acceptance and a replacement public asset remain pending.
 
+# Core 0.3.103-dev / Recovery v96 — consolidated offline candidate
+
+Adds independently managed Resonance Graphs and Bed Mesh Comparison, retains
+calibration spectra on successful authorized runs, and provides scoped native
+Moonraker source and response-style restoration with independent rollback.
+The visible menu has 23 options with stable internal IDs. Native touchscreen
+integration, hardware calibration, restoration and external pairing remain
+unverified. See the [feature freeze](docs/final-feature-freeze.md).
+
 # Core 0.3.102-dev / Recovery v96 — offline candidate
 
 Option 06 adds the owned native measurement and fitting coordinator, scoped

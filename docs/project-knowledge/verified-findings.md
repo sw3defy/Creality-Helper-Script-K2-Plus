@@ -1,5 +1,14 @@
 # Advanced macro source review — 21 December 2026
 
+## Consolidated offline implementation — 22 December 2026
+
+Source reuses the calibration journal for independent graph and mesh
+registrations, and validates native mesh shape and coordinates before comparison.
+Focused synthetic Linux checks passed for graph output, exact registration,
+mesh comparison, response-only restoration, native source planning and rollback.
+Upstream Klipper source informed the expected data shape; installed K2 runtime
+compatibility was not checked in this assignment. No printer operation occurred.
+
 The pinned public K2 definitions show input shaper, belt-tension and, on one
 variant, maintenance macros. Guilouz's graph and vibration macros can move
 or home the printer, and its installer edits native macros. These source facts

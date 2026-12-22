@@ -655,6 +655,11 @@ class RecoveryManager:
         if any(os.path.lexists(os.path.join(calibration_state, name)) for name in
                ("registration.json", "reload-required.json", "save-transaction.json")):
             raise RecoveryError("Uninstall A Better Input Calibration and verify its native reload first.")
+        for kind in ("resonance-graphs", "bed-mesh-comparison"):
+            state = os.path.join(self.udisk_root, ".stock-first-" + kind)
+            if any(os.path.lexists(os.path.join(state, name)) for name in
+                   ("registration.json", "reload-required.json", "package")):
+                raise RecoveryError("Remove " + kind + " and verify its native reload before Complete Uninstall.")
         try:
             status = self.state_probe()
         except Exception as error:
@@ -922,6 +927,32 @@ class RecoveryManager:
                 return False
             if os.path.lexists(os.path.join(calibration_state, "reload-required.json")):
                 raise RecoveryError("Verify the pending native calibration reload in Option 06 first.")
+            for kind in ("resonance-graphs", "bed-mesh-comparison"):
+                state = os.path.join(self.udisk_root, ".stock-first-" + kind)
+                if os.path.lexists(os.path.join(state, "reload-required.json")):
+                    raise RecoveryError("Verify the pending " + kind + " reload in Advanced Klipper Macros first.")
+                if os.path.lexists(os.path.join(state, "registration.json")):
+                    relative = "scripts/stock-first-input-calibration.py"
+                    direct = sys.modules.get("stock_first_direct_loader")
+                    path = direct.core_path(relative) if direct else None
+                    if not path:
+                        entries = [e for e in registry["features"][CORE_FEATURE]["owned_paths"]
+                                   if e["path"] == relative]
+                        if len(entries) != 1 or self.bootstrap._registry_entry(self.app_root, relative) != entries[0]:
+                            raise RecoveryError("Advanced macro recovery support is not verified.")
+                        path = os.path.join(self.app_root, *relative.split("/"))
+                    spec = importlib.util.spec_from_file_location("stock_first_advanced_recovery", path)
+                    helper = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(helper)
+                    helper.inspect_advanced_registered(self.app_root, registry)
+                    if not (confirm or self.ui.confirm)(
+                            "Remove the exact " + kind + " registration and module link? Generated results remain."):
+                        return False
+                    helper.AdvancedRegistration(kind).remove()
+                    self.ui.final_result("Native reload pending",
+                        "Verify the separately authorized reload in Advanced Klipper Macros before continuing Stock Mode.",
+                        success=False)
+                    return False
             active = self._active_features(registry)
             if not (confirm or self.ui.confirm)(REVERT_CONFIRMATION):
                 self.ui.final_result("Operation cancelled", "The Helper Script installation is unchanged.")
@@ -2121,6 +2152,28 @@ class RecoveryManager:
             return module
         backup = load("stock-first-config-backup.py", "stock_first_independent_config_backup")
         restore = load("stock-first-config-restore.py", "stock_first_independent_config_restore")
+        journal_path = os.path.join(self.udisk_root, CONFIG_RESTORE_JOURNAL)
+        self.bootstrap.secure_file(journal_path, 0o600)
+        journal = self.bootstrap.load_json_unique(journal_path)
+        ident = journal.get("id", "")
+        if not isinstance(ident, str) or not re.fullmatch(r"[0-9a-f]{32}", ident):
+            raise RecoveryError("Invalid configuration recovery identity.")
+        support = os.path.join(self.udisk_root, ".stock-first-config-restore-support", ident)
+        if os.path.lexists(support):
+            for path in (os.path.dirname(support), support):
+                _secure_dir(path, 0o700)
+            manifest_path = os.path.join(support, "manifest.json")
+            source_path = os.path.join(support, "restore.py")
+            self.bootstrap.secure_file(manifest_path, 0o600)
+            manifest = self.bootstrap.load_json_unique(manifest_path)
+            self.bootstrap.secure_file(source_path, 0o600)
+            if (manifest.get("schema") != 1 or manifest.get("id") != ident or
+                    manifest.get("build") != build or _sha256(source_path) != manifest.get("sha256") or
+                    os.path.join(library, str(manifest.get("store")), str(manifest.get("key"))) != independent_root):
+                raise RecoveryError("The native restore support differs from its retained identity.")
+            spec = importlib.util.spec_from_file_location("stock_first_retained_native_restore", source_path)
+            restore = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(restore)
         with self.bootstrap.operation_lock(self.udisk_root, allow_config_restore_recovery=True):
             def idle():
                 safe, _reason = self._activity_status()
@@ -2128,7 +2181,8 @@ class RecoveryManager:
             restore.recover_transaction(backup, self.udisk_root,
                                         os.path.join(self.udisk_root, "printer_data", "config"),
                                         build, idle, verify_build=lambda:
-                                        self.bootstrap.verify_config_restore_build(independent_root, build))
+                                        self.bootstrap.verify_config_restore_build(independent_root, build),
+                                        policy_context=(self.bootstrap, independent_root))
         self.ui.final_result("Configuration rollback verified",
                              "The exact prior configuration files were restored.", success=True)
         return True

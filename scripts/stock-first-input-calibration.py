@@ -41,7 +41,7 @@ HEADER = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
           "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
           "#*#\n")
 LIMIT = 2 * 1024 * 1024
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 BLOCK = ("\n# BEGIN STOCK-FIRST INPUT CALIBRATION v1\n"
          "[stock_first_input_calibration]\n"
          "[gcode_macro A_BETTER_INPUT_CALIBRATION]\n"
@@ -76,6 +76,22 @@ def digest(data):
 
 def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def spectrum_record(measured, axes, result):
+    """Copy the native normalized spectra before the native helper releases them."""
+    spectra = {}
+    for axis in axes:
+        name, data = axis.get_name(), measured[axis]
+        bins, powers = list(data.freq_bins), list(data.get_psd("all"))
+        if not 3 <= len(bins) <= 8192 or len(bins) != len(powers):
+            raise ValueError("Invalid native resonance spectrum dimensions.")
+        pairs = [[float(f), float(p)] for f, p in zip(bins, powers)]
+        if any(not math.isfinite(f) or not math.isfinite(p) or f < 0 or p < 0
+               for f, p in pairs) or any(a[0] >= b[0] for a, b in zip(pairs, pairs[1:])):
+            raise ValueError("Invalid native resonance spectrum.")
+        spectra[name] = pairs
+    return {"schema": 1, "values": values(result), "spectra": spectra}
 
 
 def values(result, allowed=TYPES, allow_disabled=False):
@@ -256,10 +272,11 @@ def operation_lock(root=UDISK, *, allow_pending=False):
         for name in (".stock-first-config-restore-transaction.json",
                      ".stock-first-core-update-transaction.json",
                      ".stock-first-feature-transaction.json",
-                     ".stock-first-procd-transaction.json"):
+                     ".stock-first-procd-transaction.json",
+                     ".stock-first-moonraker-restore/active.json"):
             if os.path.lexists(os.path.join(root, name)):
                 raise ValueError("Another Helper Script transaction needs recovery.")
-        if not allow_pending and pending(root):
+        if not allow_pending and (pending(root) or advanced_pending(root)):
             raise ValueError("The input calibration transaction needs independent recovery.")
         yield
     finally:
@@ -363,6 +380,12 @@ def inspect_registered(root, registry):
     feature = registry["features"].get("input-shapers")
     if evidence is None:
         return None
+    direct = sys.modules.get("stock_first_direct_loader")
+    if direct and root == direct.APP:
+        # inspect() verifies the exact registration and its retained source.
+        if evidence["state"] != "installed":
+            raise ValueError("The native calibration registration needs recovery.")
+        return evidence
     if not feature or feature.get("transaction_state") != "disabled":
         raise ValueError("Calibration registration has no verified owner.")
     entries = [e for e in feature["owned_paths"]
@@ -376,8 +399,56 @@ def inspect_registered(root, registry):
     return evidence
 
 
+def advanced_pending(root=UDISK):
+    for kind in ADVANCED:
+        state = os.path.join(root, ".stock-first-" + kind)
+        receipt = os.path.join(state, "registration.json")
+        if os.path.lexists(receipt):
+            try:
+                raw, _ = read_file(receipt, 8 * LIMIT, private=True)
+                if json.loads(raw).get("state") != "installed":
+                    return True
+            except (OSError, ValueError, TypeError):
+                return True
+        elif os.path.lexists(os.path.join(state, "package")):
+            return True
+    return False
+
+
+def inspect_advanced_registered(root, registry):
+    found = []
+    for kind in ADVANCED:
+        reg = AdvancedRegistration(kind)
+        evidence = reg.inspect()
+        if evidence is None:
+            continue
+        if evidence["state"] != "installed":
+            raise ValueError("An advanced macro registration needs recovery.")
+        # Direct Git owns the coordinator source. Each registration retains its
+        # exact verified source for its entire lifetime, including after a
+        # newer Git revision is selected. No checkout files are copied into
+        # the legacy feature registry.
+        direct = sys.modules.get("stock_first_direct_loader")
+        if direct and root == direct.APP:
+            found.append({"kind": kind, "module": reg.module, "block": evidence["block"]})
+            continue
+        feature = registry["features"].get("advanced-macros")
+        entries = [e for e in (feature or {}).get("owned_paths", [])
+                   if e["path"] == "features/advanced-macros/coordinator.py"]
+        source, info = read_file(os.path.join(root, "features", "advanced-macros", "coordinator.py"), private=True)
+        if (not feature or feature.get("transaction_state") != "disabled" or len(entries) != 1 or
+                entries[0]["sha256"] != digest(source) or entries[0]["mode"] != stat.S_IMODE(info.st_mode) or
+                evidence["source_sha256"] != digest(source)):
+            raise ValueError("Advanced macro registration has no verified owner.")
+        found.append({"kind": kind, "module": reg.module, "block": evidence["block"]})
+    return found
+
+
 class Registration:
     """Exact, reversible native registration. A reload is always a separate action."""
+    block = BLOCK
+    register = staticmethod(register_block)
+    unregister = staticmethod(unregister_block)
     def __init__(self, config=CONFIG, state=STATE, module=MODULE_LINK):
         self.config, self.state, self.module = config, state, module
         self.package = os.path.join(state, "package")
@@ -426,13 +497,15 @@ class Registration:
         self._temp(r["id"])
         before = base64.b64decode(r["before"], validate=True).decode()
         after = base64.b64decode(r["after"], validate=True).decode()
-        expected = unregister_block(before) if r["state"] == "removing" else register_block(before)
+        expected = self.unregister(before) if r["state"] == "removing" else self.register(before)
         if (len(before.encode()) > LIMIT or after != expected or
                 (r["state"] != "removing" and digest(before.encode()) != r["original_sha256"])):
             raise ValueError("Registration receipt does not describe the exact approved change.")
         return r, before.encode(), after.encode()
 
     def plan(self, source):
+        if self.reload_needed() is not None:
+            raise ValueError("Verify the pending native reload before registering again.")
         if os.path.lexists(self.receipt) or os.path.lexists(self.module) or os.path.lexists(self.package):
             raise ValueError("A calibration resource or transaction already exists.")
         before, _ = read_file(self.config)
@@ -501,13 +574,13 @@ class Registration:
         if _metadata(info, self.config) != r["metadata"]:
             raise ValueError("Native configuration metadata changed.")
         if r["state"] == "installed":
-            unregister_block(live.decode())
+            self.unregister(live.decode())
             if not linked or not os.path.isdir(self.package):
                 raise ValueError("The registered calibration module is missing.")
         elif live not in (before, after):
             raise ValueError("The pending calibration registration has changed.")
         return {"state": r["state"], "linked": linked, "source_sha256": r["source_sha256"],
-                "block": BLOCK if r["state"] == "installed" else None}
+                "block": self.block if r["state"] == "installed" else None}
 
     def install(self, source, approved_plan):
         if self.plan(source) != approved_plan:
@@ -519,7 +592,7 @@ class Registration:
         else:
             _write_private(recovery, source)
         before, info = read_file(self.config)
-        after = register_block(before.decode()).encode()
+        after = self.register(before.decode()).encode()
         if digest(before) != approved_plan["before_sha256"] or digest(after) != approved_plan["after_sha256"]:
             raise ValueError("The approved configuration changed.")
         r = {"schema": 1, "id": secrets.token_hex(16), "state": "prepared",
@@ -543,7 +616,7 @@ class Registration:
             raise ValueError("No verified installed calibration registration.")
         r, _, _ = self._load()
         before, info = read_file(self.config)
-        after = unregister_block(before.decode()).encode()
+        after = self.unregister(before.decode()).encode()
         r.update(state="removing", id=secrets.token_hex(16), before=base64.b64encode(before).decode(),
                  after=base64.b64encode(after).decode(), metadata=_metadata(info, self.config))
         _write_private(self.receipt, encode(r))
@@ -922,7 +995,8 @@ def reload_native():
     raise ValueError("Native reload outcome is unknown; inspect native readiness before any retry.")
 
 
-def native_registration_active():
+def native_registration_active(plugin_name="stock_first_input_calibration",
+                               macro_name="A_BETTER_INPUT_CALIBRATION"):
     request = {"id": 74323, "method": "objects/list"}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(2)
@@ -943,12 +1017,76 @@ def native_registration_active():
                 objects = reply.get("result", {}).get("objects")
                 if not isinstance(objects, list):
                     raise ValueError("Native calibration registration is unknown.")
-                plugin = "stock_first_input_calibration" in objects
-                macro = "gcode_macro A_BETTER_INPUT_CALIBRATION" in objects
+                plugin = plugin_name in objects
+                macro = "gcode_macro " + macro_name in objects
                 if plugin != macro:
                     raise ValueError("Native calibration registration is inconsistent.")
                 return plugin
     raise ValueError("Native calibration registration is unknown.")
+
+
+def check_native_mesh():
+    if not os.statvfs("/rom").f_flag & os.ST_RDONLY:
+        raise ValueError("The native bed mesh ROM reference is not read-only.")
+    relative = "extras/bed_mesh.py"
+    live, _ = read_file(os.path.join("/usr/share/klipper/klippy", relative))
+    stock, _ = read_file(os.path.join("/rom/usr/share/klipper/klippy", relative))
+    if (live != stock or b"class ProfileManager" not in stock or
+            b"def get_profiles(" not in stock or b"'mesh_params'" not in stock):
+        raise ValueError("The installed native bed mesh implementation is unsupported.")
+    request = {"id": 74324, "method": "objects/query",
+               "params": {"objects": {"bed_mesh": ["profiles"]}}}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(2)
+        client.connect("/tmp/klippy_uds")
+        client.sendall(encode(request) + b"\x03")
+        data = bytearray()
+        while len(data) < 1024 * 1024:
+            part = client.recv(4096)
+            if not part:
+                break
+            data.extend(part)
+            while b"\x03" in data:
+                frame, _, rest = data.partition(b"\x03")
+                data = bytearray(rest)
+                reply = json.loads(frame)
+                if reply.get("id") != request["id"]:
+                    continue
+                profiles = reply.get("result", {}).get("status", {}).get("bed_mesh", {}).get("profiles")
+                if not isinstance(profiles, dict):
+                    raise ValueError("The installed native bed mesh does not expose saved profiles.")
+                for profile in profiles.values():
+                    if not isinstance(profile, dict) or set(profile) != {"points", "mesh_params"}:
+                        raise ValueError("The installed native mesh profile format is unsupported.")
+                return
+    raise ValueError("The installed native mesh status could not be verified.")
+
+
+def check_native_macro_names(kind):
+    plugin, macro, command = ADVANCED[kind]
+    request = {"id": 74325, "method": "objects/query",
+               "params": {"objects": {"gcode": ["commands"]}}}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(2)
+        client.connect("/tmp/klippy_uds")
+        client.sendall(encode(request) + b"\x03")
+        data = bytearray()
+        while len(data) < 1024 * 1024:
+            part = client.recv(4096)
+            if not part:
+                break
+            data.extend(part)
+            while b"\x03" in data:
+                frame, _, rest = data.partition(b"\x03")
+                data = bytearray(rest)
+                reply = json.loads(frame)
+                if reply.get("id") != request["id"]:
+                    continue
+                commands = reply.get("result", {}).get("status", {}).get("gcode", {}).get("commands")
+                if not isinstance(commands, dict) or any(n in commands for n in (macro, command)):
+                    raise ValueError("Native command availability is unknown or a macro name conflicts.")
+                return
+    raise ValueError("Native command availability could not be verified.")
 
 
 def restore_native(ident):
@@ -1221,6 +1359,7 @@ class Calibration:
                 for axis in ("x", "y"):
                     key = "shaper_freq_" + axis
                     result[key] = float(format(result[key], ".1f"))
+                spectrum = spectrum_record(measured, axes, result)
                 if cfg.save_config_pending or runtime_values(shaper) != old:
                     raise ValueError("Native shaper state changed during measurement.")
                 if config_snapshot(cfg, config_path) != snapshot:
@@ -1231,7 +1370,7 @@ class Calibration:
                     raise ValueError("Native acceleration limits changed during measurement.")
                 validate_precedence(cfg, config_path, result)
                 before, _ = read_file(config_path)
-                store.begin(result, digest(before), old)
+                ident = store.begin(result, digest(before), old)
                 # Update only the native autosave entries, never invoke CXSAVE_CONFIG.
                 set_autosave(cfg, result)
                 apply_runtime(self.gcode, result)
@@ -1270,6 +1409,10 @@ class Calibration:
                 if errors:
                     raise ValueError("; ".join(errors)) from failure
                 raise
+            try:
+                _write_private(os.path.join(store.state, "history", ident + ".spectrum"), encode(spectrum))
+            except (OSError, ValueError, TypeError) as error:
+                gcmd.respond_info("Calibration saved, but graph data could not be retained: " + str(error))
             gcmd.respond_info("A Better Input Calibration saved X {shaper_type_x} {shaper_freq_x} Hz, "
                               "Y {shaper_type_y} {shaper_freq_y} Hz.".format(**result))
             return result
@@ -1366,7 +1509,238 @@ class KlipperFeature:
             raise gcmd.error("Input shaper restoration stopped: " + str(error)) from error
 
 
+ADVANCED = {
+    "resonance-graphs": ("stock_first_resonance_graphs", "RESONANCE_GRAPHS",
+                         "STOCK_FIRST_RESONANCE_GRAPHS"),
+    "bed-mesh-comparison": ("stock_first_bed_mesh_comparison", "COMPARE_BED_MESH",
+                            "STOCK_FIRST_COMPARE_BED_MESH"),
+}
+
+
+class AdvancedRegistration(Registration):
+    """Use the same exact-block journal and independent recovery as calibration."""
+    def __init__(self, kind, config=CONFIG, udisk=UDISK,
+                 extras="/usr/share/klipper/klippy/extras"):
+        if kind not in ADVANCED:
+            raise ValueError("Unknown advanced macro.")
+        self.kind = kind
+        self.plugin, self.macro, self.command = ADVANCED[kind]
+        self.block = ("\n# BEGIN STOCK-FIRST " + self.macro + " v1\n" +
+                      "[" + self.plugin + "]\n" +
+                      "[gcode_macro " + self.macro + "]\n" +
+                      "description: Read-only Stock First " + kind + "\n" +
+                      "gcode:\n  " + self.command +
+                      (" A={params.A|default(-1)|int} B={params.B|default(-1)|int}"
+                       if kind == "bed-mesh-comparison" else
+                       " INDEX={params.INDEX|default(-1)|int}") +
+                      "\n# END STOCK-FIRST " + self.macro + " v1\n")
+        super().__init__(config, os.path.join(udisk, ".stock-first-" + kind),
+                         os.path.join(extras, self.plugin))
+
+    def register(self, text):
+        regular, marker, saved = split_config(text)
+        if self.block in regular or ("STOCK-FIRST " + self.macro) in text:
+            raise ValueError("An existing advanced macro registration needs review.")
+        return regular + self.block + marker + saved
+
+    def unregister(self, text):
+        regular, marker, saved = split_config(text)
+        if regular.count(self.block) != 1:
+            raise ValueError("The exact registered advanced macro block changed.")
+        return regular.replace(self.block, "", 1) + marker + saved
+
+    def plan(self, source):
+        if self.reload_needed() is not None:
+            raise ValueError("Verify the pending native reload before registering again.")
+        if any(os.path.lexists(p) for p in (self.receipt, self.module, self.package)):
+            raise ValueError("An advanced macro resource or transaction already exists.")
+        before, _ = read_file(self.config)
+        for path in config_snapshot(None, self.config)["files"]:
+            raw, _ = read_file(path)
+            for name in (self.plugin, self.command, "gcode_macro " + self.macro):
+                if re.search(rb"(?im)^\s*\[" + re.escape(name.encode()) + rb"\]\s*(?:#.*)?$", raw):
+                    raise ValueError("An existing native or unknown macro conflicts with " + name)
+        after = self.register(before.decode()).encode()
+        return {"config": self.config, "module": self.module, "package": self.package,
+                "before_sha256": digest(before), "after_sha256": digest(after),
+                "source_sha256": digest(source), "diff": self.block}
+
+
+def mesh_comparison(profiles, a, b):
+    """Compare native probed grids at identical XY coordinates, in millimetres."""
+    if not isinstance(profiles, dict) or a == b or a not in profiles or b not in profiles:
+        raise ValueError("Select two different saved native mesh profiles.")
+    def grid(profile):
+        if not isinstance(profile, dict) or set(profile) != {"points", "mesh_params"}:
+            raise ValueError("Unsupported native mesh profile format.")
+        params, points = profile["mesh_params"], profile["points"]
+        keys = ("min_x", "max_x", "min_y", "max_y", "x_count", "y_count")
+        if not isinstance(params, dict) or not all(k in params for k in keys):
+            raise ValueError("Native mesh coordinates are unavailable.")
+        x0, x1, y0, y1 = [float(params[k]) for k in keys[:4]]
+        nx, ny = params["x_count"], params["y_count"]
+        if (type(nx) is not int or type(ny) is not int or not 2 <= nx <= 100 or
+                not 2 <= ny <= 100 or not all(math.isfinite(v) for v in (x0, x1, y0, y1)) or
+                x1 <= x0 or y1 <= y0 or not isinstance(points, (list, tuple)) or len(points) != ny):
+            raise ValueError("Invalid native mesh bounds or dimensions.")
+        cells = []
+        for j, row in enumerate(points):
+            if not isinstance(row, (list, tuple)) or len(row) != nx:
+                raise ValueError("Invalid native mesh row.")
+            for i, value in enumerate(row):
+                z = float(value)
+                if not math.isfinite(z):
+                    raise ValueError("Invalid native mesh height.")
+                cells.append((x0 + (x1-x0)*i/(nx-1), y0 + (y1-y0)*j/(ny-1), z))
+        return (x0, x1, y0, y1, nx, ny), cells
+    bounds_a, cells_a = grid(profiles[a])
+    bounds_b, cells_b = grid(profiles[b])
+    if bounds_a != bounds_b or profiles[a]["mesh_params"] != profiles[b]["mesh_params"]:
+        raise ValueError("Profiles have different coordinates, dimensions or mesh parameters.")
+    cells = [(x, y, zb-za) for (x, y, za), (_, _, zb) in zip(cells_a, cells_b)]
+    return {"schema": 1, "from": a, "to": b, "units": "mm",
+            "minimum": min(cells, key=lambda p: p[2]), "maximum": max(cells, key=lambda p: p[2]),
+            "variation": max(p[2] for p in cells)-min(p[2] for p in cells),
+            "rms": math.sqrt(sum(p[2]**2 for p in cells)/len(cells)), "points": cells}
+
+
+def spectrum_svg(pairs, axis, selected):
+    """Render a normalized native spectrum without plotting dependencies."""
+    if not isinstance(pairs, list) or not 3 <= len(pairs) <= 8192:
+        raise ValueError("Invalid saved spectrum.")
+    points = [(float(f), float(p)) for f, p in pairs]
+    if (any(not math.isfinite(f) or not math.isfinite(p) or f < 0 or p < 0 for f, p in points)
+            or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
+        raise ValueError("Invalid saved spectrum.")
+    xmax, ymax = points[-1][0], max(p for _, p in points)
+    if xmax <= 0 or ymax <= 0 or axis not in ("x", "y"):
+        raise ValueError("The saved spectrum has no usable response.")
+    def xy(f, p):
+        return 65 + 660*f/xmax, 335 - 260*p/ymax
+    line = " ".join("{:.2f},{:.2f}".format(*xy(f, p)) for f, p in points)
+    peaks = sorted((points[i] for i in range(1, len(points)-1)
+                    if points[i][1] > points[i-1][1] and points[i][1] >= points[i+1][1]),
+                   key=lambda p: p[1], reverse=True)[:5]
+    labels = []
+    for f, p in peaks:
+        x, y = xy(f, p)
+        labels.append('<circle cx="{:.2f}" cy="{:.2f}" r="3" fill="#d55e00"/>'
+                      '<text x="{:.2f}" y="{:.2f}" font-size="12">{:.1f} Hz</text>'.format(
+                          x, y, min(x+4, 670), max(y-7, 64), f))
+    for i in range(6):
+        x = 65+132*i
+        labels.append('<text x="{}" y="357" font-size="12">{:.0f}</text>'.format(x-7, xmax*i/5))
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="780" height="395" viewBox="0 0 780 395">'
+            '<rect width="780" height="395" fill="white"/><g fill="#222" font-family="sans-serif">'
+            '<text x="65" y="26" font-size="19">{} axis resonance response</text>'
+            '<text x="65" y="48" font-size="13">Selected shaper: {} / {:.1f} Hz</text>'
+            '<path d="M65 65 V335 H725" fill="none" stroke="#333"/>'
+            '<polyline points="{}" fill="none" stroke="#0072b2" stroke-width="2"/>{}'
+            '<text x="330" y="382" font-size="13">Frequency (Hz)</text>'
+            '<text x="8" y="65" font-size="11">Normalized PSD</text></g></svg>').format(
+                axis.upper(), selected["shaper_type_"+axis], selected["shaper_freq_"+axis],
+                line, "".join(labels)).encode()
+
+
+class AdvancedFeature:
+    def __init__(self, config, kind):
+        self.registration = AdvancedRegistration(kind)
+        evidence = self.registration.inspect()
+        if not evidence or evidence["state"] != "installed":
+            raise ValueError("Advanced macro registration is not verified.")
+        self.source_sha = evidence["source_sha256"]
+        self.printer = config.get_printer()
+        self.kind = kind
+        self.printer.lookup_object("gcode").register_command(self.registration.command, self.run)
+
+    def run(self, gcmd):
+        try:
+            current = self.registration.inspect()
+            if not current or current["source_sha256"] != self.source_sha:
+                raise ValueError("Advanced macro registration changed. Reload separately.")
+            if self.kind == "resonance-graphs":
+                self.graphs(gcmd)
+            else:
+                self.mesh(gcmd)
+        except Exception as error:
+            raise gcmd.error("Advanced macro stopped: " + str(error)) from error
+
+    def graphs(self, gcmd):
+        history = os.path.join(STATE, "history")
+        if not os.path.isdir(history):
+            raise ValueError("No retained spectra. Complete an authorized A Better Input Calibration first.")
+        names = sorted(n[:-9] for n in os.listdir(history) if re.fullmatch(r"[0-9a-f]{32}\.spectrum", n))
+        if not names:
+            raise ValueError("No retained spectra. Complete an authorized A Better Input Calibration first.")
+        index = gcmd.get_int("INDEX", -1)
+        if index == -1:
+            ident = max(names, key=lambda n: os.stat(os.path.join(history, n + ".spectrum")).st_mtime_ns)
+        elif 1 <= index <= len(names):
+            ident = names[index-1]
+        else:
+            raise ValueError("Select a valid calibration history index.")
+        for i, name in enumerate(names, 1):
+            gcmd.respond_info("{}: {}".format(i, name))
+        raw, _ = read_file(os.path.join(history, ident + ".spectrum"), 8 * LIMIT, private=True)
+        record = json.loads(raw)
+        selected = values(record["values"])
+        if record.get("schema") != 1 or set(record["spectra"]) != {"x", "y"}:
+            raise ValueError("Invalid retained resonance data.")
+        # A new directory and exclusive names preserve every previous result.
+        output = os.path.join(os.path.dirname(CONFIG), "stock-first-resonance-graphs")
+        marker = os.path.join(self.registration.state, "graph-output.json")
+        if not os.path.lexists(output):
+            os.mkdir(output, 0o755)
+            _sync(os.path.dirname(output))
+            created = os.lstat(output)
+            _write_private(marker, encode({"schema": 1, "device": created.st_dev, "inode": created.st_ino}))
+        elif not os.path.lexists(marker):
+            raise ValueError("An unregistered graph output directory already exists.")
+        info = os.lstat(output)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("Unsafe graph output directory.")
+        raw, _ = read_file(marker, 8192, private=True)
+        if json.loads(raw) != {"schema": 1, "device": info.st_dev, "inode": info.st_ino}:
+            raise ValueError("The graph output directory changed.")
+        token = secrets.token_hex(16)
+        graphs = [(axis, spectrum_svg(record["spectra"][axis], axis, selected)) for axis in ("x", "y")]
+        for axis, svg in graphs:
+            name = token + "-" + axis + ".svg"
+            fd = os.open(os.path.join(output, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(svg)
+                stream.flush()
+                os.fsync(stream.fileno())
+            _sync(output)
+            gcmd.respond_info("{} graph: /server/files/config/stock-first-resonance-graphs/{}".format(axis.upper(), name))
+
+    def mesh(self, gcmd):
+        status = self.printer.lookup_object("bed_mesh").get_status(self.printer.get_reactor().monotonic())
+        profiles = status.get("profiles")
+        if not isinstance(profiles, dict):
+            raise ValueError("Native saved mesh profiles are unavailable.")
+        names = sorted(profiles)
+        for i, name in enumerate(names, 1):
+            gcmd.respond_info("{}: {}".format(i, name))
+        a, b = gcmd.get_int("A", -1), gcmd.get_int("B", -1)
+        if not 1 <= a <= len(names) or not 1 <= b <= len(names):
+            raise ValueError("Use COMPARE_BED_MESH A=<index> B=<index> from the listed profiles.")
+        result = mesh_comparison(profiles, names[a-1], names[b-1])
+        directory = os.path.join(self.registration.state, "results")
+        _private_dir(directory)
+        _write_private(os.path.join(directory, secrets.token_hex(16) + ".json"), encode(result))
+        gcmd.respond_info("B minus A (mm): min {} at ({:.1f}, {:.1f}), max {} at ({:.1f}, {:.1f}), "
+                          "variation {:.4f}, RMS {:.4f}.".format(
+                              round(result["minimum"][2], 4), *result["minimum"][:2],
+                              round(result["maximum"][2], 4), *result["maximum"][:2],
+                              result["variation"], result["rms"]))
+
+
 def load_config(config):
+    name = config.get_name()
+    for kind, (plugin, _, _) in ADVANCED.items():
+        if name == plugin:
+            return AdvancedFeature(config, kind)
     return KlipperFeature(config)
 
 
@@ -1374,7 +1748,8 @@ def _read_only_idle():
     """Same static-state boundary as the existing recovery path. No hardware commands."""
     request = {"id": 74321, "method": "objects/query", "params": {"objects": {
         "webhooks": ["state"], "print_stats": ["state"], "idle_timeout": ["state"],
-        "pause_resume": ["is_paused"], "manual_probe": ["is_active"]}}}
+        "pause_resume": ["is_paused"], "manual_probe": ["is_active"],
+        "heaters": ["available_heaters"]}}}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(2)
         client.connect("/tmp/klippy_uds")
@@ -1398,7 +1773,31 @@ def _read_only_idle():
                         status.get("idle_timeout", {}).get("state", "").lower() in ("ready", "idle") and
                         status.get("pause_resume", {}).get("is_paused") is False and
                         status.get("manual_probe", {}).get("is_active") is False):
-                    return
+                    names = status.get("heaters", {}).get("available_heaters")
+                    if (not isinstance(names, list) or not names or
+                            any(not isinstance(n, str) or not re.fullmatch(r"[A-Za-z0-9_ ]+", n)
+                                for n in names)):
+                        raise ValueError("Native heater state is unavailable.")
+                    request = {"id": 74326, "method": "objects/query",
+                               "params": {"objects": {n: ["target"] for n in names}}}
+                    client.sendall(encode(request) + b"\x03")
+                    data = bytearray()
+                    while len(data) < 65536:
+                        part = client.recv(4096)
+                        if not part:
+                            break
+                        data.extend(part)
+                        while b"\x03" in data:
+                            frame, _, rest = data.partition(b"\x03")
+                            data = bytearray(rest)
+                            reply = json.loads(frame)
+                            if reply.get("id") != request["id"]:
+                                continue
+                            heaters = reply.get("result", {}).get("status", {})
+                            if any(heaters.get(n, {}).get("target") != 0 for n in names):
+                                raise ValueError("A native heater is active or unknown.")
+                            return
+                    raise ValueError("Native heater state could not be verified.")
                 raise ValueError("Native printer state is active or unknown.")
     raise ValueError("Native printer state could not be verified.")
 
@@ -1419,6 +1818,27 @@ def recover_interrupted():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] in ("--recover-advanced", "--remove-advanced"):
+        registration = AdvancedRegistration(sys.argv[2])
+        record, _, _ = registration._load()
+        registration.verify_recovery(record["source_sha256"])
+        if os.path.abspath(__file__) != registration.recovery_path(record["source_sha256"]):
+            raise SystemExit("Run the exact retained macro recovery entry point.")
+        removing = sys.argv[1] == "--remove-advanced"
+        print(("Remove the exact registered macro and module link? Generated results remain."
+               if removing else "Recover the interrupted macro registration?") +
+              " Native services will not restart.")
+        try:
+            answer = input("yes (y) / no (n)? ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+        if answer not in ("y", "yes"):
+            raise SystemExit("Cancelled.")
+        with operation_lock(allow_pending=not removing):
+            _read_only_idle()
+            registration.remove() if removing else registration.recover()
+        print("Disk transaction completed. Verify the separately authorized native reload.")
+        raise SystemExit(0)
     if sys.argv[1:] not in (["--recover"], ["--remove-registration"]):
         raise SystemExit("Use --recover or --remove-registration with the retained entry point.")
     registration = Registration()

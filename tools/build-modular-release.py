@@ -81,7 +81,8 @@ def build():
         else:
             files = {target: source_bytes(inverse[target]) for target in modular.MODULES[component]}
             release_version = versions[component]
-            minimum = "0.3.102-dev" if component == "input-shapers" else "0.3.85-dev"
+            minimum = ("0.3.103-dev" if component in ("advanced-macros", "input-shapers", "config-restore")
+                       else "0.3.85-dev")
             requires = list(modular.REQUIRES.get(component, ()))
         data = archive(files)
         manifest = {"schema": 1, "component": component, "version": release_version,

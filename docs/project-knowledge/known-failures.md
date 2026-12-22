@@ -1,5 +1,14 @@
 ## Scoped calibration compatibility limits
 
+## Remaining native compatibility boundaries
+
+The global native save remains unsuitable for scoped persistence. New graph
+data requires a successful authorized calibration and retained spectra. Native
+Moonraker links, changed service definitions and unsupported file differences
+block targeted restoration. Custom response prefixes and motion, CFS or
+safety settings remain outside selective restore. No physical acceptance is
+claimed for the new paths.
+
 The native global save remains unsuitable for scoped persistence. The owned
 coordinator avoids it. Unsupported native identities, conflicting includes,
 missing safety clearance or unavailable live state stop calibration. Physical

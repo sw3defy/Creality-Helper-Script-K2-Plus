@@ -299,7 +299,7 @@ def _show_feature_header(ui, ui_module, choice, registry, statuses):
 
 
 _SIMPLE_SUBMENUS = {
-    1: "Inspect stock references and recovery history", 2: "Assess native Moonraker",
+    1: "Inspect stock references and recovery history", 2: "Inspect or restore native Moonraker",
     13: "Review desktop setup",
     19: "Create a private configuration backup", 20: "Prepare a selective restore review",
     24: "View recent Klipper log", 25: "View recent Moonraker log", 26: "Show installed features",
@@ -778,7 +778,7 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                              lambda: _reference_library(ui, app_root))
         elif choice == 2:
             _timed_operation(ui, "Stock Moonraker assessment",
-                             lambda: _stock_moonraker(ui, app_root))
+                             lambda: _stock_moonraker(ui, app_root, bootstrap))
         elif choice == 3:
             registry, statuses = _timed_operation(
                 ui, "Fluidd operation", lambda: _frontend_menu_action(
@@ -795,6 +795,9 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                 selected=selected)
         elif choice == 11:
             _timed_operation(ui, "Input calibration", lambda: _calibration_menu_action(
+                ui, app_root, bootstrap))
+        elif choice == 33:
+            _timed_operation(ui, "Advanced Klipper Macros", lambda: _advanced_macros_action(
                 ui, app_root, bootstrap))
         elif choice == 12:
             _timed_operation(ui, "Timelapse operation", lambda: _timelapse_action(
@@ -1772,6 +1775,146 @@ def _native_calibration_source_digest(relative):
         return None
 
 
+def _advanced_macros_action(ui, app_root, bootstrap):
+    """Manage exact native registrations independently, using the calibration journal."""
+    try:
+        registry = _read_managed_registry(app_root, bootstrap)
+        relative = "scripts/stock-first-input-calibration.py"
+        cal = _verified_core_component(app_root, bootstrap, registry, relative, module="advanced-macros")
+        recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+        udisk = os.path.dirname(app_root)
+        labels = {"resonance-graphs": "Resonance Graphs", "bed-mesh-comparison": "Bed Mesh Comparison"}
+        direct = sys.modules.get("stock_first_direct_loader")
+
+        def guarded(action, pending=False):
+            with bootstrap.operation_lock(udisk, allow_input_calibration_recovery=pending):
+                manager._require_no_owned_exchange()
+                if not pending and cal.advanced_pending(udisk):
+                    raise ValueError("Recover the pending advanced macro transaction first.")
+                cal._read_only_idle()
+                healthy, reason = manager.native_check()
+                if not healthy:
+                    raise ValueError(reason)
+                return action()
+
+        def payload():
+            if direct and app_root == direct.APP:
+                path = (direct.component_path("advanced-macros", relative) or
+                        direct.core_path(relative))
+                selected = direct.read_selected(path) if path else None
+                if not selected:
+                    raise ValueError("The selected advanced macro source is unavailable.")
+                return selected[1]
+            reg = _read_managed_registry(app_root, bootstrap)
+            feature = reg["features"].get("advanced-macros")
+            if not feature:
+                return None
+            path = "features/advanced-macros/coordinator.py"
+            entries = [e for e in feature["owned_paths"] if e["path"] == path]
+            if len(entries) != 1 or bootstrap._registry_entry(app_root, path) != entries[0]:
+                raise ValueError("The advanced macro payload is not verified.")
+            return cal.read_file(os.path.join(app_root, *path.split("/")), private=True)[0]
+
+        def selected_source():
+            path = _feature_component_path(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                           "advanced-macros", relative)
+            return cal.read_file(path)[0]
+
+        while True:
+            registrations = [cal.AdvancedRegistration(k) for k in labels]
+            for label, reg in zip(labels.values(), registrations):
+                evidence = reg.inspect()
+                ui.line("{}  [{}]".format(label, "REGISTERED" if evidence else "NOT INSTALLED"))
+            choice = _read_feature_action(ui, tuple(labels), list(labels.values()))
+            if not choice:
+                return
+            reg = cal.AdvancedRegistration(choice)
+            evidence = reg.inspect()
+            actions = ("recover",) if evidence and evidence["state"] != "installed" else (
+                ("results", "update", "remove", "reload") if evidence else
+                ("install", "results", "reload"))
+            if (not direct and not any(r.inspect() or r.reload_needed() is not None for r in registrations)
+                    and payload() is not None):
+                actions += ("remove-payload",)
+            action = _read_feature_action(ui, actions)
+            if not action:
+                continue
+            if action == "results":
+                directory = (os.path.join(cal.STATE, "history") if choice == "resonance-graphs"
+                             else os.path.join(reg.state, "results"))
+                if os.path.isdir(directory):
+                    suffix = ".spectrum" if choice == "resonance-graphs" else ".json"
+                    for name in sorted(os.listdir(directory)):
+                        if re.fullmatch(r"[0-9a-f]{32}" + re.escape(suffix), name):
+                            ui.line(name)
+                else:
+                    ui.line("No retained results. Resonance graphs require a completed authorized calibration.")
+                continue
+            if action == "recover":
+                if ui.confirm("Recover the exact interrupted macro registration without restarting native services?"):
+                    guarded(reg.recover, pending=True)
+                continue
+            if action == "remove-payload":
+                if ui.confirm("Remove the dormant owned macro payload? Generated results remain."):
+                    manager.transact_static_feature("remove", "advanced-macros", confirm=lambda _m: True)
+                continue
+            if action == "reload":
+                desired = reg.reload_needed()
+                if desired is None:
+                    ui.line("No native reload is pending.")
+                    continue
+                actual = cal.native_registration_active(reg.plugin, reg.macro)
+                if actual != desired:
+                    ui.line("Native Klipper reload can initialize hardware and CFS.")
+                    if ui.confirm("Separately authorize one native Klipper reload, including possible CFS initialization?"):
+                        guarded(cal.reload_native)
+                    continue
+                guarded(lambda: (os.unlink(reg.reload_marker), cal._sync(reg.state)))
+                ui.status("OK", "Native registration state verified.")
+                continue
+            if action in ("remove", "update"):
+                if action == "update" and cal.digest(selected_source()) == evidence["source_sha256"]:
+                    ui.line("This macro already uses the selected Git revision.")
+                    continue
+                if ui.confirm("Remove only this macro's exact native registration and module link? Results remain."):
+                    guarded(reg.remove)
+                    ui.line("Verify the separately authorized native reload. Reinstall this macro afterward to use the selected revision.")
+                continue
+            source = selected_source()
+            cal.check_native_registration()
+            cal.check_native_macro_names(choice)
+            if choice == "bed-mesh-comparison":
+                cal.check_native_mesh()
+            plan = reg.plan(source)
+            ui.line(plan["diff"])
+            ui.line("The native configuration and an owned Klipper module link will change. A separate reload is required.")
+            if not ui.confirm("Install this exact read-only macro registration?"):
+                continue
+            existing = payload()
+            if existing is not None and existing != source and not (direct and app_root == direct.APP):
+                if any(r.inspect() or r.reload_needed() is not None for r in registrations):
+                    raise ValueError("Remove both macros and verify their reload before updating the shared payload.")
+            if existing != source and not (direct and app_root == direct.APP):
+                manager.transact_static_feature("update" if existing else "install", "advanced-macros", version="1.0.0",
+                    files={"features/advanced-macros/coordinator.py": (source, cal.digest(source), 0o600)},
+                    confirm=lambda _m: True)
+            backup = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                               "scripts/stock-first-config-backup.py", module="config-backup")
+            baseline = _verified_core_component(app_root, bootstrap, _read_managed_registry(app_root, bootstrap),
+                                                 "scripts/integrity/stock-baseline.py")
+            def publish():
+                if payload() != source or reg.plan(source) != plan:
+                    raise ValueError("The approved registration changed.")
+                backup.create_backup(udisk, os.path.join(udisk, "printer_data", "config"), baseline._rename_noreplace)
+                reg.install(source, plan)
+            guarded(publish)
+            ui.status("OK", "Macro registered. Verify the separately authorized native reload.")
+    except (OSError, ValueError, RuntimeError) as error:
+        ui.status("FAIL", "Advanced macro operation stopped.")
+        ui.status("WARN", str(error))
+
+
 def _calibration_menu_action(ui, app_root, bootstrap):
     """Manage the owned coordinator. Native registration and reload are separate approvals."""
     try:
@@ -1782,6 +1925,7 @@ def _calibration_menu_action(ui, app_root, bootstrap):
         manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
         registration = calibration.Registration()
         udisk = os.path.dirname(app_root)
+        direct = sys.modules.get("stock_first_direct_loader")
 
         def guarded(action):
             with bootstrap.operation_lock(udisk):
@@ -1798,6 +1942,8 @@ def _calibration_menu_action(ui, app_root, bootstrap):
             return calibration.read_file(path)[0]
 
         def owned_source():
+            if direct and app_root == direct.APP:
+                return source_bytes()
             current = _read_managed_registry(app_root, bootstrap)
             entry = next((e for e in current["features"].get("input-shapers", {}).get(
                 "owned_paths", []) if e["path"] == "features/input-shapers/calibration.py"), None)
@@ -1825,7 +1971,7 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                     ui.line("Verify native runtime settings before further calibration.")
                 return
             evidence = calibration.inspect_registered(app_root, registry)
-            feature = registry["features"].get("input-shapers")
+            feature = None if direct and app_root == direct.APP else registry["features"].get("input-shapers")
             reload_needed = registration.reload_needed()
             ui.line("Automatically measure X and Y and save only validated input shaper settings.")
             ui.status("INFO", "Status: " + ("REGISTERED" if evidence else "NOT REGISTERED"))
@@ -1902,6 +2048,9 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                     continue
                 guarded(registration.remove)
                 ui.line("Native reload is pending. Saved calibration settings remain.")
+                if action == "update":
+                    ui.line("Verify the native reload before installing the updated registration.")
+                    continue
             if action == "remove":
                 if feature and ui.confirm("Remove the dormant owned calibration payload? Saved settings remain."):
                     manager.transact_static_feature("remove", "input-shapers", confirm=lambda _m: True)
@@ -1910,10 +2059,11 @@ def _calibration_menu_action(ui, app_root, bootstrap):
             plan = register(source)
             if not plan:
                 continue
-            feature = _read_managed_registry(app_root, bootstrap)["features"].get("input-shapers")
+            feature = (None if direct and app_root == direct.APP else
+                       _read_managed_registry(app_root, bootstrap)["features"].get("input-shapers"))
             if feature and {e["path"] for e in feature["owned_paths"]} != {"features/input-shapers/calibration.py"}:
                 raise ValueError("The installed calibration payload has an unexpected layout.")
-            if not feature or owned_source() != source:
+            if not (direct and app_root == direct.APP) and (not feature or owned_source() != source):
                 files = {"features/input-shapers/calibration.py": (source, calibration.digest(source), 0o600)}
                 manager.transact_static_feature("update" if feature else "install", "input-shapers",
                     version=calibration.VERSION, files=files, confirm=lambda _m: True)
@@ -2096,18 +2246,19 @@ def _config_restore_review_action(ui, app_root, bootstrap):
             if any(not 0 <= i < len(paths) for i in indices) or len(set(indices)) != len(indices):
                 raise RuntimeError("Choose distinct listed file numbers.")
             selected = [paths[i] for i in indices]
-            if not ui.confirm("Prepare a private review of the selected files and their current "
-                              "versions? Native configuration will remain unchanged."):
+            respond_only = selected == ["printer.cfg"]
+            if "printer.cfg" in selected and not respond_only:
+                raise RuntimeError("Review the primary configuration separately for supported response-style recovery.")
+            description = ("Review only the native response style from the selected backup?"
+                           if respond_only else "Prepare a private review of the selected files and their current versions?")
+            if not ui.confirm(description + " Native configuration will remain unchanged."):
                 ui.status("WARN", "Restore review cancelled.")
                 return
             source = os.path.join(udisk_root, "printer_data", "config")
             path = restore.prepare_review(backup, udisk_root, source, name, digest, selected,
-                                          baseline._rename_noreplace)
+                                          baseline._rename_noreplace, respond_only=respond_only)
         ui.status("OK", "Private restore review saved to " + path)
         ui.line("The private archive contains current and requested bytes and diff/ comparisons.")
-        if not restore.APPROVED_NATIVE_RESTORES:
-            ui.status("WARN", "Native application is locked until an exact change is separately approved.")
-            return
         build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
         applied = restore.apply_review(
             backup, bootstrap, udisk_root, source, os.path.basename(path),
@@ -2798,12 +2949,30 @@ def _moonraker_audit(ui, app_root):
         ui.status("FAIL", "Moonraker configuration topology could not be read safely.")
 
 
-def _stock_moonraker(ui, app_root):
-    """Read-only health check; restoration is separately gated and locked."""
-    module_path = os.path.join(app_root, "scripts", "stock-moonraker.py")
+def _stock_moonraker(ui, app_root, bootstrap):
+    """Inspect first; offer only the verified native source repair."""
     try:
-        module = load(module_path, "stock_moonraker")
-        result = module.inspect_installed(app_root)
+        registry = _read_managed_registry(app_root, bootstrap)
+        module = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-moonraker.py")
+        repair = _verified_core_component(app_root, bootstrap, registry,
+                                          "scripts/stock-first-native-moonraker-restore.py")
+        if os.path.lexists(repair.active()):
+            pointer, _ = repair.read(repair.active(), private=True)
+            ident = json.loads(pointer).get("id", "")
+            if not re.fullmatch(r"[0-9a-f]{32}", ident):
+                raise ValueError("Invalid pending native restore identity.")
+            directory = os.path.join(repair.STATE, ident)
+            repair.load_journal(directory)
+            if ui.confirm("Roll back the pending native source transaction? This stops and starts Moonraker."):
+                with repair.locked():
+                    repair.rollback(directory)
+                ui.status("OK", "Recorded source state restored. Verify native readiness.")
+            return
+        reference = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-reference.py")
+        direct = sys.modules.get("stock_first_direct_loader")
+        manifest_path = (direct.core_path("references/moonraker-v0.11.0-source-manifest.json")
+                         if direct and app_root == direct.APP else None)
+        result = module.inspect_installed(app_root, reference_module=reference, upstream_manifest=manifest_path)
         classification = result.get("classification", "UNKNOWN OR UNVERIFIABLE")
         api_version = result.get("api_version", "UNKNOWN")
         version = result.get("moonraker_version", "UNKNOWN")
@@ -2815,13 +2984,43 @@ def _stock_moonraker(ui, app_root):
         else:
             for reason in result.get("reasons", []):
                 ui.status("WARN", reason)
-            ui.status("WARN", "No files or services were changed. Restoration remains locked pending verified recovery and CFS safety gates.")
+            library = os.path.join(os.path.dirname(app_root), "stock-reference")
+            history = reference.validate_history(library)
+            identity = history[-1].get("firmware_identity_sha256", "") if history else ""
+            if not re.fullmatch(r"[0-9a-f]{64}", identity):
+                raise ValueError("The approved native reference identity is unavailable.")
+            folder = os.path.join(library, identity)
+            manifest = reference.validate_reference_manifest(folder)
+            build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
+            bootstrap.verify_config_restore_build(app_root, build)
+            changes = repair.plan(os.path.join(folder, "original-rom"), manifest)
+            if not changes:
+                ui.status("WARN", "No supported native source differences were found. Service state requires separate review.")
+            else:
+                ui.line("Verified native source files proposed for restoration:")
+                for relative, _before, _after in changes:
+                    ui.line("  " + os.path.join(repair.LIVE, relative))
+                def verify():
+                    bootstrap.verify_config_restore_build(app_root, build)
+                    current_manifest = reference.validate_reference_manifest(folder)
+                    fresh = repair.plan(os.path.join(folder, "original-rom"), current_manifest)
+                    if (len(fresh) != len(changes) or any(
+                            a[0] != b[0] or not repair.same(a[1], b[1]) or not repair.same(a[2], b[2])
+                            for a, b in zip(fresh, changes))):
+                        raise ValueError("The native restore plan changed.")
+                    recovery = _verified_core_component(app_root, bootstrap, registry, "scripts/stock-first-recovery.py")
+                    manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
+                    safe, reason = recovery.evaluate_static_uninstall_status(manager.state_probe())
+                    if not safe:
+                        raise ValueError(reason)
+                if repair.apply(changes, build, ui.confirm, verify):
+                    ui.status("OK", "Native source restored and Moonraker/Klipper readiness verified.")
         extras = result.get("extra_paths", [])
         if extras:
             ui.status("WARN", "{} additional Moonraker path(s) were left untouched and are not adopted as stock.".format(
                 len(extras)))
     except Exception as error:
-        ui.status("FAIL", "Moonraker could not be classified; no operation was performed.")
+        ui.status("FAIL", "Moonraker operation stopped. Check retained recovery status before retrying.")
         ui.status("WARN", str(error))
 
 

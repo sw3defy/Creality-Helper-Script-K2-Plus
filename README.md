@@ -1,5 +1,15 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Consolidated feature-freeze candidate
+
+Core 0.3.103-dev / Recovery v96 retains direct Git updates and the 23-option
+interface. The owner-reported installed baseline remains 0.3.99-dev / v96.
+The [feature freeze](docs/final-feature-freeze.md), [menu preview](docs/final-feature-interface-preview.html),
+[advanced macros](docs/advanced-klipper-macros.md) and [native restoration guide](docs/native-restoration.md)
+describe the offline implementation and its remaining physical acceptance gates.
+The public installer remains disabled. No printer operation was performed for
+this candidate. Earlier sections below retain their historical numbering.
+
 ## Stock First and advanced macros
 
 Stock First protects native functionality. Necessary, narrowly scoped native

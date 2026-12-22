@@ -182,6 +182,11 @@ preparing a package and use focused tests and existing CI.
 
 These requirements apply to every agent and future assignment in this repository.
 
+The approved current interface has 23 consecutive visible options. Preserve
+stable internal IDs and historical numbering in earlier reports. Advanced
+Klipper Macros is visible Option 07. The public installer remains disabled
+until the owner approves release and the required physical acceptance.
+
 ## Background execution and desktop non-interference
 
 - Never take control of the owner's mouse or keyboard, steal window focus, or
