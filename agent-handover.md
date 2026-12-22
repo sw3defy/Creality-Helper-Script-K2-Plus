@@ -1,12 +1,26 @@
-# Active writer - Codex final physical acceptance preparation, 22 December 2026
+# Handover — Codex final physical acceptance preflight, 22 December 2026
 
-- Writer: Codex. Branch development/stock-first, starting HEAD
-  80545e51fef8313db875ef87811a56b48ae8ef65; clean and matched origin.
-- Scope: implement measured progress display, publish one development candidate,
-  then bounded physical acceptance only after the required live gates and
-  separate destructive/native confirmations. No public installer activation.
-- No transaction is active. Home-Z and other hardware holds remain in force.
-- Next action: inspect existing progress events and implement the shared display.
+- Writer slot released on publication of this closeout. Branch
+  `development/stock-first`; source candidate
+  `2dcf275772f6cc86f82570cd8b79b46ce81f70ce`. The following closeout changes
+  record the preflight only. No other writer or transaction is active.
+- Core 0.3.104-dev / recovery v97 is published as a development release. The
+  local archive identity and passing essential CI are in
+  [the register](docs/v104-physical-acceptance.md). Public installation remains
+  disabled. Three focused progress checks passed; no full regression ran.
+- Read-only printer inspection selected 0.3.99-dev / v96. Native services and
+  retained recovery were verified, with no pending transaction. Native status
+  was ready/standby, with a connected four-slot CFS. Mechanical CFS activity
+  remains unknown. Timelapse, Camera Support, Fluidd and Mainsail are active.
+- No printer changes, uninstall, installation, native reload, hardware action
+  or stock audit occurred. Stock Mode and Timelapse disable require verified
+  CFS idle; the native adapter cannot establish it. Do not bypass these gates.
+  Timelapse restoration also requires exact native configuration and Moonraker
+  restart approval. Camera route restoration requires exact nginx approval.
+- Next action: obtain a supported, verified native CFS activity signal, then
+  seek the applicable exact native and destructive approvals. Resume only if
+  live guards pass. Home-Z and all hardware restrictions remain active. HFR
+  remains 2/3 because physical acceptance is incomplete.
 
 ---
 

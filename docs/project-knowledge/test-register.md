@@ -3537,3 +3537,13 @@ Three focused Linux checks passed for completed stages, nesting, failure and
 cancellation, and substage counts. No full regression suite ran. Physical
 acceptance remains tracked in the [consolidated register](../v104-physical-acceptance.md).
 The HFR counter remains 2/3 until a physical test assignment is completed.
+
+## Final acceptance read-only preflight
+
+Native Klipper and required service processes were ready, the print and probe
+state passed the static gate, and retained recovery verified. The connected CFS
+has four slots; all three reported heater targets were zero. CFS mechanical
+activity remained unknown. No transaction was
+pending. Active Timelapse requires the strict CFS gate before its native
+Moonraker restoration and restart. No mutation or complete stock audit ran.
+This interrupted assignment does not advance HFR.

@@ -1,5 +1,15 @@
 # Advanced macro proposals — 21 December 2026
 
+## Final physical acceptance recovery gate
+
+Which supported native read-only signal reliably establishes CFS operation
+idle on the installed build? The current adapter has no verified signal.
+Resolving this requires evidence before any guard can be changed. Timelapse
+restoration also needs separate approval for its exact native configuration
+and module-link change and Moonraker restart. Camera route restoration needs
+approval for the registered nginx change and reload. The
+[acceptance record](../v104-physical-acceptance.md) remains pending.
+
 ## Feature-freeze acceptance
 
 The two approved macros are implemented in source. Confirm their native

@@ -1,5 +1,34 @@
 # Final physical acceptance — 0.3.104-dev / v97
 
+## Published candidate and live preflight
+
+The [development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.104-dev)
+is pinned to `2dcf275772f6cc86f82570cd8b79b46ce81f70ce`. The canonical local
+archive is 447050 bytes, SHA-256
+`cd05efd9633a5bb1ef39895ff49df145477f347848f64cb9c4f8498129cc1dbd`.
+Component digest `8e90576ae588012ba0b4694da113380c436436d31c17d01a6092fcc9cd1f43f3`.
+[Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51037864487)
+passed. The full regression job was not run.
+
+Read-only preflight observed the selected 0.3.99-dev / v96 core, one connected
+four-slot CFS, K2 Plus F008 firmware 1.1.8.0 and armv7l. Klipper reported
+ready, print standby, no pause or manual probe, and idle-timeout ready. Native
+heater targets were all zero in the complete read-only inventory. Native
+service processes and retained recovery verified; no pending transaction was
+found. CFS connectivity is not a verified activity signal. Timelapse, Camera
+Support, Fluidd and Mainsail were active. The registered camera nginx route
+matched its recorded identity. No printer mutation occurred.
+
+Complete Uninstall requires all add-ons disabled. Installed Stock Mode requires
+verified CFS idle, and Timelapse disable also requires it before restoring its
+native Moonraker configuration and restarting Moonraker. The native status
+adapter returns unknown for CFS activity, so these guards cannot pass. Do not
+bypass them. Native route and webcam changes and native Moonraker restart also
+require exact owner approval. No uninstall, installation, feature cycle or
+stock audit has been performed. The physical run is blocked until a reliable,
+supported CFS activity signal and the applicable approvals are available.
+Preserve the existing installation and recovery.
+
 This register records the current run. The reported installed starting point is
 0.3.99-dev / v96. Historical evidence is retained in the
 [previous register](final-physical-acceptance.md). A pending entry is never a

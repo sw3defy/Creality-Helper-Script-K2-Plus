@@ -436,6 +436,15 @@ Three focused Linux checks passed for stage reporting, nested operations,
 failure/cancellation and prevention of premature completion. These are source
 checks and do not establish physical acceptance.
 
+## Final acceptance read-only preflight
+
+The selected installed core was 0.3.99-dev / v96. Native status was ready and
+standby, all reported heater targets were zero, and one four-slot CFS was
+connected. The CFS activity indicator remains unknown. Retained recovery verified
+and no pending transaction was found. Timelapse and the three frontend/camera
+add-ons were active. No physical mutation or stock audit occurred. See the
+[acceptance register](../v104-physical-acceptance.md).
+
 ## Verification efficiency — offline evidence
 
 The optimized Python walker retained the same inventory and reusable identity

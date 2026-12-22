@@ -5,6 +5,8 @@
 Core 0.3.104-dev / Recovery v97 adds shared operation progress while retaining
 the frozen 23-option menu. See the [acceptance register](../v104-physical-acceptance.md)
 for the candidate and the distinction between historical and physical evidence.
+Read-only preflight found active Timelapse and an unresolved native CFS
+activity gate. Physical acceptance is paused without changing the printer.
 
 ## Consolidated feature freeze — 22 December 2026
 

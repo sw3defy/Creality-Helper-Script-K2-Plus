@@ -1,3 +1,13 @@
+## Final acceptance preflight — CFS activity unavailable
+
+The installed active Timelapse integration must be disabled before Complete
+Uninstall. Its guarded disable requires verified CFS idle before restoring
+native Moonraker configuration and restarting Moonraker. The native status
+adapter returns unknown for CFS activity; connected slots do not prove mechanical
+idle. Stock Mode has the same strict gate. Do not bypass these guards. The
+read-only preflight passed the static print/probe checks and found retained
+recovery. [Acceptance record](../v104-physical-acceptance.md).
+
 ## Scoped calibration compatibility limits
 
 ## Remaining native compatibility boundaries
