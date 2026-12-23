@@ -1,3 +1,10 @@
+## Native startup review
+
+Read-only source inspection and one bounded native object/status query found
+Klipper ready, print complete and the expected macro pairs absent. No reload,
+hardware operation, test suite or CI rerun was performed. This is not physical
+activation acceptance. HFR remains 2/3.
+
 ## Core 0.3.109-dev guarded update — 23 December 2026
 
 One direct Git update completed in 32.963 s through the ready menu, or 31.975 s

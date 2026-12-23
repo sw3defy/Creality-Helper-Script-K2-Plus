@@ -1,3 +1,12 @@
+## Native startup is not a safety override
+
+Normal native startup can load the registered configuration, but does not
+establish whole-unit CFS inactivity or a safe mechanical initialization.
+Retain the strict helper reload gate. If an independently required normal
+startup has already completed, verify existing registration through the
+read-only native status and the guarded pending-marker acknowledgment. Never
+send a reload to make that acknowledgment succeed.
+
 ## Operation-specific maintenance installed
 
 Core 0.3.109-dev / v99 is installed. Its static predicate permits non-actuating

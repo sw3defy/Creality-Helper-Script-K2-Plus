@@ -1,3 +1,12 @@
+## Native startup activation review
+
+Read-only installed-source inspection showed that native startup reads the
+registered configuration and constructs the compiled CFS wrapper. Its
+mechanical behavior is unverified. A bounded live native query found Klipper
+ready, print complete and the three expected macro/module pairs absent.
+No native control command or mutation was issued. See the
+[conditional verification procedure](../native-startup-activation.md).
+
 ## Core 0.3.109-dev physical update — 23 December 2026
 
 The selected Git revision was verified after the single guarded update.

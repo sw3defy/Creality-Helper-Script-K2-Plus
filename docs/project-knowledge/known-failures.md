@@ -1,3 +1,10 @@
+## Registered macros still absent
+
+A read-only native object query found no live calibration, resonance or
+mesh-comparison registration despite the retained configuration registrations.
+Native startup would load the configuration and the CFS wrapper, whose
+mechanical startup behavior remains unverified. No activation was attempted.
+
 ## Core 0.3.109-dev update timing
 
 The guarded update took 32.963 s through the ready menu, above the 30 s maximum.

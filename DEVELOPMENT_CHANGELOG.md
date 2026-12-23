@@ -1,3 +1,10 @@
+## Native startup activation review
+
+- Documented conditional verification after an independently required native
+  startup. A read-only native query found the three registered macros absent.
+- No reload, calibration, CFS operation or new release was performed. The
+  strict reload gate and Home-Z hold remain in force.
+
 ## 0.3.109-dev / v99 — guarded deployment
 
 - Direct Git update completed in 32.963 s through the ready menu. Scoped

@@ -1,3 +1,10 @@
+## Native startup review
+
+The [startup review](../native-startup-activation.md) distinguishes config
+discovery after an independently required native startup from a safely
+authorized reload. Options 06 and 07 remain inactive in the latest read-only
+observation. No printer mutation or repeated testing occurred.
+
 ## Core 0.3.109-dev installed
 
 One guarded direct Git update completed on the development printer. Scoped native

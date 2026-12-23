@@ -1,5 +1,10 @@
 # CFS inactivity: evidence and remaining gate
 
+The [native startup review](native-startup-activation.md) explains why a normal
+startup can load registered macros while leaving CFS mechanical safety
+unestablished. It documents conditional verification without initiating a
+reload.
+
 The installed recovery adapter queries the native Klipper status interface and
 accepts CFS only when `cfs_activity` is verified `idle` for strict operations. Its native `box`
 mapping currently returns `unknown`; the recorded target evidence exposes

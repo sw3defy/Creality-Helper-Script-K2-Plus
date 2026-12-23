@@ -1,3 +1,11 @@
+## Native startup and owner actions
+
+Can Creality establish a supported CFS-safe native reload or startup
+procedure for this build? The compiled wrapper's mechanical behavior remains
+unknown. The three macros were absent in a read-only live query. Home-Z
+clearance and calibration authorization are separate. See the
+[startup review](../native-startup-activation.md).
+
 ## Remaining physical acceptance and owner actions
 
 Core 0.3.109-dev is installed. Non-actuating Stock Mode and approved file-only

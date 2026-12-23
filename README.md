@@ -12,6 +12,8 @@ OctoEverywhere and Mobileraker are active; account pairing remains pending.
 Camera and Timelapse have scoped acceptance. Registered calibration and
 advanced macros await a safe native reload. See the
 [current acceptance register](docs/v110-physical-acceptance.md).
+The [native startup review](docs/native-startup-activation.md) records the
+conditional macro verification path and its safety limits.
 Public installation remains disabled.
 
 ## Physical-acceptance candidate

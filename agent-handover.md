@@ -1,3 +1,32 @@
+# Handover — Codex, native startup activation review
+
+- Writer slot released on publication to `development/stock-first`. Starting
+  commit `0f2b841f522640c0613dae59d578665ee31b035d` was clean and synchronized.
+  This closeout contains documentation changes only. No staged or untracked
+  work or running transaction is expected after publication.
+- Changed paths are `agent-handover.md`, `README.md`,
+  `DEVELOPMENT_CHANGELOG.md`, the native startup and CFS evidence documents,
+  the v110 acceptance register and the six project-knowledge documents.
+  No tests or CI were repeated. The GitHub Wiki and Web Wiki were updated;
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51467406809)
+  succeeded and the affected live pages were checked.
+- Installed Core 0.3.109-dev / v99 remains unchanged. One bounded read-only
+  native query found Klipper ready, print complete and the three expected
+  macro/module pairs absent. No reload, reboot, calibration, CFS operation,
+  restore, Stock Mode or uninstall was performed. CFS activity is unknown;
+  Home-Z stays held. HFR remains 2/3.
+- Owner pairing for Options 11/12, private repository setup and authorized
+  upload for 13, and an exact owner-selected supported change for 15 remain
+  pending. Native reload needs a supported CFS-safe procedure and consent.
+  Stock Mode and final uninstall follow remaining acceptance. Public
+  installation remains disabled.
+- Next action: owner completes the private account and repository steps and
+  selects a supported restore proposal. If an independently required normal
+  startup occurs, follow the [conditional verification guide](docs/native-startup-activation.md);
+  decline any reload request while the safety gate is unresolved.
+
+---
+
 # Handover — Codex, v109 guarded deployment
 
 - Writer slot released on `development/stock-first`. The starting commit was

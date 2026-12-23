@@ -1,3 +1,20 @@
+# Native startup activation review
+
+The installed native startup path reads the registered configuration, but also
+constructs the CFS wrapper. Mechanical safety during startup is not established.
+A read-only native object query found Klipper ready, print complete, and all
+three expected module/macro pairs absent. No reload, restart, calibration or
+marker change occurred. Options 06 and 07 remain pending. The
+[conditional post-start verification procedure](native-startup-activation.md)
+does not authorize a restart or clear the Home-Z hold.
+
+Timelapse recording and export remain for normal owner printing. Options 11–13
+need private owner pairing or repository setup; Option 15 needs an exact
+owner-selected supported change and approval. Stock Mode and final uninstall
+follow outstanding acceptance. No physical mutation occurred in this review.
+
+---
+
 # Core 0.3.109-dev guarded update
 
 One direct Git update selected `a99de1d24c894e9d22bd86df4a18206c5442149c`
@@ -84,6 +101,24 @@ printer in the Mobileraker app and configure notifications. For Option 13,
 create a private GitHub repository and enter its URL and repository-scoped
 credential in the private interactive setup. Confirm upload only when ready.
 No credentials or pairing links are included in this record.
+
+- Option 11 is already active. Follow the existing service's private linking
+  prompt to sign in and authorize the printer with
+  [OctoEverywhere](https://octoeverywhere.com/getstarted/). Avoid installing a
+  second copy.
+- In [Mobileraker](https://mobileraker.com/), add the existing Moonraker
+  printer, then configure the companion's notifications in the app. Delivery
+  can be checked during normal use.
+- For Option 13, initialize a private GitHub repository with a README and
+  use a fine-grained token limited to that repository with Contents read/write
+  access. Enter the token only in the private terminal prompt. The setup step
+  verifies access without uploading. Review and separately confirm the first
+  backup upload.
+- For Option 15, select a real supported change from a private backup. Review
+  the exact proposed change and approve it separately. The current supported
+  `printer.cfg` projection is limited to `[respond] default_type` when it
+  matches the verified native reference. If no meaningful supported change
+  exists, leave the operation pending.
 
 A supported native CFS mechanical-inactivity signal or documented safe
 procedure is still needed for the gated reload and Stock Mode. The current
