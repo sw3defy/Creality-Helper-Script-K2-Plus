@@ -2,7 +2,11 @@
 
 ## Current physical acceptance
 
-Core 0.3.107-dev / Recovery v99 is installed on the development printer. The guarded update and scoped native checks passed. Config Restore 1.1.1 completed a private comparison without native application. Camera, native macro registration and final recovery acceptance remain pending. Public installation is disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v107-remaining-acceptance.md).
+Core 0.3.108-dev / Recovery v99 is installed on the development printer.
+Camera streams and snapshots passed scoped checks in both frontends. Native
+macro registrations await a safe Klipper reload because CFS inactivity could
+not be established. Timelapse recording and export await a normal authorized
+print. Public installation remains disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v109-physical-acceptance.md).
 
 ## Earlier development candidate - 22 December 2026
 
