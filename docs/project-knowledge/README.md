@@ -1,4 +1,11 @@
-## Current operation-specific safety candidate
+## Core 0.3.109-dev installed
+
+One guarded direct Git update completed on the development printer. Scoped native
+protection passed; the update exceeded 30 s. CFS mechanical activity remains
+unknown. See the [acceptance record](../v110-physical-acceptance.md#core-03109-dev-guarded-update).
+The remaining owner actions and native reload gates are unchanged. HFR stays 2/3.
+
+## Earlier operation-specific safety candidate
 
 Core 0.3.109-dev / Recovery v99 contains the source-only Stock Mode and
 file-only restore correction. The installed baseline remains 0.3.108-dev / v99.

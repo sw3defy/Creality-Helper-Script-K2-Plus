@@ -1,3 +1,12 @@
+## Core 0.3.109-dev physical update — 23 December 2026
+
+The selected Git revision was verified after the single guarded update.
+Scoped native checks passed, and the final read-only status showed Klipper
+ready, print complete, no pause or manual probe, and no known pending journal.
+CFS mechanical activity remained unknown. Selection-to-menu time was 32.963 s.
+No native reload or hardware operation was performed.
+[Acceptance record](../v110-physical-acceptance.md#core-03109-dev-guarded-update).
+
 ## Installed Klipper reload source and scoped maintenance — 23 December 2026
 
 Read-only inspection of installed native source found `RESTART` calls

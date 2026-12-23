@@ -1,3 +1,28 @@
+# Core 0.3.109-dev guarded update
+
+One direct Git update selected `a99de1d24c894e9d22bd86df4a18206c5442149c`
+from Core 0.3.108-dev / v99. The ready menu appeared after 32.963 s from
+selection. The updater reported 31.975 s excluding confirmation waits. Both
+exceed the 30 s limit. The live pre/post native checks passed, and the final
+read-only check found Klipper ready, print complete, idle timeout ready, no
+pause or manual probe, required native processes present, and no known pending
+transaction. CFS mechanical activity remains unknown. No native service reload,
+hardware operation, feature reinstall, restore, Stock Mode or uninstall occurred.
+
+Measured updater phases included release verification 7.997 s, live native
+pre-check 6.756 s, post-check 4.889 s, Git fetch 1.011 s, and checkout 1.870 s.
+These are internal phases within the complete operation. They do not establish
+the individual cost of each verification substep. No repeat was run.
+
+The new gate separates non-actuating Stock Mode and file-only restore from
+native reload. Stock Mode and restore remain physically unaccepted. Options 06
+and 07 still await a supported safe reload; physical calibration also remains
+held. Account pairing, private GitHub setup and normal-print Timelapse export
+remain owner actions. Final uninstall follows the remaining acceptance. Earlier
+scoped passes below remain valid within their recorded scope.
+
+---
+
 # Physical acceptance continuation — Core 0.3.108-dev / Recovery v99
 
 23 December 2026. This continuation reused the scoped passes in the

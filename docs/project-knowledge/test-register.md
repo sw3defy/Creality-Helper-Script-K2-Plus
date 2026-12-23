@@ -1,3 +1,12 @@
+## Core 0.3.109-dev guarded update — 23 December 2026
+
+One direct Git update completed in 32.963 s through the ready menu, or 31.975 s
+in the updater excluding confirmation waits. Scoped native pre/post checks
+passed. The final read-only state had no known pending transaction and CFS
+activity remained unknown. No focused tests, CI rerun, reload or hardware
+operation were performed. The assignment remains incomplete; HFR stays 2/3.
+See the [acceptance record](../v110-physical-acceptance.md#core-03109-dev-guarded-update).
+
 ## Operation-specific safety source checks — 23 December 2026
 
 Two focused Linux synthetic tests passed for the new static/strict gate

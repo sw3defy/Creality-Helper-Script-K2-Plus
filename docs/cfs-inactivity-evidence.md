@@ -45,8 +45,26 @@ No manual confirmation is converted into an invented `idle` value.
 
 ## Operation-specific correction
 
-The 0.3.109-dev candidate uses the existing static predicate for non-actuating
+Core 0.3.109-dev uses the existing static predicate for non-actuating
 Stock Mode and approved configuration-file restoration. It does not assert CFS
 inactivity. Both Klipper macro reload paths require the strict predicate because
 native configuration loading constructs the CFS wrapper and its mechanical
-behavior is unverified. The installed 0.3.108-dev baseline remains unchanged.
+behavior is unverified. The guarded core update installed 0.3.109-dev without
+reloading Klipper. No physical Stock Mode or restore acceptance followed.
+
+## Native reload procedure boundary
+
+Klipper documents [`RESTART`](https://www.klipper3d.org/G-Codes.html#restart)
+as a host configuration reload and internal reset. It does not clear MCU errors
+or load new software. The installed native source review also found that loading
+the configuration constructs the Creality CFS wrapper. Upstream documentation
+does not establish the wrapper's mechanical behavior on this build. The prior
+native source finding and unknown CFS state therefore still block this reload.
+
+Before a future authorized reload, obtain a Creality-supported way to establish
+whole-unit inactivity or a documented maintenance procedure covering CFS
+initialization. Recheck live print, pause, probe and Klipper readiness, retain
+the exact registered configuration and rollback, and obtain the applicable
+reload consent. Verify the registered macros without starting calibration.
+Physical calibration requires separate authorization and clearance of Home-Z.
+No raw CFS command or invented idle value satisfies the gate.

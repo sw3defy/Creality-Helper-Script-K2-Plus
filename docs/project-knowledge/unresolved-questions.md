@@ -1,3 +1,13 @@
+## Remaining physical acceptance and owner actions
+
+Core 0.3.109-dev is installed. Non-actuating Stock Mode and approved file-only
+restore have corrected gates but remain physically unaccepted. Native Klipper
+reload needs a supported CFS-safe procedure and consent; calibration also
+requires Home-Z clearance and separate authorization. Pairing, private GitHub
+setup and normal-print Timelapse export remain owner actions. Final uninstall
+follows the remaining acceptance. Performance work remains deferred until
+functionality is complete.
+
 ## Operation-specific maintenance — remaining limits
 
 The source correction allows non-actuating Stock Mode and approved file-only

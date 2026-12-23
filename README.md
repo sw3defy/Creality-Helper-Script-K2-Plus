@@ -1,15 +1,13 @@
 # Creality K2 Plus Helper Script — Stock First development
 
-## Operation-specific maintenance — development candidate
+## Current development installation
 
-Core 0.3.109-dev / Recovery v99 separates non-actuating Stock Mode and
-configuration-file restoration from the guarded native Klipper reload. The
-installed baseline remains 0.3.108-dev / v99. Native reload still requires a
-verified CFS interlock; Home-Z remains held. See the
-[maintenance scope and acceptance record](docs/v110-physical-acceptance.md#operation-specific-maintenance-candidate).
-Public installation remains disabled.
-
-Core 0.3.108-dev / Recovery v99 is installed on the development printer.
+Core 0.3.109-dev / Recovery v99 is installed on the development printer.
+The guarded direct Git update passed scoped native protection and took
+32.963 seconds through the ready menu, exceeding the 30-second limit.
+Non-actuating Stock Mode and file-only restore use operation-specific gates.
+Native Klipper reload still requires verified CFS safety; Home-Z remains held.
+See the [acceptance record](docs/v110-physical-acceptance.md#core-03109-dev-guarded-update).
 OctoEverywhere and Mobileraker are active; account pairing remains pending.
 Camera and Timelapse have scoped acceptance. Registered calibration and
 advanced macros await a safe native reload. See the

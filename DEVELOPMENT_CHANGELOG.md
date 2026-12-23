@@ -1,3 +1,11 @@
+## 0.3.109-dev / v99 — guarded deployment
+
+- Direct Git update completed in 32.963 s through the ready menu. Scoped
+  native protection passed; the 30 s limit was exceeded.
+- Stock Mode and approved file-only restore use operation-specific gates.
+  Native Klipper reload and physical calibration remain gated. See the
+  [acceptance record](docs/v110-physical-acceptance.md).
+
 ## 0.3.109-dev — operation-specific maintenance
 
 - Separate non-actuating Stock Mode steps and approved file-only restore from

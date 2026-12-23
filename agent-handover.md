@@ -1,23 +1,24 @@
-# Handover — Codex, operation-specific maintenance
+# Handover — Codex, v109 guarded deployment
 
-- Writer slot released. Branch `development/stock-first`. Source commit
-  `a99de1d24c894e9d22bd86df4a18206c5442149c` is published as the
-  [0.3.109-dev / v99 development candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.109-dev).
-  This closeout changes only the handover.
-- Two focused Linux synthetic checks passed. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51450859116)
-  and [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51451119478)
-  passed. GitHub Wiki and Web Wiki were updated.
-- Installed baseline remains 0.3.108-dev / v99. Only read-only native source
-  inspection occurred. No printer mutation, native reload, motion, calibration,
-  Stock Mode, restore, uninstall or feature cycle was performed.
-- The candidate scopes non-actuating maintenance to the existing static gate;
-  Klipper reload still requires verified CFS inactivity. Home-Z remains held.
-  Account pairing, private backup setup and a selected, approved restore remain
-  owner actions. Timelapse export awaits a normal print.
-- Next action: obtain separate authorization for a guarded candidate deployment
-  and scoped physical acceptance. Public installation remains disabled. HFR 2/3.
-- Worktree and index clean at closeout; no local test or printer transaction
-  was started. Current printer transaction state was not rechecked.
+- Writer slot released on `development/stock-first`. The starting commit was
+  `8798e07c294ec871f6133d15080660b918daacb5`; this commit publishes the
+  documentation-only closeout. No staged, untracked or ongoing work is expected.
+- Core 0.3.109-dev / Recovery v99 was selected once from
+  `a99de1d24c894e9d22bd86df4a18206c5442149c`. The ready menu took 32.963 s
+  from selection, exceeding 30 s. Scoped native checks passed. The final
+  read-only state showed Klipper ready, print complete, no pause or manual
+  probe, required native processes present and no known pending transaction.
+- No native reload, motion, calibration, CFS actuation, restore, Stock Mode,
+  uninstall or account operation was performed. CFS mechanical activity is
+  unknown and Home-Z remains held. No tests or CI were repeated.
+- GitHub Wiki and Web Wiki record the update. The Web Wiki deployment passed.
+  HFR stays 2/3 because final acceptance remains incomplete. Public installation
+  remains disabled.
+- Next action: owner pairing and private GitHub setup; verify Timelapse during
+  normal printing. A supported CFS-safe native reload and its consent are
+  required for 06/07. Option 15 needs an owner-selected exact native change.
+  Complete Stock Mode and final uninstall after the remaining acceptance.
+  Address recorded slow operations afterward without repeating installations.
 ---
 
 # Handover — Codex, remaining functionality

@@ -1,3 +1,10 @@
+## Core 0.3.109-dev update timing
+
+The guarded update took 32.963 s through the ready menu, above the 30 s maximum.
+Release verification took 7.997 s and native pre/post checks 6.756/4.889 s.
+The phases do not isolate each underlying cost. Earlier feature timing failures
+remain recorded; no feature was reinstalled to measure them again.
+
 ## Stock Mode blocked by an unavailable CFS signal — 23 December 2026
 
 The installed Stock Mode used the strict CFS predicate for all steps. The

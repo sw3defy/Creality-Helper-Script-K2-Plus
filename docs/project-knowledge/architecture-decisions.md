@@ -1,3 +1,10 @@
+## Operation-specific maintenance installed
+
+Core 0.3.109-dev / v99 is installed. Its static predicate permits non-actuating
+Stock Mode and approved file-only restore under live native state checks.
+Native reload remains separately gated by verified CFS safety and consent.
+Installation does not establish physical acceptance of those operations.
+
 ## Operation-specific maintenance — 23 December 2026
 
 The 0.3.109-dev source uses the existing static-state predicate for Stock Mode's
