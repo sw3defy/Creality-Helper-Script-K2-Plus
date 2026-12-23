@@ -1,3 +1,23 @@
+# Handover — Codex, v110 physical continuation
+
+- Writer slot released on publication. Branch `development/stock-first`;
+  synchronized starting commit `031d621cfdf5df9b18aab5f62d1f77d2babf2d65`.
+  This closeout changes documentation only; the working tree is clean after
+  publication. No test or transaction is in progress.
+- Installed Core 0.3.108-dev / Recovery v99. Managed OctoEverywhere and
+  Mobileraker 1.0.0 are active. Scoped native checks passed; no pending
+  direct or recovery transaction. The internal install/activation phases
+  exceeded the feature time limit.
+- CFS mechanical activity is unknown. No reload, hardware operation, native
+  restore, or Stock Mode was performed. Home-Z remains held. Public
+  installation is disabled. HFR remains 2/3.
+- Next action: owner completes account linking and private repository setup.
+  Before gated native work, establish supported CFS inactivity and obtain
+  the required exact approvals. Follow the [v110 register](docs/v110-physical-acceptance.md);
+  final uninstall follows remaining acceptance. No repeat installation is needed.
+
+---
+
 # Handover — Codex, final physical continuation
 
 - Writer slot released on publication. Branch `development/stock-first`;

@@ -1,3 +1,12 @@
+## v110 scoped physical continuation — 23 December 2026
+
+The managed OctoEverywhere and Mobileraker 1.0.0 installation/activation
+completed with scoped native protection. Recorded internal phases were
+35.098/105.437 s and 49.134/177.562 s respectively, above the 15 s limit.
+No repeated performance run or regression suite. Final read-only state found
+no pending direct or recovery transaction. [Register](../v110-physical-acceptance.md).
+The assignment remains incomplete; HFR stays 2/3.
+
 ## v109 physical continuation — 23 December 2026
 
 One guarded update took 15.087 s. Camera installation took 273.224 s and

@@ -1,10 +1,10 @@
 # Creality K2 Plus Helper Script — Stock First development
 
 Core 0.3.108-dev / Recovery v99 is installed on the development printer.
-Camera streams and snapshots passed scoped checks in both frontends.
-Calibration and advanced macros are registered but await a safe Klipper
-reload. Timelapse is enabled; recording and export await a normal print.
-See the [current acceptance register](docs/v109-physical-acceptance.md).
+OctoEverywhere and Mobileraker are active; account pairing remains pending.
+Camera and Timelapse have scoped acceptance. Registered calibration and
+advanced macros await a safe native reload. See the
+[current acceptance register](docs/v110-physical-acceptance.md).
 Public installation remains disabled.
 
 ## Physical-acceptance candidate

@@ -1,3 +1,11 @@
+## v110 physical continuation — 23 December 2026
+
+Core 0.3.108-dev / Recovery v99 remains installed. OctoEverywhere and
+Mobileraker 1.0.0 were installed and activated with scoped native checks;
+account linking remains pending. CFS mechanical activity is unknown, so no
+native reload or Stock Mode was performed. [Register](../v110-physical-acceptance.md).
+HFR remains 2/3.
+
 ## Current physical acceptance — 23 December 2026
 
 Core 0.3.108-dev / Recovery v99 is installed. Camera and Timelapse are active;

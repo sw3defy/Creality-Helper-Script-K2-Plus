@@ -1,3 +1,10 @@
+## v110 remaining limits
+
+Companion installation and activation phases exceeded 15 s. The recorded
+times are internal phases rather than complete menu timings. CFS mechanical
+inactivity remains unknown, preventing the gated reload and Stock Mode.
+[Register](../v110-physical-acceptance.md).
+
 ## v109 acceptance limits
 
 Camera installation (273.224 s) and Timelapse installation/activation

@@ -1,3 +1,11 @@
+## v110 scoped observations
+
+The two managed companion services are active on Core 0.3.108-dev / v99.
+Scoped native checks and native Moonraker communication passed. Account
+pairing and notification delivery remain unverified. The final state reported
+CFS activity unknown and no pending direct or recovery transaction.
+[Register](../v110-physical-acceptance.md).
+
 ## v109 scoped physical observations
 
 Core 0.3.108-dev / v99 and the approved camera registration passed scoped

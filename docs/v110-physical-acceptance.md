@@ -1,0 +1,71 @@
+# Physical acceptance continuation — Core 0.3.108-dev / Recovery v99
+
+23 December 2026. This continuation reused the scoped passes in the
+[v109 register](v109-physical-acceptance.md). The core was not reinstalled.
+
+## Direct observations
+
+- The guarded, independently versioned Git mechanism selected OctoEverywhere
+  and Mobileraker 1.0.0. Their managed installation and activation completed.
+  Scoped native protection and native Moonraker communication passed.
+  Both managed services were active at the final check. No account pairing or
+  notification delivery was verified.
+- Recorded lifecycle phases were 35.098 s installation and 105.437 s activation
+  for OctoEverywhere, and 49.134 s installation and 177.562 s activation for
+  Mobileraker. These are internal phase times, not complete menu-to-ready times.
+  All exceed the 15 s feature limit. The combined guarded workflow took
+  562.866 s, including Git selection and checks. No operation was repeated
+  to benchmark it.
+- Final read-only state reported Klipper ready, print complete, idle-timeout
+  ready, no pause or manual probe, and unknown CFS mechanical activity.
+  The scoped native boundary passed and no direct-update or recovery
+  transaction was pending. This does not establish mechanical CFS inactivity
+  or comprehensive native behavioral parity.
+- No native reload, motion, heating, homing, calibration, CFS actuation,
+  print, restore, or reboot was performed. The Home-Z hold remains active.
+
+## Acceptance register
+
+| Option | Status | Evidence and remaining work |
+|---|---|---|
+| 01 Stock Reference & Recovery | PASS | Reused prior scoped reference and recovery acceptance. |
+| 02 Stock Moonraker | PASS | Reused prior scoped native assessment. |
+| 03 Full Fluidd | PASS | Reused prior managed frontend acceptance. |
+| 04 Full Mainsail | PASS | Reused prior managed frontend acceptance. |
+| 05 Camera Support | PASS | Prior scoped live streams and snapshots in both frontends. Installation exceeded 15 s. |
+| 06 A Better Input Calibration | PENDING PHYSICAL ACCEPTANCE | 2.2.1 registered; native reload requires a supported CFS inactivity signal. Live macro discovery and separately authorized calibration and scoped saving remain unverified. |
+| 07 Advanced Klipper Macros | PENDING PHYSICAL ACCEPTANCE | Both blocks registered; live discovery awaits the same safe reload. |
+| 08 Timelapse | PENDING PHYSICAL ACCEPTANCE | Active with automatic capture and rendering enabled; panels previously passed. Recording and export await a normal authorized print. Prior installation exceeded 15 s. |
+| 09 HelixScreen | PASS | Independent desktop and live status only. Native touchscreen and AI integration remain unverified. |
+| 10 Entware | PASS | Prior scoped private dependency acceptance retained. |
+| 11 OctoEverywhere | PENDING OWNER ACTION | Managed 1.0.0 active; owner must complete official account linking. |
+| 12 Mobileraker Companion | PENDING OWNER ACTION | Managed 1.0.0 active; owner must connect the app and enable notifications. Delivery awaits normal use. |
+| 13 GitHub Configuration Backup | PENDING OWNER ACTION | Owner must select their private repository, enter its scoped credential privately, and authorize upload. No live upload occurred. |
+| 14 Backup Klipper Configuration | PASS | Prior verified private backup retained. |
+| 15 Selective Configuration Restore | PENDING OWNER ACTION | Prior private comparison passed. A selected supported change, exact native approval and a passing safety gate are needed before writing. |
+| 16 Klipper Log | PASS | Prior bounded read-only check retained. |
+| 17 Moonraker Log | PASS | Prior bounded read-only check retained. |
+| 18 Installed Features | PASS | Prior registry display retained. |
+| 19 Check Add-on Updates | PASS | Prior scoped Git resolution retained. |
+| 20 Audit Moonraker Configuration | PASS | Prior read-only topology check retained. |
+| 21 Firmware Inspector | PASS | Prior native identity observation retained. |
+| 22 Stock Mode | PENDING PHYSICAL ACCEPTANCE | Mechanical CFS inactivity is unknown. Connectivity and print state do not establish inactivity. No guard was bypassed. |
+| 23 Complete Uninstall | PENDING PHYSICAL ACCEPTANCE | Final removal follows remaining acceptance; earlier guarded uninstall and fresh installation remain documented. |
+
+## Owner actions and safety gates
+
+Complete OctoEverywhere's official account-linking page privately. Add the
+printer in the Mobileraker app and configure notifications. For Option 13,
+create a private GitHub repository and enter its URL and repository-scoped
+credential in the private interactive setup. Confirm upload only when ready.
+No credentials or pairing links are included in this record.
+
+A supported native CFS mechanical-inactivity signal or documented safe
+procedure is still needed for the gated reload and Stock Mode. The current
+adapter cannot establish that signal. A desired supported Option 15 change must
+be selected and reviewed as an exact native diff before separate approval.
+Physical calibration and any motion require their own authorization and
+resolution of the Home-Z hold. No native restore target was invented.
+
+Public installation and v1.0.0 publication remain disabled pending final
+owner approval. No new candidate or full regression run was produced.

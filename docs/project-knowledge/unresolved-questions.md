@@ -1,3 +1,13 @@
+## v110 remaining owner and safety gates
+
+Account linking for OctoEverywhere and Mobileraker and private GitHub backup
+setup require owner participation. A supported CFS inactivity signal or safe
+native procedure remains needed for the gated reload and Stock Mode.
+Selective Restore needs a selected supported change and exact approval.
+Calibration remains separately gated, and Timelapse recording/export await
+a normal print. Final uninstall follows remaining acceptance.
+[Register](../v110-physical-acceptance.md).
+
 ## v109 remaining acceptance
 
 A supported native CFS inactivity signal is needed before gated reload or
