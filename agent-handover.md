@@ -1,3 +1,21 @@
+# Handover — Codex, native integration gate
+
+- Writer slot released. Branch `development/stock-first`; source correction
+  `f9d2c74a27fe977b12f0b0abee63f5f54b42bc47` is published with essential CI
+  passing. This closeout records the documentation state.
+- Printer remains 0.3.107-dev / recovery v99. The live read-only gate reported
+  printing. No update, native registration, reload or hardware command was
+  issued. The CFS activity signal remains unknown.
+- The published 0.3.108-dev candidate and Input Shapers 2.2.1 correct token
+  cancellation. Recovery v99 is unchanged. The approved camera and macro changes
+  remain pending. See [the v108 register](docs/v108-native-integration-acceptance.md).
+- Next action is the guarded candidate update and approved registrations after
+  live safety checks pass. The conditional Klipper reload requires verified
+  safe state. Physical calibration, external accounts and native restoration
+  remain separately gated. Home-Z remains held. HFR stays at 2/3.
+
+---
+
 # Handover — Codex, v107 remaining physical acceptance
 
 - Writer slot released on publication. Branch `development/stock-first`.

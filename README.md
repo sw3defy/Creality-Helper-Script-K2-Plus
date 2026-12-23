@@ -14,6 +14,11 @@ for timings, failed reviews and owner actions. Public installation remains disab
 
 # Creality K2 Plus Helper Script — Stock First development
 
+Core 0.3.108-dev / recovery v99 is a development candidate for immediate
+calibration-token cancellation. The printer remains on 0.3.107-dev until the
+live safety gate passes. [Native integration acceptance](docs/v108-native-integration-acceptance.md).
+Public installation remains disabled.
+
 ## Physical-acceptance candidate
 
 Core 0.3.104-dev / Recovery v97 adds shared, phase-based operation progress.

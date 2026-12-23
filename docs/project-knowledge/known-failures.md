@@ -2568,3 +2568,7 @@ The selected 1.1.0 feature expected a `[respond]` section that is absent on the
 observed printer. Feature 1.1.1 handles the absent section for comparison and
 refuses to create one. The focused offline check and one private physical comparison
 passed. Native application remains pending exact approval. See the [v107 register](../v107-remaining-acceptance.md).
+## Calibration prompt cancellation
+
+The v2 cancel prompt could leave a token valid until expiry. The v3 source
+revokes it immediately; the corrected registration remains physically pending.

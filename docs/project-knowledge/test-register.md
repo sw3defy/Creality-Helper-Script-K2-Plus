@@ -3611,3 +3611,9 @@ for Input Shapers and 10.100 s for Advanced Macros. Config Restore 1.1.1 produce
 one private comparison; native application was declined. Klipper and Moonraker
 were ready with no pending transaction. Registration and physical tests remain
 pending. HFR remains 2/3. See the [register](../v107-remaining-acceptance.md).
+## Native cancellation correction — 23 December 2026
+
+Eight focused checks ran on Linux, with two skipped. The release manifest
+check and essential CI passed. The live read-only gate reported printing;
+no update, native registration or reload was performed. HFR remains 2/3
+because physical acceptance is incomplete. See the [v108 register](../v108-native-integration-acceptance.md).

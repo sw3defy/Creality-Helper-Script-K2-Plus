@@ -1388,3 +1388,8 @@ The [offline interface review](../interface-finalization.md) records the new vis
 The [v107 register](../v107-remaining-acceptance.md) separates the v106 scoped
 physical evidence from new offline corrections and pending owner actions.
 Recovery v99 remains unchanged. HFR remains 2/3 while acceptance is incomplete.
+## Native integration candidate — 23 December 2026
+
+The [v108 register](../v108-native-integration-acceptance.md) records the
+calibration cancellation correction and the live print-state gate. Native
+registrations and the conditional reload remain pending.

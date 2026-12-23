@@ -1192,3 +1192,10 @@ only. No public asset, printer operation or native configuration change.
 
 Handle native configurations without a `[respond]` section during private
 comparison. Adding a section remains blocked. [Acceptance register](docs/v107-remaining-acceptance.md).
+## Core 0.3.108-dev / recovery v99 — native integration candidate
+
+Input Shapers 2.2.1 revokes the pending calibration token on cancellation.
+The core checker recognizes the new block and retains older recovery support.
+Advanced Macros 1.1.1 carries the shared coordinator. Physical integration
+remains pending because the live print-state gate was active.
+See the [acceptance register](docs/v108-native-integration-acceptance.md).

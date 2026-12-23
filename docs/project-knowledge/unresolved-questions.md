@@ -2286,3 +2286,8 @@ physical calibration, external accounts and a private backup repository still
 need their applicable approvals. Stock Mode lacks a verified CFS inactivity
 signal. Final-version uninstall remains pending. See the
 [v107 register](../v107-remaining-acceptance.md).
+## Native integration pending
+
+The live print-state gate blocked mutation. Resume only after the printer
+passes the required live checks. Native reload, camera streams and macro
+registration still require their scoped acceptance; see the [v108 register](../v108-native-integration-acceptance.md).

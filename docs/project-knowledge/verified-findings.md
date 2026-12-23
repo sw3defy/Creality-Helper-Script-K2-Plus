@@ -4651,3 +4651,8 @@ independently. A private comparison succeeded without applying a native restore.
 Klipper and Moonraker readiness passed and no transaction remained. Native macro
 registration, reload and calibration remain separately gated. See the
 [v107 register](../v107-remaining-acceptance.md).
+## Native integration gate — 23 December 2026
+
+The current live read-only status reported printing. No printer mutation
+followed. The cancellation correction passed focused offline checks only.
+See the [v108 register](../v108-native-integration-acceptance.md).

@@ -2190,3 +2190,8 @@ feature from its pinned matching historical fallback through the existing
 guarded checkout transaction, then fast-forward to its published release.
 Calibration uses native macro response actions and separately retained feature
 recovery. Native registration, reload and motion remain individually gated.
+## Calibration cancellation
+
+The v3 registration revokes the single-use token before closing the prompt.
+The core checker retains compatibility with earlier registration blocks.
+Recovery v99 remains unchanged.
