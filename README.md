@@ -1,12 +1,18 @@
 # Creality K2 Plus — Helper Script
 
-## Current physical acceptance
+## Current physical acceptance — 24 December 2026
 
-Core 0.3.108-dev / Recovery v99 is installed on the development printer.
-OctoEverywhere and Mobileraker are active; account pairing remains pending.
-Camera and Timelapse have scoped acceptance. Registered calibration and
-advanced macros await a safe native reload. Public installation remains
-disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v110-physical-acceptance.md).
+**Core 0.3.109-dev / Recovery v99 is installed on the development printer. Public installation remains disabled.** Direct Git updates are active; the latest guarded update took 32.963 s through the ready menu (30 s maximum). Scoped native protection passed; no pending transaction was detected.
+
+- 14 of 23 options have passed their recorded scope. Full Fluidd, Mainsail and Camera Support are accepted within scope; Timelapse is active with automatic capture/rendering, but real recording/export remain pending.
+- A Better Input Calibration 2.2.1 and Advanced Klipper Macros 1.1.1 are registered but not yet active in live Klipper. Native startup also initializes the CFS wrapper; its mechanical behavior is unverified. Do not restart solely to clear the safety gate. Home-Z remains held.
+- OctoEverywhere and Mobileraker are installed and active; owner pairing is pending. GitHub Configuration Backup requires private repository setup and authorized upload.
+- Approved file-only selective restoration and non-actuating Stock Mode use operation-specific safety checks. Native restoration, final Stock Mode and Complete Uninstall acceptance remain pending.
+- Feature installation performance optimization is deferred until functional acceptance is complete.
+
+[Current development release](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.109-dev) · [Acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v110-physical-acceptance.md) · [Native startup guidance](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/native-startup-activation.md) · [Live Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/)
+
+Earlier records below are historical and do not authorize deployment.
 
 ## Earlier development candidate - 22 December 2026
 
