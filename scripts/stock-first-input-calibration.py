@@ -41,7 +41,7 @@ HEADER = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
           "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
           "#*#\n")
 LIMIT = 2 * 1024 * 1024
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 BLOCK = ("\n# BEGIN STOCK-FIRST INPUT CALIBRATION v1\n"
          "[stock_first_input_calibration]\n"
          "[gcode_macro A_BETTER_INPUT_CALIBRATION]\n"
@@ -83,6 +83,11 @@ BLOCK = (
     '  STOCK_FIRST_INPUT_CALIBRATE TOKEN={printer["stock_first_input_calibration"].nonce}\n'
     "# END STOCK-FIRST INPUT CALIBRATION v2\n"
 )
+V2_BLOCK = BLOCK
+BLOCK = (V2_BLOCK.replace("INPUT CALIBRATION v2", "INPUT CALIBRATION v3")
+         .replace('[gcode_macro _SF_ABIC_CANCEL]\ngcode:\n'
+                  '  {action_respond_info("action:prompt_end")}\n',
+                  '[gcode_macro _SF_ABIC_CANCEL]\ngcode:\n  STOCK_FIRST_INPUT_CANCEL\n'))
 CURRENT_BLOCK = BLOCK
 
 # Device-independent source identities from the previously reviewed native build.
@@ -383,7 +388,7 @@ def register_block(text):
 
 def unregister_block(text):
     regular, marker, saved = split_config(text)
-    matches = [block for block in (CURRENT_BLOCK, LEGACY_BLOCK) if regular.count(block)]
+    matches = [block for block in (CURRENT_BLOCK, V2_BLOCK, LEGACY_BLOCK) if regular.count(block)]
     if len(matches) != 1 or regular.count(matches[0]) != 1:
         raise ValueError("The exact registered calibration block is missing or changed.")
     return regular.replace(matches[0], "", 1) + marker + saved
@@ -536,7 +541,7 @@ class Registration:
         else:
             expected = (self.register(before),)
             if type(self) is Registration:
-                expected += (_register_block(before, LEGACY_BLOCK),)
+                expected += (_register_block(before, V2_BLOCK), _register_block(before, LEGACY_BLOCK))
         if (len(before.encode()) > LIMIT or after not in expected or
                 (r["state"] != "removing" and digest(before.encode()) != r["original_sha256"])):
             raise ValueError("Registration receipt does not describe the exact approved change.")
@@ -615,9 +620,11 @@ class Registration:
         elif live not in (before, after):
             raise ValueError("The pending calibration registration has changed.")
         block = self.block
-        if (type(self) is Registration and r["state"] == "installed" and
-                after == _register_block(before.decode(), LEGACY_BLOCK).encode()):
-            block = LEGACY_BLOCK
+        if type(self) is Registration and r["state"] == "installed":
+            for candidate in (V2_BLOCK, LEGACY_BLOCK):
+                if after == _register_block(before.decode(), candidate).encode():
+                    block = candidate
+                    break
         return {"state": r["state"], "linked": linked, "source_sha256": r["source_sha256"],
                 "block": block if r["state"] == "installed" else None}
 
@@ -1522,6 +1529,7 @@ class KlipperFeature:
         self.nonce, self.deadline = "", 0
         gcode = self.printer.lookup_object("gcode")
         gcode.register_command("STOCK_FIRST_INPUT_PREPARE", self.prepare)
+        gcode.register_command("STOCK_FIRST_INPUT_CANCEL", self.cancel)
         gcode.register_command("STOCK_FIRST_INPUT_CALIBRATE", self.calibrate)
         gcode.register_command("STOCK_FIRST_INPUT_RESTORE", self.restore)
 
@@ -1540,6 +1548,11 @@ class KlipperFeature:
             raise gcmd.error(str(error)) from error
         self.nonce = secrets.token_hex(16)
         self.deadline = time.monotonic() + 120
+
+    def cancel(self, gcmd):
+        # Revoke first, including when the UI or registration has changed.
+        self.nonce, self.deadline = "", 0
+        gcmd.respond_info("action:prompt_end")
 
     def calibrate(self, gcmd):
         token = gcmd.get("TOKEN", "")

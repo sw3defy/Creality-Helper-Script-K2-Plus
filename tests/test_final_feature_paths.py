@@ -142,12 +142,29 @@ class FinalFeaturePaths(unittest.TestCase):
 
     def test_calibration_prompt_and_legacy_registration_round_trip(self):
         source = "[printer]\nkinematics: corexy\n"
-        for block in (cal.BLOCK, cal.LEGACY_BLOCK):
+        for block in (cal.BLOCK, cal.V2_BLOCK, cal.LEGACY_BLOCK):
             registered = cal._register_block(source, block)
             self.assertEqual(cal.unregister_block(registered), source)
         self.assertIn("action_respond_info", cal.BLOCK)
         self.assertNotIn("RESPOND TYPE=", cal.BLOCK)
         self.assertIn("STOCK_FIRST_INPUT_PREPARE\n  _SF_ABIC_SHOW", cal.BLOCK)
+        self.assertIn("_SF_ABIC_CANCEL]\ngcode:\n  STOCK_FIRST_INPUT_CANCEL", cal.BLOCK)
+
+    def test_calibration_cancel_revokes_confirmation(self):
+        feature = cal.KlipperFeature.__new__(cal.KlipperFeature)
+        feature.registered = mock.Mock()
+        feature.calibration = mock.Mock()
+        command = mock.Mock()
+        command.error.side_effect = ValueError
+        feature.prepare(command)
+        token = feature.nonce
+        feature.cancel(command)
+        self.assertEqual((feature.nonce, feature.deadline), ("", 0))
+        command.respond_info.assert_called_once_with("action:prompt_end")
+        command.get.return_value = token
+        with self.assertRaises(ValueError):
+            feature.calibrate(command)
+        feature.calibration.run.assert_not_called()
 
     def test_legacy_registration_receipt_remains_recoverable(self):
         before = "[printer]\nkinematics: corexy\n"
