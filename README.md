@@ -2,8 +2,7 @@
 
 ## Current physical acceptance
 
-Core 0.3.106-dev / Recovery v99 is installed on the development printer with direct Git execution. Fluidd and Mainsail are active; scoped native readiness passed. Full acceptance remains open and public installation is disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/701ba1f6d5085127c246ec01612eec44ba327c9f/docs/v106-physical-acceptance.md).
-
+Core 0.3.107-dev / Recovery v99 is installed on the development printer. The guarded update and scoped native checks passed. Config Restore 1.1.1 completed a private comparison without native application. Camera, native macro registration and final recovery acceptance remain pending. Public installation is disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v107-remaining-acceptance.md).
 
 ## Earlier development candidate - 22 December 2026
 
