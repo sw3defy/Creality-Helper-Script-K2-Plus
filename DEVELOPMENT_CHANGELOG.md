@@ -1,3 +1,10 @@
+# Core 0.3.108-dev / Recovery v99 — partial physical acceptance
+
+The guarded direct Git update completed in 15.087 s. Camera streams and
+snapshots passed scoped checks; camera and Timelapse installation exceeded
+the 15 s feature limit. Native macro registrations await a safe reload.
+See the [acceptance register](docs/v109-physical-acceptance.md).
+
 # Core 0.3.107-dev / Recovery v99
 
 Correct native calibration prompts, command discovery and restore Git initialization.

@@ -1,3 +1,11 @@
+## v109 acceptance limits
+
+Camera installation (273.224 s) and Timelapse installation/activation
+(56.326 s excluding Git selection) exceeded the 15 s feature limit.
+A native Klipper reload was withheld because CFS mechanical inactivity was
+unknown. This is an unverified safety gate, not a detected CFS fault.
+See the [register](../v109-physical-acceptance.md).
+
 ## Selective Restore and native registration — current acceptance
 
 Selective Restore failed before a native write because the installed core fallback

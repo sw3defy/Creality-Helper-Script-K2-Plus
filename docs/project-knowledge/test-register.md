@@ -1,3 +1,14 @@
+## v109 physical continuation — 23 December 2026
+
+One guarded update took 15.087 s. Camera installation took 273.224 s and
+Timelapse installation/activation 56.326 s excluding Git selection; both
+exceed 15 s. Live frontend camera video and snapshots, Timelapse status and
+panel access, and independent HelixScreen desktop status were observed.
+Native registrations passed scoped protection checks, but live macro discovery
+remains pending because CFS inactivity could not be established for reload.
+No physical calibration, print or CFS operation was performed.
+[Full register](../v109-physical-acceptance.md). HFR remains 2/3.
+
 ## Current physical acceptance — incomplete
 
 [The v106 register](../v106-physical-acceptance.md) records the guarded uninstall,

@@ -1,3 +1,12 @@
+## v109 remaining acceptance
+
+A supported native CFS inactivity signal is needed before gated reload or
+Stock Mode. Macro availability, authorized calibration, normal-print
+Timelapse recording/export, account pairing, private GitHub upload and an
+approved exact native restore remain open. Final uninstall follows remaining
+acceptance. The Home-Z hold and public installer restriction remain active.
+See the [register](../v109-physical-acceptance.md).
+
 ## Remaining physical acceptance
 
 The [current register](../v106-physical-acceptance.md) separates verified scoped

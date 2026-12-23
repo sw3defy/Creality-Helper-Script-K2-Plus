@@ -1,3 +1,11 @@
+## Current physical acceptance — 23 December 2026
+
+Core 0.3.108-dev / Recovery v99 is installed. Camera and Timelapse are active;
+native macro registrations await a safe reload. The
+[v109 register](../v109-physical-acceptance.md) records scoped results,
+performance failures and remaining owner actions. Public installation remains
+disabled. HFR stays at 2/3 while acceptance is incomplete.
+
 ## Current physical acceptance
 
 Core 0.3.107-dev / Recovery v99 is installed. The [v107 register](../v107-remaining-acceptance.md)

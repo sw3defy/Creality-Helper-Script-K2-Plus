@@ -1,3 +1,12 @@
+## v109 scoped physical observations
+
+Core 0.3.108-dev / v99 and the approved camera registration passed scoped
+native protection checks. Both frontends displayed live video and snapshots.
+Timelapse reported enabled automatic capture and rendering; its panels were
+reachable. Independent HelixScreen displayed live status. Registered macros
+are not yet loaded by Klipper. See the [register](../v109-physical-acceptance.md)
+for limits and timing provenance.
+
 ## Fresh installation and scoped readiness
 
 The previous installation was removed with registered Git cleanup. Fresh

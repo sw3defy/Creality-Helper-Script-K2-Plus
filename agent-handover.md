@@ -1,3 +1,36 @@
+# Handover — Codex, final physical continuation
+
+- Writer slot released on publication. Branch `development/stock-first`;
+  starting synchronized commit `9cbd4b900e2ccdeb4732d199f7f956b987d48aaf`.
+  Only acceptance and project-record documentation changed in this closeout.
+- Core 0.3.108-dev / Recovery v99 installed once. Scoped native protection
+  passed. Camera and Timelapse active; independent HelixScreen desktop
+  verified for live status. Camera and Timelapse exceeded the feature limit.
+- Approved calibration and advanced macro blocks are registered with private
+  recovery records. No Klipper reload was performed: native CFS mechanical
+  inactivity was unknown. The macros are not yet visible in the live object
+  list. No hardware operation or native selective restore was performed.
+- No pending update or feature transaction was found. Home-Z remains held.
+  Accounts, exact native restoration, physical calibration, normal-print
+  Timelapse export, Stock Mode and final uninstall remain gated. Public
+  installation stays disabled. HFR remains 2/3.
+- Next action: establish a supported CFS inactivity signal before the gated
+  reload or Stock Mode. Follow the [v109 register](docs/v109-physical-acceptance.md)
+  for separate approvals and remaining acceptance.
+
+# Active writer — Codex, final physical acceptance
+
+- Branch `development/stock-first`, clean and synchronized at
+  `9cbd4b900e2ccdeb4732d199f7f956b987d48aaf`. Writer slot claimed.
+- Owner authorizes the previously approved native integrations and confirms
+  idle. Live safety checks remain mandatory. Installed 0.3.107-dev / v99;
+  published candidate 0.3.108-dev / v99.
+- Preserve prior passes, Home-Z hold, independent recovery and separate
+  approvals for calibration, accounts and native restoration. Public
+  installation remains disabled. No transaction started.
+
+---
+
 # Handover — Codex, native integration gate
 
 - Writer slot released. Branch `development/stock-first`; source correction
