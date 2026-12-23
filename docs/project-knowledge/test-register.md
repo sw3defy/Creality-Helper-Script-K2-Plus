@@ -3602,3 +3602,12 @@ HFR remains 2/3 until the test assignment completes.
 One focused synthetic check passed for an absent `[respond]` section and refusal
 to add it. The prior physical v107 review failed before any native write. The
 corrected feature still needs its bounded physical comparison. HFR remains 2/3.
+
+## v107 guarded physical follow-through
+
+Core update through ready menu: 19.922 s, excluding the earlier failed release
+lookup. Native pre/post guards passed. Independent feature selection took 10.058 s
+for Input Shapers and 10.100 s for Advanced Macros. Config Restore 1.1.1 produced
+one private comparison; native application was declined. Klipper and Moonraker
+were ready with no pending transaction. Registration and physical tests remain
+pending. HFR remains 2/3. See the [register](../v107-remaining-acceptance.md).

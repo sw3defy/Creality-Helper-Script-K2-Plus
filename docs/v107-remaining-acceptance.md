@@ -46,7 +46,7 @@ was performed in this assignment.
 | 12 Mobileraker | PENDING OWNER ACTION, pairing and notifications. |
 | 13 GitHub Configuration Backup | PENDING OWNER ACTION, private repository and credentials. No upload authorized here. |
 | 14 Configuration Backup | PASS, one private archive verified. |
-| 15 Selective Configuration Restore | PENDING PHYSICAL ACCEPTANCE, Git baseline and review path corrected offline. Native restoration needs exact approval. |
+| 15 Selective Configuration Restore | Scoped PASS for private backup selection and comparison on 1.1.1. Native application remains pending exact approval. |
 | 16 Klipper Log | PASS, bounded read-only log. |
 | 17 Moonraker Log | PASS, bounded read-only log. |
 | 18 Installed Features | PASS, registry display. |
@@ -72,5 +72,10 @@ No native configuration was written.
 
 The 1.1.1 feature correction treats an absent section as the native default for
 comparison. It refuses to add a section or set a value where none exists. The
-focused synthetic check passed. Physical comparison remains pending until that
-feature revision is selected. Native restoration still requires exact approval.
+focused synthetic check passed. The guarded feature update and one private
+comparison then succeeded. No native restore was applied.
+
+Input Shapers 2.2.0 and Advanced Macros 1.1.0 were independently selected in
+10.058 s and 10.100 s. Registration and native reload remain subject to exact
+approval. No motion or calibration was initiated. A final scoped check reported
+Klipper ready, Moonraker connected, and no direct, refresh or restore transaction.

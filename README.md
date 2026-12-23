@@ -1,10 +1,11 @@
-## Remaining acceptance candidate
+## Current development installation
 
-Core 0.3.107-dev / Recovery v99 contains scoped calibration, macro discovery
-and restore initialization corrections. See the [v107 register](docs/v107-remaining-acceptance.md).
-Native changes and physical calibration remain separately authorized.
+Core 0.3.107-dev / Recovery v99 is installed on the development printer.
+Input Shapers 2.2.0, Advanced Macros 1.1.0 and Config Restore 1.1.1 are selected.
+The private restore comparison passed without a native write. Native changes and
+physical calibration remain separately authorized. See the [v107 register](docs/v107-remaining-acceptance.md).
 
-## Current physical acceptance
+## Previous physical acceptance
 
 Core 0.3.106-dev / Recovery v99 is installed with the direct Git checkout.
 Fluidd and Mainsail are active; scoped native readiness passed. Complete

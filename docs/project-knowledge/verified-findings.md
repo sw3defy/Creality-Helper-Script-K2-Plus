@@ -4641,3 +4641,13 @@ undocumented command. The published restore feature and frozen core fallback
 have different identities. The pinned historical fallback matches the owned
 core bytes and is an ancestor of the published restore revision. No native
 files were changed.
+
+## v107 guarded update and scoped restore review
+
+Core 0.3.107-dev / v99 reached the ready menu in 19.922 s for the guarded
+transaction. The earlier release-list timeout occurred before the transaction.
+Input Shapers 2.2.0, Advanced Macros 1.1.0 and Config Restore 1.1.1 were selected
+independently. A private comparison succeeded without applying a native restore.
+Klipper and Moonraker readiness passed and no transaction remained. Native macro
+registration, reload and calibration remain separately gated. See the
+[v107 register](../v107-remaining-acceptance.md).

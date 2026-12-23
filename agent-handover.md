@@ -1,7 +1,30 @@
-# Active writer — Codex, remaining v106 physical acceptance
+# Handover — Codex, v107 remaining physical acceptance
 
-- Branch development/stock-first, starting HEAD 2d38f7beb51ac8e5191f390cc9aa4c41130c5248; clean and matched origin. Writer slot claimed for the attached bounded assignment.
-- Installed 0.3.106-dev / v99 per prior acceptance. Preserve accepted operations and native safety holds. Camera exact-change approval and external account actions remain pending.
+- Writer slot released on publication. Branch `development/stock-first`.
+  Closeout started at `4dc038a32faebf97f439307b3a073f47b68f2151`; this documentation
+  commit records the final state. The worktree is clean after publication.
+- Installed Core 0.3.107-dev / Recovery v99. The guarded core transaction reached
+  the menu in 19.922 s, excluding a prior release lookup timeout. Input Shapers
+  2.2.0, Advanced Macros 1.1.0 and Config Restore 1.1.1 are selected through Git.
+- One private restore comparison passed without a native write. The final scoped
+  check passed native boundary, Klipper readiness and Moonraker connection.
+  No direct, feature-refresh or restore transaction remained.
+- Camera and macro native changes require exact owner approval. The private
+  proposal describes the route, webcam record, native blocks and rollback. Native
+  reload and calibration motion require their own applicable approval. Home-Z
+  remains held. No hardware commands were issued.
+- Timelapse awaits Camera Support and a normal authorized print. HelixScreen
+  native integration remains locked; desktop operation is unverified. External
+  accounts and private backup setup remain owner actions. Stock Mode lacks a
+  reliable CFS inactivity signal. Final-version uninstall remains pending.
+- [Acceptance register](docs/v107-remaining-acceptance.md),
+  [essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51289364194),
+  [main README PR](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/57),
+  [GitHub Wiki](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/wiki) and
+  [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51290448351)
+  are updated. The essential source CI passed; no full regression was run.
+- HFR remains 2/3 because physical acceptance is incomplete. Public installation
+  stays disabled. Next action is owner review of the exact native proposals.
 
 ---
 

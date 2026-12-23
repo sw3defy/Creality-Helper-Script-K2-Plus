@@ -2277,3 +2277,12 @@ version remains pending. The older standalone stock checker cannot interpret
 the new calibration block; the separately retained feature recovery source
 can remove the exact block before the stock check. See the
 [v107 register](../v107-remaining-acceptance.md).
+
+## v107 remaining owner actions
+
+The corrected restore comparison passed without a native write. Native macro
+registration and reload, Camera Support's exact route and webcam changes,
+physical calibration, external accounts and a private backup repository still
+need their applicable approvals. Stock Mode lacks a verified CFS inactivity
+signal. Final-version uninstall remains pending. See the
+[v107 register](../v107-remaining-acceptance.md).

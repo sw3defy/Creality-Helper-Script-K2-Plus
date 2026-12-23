@@ -1,5 +1,12 @@
 ## Current physical acceptance
 
+Core 0.3.107-dev / Recovery v99 is installed. The [v107 register](../v107-remaining-acceptance.md)
+records the guarded update, selected feature revisions and scoped private restore
+comparison. Native registration, account pairing and final recovery acceptance
+remain pending. Public installation remains disabled. HFR stays at 2/3.
+
+## Previous physical acceptance
+
 The [0.3.106-dev / v99 register](../v106-physical-acceptance.md) records the
 installed direct Git baseline, scoped results and remaining owner actions. The
 23-option visible menu maps to retained internal feature identifiers. Public
