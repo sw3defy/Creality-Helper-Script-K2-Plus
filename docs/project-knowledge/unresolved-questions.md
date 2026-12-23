@@ -1,3 +1,13 @@
+## Operation-specific maintenance — remaining limits
+
+The source correction allows non-actuating Stock Mode and approved file-only
+restore to proceed under live print, pause, probe and Klipper checks. Physical
+acceptance of the candidate is pending. A supported CFS interlock or documented
+safe native reload procedure is still needed for the Klipper reload; Home-Z
+remains held for physical calibration. The owner must select a meaningful
+supported restore change and approve its exact diff. Account pairing, private
+GitHub setup and normal-print Timelapse export remain owner actions.
+
 ## CFS inactivity follow-up
 
 A Creality-supported read-only whole-unit interlock or documented safe operator

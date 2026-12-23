@@ -745,11 +745,12 @@ def run(app_root, already_verified=False, bootstrap_module=None,
                 manager = None
                 try:
                     recovery = load(recovery_path, "stock_first_recovery")
-                    manager = recovery.RecoveryManager(
-                        app_root, ui, bootstrap_module=bootstrap)
                     if choice == 31:
-                        ui.perform("Disable All Add-ons - Stock Mode", manager.revert_to_stock)
+                        manager = _stock_mode_manager(recovery, app_root, ui, bootstrap)
+                        ui.perform("Disable All Add-ons - Stock Mode", _run_stock_mode,
+                                   manager, recovery, ui)
                     else:
+                        manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)
                         ui.perform("Complete Uninstall", _uninstall_direct, manager, app_root, bootstrap)
                 except Exception as error:
                     try:
@@ -1230,6 +1231,116 @@ def _restart_direct(app_root, ui):
             os.path.join(app_root, "bin", "stock-first-direct-launch.py"), "--menu"])
     finally:
         os.environ.pop("STOCK_FIRST_OPERATION_STARTED", None)
+
+
+def _static_maintenance_status(recovery, manager):
+    """Check current native state for file-only or non-actuating maintenance."""
+    try:
+        status = manager.state_probe()
+    except Exception as error:
+        return False, str(error)
+    return recovery.evaluate_static_uninstall_status(status)
+
+
+def _stock_mode_manager(recovery, app_root, ui, bootstrap):
+    """Use the static gate only for Stock Mode's non-actuating steps."""
+    class StockModeManager(recovery.RecoveryManager):
+        def _activity_status(self):
+            return _static_maintenance_status(recovery, self)
+
+    return StockModeManager(app_root, ui, bootstrap_module=bootstrap)
+
+
+def _disable_stock_features(manager, recovery, ui):
+    """Disable owned services before requesting any separate native macro reload.
+
+    The retained recovery implementation also remains usable independently.
+    Reuse its ownership, handlers, journal and postcondition checks here.
+    """
+    import secrets
+    import importlib.util
+    core = manager.bootstrap
+    # No mutation is authorized by this preliminary read; the retained path
+    # rechecks under its lock when no active add-ons need disabling.
+    if not manager._active_features(manager._validate_installation()):
+        return None
+    with core.operation_lock(manager.udisk_root):
+        manager._require_no_owned_exchange()
+        registry = manager._verify_preconditions()
+        active = manager._active_features(registry)
+        if not active:
+            return None
+        if not ui.confirm(recovery.REVERT_CONFIRMATION):
+            ui.final_result("Operation cancelled", "The Helper Script installation is unchanged.")
+            return False
+        if not manager._record_library_event("recovery", {"state": "started", "mode": "revert-to-stock"}):
+            raise recovery.RecoveryError("The Revert operation could not be recorded in private history.")
+        started = time.monotonic()
+        for index, (feature_id, feature) in enumerate(active):
+            ui.progress("Disabling registered {} feature...".format(feature_id))
+            if feature_id == "timelapse":
+                # Its verified coordinator restarts only native Moonraker.
+                coordinator = manager._timelapse_coordinator()
+                if coordinator.disable(_lock_held=True) is not True:
+                    return False
+                registry = coordinator._registry()
+                continue
+            lifecycle = {"schema": 1, "transaction": secrets.token_hex(16),
+                "operation": "disable", "feature": feature_id, "phase": "prepared",
+                "prior_registry_digest": core.registry_digest(registry),
+                "prior_feature": json.loads(json.dumps(feature)),
+                "runtime": feature.get("runtime"),
+                "port": recovery.frontend_recovery_port(feature_id, feature),
+                "package_sha256": feature.get("runtime", {}).get("package_sha256", "0" * 64)}
+            manager._write_lifecycle_journal(lifecycle)
+            if manager.handlers[feature_id](feature_id, feature, manager.app_root) is not True:
+                raise recovery.RecoveryError("Feature disablement was not verified: " + feature_id)
+            if feature_id == "camera":
+                service = _verified_core_component(manager.app_root, core, registry,
+                                                  "scripts/stock-first-feature-service.py")
+                service.restore_camera_route(manager.app_root, feature)
+                saved = service.update_camera_record_enabled(manager.app_root, False)
+                if isinstance(saved, dict):
+                    feature["webcam"] = saved
+            replacement = json.loads(json.dumps(registry))
+            replacement["features"][feature_id]["transaction_state"] = "disabled"
+            replacement["features"][feature_id].pop("runtime", None)
+            if "service_resources" in replacement["features"][feature_id]:
+                replacement["features"][feature_id]["service_resources"] = []
+            core.atomic_registry_update(os.path.join(manager.app_root, core.REGISTRY_NAME),
+                manager.app_root, replacement, core.registry_digest(replacement))
+            registry = replacement
+            # Each verified publication is a separate recoverable step.
+            manager._clear_lifecycle_journal()
+            reporter = getattr(ui, "operation_progress", None)
+            if callable(reporter):
+                reporter("Revert to Stock", feature_id, "Feature disabled",
+                    elapsed=time.monotonic() - started, completed=index + 1,
+                    total=len(active), finished=True)
+        manager._verify_postconditions()
+        if not manager._record_library_event("recovery", {"state": "addons-disabled", "mode": "revert-to-stock"}):
+            raise recovery.RecoveryError("The verified add-on state could not be recorded.")
+    return True
+
+
+def _run_stock_mode(manager, recovery, ui):
+    disabled = _disable_stock_features(manager, recovery, ui)
+    if disabled is False:
+        return False
+    # The retained recovery path handles registered native macro removal and
+    # requires a separate authorized reload. Never report that as complete early.
+    if disabled:
+        def confirm(message):
+            return True if message == recovery.REVERT_CONFIRMATION else ui.confirm(message)
+        return manager.revert_to_stock(confirm=confirm)
+    return manager.revert_to_stock()
+
+
+def _reload_klipper_with_cfs_guard(manager, reload_action):
+    safe, reason = manager._activity_status()
+    if not safe:
+        raise ValueError("Native Klipper reload is blocked: " + reason)
+    return reload_action()
 
 
 def _uninstall_direct(manager, app_root, bootstrap):
@@ -1903,7 +2014,7 @@ def _advanced_macros_action(ui, app_root, bootstrap):
                 if actual != desired:
                     ui.line("Native Klipper reload can initialize hardware and CFS.")
                     if ui.confirm("Separately authorize one native Klipper reload, including possible CFS initialization?"):
-                        ui.perform('Register or recover advanced macro', guarded, cal.reload_native)
+                        ui.perform('Register or recover advanced macro', guarded, lambda: _reload_klipper_with_cfs_guard(manager, cal.reload_native))
                     continue
                 ui.perform('Register or recover advanced macro', guarded, lambda: (os.unlink(reg.reload_marker), cal._sync(reg.state)))
                 ui.status("OK", "Native registration state verified.")
@@ -2064,7 +2175,7 @@ def _calibration_menu_action(ui, app_root, bootstrap):
                     ui.line("A native Klipper reload may initialize hardware and CFS.")
                     if not ui.confirm("Separately authorize one native Klipper reload, including possible CFS initialization?"):
                         continue
-                    ui.perform('Manage calibration registration', guarded, calibration.reload_native)
+                    ui.perform('Manage calibration registration', guarded, lambda: _reload_klipper_with_cfs_guard(manager, calibration.reload_native))
                     ui.line("Reload requested. Reopen this action to verify native readiness.")
                     continue
                 calibration._read_only_idle()
@@ -2302,7 +2413,8 @@ def _config_restore_review_action(ui, app_root, bootstrap):
         build = bootstrap.load_approved_identity(app_root)["build_fingerprint"]
         applied = ui.perform("Restore supported configuration", restore.apply_review,
             backup, bootstrap, udisk_root, source, os.path.basename(path),
-            bootstrap.sha256_file(path), build, lambda: manager._activity_status()[0],
+            bootstrap.sha256_file(path), build,
+            lambda: _static_maintenance_status(recovery, manager)[0],
             lambda message: ui.confirm("Restore the selected approved files in "
                 "printer_data/config using the reviewed backup. This changes native "
                 "Klipper configuration.\n" + message),

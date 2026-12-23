@@ -79,3 +79,18 @@ See [CFS inactivity evidence and the narrow support request](cfs-inactivity-evid
 No printer contact, mutation, reload, calibration or new tests occurred in
 this follow-up. Options 06, 07 and 22 remain pending. The other recorded
 acceptance scopes and owner actions are unchanged.
+
+## Operation-specific maintenance candidate
+
+Core 0.3.109-dev / Recovery v99 is a development candidate, not installed.
+Its Stock Mode path disables owned features before asking for separate native
+macro removal and reload. File-only selective restore uses the existing static
+state predicate with its exact approval and rollback checks. Both macro menus
+now require the strict CFS predicate before dispatching Klipper RESTART.
+The native source rebuilds the CFS wrapper during configuration loading; its
+mechanical effect on this build remains unverified. No reload, restore,
+Stock Mode, calibration or uninstall was performed in this assignment.
+
+The 14 prior scoped passes remain valid. Options 06, 07, 15, 22 and 23 retain
+physical acceptance gaps. Owner account pairing, private repository setup and
+normal-print Timelapse export remain pending. Public installation stays disabled.

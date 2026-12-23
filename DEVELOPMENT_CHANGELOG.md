@@ -1,3 +1,12 @@
+## 0.3.109-dev — operation-specific maintenance
+
+- Separate non-actuating Stock Mode steps and approved file-only restore from
+  the native CFS mechanical interlock. Preserve ownership, journals and rollback.
+- Require the strict CFS gate before dispatching a native Klipper reload from
+  either macro menu. No reload or physical calibration was performed.
+- Retain Recovery v99 and the direct Git architecture. The installed baseline
+  remains 0.3.108-dev / v99.
+
 # Core 0.3.108-dev / Recovery v99 — scoped continuation
 
 Installed and activated OctoEverywhere and Mobileraker 1.0.0 through the

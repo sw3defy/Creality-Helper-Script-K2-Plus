@@ -1,3 +1,18 @@
+## Installed Klipper reload source and scoped maintenance — 23 December 2026
+
+Read-only inspection of installed native source found `RESTART` calls
+`request_restart`, emits `gcode:request_restart`, waits on queued toolhead
+moves, and exits the Klipper run loop. Klipper reads configuration again;
+the native `box` module constructs its CFS wrapper. This does not establish
+whether the wrapper actuates on this particular reload. Historical startup
+retraction and the unknown CFS interlock prevent treating it as non-actuating.
+The inspected Moonraker init controls Moonraker; the legacy Timelapse path
+also verifies its retained init identity before service control.
+
+The new source separates static maintenance from native reload. One focused
+synthetic gate check and one journal sequencing check passed on Linux. No
+printer changes, reload, motion or physical acceptance were performed.
+
 ## CFS interlock documentation follow-up — 23 December 2026
 
 Creality describes a steady white slot light as normal idle, but also

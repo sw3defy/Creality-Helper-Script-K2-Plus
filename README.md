@@ -1,5 +1,14 @@
 # Creality K2 Plus Helper Script — Stock First development
 
+## Operation-specific maintenance — development candidate
+
+Core 0.3.109-dev / Recovery v99 separates non-actuating Stock Mode and
+configuration-file restoration from the guarded native Klipper reload. The
+installed baseline remains 0.3.108-dev / v99. Native reload still requires a
+verified CFS interlock; Home-Z remains held. See the
+[maintenance scope and acceptance record](docs/v110-physical-acceptance.md#operation-specific-maintenance-candidate).
+Public installation remains disabled.
+
 Core 0.3.108-dev / Recovery v99 is installed on the development printer.
 OctoEverywhere and Mobileraker are active; account pairing remains pending.
 Camera and Timelapse have scoped acceptance. Registered calibration and

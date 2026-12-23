@@ -20,12 +20,62 @@ def load(name, path):
     return module
 
 
+menu = load("test_final_menu", "stock-first-menu.py")
+recovery = load("test_final_recovery", "stock-first-recovery.py")
 cal = load("test_final_calibration", "stock-first-input-calibration.py")
 restore = load("test_final_restore", "stock-first-config-restore.py")
 native = load("test_final_native", "stock-first-native-moonraker-restore.py")
 
 
 class FinalFeaturePaths(unittest.TestCase):
+    def test_stock_mode_uses_static_gate_without_authorizing_klipper_reload(self):
+        manager = menu._stock_mode_manager(recovery, "/tmp/helper", mock.Mock(), object())
+        status = {"klipper_state": "ready", "print_state": "standby",
+                  "idle_timeout_state": "ready", "is_paused": False,
+                  "manual_probe_active": False, "cfs_activity": "unknown"}
+        manager.state_probe = lambda: dict(status)
+        self.assertTrue(manager._activity_status()[0])
+        self.assertFalse(recovery.evaluate_idle_status(status)[0])
+        status["print_state"] = "printing"
+        self.assertFalse(manager._activity_status()[0])
+        dispatch = mock.Mock()
+        strict = mock.Mock()
+        strict._activity_status.return_value = (False, "CFS state unknown")
+        with self.assertRaisesRegex(ValueError, "CFS state unknown"):
+            menu._reload_klipper_with_cfs_guard(strict, dispatch)
+        dispatch.assert_not_called()
+        strict._activity_status.return_value = (True, "verified")
+        menu._reload_klipper_with_cfs_guard(strict, dispatch)
+        dispatch.assert_called_once_with()
+
+    def test_stock_mode_journals_each_owned_feature_before_native_reload(self):
+        import contextlib
+        registry = {"features": {name: {"transaction_state": "active"}
+                                 for name in ("fluidd", "mainsail")}}
+        events = []
+        core = mock.Mock()
+        core.REGISTRY_NAME = "ownership-registry.json"
+        core.operation_lock.side_effect = lambda _root: contextlib.nullcontext()
+        core.registry_digest.return_value = "a" * 64
+        core.atomic_registry_update.side_effect = lambda _path, _root, value, _digest: events.append(
+            "publish:" + next(name for name, f in value["features"].items()
+                              if f["transaction_state"] == "disabled" and
+                              "publish:" + name not in events))
+        manager = mock.Mock(bootstrap=core, udisk_root="/tmp", app_root="/tmp/helper")
+        manager._validate_installation.return_value = registry
+        manager._verify_preconditions.return_value = registry
+        manager._active_features.side_effect = lambda r: list(r["features"].items())
+        manager._record_library_event.return_value = True
+        manager.handlers = {name: mock.Mock(return_value=True) for name in registry["features"]}
+        manager._write_lifecycle_journal.side_effect = lambda j: events.append("prepare:" + j["feature"])
+        manager._clear_lifecycle_journal.side_effect = lambda: events.append("clear")
+        ui = mock.Mock()
+        ui.confirm.return_value = True
+        self.assertTrue(menu._disable_stock_features(manager, recovery, ui))
+        self.assertEqual(events, ["prepare:fluidd", "publish:fluidd", "clear",
+                                  "prepare:mainsail", "publish:mainsail", "clear"])
+        manager._verify_postconditions.assert_called_once_with()
+
     def test_exact_macro_blocks_and_mesh_coordinates(self):
         source = "[respond]\n# unchanged\n"
         for kind in cal.ADVANCED:

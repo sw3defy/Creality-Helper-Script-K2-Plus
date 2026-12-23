@@ -1,7 +1,7 @@
 # CFS inactivity: evidence and remaining gate
 
 The installed recovery adapter queries the native Klipper status interface and
-accepts CFS only when `cfs_activity` is verified `idle`. Its native `box`
+accepts CFS only when `cfs_activity` is verified `idle` for strict operations. Its native `box`
 mapping currently returns `unknown`; the recorded target evidence exposes
 connectivity and slot metadata. See the [recovery source](../scripts/stock-first-recovery.py)
 and [recorded native review](stock-reference-library.md#database-and-native-evidence).
@@ -42,3 +42,11 @@ existing fail-closed gate before any native reload or Stock Mode. Recheck
 native print, pause, probe and readiness state immediately before an authorized
 operation. Keep the Home-Z hold and separate calibration authorization active.
 No manual confirmation is converted into an invented `idle` value.
+
+## Operation-specific correction
+
+The 0.3.109-dev candidate uses the existing static predicate for non-actuating
+Stock Mode and approved configuration-file restoration. It does not assert CFS
+inactivity. Both Klipper macro reload paths require the strict predicate because
+native configuration loading constructs the CFS wrapper and its mechanical
+behavior is unverified. The installed 0.3.108-dev baseline remains unchanged.

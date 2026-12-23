@@ -1,3 +1,11 @@
+## Stock Mode blocked by an unavailable CFS signal — 23 December 2026
+
+The installed Stock Mode used the strict CFS predicate for all steps. The
+native adapter cannot currently report whole-unit mechanical inactivity.
+The development candidate uses the existing static predicate for non-actuating
+work and journals each owned feature before moving to the next. Native Klipper
+reload remains separately gated. Physical acceptance of this correction is pending.
+
 ## v110 remaining limits
 
 Companion installation and activation phases exceeded 15 s. The recorded

@@ -1,3 +1,10 @@
+## Current operation-specific safety candidate
+
+Core 0.3.109-dev / Recovery v99 contains the source-only Stock Mode and
+file-only restore correction. The installed baseline remains 0.3.108-dev / v99.
+Native Klipper reload and physical calibration remain gated. See the
+[v110 acceptance register](../v110-physical-acceptance.md#operation-specific-maintenance-candidate).
+
 ## v110 physical continuation — 23 December 2026
 
 Core 0.3.108-dev / Recovery v99 remains installed. OctoEverywhere and

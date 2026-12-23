@@ -1,3 +1,12 @@
+## Operation-specific maintenance — 23 December 2026
+
+The 0.3.109-dev source uses the existing static-state predicate for Stock Mode's
+non-actuating operations and approved file-only configuration restoration.
+Stock Mode disables owned features through the existing handlers and journals
+before handling separate native macro removal. Native Klipper reload retains
+the strict CFS gate and separate consent. The retained v99 recovery bundle is
+unchanged. No physical deployment is authorized by this source change.
+
 ## Visible menu and recovery identities
 
 The current interface presents 23 consecutive user-facing options while keeping

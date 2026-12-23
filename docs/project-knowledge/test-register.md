@@ -1,3 +1,10 @@
+## Operation-specific safety source checks — 23 December 2026
+
+Two focused Linux synthetic tests passed for the new static/strict gate
+separation and per-feature journal sequencing. No full regression suite or
+physical operation was run. Existing physical acceptance remains unchanged;
+HFR stays 2/3 because this assignment remains physically incomplete.
+
 ## v110 scoped physical continuation — 23 December 2026
 
 The managed OctoEverywhere and Mobileraker 1.0.0 installation/activation

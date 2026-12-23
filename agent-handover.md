@@ -1,3 +1,15 @@
+# Active writer — Codex, operation-specific maintenance
+
+- Branch `development/stock-first`, based on `e938d4a50507a5fa3f96c3f897d6a895beac9f0a`.
+- Source changes prepare Core 0.3.109-dev / Recovery v99 with scoped static
+  maintenance, per-feature Stock Mode journaling and strict Klipper reload gates.
+- Two focused Linux synthetic checks passed. No printer mutation, reload,
+  calibration, or feature cycle was performed. The installed baseline is 0.3.108-dev / v99.
+- Next action: publish source, verify essential CI, publish the development tag
+  and synchronize affected documentation, then release the writer slot.
+- Native reload and Home-Z remain gated. Public installation stays disabled.
+---
+
 # Handover — Codex, remaining functionality
 
 - Writer slot released on publication. Branch `development/stock-first`;
