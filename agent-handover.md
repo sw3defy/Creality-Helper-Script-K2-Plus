@@ -16,6 +16,11 @@
   documented calibration, macro and restore source blockers. Stock Mode requires
   a verified CFS activity signal. Account pairing and private GitHub setup remain
   owner actions. Public release and installer activation are not approved.
+- Acceptance documentation published at `701ba1f6d5085127c246ec01612eec44ba327c9f`.
+  The [GitHub Wiki](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/wiki)
+  was updated at `1177ce7`; Web Wiki `70e3f20` passed its
+  [Pages deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51213286500).
+  The main README was synchronized through [PR 56](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/pull/56).
 - HFR remains 2/3. No menu session, test process or transaction remains.
 
 ---
