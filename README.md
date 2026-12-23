@@ -1,6 +1,11 @@
 # Creality K2 Plus — Helper Script
 
-## Current development candidate - 22 December 2026
+## Current physical acceptance
+
+Core 0.3.106-dev / Recovery v99 is installed on the development printer with direct Git execution. Fluidd and Mainsail are active; scoped native readiness passed. Full acceptance remains open and public installation is disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/701ba1f6d5085127c246ec01612eec44ba327c9f/docs/v106-physical-acceptance.md).
+
+
+## Earlier development candidate - 22 December 2026
 
 **Public installation remains disabled.** Core 0.3.104-dev / Recovery v97 is
 a development candidate. The selected printer baseline remains 0.3.99-dev /
