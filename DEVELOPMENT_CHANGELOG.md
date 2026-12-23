@@ -1,3 +1,11 @@
+# Core 0.3.106-dev / Recovery v99 — partial physical acceptance
+
+The previous installation was removed and a fresh guarded bootstrap established
+direct Git execution. Fluidd, Mainsail, private Entware and a private configuration
+backup completed. The retained reference was reused. Selective Restore stopped
+before native writes; the installed fallback and published feature baseline differ.
+See the [acceptance register](docs/v106-physical-acceptance.md).
+
 # Interface finalization — offline source
 
 Core 0.3.100-dev keeps Recovery v96 and the direct Git architecture. The visible

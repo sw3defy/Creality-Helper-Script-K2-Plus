@@ -1,3 +1,11 @@
+## Visible menu and recovery identities
+
+The current interface presents 23 consecutive user-facing options while keeping
+existing internal feature identifiers and recovery implementations. Acceptance
+uses the displayed mapping. The independent stock reference and recovery remain
+outside the removable Git checkout. No new native change was made during the
+fresh acceptance run after the previously approved restoration.
+
 # Recovery path clarification — 22 December 2026
 
 The installed standalone Timelapse uses an independently owned service. The

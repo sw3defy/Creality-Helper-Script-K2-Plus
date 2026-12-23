@@ -1,3 +1,10 @@
+## Current physical acceptance
+
+Core 0.3.106-dev / Recovery v99 is installed with the direct Git checkout.
+Fluidd and Mainsail are active; scoped native readiness passed. Complete
+acceptance remains open. See the [23-option register](docs/v106-physical-acceptance.md)
+for timings, failed reviews and owner actions. Public installation remains disabled.
+
 # Creality K2 Plus Helper Script — Stock First development
 
 ## Physical-acceptance candidate

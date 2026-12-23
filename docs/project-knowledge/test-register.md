@@ -1,3 +1,11 @@
+## Current physical acceptance — incomplete
+
+[The v106 register](../v106-physical-acceptance.md) records the guarded uninstall,
+fresh install, direct Git setup, frontend installs, private dependencies, backup
+and read-only diagnostics. Selective Restore failed before native changes.
+No full regression or repeated timing run was performed. HFR remains 2/3 until
+the test assignment completes.
+
 ## Timelapse shutdown correction — focused offline checks
 
 Two focused Linux checks passed for the existing camera wait and the new Timelapse wait, including its bounded failure. The captured installed-v99 disable failed and rolled back. No full regression ran. HFR remains 2/3 until the physical acceptance assignment completes. [Register](../v105-physical-acceptance.md).

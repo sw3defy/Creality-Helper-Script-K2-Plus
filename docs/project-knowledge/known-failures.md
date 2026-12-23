@@ -1,3 +1,18 @@
+## Selective Restore and native registration — current acceptance
+
+Selective Restore failed before a native write because the installed core fallback
+lacks the `respond_only` argument. Selecting the published 1.1.0 component
+through Git was rejected because the bundled feature manifest differs from the
+installed fallback. The guard preserved the prior state. The original 1.0.0
+baseline exists at commit `e55be56`; a correction must initialize only an exact
+verified matching baseline before fast-forwarding, preserving the existing
+journal and rollback safeguards. No correction has been deployed.
+
+The native calibration plan also stopped because response prompts are not
+configured. Advanced macro preflight requests `gcode.commands`, which the
+installed Klipper does not expose in status. Native `gcode/help` is not a full
+command inventory. Do not treat it as a complete substitute. [Register](../v106-physical-acceptance.md).
+
 ## Timelapse asynchronous shutdown — 22 December 2026
 
 The installed v99 menu observed the exact Timelapse process after procd stop and triggered guarded rollback. The diagnostic returned to the ready menu in 413.659 s. Read-only follow-up found the prior active state and no pending journal. The v105 source uses the existing bounded shutdown wait before the original process guard. Physical acceptance is pending. See [the register](../v105-physical-acceptance.md).

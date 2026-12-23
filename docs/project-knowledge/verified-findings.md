@@ -1,3 +1,13 @@
+## Fresh installation and scoped readiness
+
+The previous installation was removed with registered Git cleanup. Fresh
+0.3.106-dev / v99 installation and direct Git setup passed. Fluidd and Mainsail
+were installed and responded, as did native Moonraker. The final read-only
+Klipper check reported ready, print standby and idle-timeout ready. No pending
+transaction was found. Private Entware and a configuration backup passed.
+The owner reports several successful prints without recurring homing errors.
+This does not clear the Home-Z hold. [Current register](../v106-physical-acceptance.md).
+
 ## Timelapse shutdown evidence — 22 December 2026
 
 A targeted physical trace identified the installed v99 immediate process-exit check after a successful procd stop. Rollback restored the prior active state. A focused offline test covers delayed exit and deadline failure in v105. No hardware command was issued. [Acceptance register](../v105-physical-acceptance.md).

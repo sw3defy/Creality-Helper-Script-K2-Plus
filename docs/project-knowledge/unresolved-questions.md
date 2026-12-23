@@ -1,3 +1,13 @@
+## Remaining physical acceptance
+
+The [current register](../v106-physical-acceptance.md) separates verified scoped
+results from outstanding operations. Camera needs exact native nginx/webcam
+approval. Calibration needs a safe response-prompt solution, native registration
+and separate hardware clearance. Advanced macro command availability needs a
+supported check. Selective Restore needs a compatible Git baseline migration.
+Cloud pairing and private GitHub synchronization need separate owner action.
+Stock Mode still needs a reliable CFS activity signal. Home-Z remains held.
+
 ## Final acceptance still pending
 
 The installed direct updater rejects a changed recovery version. The corrected candidate is intended for fresh bootstrap following managed uninstall. Stock Mode still requires verified CFS mechanical inactivity. Physical calibration, external accounts and native restoration remain separately gated. [Register](../v105-physical-acceptance.md).

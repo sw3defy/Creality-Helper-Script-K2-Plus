@@ -1,3 +1,10 @@
+## Current physical acceptance
+
+The [0.3.106-dev / v99 register](../v106-physical-acceptance.md) records the
+installed direct Git baseline, scoped results and remaining owner actions. The
+23-option visible menu maps to retained internal feature identifiers. Public
+installation remains disabled. HFR stays at 2/3 while acceptance is incomplete.
+
 # Stock First policy and macro review
 
 ## Final acceptance preparation

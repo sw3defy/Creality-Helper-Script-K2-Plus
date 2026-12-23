@@ -1,8 +1,22 @@
-# Active writer - Codex final physical acceptance
+# Handover — Codex final physical acceptance
 
-- Branch development/stock-first, clean HEAD 2bc447251a663e3bbed12eafd9bfe7d1b9930309 matched origin.
-- Owner explicitly approved registered nginx restoration and reload, owned webcam removal, and Fluidd mount restoration with registered rollback. No hardware operations or native service restarts.
-- Continue guarded acceptance; stop on failed checks. HFR 2/3.
+- Writer slot released on publication. Branch `development/stock-first`; starting
+  HEAD `6fe1cb25ef45db7a33b2c79fce1570ba8a0260f9` matched origin. Only the
+  acceptance register and associated documentation changed in this closeout.
+- Installed 0.3.106-dev / recovery v99 with direct Git execution. Previous
+  complete uninstall, fresh bootstrap and Git setup succeeded. Fluidd and Mainsail
+  are active. Scoped native readiness passed; no pending transaction was found.
+- [The 23-option register](docs/v106-physical-acceptance.md) records exact
+  measured scope, timing failures and pending gates. Selective Restore failed
+  before native writes. The attempted Git selection safely refused its baseline
+  mismatch. No further installation or native change was made.
+- The owner reported successful prints. Home-Z remains held. No motion, CFS
+  actuation, reboot, cloud pairing or private upload was requested.
+- Next action is the exact camera route/webcam approval, plus resolution of the
+  documented calibration, macro and restore source blockers. Stock Mode requires
+  a verified CFS activity signal. Account pairing and private GitHub setup remain
+  owner actions. Public release and installer activation are not approved.
+- HFR remains 2/3. No menu session, test process or transaction remains.
 
 ---
 
