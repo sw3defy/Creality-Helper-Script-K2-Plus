@@ -2166,3 +2166,11 @@ Public activation remains a separate owner decision.
 ## Interface finalization — offline review
 
 Visible menu numbers are mapped to stable internal IDs. The source-only 0.3.100-dev change retains direct Git execution and Recovery v96; no public asset is replaced.
+
+## Fresh reinstall and retained recovery
+
+A fresh installation may reuse the latest verified older recovery bundle for
+the same firmware identity when the target version is absent. The approved
+reference remains byte-identical. The target recovery is published separately
+and older bundles are preserved. Missing, invalid or newer retained data blocks
+reinstall.

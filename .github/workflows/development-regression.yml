@@ -31,7 +31,8 @@ jobs:
             test_stock_first_scoped_architecture.ScopedArchitectureTests.test_native_static_scope_excludes_configuration_and_services \
             test_stock_first_scoped_architecture.ScopedArchitectureTests.test_scoped_rom_reuses_only_the_same_readonly_mount \
             test_stock_first_scoped_architecture.ScopedArchitectureTests.test_reuse_requires_same_open_file_and_never_caches_configuration \
-            test_stock_first_bootstrap.StockFirstBootstrapTests.test_pinned_update_rejects_mismatched_component_before_preflight
+            test_stock_first_bootstrap.StockFirstBootstrapTests.test_pinned_update_rejects_mismatched_component_before_preflight \
+            test_stock_first_bootstrap.StockFirstBootstrapTests.test_reinstall_selects_retained_reference_without_overwriting
       - name: Check direct Git rollback in an isolated fixture
         run: sudo "$(command -v python)" -B -m unittest discover -s tests -p test_direct_git_checkout.py
       - name: Check owned Git uninstall recovery

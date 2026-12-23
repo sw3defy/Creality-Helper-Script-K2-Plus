@@ -3572,3 +3572,10 @@ after journal write amplification was observed. Four focused synthetic checks
 of bounded recovery, transaction binding and unknown/changed file rejection
 passed on Linux. No full regression ran. HFR remains 2/3 while the assignment
 is incomplete.
+
+## Fresh reinstall correction
+
+The v105 fresh bootstrap stopped before publication. A read-only check verified
+the retained v96 bundle with the incoming checker. One focused Linux test
+covered older, current and newer recovery selection. The v106 candidate
+includes the correction; physical reinstall remains pending. HFR remains 2/3.

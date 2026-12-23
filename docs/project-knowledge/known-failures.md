@@ -2528,3 +2528,11 @@ of journal data. The operation was stopped at a durable cursor. The scoped
 resume tool batches journal checkpoints while retaining exact ownership,
 native and stock checks and the independent recovery bundle. Its synthetic
 interruption and rejection checks passed. Physical completion remains pending.
+
+## Fresh reinstall across recovery versions
+
+After a verified uninstall, v105 stopped before publishing because its fresh
+bootstrap required a v98 bundle even though the approved reference remained in
+v96. The v106 correction verifies the retained older bundle and copies its
+approved reference byte-for-byte, while publishing recovery v99 separately.
+Newer or ambiguous retained versions fail closed.

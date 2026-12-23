@@ -51,6 +51,23 @@ class StockFirstBootstrapTests(unittest.TestCase):
     def tearDown(self):
         self.fx.close()
 
+    def test_reinstall_selects_retained_reference_without_overwriting(self):
+        library = self.udisk / "stock-reference"
+        library.mkdir(mode=0o700)
+        key = "a" * 64
+        older = library / "approved-recovery-v96" / key
+        older.mkdir(parents=True, mode=0o700)
+        self.assertEqual(bootstrap._retained_reinstall_source(str(library), key), str(older))
+        target = library / bootstrap.RECOVERY_STORE / key
+        target.mkdir(parents=True, mode=0o700)
+        self.assertEqual(bootstrap._retained_reinstall_source(str(library), key), str(target))
+        target.rmdir()
+        newer = library / "approved-recovery-v100" / key
+        newer.mkdir(parents=True, mode=0o700)
+        with self.assertRaisesRegex(RuntimeError, "newer or ambiguous"):
+            bootstrap._retained_reinstall_source(str(library), key)
+        self.assertTrue(older.is_dir())
+
     def test_pinned_update_rejects_mismatched_component_before_preflight(self):
         ui = mock.Mock()
         with mock.patch.object(bootstrap, "_source_component_identity", return_value=("tree", 1)), \

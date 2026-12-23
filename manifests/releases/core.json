@@ -1,7 +1,7 @@
 {
-  "archive": "core-0.3.105-dev.zip",
-  "archive_sha256": "58dc65b3394bcb1b98bf3b63400891e78519a9c20aaf8b70ff5e73ebaa6d46bd",
-  "archive_size": 447113,
+  "archive": "core-0.3.106-dev.zip",
+  "archive_sha256": "703a82461d3e165e29e5fd9fec13c28656ca9c28c28db5981e6b25647424a821",
+  "archive_size": 447406,
   "component": "core",
   "files": {
     "development-install.sh": "712dea1d3791c28145268d2a19a5f14760815d4a3c916b9c40182d858381a933",
@@ -23,7 +23,7 @@
     "scripts/integrity/stock-baseline.py": "e24c7a9adb67154af3ce3896474488050efa71762a27527e606b11b11493c9e7",
     "scripts/integrity/stock-integrity-check.py": "3d201107ca8980c6cbc9fd7bc3e3b2533e81cca6e49ee46bebb9570c861ebb68",
     "scripts/stock-first-backup-formats.py": "0bb2f72aa5287f26260647f08b28d3f5182cd061cb022eca4e11dfc8f014c6ab",
-    "scripts/stock-first-bootstrap.py": "c956f0d32fac2f5303569bb151572ad3e46b96b24cbcff1faee2bb128f687fdd",
+    "scripts/stock-first-bootstrap.py": "9a8f0cfea8d61d562208dee4cb5554ec6b3fc027655fd848d2d2d3d15221176f",
     "scripts/stock-first-companion-package.py": "effff3982d6f35f7518d202edf1d2a577563c682d9226068f4710833aac038ca",
     "scripts/stock-first-companion-runner.py": "6f9e8a37948d4a32ce00fce4f21045e1fd90c5703788e94d3599dd3c9ce4dd19",
     "scripts/stock-first-companions.py": "8afe6ef1c195a18fd17f21d12f96a42066ac2a80492186023a4a1f96446de25d",
@@ -62,5 +62,5 @@
   "minimum_core": null,
   "requires": [],
   "schema": 1,
-  "version": "0.3.105-dev"
+  "version": "0.3.106-dev"
 }

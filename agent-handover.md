@@ -2901,3 +2901,13 @@ The Codex writer slot is active.
 - Next action: resume guarded uninstall, verify stock, then fresh bootstrap of
   the corrected v105 candidate. Preserve user data and keep native changes
   separately gated. HFR remains 2/3 until a completed test assignment.
+
+# Active writer — Codex fresh reinstall correction
+
+- Complete Uninstall and registered Git cleanup verified successfully. Stock
+  reference and independent v96 recovery remain. No hardware commands issued.
+- The v105 fresh bootstrap stopped before publication because it missed the
+  older retained bundle. The incoming checker verified that bundle read-only.
+- v106 / recovery v99 corrects selection and preserves older recovery. One
+  focused Linux test passed; publication and guarded fresh bootstrap follow.
+- HFR remains 2/3. No public installer activation or release approval.

@@ -77,3 +77,12 @@ resume tool retains the original journal and checks, with a durable sidecar
 covering at most 128 registered unlinks. The independent recovery bundle and
 registered Git cleanup remain required. Physical completion is recorded
 separately when observed. Four synthetic focused checks passed offline.
+
+The first fresh bootstrap stopped before publication because it looked only
+for its own recovery version. The retained v96 bundle was independently
+verified by the incoming checker and remained untouched. The v106 correction
+selects and verifies the latest older retained bundle for reference reuse,
+then publishes the new recovery version separately. Complete Uninstall
+verified stock and native services and completed the registered Git cleanup.
+Its external duration was 640.369 s, including checks and recovery startup.
+The removal stage reached 4,289 registered files in 442.57 s.

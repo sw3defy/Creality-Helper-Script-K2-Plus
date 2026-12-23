@@ -23,7 +23,7 @@ import subprocess
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 APP_NAME = "stock-first-helper"
-APP_VERSION = "0.3.105-dev"
+APP_VERSION = "0.3.106-dev"
 DIRECT_RECOVERY_PROTOCOL = 1
 CORE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$")
 REGISTRY_NAME = "ownership-registry.json"
@@ -2034,7 +2034,7 @@ def _ensure_device_reference(source_root, udisk_root, system_root, preflight_res
             "reference_manifest_sha256": result["manifest"]["manifest_sha256"]}
 
 
-RECOVERY_STORE = "approved-recovery-v98"
+RECOVERY_STORE = "approved-recovery-v99"
 RECOVERY_STORE_RE = re.compile(r"^approved-recovery-v([0-9]+)$")
 RECOVERY_SUPPORT = (
     "scripts/stock-first-direct.py", "scripts/stock-first-git-updates.py",
@@ -2132,6 +2132,29 @@ def retained_recovery_path(library, key):
     if not SHA_RE.fullmatch(key):
         raise RuntimeError("Invalid retained recovery firmware identity.")
     return os.path.join(library, RECOVERY_STORE, key)
+
+
+def _retained_reinstall_source(library, key):
+    """Find the approved reference to verify and reuse after a full uninstall."""
+    target = retained_recovery_path(library, key)
+    if os.path.lexists(target) or not os.path.isdir(library):
+        return target
+    reject_symlink_components(library)
+    secure_directory(library, exact_mode=0o700)
+    target_number = int(RECOVERY_STORE_RE.fullmatch(RECOVERY_STORE).group(1))
+    candidates = []
+    for name in os.listdir(library):
+        match = RECOVERY_STORE_RE.fullmatch(name)
+        if not match:
+            continue
+        number = int(match.group(1))
+        path = os.path.join(library, name, key)
+        if not os.path.lexists(path):
+            continue
+        if name != "approved-recovery-v{}".format(number) or number >= target_number:
+            raise RuntimeError("A newer or ambiguous retained recovery blocks reinstall.")
+        candidates.append((number, path))
+    return max(candidates)[1] if candidates else target
 
 
 def verify_retained_recovery(path, key, build_fingerprint, *, _written=None, _captured=None):
@@ -5502,7 +5525,9 @@ def _bootstrap_locked(source_root, udisk_root, consent_provider, system_root,
     ui.status("OK", "Printer compatibility and storage verified.")
     ref, library, key, identity = _reference_context(
         source_root, udisk_root, system_root, preflight_result)
-    retained = retained_recovery_path(library, key)
+    # A fresh install after uninstall may retain an older recovery version.
+    # Verify and reuse its approved reference without replacing that bundle.
+    retained = _retained_reinstall_source(library, key)
     reuse_approved = os.path.lexists(retained)
     prior = ref.validate_history(library)
     if reuse_approved:
