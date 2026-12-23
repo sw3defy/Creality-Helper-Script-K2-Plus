@@ -1,3 +1,9 @@
+# Core 0.3.107-dev / Recovery v99
+
+Correct native calibration prompts, command discovery and restore Git initialization.
+Physical acceptance and exact native-change approvals remain pending. See the
+[v107 register](docs/v107-remaining-acceptance.md).
+
 # Core 0.3.106-dev / Recovery v99 — partial physical acceptance
 
 The previous installation was removed and a fresh guarded bootstrap established

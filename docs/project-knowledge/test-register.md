@@ -3587,3 +3587,12 @@ The v105 fresh bootstrap stopped before publication. A read-only check verified
 the retained v96 bundle with the incoming checker. One focused Linux test
 covered older, current and newer recovery selection. The v106 candidate
 includes the correction; physical reinstall remains pending. HFR remains 2/3.
+
+## v107 targeted checks — 23 December 2026
+
+Seventeen focused Linux synthetic checks passed for the calibration prompt and
+legacy receipt, native command discovery, restore baseline selection and related
+scoped paths. The release manifest check passed. No full regression, repeated
+installation, motion or native configuration change was performed. Physical
+acceptance remains tracked in the [v107 register](../v107-remaining-acceptance.md).
+HFR remains 2/3 until the test assignment completes.

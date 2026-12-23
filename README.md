@@ -1,3 +1,9 @@
+## Remaining acceptance candidate
+
+Core 0.3.107-dev / Recovery v99 contains scoped calibration, macro discovery
+and restore initialization corrections. See the [v107 register](docs/v107-remaining-acceptance.md).
+Native changes and physical calibration remain separately authorized.
+
 ## Current physical acceptance
 
 Core 0.3.106-dev / Recovery v99 is installed with the direct Git checkout.

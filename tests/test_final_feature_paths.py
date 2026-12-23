@@ -1,5 +1,7 @@
 """Focused synthetic checks for the newly added native restore and macro paths."""
 import importlib.util
+import base64
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -44,7 +46,7 @@ class FinalFeaturePaths(unittest.TestCase):
         direct = types.SimpleNamespace(APP="/selected")
         with mock.patch.dict(cal.sys.modules, {"stock_first_direct_loader": direct}):
             with mock.patch.object(cal, "Registration") as factory:
-                factory.return_value.inspect.return_value = {"state": "installed"}
+                factory.return_value.inspect.return_value = {"state": "installed", "block": cal.CURRENT_BLOCK}
                 self.assertEqual(cal.inspect_registered("/selected", {"features": {}})["state"], "installed")
         params = dict(min_x=10, max_x=20, min_y=30, max_y=40, x_count=2, y_count=2)
         profiles = {"a": {"points": [[0, 0], [0, 0]], "mesh_params": params},
@@ -132,6 +134,41 @@ class FinalFeaturePaths(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before[0])
                 self.assertTrue(state["running"])
                 self.assertFalse(Path(native.active()).exists())
+
+    def test_calibration_prompt_and_legacy_registration_round_trip(self):
+        source = "[printer]\nkinematics: corexy\n"
+        for block in (cal.BLOCK, cal.LEGACY_BLOCK):
+            registered = cal._register_block(source, block)
+            self.assertEqual(cal.unregister_block(registered), source)
+        self.assertIn("action_respond_info", cal.BLOCK)
+        self.assertNotIn("RESPOND TYPE=", cal.BLOCK)
+        self.assertIn("STOCK_FIRST_INPUT_PREPARE\n  _SF_ABIC_SHOW", cal.BLOCK)
+
+    def test_legacy_registration_receipt_remains_recoverable(self):
+        before = "[printer]\nkinematics: corexy\n"
+        after = cal._register_block(before, cal.LEGACY_BLOCK)
+        record = {"schema": 1, "id": "a" * 32, "state": "installed",
+                  "source_sha256": "b" * 64, "original_sha256": cal.digest(before.encode()),
+                  "original_times_ns": [0, 0], "metadata": {},
+                  "before": base64.b64encode(before.encode()).decode(),
+                  "after": base64.b64encode(after.encode()).decode()}
+        with mock.patch.object(cal, "read_file", return_value=(json.dumps(record).encode(), None)):
+            self.assertEqual(cal.Registration()._load()[2], after.encode())
+        with mock.patch.object(cal, "BLOCK", cal.CURRENT_BLOCK), mock.patch.object(cal, "Registration") as factory:
+            factory.return_value.inspect.return_value = {"state": "installed", "block": cal.LEGACY_BLOCK}
+            with mock.patch.dict(cal.sys.modules, {"stock_first_direct_loader": types.SimpleNamespace(APP="/selected")}):
+                self.assertEqual(cal.inspect_registered("/selected", {"features": {}})["block"], cal.LEGACY_BLOCK)
+        self.assertEqual(cal.unregister_block(cal._register_block(before, cal.CURRENT_BLOCK)), before)
+
+    def test_native_macro_discovery_rejects_collisions_and_unknown(self):
+        with mock.patch.object(cal, "_klippy_read", side_effect=[{"HELP": "help"}, {"objects": ["gcode_macro Existing"]}]):
+            cal.check_native_macro_names("resonance-graphs")
+        for help_entries, objects in (({"RESONANCE_GRAPHS": "native"}, []),
+                                      ({"HELP": "help"}, ["gcode_macro resonance_graphs"]),
+                                      ({}, [])):
+            with mock.patch.object(cal, "_klippy_read", side_effect=[help_entries, {"objects": objects}]):
+                with self.assertRaises(ValueError):
+                    cal.check_native_macro_names("resonance-graphs")
 
 
 if __name__ == "__main__":

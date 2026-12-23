@@ -2182,3 +2182,11 @@ the same firmware identity when the target version is absent. The approved
 reference remains byte-identical. The target recovery is published separately
 and older bundles are preserved. Missing, invalid or newer retained data blocks
 reinstall.
+
+## v107 restore initialization and native prompt
+
+Retain Recovery v99 and the direct Git architecture. Initialize the restore
+feature from its pinned matching historical fallback through the existing
+guarded checkout transaction, then fast-forward to its published release.
+Calibration uses native macro response actions and separately retained feature
+recovery. Native registration, reload and motion remain individually gated.

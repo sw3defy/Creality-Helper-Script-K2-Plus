@@ -1,3 +1,10 @@
+# Active writer — Codex, remaining v106 physical acceptance
+
+- Branch development/stock-first, starting HEAD 2d38f7beb51ac8e5191f390cc9aa4c41130c5248; clean and matched origin. Writer slot claimed for the attached bounded assignment.
+- Installed 0.3.106-dev / v99 per prior acceptance. Preserve accepted operations and native safety holds. Camera exact-change approval and external account actions remain pending.
+
+---
+
 # Handover — Codex final physical acceptance
 
 - Writer slot released on publication. Branch `development/stock-first`; starting

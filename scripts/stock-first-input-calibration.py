@@ -41,7 +41,7 @@ HEADER = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
           "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
           "#*#\n")
 LIMIT = 2 * 1024 * 1024
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 BLOCK = ("\n# BEGIN STOCK-FIRST INPUT CALIBRATION v1\n"
          "[stock_first_input_calibration]\n"
          "[gcode_macro A_BETTER_INPUT_CALIBRATION]\n"
@@ -62,6 +62,29 @@ BLOCK = ("\n# BEGIN STOCK-FIRST INPUT CALIBRATION v1\n"
          '  STOCK_FIRST_INPUT_CALIBRATE TOKEN={printer["stock_first_input_calibration"].nonce}\n'
          "# END STOCK-FIRST INPUT CALIBRATION v1\n")
 
+# Keep the original block readable for recovery of earlier registrations.
+LEGACY_BLOCK = BLOCK
+BLOCK = (
+    "\n# BEGIN STOCK-FIRST INPUT CALIBRATION v2\n"
+    "[stock_first_input_calibration]\n"
+    "[gcode_macro A_BETTER_INPUT_CALIBRATION]\n"
+    "description: Measure X and Y and save only validated input shaper settings\n"
+    "gcode:\n  STOCK_FIRST_INPUT_PREPARE\n  _SF_ABIC_SHOW\n"
+    "[gcode_macro _SF_ABIC_SHOW]\ngcode:\n"
+    '  {action_respond_info("action:prompt_begin A Better Input Calibration")}\n'
+    '  {action_respond_info("action:prompt_text Confirm the printer and CFS are idle and the bed is clear. This moves and vibrates both axes and saves the measured shapers.")}\n'
+    '  {action_respond_info("action:prompt_button Cancel|_SF_ABIC_CANCEL|secondary")}\n'
+    '  {action_respond_info("action:prompt_button Start calibration|_SF_ABIC_START|primary")}\n'
+    '  {action_respond_info("action:prompt_show")}\n'
+    "[gcode_macro _SF_ABIC_CANCEL]\ngcode:\n"
+    '  {action_respond_info("action:prompt_end")}\n'
+    "[gcode_macro _SF_ABIC_START]\ngcode:\n"
+    '  {action_respond_info("action:prompt_end")}\n'
+    '  STOCK_FIRST_INPUT_CALIBRATE TOKEN={printer["stock_first_input_calibration"].nonce}\n'
+    "# END STOCK-FIRST INPUT CALIBRATION v2\n"
+)
+CURRENT_BLOCK = BLOCK
+
 # Device-independent source identities from the previously reviewed native build.
 # These are code fingerprints, never configuration or device identifiers.
 NATIVE = {
@@ -69,6 +92,8 @@ NATIVE = {
     "extras/shaper_calibrate.py": "0dfc60dcb223dde03b3d821bf2afea7aee42d5d0885473d269bbf547c6a609ed",
     "extras/input_shaper.py": "3e9bf334ee7e8bd2fad8fb56010df9384232a4d2d95f2f96988ecbc2f94612be",
     "configfile.py": "cddc5c81125e599364c8ada6f8dc7cd57e0467c818478c6eabd1f220a3e15d06",
+    "gcode.py": "fa0d037602a58d40d8694422ade76613961f2a1b6a71f61668b76a59c34680d5",
+    "extras/gcode_macro.py": "e64919333374bfbcbc9c1b0e69d4ba3d7a8f146aba9eaa840fb688a4eeac5f0a",
 }
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -343,20 +368,25 @@ def _replace_config(path, before, after, meta, temporary):
     _sync(os.path.dirname(path))
 
 
-def register_block(text):
+def _register_block(text, block):
     regular, marker, saved = split_config(text)
     if "STOCK-FIRST INPUT CALIBRATION" in text or re.search(
             r"(?im)^\s*\[(?:stock_first_input_calibration|gcode_macro (?:A_BETTER_INPUT_CALIBRATION|_SF_ABIC_[^\]]+))\]",
             regular):
         raise ValueError("A native or unknown calibration registration already exists.")
-    return regular + BLOCK + marker + saved
+    return regular + block + marker + saved
+
+
+def register_block(text):
+    return _register_block(text, CURRENT_BLOCK)
 
 
 def unregister_block(text):
     regular, marker, saved = split_config(text)
-    if regular.count(BLOCK) != 1:
+    matches = [block for block in (CURRENT_BLOCK, LEGACY_BLOCK) if regular.count(block)]
+    if len(matches) != 1 or regular.count(matches[0]) != 1:
         raise ValueError("The exact registered calibration block is missing or changed.")
-    return regular.replace(BLOCK, "", 1) + marker + saved
+    return regular.replace(matches[0], "", 1) + marker + saved
 
 
 def pending(root=UDISK):
@@ -380,6 +410,10 @@ def inspect_registered(root, registry):
     feature = registry["features"].get("input-shapers")
     if evidence is None:
         return None
+    # The retained checker reads BLOCK after this call. Report only the exact
+    # block validated by the receipt, including an older registration.
+    global BLOCK
+    BLOCK = evidence["block"] or CURRENT_BLOCK
     direct = sys.modules.get("stock_first_direct_loader")
     if direct and root == direct.APP:
         # inspect() verifies the exact registration and its retained source.
@@ -446,7 +480,7 @@ def inspect_advanced_registered(root, registry):
 
 class Registration:
     """Exact, reversible native registration. A reload is always a separate action."""
-    block = BLOCK
+    block = CURRENT_BLOCK
     register = staticmethod(register_block)
     unregister = staticmethod(unregister_block)
     def __init__(self, config=CONFIG, state=STATE, module=MODULE_LINK):
@@ -497,8 +531,13 @@ class Registration:
         self._temp(r["id"])
         before = base64.b64decode(r["before"], validate=True).decode()
         after = base64.b64decode(r["after"], validate=True).decode()
-        expected = self.unregister(before) if r["state"] == "removing" else self.register(before)
-        if (len(before.encode()) > LIMIT or after != expected or
+        if r["state"] == "removing":
+            expected = (self.unregister(before),)
+        else:
+            expected = (self.register(before),)
+            if type(self) is Registration:
+                expected += (_register_block(before, LEGACY_BLOCK),)
+        if (len(before.encode()) > LIMIT or after not in expected or
                 (r["state"] != "removing" and digest(before.encode()) != r["original_sha256"])):
             raise ValueError("Registration receipt does not describe the exact approved change.")
         return r, before.encode(), after.encode()
@@ -511,14 +550,10 @@ class Registration:
         before, _ = read_file(self.config)
         # Inspect native includes as well as the main file for conflicting names.
         files = config_snapshot(None, self.config)["files"]
-        has_respond = False
         for path in files:
             raw, _ = read_file(path)
-            has_respond |= bool(re.search(rb"(?im)^\s*\[respond\]\s*(?:#.*)?$", raw))
             if re.search(rb"(?im)^\s*\[(?:stock_first_input_calibration|gcode_macro (?:A_BETTER_INPUT_CALIBRATION|_SF_ABIC_[^\]]+))\]", raw):
                 raise ValueError("A native or unknown calibration macro already exists.")
-        if not has_respond:
-            raise ValueError("Native response prompts are not configured.")
         after = register_block(before.decode()).encode()
         return {"config": self.config, "module": self.module, "package": self.package,
                 "before_sha256": digest(before), "after_sha256": digest(after),
@@ -579,8 +614,12 @@ class Registration:
                 raise ValueError("The registered calibration module is missing.")
         elif live not in (before, after):
             raise ValueError("The pending calibration registration has changed.")
+        block = self.block
+        if (type(self) is Registration and r["state"] == "installed" and
+                after == _register_block(before.decode(), LEGACY_BLOCK).encode()):
+            block = LEGACY_BLOCK
         return {"state": r["state"], "linked": linked, "source_sha256": r["source_sha256"],
-                "block": self.block if r["state"] == "installed" else None}
+                "block": block if r["state"] == "installed" else None}
 
     def install(self, source, approved_plan):
         if self.plan(source) != approved_plan:
@@ -1062,10 +1101,10 @@ def check_native_mesh():
     raise ValueError("The installed native mesh status could not be verified.")
 
 
-def check_native_macro_names(kind):
-    plugin, macro, command = ADVANCED[kind]
-    request = {"id": 74325, "method": "objects/query",
-               "params": {"objects": {"gcode": ["commands"]}}}
+def _klippy_read(method):
+    if method not in ("gcode/help", "objects/list"):
+        raise ValueError("Unsupported native read-only request.")
+    request = {"id": 74325, "method": method}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(2)
         client.connect("/tmp/klippy_uds")
@@ -1082,11 +1121,25 @@ def check_native_macro_names(kind):
                 reply = json.loads(frame)
                 if reply.get("id") != request["id"]:
                     continue
-                commands = reply.get("result", {}).get("status", {}).get("gcode", {}).get("commands")
-                if not isinstance(commands, dict) or any(n in commands for n in (macro, command)):
-                    raise ValueError("Native command availability is unknown or a macro name conflicts.")
-                return
-    raise ValueError("Native command availability could not be verified.")
+                if "error" in reply or not isinstance(reply.get("result"), dict):
+                    raise ValueError("The native command information is unavailable.")
+                return reply["result"]
+    raise ValueError("The native command information could not be verified.")
+
+
+def check_native_macro_names(kind):
+    plugin, macro, command = ADVANCED[kind]
+    # Klipper's help contains described commands, including all configured
+    # gcode_macro aliases on this reviewed build. It is not a full command list.
+    help_entries = _klippy_read("gcode/help")
+    objects = _klippy_read("objects/list").get("objects")
+    if not help_entries or not isinstance(objects, list) or not all(isinstance(v, str) for v in objects):
+        raise ValueError("Native macro information is unavailable.")
+    names = {name.upper() for name in help_entries}
+    objects = {name.lower() for name in objects}
+    if (macro.upper() in names or command.upper() in names or
+            "gcode_macro " + macro.lower() in objects or plugin.lower() in objects):
+        raise ValueError("A native or unknown macro or command conflicts with this registration.")
 
 
 def restore_native(ident):

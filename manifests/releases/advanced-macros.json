@@ -1,13 +1,13 @@
 {
-  "archive": "advanced-macros-1.0.0.zip",
-  "archive_sha256": "77900da33fda1762ca71d38d2e84cdf461649303b68ebd51d90d3ec1c9d4820b",
-  "archive_size": 22293,
+  "archive": "advanced-macros-1.1.0.zip",
+  "archive_sha256": "d57892d0aa2e30824713b5e6ed5d049cf7d3076e578578cd06fd51020cdd31b3",
+  "archive_size": 22949,
   "component": "advanced-macros",
   "files": {
-    "scripts/stock-first-input-calibration.py": "720fb97c72dec2f17b1b283a4a5582b135558f2f6ee256d4d2fe2f324ddfad01"
+    "scripts/stock-first-input-calibration.py": "b67c3fc31fd6b989f72e345788ea7d6a0e270aee3bf00ede5366902cd792b1a9"
   },
   "minimum_core": "0.3.103-dev",
   "requires": [],
   "schema": 1,
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

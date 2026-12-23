@@ -918,6 +918,32 @@ def _git_update_runtime(ui, app_root, bootstrap, registry, manager):
     return selected, registry
 
 
+def _initialize_restore_baseline(bootstrap, direct, updates, library, recovery, app_root, runtime):
+    """Use the published revision matching the frozen restore fallback for rollback."""
+    root = os.path.join(os.path.dirname(app_root), ".stock-first-direct")
+    store = direct.DirectStore(bootstrap, updates, root, runtime)
+    with bootstrap.operation_lock(os.path.dirname(app_root)), store.lock():
+        direct.safety_gate(bootstrap, recovery, app_root)
+        receipt = store.receipt()
+        if "config-restore" in receipt["components"]:
+            return
+        registry = _read_managed_registry(app_root, bootstrap)
+        if "module-config-restore" in registry["features"]:
+            return
+        # _initialize_feature verifies every pinned manifest file against the
+        # selected core's owned fallback before publishing the initial checkout.
+        baseline = dict(receipt["components"]["core"],
+                        commit="e55be56f0dc8a3030a21ba8820c9e24d065b0fdc")
+        repo, fresh = store._prepare_repo("config-restore")
+        if not fresh:
+            raise ValueError("An unregistered restore checkout was preserved for review.")
+        try:
+            store._initialize_feature("config-restore", library, app_root, baseline, repo)
+        except BaseException:
+            store._discard_new_empty_repo("config-restore", repo)
+            raise
+
+
 def _modular_action(ui, app_root, bootstrap, registry):
     """Select a direct Git release. The legacy publisher is never used here."""
     ui.submenu(("Check published add-on updates", "Manage core and feature Git releases"))
@@ -1043,6 +1069,10 @@ def _direct_action(ui, app_root, bootstrap, registry):
         started = time.perf_counter()
         def apply_selected():
             try:
+                if (component == "config-restore" and choice != "3" and
+                        component not in loader.selection()["components"]):
+                    _initialize_restore_baseline(bootstrap, direct, updates, library, recovery,
+                                                 app_root, runtime)
                 result = direct.update(bootstrap, updates, library, recovery, app_root, runtime,
                                        component, release, rollback=choice == "3", refresh=refresh,
                                        was_active=refresh and registry["features"][runtime_feature]["transaction_state"] == "active",
@@ -2212,6 +2242,10 @@ def _config_restore_review_action(ui, app_root, bootstrap):
                 return _verified_core_component(app_root, bootstrap, registry, relative, module=owner)
             backup = component("scripts/stock-first-config-backup.py")
             restore = component("scripts/stock-first-config-restore.py")
+            import inspect
+            if "respond_only" not in inspect.signature(restore.prepare_review).parameters:
+                raise RuntimeError("Open Check Add-on Updates, then Manage core and feature Git releases, "
+                                   "and select config-restore before reviewing this backup.")
             recovery = component("scripts/stock-first-recovery.py")
             baseline = component("scripts/integrity/stock-baseline.py")
             manager = recovery.RecoveryManager(app_root, ui, bootstrap_module=bootstrap)

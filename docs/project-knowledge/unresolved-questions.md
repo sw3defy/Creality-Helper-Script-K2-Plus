@@ -2266,3 +2266,14 @@ retain their existing gates. [Release record](../v1.0.0-release.md).
 ## Interface finalization — offline review
 
 Owner review of the [interface previews](../interface-preview.html) and separate physical acceptance remain pending. A replacement public release asset has not been built.
+
+## Remaining v107 acceptance gates
+
+Exact camera routing and webcam registration, native macro registration and
+reload, native restore, cloud pairing and private backup still need their
+specific owner actions. Calibration motion remains held. Stock Mode needs
+reliable CFS mechanical inactivity evidence. Complete Uninstall for the final
+version remains pending. The older standalone stock checker cannot interpret
+the new calibration block; the separately retained feature recovery source
+can remove the exact block before the stock check. See the
+[v107 register](../v107-remaining-acceptance.md).

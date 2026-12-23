@@ -4630,3 +4630,14 @@ This is release packaging evidence, with no new printer operation.
 ## Interface finalization — offline review
 
 Focused offline interface checks covered visible dispatch, confirmation, color and state rendering. The rendered previews use illustrative data. No native or physical checks occurred.
+
+## Native source and restore findings — v107
+
+Read-only review of the installed Klipper source confirmed the native macro
+response action is available without the optional RESPOND command. The native
+gcode status does not expose a commands field; command help and object listing
+provide the supported read-only evidence. Help does not enumerate every
+undocumented command. The published restore feature and frozen core fallback
+have different identities. The pinned historical fallback matches the owned
+core bytes and is an ancestor of the published restore revision. No native
+files were changed.

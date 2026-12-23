@@ -1375,3 +1375,9 @@ native protection result, staged asset identity and outstanding approval.
 ## Interface finalization — offline review
 
 The [offline interface review](../interface-finalization.md) records the new visible 01–22 menu, unchanged internal IDs and pending physical acceptance. Installed baseline remains 0.3.99-dev / v96.
+
+## Remaining acceptance — 0.3.107-dev
+
+The [v107 register](../v107-remaining-acceptance.md) separates the v106 scoped
+physical evidence from new offline corrections and pending owner actions.
+Recovery v99 remains unchanged. HFR remains 2/3 while acceptance is incomplete.

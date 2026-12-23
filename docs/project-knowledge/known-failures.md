@@ -2551,3 +2551,12 @@ bootstrap required a v98 bundle even though the approved reference remained in
 v96. The v106 correction verifies the retained older bundle and copies its
 approved reference byte-for-byte, while publishing recovery v99 separately.
 Newer or ambiguous retained versions fail closed.
+
+## v107 source corrections awaiting physical acceptance
+
+The v106 calibration registration required an absent native RESPOND command.
+The new source uses the native macro response action. The advanced macro guard
+now uses supported read-only requests. The restore initializer selects the
+pinned matching fallback before a fast-forward to the published feature.
+These corrections have not established physical acceptance. See the
+[v107 register](../v107-remaining-acceptance.md).

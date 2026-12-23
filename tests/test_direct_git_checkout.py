@@ -265,3 +265,27 @@ class DirectCheckoutTest(unittest.TestCase):
                 self.assertTrue(store.rollback("input-shapers"))
                 self.assertEqual((state / "input-shapers/scripts/stock-first-shaper-analysis.py").read_text(),
                                  "first\n")
+
+
+class FallbackBaselineTest(unittest.TestCase):
+    def test_restore_uses_pinned_legacy_identity(self):
+        menu = module("direct_fallback_menu_test", "scripts/stock-first-menu.py")
+        core_record = {"commit": "a" * 40, "files": {"restore": {"sha256": "b" * 64}}}
+        store = mock.MagicMock()
+        store.receipt.return_value = {"components": {"core": core_record}}
+        store._prepare_repo.return_value = ("/fixture/restore", True)
+        direct = types.SimpleNamespace(DirectStore=mock.Mock(return_value=store),
+                                       safety_gate=mock.Mock())
+        bootstrap = types.SimpleNamespace(operation_lock=mock.MagicMock())
+        with mock.patch.object(menu, "_read_managed_registry", return_value={"features": {}}):
+            menu._initialize_restore_baseline(bootstrap, direct, None, None, None, "/fixture/app", None)
+        direct.safety_gate.assert_called_once()
+        baseline = store._initialize_feature.call_args.args[3]
+        self.assertEqual(baseline["commit"], "e55be56f0dc8a3030a21ba8820c9e24d065b0fdc")
+        self.assertEqual(baseline["files"], core_record["files"])
+        self.assertEqual(core_record["commit"], "a" * 40)
+        store._initialize_feature.side_effect = ValueError("unverified")
+        with mock.patch.object(menu, "_read_managed_registry", return_value={"features": {}}):
+            with self.assertRaisesRegex(ValueError, "unverified"):
+                menu._initialize_restore_baseline(bootstrap, direct, None, None, None, "/fixture/app", None)
+        store._discard_new_empty_repo.assert_called_once_with("config-restore", "/fixture/restore")
