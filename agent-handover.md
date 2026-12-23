@@ -1,13 +1,23 @@
-# Active writer — Codex, operation-specific maintenance
+# Handover — Codex, operation-specific maintenance
 
-- Branch `development/stock-first`, based on `e938d4a50507a5fa3f96c3f897d6a895beac9f0a`.
-- Source changes prepare Core 0.3.109-dev / Recovery v99 with scoped static
-  maintenance, per-feature Stock Mode journaling and strict Klipper reload gates.
-- Two focused Linux synthetic checks passed. No printer mutation, reload,
-  calibration, or feature cycle was performed. The installed baseline is 0.3.108-dev / v99.
-- Next action: publish source, verify essential CI, publish the development tag
-  and synchronize affected documentation, then release the writer slot.
-- Native reload and Home-Z remain gated. Public installation stays disabled.
+- Writer slot released. Branch `development/stock-first`. Source commit
+  `a99de1d24c894e9d22bd86df4a18206c5442149c` is published as the
+  [0.3.109-dev / v99 development candidate](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/releases/tag/core-v0.3.109-dev).
+  This closeout changes only the handover.
+- Two focused Linux synthetic checks passed. [Essential CI](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/actions/runs/51450859116)
+  and [Web Wiki deployment](https://github.com/sw3defy/Creality-Helper-Script-Wiki-K2-Plus/actions/runs/51451119478)
+  passed. GitHub Wiki and Web Wiki were updated.
+- Installed baseline remains 0.3.108-dev / v99. Only read-only native source
+  inspection occurred. No printer mutation, native reload, motion, calibration,
+  Stock Mode, restore, uninstall or feature cycle was performed.
+- The candidate scopes non-actuating maintenance to the existing static gate;
+  Klipper reload still requires verified CFS inactivity. Home-Z remains held.
+  Account pairing, private backup setup and a selected, approved restore remain
+  owner actions. Timelapse export awaits a normal print.
+- Next action: obtain separate authorization for a guarded candidate deployment
+  and scoped physical acceptance. Public installation remains disabled. HFR 2/3.
+- Worktree and index clean at closeout; no local test or printer transaction
+  was started. Current printer transaction state was not rechecked.
 ---
 
 # Handover — Codex, remaining functionality
