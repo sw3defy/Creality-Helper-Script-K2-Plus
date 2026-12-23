@@ -3596,3 +3596,9 @@ scoped paths. The release manifest check passed. No full regression, repeated
 installation, motion or native configuration change was performed. Physical
 acceptance remains tracked in the [v107 register](../v107-remaining-acceptance.md).
 HFR remains 2/3 until the test assignment completes.
+
+## Native response-section absence — focused correction
+
+One focused synthetic check passed for an absent `[respond]` section and refusal
+to add it. The prior physical v107 review failed before any native write. The
+corrected feature still needs its bounded physical comparison. HFR remains 2/3.

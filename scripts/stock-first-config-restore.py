@@ -41,7 +41,7 @@ def respond_field(data):
     if "\x00" in text:
         raise ValueError("Invalid native configuration.")
     lines = text.splitlines(keepends=True)
-    section, found, field = None, False, None
+    section, found, start, field = None, False, None, None
     for i, line in enumerate(lines):
         header = re.fullmatch(r"\[([^\[\]]+)\][ \t]*(?:[#;][^\r\n]*)?\r?\n?", line)
         if header:
@@ -64,8 +64,6 @@ def respond_field(data):
                 if field is not None or not value:
                     raise ValueError("Unsupported native response style.")
                 field = (i, option.start(3), value.group(1))
-    if not found:
-        raise ValueError("The primary configuration has no native respond section.")
     return lines, start, field
 
 
@@ -78,6 +76,10 @@ def set_respond_value(data, value):
     if value not in (None, "echo", "error"):
         raise ValueError("Unsupported native response style.")
     lines, start, field = respond_field(data)
+    if start is None:
+        if value is not None:
+            raise ValueError("Adding a native respond section requires separate approval.")
+        return data
     if field and value is None:
         index, _, _ = field
         if lines[index] not in ("default_type: echo\n", "default_type: error\n",

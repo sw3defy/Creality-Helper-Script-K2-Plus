@@ -74,6 +74,11 @@ class FinalFeaturePaths(unittest.TestCase):
         altered = target.replace(b"velocity: 10", b"velocity: 20")
         self.assertFalse(restore._approved("a"*64, "printer.cfg", restore._sha(prior),
                                           restore._sha(altered), prior, altered))
+        native_without_respond = b"[printer]\nmax_velocity: 10\n"
+        self.assertIsNone(restore.respond_value(native_without_respond))
+        self.assertEqual(restore.set_respond_value(native_without_respond, None), native_without_respond)
+        with self.assertRaises(ValueError):
+            restore.set_respond_value(native_without_respond, "echo")
 
     @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0, "root Linux file semantics required")
     def test_native_plan_only_restores_verified_source(self):

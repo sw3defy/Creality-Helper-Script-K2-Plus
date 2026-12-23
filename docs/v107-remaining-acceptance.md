@@ -59,3 +59,18 @@ was performed in this assignment.
 The prior register contains measured times and the limits of each scoped pass.
 This review did not repeat installations, hardware actions, cloud pairing or a
 comprehensive audit. Public installation remains disabled.
+
+## Guarded update and restore review
+
+The direct Git transaction selected 0.3.107-dev / v99 and reached the menu in
+19.922 seconds. This excludes the earlier failed release-list request, which
+timed out before any transaction. Live native pre- and post-checks passed.
+The independently selected config-restore 1.1.0 initialized from the matching
+fallback and fast-forwarded successfully. Its first private comparison stopped
+before publication because the native configuration has no `[respond]` section.
+No native configuration was written.
+
+The 1.1.1 feature correction treats an absent section as the native default for
+comparison. It refuses to add a section or set a value where none exists. The
+focused synthetic check passed. Physical comparison remains pending until that
+feature revision is selected. Native restoration still requires exact approval.

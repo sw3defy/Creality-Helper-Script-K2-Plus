@@ -2560,3 +2560,11 @@ now uses supported read-only requests. The restore initializer selects the
 pinned matching fallback before a fast-forward to the published feature.
 These corrections have not established physical acceptance. See the
 [v107 register](../v107-remaining-acceptance.md).
+
+## Restore review without a native respond section
+
+The v107 physical restore review stopped before writing native configuration.
+The selected 1.1.0 feature expected a `[respond]` section that is absent on the
+observed printer. Feature 1.1.1 handles the absent section for comparison and
+refuses to create one. Its focused offline check passed; physical review remains
+pending. See the [v107 register](../v107-remaining-acceptance.md).

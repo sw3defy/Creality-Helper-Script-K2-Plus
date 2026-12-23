@@ -1,13 +1,13 @@
 {
-  "archive": "config-restore-1.1.0.zip",
-  "archive_sha256": "f395226ddfba1e71708f178ac93ed78210e759f627f0fbcc03a436a5fd93f9d0",
-  "archive_size": 11828,
+  "archive": "config-restore-1.1.1.zip",
+  "archive_sha256": "56f3eb032e291248e54590a2551400743fbb72ace2365702cbb64a470c535365",
+  "archive_size": 11845,
   "component": "config-restore",
   "files": {
-    "scripts/stock-first-config-restore.py": "4af6d0e64ce5e9b041dcc509df7cc6290ac14de25e8f50d88c36c39fa3a1a678"
+    "scripts/stock-first-config-restore.py": "5f5120fad6b1e4f2a4f85a9b8609da35109e3925baba600ffd839575d46f541d"
   },
   "minimum_core": "0.3.103-dev",
   "requires": [],
   "schema": 1,
-  "version": "1.1.0"
+  "version": "1.1.1"
 }

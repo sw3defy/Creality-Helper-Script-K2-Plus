@@ -1187,3 +1187,8 @@ The [22-option review](docs/final-functional-review.md) and
 [acceptance register](docs/final-physical-acceptance.md) distinguish historical
 evidence from pending physical acceptance. Advanced macros remain research
 only. No public asset, printer operation or native configuration change.
+
+# Selective Restore 1.1.1
+
+Handle native configurations without a `[respond]` section during private
+comparison. Adding a section remains blocked. [Acceptance register](docs/v107-remaining-acceptance.md).
