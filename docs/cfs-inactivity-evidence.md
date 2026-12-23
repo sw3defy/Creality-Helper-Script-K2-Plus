@@ -1,0 +1,44 @@
+# CFS inactivity: evidence and remaining gate
+
+The installed recovery adapter queries the native Klipper status interface and
+accepts CFS only when `cfs_activity` is verified `idle`. Its native `box`
+mapping currently returns `unknown`; the recorded target evidence exposes
+connectivity and slot metadata. See the [recovery source](../scripts/stock-first-recovery.py)
+and [recorded native review](stock-reference-library.md#database-and-native-evidence).
+This follow-up used source records and published documentation only. No printer
+operation or controller command was performed.
+
+## What the evidence establishes
+
+- [Creality's CFS workflow](https://store.creality.com/blogs/all/creality-cfs-main-functions-and-workflow)
+  describes a steady white slot light as normal idle with filament inserted.
+  A breathing white light indicates printing. The guide also describes
+  buffer-driven feeding independently of a print task. The slot light does not
+  establish that every feeder, hub and buffer is inactive or that no operation
+  is queued.
+- A [third-party protocol review](https://github.com/grant0013/K2-OpenKlipper/blob/main/docs/CFS-PROTOCOL.md)
+  distinguishes an idle load/unload engine from an armed steady-feed state.
+  This is evidence from a custom implementation, not a supported native API
+  contract for the installed Creality build. Its state or raw commands cannot
+  be substituted for the native interlock.
+- The existing native `box` observations do not expose a verified
+  mechanical-inactivity predicate. No supported operator procedure was found
+  that establishes the complete interlock. Native readiness and slot lights
+  are useful context and cannot alone authorize a reload or Stock Mode.
+
+## Narrow request for Creality
+
+For the K2 Plus native firmware and CFS controller build, ask Creality to
+confirm a supported read-only indication of mechanical inactivity covering
+pre-feed, load/unload, hub and buffer-assisted feed, including queued or
+autonomous operations. Ask whether a documented operator procedure can
+establish and maintain that state without actuating filament, and whether the
+steady-white indication covers the whole unit or only a slot. Request the
+signal's exact semantics and when it becomes invalid. Share build information
+privately if support requests it.
+
+If Creality confirms a supported procedure or interface, evaluate it against the
+existing fail-closed gate before any native reload or Stock Mode. Recheck
+native print, pause, probe and readiness state immediately before an authorized
+operation. Keep the Home-Z hold and separate calibration authorization active.
+No manual confirmation is converted into an invented `idle` value.

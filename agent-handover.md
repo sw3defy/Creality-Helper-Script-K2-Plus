@@ -1,3 +1,24 @@
+# Handover — Codex, remaining functionality
+
+- Writer slot released on publication. Branch `development/stock-first`;
+  synchronized starting commit `03e7b542bab6fd40b170697f20479ac02b506595`.
+  Only the CFS evidence and project records changed. No tests, printer contact,
+  native changes, reload or hardware operations were performed.
+- Installed baseline remains Core 0.3.108-dev / Recovery v99. The
+  [v110 register](docs/v110-physical-acceptance.md) retains 14 scoped passes;
+  OctoEverywhere and Mobileraker are active with pairing pending.
+- The [CFS evidence review](docs/cfs-inactivity-evidence.md) found no
+  supported whole-unit mechanical-idle interlock. A slot light and native
+  readiness do not pass the gate. Options 06/07/22 remain pending, Home-Z
+  stays held, and final uninstall follows remaining acceptance.
+- Next action: obtain a supported CFS interlock or procedure from Creality;
+  the owner can complete account pairing and private Option 13 setup in the
+  meantime. Option 15 needs an owner-selected supported change and exact
+  approval. Timelapse recording/export await normal use. Public installation
+  remains disabled. HFR stays 2/3.
+
+---
+
 # Handover — Codex, v110 physical continuation
 
 - Writer slot released on publication. Branch `development/stock-first`;

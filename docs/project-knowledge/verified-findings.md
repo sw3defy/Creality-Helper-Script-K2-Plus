@@ -1,3 +1,11 @@
+## CFS interlock documentation follow-up — 23 December 2026
+
+Creality describes a steady white slot light as normal idle, but also
+describes buffer-driven feed independently of a print task. A third-party
+operation-engine idle state does not establish that steady feed is disarmed.
+No supported whole-unit native mechanical interlock was established.
+[Evidence and support request](../cfs-inactivity-evidence.md).
+
 ## v110 scoped observations
 
 The two managed companion services are active on Core 0.3.108-dev / v99.

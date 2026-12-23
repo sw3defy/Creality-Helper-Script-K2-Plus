@@ -69,3 +69,13 @@ resolution of the Home-Z hold. No native restore target was invented.
 
 Public installation and v1.0.0 publication remain disabled pending final
 owner approval. No new candidate or full regression run was produced.
+
+## Follow-up: CFS evidence review
+
+A targeted review of Creality's published indicator guidance and a separate
+third-party protocol description did not establish a supported whole-unit
+mechanical-idle interlock. The existing native adapter remains fail-closed.
+See [CFS inactivity evidence and the narrow support request](cfs-inactivity-evidence.md).
+No printer contact, mutation, reload, calibration or new tests occurred in
+this follow-up. Options 06, 07 and 22 remain pending. The other recorded
+acceptance scopes and owner actions are unchanged.

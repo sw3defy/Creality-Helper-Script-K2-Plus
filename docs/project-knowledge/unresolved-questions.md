@@ -1,3 +1,10 @@
+## CFS inactivity follow-up
+
+A Creality-supported read-only whole-unit interlock or documented safe operator
+procedure is still needed. The official slot-light guidance and the existing
+native status do not establish this. [Evidence](../cfs-inactivity-evidence.md).
+The exact native restore still requires an owner-selected supported change.
+
 ## v110 remaining owner and safety gates
 
 Account linking for OctoEverywhere and Mobileraker and private GitHub backup
