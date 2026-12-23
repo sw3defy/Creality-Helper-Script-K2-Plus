@@ -18,17 +18,6 @@
   reload or Stock Mode. Follow the [v109 register](docs/v109-physical-acceptance.md)
   for separate approvals and remaining acceptance.
 
-# Active writer — Codex, final physical acceptance
-
-- Branch `development/stock-first`, clean and synchronized at
-  `9cbd4b900e2ccdeb4732d199f7f956b987d48aaf`. Writer slot claimed.
-- Owner authorizes the previously approved native integrations and confirms
-  idle. Live safety checks remain mandatory. Installed 0.3.107-dev / v99;
-  published candidate 0.3.108-dev / v99.
-- Preserve prior passes, Home-Z hold, independent recovery and separate
-  approvals for calibration, accounts and native restoration. Public
-  installation remains disabled. No transaction started.
-
 ---
 
 # Handover — Codex, native integration gate
