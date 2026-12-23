@@ -3,10 +3,10 @@
 ## Current physical acceptance
 
 Core 0.3.108-dev / Recovery v99 is installed on the development printer.
-Camera streams and snapshots passed scoped checks in both frontends. Native
-macro registrations await a safe Klipper reload because CFS inactivity could
-not be established. Timelapse recording and export await a normal authorized
-print. Public installation remains disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v109-physical-acceptance.md).
+OctoEverywhere and Mobileraker are active; account pairing remains pending.
+Camera and Timelapse have scoped acceptance. Registered calibration and
+advanced macros await a safe native reload. Public installation remains
+disabled. See the [23-option acceptance register](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v110-physical-acceptance.md).
 
 ## Earlier development candidate - 22 December 2026
 
