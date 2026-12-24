@@ -1,5 +1,23 @@
 # Creality K2 Plus — Helper Script
 
+## 🎄 Merry Christmas from Sw3Defy! — 24 December 2026
+
+To everyone following the K2 Plus Helper Script project: Merry Christmas, and thank you for your patience, feedback and support!
+
+We've made substantial progress toward our first public release. The development printer is running **Core 0.3.109-dev / Recovery v99**, with independent Git-based updates, a redesigned 23-option menu and installation/removal progress indicators. Fourteen options have passed their documented acceptance scope, including the full Fluidd and Mainsail frontends, live camera video and snapshots, Entware and configuration backup. Timelapse is active with automatic capture and rendering; OctoEverywhere and Mobileraker are installed and awaiting account pairing.
+
+Our remaining work is to complete the final feature integrations and physical acceptance, then significantly reduce installation times. A Better Input Calibration and Advanced Klipper Macros are registered but still await safe activation. We will not compromise native Creality functionality or recovery to rush the release.
+
+**v1.0.0 is not yet released, and public installation remains disabled.** We're excited to share the finished project when it is ready.
+
+Wishing you and your families a wonderful Christmas and happy printing!
+
+— Jimmy / Sw3Defy
+
+[Current acceptance status](https://github.com/sw3defy/Creality-Helper-Script-K2-Plus/blob/development/stock-first/docs/v110-physical-acceptance.md) · [Live Wiki](https://sw3defy.github.io/Creality-Helper-Script-Wiki-K2-Plus/)
+
+---
+
 ## Current physical acceptance — 24 December 2026
 
 **Core 0.3.109-dev / Recovery v99 is installed on the development printer. Public installation remains disabled.** Direct Git updates are active; the latest guarded update took 32.963 s through the ready menu (30 s maximum). Scoped native protection passed; no pending transaction was detected.
